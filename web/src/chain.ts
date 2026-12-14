@@ -1,16 +1,19 @@
+// Reads from the Orbit7 contracts on Stellar testnet. Every number on screen comes from here.
 import { contract, rpc } from "@stellar/stellar-sdk";
-import * as freighter from "@stellar/freighter-api";
-import deploy from "./deploy.json";
+import deploy from "../../deployments/testnet.json";
 
 export const DEPLOY = deploy;
+export const C = deploy.contracts;
 export const server = new rpc.Server(deploy.rpcUrl);
 
 export type NavInfo = {
   nav: bigint;
   oldest_source_time: bigint;
   oldest_check: bigint;
+  max_gap_bps: number;
   stretch_open: bigint;
-  fresh: boolean;
+  live: boolean;
+  blocked_by: number;
   state: number;
   next_open: bigint;
   closes_at: bigint;
@@ -20,6 +23,8 @@ export type Component = {
   symbol: string;
   units: bigint;
   price: bigint;
+  check_price: bigint;
+  gap_bps: number;
   value: bigint;
   weight_bps: number;
   source_time: bigint;
@@ -31,22 +36,71 @@ export type Pool = {
   supply: bigint;
   lp_supply: bigint;
   exposure_bps: bigint;
+  pending_usd: bigint;
+  open_orders: number;
   paused: boolean;
   last_rebalance: bigint;
 };
+export type Order = { buy: boolean; amount: bigint; placed_at: bigint };
+export type Fill = { user: string; buy: boolean; usd: bigint; shares: bigint; nav: bigint; at: bigint };
+export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number };
+export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; order: Order | null; ready: boolean };
 
-// Contract error codes (contracts/index/src/lib.rs, contracts/sep41, contracts/test-usd).
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Any = any;
+const clients = new Map<string, Promise<Any>>();
+/** A read-only client for one contract (simulations need no account). */
+export function reader(id: string): Promise<Any> {
+  if (!clients.has(id)) {
+    clients.set(id, contract.Client.from({ contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl }));
+  }
+  return clients.get(id)!;
+}
+
+const res = async <T,>(p: Promise<{ result: T }>): Promise<T> => (await p).result;
+
+export async function readMarket(): Promise<Market> {
+  const v = await reader(C.vault);
+  const [nav, components, pool, fills] = await Promise.all([
+    res<NavInfo>(v.nav_info()),
+    res<Component[]>(v.components()),
+    res<Pool>(v.pool()),
+    res<Fill[]>(v.recent_fills()),
+  ]);
+  return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000) };
+}
+
+export async function readHoldings(addr: string): Promise<Holdings> {
+  const [v, u] = await Promise.all([reader(C.vault), reader(C.usd)]);
+  const [usd, shares, lp, lpValue, order, ready] = await Promise.all([
+    res<bigint>(u.balance({ id: addr })),
+    res<bigint>(v.balance({ id: addr })),
+    res<bigint>(v.lp_balance({ who: addr })),
+    res<bigint>(v.lp_value({ who: addr })),
+    res<Order | undefined>(v.order({ user: addr })),
+    res<boolean>(v.order_ready({ user: addr })),
+  ]);
+  return { usd, shares, lp, lpValue, order: order ?? null, ready };
+}
+
+export const quoteBuy = async (usd: bigint) => res<bigint>((await reader(C.vault)).quote_buy({ usd_in: usd }));
+export const quoteSell = async (shares: bigint) => res<bigint>((await reader(C.vault)).quote_sell({ shares }));
+
+// Contract error codes: contracts/index/src/lib.rs, contracts/test-usd, contracts/sep41.
 const VAULT_ERRORS: Record<number, string> = {
-  2: "The index has not started yet.",
-  4: "The US market feeds are closed. Trading reopens at the time shown above.",
-  5: "Waiting for the relayer to confirm this session's prices. Try again in a minute.",
+  4: "The market is closed.",
+  5: "Prices are not confirmed yet. Try again in a minute.",
   6: "New buys are paused. Selling still works.",
   7: "Enter an amount.",
-  8: "That is above the 1,000 per-trade limit. Split it into smaller trades.",
-  9: "The price moved. Check the new quote and try again.",
-  10: "The pool cannot take that much exposure right now. Try a smaller amount.",
-  11: "The pool is short. Buys are off and sellers get a fair share of the pool.",
-  12: "You do not have that many LP shares.",
+  8: "That is over the $1,000 limit per order.",
+  9: "The two price sources disagree, so orders wait.",
+  10: "The pool cannot take that much right now. Try less.",
+  11: "The pool is short. Buys are off.",
+  12: "You do not have that many pool shares.",
+  15: "You already have an order waiting. Cancel it or let it fill first.",
+  16: "There is no order to cancel.",
+  17: "Too late to cancel: your price has arrived and it fills in a moment.",
+  18: "Too many orders are waiting. Try again in a minute.",
   102: "Not enough balance.",
 };
 
@@ -55,140 +109,34 @@ export function explainError(e: unknown): string {
   const m = msg.match(/Error\(Contract, #(\d+)\)/);
   if (m) {
     const code = Number(m[1]);
-    if (msg.includes(deploy.usd) && code === 1) return "You already used the faucet today.";
-    return VAULT_ERRORS[code] ?? `Contract error #${code}.`;
+    if (msg.includes(C.usd) && code === 1) return "You already took test dollars today.";
+    return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }
-  if (/User declined|rejected/i.test(msg)) return "You cancelled in Freighter.";
-  if (/not found|Account not found/i.test(msg)) return "This account is not on testnet yet. Fund it first.";
-  return msg.length > 160 ? msg.slice(0, 160) + "…" : msg;
+  if (/NotAllowedError|AbortError|cancel/i.test(msg)) return "Cancelled.";
+  return msg.split("\n")[0].slice(0, 160);
 }
-
-let readClients: { vault?: contract.Client; usd?: contract.Client } = {};
-
-async function client(id: string, publicKey?: string): Promise<contract.Client> {
-  return contract.Client.from({
-    contractId: id,
-    networkPassphrase: deploy.networkPassphrase,
-    rpcUrl: deploy.rpcUrl,
-    publicKey,
-    signTransaction: publicKey
-      ? async (xdr: string) => {
-          const r = await freighter.signTransaction(xdr, { networkPassphrase: deploy.networkPassphrase, address: publicKey });
-          if (r.error) throw new Error(r.error.message ?? String(r.error));
-          return { signedTxXdr: r.signedTxXdr, signerAddress: r.signerAddress };
-        }
-      : undefined,
-  });
-}
-
-async function vaultRead() {
-  readClients.vault ??= await client(deploy.vault);
-  return readClients.vault as any;
-}
-async function usdRead() {
-  readClients.usd ??= await client(deploy.usd);
-  return readClients.usd as any;
-}
-
-export async function readIndex(): Promise<{ nav: NavInfo; components: Component[]; pool: Pool }> {
-  const v = await vaultRead();
-  const [nav, components, pool] = await Promise.all([v.nav_info(), v.components(), v.pool()]);
-  return { nav: nav.result, components: components.result, pool: pool.result };
-}
-
-export async function readUser(addr: string) {
-  const v = await vaultRead();
-  const u = await usdRead();
-  const [usd, smag, lp, lpValue, wait] = await Promise.all([
-    u.balance({ id: addr }),
-    v.balance({ id: addr }),
-    v.lp_balance({ who: addr }),
-    v.lp_value({ who: addr }),
-    u.faucet_wait({ who: addr }),
-  ]);
-  return {
-    usd: usd.result as bigint,
-    smag: smag.result as bigint,
-    lp: lp.result as bigint,
-    lpValue: lpValue.result as bigint,
-    faucetWait: wait.result as bigint,
-  };
-}
-
-export async function quoteBuy(usd: bigint): Promise<bigint> {
-  return (await (await vaultRead()).quote_buy({ usd_in: usd })).result;
-}
-export async function quoteSell(shares: bigint): Promise<bigint> {
-  return (await (await vaultRead()).quote_sell({ shares })).result;
-}
-
-export async function accountExists(addr: string): Promise<boolean> {
-  try {
-    await server.getAccount(addr);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function fundWithFriendbot(addr: string) {
-  const r = await fetch(`${deploy.friendbot}/?addr=${encodeURIComponent(addr)}`);
-  if (!r.ok && r.status !== 400) throw new Error(`Friendbot answered ${r.status}`);
-}
-
-export async function connect(): Promise<string> {
-  const c = await freighter.isConnected();
-  if (!c.isConnected) throw new Error("Freighter is not installed. Get it at freighter.app, then reload.");
-  const r = await freighter.requestAccess();
-  if (r.error) throw new Error(r.error.message ?? "Freighter refused access.");
-  const net = await freighter.getNetworkDetails();
-  if (!net.error && net.networkPassphrase !== deploy.networkPassphrase) {
-    throw new Error("Switch Freighter to Testnet (Settings → Network), then connect again.");
-  }
-  return r.address;
-}
-
-export type Sent = { hash: string; result: unknown };
-
-async function send(id: string, who: string, method: string, args: Record<string, unknown>): Promise<Sent> {
-  const c = (await client(id, who)) as any;
-  const tx = await c[method](args);
-  const sent = await tx.signAndSend();
-  const hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
-  return { hash, result: sent.result };
-}
-
-export const actions = {
-  faucet: (who: string) => send(deploy.usd, who, "faucet", { to: who }),
-  buy: (who: string, usd: bigint, minShares: bigint) => send(deploy.vault, who, "buy", { user: who, usd_in: usd, min_shares: minShares }),
-  sell: (who: string, shares: bigint, minUsd: bigint) => send(deploy.vault, who, "sell", { user: who, shares, min_usd: minUsd }),
-  lpDeposit: (who: string, usd: bigint) => send(deploy.vault, who, "lp_deposit", { user: who, usd_in: usd }),
-  lpWithdraw: (who: string, lp: bigint) => send(deploy.vault, who, "lp_withdraw", { user: who, lp_shares: lp }),
-};
-
-// ---- formatting ---------------------------------------------------------------------------------
 
 export const D7 = 10_000_000n;
 export const P8 = 100_000_000n;
 
+/** Fixed-point bigint to a grouped decimal string. */
 export function fmt(v: bigint, decimals: number, shown = 2): string {
   const neg = v < 0n;
   const a = neg ? -v : v;
   const base = 10n ** BigInt(decimals);
-  const whole = a / base;
-  const frac = (a % base).toString().padStart(decimals, "0").slice(0, shown);
-  const w = whole.toLocaleString("en-US");
-  return (neg ? "-" : "") + (shown > 0 ? `${w}.${frac}` : w);
+  const scaled = (a * 10n ** BigInt(shown) + base / 2n) / base;
+  const s = scaled.toString().padStart(shown + 1, "0");
+  const int = s.slice(0, s.length - shown).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return (neg ? "-" : "") + int + (shown ? "." + s.slice(-shown) : "");
 }
+export const usd7 = (v: bigint, shown = 2) => "$" + fmt(v, 7, shown);
 
 export function parse7(s: string): bigint {
-  const t = s.trim().replace(/,/g, "");
-  if (!/^\d*(\.\d{0,7})?$/.test(t) || t === "" || t === ".") return 0n;
-  const [w, f = ""] = t.split(".");
-  return BigInt(w || "0") * D7 + BigInt((f + "0000000").slice(0, 7));
+  const t = s.trim().replace(/[$,]/g, "");
+  if (!/^\d*\.?\d*$/.test(t) || t === "" || t === ".") return 0n;
+  const [i, f = ""] = t.split(".");
+  return BigInt(i || "0") * D7 + BigInt((f + "0000000").slice(0, 7));
 }
-
-export const STATE_LABEL = ["Open", "Weekend", "Holiday", "Early close", "Closed"];
 
 export const NAMES: Record<string, string> = {
   AAPL: "Apple",
@@ -200,12 +148,5 @@ export const NAMES: Record<string, string> = {
   GOOGL: "Alphabet",
 };
 
-export const BASE_FEEDS: Record<string, string> = {
-  AAPL: "0x787f13dEa48Db0897CbCDD985de77809D837F988",
-  MSFT: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c",
-  NVDA: "0x04689a41629776563E6822F76f2e57D148d28513",
-  AMZN: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295",
-  META: "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D",
-  TSLA: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4",
-  GOOGL: "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
-};
+export const txUrl = (hash: string) => `https://stellar.expert/explorer/testnet/tx/${hash}`;
+export const contractUrl = (id: string) => `https://stellar.expert/explorer/testnet/contract/${id}`;

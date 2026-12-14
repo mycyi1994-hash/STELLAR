@@ -1,0 +1,17 @@
+{
+  "name": "orbit7",
+  "private": true,
+  "description": "An equal-weight Magnificent Seven index on Stellar testnet with a two-source price guard and a market-hours clock",
+  "workspaces": ["tools", "web"],
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "demo": "npm run demo -w tools",
+    "verify": "npm run verify -w tools",
+    "web": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "relay": "npm run relay -w tools",
+    "deploy": "npm run deploy -w tools",
+    "test": "cargo test",
+    "gap": "npm run gap -w tools"
+  }
+}

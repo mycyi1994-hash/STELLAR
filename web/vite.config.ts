@@ -5,4 +5,6 @@ export default defineConfig({
   plugins: [react()],
   base: "./",
   define: { global: "globalThis" },
+  // The app reads contract ids from ../deployments/testnet.json.
+  server: { fs: { allow: [".."] } },
 });

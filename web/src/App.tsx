@@ -1,626 +1,743 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type React from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as acct from "./account";
+import type { Account, Kind } from "./account";
 import {
-  BASE_FEEDS,
-  Component,
+  C,
   D7,
   DEPLOY,
+  Fill,
+  Holdings,
+  Market,
   NAMES,
-  NavInfo,
-  P8,
-  Pool,
-  STATE_LABEL,
-  accountExists,
-  actions,
-  connect,
+  contractUrl,
   explainError,
   fmt,
-  fundWithFriendbot,
   parse7,
   quoteBuy,
   quoteSell,
-  readIndex,
-  readUser,
+  readHoldings,
+  readMarket,
+  txUrl,
+  usd7,
 } from "./chain";
+import { Orbit, WeightBar } from "./Orbit";
 
-type User = Awaited<ReturnType<typeof readUser>>;
-type Toast = { kind: "ok" | "err" | "busy"; text: string; hash?: string } | null;
+type Tab = "trade" | "pool" | "how";
+type Toast = { kind: "ok" | "err"; text: string; href?: string } | null;
 
-const COLORS = ["#fdda24", "#ffffff", "#7cf2c1", "#ff8a65", "#8ab4ff", "#ff5fa2", "#b18cff"];
+const LAUNCH = BigInt(DEPLOY.config.launch_nav);
+const FILL_DELAY = DEPLOY.config.fill_delay;
+const FEE = DEPLOY.config.fee_bps / 100;
+const MAX_GAP = DEPLOY.config.max_gap_bps;
+
+/* ---------- time ---------- */
+function until(t: number, now: number) {
+  let s = Math.max(0, t - now);
+  const d = Math.floor(s / 86400);
+  s -= d * 86400;
+  const h = Math.floor(s / 3600);
+  const m = Math.ceil((s - h * 3600) / 60);
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+const nyTime = (t: number) =>
+  new Date(t * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) + " New York";
+const ago = (t: number, now: number) => {
+  const s = Math.max(0, now - t);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+};
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-const ago = (t: bigint) => {
-  const s = Math.max(0, Math.floor(Date.now() / 1000) - Number(t));
-  return s < 90 ? `${s}s ago` : s < 5400 ? `${Math.round(s / 60)}m ago` : `${Math.round(s / 3600)}h ago`;
-};
-const until = (t: bigint) => {
-  const s = Math.max(0, Number(t) - Math.floor(Date.now() / 1000));
-  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
-  return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
-};
 
-function useTick(ms: number) {
-  const [, set] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => set((x) => x + 1), ms);
-    return () => clearInterval(id);
-  }, [ms]);
+/* ---------- market status in one line ---------- */
+type Status = { tone: "open" | "wait" | "closed"; text: string; why: string };
+function status(m: Market): Status {
+  const n = m.nav;
+  const STATE = ["Open", "Weekend", "Holiday", "Early close", "Closed"];
+  if (n.state !== 0 || n.blocked_by === 4) {
+    const next = Number(n.next_open);
+    return {
+      tone: "closed",
+      text: `${STATE[n.state] ?? "Closed"} · opens in ${until(next, m.now)}`,
+      why: `The US market is closed. Orders fill after it opens (${nyTime(next)}). You can cancel until then.`,
+    };
+  }
+  if (n.blocked_by === 9)
+    return { tone: "wait", text: "Prices disagree · orders wait", why: `A stock's two price sources differ by more than ${MAX_GAP / 100}%. Orders wait until they agree.` };
+  if (n.blocked_by === 5) return { tone: "wait", text: "Waiting for prices", why: "The latest prices are not confirmed yet. Orders wait for the next confirmed price." };
+  if (!n.tradable) return { tone: "wait", text: "Buys paused", why: "New buys are paused and refunded. Selling still works." };
+  return {
+    tone: "open",
+    text: "Market open",
+    why: "Fills at the next confirmed price, usually within a minute.",
+  };
 }
 
-export default function App() {
-  const [nav, setNav] = useState<NavInfo | null>(null);
-  const [components, setComponents] = useState<Component[]>([]);
-  const [pool, setPool] = useState<Pool | null>(null);
-  const [readErr, setReadErr] = useState<string | null>(null);
-  const [readAt, setReadAt] = useState<number>(0);
-  const [addr, setAddr] = useState<string | null>(null);
-  const [funded, setFunded] = useState<boolean | null>(null);
-  const [user, setUser] = useState<User | null>(null);
+/* ---------- app ---------- */
+export function App() {
+  const [m, setM] = useState<Market | null>(null);
+  const [mErr, setMErr] = useState<string | null>(null);
+  const [me, setMe] = useState<Account | null>(null);
+  const [h, setH] = useState<Holdings | null>(null);
+  const [tab, setTab] = useState<Tab>("trade");
   const [toast, setToast] = useState<Toast>(null);
-  useTick(1000);
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
-  const refresh = useCallback(async () => {
+  const loadMarket = useCallback(async () => {
     try {
-      const r = await readIndex();
-      setNav(r.nav);
-      setComponents(r.components);
-      setPool(r.pool);
-      setReadErr(null);
-      setReadAt(Date.now());
+      setM(await readMarket());
+      setMErr(null);
     } catch (e) {
-      setReadErr(explainError(e));
+      setMErr(explainError(e));
     }
-    if (addr) {
-      try {
-        const ok = await accountExists(addr);
-        setFunded(ok);
-        if (ok) setUser(await readUser(addr));
-      } catch {
-        /* keep last values */
-      }
-    }
-  }, [addr]);
+  }, []);
+  const hRef = useRef<Holdings | null>(null);
+  const loadMe = useCallback(async () => {
+    if (!me) return;
+    const next = await readHoldings(me.address).catch(() => null);
+    // The fill and the order's removal land in one transaction: read the fills before showing it.
+    if (next && hRef.current?.order && !next.order) await loadMarket();
+    hRef.current = next;
+    setH(next);
+  }, [me, loadMarket]);
 
   useEffect(() => {
-    refresh();
-    const id = setInterval(refresh, 15000);
-    return () => clearInterval(id);
-  }, [refresh]);
+    loadMarket();
+    const t = setInterval(loadMarket, 10_000);
+    return () => clearInterval(t);
+  }, [loadMarket]);
+  useEffect(() => {
+    acct.restore().then(setMe).catch(() => null);
+  }, []);
+  useEffect(() => {
+    loadMe();
+    const t = setInterval(loadMe, h?.order ? 4_000 : 15_000);
+    return () => clearInterval(t);
+  }, [loadMe, h?.order]);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), toast.kind === "err" ? 7000 : 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
 
-  const run = async (label: string, f: () => Promise<{ hash: string }>) => {
-    setToast({ kind: "busy", text: `${label}: confirm in Freighter…` });
-    try {
-      const r = await f();
-      setToast({ kind: "ok", text: `${label}: done`, hash: r.hash });
-      await refresh();
-      return true;
-    } catch (e) {
-      setToast({ kind: "err", text: explainError(e) });
-      return false;
-    }
-  };
-
-  const onConnect = async () => {
-    try {
-      const a = await connect();
-      setAddr(a);
-    } catch (e) {
-      setToast({ kind: "err", text: explainError(e) });
-    }
-  };
-
-  const onFund = async () => {
-    if (!addr) return;
-    setToast({ kind: "busy", text: "Asking Friendbot for test XLM…" });
-    try {
-      await fundWithFriendbot(addr);
-      setToast({ kind: "ok", text: "Account funded with test XLM" });
-      await refresh();
-    } catch (e) {
-      setToast({ kind: "err", text: explainError(e) });
-    }
-  };
+  const refresh = useCallback(() => Promise.all([loadMarket(), loadMe()]), [loadMarket, loadMe]);
+  const st = m ? status({ ...m, now }) : null;
 
   return (
     <div className="app">
-      <Header nav={nav} addr={addr} onConnect={onConnect} />
-      <main>
-        <section className="hero">
-          <div className="hero-copy">
-            <span className="eyebrow">On Stellar · priced by Chainlink</span>
-            <h1>
-              Seven giants.
-              <br />
-              <em>One token.</em>
-            </h1>
-            <p className="lede">
-              sMAG7 follows Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla and Alphabet in equal parts. Stellar has no
-              stocks yet. You do not have to wait.
-            </p>
-            <div className="hero-stats">
-              <Stat label="sMAG7 price" value={nav ? `$${fmt(nav.nav, 8, 2)}` : "…"} live={!!nav?.fresh} />
-              <Stat label="Pool backing" value={pool ? `$${fmt(pool.assets, 7, 0)}` : "…"} />
-              <Stat label="Held by users" value={pool ? `${fmt(pool.supply, 7, 3)} sMAG7` : "…"} />
-            </div>
-            {readErr && <p className="warn">Live data unavailable: {readErr}</p>}
-          </div>
-          <Orbit components={components} nav={nav} />
-        </section>
-
-        <section className="grid">
-          <Trade
-            nav={nav}
-            addr={addr}
-            funded={funded}
-            user={user}
-            onConnect={onConnect}
-            onFund={onFund}
-            run={run}
+      <header className="top">
+        <a className="brand" href="./">
+          <img src="./logo.svg" alt="" width={30} height={30} />
+          Orbit7
+        </a>
+        {st && (
+          <span className={`pill ${st.tone}`} title={st.why}>
+            {st.tone === "open" ? <span className="pulse" /> : <span className={`dot ${st.tone}`} />}
+            {st.text}
+          </span>
+        )}
+        {me && (
+          <AccountChip
+            me={me}
+            onForget={() => {
+              acct.forget();
+              setMe(null);
+              setH(null);
+            }}
           />
-          <Basket components={components} nav={nav} readAt={readAt} />
-        </section>
+        )}
+      </header>
 
-        <Honest />
+      <nav className="tabs" role="tablist">
+        {(
+          [
+            ["trade", "Trade"],
+            ["pool", "Pool"],
+            ["how", "How it works"],
+          ] as [Tab, string][]
+        ).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+            {label}
+          </button>
+        ))}
+      </nav>
 
-        <section className="grid">
-          <LpCard pool={pool} nav={nav} addr={addr} user={user} run={run} />
-          <Rules />
-        </section>
-      </main>
-      <Footer />
-      {toast && <ToastView toast={toast} onClose={() => setToast(null)} />}
+      {!m && !mErr && <div className="loading">Reading the vault on Stellar testnet…</div>}
+      {mErr && !m && <div className="card error">Could not reach Stellar testnet: {mErr}</div>}
+
+      {m && st && tab === "trade" && (
+        <main className="grid">
+          <section className="hero">
+            <h1>
+              The Magnificent Seven{" "}
+              <br />
+              <span>in one token.</span>
+            </h1>
+            <p className="lede">Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla and Alphabet in equal parts. Priced by two Chainlink sources. Testnet.</p>
+            <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={MAX_GAP} spinning={st.tone === "open"} />
+            <PriceCheck m={m} />
+          </section>
+          <section className="side">
+            {me ? (
+              <Trade m={m} st={st} me={me} h={h} now={now} refresh={refresh} toast={setToast} />
+            ) : (
+              <Onboard
+                onDone={(a) => {
+                  setMe(a);
+                  setToast({ kind: "ok", text: "Your account is ready with $1,000 test dollars." });
+                }}
+                toast={setToast}
+              />
+            )}
+            <Trades fills={m.fills} me={me?.address} now={now} />
+          </section>
+        </main>
+      )}
+      {m && tab === "pool" && <PoolView m={m} me={me} h={h} refresh={refresh} toast={setToast} goTrade={() => setTab("trade")} />}
+      {m && tab === "how" && <How m={m} now={now} />}
+
+      <footer className="foot">
+        Testnet demo. sMAG7 is a synthetic price exposure, not shares, and the test dollars have no value.{" "}
+        <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer">
+          Vault contract
+        </a>
+      </footer>
+
+      {toast && (
+        <div className={`toast ${toast.kind}`} role="status">
+          {toast.text}
+          {toast.href && (
+            <a href={toast.href} target="_blank" rel="noreferrer">
+              View
+            </a>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
-function Header({ nav, addr, onConnect }: { nav: NavInfo | null; addr: string | null; onConnect: () => void }) {
+/* ---------- header account chip ---------- */
+function AccountChip({ me, onForget }: { me: Account; onForget: () => void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <header className="top">
-      <a className="brand" href="#">
-        <img src="./logo.svg" alt="" width={34} height={34} />
-        <span>Orbit7</span>
-      </a>
-      <SessionPill nav={nav} />
-      {addr ? (
-        <span className="addr" title={addr}>
-          <span className="dot" /> {short(addr)}
+    <div className="acct">
+      <button className="addr" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="key-ico">{me.kind === "passkey" ? "🔑" : "🗝"}</span>
+        {short(me.address)}
+      </button>
+      {open && (
+        <div className="menu">
+          <div className="menu-row">{me.kind === "passkey" ? "Passkey account" : "Test key in this browser"}</div>
+          <a className="menu-row" href={contractUrl(me.address).replace("/contract/", me.address.startsWith("G") ? "/account/" : "/contract/")} target="_blank" rel="noreferrer">
+            View on explorer
+          </a>
+          <button
+            className="menu-row danger"
+            onClick={() => {
+              if (confirm("Forget this account on this device? Its test balance stays on-chain but you will not be able to use it here.")) onForget();
+            }}
+          >
+            Forget this account
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- price check ---------- */
+function PriceCheck({ m }: { m: Market }) {
+  const [open, setOpen] = useState(false);
+  const ok = m.nav.max_gap_bps <= MAX_GAP;
+  return (
+    <div className={`check ${ok ? "ok" : "bad"}`}>
+      <button className="check-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span className="check-ico">{ok ? "✓" : "!"}</span>
+        <span>
+          <b>Price check</b> · {ok ? "two sources agree" : "sources disagree"}, largest gap {(m.nav.max_gap_bps / 100).toFixed(2)}%
         </span>
+        <span className="chev">{open ? "▴" : "▾"}</span>
+      </button>
+      {open && (
+        <div className="check-body">
+          <table>
+            <thead>
+              <tr>
+                <th>Stock</th>
+                <th>Index price</th>
+                <th>Check price</th>
+                <th>Gap</th>
+              </tr>
+            </thead>
+            <tbody>
+              {m.components.map((c) => (
+                <tr key={c.symbol} className={c.gap_bps > MAX_GAP ? "bad" : ""}>
+                  <td>
+                    <b>{c.symbol}</b> <span className="muted">{NAMES[c.symbol]}</span>
+                  </td>
+                  <td>${fmt(c.price, 8)}</td>
+                  <td>${fmt(c.check_price, 8)}</td>
+                  <td>{(c.gap_bps / 100).toFixed(2)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted small">
+            Index price: Chainlink tokenized-stock NAV on Base. Check price: Chainlink US stock price on Arbitrum. Orders fill only while every gap is under {MAX_GAP / 100}%.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- onboarding ---------- */
+function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast: (t: Toast) => void }) {
+  const [step, setStep] = useState(-1);
+  const [kind, setKind] = useState<Kind>("passkey");
+  const passkeys = acct.passkeysSupported();
+  const go = async (k: Kind) => {
+    setKind(k);
+    try {
+      onDone(await acct.create(k, setStep));
+    } catch (e) {
+      toast({ kind: "err", text: explainError(e) });
+      setStep(-1);
+    }
+  };
+  if (step >= 0)
+    return (
+      <div className="card">
+        <h2>Setting up</h2>
+        <ol className="steps">
+          {acct.STEPS.map((s, i) => (
+            <li key={s} className={i < step ? "done" : i === step ? "now" : ""}>
+              <span className="bullet">{i < step ? "✓" : i + 1}</span>
+              {i === 1 && kind === "passkey" ? "Your passkey account" : s}
+            </li>
+          ))}
+        </ol>
+        {step === 1 && kind === "passkey" && <p className="muted small">Approve the passkey prompt from your device.</p>}
+      </div>
+    );
+  return (
+    <div className="card onboard">
+      <h2>Try it with test money</h2>
+      <p className="muted">One tap gives you an account and $1,000 test dollars. No seed phrase, no fees to pay.</p>
+      {passkeys ? (
+        <>
+          <button className="cta" onClick={() => go("passkey")}>
+            Create account with passkey
+          </button>
+          <button className="link" onClick={() => go("key")}>
+            No passkey? Use a test key in this browser
+          </button>
+        </>
       ) : (
-        <button className="btn ghost" onClick={onConnect}>
-          Connect Freighter
+        <button className="cta" onClick={() => go("key")}>
+          Create test account
         </button>
       )}
-    </header>
-  );
-}
-
-function SessionPill({ nav }: { nav: NavInfo | null }) {
-  if (!nav) return <span className="pill">Reading market…</span>;
-  if (nav.state === 0 && nav.fresh)
-    return (
-      <span className="pill open">
-        <span className="pulse" /> Market live · closes in {until(nav.closes_at)}
-      </span>
-    );
-  if (nav.state === 0)
-    return <span className="pill warn">Market open · waiting for this session's prices</span>;
-  return (
-    <span className="pill closed">
-      {STATE_LABEL[nav.state]} · opens in {nav.next_open > 0n ? until(nav.next_open) : "—"}
-    </span>
-  );
-}
-
-function Stat({ label, value, live }: { label: string; value: string; live?: boolean }) {
-  return (
-    <div className="stat">
-      <span>{label}</span>
-      <b>
-        {value}
-        {live && <i className="livedot" title="Live" />}
-      </b>
     </div>
   );
 }
 
-function Orbit({ components, nav }: { components: Component[]; nav: NavInfo | null }) {
-  const n = components.length || 7;
-  return (
-    <div className="orbit" aria-label="The seven stocks in sMAG7">
-      <div className="ring r1" />
-      <div className="ring r2" />
-      <div className="spin">
-        {(components.length ? components : Array.from({ length: 7 }, () => null)).map((c, i) => {
-          const angle = (360 / n) * i;
-          const size = c ? 54 + (c.weight_bps - 1428) / 12 : 54;
-          return (
-            <div key={i} className="planet-arm" style={{ transform: `rotate(${angle}deg)` }}>
-              <div
-                className="planet"
-                style={{ width: size, height: size, background: COLORS[i], transform: `rotate(${-angle}deg)` }}
-              >
-                <div className="counter">
-                  <b>{c ? c.symbol : "…"}</b>
-                  <small>{c ? `$${fmt(c.price, 8, 0)}` : ""}</small>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
-      <div className="core">
-        <small>sMAG7</small>
-        <b>{nav ? `$${fmt(nav.nav, 8, 2)}` : "…"}</b>
-        <small>{nav ? (nav.fresh ? "live NAV" : "last NAV") : ""}</small>
-      </div>
-    </div>
-  );
-}
+/* ---------- trade ---------- */
+const BUY_PRESETS = [25, 50, 100, 250];
+const SELL_PRESETS = [25, 50, 100];
 
-function Trade(props: {
-  nav: NavInfo | null;
-  addr: string | null;
-  funded: boolean | null;
-  user: User | null;
-  onConnect: () => void;
-  onFund: () => void;
-  run: (label: string, f: () => Promise<{ hash: string }>) => Promise<boolean>;
-}) {
-  const { nav, addr, funded, user, onConnect, onFund, run } = props;
+function Trade(p: { m: Market; st: Status; me: Account; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void }) {
+  const { m, st, me, h, now, refresh, toast } = p;
   const [side, setSide] = useState<"buy" | "sell">("buy");
-  const [amount, setAmount] = useState("100");
+  const [amt, setAmt] = useState("100");
+  const [pct, setPct] = useState(100);
   const [quote, setQuote] = useState<bigint | null>(null);
-  const amt = parse7(amount);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [done, setDone] = useState<Fill | null>(null);
+  const lastOrder = useRef<boolean>(false);
+  const before = useRef<bigint>(-1n);
+
+  const shares = h?.shares ?? 0n;
+  const sellShares = (shares * BigInt(pct)) / 100n;
+  const usdIn = parse7(amt);
+  const value = h ? (shares * m.nav.nav) / 100_000_000n : 0n;
 
   useEffect(() => {
     let live = true;
     setQuote(null);
-    if (amt <= 0n || !nav) return;
     const t = setTimeout(async () => {
-      try {
-        const q = side === "buy" ? await quoteBuy(amt) : await quoteSell(amt);
-        if (live) setQuote(q);
-      } catch {
-        if (live) setQuote(null);
-      }
+      const q = side === "buy" ? (usdIn > 0n ? await quoteBuy(usdIn).catch(() => null) : null) : sellShares > 0n ? await quoteSell(sellShares).catch(() => null) : null;
+      if (live) setQuote(q);
     }, 250);
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [amt, side, nav?.nav]);
+  }, [side, usdIn, sellShares, m.nav.nav]);
 
-  const hasUsd = (user?.usd ?? 0n) > 0n;
-  const step = !addr ? 1 : funded === false ? 2 : !hasUsd && (user?.smag ?? 0n) === 0n ? 3 : 4;
-  const canFaucet = user ? user.faucetWait === 0n : false;
+  // An order that disappears either filled (a new fill of ours) or was refunded.
+  useEffect(() => {
+    const has = !!h?.order;
+    if (lastOrder.current && !has) {
+      const mine = m.fills.find((f) => f.user === me.address);
+      if (mine && mine.at !== before.current) {
+        setDone(mine);
+        before.current = mine.at;
+      } else toast({ kind: "err", text: "Your order was refunded: a pool limit stopped it." });
+    }
+    if (!lastOrder.current && has) before.current = m.fills.find((f) => f.user === me.address)?.at ?? -1n;
+    lastOrder.current = has;
+  }, [h?.order, m.fills, me.address, toast]);
 
-  const submit = async () => {
-    if (!addr || !quote) return;
-    // Accept up to 1% worse than the quote.
-    const min = (quote * 99n) / 100n;
-    const ok = await run(side === "buy" ? "Buy sMAG7" : "Sell sMAG7", () =>
-      side === "buy" ? actions.buy(addr, amt, min) : actions.sell(addr, amt, min),
-    );
-    if (ok) setAmount(side === "buy" ? "100" : "");
+  const act = async (label: string, build: (w: acct.Writers) => Promise<unknown>, ok: string) => {
+    setBusy(label);
+    try {
+      const hash = await me.send(build as never);
+      toast({ kind: "ok", text: ok, href: txUrl(hash) });
+      await refresh();
+    } catch (e) {
+      toast({ kind: "err", text: explainError(e) });
+    } finally {
+      setBusy(null);
+    }
   };
 
-  const max = side === "buy" ? user?.usd : user?.smag;
-  const over = max !== undefined && amt > max;
-  const tooBig = side === "buy" && amt > 1000n * D7;
-  const blocked = !nav?.tradable;
+  if (!h) return <div className="card loading">Reading your balance…</div>;
 
+  if (done)
+    return (
+      <div className="card filled">
+        <div className="big-ico">✓</div>
+        <h2>{done.buy ? "Bought" : "Sold"}</h2>
+        <p className="filled-line">
+          {fmt(done.shares, 7, 4)} sMAG7 {done.buy ? "for" : "→"} {usd7(done.usd)}
+        </p>
+        <p className="muted">at ${fmt(done.nav, 8)} per sMAG7, a price confirmed after you ordered.</p>
+        <button className="cta" onClick={() => setDone(null)}>
+          Done
+        </button>
+      </div>
+    );
+
+  if (h.order) return <OrderCard m={m} st={st} me={me} h={h} now={now} busy={busy} act={act} />;
+
+  const buyErr = usdIn === 0n ? "Enter an amount" : usdIn > h.usd ? "Not enough test dollars" : usdIn > BigInt(DEPLOY.config.max_trade) ? "Max $1,000 per order" : null;
+  const sellErr = shares === 0n ? "You have no sMAG7 yet" : null;
   return (
     <div className="card trade">
-      <ol className="steps">
-        <Step n={1} at={step} label="Connect Freighter">
-          <button className="btn" onClick={onConnect}>
-            Connect
-          </button>
-        </Step>
-        <Step n={2} at={step} label="Get test XLM for fees">
-          <button className="btn" onClick={onFund}>
-            Fund with Friendbot
-          </button>
-        </Step>
-        <Step n={3} at={step} label="Get 1,000 test dollars">
-          <button
-            className="btn"
-            disabled={!canFaucet}
-            onClick={() => addr && run("Faucet", () => actions.faucet(addr))}
-          >
-            {canFaucet ? "Get 1,000 tUSD" : user ? `Next drip in ${Math.ceil(Number(user.faucetWait) / 3600)}h` : "Get 1,000 tUSD"}
-          </button>
-        </Step>
-        <Step n={4} at={step} label="Buy the Magnificent Seven" />
-      </ol>
-
-      <div className={`ticket ${step < 4 ? "dim" : ""}`}>
-        <div className="tabs" role="tablist">
-          <button role="tab" aria-selected={side === "buy"} className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>
-            Buy
-          </button>
-          <button role="tab" aria-selected={side === "sell"} className={side === "sell" ? "on" : ""} onClick={() => setSide("sell")}>
-            Sell
-          </button>
+      <div className="bal">
+        <div>
+          <span className="muted small">Test dollars</span>
+          <b>{usd7(h.usd)}</b>
         </div>
-        <label className="field">
-          <span>{side === "buy" ? "You pay" : "You sell"}</span>
-          <div className="input">
-            <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" aria-label="Amount" />
-            <b>{side === "buy" ? "tUSD" : "sMAG7"}</b>
-          </div>
-          {user && (
-            <button className="link" onClick={() => max !== undefined && setAmount(fmt(max, 7, 7).replace(/,/g, ""))}>
-              Balance {fmt(max ?? 0n, 7, side === "buy" ? 2 : 4)}
-            </button>
-          )}
-        </label>
-        {side === "buy" && (
-          <div className="chips">
-            {["25", "100", "250", "1000"].map((v) => (
-              <button key={v} className="chip" onClick={() => setAmount(v)}>
+        <div>
+          <span className="muted small">sMAG7</span>
+          <b>{fmt(shares, 7, 4)}</b>
+          {shares > 0n && <span className="muted small">≈ {usd7(value)}</span>}
+        </div>
+      </div>
+
+      <div className="seg" role="tablist">
+        <button className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>
+          Buy
+        </button>
+        <button className={side === "sell" ? "on" : ""} onClick={() => setSide("sell")}>
+          Sell
+        </button>
+      </div>
+
+      {side === "buy" ? (
+        <>
+          <div className="presets">
+            {BUY_PRESETS.map((v) => (
+              <button key={v} className={amt === String(v) ? "on" : ""} onClick={() => setAmt(String(v))}>
                 ${v}
               </button>
             ))}
           </div>
-        )}
-        <div className="receive">
-          <span>You get</span>
-          <b>
-            {quote !== null ? (side === "buy" ? `${fmt(quote, 7, 4)} sMAG7` : `$${fmt(quote, 7, 2)}`) : "—"}
-          </b>
-          <small>0.30% fee · at NAV ${nav ? fmt(nav.nav, 8, 2) : "…"}</small>
-        </div>
-        <button
-          className="btn big"
-          disabled={!addr || step < 4 || !quote || over || tooBig || blocked}
-          onClick={submit}
-        >
-          {!addr
-            ? "Connect to trade"
-            : blocked
-              ? "Market closed"
-              : over
-                ? "Not enough balance"
-                : tooBig
-                  ? "1,000 max per trade"
-                  : side === "buy"
-                    ? "Buy sMAG7"
-                    : "Sell sMAG7"}
-        </button>
-        {user && (user.smag > 0n || user.usd > 0n) && (
-          <div className="holding">
-            <span>
-              You hold <b>{fmt(user.smag, 7, 4)} sMAG7</b>
-              {nav && <> ≈ ${fmt((user.smag * nav.nav) / P8, 7, 2)}</>}
-            </span>
-            <span>
-              <b>{fmt(user.usd, 7, 2)}</b> tUSD
-            </span>
+          <label className="amount">
+            <span>$</span>
+            <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars to spend" />
+          </label>
+          <p className="quote">{quote !== null ? <>≈ {fmt(quote, 7, 4)} sMAG7 · fee {FEE}%</> : <>&nbsp;</>}</p>
+          <button
+            className="cta"
+            disabled={!!buyErr || !!busy}
+            onClick={() => act("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn }), "Order placed. It fills at the next confirmed price.")}
+          >
+            {busy ? "Confirm on your device…" : (buyErr ?? `Buy for $${fmt(usdIn, 7)}`)}
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="presets">
+            {SELL_PRESETS.map((v) => (
+              <button key={v} className={pct === v ? "on" : ""} onClick={() => setPct(v)}>
+                {v === 100 ? "All" : `${v}%`}
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+          <p className="quote big">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7 ≈ {quote !== null ? usd7(quote) : "…"}</> : <>&nbsp;</>}</p>
+          <button
+            className="cta"
+            disabled={!!sellErr || !!busy || sellShares === 0n}
+            onClick={() => act("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }), "Order placed. It fills at the next confirmed price.")}
+          >
+            {busy ? "Confirm on your device…" : (sellErr ?? "Sell")}
+          </button>
+        </>
+      )}
+      <p className={`hint ${st.tone}`}>{st.why}</p>
     </div>
   );
 }
 
-function Step({ n, at, label, children }: { n: number; at: number; label: string; children?: React.ReactNode }) {
-  const state = at > n ? "done" : at === n ? "now" : "next";
-  return (
-    <li className={`step ${state}`}>
-      <span className="num">{state === "done" ? "✓" : n}</span>
-      <span className="lbl">{label}</span>
-      {state === "now" && children}
-    </li>
-  );
-}
-
-function Basket({ components, nav, readAt }: { components: Component[]; nav: NavInfo | null; readAt: number }) {
-  const total = components.reduce((a, c) => a + c.weight_bps, 0) || 1;
-  let acc = 0;
-  const stops = components
-    .map((c, i) => {
-      const from = (acc / total) * 100;
-      acc += c.weight_bps;
-      return `${COLORS[i]} ${from}% ${(acc / total) * 100}%`;
-    })
-    .join(", ");
-  return (
-    <div className="card basket">
-      <div className="card-head">
-        <h2>Inside one sMAG7</h2>
-        <span className="muted">{readAt ? `read ${ago(BigInt(Math.floor(readAt / 1000)))}` : ""}</span>
-      </div>
-      <div className="basket-body">
-        <div className="donut" style={{ background: components.length ? `conic-gradient(${stops})` : undefined }}>
-          <div>
-            <b>{nav ? `$${fmt(nav.nav, 8, 2)}` : "…"}</b>
-            <small>per sMAG7</small>
-          </div>
-        </div>
-        <ul className="legs">
-          {components.map((c, i) => (
-            <li key={c.symbol}>
-              <i style={{ background: COLORS[i] }} />
-              <span className="sym">{c.symbol}</span>
-              <span className="nm">{NAMES[c.symbol] ?? c.symbol}</span>
-              <span className="w">{(c.weight_bps / 100).toFixed(1)}%</span>
-              <a
-                className="src"
-                href={`https://basescan.org/address/${BASE_FEEDS[c.symbol]}#readContract`}
-                target="_blank"
-                rel="noreferrer"
-                title="Chainlink feed on Base"
-              >
-                ${fmt(c.price, 8, 2)} · {ago(c.source_time)}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-function Honest() {
+function OrderCard(p: {
+  m: Market;
+  st: Status;
+  me: Account;
+  h: Holdings;
+  now: number;
+  busy: string | null;
+  act: (label: string, build: (w: acct.Writers) => Promise<unknown>, ok: string) => Promise<void>;
+}) {
+  const { m, st, me, h, now, busy, act } = p;
+  const o = h.order!;
+  const placed = Number(o.placed_at);
+  const waited = now - placed;
+  const delayPct = Math.min(100, (waited / FILL_DELAY) * 100);
+  const priceIn = h.ready;
   const steps = [
-    { icon: "⛓", title: "Chainlink on Base", text: "Coinbase NAV feeds for the seven stocks" },
-    { icon: "↗", title: "Relay to Stellar", text: "Source time must move forward. No jump over 20%" },
-    { icon: "⏱", title: "Market-hours gate", text: "Trades only while US feeds are live, on prices set this session" },
-    { icon: "🛡", title: "Pool with limits", text: "1,000 per trade. Claims capped at 80% of the pool" },
+    { label: "Order placed", done: true },
+    { label: st.tone === "closed" ? `Market opens in ${until(Number(m.nav.next_open), now)}` : "Price confirmed after your order", done: priceIn },
+    { label: "Filled", done: false },
   ];
   return (
-    <section className="honest">
-      <h2>How a price gets here</h2>
-      <ol className="flow">
+    <div className="card order">
+      <div className="order-head">
+        <div className="spinner" aria-hidden />
+        <div>
+          <h2>{o.buy ? `Buying for ${usd7(o.amount)}` : `Selling ${fmt(o.amount, 7, 4)} sMAG7`}</h2>
+          <p className="muted small">placed {ago(placed, now)}</p>
+        </div>
+      </div>
+      <ol className="steps">
         {steps.map((s, i) => (
-          <li key={s.title} style={{ animationDelay: `${i * 0.6}s` }}>
-            <span className="ico" aria-hidden>
-              {s.icon}
-            </span>
-            <b>{s.title}</b>
-            <small>{s.text}</small>
+          <li key={i} className={s.done ? "done" : i === steps.findIndex((x) => !x.done) ? "now" : ""}>
+            <span className="bullet">{s.done ? "✓" : i + 1}</span>
+            {s.label}
           </li>
         ))}
       </ol>
-    </section>
-  );
-}
-
-function LpCard(props: {
-  pool: Pool | null;
-  nav: NavInfo | null;
-  addr: string | null;
-  user: User | null;
-  run: (label: string, f: () => Promise<{ hash: string }>) => Promise<boolean>;
-}) {
-  const { pool, nav, addr, user, run } = props;
-  const [amount, setAmount] = useState("");
-  const amt = parse7(amount);
-  const exposure = pool && pool.exposure_bps >= 0n ? Number(pool.exposure_bps) / 100 : null;
-  return (
-    <div className="card lp">
-      <div className="card-head">
-        <h2>Back the pool</h2>
-        <span className="muted">LPs take the other side and keep the fees</span>
-      </div>
-      <div className="gauge" aria-label="Holder claims as a share of the pool's cap">
+      {st.tone === "open" && !priceIn && (
         <div className="bar">
-          <div className="fill" style={{ width: `${Math.min(100, ((exposure ?? 0) / 80) * 100)}%` }} />
-          <span className="cap">80% cap</span>
+          <span style={{ width: `${delayPct}%` }} />
         </div>
-        <div className="gauge-row">
-          <span>
-            Holders' claims <b>${pool ? fmt(pool.liability, 7, 0) : "…"}</b>
-          </span>
-          <span>
-            LP equity <b>${pool ? fmt(pool.lp_equity, 7, 0) : "…"}</b>
-          </span>
-          <span>
-            Used <b>{exposure !== null ? `${exposure.toFixed(2)}%` : "…"}</b>
-          </span>
-        </div>
-      </div>
-      {user && user.lp > 0n && (
-        <p className="holding">
-          Your LP position: <b>${fmt(user.lpValue, 7, 2)}</b>
-        </p>
       )}
-      <div className="input">
-        <input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Amount in tUSD" aria-label="LP amount" />
-        <b>tUSD</b>
-      </div>
-      <div className="row">
-        <button
-          className="btn"
-          disabled={!addr || amt <= 0n || !nav?.tradable}
-          onClick={() => addr && run("Add liquidity", () => actions.lpDeposit(addr, amt)).then((ok) => ok && setAmount(""))}
-        >
-          Add
-        </button>
-        <button
-          className="btn ghost"
-          disabled={!addr || !user || user.lp === 0n || !nav?.tradable || !pool}
-          onClick={() => {
-            if (!addr || !user || !pool || pool.lp_equity <= 0n) return;
-            // Convert the dollar amount to LP shares; empty means everything.
-            const shares = amt > 0n ? (amt * pool.lp_supply) / pool.lp_equity : user.lp;
-            run("Remove liquidity", () => actions.lpWithdraw(addr, shares > user.lp ? user.lp : shares)).then(
-              (ok) => ok && setAmount(""),
-            );
-          }}
-        >
-          Remove
-        </button>
-      </div>
+      <p className={`hint ${st.tone}`}>
+        {st.tone === "open" ? (priceIn ? "Your price is in. The fill lands in a few seconds." : "Your order fills at the first price confirmed at least 20 seconds after you ordered, so nobody can trade on a price they saw first.") : st.why}
+      </p>
+      <button
+        className="ghost"
+        disabled={!!busy || (priceIn && st.tone === "open")}
+        onClick={() => act("cancel", (w) => w.vault.cancel({ user: me.address }), o.buy ? "Cancelled. Your dollars are back." : "Cancelled. Your sMAG7 is back.")}
+      >
+        {busy === "cancel" ? "Confirm on your device…" : "Cancel order"}
+      </button>
     </div>
   );
 }
 
-function Rules() {
+/* ---------- latest trades ---------- */
+function Trades({ fills, me, now }: { fills: Fill[]; me?: string; now: number }) {
+  if (fills.length === 0) return null;
   return (
-    <div className="card rules">
-      <div className="card-head">
-        <h2>Plain rules</h2>
-      </div>
+    <div className="card trades">
+      <h3>Latest fills</h3>
       <ul>
-        <li>
-          <b>What you own.</b> A claim on the pool worth the basket's price, not the shares themselves.
-        </li>
-        <li>
-          <b>When you can trade.</b> Sunday 8 pm to Friday 8 pm New York, when the US stock feeds are live. NYSE holidays
-          observed. Weekends are closed so nobody trades on a frozen price.
-        </li>
-        <li>
-          <b>Equal weight.</b> Each stock is 1/7. Anyone can rebalance once every 30 days; the price does not change.
-        </li>
-        <li>
-          <b>If the pool runs short.</b> Buys stop and sellers split the pool fairly. Sells can never be paused.
-        </li>
-        <li>
-          <b>Testnet.</b> tUSD has no value. Nothing here is an offer of securities or investment advice.
-        </li>
+        {fills.slice(0, 6).map((f, i) => (
+          <li key={i}>
+            <span className={`tag ${f.buy ? "b" : "s"}`}>{f.buy ? "Buy" : "Sell"}</span>
+            <span>{usd7(f.usd)}</span>
+            <span className="muted">@ ${fmt(f.nav, 8)}</span>
+            <span className="muted right">
+              {f.user === me ? "you · " : ""}
+              {ago(Number(f.at), now)}
+            </span>
+          </li>
+        ))}
       </ul>
     </div>
   );
 }
 
-function Footer() {
-  const link = (id: string) => `${DEPLOY.explorer}/contract/${id}`;
+/* ---------- pool ---------- */
+function PoolView(p: { m: Market; me: Account | null; h: Holdings | null; refresh: () => Promise<unknown>; toast: (t: Toast) => void; goTrade: () => void }) {
+  const { m, me, h, refresh, toast, goTrade } = p;
+  const [amt, setAmt] = useState("500");
+  const [busy, setBusy] = useState(false);
+  const pool = m.pool;
+  const exposure = Number(pool.exposure_bps) / 100;
+  const v = parse7(amt);
+  const run = async (build: (w: acct.Writers) => Promise<unknown>, ok: string) => {
+    if (!me) return;
+    setBusy(true);
+    try {
+      const hash = await me.send(build as never);
+      toast({ kind: "ok", text: ok, href: txUrl(hash) });
+      await refresh();
+    } catch (e) {
+      toast({ kind: "err", text: explainError(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const lpShares = h && h.lpValue > 0n ? (h.lp * v) / h.lpValue : 0n;
   return (
-    <footer className="foot">
-      <span>Orbit7 · Stellar Testnet · open source</span>
-      <a href={link(DEPLOY.vault)} target="_blank" rel="noreferrer">
-        Index vault
-      </a>
-      <a href={link(DEPLOY.relay)} target="_blank" rel="noreferrer">
-        NAV relay
-      </a>
-      <a href={link(DEPLOY.usd)} target="_blank" rel="noreferrer">
-        Test dollar
-      </a>
-    </footer>
+    <main className="narrow">
+      <div className="card">
+        <h2>The pool</h2>
+        <p className="muted">Liquidity providers take the other side of every trade. When the index falls they gain, when it rises they pay. Buys stop when holders' claims reach 80% of the pool.</p>
+        <div className="stats">
+          <div>
+            <span className="muted small">Pool</span>
+            <b>{usd7(pool.assets, 0)}</b>
+          </div>
+          <div>
+            <span className="muted small">Holders' claims</span>
+            <b>{usd7(pool.liability, 0)}</b>
+          </div>
+          <div>
+            <span className="muted small">sMAG7 out</span>
+            <b>{fmt(pool.supply, 7, 2)}</b>
+          </div>
+        </div>
+        <div className="gauge" aria-label={`Exposure ${exposure.toFixed(1)}% of 80% limit`}>
+          <span style={{ width: `${Math.min(100, (exposure / 80) * 100)}%` }} />
+        </div>
+        <p className="muted small">Exposure {exposure.toFixed(1)}% of the 80% limit</p>
+        <WeightBar components={m.components} />
+      </div>
+      <div className="card">
+        <h3>Your share</h3>
+        {!me || !h ? (
+          <button className="ghost" onClick={goTrade}>
+            Create an account first
+          </button>
+        ) : (
+          <>
+            <p className="filled-line">{usd7(h.lpValue)}</p>
+            <label className="amount">
+              <span>$</span>
+              <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars" />
+            </label>
+            <div className="row2">
+              <button className="cta" disabled={busy || v === 0n || v > h.usd} onClick={() => run((w) => w.vault.lp_deposit({ user: me.address, usd_in: v }), "Added to the pool.")}>
+                Add
+              </button>
+              <button
+                className="ghost"
+                disabled={busy || lpShares === 0n || lpShares > h.lp}
+                onClick={() => run((w) => w.vault.lp_withdraw({ user: me.address, lp_shares: lpShares }), "Withdrawn from the pool.")}
+              >
+                Withdraw
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </main>
   );
 }
 
-function ToastView({ toast, onClose }: { toast: NonNullable<Toast>; onClose: () => void }) {
-  const ref = useRef(onClose);
-  ref.current = onClose;
-  useEffect(() => {
-    if (toast.kind === "busy") return;
-    const id = setTimeout(() => ref.current(), 9000);
-    return () => clearTimeout(id);
-  }, [toast]);
+/* ---------- how it works ---------- */
+function How({ m, now }: { m: Market; now: number }) {
+  const rows = useMemo(
+    () => [
+      ["Market clock", "NYSE calendar as a contract: 24/5 sessions, holidays and early closes, 2026–2035.", C.clock],
+      ["Index price relay", "Chainlink tokenized-stock NAV (Base), copied round by round.", C.indexRelay],
+      ["Check price relay", "Chainlink US stock price (Arbitrum), copied round by round.", C.checkRelay],
+      ["Vault and sMAG7 token", "Takes orders, checks both prices and the clock, fills.", C.vault],
+      ["Test dollar", "Faucet: $1,000 a day per account. No value.", C.usd],
+    ],
+    [],
+  );
+  const age = now - Number(m.nav.oldest_check);
   return (
-    <div className={`toast ${toast.kind}`} role="status">
-      <span>{toast.text}</span>
-      {toast.hash && (
-        <a href={`${DEPLOY.explorer}/tx/${toast.hash}`} target="_blank" rel="noreferrer">
-          View on Stellar.Expert
-        </a>
-      )}
-      <button aria-label="Close" onClick={onClose}>
-        ×
-      </button>
-    </div>
+    <main className="narrow">
+      <div className="card">
+        <h2>How a buy fills</h2>
+        <div className="flow">
+          <div className="node src">
+            <b>Base</b>
+            <span>Chainlink NAV</span>
+          </div>
+          <div className="node src">
+            <b>Arbitrum</b>
+            <span>Chainlink price</span>
+          </div>
+          <div className="arrow">
+            <i />
+          </div>
+          <div className="node">
+            <b>Relayer</b>
+            <span>copies each round every 30s</span>
+          </div>
+          <div className="arrow">
+            <i />
+          </div>
+          <div className="node guard">
+            <b>Price guard</b>
+            <span>market open · both fresh · gap &lt; {MAX_GAP / 100}%</span>
+          </div>
+          <div className="arrow">
+            <i />
+          </div>
+          <div className="node fill">
+            <b>Fill</b>
+            <span>at a price confirmed after your order</span>
+          </div>
+        </div>
+        <ul className="rules">
+          <li>
+            <b>Two sources must agree.</b> Every stock is priced twice, by independent Chainlink feeds on two chains. If any pair is more than {MAX_GAP / 100}% apart, nothing fills.
+          </li>
+          <li>
+            <b>Only while the US market trades.</b> The clock contract knows the NYSE calendar. Orders placed on a weekend or holiday wait for the open, and you can cancel until then.
+          </li>
+          <li>
+            <b>No trading on a price you saw first.</b> An order fills at the first price confirmed {FILL_DELAY}s or more after it was placed.
+          </li>
+        </ul>
+        <p className="muted small">Prices last confirmed {age < 120 ? `${age}s` : until(now + age, now)} ago. Anyone can check every stored price against its Chainlink round with <code>npm run verify</code>.</p>
+      </div>
+      <div className="card">
+        <h3>Contracts on testnet</h3>
+        <ul className="contracts">
+          {rows.map(([name, what, id]) => (
+            <li key={id}>
+              <div>
+                <b>{name}</b>
+                <span className="muted small">{what}</span>
+              </div>
+              <a href={contractUrl(id)} target="_blank" rel="noreferrer">
+                {short(id)}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p className="muted small">
+          What you trust: our relayer, to copy prices faithfully and stay online. The contracts limit it: source times only move forward, one post moves a price at most 30%, and the two sources must still agree.
+        </p>
+      </div>
+    </main>
   );
 }
