@@ -1,0 +1,10 @@
+{
+  "network": "testnet",
+  "rpcUrl": "https://soroban-testnet.stellar.org",
+  "networkPassphrase": "Test SDF Network ; September 2015",
+  "friendbot": "https://friendbot.stellar.org",
+  "explorer": "https://stellar.expert/explorer/testnet",
+  "relay": "CDCTH2UQWB4QJ5N5JDFREATCNJEPANEZLOBXDPOF7V5XPOF66EQVAQIL",
+  "usd": "CA5FN6GLI5RRCS64O4F2RL5UPZKWVP4QFQVJ6JH23EMWYFLQX7SZDOQ4",
+  "vault": "CC6KAI3RLNZWEVTYMAPHGPY67V2OYO7GVAD6JZOS7TT437NFMU5EWBVM"
+}

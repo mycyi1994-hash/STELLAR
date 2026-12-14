@@ -1,0 +1,25 @@
+# Keeps the NAV relay alive: posts the seven Chainlink prices (or a heartbeat) every minute for
+# ~55 minutes per run, started every hour on weekdays. Needs the repository secret RELAYER_SECRET.
+name: NAV relayer
+on:
+  schedule:
+    - cron: "0 * * * 0-5"
+  workflow_dispatch:
+concurrency: relayer
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+        working-directory: relayer
+      - name: Relay for 55 minutes
+        working-directory: relayer
+        env:
+          RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
+          RELAY_CONTRACT_ID: CDCTH2UQWB4QJ5N5JDFREATCNJEPANEZLOBXDPOF7V5XPOF66EQVAQIL
+          INTERVAL_SECONDS: "60"
+        run: timeout 3300 node relay.mjs --loop || [ $? -eq 124 ]
