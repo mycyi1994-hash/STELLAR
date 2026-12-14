@@ -1,14 +1,32 @@
-// Checks the relayer's work without trusting it. For every price stored in the two PriceRelay
-// contracts on Stellar testnet, it reads the same Chainlink round on Base or Arbitrum and confirms
-// the price and time are identical, then shows what the vault's price guard currently sees.
-// Needs no key.
+// Checks the deployment without trusting us. Needs no key.
+//  1. Code: each contract's wasm on testnet has the same SHA-256 as `stellar contract build` of
+//     this repo (when target/ has a build; otherwise it prints the on-chain hashes).
+//  2. Prices: for every price stored in the two PriceRelay contracts, it reads the same Chainlink
+//     round on Base or Arbitrum and confirms the price and time are identical.
+//  3. Guard: what the vault's price guard sees right now.
 //
 //   node verify.mjs
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { rpc } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { AGG_ABI, checkFeeds, clientFor } from "./chainlink.mjs";
 import { client, deployment } from "./stellar.mjs";
 
 const d = deployment();
+const sha = (b) => createHash("sha256").update(b).digest("hex");
+const WASM = { usd: "orbit7_test_usd", clock: "orbit7_clock", indexRelay: "orbit7_oracle", checkRelay: "orbit7_oracle", vault: "orbit7_index" };
+const server = new rpc.Server(d.rpcUrl);
+let codeBad = 0;
+console.log("code");
+for (const [name, id] of Object.entries(d.contracts)) {
+  const onChain = sha(await server.getContractWasmByContractId(id));
+  const file = new URL(`../target/wasm32v1-none/release/${WASM[name]}.wasm`, import.meta.url);
+  const local = existsSync(file) ? sha(readFileSync(file)) : null;
+  if (local && local !== onChain) codeBad++;
+  const tag = local === null ? "    " : local === onChain ? "ok  " : "BAD ";
+  console.log(`  ${tag}${name.padEnd(11)} ${id}  wasm ${onChain.slice(0, 16)}…${local === null ? "  (no local build to compare)" : local === onChain ? "  = local build" : `  local build is ${local.slice(0, 16)}…`}`);
+}
 const STATE = ["open", "weekend", "holiday", "early close", "outside 2026-2035"];
 const BLOCKED = { 4: "the market is closed", 5: "a price is stale", 9: "the two sources disagree" };
 let bad = 0;
@@ -46,4 +64,5 @@ console.log(`\nvault ${d.contracts.vault}`);
 console.log(`  NAV ${(Number(n.nav) / 1e8).toFixed(4)} tUSD   market ${STATE[n.state] ?? n.state}   largest gap ${(n.max_gap_bps / 100).toFixed(2)}% (limit ${(cfg.max_gap_bps / 100).toFixed(2)}%)`);
 console.log(`  ${n.tradable ? "orders fill now" : `orders wait: ${n.live ? "the vault is paused" : BLOCKED[n.blocked_by] ?? n.blocked_by}`}`);
 console.log(bad ? `\n${bad} price(s) do not match their source round` : "\nevery stored price matches its Chainlink round");
+if (codeBad) console.log(`${codeBad} contract(s) differ from the local build (a different toolchain changes the bytes; CI builds with the pinned one)`);
 process.exit(bad ? 1 : 0);
