@@ -1,0 +1,41 @@
+# Security
+
+Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and the test dollars have no value. Please report problems by opening an issue.
+
+## Who can do what
+
+| Role | Can | Cannot |
+| --- | --- | --- |
+| Admin (`deployments/testnet.json` → `admin`) | Start the index once; pause and resume new buys and LP deposits; rotate a relay's relayer key; change a relay's per-post move limit | Move anyone's dollars or sMAG7; pause sells, cancels or LP withdrawals; set a price |
+| Relayer (`relayer`) | Post prices to both relays | Back-date a price, post one dated in the future, or move a price more than the limit (30%) in one post |
+| Anyone | Place and cancel their own order; call `settle`; call `rebalance` once per 30 days; take test dollars from the faucet | Cancel someone else's order; fill an order early |
+
+## Threats and what stops them
+
+**Trading on a price before Stellar sees it.** A price on Stellar lags Base by the relayer's read-to-land time. An order fills only at an index price confirmed at least `fill_delay` (20 s) after the order was placed, and the relayer re-reads any price more than 15 s old before posting. *Residual:* if a post takes longer than about 5 s to land after its read, a watcher gains a few seconds of foresight. Test: `a_buy_fills_only_at_a_price_confirmed_after_the_fill_delay`.
+
+**Cancelling once the fill price is known.** `cancel` fails with `OrderReady` once the order's price has arrived and the guard allows a fill. *Residual:* if the guard blocks fills after the price arrives (the sources split, or a price goes stale), cancelling is allowed again, so the owner can see a price before deciding. This needs the guard to trip at that moment. Test: `an_order_can_be_cancelled_until_its_price_arrives`.
+
+**Feed lag inside its deviation threshold.** Chainlink feeds update on a deviation threshold or a heartbeat, so the stored price can trail the market by up to that threshold while still being the newest round. Someone watching the underlying stock can trade inside that band. The 0.30% fee covers part of it; LPs carry the rest.
+
+**A wrong price from one source.** Every stock must agree within `max_gap_bps` (3%) across the two relays, both relays must have confirmed their prices within 5 minutes, and the check price must be under 2 days old. Otherwise nothing fills. Tests: `the_price_guard_stops_fills_when_the_feeds_disagree_or_go_quiet`, `an_old_check_round_blocks_fills`.
+
+**A price frozen over a weekend or holiday.** MarketClock says when the market is open, and every index price must be dated after the current session stretch began. Orders wait and fill at the first new price. After 2035 the clock reports out of range, which counts as closed. Tests: `weekend_orders_wait_for_a_price_from_after_the_reopening`, the clock and session tests.
+
+**A compromised relayer key.** It posts to both relays, so it could move both prices together, up to 30% per post, and trade against the pool. `npm run verify` compares every stored price with its Chainlink round, so this is detectable. The admin can pause buys and rotate the key. Removing this trust needs signed price reports verified on-chain.
+
+**A real move larger than the per-post limit.** A relay refuses a round that moves more than 30%, and then the vault stops filling (stale prices). The admin raises the limit with `set_max_move_bps`, the round posts, and the limit goes back. Test: `rejects_bad_posts`.
+
+**LPs acting on a move before it lands.** LP deposits and withdrawals are immediate at the stored prices, not orders. An LP who sees the index rising on Base can withdraw before the price reaches Stellar and leave the loss to the other LPs. The edge is bounded by the relayer's latency. Making LP moves orders too is the fix.
+
+**The pool running short.** A buy that would push holders' claims past 80% of LP equity is refunded at settlement, and LP withdrawals that would pass it fail. If the index still rises past what the pool holds, buys are refunded and every seller gets a pro-rata share instead of NAV. Tests: `a_buy_past_the_exposure_cap_is_refunded`, `a_short_pool_refunds_buys_and_pays_sellers_pro_rata`, `lp_withdrawal_respects_the_cap`.
+
+**Money leaking in the accounting.** `random_sequences_never_lose_track_of_money` runs 300 random steps (orders, cancels, settles, price moves, LP moves) and checks after each that dollars are conserved, escrowed dollars equal open buys, escrowed sMAG7 equals open sells, and the supply and order counts match.
+
+**Filling the order queue.** At most 50 orders wait at once (`QueueFull`), one per account, and `settle` fills at most 10 per call. Someone with many funded accounts could hold the queue full until their orders fill or they cancel. Each order escrows real (test) funds.
+
+## In the browser
+
+- **Passkey accounts** are Smart Account Kit wallets (OpenZeppelin `stellar-accounts` v0.8.0 build with the WebAuthn verifier). The kit is unaudited.
+- **The fee account** is a random testnet key in `localStorage`, funded by Friendbot. It pays fees and is not a signer on the passkey wallet, so a page script that reads it can spend test XLM but not move the user's money.
+- **Test-key accounts** keep the account key itself in `localStorage`. Anything that can run script on the page can take it. They exist for devices without passkeys, on testnet only.

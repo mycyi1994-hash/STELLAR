@@ -1,93 +1,105 @@
-# Orbit7: the Magnificent Seven on Stellar
+# Orbit7: the Magnificent Seven in one token, on Stellar
 
-**sMAG7 is one token that follows Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla and Alphabet in equal parts, on Stellar, priced by Chainlink.**
+**sMAG7 follows Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla and Alphabet in equal parts. An order fills only when two independent Chainlink sources agree on every stock and the US market is open.**
 
-Stellar has no tokenized US stocks yet. DTCC plans to bring Russell 1000 stocks and index ETFs to Stellar in 2027. Orbit7 lets someone holding dollars on Stellar get exposure to the largest US companies **today**, with the rules that tokenized stocks need built in from day one: trade only while the US market is live, never on a frozen price, and never more than the pool can pay.
+Stellar has tokenized funds that track US stocks (JQQQ follows the Nasdaq-100), but they sit behind whitelists and $100,000 minimums, and no contract on Stellar can ask whether the US market is open. Orbit7 adds the two pieces any stock product on Soroban needs, and shows them working on a small index anyone can try:
 
-Built for **Stellar Hacks: Full Orbit** (14–29 Dec 2026). Testnet only.
+- **MarketClock**: the NYSE calendar as a contract. 24/5 sessions, holidays and early closes for 2026–2035, computed from the exchange rules and checked day by day against `exchange_calendars`.
+- **A two-source price guard**: every stock is priced by Chainlink's tokenized-stock NAV on Base and checked against Chainlink's US stock price on Arbitrum. If any pair is more than 3% apart, or either is stale, nothing fills.
 
-| | |
-| --- | --- |
-| Index vault (sMAG7, SEP-41) | [`CC6KAI3RLNZWEVTYMAPHGPY67V2OYO7GVAD6JZOS7TT437NFMU5EWBVM`](https://stellar.expert/explorer/testnet/contract/CC6KAI3RLNZWEVTYMAPHGPY67V2OYO7GVAD6JZOS7TT437NFMU5EWBVM) |
-| NAV relay (SEP-40) | [`CDCTH2UQWB4QJ5N5JDFREATCNJEPANEZLOBXDPOF7V5XPOF66EQVAQIL`](https://stellar.expert/explorer/testnet/contract/CDCTH2UQWB4QJ5N5JDFREATCNJEPANEZLOBXDPOF7V5XPOF66EQVAQIL) |
-| Test dollar tUSD (SEP-41 + faucet) | [`CA5FN6GLI5RRCS64O4F2RL5UPZKWVP4QFQVJ6JH23EMWYFLQX7SZDOQ4`](https://stellar.expert/explorer/testnet/contract/CA5FN6GLI5RRCS64O4F2RL5UPZKWVP4QFQVJ6JH23EMWYFLQX7SZDOQ4) |
-| First relayed prices | [tx `7ebc569e…7b57`](https://stellar.expert/explorer/testnet/tx/7ebc569e19e72148c209d03b9a3435ce2bb588ee9bb0d7a9847a7cc9422b7b57) |
-| First buy (100 tUSD → 0.997 sMAG7) | [tx `b4243464…f9c6`](https://stellar.expert/explorer/testnet/tx/b42434649c41b57aa332c5006cb715a938364d031e869409a0662e265951f9c6) |
+Built for Stellar Hacks: Full Orbit (14–29 Dec 2026). **Testnet only.** sMAG7 is a synthetic price exposure, not shares; the test dollars have no value.
 
-## Try it in three minutes
+## Run it
 
-1. Install [Freighter](https://freighter.app) and switch it to **Testnet**.
-2. Open the app and press **Connect**. If the account is new, press **Fund with Friendbot** for test XLM.
-3. Press **Get 1,000 tUSD** (once a day per address).
-4. Pick **$100** and press **Buy sMAG7**. Sell the same way.
+Needs Node 22.12+.
 
-Trading is open **Sunday 8 pm to Friday 8 pm New York** (Monday 01:00 to Saturday 01:00 UTC in winter), the hours the Chainlink US-equity feeds are live. Outside them the app shows when it reopens.
-
-## How it works
-
-```
-Chainlink NAV feeds on Base mainnet (Coinbase AAPL, MSFT, NVDA, AMZN, META, TSLA, GOOGL)
-        │  relayer reads latestRoundData(): answer, updatedAt, roundId
-        ▼
-NavRelay (Soroban)  ── source time must move forward, never in the future, ≤ 20% move per post;
-        │                     an unchanged round re-posted each minute refreshes checked_at (heartbeat)
-        │  quotes()                     also readable as SEP-40: lastprice(), decimals(), assets()
-        ▼
-IndexVault (Soroban) ── NAV = Σ units × price, equal weight
-        │  buy / sell at NAV − 0.30%, only while the US feeds are live, every price confirmed
-        │  by the relayer within 5 min and set after the feeds last reopened
-        │  LPs fund the pool and take the other side; claims capped at 80% of LP equity
-        ▼
-sMAG7 (SEP-41 token in your wallet)
+```bash
+npm install
+npm run demo
 ```
 
-**Synthetic, and honest about it.** sMAG7 tracks the basket's price; the vault does not hold shares. A buyer's dollars go to a pool funded by liquidity providers (LPs). When the index rises, LPs owe holders more; when it falls, LPs keep the difference; LPs collect every fee. The contract enforces the limits that keep that promise payable:
+`npm run demo` makes a brand-new testnet account, takes $1,000 test dollars from the faucet, buys $100 of sMAG7, waits for the fill at the next confirmed price, sells it back, and prints a link for every transaction. When the market is closed it says so, cancels the order and gets the dollars back.
 
-| Rule | Where |
+| Command | What it does |
 | --- | --- |
-| Trades and LP moves only while the US feeds are live (FeedHours: Sunday 20:00 to Friday 20:00 New York, NYSE holidays and early closes computed from the exchange rules and checked day by day for 2026–2035 against exchange_calendars, US daylight-saving rule; closed outside those years) | `contracts/session`, `IndexVault::live_prices` |
-| Every price confirmed as the newest Chainlink round within 5 minutes (relayer heartbeat), **and** set (by its Chainlink `updatedAt`) after the feeds last reopened, so a price frozen over a weekend or holiday is never used | `IndexVault::live_prices`, `session::status` |
-| A relayed price cannot go back in time, be dated in the future, or move more than 20% in one post | `NavRelay::post` |
-| At most 1,000 per trade | `IndexVault::buy` / `sell` |
-| Holder claims ≤ 80% of LP equity after any buy or LP withdrawal | `IndexVault::check_cap` |
-| If the pool is ever short, buys and LP deposits stop and every seller gets a pro-rata share | `IndexVault::sell`, `Error::Insolvent` |
-| Admin can pause buys and LP deposits only; sells and withdrawals cannot be paused | `IndexVault::set_paused` |
-| Anyone can rebalance to equal weight every 30 days without changing NAV | `IndexVault::rebalance` |
+| `npm run web` | The app at http://localhost:5173: passkey account, buy and sell, order tracking, pool |
+| `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build, and every stored price equals its Chainlink round on Base or Arbitrum |
+| `cargo test` | 30 contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test |
+| `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
+| `RELAYER_SECRET=S… npm run relay` | The relayer for your deployment |
+| `npm run gap` | Recomputes the price guard's limits from two weeks of Chainlink history |
 
-Why the weekend gate matters: tokenized-stock feeds freeze from Friday's close to Sunday evening, then reprice. Anyone allowed to trade against the frozen Friday price on Sunday afternoon, knowing the weekend's news, is trading against the pool with a free option. Orbit7 closes that door in the contract, not in the UI.
+## On testnet
+
+| Contract | ID |
+| --- | --- |
+| Vault and sMAG7 token (SEP-41) | [`CB4573JA…4T7Y`](https://stellar.expert/explorer/testnet/contract/CB4573JAIQS3XQJISLYXD7FAZGS442DZUCTBIPH2KPSQJESNAEQ24T7Y) |
+| MarketClock | [`CCHFBEYY…ZXRI`](https://stellar.expert/explorer/testnet/contract/CCHFBEYYKZVKOTLR2IXUBDELYQQUSDWQOB4PL3PJHKODIILAI22BZXRI) |
+| Index price relay, Chainlink NAV on Base (SEP-40) | [`CCHAFAMH…6FNB`](https://stellar.expert/explorer/testnet/contract/CCHAFAMH2S3NNIWWPXAEOTMC3ZCWJLJ3XLIA54FJ6TWIS3WLVE656FNB) |
+| Check price relay, Chainlink price on Arbitrum (SEP-40) | [`CBYNAUR3…4GS6`](https://stellar.expert/explorer/testnet/contract/CBYNAUR3TC62XAERM7QNXCNNFYNLM2AB6FKTIWSEOMHABUF72QT24GS6) |
+| Test dollar with faucet (SEP-41) | [`CDQAYVNW…K6OJ`](https://stellar.expert/explorer/testnet/contract/CDQAYVNWJBOM2QGHDA2XEMMKOBLZ3E7OMHAW4BXPQIFMXQEATEH2K6OJ) |
+
+All IDs, the admin and relayer addresses and the vault's configuration are in [`deployments/testnet.json`](deployments/testnet.json).
+
+First round trip, by `npm run demo` on 14 Dec 2026 with the market open: a [buy order](https://stellar.expert/explorer/testnet/tx/bb46fe78a51d2d187562ccaaa2729aa40766a6bfe7241555b8e8dd3ebca9b1a1) filled by the relayer's `settle` about 50 seconds later at NAV 99.7675, then a [sell order](https://stellar.expert/explorer/testnet/tx/9196b4f4e42de7302e49aa4dfc242083ae5c35267269a2e29989f37df6a7f77d) at the same NAV; $1,000.00 became $999.40 (0.30% fee each way). Every account that has traded so far is ours, made while testing.
+
+## How an order fills
+
+```
+Chainlink NAV, Base                         Chainlink US stock price, Arbitrum
+(Coinbase AAPL … GOOGL)                     (AAPL / USD … GOOGL / USD)
+          │                                             │
+          └── relayer: reads both every 30 s, posts each round with its id and time ──┘
+                                     ▼
+      Index relay  +  Check relay   (a source time only moves forward; one post moves a price ≤ 30%)
+                                     ▼
+  Vault.settle (anyone may call) fills an order only if
+    · MarketClock says the market is open, and every price is from after the last reopening
+    · both relays confirmed their prices in the last 5 minutes; the check price is under 2 days old
+    · every stock's two prices are within 3%
+    · the index price was confirmed at least 20 s after the order was placed
+                                     ▼
+                        sMAG7 (buy) or dollars (sell)
+```
+
+**Why orders, not instant trades.** A relayed price is always a little old. If buys filled at the stored price, anyone watching Base could buy just before a rise reaches Stellar. Here an order fills only at a price confirmed 20 seconds or more after it was placed, and the relayer re-reads any price more than 15 seconds old before posting it. An order can be cancelled until its price has arrived, not after.
+
+**Why market hours.** Tokenized-stock feeds freeze from Friday's close to Sunday evening, then reprice. An order placed on Saturday waits, and fills only at a price set after the reopening, never at Friday's.
+
+**Why 3%.** `npm run gap` replays every Chainlink round from 30 Nov to 12 Dec 2026, minute by minute ([`tools/data/gap-history.json`](tools/data/gap-history.json)). In regular hours the two sources were within 0.59% in 99% of minutes. Overnight the Arbitrum price stays at the last close while the NAV keeps moving, and the gap passed 3% in 10.5% of overnight minutes. So a 3% limit stops 0.05% of regular-hours minutes and pauses fills through large overnight moves until the open confirms them. The oldest check price during feed hours was 23 hours, so the 2-day limit only fires if that feed stops.
+
+**The pool.** The vault holds no shares. Liquidity providers fund a dollar pool and take the other side of every trade: they gain when the index falls, pay when it rises, and keep the 0.30% fees. A buy is refunded if holders' claims would pass 80% of LP equity. If the pool is ever short, buys stop and sellers get a pro-rata share. The admin can pause new buys and LP deposits; sells, cancels and withdrawals cannot be paused.
+
+## The app
+
+One screen. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees; it cannot move your money. Pick $25–$250 and press Buy, and a card follows the order from placed, to price confirmed, to filled. Tap a stock in the orbit, or open **Price check**, to see both of its prices.
+
+Devices without passkeys can use a test key kept in the browser instead.
+
+## What you trust, and what is not done
+
+- **Our relayer** (`GB67…FDXG`) copies prices and must stay online. The contracts stop it from back-dating a price or moving one more than 30% in a post, and a price more than 3% off would have to be faked on both relays to pass the guard. It posts both, so it could. `npm run verify` lets anyone audit every stored price against Chainlink. Removing this trust needs signed reports verified on-chain (Chainlink Data Streams or Pyth Pro on Stellar); both need paid access, so they are not here.
+- **Both sources are Chainlink.** They are different feeds on different chains with different inputs (tokenized-stock NAV vs. exchange price), not different oracle networks. We found no third source of these seven prices that is free to read without a key.
+- **If the relayer stops, orders wait.** It runs on our machine. Orders placed while it is down fill when it is back, or can be cancelled.
+- **Testnet only.** The contracts and the Smart Account Kit are unaudited. The admin key can pause buys, rotate the relayer and change a relay's per-post move limit.
+
+[SECURITY.md](SECURITY.md) has the threat model and the known edges.
+
+## Timeline
+
+The submission period opened on 14 Dec 2026 at 16:00 UTC. A first version existed before that: a session calendar library, one NAV relay, a vault that traded instantly at the stored price, and a Freighter web app (first testnet transaction at 15:05 UTC). Its history was squashed into the first commit, `de11a0a` (16:33 UTC). Everything after it was written during the submission period: MarketClock, the second price source and the guard, next-price orders, the relayer and verifier, the deployment above, and the passkey app. `git diff de11a0a` shows it.
 
 ## Repository
 
-```
-contracts/session    NYSE trading days and US feed hours from the exchange rules (no_std, pure, 7 tests incl. 10-year check)
-contracts/oracle     NavRelay: relayed Chainlink prices with source times, SEP-40 reads (4 tests)
-contracts/sep41      shared SEP-41 token logic
-contracts/test-usd   tUSD test dollar with a once-a-day faucet (1 test)
-contracts/index      IndexVault: sMAG7 token, pricing, pool, caps, rebalance (8 tests)
-relayer/             Node relayer: Base mainnet Chainlink → Stellar NavRelay; history.mjs replays feed history
-web/                 Vite + React app with Freighter
-```
+| Path | |
+| --- | --- |
+| `contracts/session` | NYSE calendar rules (library), tested against `exchange_calendars` for every day of 2026–2035 |
+| `contracts/clock` | MarketClock contract |
+| `contracts/oracle` | PriceRelay contract (two instances) |
+| `contracts/index` | Vault and sMAG7 token |
+| `contracts/test-usd`, `contracts/sep41` | Test dollar, and the SEP-41 token code both tokens share |
+| `tools` | Relayer, verify, demo, deploy, history and gap calibration |
+| `web` | The app (React, Vite) |
+| `deployments/testnet.json` | What is deployed |
 
-```bash
-cargo test                          # all contract tests
-stellar contract build              # wasm (stellar-cli 30.0.1)
-cd relayer && npm i && npm run dry  # read the seven live Chainlink prices, post nothing
-cd web && npm i && npm run dev      # app against the testnet deployment in web/src/deploy.json
-```
-
-Running the relayer needs `RELAYER_SECRET` (the relayer key, never committed) and `RELAY_CONTRACT_ID`.
-
-## Limits, stated plainly
-
-- **Testnet only.** tUSD has no value. On mainnet the vault would take Circle USDC through its Stellar Asset Contract.
-- **One relayer.** The relay checks what it can (time order, size of moves), but a live relayer is still a single operator. Multiple signers or a native Stellar Chainlink feed for these equities would replace it.
-- **Why not "price younger than 1 hour"?** Chainlink's tokenized-stock feeds update on deviation, so a valid price can be hours old. `cd relayer && npm run history` reads every round of the seven feeds on Base mainnet for two ordinary weeks (30 Nov – 11 Dec 2026, 1,587 rounds) and replays them minute by minute: a 1-hour age limit would allow trading in only **8.3%** of live feed hours (2 h: 18.6%, 4 h: 40.2%), while Orbit7's rule (every price set in the current session, confirmed by a live relayer) allows **100%**. After each Sunday-evening reopen, all seven feeds had a new round within 45 and 94 seconds. Output: `relayer/data/feed-history.json`.
-- **Latency.** The relayer posts every minute and Chainlink updates on deviation; the fee and per-trade cap are what stand between a fast trader and the pool. A production version would add a short delay between quote and fill.
-- **LP risk is real.** LPs lose when the index rises; the cap bounds how much, it does not remove it.
-- **Not an offer.** Nothing here is an offer of securities or investment advice. Not affiliated with Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla, Alphabet, Coinbase, Chainlink, DTCC or the Stellar Development Foundation.
-
-## Built during the hackathon
-
-Everything in this repository was written during Stellar Hacks: Full Orbit, from 14 Dec 2026. Sources for the facts it relies on: NYSE holidays and early closes from [nyse.com/markets/hours-calendars](https://www.nyse.com/markets/hours-calendars), the 24/5 US-equity schedule from [Chainlink's market-hours page](https://docs.chain.link/data-streams/market-hours), the feed addresses from Coinbase's public [`/v1/tokenized-stocks/nav-feeds`](https://api.coinbase.com/v1/tokenized-stocks/nav-feeds) (each checked on chain by its `description()`), and the feed history read live by `relayer/history.mjs`.
-
-MIT licensed.
+Toolchain: Rust 1.97 with `wasm32v1-none`, soroban-sdk 30.0.0, stellar CLI 30.0.1, Node 22.12+, @stellar/stellar-sdk 17.5.0. MIT licensed.
