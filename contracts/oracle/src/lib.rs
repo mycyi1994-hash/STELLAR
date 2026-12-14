@@ -206,6 +206,20 @@ impl PriceRelay {
         RelayerSet { relayer }.publish(&env);
     }
 
+    /// Change the largest move one post may make. Admin only. If a stock really moves further than
+    /// the limit between two source rounds, the relay refuses that round and the vault stops
+    /// filling; the admin raises the limit for one post and lowers it again.
+    pub fn set_max_move_bps(env: Env, max_move_bps: u32) {
+        let admin: Address = env.storage().instance().get(&Key::Admin).unwrap();
+        admin.require_auth();
+        if max_move_bps == 0 || max_move_bps > 10_000 {
+            panic_with_error!(&env, Error::InvalidConfig);
+        }
+        env.storage()
+            .instance()
+            .set(&Key::MaxMoveBps, &max_move_bps);
+    }
+
     /// Full last record of an asset, or None if never posted.
     pub fn quote(env: Env, asset: Symbol) -> Option<Quote> {
         env.storage().persistent().get(&Key::Quote(asset))

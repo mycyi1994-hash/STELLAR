@@ -45,8 +45,9 @@ impl TestUsd {
     }
 
     /// Send `drip_amount` test dollars to `to`, at most once per `drip_interval` per address.
+    /// Anyone may call it for any address, so an app can fund a new passkey account without
+    /// asking its owner for a second signature. The dollars have no value.
     pub fn faucet(env: Env, to: Address) -> i128 {
-        to.require_auth();
         let interval: u64 = env.storage().instance().get(&Key::Interval).unwrap();
         let now = env.ledger().timestamp();
         let key = Key::LastDrip(to.clone());
@@ -120,5 +121,16 @@ mod test {
         assert_eq!(c.decimals(), 7);
         assert_eq!(c.symbol(), String::from_str(&env, "tUSD"));
         assert_eq!(c.total_supply(), 20_000_000_000);
+    }
+
+    #[test]
+    fn faucet_needs_no_signature_from_the_receiver() {
+        let env = Env::default();
+        let admin = Address::generate(&env);
+        let id = env.register(TestUsd, (admin, 7i128, 86_400u64));
+        let c = TestUsdClient::new(&env, &id);
+        let a = Address::generate(&env);
+        assert_eq!(c.faucet(&a), 7);
+        assert!(env.auths().is_empty());
     }
 }

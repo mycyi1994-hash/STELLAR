@@ -109,6 +109,16 @@ fn rejects_bad_posts() {
     }
     // Exactly 20% is allowed.
     c.post(&post(&env, symbol_short!("NVDA"), 120_00000000, 999_100, 2));
+    // A real 50% move is refused until the admin widens the limit.
+    let jump = post(&env, symbol_short!("NVDA"), 180_00000000, 999_200, 3);
+    assert_eq!(c.try_post(&jump), Err(Ok(Error::MoveTooLarge.into())));
+    c.set_max_move_bps(&6_000);
+    c.post(&jump);
+    assert_eq!(c.max_move_bps(), 6_000);
+    assert_eq!(
+        c.try_set_max_move_bps(&0),
+        Err(Ok(Error::InvalidConfig.into()))
+    );
 }
 
 #[test]
