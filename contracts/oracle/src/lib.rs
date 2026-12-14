@@ -1,7 +1,9 @@
-//! NAV relay.
+//! Price relay: one source of US stock prices, carried from another chain to Soroban.
 //!
-//! A relayer reads the Coinbase tokenized-stock NAV feeds (Chainlink `AggregatorV3`) on Base mainnet
-//! and posts each answer here together with the feed's own `updatedAt` and round id. The contract
+//! Orbit7 runs two of these, one per source, so the vault can check them against each other:
+//! the Coinbase tokenized-stock NAV feeds on Base (24/5) and the US stock price feeds on Arbitrum
+//! (NYSE hours), both Chainlink `AggregatorV3`. A relayer reads a feed and posts its answer here
+//! together with the feed's own `updatedAt` and round id; `source()` says which feeds. The contract
 //! does not trust the relayer's clock: every price carries the source time, which must move forward
 //! and may not be in the future, so a consumer can bound staleness against the source, not the post.
 //! A single post may not move a price by more than `max_move_bps` from the last one, so a bad read or
@@ -18,7 +20,7 @@
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, Address,
-    Env, Symbol, Vec,
+    Env, String, Symbol, Vec,
 };
 
 pub const DECIMALS: u32 = 8;
@@ -84,6 +86,7 @@ enum Key {
     Relayer,
     Assets,
     MaxMoveBps,
+    Source,
     Quote(Symbol),
 }
 
@@ -102,16 +105,17 @@ pub struct RelayerSet {
 }
 
 #[contract]
-pub struct NavRelay;
+pub struct PriceRelay;
 
 #[contractimpl]
-impl NavRelay {
-    /// `assets`: the tickers this relay serves. `max_move_bps`: largest move one post may make
-    /// (e.g. 2_000 = 20%).
+impl PriceRelay {
+    /// `source`: which feeds this relay carries, for people and tools. `assets`: the tickers it
+    /// serves. `max_move_bps`: largest move one post may make (e.g. 2_000 = 20%).
     pub fn __constructor(
         env: Env,
         admin: Address,
         relayer: Address,
+        source: String,
         assets: Vec<Symbol>,
         max_move_bps: u32,
     ) {
@@ -123,6 +127,7 @@ impl NavRelay {
         s.set(&Key::Relayer, &relayer);
         s.set(&Key::Assets, &assets);
         s.set(&Key::MaxMoveBps, &max_move_bps);
+        s.set(&Key::Source, &source);
     }
 
     /// Post a batch of prices. Relayer only. Each price must be positive, its source time must be
@@ -224,6 +229,11 @@ impl NavRelay {
 
     pub fn admin(env: Env) -> Address {
         env.storage().instance().get(&Key::Admin).unwrap()
+    }
+
+    /// Which feeds this relay carries.
+    pub fn source(env: Env) -> String {
+        env.storage().instance().get(&Key::Source).unwrap()
     }
 
     pub fn max_move_bps(env: Env) -> u32 {

@@ -6,15 +6,20 @@ use soroban_sdk::{
     vec, Env,
 };
 
-fn setup() -> (Env, NavRelayClient<'static>, Address) {
+fn setup() -> (Env, PriceRelayClient<'static>, Address) {
     let env = Env::default();
     env.mock_all_auths();
     env.ledger().set_timestamp(1_000_000);
     let admin = Address::generate(&env);
     let relayer = Address::generate(&env);
     let assets = vec![&env, symbol_short!("NVDA"), symbol_short!("AAPL")];
-    let id = env.register(NavRelay, (admin, relayer.clone(), assets, 2_000u32));
-    let c = NavRelayClient::new(&env, &id);
+    let source = String::from_str(&env, "test feeds");
+    let id = env.register(
+        PriceRelay,
+        (admin, relayer.clone(), source, assets, 2_000u32),
+    );
+    let c = PriceRelayClient::new(&env, &id);
+    assert_eq!(c.source(), String::from_str(&env, "test feeds"));
     (env, c, relayer)
 }
 
@@ -112,15 +117,16 @@ fn only_relayer_posts_and_admin_rotates() {
     let admin = Address::generate(&env);
     let relayer = Address::generate(&env);
     let id = env.register(
-        NavRelay,
+        PriceRelay,
         (
             admin.clone(),
             relayer,
+            String::from_str(&env, "test feeds"),
             vec![&env, symbol_short!("NVDA")],
             2_000u32,
         ),
     );
-    let c = NavRelayClient::new(&env, &id);
+    let c = PriceRelayClient::new(&env, &id);
     assert!(c
         .try_post(&post(&env, symbol_short!("NVDA"), 1, 0, 1))
         .is_err());
