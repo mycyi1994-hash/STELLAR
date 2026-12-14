@@ -1,6 +1,7 @@
 extern crate std;
 use super::*;
-use orbit7_oracle::{NavRelay, NavRelayClient, Post};
+use orbit7_clock::MarketClock;
+use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use orbit7_test_usd::{TestUsd, TestUsdClient};
 use soroban_sdk::{
     symbol_short,
@@ -10,22 +11,65 @@ use soroban_sdk::{
 
 // Tuesday 15 Dec 2026 15:00 UTC = 10:00 New York: open.
 const OPEN_TS: u64 = 1_797_346_800;
+// Saturday 19 Dec 2026 15:00 UTC: weekend.
+const SAT_TS: u64 = 1_797_692_400;
+// Sunday 20 Dec 2026 20:00 New York: the feeds reopen.
+const REOPEN_TS: u64 = 1_797_814_800;
 const D: i128 = 10_000_000; // one dollar / one share, 7 decimals
 const P: i128 = PRICE_SCALE;
 
 struct T {
     env: Env,
     usd: TestUsdClient<'static>,
-    relay: NavRelayClient<'static>,
+    relay: PriceRelayClient<'static>,
+    check: PriceRelayClient<'static>,
     vault: IndexVaultClient<'static>,
     admin: Address,
     syms: Vec<Symbol>,
     prices: std::vec::Vec<i128>,
-    t: u64,
+    checks: std::vec::Vec<i128>,
+    round: u64,
+    check_round: u64,
+}
+
+fn base_config(env: &Env, admin: &Address, usd: &Address, syms: &Vec<Symbol>) -> Config {
+    let relay = |name: &str| {
+        env.register(
+            PriceRelay,
+            (
+                admin.clone(),
+                admin.clone(),
+                String::from_str(env, name),
+                syms.clone(),
+                2_000u32,
+            ),
+        )
+    };
+    Config {
+        admin: admin.clone(),
+        usd: usd.clone(),
+        clock: env.register(MarketClock, ()),
+        relay: relay("index feeds"),
+        check_relay: relay("check feeds"),
+        components: syms.clone(),
+        launch_nav: 100 * P,
+        fee_bps: 30,
+        max_check_age: 300,
+        check_max_age: 2 * 86_400,
+        max_gap_bps: 300,
+        fill_delay: 20,
+        max_trade: 1_000 * D,
+        cap_bps: 8_000,
+        rebalance_interval: 30 * 86_400,
+    }
 }
 
 impl T {
     fn new() -> T {
+        T::with(|_| {})
+    }
+
+    fn with(tweak: impl FnOnce(&mut Config)) -> T {
         let env = Env::default();
         env.mock_all_auths();
         env.cost_estimate().budget().reset_unlimited();
@@ -42,80 +86,100 @@ impl T {
             symbol_short!("GOOGL"),
         ];
         let usd_id = env.register(TestUsd, (admin.clone(), 1_000 * D, 86_400u64));
-        let relay_id = env.register(
-            NavRelay,
-            (admin.clone(), admin.clone(), syms.clone(), 2_000u32),
-        );
-        let cfg = Config {
-            admin: admin.clone(),
-            usd: usd_id.clone(),
-            relay: relay_id.clone(),
-            components: syms.clone(),
-            launch_nav: 100 * P,
-            fee_bps: 30,
-            max_check_age: 300,
-            max_trade: 1_000 * D,
-            cap_bps: 8_000,
-            rebalance_interval: 30 * 86_400,
-        };
+        let mut cfg = base_config(&env, &admin, &usd_id, &syms);
+        tweak(&mut cfg);
+        let relay_id = cfg.relay.clone();
+        let check_id = cfg.check_relay.clone();
         let vault_id = env.register(IndexVault, (cfg,));
+        let prices = std::vec![
+            358 * P,
+            495 * P,
+            150 * P,
+            254 * P,
+            629 * P,
+            399 * P,
+            276 * P
+        ];
         let mut t = T {
             usd: TestUsdClient::new(&env, &usd_id),
-            relay: NavRelayClient::new(&env, &relay_id),
+            relay: PriceRelayClient::new(&env, &relay_id),
+            check: PriceRelayClient::new(&env, &check_id),
             vault: IndexVaultClient::new(&env, &vault_id),
             env,
             admin,
             syms,
-            prices: std::vec![
-                358 * P,
-                495 * P,
-                150 * P,
-                254 * P,
-                629 * P,
-                399 * P,
-                276 * P
-            ],
-            t: OPEN_TS - 60,
+            checks: prices.clone(),
+            prices,
+            round: 0,
+            check_round: 0,
         };
         t.push();
+        t.push_check();
         t.vault.start();
         t
     }
 
+    fn now(&self) -> u64 {
+        self.env.ledger().timestamp()
+    }
+
+    fn at(&self, ts: u64) {
+        self.env.ledger().set_timestamp(ts);
+    }
+
+    fn wait(&self, secs: u64) {
+        self.at(self.now() + secs);
+    }
+
+    fn posts(&self, prices: &[i128], source_time: u64, round: u64) -> Vec<Post> {
+        let mut posts = Vec::new(&self.env);
+        for (i, s) in self.syms.iter().enumerate() {
+            posts.push_back(Post {
+                asset: s,
+                price: prices[i],
+                source_time,
+                round: round as u128,
+            });
+        }
+        posts
+    }
+
+    /// Post a new round of index prices, set one second ago.
     fn push(&mut self) {
-        self.t += 1;
-        let mut posts = Vec::new(&self.env);
-        for (i, s) in self.syms.iter().enumerate() {
-            posts.push_back(Post {
-                asset: s,
-                price: self.prices[i],
-                source_time: self.t,
-                round: self.t as u128,
-            });
-        }
+        self.round = self.round.max(self.now() - 1) + 1;
+        let posts = self.posts(&self.prices, self.round - 1, self.round);
         self.relay.post(&posts);
     }
 
-    /// Re-post the current rounds unchanged: the relayer's heartbeat.
-    fn heartbeat(&mut self) {
-        let mut posts = Vec::new(&self.env);
-        for (i, s) in self.syms.iter().enumerate() {
-            posts.push_back(Post {
-                asset: s,
-                price: self.prices[i],
-                source_time: self.t,
-                round: self.t as u128,
-            });
-        }
-        self.relay.post(&posts);
+    fn push_check(&mut self) {
+        self.check_round = self.check_round.max(self.now() - 1) + 1;
+        let posts = self.posts(&self.checks, self.check_round - 1, self.check_round);
+        self.check.post(&posts);
     }
 
-    /// Move every price by `pct` percent (at most 20 per step) and post.
+    /// The relayer's heartbeat on both relays: same rounds, confirmed now.
+    fn heartbeat(&self) {
+        self.relay
+            .post(&self.posts(&self.prices, self.round - 1, self.round));
+        self.check
+            .post(&self.posts(&self.checks, self.check_round - 1, self.check_round));
+    }
+
+    /// Thirty seconds pass and the relayer confirms both feeds.
+    fn tick(&self) {
+        self.wait(30);
+        self.heartbeat();
+    }
+
+    /// Move every price on both feeds by `pct` percent (at most 20 per step) and post.
     fn move_all(&mut self, pct: i128) {
         for p in self.prices.iter_mut() {
             *p = *p * (100 + pct) / 100;
         }
+        self.checks = self.prices.clone();
+        self.wait(1);
         self.push();
+        self.push_check();
     }
 
     fn user(&self, usd: i128) -> Address {
@@ -131,6 +195,26 @@ impl T {
         self.vault.lp_deposit(&u, &usd);
         u
     }
+
+    /// Place a buy and fill it at the next confirmed price; returns the sMAG7 received.
+    fn buy(&self, u: &Address, usd: i128) -> i128 {
+        let before = self.vault.balance(u);
+        self.vault.place_buy(u, &usd);
+        self.wait(25);
+        self.heartbeat();
+        assert_eq!(self.vault.settle(&10), 1);
+        self.vault.balance(u) - before
+    }
+
+    /// Place a sell and fill it; returns the dollars received.
+    fn sell(&self, u: &Address, shares: i128) -> i128 {
+        let before = self.usd.balance(u);
+        self.vault.place_sell(u, &shares);
+        self.wait(25);
+        self.heartbeat();
+        assert_eq!(self.vault.settle(&10), 1);
+        self.usd.balance(u) - before
+    }
 }
 
 fn err(e: Error) -> Result<soroban_sdk::Error, soroban_sdk::InvokeError> {
@@ -140,192 +224,413 @@ fn err(e: Error) -> Result<soroban_sdk::Error, soroban_sdk::InvokeError> {
 #[test]
 fn launches_equal_weight_at_100() {
     let t = T::new();
-    let info = t.vault.nav_info();
-    assert!((info.nav - 100 * P).abs() <= 7, "nav {}", info.nav);
-    assert!(info.tradable);
-    assert_eq!(info.state, 0);
+    let n = t.vault.nav_info();
+    assert!((n.nav - 100 * P).abs() < 10);
+    assert!(n.live && n.tradable);
+    assert_eq!((n.state, n.blocked_by, n.max_gap_bps), (0, 0, 0));
     for c in t.vault.components().iter() {
-        assert!((c.weight_bps as i128 - 1_428).abs() <= 1, "{:?}", c);
+        assert!((c.weight_bps as i128 - 1_428).abs() <= 1);
+        assert_eq!(c.gap_bps, 0);
     }
-    assert_eq!(t.vault.try_start(), Err(err(Error::AlreadyStarted)));
+    assert_eq!(t.vault.try_start().unwrap_err(), err(Error::AlreadyStarted));
 }
 
 #[test]
-fn buy_then_sell_after_a_rise() {
-    let mut t = T::new();
-    let lp = t.lp(10_000 * D);
-    let u = t.user(100 * D);
-    let shares = t.vault.buy(&u, &(100 * D), &0);
-    // 100 - 0.30% fee at NAV 100 = 0.997 sMAG7.
-    assert!((shares - 9_970_000).abs() <= 1, "{shares}");
-    assert_eq!(t.vault.balance(&u), shares);
-    t.env.ledger().set_timestamp(OPEN_TS + 600);
-    t.t = OPEN_TS + 500;
-    t.move_all(10);
-    let nav = t.vault.nav_info().nav;
-    assert!((nav - 110 * P).abs() <= 100);
-    let quoted = t.vault.quote_sell(&shares);
-    let out = t.vault.sell(&u, &shares, &quoted);
-    assert_eq!(out, quoted);
-    // 0.997 x 110 = 109.67, less 0.30% = 109.34.
-    assert!((out - 1_093_400_000).abs() < 100_000, "{out}");
-    assert_eq!(t.usd.balance(&u), out);
-    assert_eq!(t.vault.total_supply(), 0);
-    // The LP paid the holder's gain and kept both fees.
-    let lp_value = t.vault.lp_value(&lp);
-    assert!(lp_value < 10_000 * D && lp_value > 9_990 * D, "{lp_value}");
-}
-
-#[test]
-fn closed_market_and_stale_prices_block_everything() {
+fn a_buy_fills_only_at_a_price_confirmed_after_the_fill_delay() {
     let mut t = T::new();
     t.lp(10_000 * D);
     let u = t.user(100 * D);
-    t.vault.buy(&u, &(50 * D), &0);
-    // Saturday 19 Dec 2026 15:00 UTC.
-    t.env.ledger().set_timestamp(OPEN_TS + 4 * 86_400);
-    assert_eq!(t.vault.try_buy(&u, &D, &0), Err(err(Error::MarketClosed)));
-    assert_eq!(t.vault.try_sell(&u, &D, &0), Err(err(Error::MarketClosed)));
-    assert_eq!(
-        t.vault.try_lp_deposit(&u, &D),
-        Err(err(Error::MarketClosed))
-    );
-    assert!(!t.vault.nav_info().tradable);
-    // Wednesday, market open, but the relayer has not confirmed the prices for a day.
-    t.env.ledger().set_timestamp(OPEN_TS + 86_400);
-    assert_eq!(t.vault.try_buy(&u, &D, &0), Err(err(Error::StalePrice)));
-    assert_eq!(t.vault.try_sell(&u, &D, &0), Err(err(Error::StalePrice)));
-    // A heartbeat (same rounds, confirmed now) is enough: the prices are a day old but still the
-    // newest, and they were set in this week's session.
+    t.vault.place_buy(&u, &(100 * D));
+    assert_eq!(t.usd.balance(&u), 0);
+    assert_eq!(t.vault.pool().pending_usd, 100 * D);
+    // The price on the relay is older than the order: nothing fills.
+    assert_eq!(t.vault.settle(&10), 0);
+    assert!(!t.vault.order_ready(&u));
+    // A confirmation that lands within the fill delay may have been read before the order.
+    t.wait(10);
     t.heartbeat();
-    t.vault.buy(&u, &D, &0);
-    // Next Monday, after the weekend: the relayer is live but the prices are last week's.
-    t.env.ledger().set_timestamp(OPEN_TS + 6 * 86_400);
-    t.heartbeat();
-    assert_eq!(t.vault.try_buy(&u, &D, &0), Err(err(Error::StalePrice)));
-    assert!(!t.vault.nav_info().fresh);
-    // The first new rounds of the week reopen trading.
-    t.t = OPEN_TS + 6 * 86_400 - 10;
-    t.push();
-    assert!(t.vault.nav_info().fresh);
-    t.vault.buy(&u, &D, &0);
+    assert_eq!(t.vault.settle(&10), 0);
+    // The index rises 10% on the source, and the relayer posts it after the delay.
+    t.wait(15);
+    t.move_all(10);
+    assert!(t.vault.order_ready(&u));
+    assert_eq!(t.vault.settle(&10), 1);
+    let shares = t.vault.balance(&u);
+    let want = (100 * D - 100 * D * 30 / 10_000) * P / t.vault.nav_info().nav;
+    assert_eq!(shares, want);
+    assert!(shares < 91 * D / 100); // about 0.906 at NAV 110
+    assert_eq!(t.vault.order(&u), None);
+    assert_eq!(t.vault.pool().pending_usd, 0);
+    let f = t.vault.recent_fills().get(0).unwrap();
+    assert_eq!((f.user, f.buy, f.usd, f.shares), (u, true, 100 * D, shares));
 }
 
 #[test]
-fn caps_and_slippage() {
+fn an_order_can_be_cancelled_until_its_price_arrives() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(10);
+    t.heartbeat();
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+    assert_eq!(t.vault.queue().len(), 0);
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::NoOrder));
+    // Once a live price for it has arrived it must fill: no cancelling after seeing the price.
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    assert_eq!(t.vault.settle(&10), 1);
+    assert!(t.vault.balance(&u) > 0);
+}
+
+#[test]
+fn one_open_order_per_account_and_a_bounded_queue() {
+    let t = T::new();
+    t.lp(100_000 * D);
+    let u = t.user(200 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    assert_eq!(
+        t.vault.try_place_buy(&u, &(100 * D)).unwrap_err(),
+        err(Error::OrderOpen)
+    );
+    assert_eq!(
+        t.vault.try_place_sell(&u, &D).unwrap_err(),
+        err(Error::OrderOpen)
+    );
+    for _ in 1..MAX_OPEN_ORDERS {
+        let o = t.user(D);
+        t.vault.place_buy(&o, &D);
+    }
+    let late = t.user(D);
+    assert_eq!(
+        t.vault.try_place_buy(&late, &D).unwrap_err(),
+        err(Error::QueueFull)
+    );
+    // One settle call closes at most MAX_FILLS_PER_CALL orders, oldest first.
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&100), MAX_FILLS_PER_CALL);
+    assert!(t.vault.balance(&u) > 0);
+    assert_eq!(t.vault.queue().len(), MAX_OPEN_ORDERS - MAX_FILLS_PER_CALL);
+}
+
+#[test]
+fn weekend_orders_wait_for_a_price_from_after_the_reopening() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.at(SAT_TS);
+    t.vault.place_buy(&u, &(100 * D));
+    let n = t.vault.nav_info();
+    assert_eq!((n.state, n.live, n.blocked_by), (1, false, 4));
+    assert_eq!(n.next_open, REOPEN_TS);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 0);
+    let late_lp = t.user(10 * D);
+    assert_eq!(
+        t.vault.try_lp_deposit(&late_lp, &D).unwrap_err(),
+        err(Error::MarketClosed)
+    );
+    // Reopened, but the relay still holds Friday's prices: refused as stale.
+    t.at(REOPEN_TS + 60);
+    t.heartbeat();
+    assert_eq!(t.vault.nav_info().blocked_by, 5);
+    assert_eq!(t.vault.settle(&10), 0);
+    // The first new round after the reopening fills the order at that price.
+    t.move_all(-5);
+    assert_eq!(t.vault.settle(&10), 1);
+    let f = t.vault.recent_fills().get(0).unwrap();
+    assert!((f.nav - 95 * P).abs() < 100);
+}
+
+#[test]
+fn the_price_guard_stops_fills_when_the_feeds_disagree_or_go_quiet() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    // The check feed puts NVDA 5% above the index feed.
+    t.checks[2] = t.prices[2] * 105 / 100;
+    t.wait(25);
+    t.push_check();
+    t.heartbeat();
+    let n = t.vault.nav_info();
+    assert_eq!((n.live, n.blocked_by), (false, 9));
+    assert!(n.max_gap_bps >= 476);
+    assert_eq!(t.vault.settle(&10), 0);
+    let late_lp = t.user(10 * D);
+    assert_eq!(
+        t.vault.try_lp_deposit(&late_lp, &D).unwrap_err(),
+        err(Error::PriceMismatch)
+    );
+    // Within the allowed gap (3%) it fills again.
+    t.checks[2] = t.prices[2] * 102 / 100;
+    t.wait(1);
+    t.push_check();
+    assert!(t.vault.nav_info().live);
+    assert_eq!(t.vault.settle(&10), 1);
+    // The relayer stops confirming the check feed: five minutes later nothing is live.
+    t.wait(301);
+    t.relay.post(&t.posts(&t.prices, t.round - 1, t.round));
+    assert_eq!(t.vault.nav_info().blocked_by, 5);
+}
+
+#[test]
+fn an_old_check_round_blocks_fills() {
+    let mut t = T::with(|c| c.check_max_age = 3_600);
+    t.lp(10_000 * D);
+    // Two hours later the check feed is still on its old round (only heartbeats).
+    t.wait(7_200);
+    t.push();
+    t.heartbeat();
+    assert_eq!(t.vault.nav_info().blocked_by, 5);
+    t.push_check();
+    assert_eq!(t.vault.nav_info().blocked_by, 0);
+}
+
+#[test]
+fn selling_after_a_rise_pays_more_and_a_flat_round_trip_only_costs_fees() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(200 * D);
+    let s = t.buy(&u, 100 * D);
+    // Flat prices: buying and selling back loses the two fees, never gains.
+    let back = t.sell(&u, s);
+    assert!(back < 100 * D);
+    assert!(back > 99 * D);
+    let s = t.buy(&u, 100 * D);
+    t.move_all(10);
+    let nav = t.vault.nav_info().nav;
+    let out = t.sell(&u, s);
+    let gross = s * nav / P;
+    assert_eq!(out, gross - gross * 30 / 10_000);
+    assert!(out > 109 * D);
+}
+
+#[test]
+fn a_buy_past_the_exposure_cap_is_refunded() {
     let t = T::new();
     t.lp(1_000 * D);
-    let u = t.user(5_000 * D);
+    let u = t.user(1_000 * D);
+    t.vault.place_buy(&u, &(1_000 * D));
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 1);
+    assert_eq!(t.vault.balance(&u), 0);
+    assert_eq!(t.usd.balance(&u), 1_000 * D);
+    assert_eq!(t.vault.recent_fills().len(), 0);
     assert_eq!(
-        t.vault.try_buy(&u, &(1_001 * D), &0),
-        Err(err(Error::TradeTooLarge))
-    );
-    assert_eq!(
-        t.vault.try_buy(&u, &(10 * D), &(10 * D)),
-        Err(err(Error::Slippage))
-    );
-    assert_eq!(t.vault.try_buy(&u, &0, &0), Err(err(Error::ZeroAmount)));
-    // Pool 1,000 of LP equity, cap 80%: claims may reach about 1,000 x 0.8 / (1 - 0.8 x 0)...
-    // First 700 is fine: assets 1,700, claims 697.9, equity 1,002, 69.6%.
-    t.vault.buy(&u, &(700 * D), &0);
-    // Another 200 would take claims to 897 against equity 1,003: 89% > 80%.
-    assert_eq!(
-        t.vault.try_buy(&u, &(200 * D), &0),
-        Err(err(Error::ExposureCap))
-    );
-    // And the LP cannot pull its money out from under the holders.
-    let pool = t.vault.pool();
-    assert!(
-        pool.exposure_bps > 6_900 && pool.exposure_bps < 7_000,
-        "{:?}",
-        pool
+        t.vault.try_place_buy(&u, &(1_001 * D)).unwrap_err(),
+        err(Error::TradeTooLarge)
     );
 }
 
 #[test]
-fn lp_withdraw_respects_cap() {
-    let t = T::new();
-    let lp = t.lp(1_000 * D);
-    let u = t.user(500 * D);
-    t.vault.buy(&u, &(500 * D), &0);
-    let mine = t.vault.lp_balance(&lp);
+fn a_short_pool_refunds_buys_and_pays_sellers_pro_rata() {
+    let mut t = T::new();
+    t.lp(1_000 * D);
+    let u = t.user(700 * D);
+    let s = t.buy(&u, 700 * D);
+    for _ in 0..5 {
+        t.move_all(20);
+    }
+    assert!(t.vault.pool().lp_equity < 0);
+    // New buys are refunded.
+    let b = t.user(10 * D);
+    t.vault.place_buy(&b, &(10 * D));
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 1);
+    assert_eq!(t.usd.balance(&b), 10 * D);
+    // A seller gets their share of the pool, not NAV.
+    let half = s / 2;
+    let assets = t.vault.pool().assets;
+    let supply = t.vault.total_supply();
+    let nav = t.vault.nav_info().nav;
+    let out = t.sell(&u, half);
+    let gross = half * assets / supply;
+    assert_eq!(out, gross - gross * 30 / 10_000);
+    assert!(out < half * nav / P);
+    // A first LP cannot walk into the deficit.
+    let late_lp = t.user(10 * D);
     assert_eq!(
-        t.vault.try_lp_withdraw(&lp, &mine),
-        Err(err(Error::ExposureCap))
-    );
-    let out = t.vault.lp_withdraw(&lp, &(mine / 10));
-    assert!(out > 100 * D, "{out}");
-    assert_eq!(
-        t.vault.try_lp_withdraw(&u, &1),
-        Err(err(Error::InsufficientLp))
+        t.vault.try_lp_deposit(&late_lp, &D).unwrap_err(),
+        err(Error::Insolvent)
     );
 }
 
 #[test]
-fn pause_stops_entries_not_exits() {
+fn pause_refunds_buys_but_never_traps_sellers() {
     let t = T::new();
-    let lp = t.lp(1_000 * D);
+    t.lp(10_000 * D);
+    let seller = t.user(100 * D);
+    let s = t.buy(&seller, 100 * D);
     let u = t.user(100 * D);
-    let s = t.vault.buy(&u, &(50 * D), &0);
+    t.vault.place_buy(&u, &(100 * D));
     t.vault.set_paused(&true);
-    assert_eq!(t.vault.try_buy(&u, &D, &0), Err(err(Error::Paused)));
-    assert_eq!(t.vault.try_lp_deposit(&u, &D), Err(err(Error::Paused)));
-    t.vault.sell(&u, &s, &0);
-    t.vault.lp_withdraw(&lp, &(t.vault.lp_balance(&lp) / 2));
-    let _ = &t.admin;
+    assert_eq!(t.env.auths()[0].0, t.admin);
+    let late = t.user(D);
+    assert_eq!(
+        t.vault.try_place_buy(&late, &D).unwrap_err(),
+        err(Error::Paused)
+    );
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 1);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+    assert!(t.sell(&seller, s) > 0);
+}
+
+#[test]
+fn lps_cannot_take_dollars_held_for_open_orders() {
+    let t = T::new();
+    let lp = t.lp(100 * D);
+    let u = t.user(50 * D);
+    t.vault.place_buy(&u, &(50 * D));
+    assert_eq!(t.vault.pool().assets, 100 * D);
+    assert_eq!(t.vault.lp_withdraw(&lp, &(100 * D)), 100 * D);
+    t.wait(25);
+    t.heartbeat();
+    // The pool is empty now, so the buy is refunded in full.
+    assert_eq!(t.vault.settle(&10), 1);
+    assert_eq!(t.usd.balance(&u), 50 * D);
+    assert_eq!(t.usd.balance(&t.vault.address), 0);
+}
+
+#[test]
+fn lp_withdrawal_respects_the_cap() {
+    let t = T::new();
+    let lp = t.lp(1_000 * D);
+    let u = t.user(300 * D);
+    t.buy(&u, 300 * D);
+    assert_eq!(
+        t.vault.try_lp_withdraw(&lp, &(800 * D)).unwrap_err(),
+        err(Error::ExposureCap)
+    );
+    assert!(t.vault.lp_withdraw(&lp, &(100 * D)) > 0);
 }
 
 #[test]
 fn rebalance_keeps_nav_and_equalizes() {
     let mut t = T::new();
-    assert_eq!(t.vault.try_rebalance(), Err(err(Error::RebalanceTooSoon)));
-    // 30 days later (Thursday 14 Jan 2027 15:00 UTC), NVDA up 20%, TSLA down 20%.
-    let later = OPEN_TS + 30 * 86_400;
-    t.env.ledger().set_timestamp(later);
-    t.t = later - 100;
-    t.prices[2] = t.prices[2] * 12 / 10;
-    t.prices[5] = t.prices[5] * 8 / 10;
+    t.prices[2] = t.prices[2] * 120 / 100;
+    t.checks = t.prices.clone();
+    t.wait(1);
     t.push();
+    t.push_check();
+    assert_eq!(
+        t.vault.try_rebalance().unwrap_err(),
+        err(Error::RebalanceTooSoon)
+    );
+    // 30 days later is a Thursday; new rounds in that day's stretch.
+    t.wait(30 * 86_400);
+    t.push();
+    t.push_check();
     let before = t.vault.nav_info().nav;
-    let nvda = t.vault.components().get(2).unwrap();
-    assert!(nvda.weight_bps > 1_600);
     let after = t.vault.rebalance();
-    assert!((after - before).abs() <= 10, "{before} {after}");
+    assert!((before - after).abs() < 100);
     for c in t.vault.components().iter() {
         assert!((c.weight_bps as i128 - 1_428).abs() <= 1);
     }
 }
 
 #[test]
-fn insolvent_pool_pays_pro_rata() {
-    let mut t = T::new();
-    t.lp(1_000 * D);
-    let u = t.user(700 * D);
-    let s = t.vault.buy(&u, &(700 * D), &0);
-    // Index up 20% three times: claims 697.9 x 1.728 = 1,206 > assets 1,700? No: still solvent.
-    // Up 20% five times: x2.49, claims 1,737 > 1,700: insolvent.
-    for i in 0..5 {
-        t.env.ledger().set_timestamp(OPEN_TS + 100 * (i + 1));
-        t.t = OPEN_TS + 100 * (i + 1) - 10;
-        t.move_all(20);
+fn recent_fills_keep_the_last_ten() {
+    let t = T::new();
+    t.lp(100_000 * D);
+    let users: std::vec::Vec<Address> = (0..12).map(|_| t.user(10 * D)).collect();
+    for u in users.iter() {
+        t.vault.place_buy(u, &D);
     }
-    let pool = t.vault.pool();
-    assert!(pool.lp_equity < 0, "{:?}", pool);
-    let v = t.user(10 * D);
-    assert_eq!(
-        t.vault.try_buy(&v, &(10 * D), &0),
-        Err(err(Error::Insolvent))
-    );
-    // One trade moves at most 1,000, so the only holder exits in two sells and gets the whole
-    // pool, less the fees (the first sale's fee stays in the pool for the second, so a little more).
-    assert_eq!(t.vault.try_sell(&u, &s, &0), Err(err(Error::TradeTooLarge)));
-    let a = t.vault.sell(&u, &(s / 2), &0);
-    let b = t.vault.sell(&u, &(s - s / 2), &0);
-    let total = 1_700 * D;
-    assert!(
-        a + b >= total - total * 30 / 10_000 && a + b < total,
-        "{}",
-        a + b
-    );
-    assert_eq!(t.vault.total_supply(), 0);
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 10);
+    assert_eq!(t.vault.settle(&10), 2);
+    let fills = t.vault.recent_fills();
+    assert_eq!(fills.len(), RECENT_FILLS);
+    assert_eq!(fills.get(0).unwrap().user, users[11]);
+}
+
+/// Random orders, cancels, fills, LP moves and price moves; after every step the books balance.
+#[test]
+fn random_sequences_never_lose_track_of_money() {
+    let mut t = T::new();
+    let mut seed: u64 = 0x5eed_0b17;
+    let mut rnd = move |n: u64| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed % n
+    };
+    let lp = t.lp(5_000 * D);
+    t.usd.mint(&lp, &(5_000 * D));
+    let users: std::vec::Vec<Address> = (0..5).map(|_| t.user(2_000 * D)).collect();
+    let minted = 5_000 * D + 5_000 * D + 5 * 2_000 * D;
+    for _ in 0..300 {
+        let u = &users[rnd(5) as usize];
+        match rnd(7) {
+            0 => {
+                let _ = t.vault.try_place_buy(u, &((rnd(300) as i128 + 1) * D));
+            }
+            1 => {
+                let b = t.vault.balance(u);
+                if b > 0 {
+                    let _ = t
+                        .vault
+                        .try_place_sell(u, &(b * (rnd(100) as i128 + 1) / 100));
+                }
+            }
+            2 => {
+                let _ = t.vault.try_cancel(u);
+            }
+            3 => {
+                let pct = rnd(7) as i128 - 3;
+                t.move_all(pct);
+            }
+            4 => {
+                let _ = t.vault.try_lp_deposit(&lp, &((rnd(500) as i128 + 1) * D));
+            }
+            5 => {
+                let b = t.vault.lp_balance(&lp);
+                if b > 0 {
+                    let _ = t.vault.try_lp_withdraw(&lp, &(b / 10 + 1));
+                }
+            }
+            _ => {
+                t.tick();
+                t.vault.settle(&10);
+            }
+        }
+        // Dollars are conserved.
+        let mut total = t.usd.balance(&t.vault.address) + t.usd.balance(&lp);
+        let mut pending = 0;
+        let mut held = 0;
+        let mut supply = t.vault.balance(&t.vault.address);
+        for x in users.iter() {
+            total += t.usd.balance(x);
+            supply += t.vault.balance(x);
+            if let Some(o) = t.vault.order(x) {
+                if o.buy {
+                    pending += o.amount;
+                } else {
+                    held += o.amount;
+                }
+            }
+        }
+        assert_eq!(total, minted);
+        let pool = t.vault.pool();
+        // Dollars held for open buys and sMAG7 held for open sells match the orders exactly.
+        assert_eq!(pool.pending_usd, pending);
+        assert_eq!(t.vault.balance(&t.vault.address), held);
+        assert_eq!(pool.supply, supply);
+        let open = users.iter().filter(|x| t.vault.order(x).is_some()).count();
+        assert_eq!(pool.open_orders as usize, open);
+        // The vault always holds at least the dollars it owes to open orders.
+        assert!(t.usd.balance(&t.vault.address) >= pending);
+    }
+    // The sequence actually exercised fills.
+    assert!(t.vault.recent_fills().len() > 3);
 }

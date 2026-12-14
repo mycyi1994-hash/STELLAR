@@ -105,20 +105,20 @@ mod test {
         env.mock_all_auths();
         env.ledger().set_timestamp(10_000);
         let admin = Address::generate(&env);
-        let id = env.register(TestUsd, (admin, 1_000_0000000i128, 86_400u64));
+        let id = env.register(TestUsd, (admin, 10_000_000_000i128, 86_400u64));
         let c = TestUsdClient::new(&env, &id);
         let a = Address::generate(&env);
         let b = Address::generate(&env);
-        assert_eq!(c.faucet(&a), 1_000_0000000);
+        assert_eq!(c.faucet(&a), 10_000_000_000);
         assert_eq!(c.try_faucet(&a), Err(Ok(Error::TooSoon.into())));
         assert_eq!(c.faucet_wait(&a), 86_400);
         env.ledger().set_timestamp(10_000 + 86_400);
         c.faucet(&a);
         c.transfer(&a, &b, &5);
-        assert_eq!(c.balance(&a), 2_000_0000000 - 5);
+        assert_eq!(c.balance(&a), 20_000_000_000 - 5);
         assert_eq!(c.balance(&b), 5);
         assert_eq!(c.decimals(), 7);
         assert_eq!(c.symbol(), String::from_str(&env, "tUSD"));
-        assert_eq!(c.total_supply(), 2_000_0000000);
+        assert_eq!(c.total_supply(), 20_000_000_000);
     }
 }

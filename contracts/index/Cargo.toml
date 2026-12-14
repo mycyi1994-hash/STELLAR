@@ -10,8 +10,8 @@ doctest=false
 [dependencies]
 orbit7-sep41={path="../sep41"}
 soroban-sdk={workspace=true}
-orbit7-session={path="../session"}
 [dev-dependencies]
 soroban-sdk={workspace=true,features=["testutils"]}
 orbit7-oracle={path="../oracle"}
 orbit7-test-usd={path="../test-usd"}
+orbit7-clock={path="../clock"}
