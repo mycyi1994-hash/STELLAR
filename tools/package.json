@@ -1,0 +1,20 @@
+{
+  "name": "orbit7-tools",
+  "private": true,
+  "type": "module",
+  "description": "Relayer, verifier, demo and deploy scripts for Orbit7 on Stellar testnet",
+  "scripts": {
+    "relay": "node relay.mjs --loop",
+    "relay:once": "node relay.mjs",
+    "relay:dry": "node relay.mjs --dry",
+    "verify": "node verify.mjs",
+    "demo": "node demo.mjs",
+    "deploy": "node deploy.mjs",
+    "history": "node history.mjs",
+    "gap": "node gap.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "viem": "2.58.13"
+  }
+}
