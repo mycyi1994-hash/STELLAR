@@ -72,14 +72,14 @@ export async function readMarket(): Promise<Market> {
 
 export async function readHoldings(addr: string): Promise<Holdings> {
   const [v, u] = await Promise.all([reader(C.vault), reader(C.usd)]);
-  const [usd, shares, lp, lpValue, order, ready] = await Promise.all([
+  const [usd, shares, lp, lpValue, order] = await Promise.all([
     res<bigint>(u.balance({ id: addr })),
     res<bigint>(v.balance({ id: addr })),
     res<bigint>(v.lp_balance({ who: addr })),
     res<bigint>(v.lp_value({ who: addr })),
     res<Order | undefined>(v.order({ user: addr })),
-    res<boolean>(v.order_ready({ user: addr })),
   ]);
+  const ready = order ? await res<boolean>(v.order_ready({ user: addr })) : false;
   return { usd, shares, lp, lpValue, order: order ?? null, ready };
 }
 

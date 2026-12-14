@@ -91,15 +91,22 @@ export function App() {
       setM(await readMarket());
       setMErr(null);
     } catch (e) {
+      console.warn("market read failed:", explainError(e));
       setMErr(explainError(e));
     }
   }, []);
   const hRef = useRef<Holdings | null>(null);
   const loadMe = useCallback(async () => {
     if (!me) return;
-    const next = await readHoldings(me.address).catch(() => null);
+    let next: Holdings;
+    try {
+      next = await readHoldings(me.address);
+    } catch (e) {
+      console.warn("balance read failed, keeping the last one:", explainError(e));
+      return;
+    }
     // The fill and the order's removal land in one transaction: read the fills before showing it.
-    if (next && hRef.current?.order && !next.order) await loadMarket();
+    if (hRef.current?.order && !next.order) await loadMarket();
     hRef.current = next;
     setH(next);
   }, [me, loadMarket]);
@@ -149,6 +156,7 @@ export function App() {
             onForget={() => {
               acct.forget();
               setMe(null);
+              hRef.current = null;
               setH(null);
             }}
           />
@@ -517,7 +525,15 @@ function OrderCard(p: {
   const priceIn = h.ready;
   const steps = [
     { label: "Order placed", done: true },
-    { label: st.tone === "closed" ? `Market opens in ${until(Number(m.nav.next_open), now)}` : "Price confirmed after your order", done: priceIn },
+    {
+      label:
+        st.tone === "closed"
+          ? `Market opens in ${until(Number(m.nav.next_open), now)}`
+          : priceIn || waited < FILL_DELAY
+            ? "Price confirmed after your order"
+            : "Waiting for the next confirmed price",
+      done: priceIn,
+    },
     { label: "Filled", done: false },
   ];
   return (
@@ -538,7 +554,7 @@ function OrderCard(p: {
         ))}
       </ol>
       {st.tone === "open" && !priceIn && (
-        <div className="bar">
+        <div className={`bar ${waited >= FILL_DELAY ? "wait" : ""}`}>
           <span style={{ width: `${delayPct}%` }} />
         </div>
       )}

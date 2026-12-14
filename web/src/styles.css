@@ -23,7 +23,7 @@ code { font-family: "JetBrains Mono", monospace; font-size: .92em; background: v
 .app { max-width: 1120px; margin: 0 auto; padding: 0 16px 96px; }
 
 /* header */
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 14px 0; background: linear-gradient(var(--bg) 75%, transparent); }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin: 0 -16px; background: var(--bg); border-bottom: 1px solid transparent; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 20px; letter-spacing: -.02em; margin-right: auto; }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .pill.open { color: var(--green); border-color: #1d4d3d; }
@@ -82,7 +82,7 @@ div.menu-row { color: var(--muted); font-size: 12px; }
 .core-sub.down { color: var(--red); }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes bob { 50% { margin-top: -5px; } }
-@media (prefers-reduced-motion: reduce) { .moon, .orbit.spin .ring, .pulse, .spinner, .arrow i { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .moon, .orbit.spin .ring, .pulse, .spinner, .arrow i, .bar.wait span { animation: none !important; } }
 
 /* price check */
 .check { margin-top: 10px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); overflow: hidden; }
@@ -141,6 +141,8 @@ tr.bad td { color: var(--red); }
 .spinner { width: 36px; height: 36px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--yellow); animation: spin 1s linear infinite; flex: none; }
 .bar { height: 6px; border-radius: 6px; background: var(--panel-2); overflow: hidden; }
 .bar span { display: block; height: 100%; background: var(--yellow); transition: width 1s linear; }
+.bar.wait span { width: 40% !important; transition: none; animation: slide 1.4s ease-in-out infinite; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .order .ghost { margin-top: 14px; }
 
 /* filled */
