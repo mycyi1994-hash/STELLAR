@@ -1,0 +1,18 @@
+[package]
+name = "orbit7-clock"
+description = "MarketClock: is the US equity market open right now? NYSE trading days and the 24/5 feed session, from the exchange rules, as a Soroban contract any protocol can call"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+orbit7-session = { path = "../session" }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
