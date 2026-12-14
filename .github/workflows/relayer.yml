@@ -1,25 +1,28 @@
-# Keeps the NAV relay alive: posts the seven Chainlink prices (or a heartbeat) every minute for
-# ~55 minutes per run, started every hour on weekdays. Needs the repository secret RELAYER_SECRET.
-name: NAV relayer
+# Keeps the testnet relayer running from GitHub Actions while no server runs it. Each run relays for
+# about 5 minutes; the schedule starts a new run every 5 minutes (GitHub may start scheduled runs
+# late, and orders wait until the next run). Off until the repository variable RUN_RELAYER is
+# "true" and the secret RELAYER_SECRET holds the relayer key from deployments/testnet.json.
+name: relayer
 on:
   schedule:
-    - cron: "0 * * * 0-5"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
-concurrency: relayer
+concurrency:
+  group: relayer
+  cancel-in-progress: false
 jobs:
   relay:
+    if: ${{ vars.RUN_RELAYER == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 58
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install
-        working-directory: relayer
-      - name: Relay for 55 minutes
-        working-directory: relayer
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci -w tools
+      - name: Relay for about five minutes
         env:
           RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
-          RELAY_CONTRACT_ID: CDCTH2UQWB4QJ5N5JDFREATCNJEPANEZLOBXDPOF7V5XPOF66EQVAQIL
-          INTERVAL_SECONDS: "60"
-        run: timeout 3300 node relay.mjs --loop || [ $? -eq 124 ]
+        run: timeout 285 npm run relay || [ $? -eq 124 ]
