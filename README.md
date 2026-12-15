@@ -7,6 +7,8 @@ Stellar has tokenized funds that track US stocks (JQQQ follows the Nasdaq-100), 
 - **MarketClock**: the NYSE calendar as a contract. 24/5 sessions, holidays and early closes for 2026–2035, computed from the exchange rules and checked day by day against `exchange_calendars`.
 - **A two-source price guard**: every stock is priced by Chainlink's tokenized-stock NAV on Base and checked against Chainlink's US stock price on Arbitrum. If any pair is more than 3% apart, or either is stale, nothing fills.
 
+**Try it: https://mycyi1994-hash.github.io/STELLAR/** (passkey, $1,000 test dollars, one tap).
+
 Built for Stellar Hacks: Full Orbit (14–29 Dec 2026). **Testnet only.** sMAG7 is a synthetic price exposure, not shares; the test dollars have no value.
 
 ## Run it
@@ -82,7 +84,7 @@ Devices without passkeys can use a test key kept in the browser instead.
 
 - **Our relayer** (`GB67…FDXG`) copies prices and must stay online. The contracts stop it from back-dating a price or moving one more than 30% in a post, and a price more than 3% off would have to be faked on both relays to pass the guard. It posts both, so it could. `npm run verify` lets anyone audit every stored price against Chainlink. Removing this trust needs signed reports verified on-chain (Chainlink Data Streams or Pyth Pro on Stellar); both need paid access, so they are not here.
 - **Both sources are Chainlink.** They are different feeds on different chains with different inputs (tokenized-stock NAV vs. exchange price), not different oracle networks. We found no third source of these seven prices that is free to read without a key.
-- **If the relayer stops, orders wait.** It runs on our machine. Orders placed while it is down fill when it is back, or can be cancelled.
+- **If the relayer stops, orders wait.** It runs on a schedule in this repository's GitHub Actions (`.github/workflows/relayer.yml`), which can start late. Orders placed while it is down fill when it is back, or can be cancelled.
 - **Testnet only.** The contracts and the Smart Account Kit are unaudited. The admin key can pause buys, rotate the relayer and change a relay's per-post move limit.
 
 [SECURITY.md](SECURITY.md) has the threat model and the known edges.
