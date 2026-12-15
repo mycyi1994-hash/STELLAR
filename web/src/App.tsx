@@ -74,7 +74,8 @@ function guard(m: Market): Guard {
     next: Number(n.next_open),
     gap,
     fresh,
-    paused: !n.tradable && open,
+    // tradable = open, live and not paused, so only a live, open market that is not tradable is paused.
+    paused: open && n.live && !n.tradable,
     tone: !open ? "closed" : n.live ? "open" : "wait",
   };
 }
