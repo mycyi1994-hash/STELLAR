@@ -5,7 +5,7 @@ import type { Pt } from "./viz";
 
 export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
 export const FILL_DELAY = DEPLOY.config.fill_delay;
-export const MAX_GAP = DEPLOY.config.max_gap_bps;
+export const MAX_GAP = DEPLOY.guard.max_gap_bps;
 export const CAP_BPS = DEPLOY.config.cap_bps;
 
 export type Toast = { kind: "ok" | "err"; text: string; href?: string } | null;

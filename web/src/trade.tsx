@@ -68,7 +68,7 @@ export function Onboard({ m, g, onDone, toast, compact }: { m: Market; g: Guard;
               <>
                 <CircleDollarSign size={22} className="gift-ico" />
                 <div className="core-num">$1,000</div>
-                <div className="core-label">test</div>
+                <div className="core-label">USDC</div>
               </>
             }
           />
@@ -77,7 +77,7 @@ export function Onboard({ m, g, onDone, toast, compact }: { m: Market; g: Guard;
       <div className={`gift ${compact ? "show" : ""}`}>
         <CircleDollarSign size={28} />
         <b>$1,000</b>
-        <span>test</span>
+        <span>USDC</span>
       </div>
       <button className="cta" onClick={() => go(passkeys ? "passkey" : "key")}>
         {passkeys ? <FingerprintPattern size={20} /> : <KeyRound size={20} />}

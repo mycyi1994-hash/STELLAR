@@ -1,14 +1,16 @@
 // The Guard tab: why an order fills or waits. The three checks now, the market calendar read from
 // the MarketClock contract, each stock's gap between its two Chainlink sources, the gap over time
-// with the hours the vault refuses shaded, and the contracts that do it.
+// with the hours the vault refuses shaded, the guard refusing on-chain in a scripted run, and the
+// contracts that do it.
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, CircleDollarSign, Clock, ExternalLink, History as HistoryIcon, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer } from "lucide-react";
-import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions } from "./chain";
+import { Ban, CalendarDays, Check, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2 } from "lucide-react";
+import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
+import scenarios from "../../deployments/scenarios-testnet.json";
 import { FILL_DELAY, Guard, History, MAX_GAP, RANGES, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
 import { Head } from "./ui";
 import { Badge, Chart, Pt } from "./viz";
 
-const MAX_AGE = DEPLOY.config.max_check_age;
+const MAX_AGE = DEPLOY.guard.max_age;
 
 export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: History | null; now: number }) {
   return (
@@ -19,6 +21,7 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
         <GapNow m={m} />
       </div>
       <GapHistory hist={hist} now={now} />
+      <Proof />
       <Pipeline m={m} now={now} />
     </div>
   );
@@ -254,14 +257,66 @@ function GapHistory({ hist, now }: { hist: History | null; now: number }) {
   );
 }
 
+/* ---------- the guard refusing, on-chain (npm run scenarios) ---------- */
+// What each scripted step did to the price, in a few words; the outcome is the icon.
+const STEP_LABEL = ["Old price", "Agree", "Gap 4.8%", "guard.prices()", "Gap 2%", "Silent 65s", "Confirmed", "Over cap", "Over $200"];
+
+function outcome(got: string): { icon: ReactNode; tone: string; word: string } {
+  if (got.startsWith("held")) return { icon: <Hourglass size={18} />, tone: "o", word: "Held" };
+  if (got.startsWith("filled")) return { icon: <Check size={18} />, tone: "g", word: "Filled" };
+  if (got.startsWith("refunded")) return { icon: <Undo2 size={18} />, tone: "o", word: "Refunded" };
+  return { icon: <Ban size={18} />, tone: "r", word: "Refused" };
+}
+
+function Proof() {
+  const steps = scenarios.steps;
+  return (
+    <div className="card">
+      <Head
+        icon={<FlaskConical size={18} />}
+        title="Tested on-chain"
+        right={
+          <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer" title="A private copy of the guard and vault with scripted prices (npm run scenarios)">
+            {new Date(scenarios.ranAt).toISOString().slice(0, 10)} <ExternalLink size={13} />
+          </a>
+        }
+      />
+      <ol className="proof">
+        {steps.map((st, i) => {
+          const o = outcome(st.got);
+          const body = (
+            <>
+              <span className={`proof-ico ${o.tone}`}>{o.icon}</span>
+              <b>{STEP_LABEL[i] ?? st.step}</b>
+              <small>{o.word}</small>
+            </>
+          );
+          return (
+            <li key={i} title={`${st.step.replace(/^\d+\.\s*/, "").trim()}: ${st.got}`}>
+              {st.tx ? (
+                <a href={txUrl(st.tx)} target="_blank" rel="noreferrer">
+                  {body}
+                </a>
+              ) : (
+                <span className="proof-noTx">{body}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 /* ---------- how it is built ---------- */
 function Pipeline({ m, now }: { m: Market; now: number }) {
   const rows: [ReactNode, string, string][] = [
     [<Clock size={16} />, "Market clock", C.clock],
     [<Radio size={16} />, "Index prices", C.indexRelay],
     [<Scale size={16} />, "Check prices", C.checkRelay],
+    [<ShieldCheck size={16} />, "Price guard", C.guard],
     [<OrbitIcon size={16} />, "Vault · sMAG7", C.vault],
-    [<CircleDollarSign size={16} />, "Test dollar", C.usd],
+    [<CircleDollarSign size={16} />, "USDC · Circle", C.usd],
   ];
   return (
     <div className="card">
@@ -287,7 +342,7 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
         <div className="pipe-arrow">
           <i />
         </div>
-        <div className="node guard3">
+        <a className="node guard3" href={contractUrl(C.guard)} target="_blank" rel="noreferrer" title="PriceGuard contract: any app can call it">
           <span title="US market open">
             <Clock size={22} />
             <small>Open</small>
@@ -300,7 +355,7 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
             <Timer size={22} />
             <small>+{FILL_DELAY}s</small>
           </span>
-        </div>
+        </a>
         <div className="pipe-arrow">
           <i />
         </div>

@@ -107,7 +107,7 @@ export async function readSessions(from: number, to: number): Promise<[number, n
 /* ---------- your activity, from contract events ---------- */
 export type Activity = {
   id: string;
-  kind: "faucet" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive";
+  kind: "cash_in" | "cash_out" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive";
   at: number;
   tx: string;
   buy?: boolean;
@@ -140,7 +140,8 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
   const filters = [
     { type: "contract" as const, contractIds: [C.vault], topics: [["*", me]] },
     { type: "contract" as const, contractIds: [C.vault], topics: [[sym("transfer"), me, "*"], [sym("transfer"), "*", me]] },
-    { type: "contract" as const, contractIds: [C.usd], topics: [[sym("mint"), me]] },
+    // USDC (its Stellar Asset Contract): transfer | from | to | asset
+    { type: "contract" as const, contractIds: [C.usd], topics: [[sym("transfer"), "*", me, "*"], [sym("transfer"), me, "*", "*"]] },
   ];
   const ranges: [number, number][] = [];
   for (let a = start; a <= latest; a += CHUNK) ranges.push([a, Math.min(a + CHUNK, latest + 1)]);
@@ -164,7 +165,12 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     const cid = String((e.contractId as unknown as { contractId?: () => string })?.contractId?.() ?? e.contractId);
     const base = { id: e.id, at: Math.floor(Date.parse(e.ledgerClosedAt) / 1000), tx: e.txHash };
     if (cid === C.usd) {
-      if (kind === "mint") items.push({ ...base, kind: "faucet", usd: BigInt(v) });
+      // Dollars moved by an order, a fill or the pool show as those; the rest is USDC in or out.
+      const from = String(topic[1]);
+      const to = String(topic[2]);
+      if (kind !== "transfer" || from === C.vault || to === C.vault) continue;
+      const amount = BigInt((v as { amount?: bigint })?.amount ?? v);
+      items.push(to === addr ? { ...base, kind: "cash_in", usd: amount, other: from } : { ...base, kind: "cash_out", usd: amount, other: to });
       continue;
     }
     switch (kind) {
@@ -203,12 +209,10 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
   return { items, complete, since: complete ? Math.floor(Date.parse(deploy.deployedAt) / 1000) : oldestAt };
 }
 
-export const faucetWait = async (addr: string) => Number(await res<bigint>((await reader(C.usd)).faucet_wait({ who: addr })));
-
 export const quoteBuy = async (usd: bigint) => res<bigint>((await reader(C.vault)).quote_buy({ usd_in: usd }));
 export const quoteSell = async (shares: bigint) => res<bigint>((await reader(C.vault)).quote_sell({ shares }));
 
-// Contract error codes: contracts/index/src/lib.rs, contracts/test-usd, contracts/sep41.
+// Contract error codes: contracts/index/src/lib.rs, contracts/sep41, and the Stellar Asset Contract.
 const VAULT_ERRORS: Record<number, string> = {
   4: "The market is closed.",
   5: "Prices are not confirmed yet. Try again in a minute.",
@@ -231,7 +235,7 @@ export function explainError(e: unknown): string {
   const m = msg.match(/Error\(Contract, #(\d+)\)/);
   if (m) {
     const code = Number(m[1]);
-    if (msg.includes(C.usd) && code === 1) return "You already took test dollars today.";
+    if (msg.includes(C.usd) && code === 10) return "Not enough USDC.";
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }
   if (/NotAllowedError|AbortError|cancel/i.test(msg)) return "Cancelled.";

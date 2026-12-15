@@ -4,7 +4,10 @@
 //   key:     a plain testnet key kept in this browser, for devices without passkeys.
 // Either way a throwaway testnet fee account in this browser, funded by Friendbot, pays the network
 // fees, so the user never needs XLM. It holds only test XLM and cannot move the user's money.
-import { Keypair, contract } from "@stellar/stellar-sdk";
+//
+// Dollars are Circle's testnet USDC. The fee account buys it on the Stellar DEX with its test XLM
+// (Friendbot gives 10,000, about twenty refills of $1,000) and hands it to the user.
+import { Asset, Keypair, Operation, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
 import { C, DEPLOY, server } from "./chain";
 
@@ -25,8 +28,12 @@ export type Account = {
   address: string;
   /** Build a call with the given clients, have the user approve it, submit; returns the tx hash. */
   send: (build: (w: Writers) => Promise<Tx>) => Promise<string>;
-  /** Today's test dollars from the faucet; the fee account asks, the owner signs nothing. */
+  /** $1,000 of testnet USDC, bought on the Stellar DEX by the fee account; the owner signs nothing. */
   refill: () => Promise<string>;
+  /** How many more refills the fee account's test XLM pays for, or null if unknown. */
+  refillsLeft: () => Promise<number | null>;
+  /** Fill ready orders now (anyone may); the fee account pays. Resolves to "" if none filled. */
+  settle: () => Promise<string>;
 };
 
 const store = {
@@ -100,18 +107,68 @@ function makeKit(fee: Keypair) {
   });
 }
 
-const faucet = async (w: Writers, to: string) => hashOf(await (await w.usd.faucet({ to })).signAndSend());
+const REFILL = 1000;
+const USDC = new Asset(DEPLOY.usdc.code, DEPLOY.usdc.issuer);
+const HORIZON = "https://horizon-testnet.stellar.org";
+
+/** Buy REFILL USDC with the fee account's XLM on the Stellar DEX (trustline included). */
+async function buyUsdc(fee: Keypair): Promise<string> {
+  const tx = new TransactionBuilder(await server.getAccount(fee.publicKey()), { fee: "10000", networkPassphrase: DEPLOY.passphrase })
+    .addOperation(Operation.changeTrust({ asset: USDC }))
+    .addOperation(
+      Operation.pathPaymentStrictReceive({
+        sendAsset: Asset.native(),
+        sendMax: "2500",
+        destination: fee.publicKey(),
+        destAsset: USDC,
+        destAmount: String(REFILL),
+        path: [],
+      }),
+    )
+    .setTimeout(60)
+    .build();
+  tx.sign(fee);
+  const sent = await server.sendTransaction(tx);
+  if (sent.status === "ERROR") throw new Error("Could not buy test USDC on the Stellar DEX. Try again.");
+  const r = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (r.status !== "SUCCESS") throw new Error("The DEX did not fill the USDC purchase. Try again later.");
+  return sent.hash;
+}
+
+async function refillsLeft(fee: string): Promise<number | null> {
+  try {
+    const [acct, paths] = await Promise.all([
+      fetch(`${HORIZON}/accounts/${fee}`).then((r) => r.json()),
+      fetch(
+        `${HORIZON}/paths/strict-receive?source_assets=native&destination_asset_type=credit_alphanum4&destination_asset_code=${USDC.code}&destination_asset_issuer=${USDC.issuer}&destination_amount=${REFILL}`,
+      ).then((r) => r.json()),
+    ]);
+    const xlm = Number(acct.balances?.find((b: { asset_type: string }) => b.asset_type === "native")?.balance ?? 0);
+    const cost = Math.min(...(paths._embedded?.records ?? []).map((p: { source_amount: string }) => Number(p.source_amount)));
+    return Number.isFinite(cost) && cost > 0 ? Math.max(0, Math.floor((xlm - 10) / (cost * 1.02))) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function settle(w: Writers): Promise<string> {
+  const tx = await w.vault.settle({ max: 10 });
+  if (!(Number(tx.result) > 0)) return ""; // nothing ready: the simulation filled nothing
+  return hashOf(await tx.signAndSend());
+}
 
 function keyAccount(kp: Keypair, w: Writers): Account {
   return {
     kind: "key",
     address: kp.publicKey(),
     send: async (build) => hashOf(await (await build(w)).signAndSend()),
-    refill: () => faucet(w, kp.publicKey()),
+    refill: () => buyUsdc(kp),
+    refillsLeft: () => refillsLeft(kp.publicKey()),
+    settle: () => settle(w),
   };
 }
 
-function passkeyAccount(kit: SmartAccountKit, w: Writers): Account {
+function passkeyAccount(kit: SmartAccountKit, fee: Keypair, w: Writers): Account {
   return {
     kind: "passkey",
     address: kit.contractId!,
@@ -121,7 +178,13 @@ function passkeyAccount(kit: SmartAccountKit, w: Writers): Account {
       if (!r.success) throw new Error(r.error?.message ?? "The transaction failed.");
       return r.hash;
     },
-    refill: () => faucet(w, kit.contractId!),
+    refill: async () => {
+      await buyUsdc(fee);
+      const amount = BigInt(REFILL) * 10_000_000n;
+      return hashOf(await (await w.usd.transfer({ from: fee.publicKey(), to: kit.contractId!, amount })).signAndSend());
+    },
+    refillsLeft: () => refillsLeft(fee.publicKey()),
+    settle: () => settle(w),
   };
 }
 
@@ -135,14 +198,14 @@ export async function restore(): Promise<Account | null> {
   if (kind === "key") return keyAccount(fee, w);
   const kit = makeKit(fee);
   const ok = await kit.connectWallet().catch(() => null);
-  return ok && kit.contractId ? passkeyAccount(kit, w) : null;
+  return ok && kit.contractId ? passkeyAccount(kit, fee, w) : null;
 }
 
 export const passkeysSupported = () => typeof window !== "undefined" && !!window.PublicKeyCredential && window.isSecureContext;
 
-export const STEPS = ["Fee account", "Your account", "$1,000 test dollars"];
+export const STEPS = ["Fee account", "Your account", "$1,000 USDC"];
 
-/** Create an account and give it test dollars. `step(i)` reports progress through STEPS. */
+/** Create an account and give it testnet USDC. `step(i)` reports progress through STEPS. */
 export async function create(kind: Kind, step: (i: number) => void): Promise<Account> {
   step(0);
   const fee = await feeAccount();
@@ -157,13 +220,13 @@ export async function create(kind: Kind, step: (i: number) => void): Promise<Acc
     });
     if (made.submitResult && !made.submitResult.success) throw new Error(made.submitResult.error?.message ?? "Could not create the account.");
     if (!kit.contractId) await kit.connectWallet({ contractId: made.contractId });
-    acct = passkeyAccount(kit, w);
+    acct = passkeyAccount(kit, fee, w);
   } else {
     acct = keyAccount(fee, w);
   }
   store.set(KIND_KEY, kind);
   step(2);
-  // The faucet needs no signature from the receiver, so the fee account asks for it.
+  // The fee account buys the USDC and sends it; the receiver signs nothing.
   await acct.refill();
   step(3);
   return acct;

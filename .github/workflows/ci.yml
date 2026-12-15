@@ -2,6 +2,7 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
   schedule:
     - cron: "17 15 * * 1-5" # weekdays during US hours: check the live deployment too
 
@@ -36,6 +37,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: The app on the live testnet contracts (new passkey account, USDC, buy or cancel)
+        run: npm run e2e -w web
+
+  scenarios:
+    # Needs the market in session, so only on the weekday schedule or by hand.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: The guard refuses on-chain (private copy, scripted prices)
+        run: npm run scenarios
 
   live:
     needs: contracts

@@ -79,6 +79,7 @@ export function App() {
   const mRef = useRef<Market | null>(null);
   mRef.current = m;
   const lastFill = useRef<bigint>(-1n);
+  const settling = useRef(false);
   const loadMe = useCallback(async () => {
     if (!me) return;
     let next: Holdings;
@@ -90,6 +91,14 @@ export function App() {
     }
     const prev = hRef.current;
     hRef.current = next;
+    // Anyone may settle: if this order's price has arrived, fill it now instead of waiting for the
+    // relayer's next tick. The fee account pays; a race with the relayer just finds nothing to fill.
+    if (next.order && next.ready && !settling.current) {
+      settling.current = true;
+      me.settle()
+        .catch(() => "")
+        .finally(() => (settling.current = false));
+    }
     if (!prev?.order && next.order) lastFill.current = mRef.current?.fills.find((f) => f.user === me.address)?.at ?? -1n;
     if (prev?.order && !next.order) {
       // The fill and the order's removal land in one transaction: read the fills before showing it.
@@ -231,7 +240,7 @@ export function App() {
       )}
 
       <footer className="foot">
-        <span>Testnet · test dollars · not shares · prices by Chainlink</span>
+        <span>Testnet · Circle test USDC · not shares · prices by Chainlink</span>
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
           <ExternalLink size={14} />
         </a>
@@ -285,7 +294,7 @@ function HoldingsMini({ m, h, onOpen }: { m: Market; h: Holdings | null; onOpen:
           <span title="sMAG7">
             <OrbitIcon size={14} /> {usd7(value)}
           </span>
-          <span title="Test dollars">
+          <span title="USDC">
             <CircleDollarSign size={14} /> {usd7(h.usd)}
           </span>
           {pending > 0n && (

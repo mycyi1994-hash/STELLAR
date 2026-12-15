@@ -1,6 +1,6 @@
 // The Portfolio tab: what you have and what you made, the seven stocks underneath your sMAG7, every
-// action you took (read back from contract events), sending and receiving sMAG7, and the daily
-// test-dollar refill.
+// action you took (read back from contract events), sending and receiving sMAG7, and testnet USDC
+// bought on the Stellar DEX.
 import { ReactNode, useEffect, useState } from "react";
 import {
   ArrowDown,
@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
-import { Activity, ActivityLog, Holdings, Market, NAMES, explainError, faucetWait, fmt, parse7, txUrl, usd7 } from "./chain";
+import { Activity, ActivityLog, Holdings, Market, NAMES, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { Toast, age, pctText, short } from "./lib";
 import { Avatar, CopyButton, Head } from "./ui";
 import { BRAND, Badge, Donut, Qr } from "./viz";
@@ -172,8 +172,10 @@ function Underneath({ m, shares }: { m: Market; shares: bigint }) {
 function describe(a: Activity): { icon: ReactNode; tone: string; title: string; amount: string; sub?: string } {
   const sm = (v?: bigint) => `${fmt(v ?? 0n, 7, 4)} sMAG7`;
   switch (a.kind) {
-    case "faucet":
-      return { icon: <CircleDollarSign size={18} />, tone: "y", title: "Test dollars", amount: `+${usd7(a.usd!)}` };
+    case "cash_in":
+      return { icon: <CircleDollarSign size={18} />, tone: "y", title: "USDC in", amount: `+${usd7(a.usd!)}` };
+    case "cash_out":
+      return { icon: <CircleDollarSign size={18} />, tone: "n", title: `USDC to ${short(a.other!)}`, amount: `−${usd7(a.usd!)}` };
     case "order":
       return { icon: <Hourglass size={18} />, tone: "n", title: a.buy ? "Buy order" : "Sell order", amount: a.buy ? usd7(a.usd!) : sm(a.shares) };
     case "fill":
@@ -294,21 +296,18 @@ function Transfer(p: { m: Market; me: Account; h: Holdings; refresh: () => Promi
   );
 }
 
-/* ---------- daily test dollars ---------- */
-function Refill({ me, now, refresh, toast, onDone }: { me: Account; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onDone: () => void }) {
-  const [wait, setWait] = useState<{ s: number; at: number } | null>(null);
+/* ---------- testnet USDC, bought on the Stellar DEX by the fee account ---------- */
+function Refill({ me, refresh, toast, onDone }: { me: Account; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onDone: () => void }) {
+  const [left, setLeft] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    faucetWait(me.address)
-      .then((s) => setWait({ s, at: Math.floor(Date.now() / 1000) }))
-      .catch(() => setWait(null));
-  }, [me.address, busy]);
-  const left = wait ? Math.max(0, wait.s - (now - wait.at)) : null;
+    me.refillsLeft().then(setLeft);
+  }, [me, busy]);
   const go = async () => {
     setBusy(true);
     try {
       const hash = await me.refill();
-      toast({ kind: "ok", text: "$1,000 added", href: txUrl(hash) });
+      toast({ kind: "ok", text: "$1,000 USDC added", href: txUrl(hash) });
       await refresh();
       onDone();
     } catch (e) {
@@ -317,7 +316,8 @@ function Refill({ me, now, refresh, toast, onDone }: { me: Account; now: number;
       setBusy(false);
     }
   };
-  const f = left === null ? 0 : 1 - left / 86400;
+  // The ring: how much of the fee account's test XLM is left for refills (Friendbot gives ~20).
+  const f = left === null ? 0 : Math.min(1, left / 20);
   const r = 20;
   const c = 2 * Math.PI * r;
   return (
@@ -329,11 +329,11 @@ function Refill({ me, now, refresh, toast, onDone }: { me: Account; now: number;
         </svg>
         <CircleDollarSign size={20} />
       </span>
-      <div className="refill-txt">
+      <div className="refill-txt" title="Circle's testnet USDC, bought on the Stellar DEX with test XLM from Friendbot">
         <b>$1,000</b>
-        <small className="muted">{left === null ? " " : left === 0 ? "Ready" : `in ${age(left)}`}</small>
+        <small className="muted">{left === null ? "USDC" : `USDC · ×${left}`}</small>
       </div>
-      <button className="ghost sm" disabled={busy || left !== 0} onClick={go} aria-label="Refill test dollars">
+      <button className="ghost sm" disabled={busy || left === 0} onClick={go} aria-label="Get $1,000 of testnet USDC">
         {busy ? <LoaderCircle className="spin-ico" size={18} /> : <RefreshCw size={18} />}
       </button>
     </div>
