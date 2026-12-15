@@ -1,6 +1,7 @@
 //! Deploy once for each feed family. A signer has one replaceable vote over a complete
 //! snapshot. Two fresh, identical votes select the median of three for every price, with
-//! its actual Chainlink round and timestamp. No interpolation or mixing rounds.
+//! its actual Chainlink round and timestamp. No interpolation or mixing rounds. A snapshot
+//! that moves any price more than 30% from the confirmed one needs all three votes.
 //!
 //! Auth is the Stellar account signature over the invocation (including contract ID and
 //! arguments). The oldest observation of the agreeing pair timestamps a confirmation,
@@ -104,7 +105,11 @@ fn config(env: &Env) -> Config {
     env.storage().instance().get(&Key::Config).unwrap()
 }
 
-fn validate(env: &Env, cfg: &Config, posts: &Vec<Post>, previous: Option<&Vec<Quote>>) {
+/// Checks a snapshot and returns whether any price moved more than `MAX_MOVE_BPS` from the
+/// confirmed one. Such a move is not refused outright: real prices can gap after an outage,
+/// an earnings release or a split. It needs all three signers instead of two.
+fn validate(env: &Env, cfg: &Config, posts: &Vec<Post>, previous: Option<&Vec<Quote>>) -> bool {
+    let mut large = false;
     if posts.len() != cfg.symbols.len() {
         panic_with_error!(env, Error::BadSnapshot);
     }
@@ -127,10 +132,11 @@ fn validate(env: &Env, cfg: &Config, posts: &Vec<Post>, previous: Option<&Vec<Qu
                 panic_with_error!(env, Error::InvalidRound);
             }
             if (p.price - q.price).abs() * 10_000 > q.price * MAX_MOVE_BPS {
-                panic_with_error!(env, Error::MoveTooLarge);
+                large = true;
             }
         }
     }
+    large
 }
 
 fn new_minute(before: u64, after: u64) -> u64 {
@@ -197,7 +203,7 @@ impl Quorum {
             panic_with_error!(&env, Error::Replay);
         }
         let previous = s.get::<_, Vec<Quote>>(&Key::Quotes);
-        validate(&env, &cfg, &posts, previous.as_ref());
+        let large = validate(&env, &cfg, &posts, previous.as_ref());
         let count = h.active_minutes.get(index).unwrap() + new_minute(last, observed_at);
         h.last_seen.set(index, observed_at);
         h.active_minutes.set(index, count);
@@ -217,7 +223,8 @@ impl Quorum {
         // With three operators, two equal reports are necessarily the median. Require
         // exact agreement even on timestamps and IDs, not just a small price spread.
         let checked_at = observed_at.min(peer);
-        let advanced = checked_at > h.confirmed_at;
+        let everyone = (1u32 << N) - 1;
+        let advanced = checked_at > h.confirmed_at && (!large || mask == everyone);
         if advanced {
             let mut quotes = Vec::new(&env);
             for p in posts.iter() {

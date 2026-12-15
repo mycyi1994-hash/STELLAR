@@ -146,12 +146,19 @@ fn requires_ordered_complete_monotone_batches_and_bounded_prices() {
             Err(Ok(Error::InvalidRound.into()))
         );
     }
-    assert_eq!(
-        q.try_post(&signer, &TS, &batch(&env, 131, 3)),
-        Err(Ok(Error::MoveTooLarge.into()))
-    );
-    assert!(!q.post(&signer, &TS, &batch(&env, 130, 3)));
-    assert!(q.post(&a.get(1).unwrap(), &TS, &batch(&env, 130, 3)));
+    // A move over 30% is recorded but two votes do not confirm it.
+    assert!(!q.post(&signer, &TS, &batch(&env, 131, 3)));
+    assert!(!q.post(&a.get(1).unwrap(), &TS, &batch(&env, 131, 3)));
+    assert_eq!(q.quote(&symbol_short!("AAPL")).unwrap().price, 100);
+    // The third signer agrees: a real gap, such as a split or an earnings move, goes through
+    // instead of stopping the feed for good.
+    assert!(q.post(&a.get(2).unwrap(), &TS, &batch(&env, 131, 3)));
+    assert_eq!(q.quote(&symbol_short!("AAPL")).unwrap().price, 131);
+    assert_eq!(q.health().participants, 0b111);
+    // Within 30%, two votes are enough again.
+    env.ledger().set_timestamp(TS + 1);
+    assert!(!q.post(&signer, &(TS + 1), &batch(&env, 130, 4)));
+    assert!(q.post(&a.get(1).unwrap(), &(TS + 1), &batch(&env, 130, 4)));
     assert_eq!(q.quote(&symbol_short!("AAPL")).unwrap().price, 130);
 }
 

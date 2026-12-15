@@ -10,7 +10,7 @@ Use Node 22.12+ with ESM. Download the SDK tarball from **Studio → API** on a
 build of Orbit7 that includes this release. In your own project, run
 
 ```sh
-npm install ./orbit7-sdk-0.2.0.tgz
+npm install ./orbit7-sdk-0.2.1.tgz
 ```
 
 To build the tarball from this repository, run `npm ci` and
@@ -68,9 +68,9 @@ import { Orbit7 } from "@orbit7/sdk";
 
 const sdk = new Orbit7();
 const product = await sdk.factory.verify(
-  "GCLTCOLK2NLUQVQWABE5M4M2MVELPL74KY7XOYKEMFTEUFUOKBKUSRJG",
+  "GB3STHZEA7EAJ567JOJNBMEG777WMNJY7RDGTRUMD3JAA7VAZKZ6DSNG",
   "sAI",
-  "CBXTK6W5G5TDPNTSVHTO76MRMCUKUQVVTEZDNTVXTGHZDDRRJQ3GKBD2",
+  "CAWKEMBVGW4OKNBGW4MOGTOEXNIRSXOPG5FTY5J2QYBUPQ3FMUKPPBXI",
 );
 console.log(product.config.components, product.weights_bps, product.risk);
 ```

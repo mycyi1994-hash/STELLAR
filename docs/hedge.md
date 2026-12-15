@@ -6,16 +6,16 @@ The exposure is held outside the pool. It never adds backing to holder claims an
 
 ## Recorded run
 
-Two disposable accounts funded a separate [weighted vault](https://stellar.expert/explorer/testnet/contract/CABIDHPFOC5TKHO55BRPHITBLL5FLGQJTUEFFSRVRWMAMCPGLFA4OUMY) using the same guarded code as Studio. The target basket was 60% NVIDIA and 40% Microsoft. The LP being tracked owned 150 of 200 LP units. A 40 test USDC buy settled into 0.3988 index units. We chose 75% coverage of the tracked LP’s 75% share. The resulting exposure before per-stock rounding was 0.224325 index units.
+Two disposable accounts funded a separate [weighted vault](https://stellar.expert/explorer/testnet/contract/CD7I5COJ6PJ26437WZK23OSYGZRSLDRHMUYGXYPCLQBONIMK4ERE6VEB) using the same guarded code as Studio. The target basket was 60% NVIDIA and 40% Microsoft. The LP being tracked owned 150 of 200 LP units. A 40 test USDC buy settled into 0.3988 index units. We chose 75% coverage of the tracked LP’s 75% share. The resulting exposure before per-stock rounding was 0.224325 index units.
 
 | Testnet step | Observable result |
 | --- | --- |
-| [Buy settled](https://stellar.expert/explorer/testnet/tx/abcf67a462ff63519b9c8402a31366685e16dc75c56df34837702f962a0c42eb) | The index had outstanding supply |
-| [Worker opened the hedge](https://stellar.expert/explorer/testnet/tx/2af0e6eb5fb3c633fde5e9e27e718307ec8244ab40ac4bdc42020afba48a6017) | One basket swap spent 22.4549072 H7USD for 0.1109197 H7NVDA and 0.0210112 H7MSFT |
+| [Buy settled](https://stellar.expert/explorer/testnet/tx/e3e023b4e7eb36be2cc77f7cd57669eb2cc5262a001d8ebfa9373593e886b74c) | The index had outstanding supply |
+| [Worker opened the hedge](https://stellar.expert/explorer/testnet/tx/7d90d6689d020ac92147b01deb6bcc829e8ea08d581a1b6d8b1192c17a0660aa) | One basket swap spent 22.4549072 H7USD for 0.1109197 H7NVDA and 0.0210112 H7MSFT |
 | Worker ran again with identical exposure | No order was needed. The nonce did not advance |
-| [Sale settled](https://stellar.expert/explorer/testnet/tx/2221f89311d12fed363808486fda203047825250cfe376e0da9f5fe2c5491d3b) | Outstanding supply returned to zero |
-| [Worker sold both legs](https://stellar.expert/explorer/testnet/tx/1c03f05042690d947db36e7a13ceb859b7a30dcda376c9c6c848e8186edf94f9) | 22.4100420 H7USD returned. Both balances are zero. Total round-trip cost was 0.0448652 H7USD |
-| [Operator halted the venue](https://stellar.expert/explorer/testnet/tx/7002d462a63b3f037e79626c0a38d1519afec4d3c13e5884909b2411a9d66e1a) | The final worker cycle abstained |
+| [Sale settled](https://stellar.expert/explorer/testnet/tx/1fc499dfa59006d89c88bb4fd1f6753f8dc494b0c06de8a40eb5609ff4b00245) | Outstanding supply returned to zero |
+| [Worker sold both legs](https://stellar.expert/explorer/testnet/tx/d6dc7c0555e8fe1c97c158e630fe5e5de7271c7d22b0354f96a8f80672e53884) | 22.4100420 H7USD returned. Both balances are zero. Total round-trip cost was 0.0448652 H7USD |
+| [Operator halted the venue](https://stellar.expert/explorer/testnet/tx/f2e5a592b92203dca7f691f5ba80f4096067d8ad948cfb80354777ea95207dd6) | The final worker cycle abstained |
 
 All participants were scripted. The [proof](../deployments/hedge-testnet.json) includes the operator, LP, mock issuer, venue, token addresses, eight-decimal prices, twelve-decimal quantities per index token and seven-decimal balances. No keys were saved. The demonstration venue stays halted.
 

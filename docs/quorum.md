@@ -8,11 +8,11 @@ The existing public vault and Blend pool continue to use their original guard. A
 
 - `post(signer, observed_at, posts)` requires Stellar authorization for that signer. This binds the account to the invoked contract and arguments. Each of the three distinct addresses has one replaceable vote per relay.
 - A worker reads the closed ledger timestamp **before** querying the source. The contract takes only observations since deployment, no more than 45 seconds old and strictly newer than that signer's previous observation.
-- Two reports must agree exactly on every ticker, price, round ID and source timestamp, in order. Two identical prices determine the median of three even if the third operator disagrees. Three different prices produce no consensus. A change of round requires advancing both the ID and the source timestamp. A single accepted step can move the price at most 30%.
+- Two reports must agree exactly on every ticker, price, round ID and source timestamp, in order. Two identical prices determine the median of three even if the third operator disagrees. Three different prices produce no consensus. A change of round requires advancing both the ID and the source timestamp. A step that moves any price more than 30% needs all three operators.
 - `checked_at` is the older observation in the newest matching pair. Echoing one peer's old report cannot extend freshness. On a split the last confirmed prices retain their timestamp. PriceGuard will refuse them after 300 seconds. Before the first confirmation the relay raises `NotReady`.
 - `post` returns false when a vote is recorded without advancing the confirmation. A true result emits a `quorum` event with all confirmed quotes, their confirmation timestamp and a bit mask of agreeing operators. Bits 1, 2 and 4 correspond to the three addresses in configuration order.
 
-Two colluding operators can fabricate both feeds. The source rounds are operator attestations, with no cryptographic proof from Chainlink. Independent control of keys, infrastructure and RPC endpoints remains an operational requirement. Changing signers or recovering from a legitimate jump beyond 30% requires redeployment. There is no admin bypass.
+Two colluding operators can fabricate both feeds. The source rounds are operator attestations, with no cryptographic proof from Chainlink. Independent control of keys, infrastructure and RPC endpoints remains an operational requirement. Changing signers requires redeployment. There is no admin bypass. A snapshot that moves any price more than 30% from the confirmed one is recorded but needs all three signers to confirm, so a real gap (an outage, an earnings move, a split) does not stop the feed for good, and two signers alone cannot push one.
 
 ## Live feed failover on Stellar testnet
 
@@ -22,12 +22,12 @@ On 15 December 2026 UTC, three disposable signer processes on a single host sepa
 
 | Phase | Index feed | Check feed | Largest gap | On-chain result |
 | --- | --- | --- | ---: | --- |
-| All online | A, B, C | A, B, C | 0.32% | [Accepted at ledger 6265910](https://stellar.expert/explorer/testnet/tx/cbc154687ac22147d49614afc982cb5722f76a69b0cbfba02e99f8e4f2a41381) |
-| C stopped | A, B | A, B | 0.32% | [Accepted at ledger 6265928](https://stellar.expert/explorer/testnet/tx/4048db7759c22cd78f874b5bc2a13d5c6e94209c80ed5c8292d512ceacf65b82) |
+| All online | A, B, C | A, B, C | 0.52% | [Accepted at ledger 6267268](https://stellar.expert/explorer/testnet/tx/7dd7ad9768452dc713f78273cb3925d59d70544c552fc86f61668c3896afd443) |
+| C stopped | A, B | A, B | 0.20% | [Accepted at ledger 6267283](https://stellar.expert/explorer/testnet/tx/0043d153951c670df677b4b1cb52af1f406ea177a99682e67ba0625203444742) |
 
-After the first result the coordinator stopped C and waited for its votes to fall outside the 45-second window. Index confirmation advanced 100 seconds and check confirmation advanced 95 seconds. Both participant masks changed from 7 to 3. C's last-seen timestamps stayed fixed. The [index vote](https://stellar.expert/explorer/testnet/tx/85a85dcdf4711eec7c7ff6d5d527ae1ce69c54b4f525345a20c32dd7c35c462e) and [check vote](https://stellar.expert/explorer/testnet/tx/8ede14cea6e48a7139950c15cf55df635bbbd0e046d0017b7664aa3812b864e0) confirmed the second set of prices. The on-chain counters include deployment and waiting time. The two phases are a bounded exercise and do not measure steady-state uptime.
+After the first result the coordinator stopped C and waited for its votes to fall outside the 45-second window. Index confirmation advanced 80 seconds and check confirmation advanced 75 seconds. Both participant masks changed from 7 to 3. C's last-seen timestamps stayed fixed. The [index vote](https://stellar.expert/explorer/testnet/tx/50afec4c558b77056e6ea3617d221302da4a58e8554ce89234cf3481fbbce865) and [check vote](https://stellar.expert/explorer/testnet/tx/eeb7122a320fc498567dce745a2f32fe1ca2af5f4f756cd16f49e38dde4b7210) confirmed the second set of prices. The on-chain counters include deployment and waiting time. The two phases are a bounded exercise and do not measure steady-state uptime.
 
-A [separate factory](../deployments/threshold-factory.json) used the guard during its fresh interval. A [new sAI vault](https://stellar.expert/explorer/testnet/tx/010f0a9f8783fe5e3faaed60ba4b626812e4d3fa5fc94994f14881bad350353c) was created with that factory. All three processes have stopped and their keys were discarded. The last confirmation is valid only through 16:52:13 UTC on 15 December 2026. This makes the opt-in vault a historical example with no subsequent price updates. The original sMAG7 vault and regular Studio factory remain on their previous guard.
+A [separate factory](../deployments/threshold-factory.json) used the guard during its fresh interval. A [new sAI vault](https://stellar.expert/explorer/testnet/tx/02f7d0f3ec6ae257fa8d782229e37401289508384536df0a7c86647dd105c082) was created with that factory. All three processes have stopped and their keys were discarded. The last confirmation is valid only through 18:45:33 UTC on 15 December 2026. This makes the opt-in vault a historical example with no subsequent price updates. The original sMAG7 vault and regular Studio factory remain on their previous guard.
 
 The health check returned exit 0 for signer A while recent and exit 2 for signer C after its silence exceeded 120 seconds, even with the two feeds still accepted. The included operator service checks its configured identity, so two healthy peers cannot mask a local outage.
 
@@ -75,12 +75,12 @@ This exercise writes `deployments/quorum-proof.json` using two throwaway Friendb
 
 Run `node tools/quorum-check.mjs` to check the saved proof against Stellar RPC while the four vote transactions remain in its retention window. This reads both deployed binaries and verifies the target contract, signer set, matching snapshots and false-then-true return values independently of the submission script.
 
-The [saved exercise](../deployments/quorum-proof.json) completed on December 15 at 16:15 UTC. With signer C offline, the isolated [guard](https://stellar.expert/explorer/testnet/contract/CAIC2OVVGMOTD26XG6KMCW5SREOV6ZINN2AE4JKO7CINMACC2LQWPVPX) accepted both seven-stock snapshots with a maximum gap of 49 basis points. The signers stopped after the exercise, so those confirmations are now historical.
+The [saved exercise](../deployments/quorum-proof.json) completed on December 15 at 18:38 UTC. With signer C offline, the isolated [guard](https://stellar.expert/explorer/testnet/contract/CAKTK7NHZZTJRCL453QY7URMEW4SBWPOXFXH7KI7ZSZEWM46LQ62TILF) accepted both seven-stock snapshots with a maximum gap of 49 basis points. The signers stopped after the exercise, so those confirmations are now historical.
 
 | Scripted feed | Vote A | Vote B |
 | --- | --- | --- |
-| Index | [Waiting](https://stellar.expert/explorer/testnet/tx/816fadd39cdb7953f02ac856435577887a91c04a0253f2db710e9546a1ac2eea) | [Confirmed](https://stellar.expert/explorer/testnet/tx/640c42510b53b8ca7c5c3fc6c06a0ae2470642a2b0471ca7bca1ed5852305ea6) |
-| Check | [Confirmed](https://stellar.expert/explorer/testnet/tx/4fae341b473605df42c5ff0727db1e2eb6a89fb3c5328b09689bf12f575af9e1) | [Waiting](https://stellar.expert/explorer/testnet/tx/29825bcf3c99f55be53d084b76b246c847638e9bd463eeb154fa44ea15d61c9c) |
+| Index | [Waiting](https://stellar.expert/explorer/testnet/tx/94dc9e541dc441533307cde5fdc6c6018287ba0825d33b0d22d06d8af2051fba) | [Confirmed](https://stellar.expert/explorer/testnet/tx/e94128beb405a2bd718dee554d3fdf2f765409c185089ec52882f57af3a8a3f2) |
+| Check | [Confirmed](https://stellar.expert/explorer/testnet/tx/86a39f287bf7ddd7fa928df0607b1142415dda19ae36096227306f50f6769c62) | [Waiting](https://stellar.expert/explorer/testnet/tx/864670948ff1b30bab090d03d2569f2e5e2ef355c405ca791d4603d226f21cd9) |
 
 ## Run separate operators on testnet
 

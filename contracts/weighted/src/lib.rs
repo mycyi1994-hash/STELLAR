@@ -419,6 +419,12 @@ fn order(env: &Env, user: &Address) -> Option<Order> {
     env.storage().persistent().get(&Key::Order(user.clone()))
 }
 
+fn keep_order(env: &Env, user: &Address) {
+    env.storage()
+        .persistent()
+        .extend_ttl(&Key::Order(user.clone()), TTL_THRESHOLD, TTL_EXTEND);
+}
+
 fn queue(env: &Env) -> Vec<Address> {
     env.storage()
         .instance()
@@ -752,8 +758,14 @@ impl IndexVault {
     pub fn settle(env: Env, max: u32) -> u32 {
         let cfg = config(&env);
         let p = price_all(&env, &cfg, &units(&env));
+        let q = queue(&env);
+        // Orders live in persistent storage. Every settle call, filled or held, extends the
+        // queued ones so a long refusal cannot archive an order and stall the queue.
+        for user in q.iter() {
+            keep_order(&env, &user);
+        }
         if let Some(e) = p.blocked() {
-            let waiting = queue(&env).len();
+            let waiting = q.len();
             if waiting > 0 {
                 Held {
                     reason: e as u32,
@@ -766,7 +778,7 @@ impl IndexVault {
         }
         let limit = max.min(MAX_FILLS_PER_CALL);
         let mut done = 0;
-        for user in queue(&env).iter() {
+        for user in q.iter() {
             if done >= limit {
                 break;
             }
@@ -793,23 +805,22 @@ impl IndexVault {
             panic_with_error!(&env, Error::ZeroAmount);
         }
         let p = live_prices(&env, &cfg);
-        let equity = risk::equity(
-            &env,
-            pool_assets(&env, &cfg),
-            liability(orbit7_sep41::total_supply(&env), p.nav),
-        );
+        // LP shares are priced on gross equity (assets less claims), the same basis as
+        // `lp_withdraw`. The fee reserve belongs to the LPs who earned it: pricing on equity
+        // net of the reserve would sell new shares at a discount to it.
+        let gross = pool_assets(&env, &cfg) - liability(orbit7_sep41::total_supply(&env), p.nav);
         let total = lp_supply(&env);
         let minted = if total == 0 {
             // A first LP may not walk into an existing deficit.
-            if equity < 0 {
+            if gross < 0 {
                 panic_with_error!(&env, Error::Insolvent);
             }
             usd_in
         } else {
-            if equity <= 0 {
+            if gross <= 0 {
                 panic_with_error!(&env, Error::Insolvent);
             }
-            usd_in * total / equity
+            usd_in * total / gross
         };
         if minted <= 0 {
             panic_with_error!(&env, Error::ZeroAmount);
@@ -845,15 +856,19 @@ impl IndexVault {
         let p = live_prices(&env, &cfg);
         let assets = pool_assets(&env, &cfg);
         let liab = liability(orbit7_sep41::total_supply(&env), p.nav);
-        let equity = risk::equity(&env, assets, liab);
-        if equity <= 0 {
+        let gross = assets - liab;
+        if gross <= 0 {
             panic_with_error!(&env, Error::Insolvent);
         }
         let total = lp_supply(&env);
-        let usd_out = lp_shares * equity / total;
-        if liab > 0 && !within_cap(cfg.cap_bps, equity - usd_out, liab) {
+        let usd_out = lp_shares * gross / total;
+        // The leaver takes their part of the reserve. What stays must still cover the claims
+        // within the cap without counting the remaining reserve.
+        let reserve_after = risk::locked_now(&env, assets, liab) * (total - lp_shares) / total;
+        if liab > 0 && !within_cap(cfg.cap_bps, gross - usd_out - reserve_after, liab) {
             panic_with_error!(&env, Error::ExposureCap);
         }
+        risk::shrink(&env, total - lp_shares, total);
         set_lp_balance(&env, &user, mine - lp_shares);
         env.storage()
             .instance()
@@ -970,11 +985,13 @@ impl IndexVault {
             true => liability(supply, price_all(&env, &cfg, &units(&env)).nav),
             false => 0,
         };
+        // LP shares redeem against gross equity. The exposure uses equity net of the locked
+        // reserve, as the cap checks do.
         let equity = risk::equity(&env, assets, liab);
         Pool {
             assets,
             liability: liab,
-            lp_equity: equity,
+            lp_equity: assets - liab,
             supply,
             lp_supply: lp_supply(&env),
             exposure_bps: if equity > 0 { liab * BPS / equity } else { -1 },

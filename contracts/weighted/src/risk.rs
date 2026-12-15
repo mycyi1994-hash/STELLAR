@@ -35,6 +35,23 @@ pub fn equity(env: &Env, assets: i128, claims: i128) -> i128 {
     gross - locked(env).unwrap_or(0).min(gross.max(0))
 }
 
+/// The part of the reserve locked now. Nothing is locked once claims are gone.
+pub fn locked_now(env: &Env, assets: i128, claims: i128) -> i128 {
+    if claims == 0 {
+        return 0;
+    }
+    locked(env).unwrap_or(0).min((assets - claims).max(0))
+}
+
+/// An LP who leaves takes their pro-rata part of the reserve, so the reserve behind each
+/// remaining LP share is unchanged. Deposits and withdrawals both use gross equity.
+pub fn shrink(env: &Env, keep: i128, total: i128) {
+    if let Some(r) = locked(env) {
+        let after = if total == 0 { 0 } else { r * keep / total };
+        env.storage().instance().set(&symbol_short!("rsv"), &after);
+    }
+}
+
 pub fn info(env: &Env, cfg: &Config, assets: i128, claims: i128, gap: u32) -> RiskInfo {
     let reserve = locked(env);
     let mut out = RiskInfo {
