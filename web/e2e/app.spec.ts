@@ -28,8 +28,10 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.goto("./");
   await expect(page.locator(".stocks .stock")).toHaveCount(7, { timeout: 60_000 });
   await expect(page.locator(".onboard .cta")).toBeVisible();
-  await page.locator(".stocks .stock").nth(2).click();
-  await expect(page.locator(".legend")).toContainText("Arbitrum");
+  const stock = page.locator(".stocks .stock").nth(2);
+  await stock.click();
+  await expect(stock).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(`.legend[aria-label="Two price sources"]`)).toContainText("Arbitrum", { timeout: 30_000 });
 
   await tab(page, "Guard");
   await expect(page.locator(".hero-word")).toBeVisible();

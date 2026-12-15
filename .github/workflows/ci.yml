@@ -48,6 +48,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Price history for the chart (Chainlink on Base and Arbitrum)
+        run: npm run chart
       - name: The app on the live testnet contracts (new passkey account, USDC, buy or cancel)
         run: npm run e2e -w web
 
