@@ -246,12 +246,27 @@ type Kit = (typeof import("@creit.tech/stellar-wallets-kit/sdk"))["StellarWallet
 let kitReady: Promise<Kit> | null = null;
 function walletKit(): Promise<Kit> {
   kitReady ??= (async () => {
-    const [{ StellarWalletsKit }, { defaultModules }, { Networks }] = await Promise.all([
+    const [{ StellarWalletsKit }, { defaultModules }, { Networks, SwkAppDarkTheme }] = await Promise.all([
       import("@creit.tech/stellar-wallets-kit/sdk"),
       import("@creit.tech/stellar-wallets-kit/modules/utils"),
       import("@creit.tech/stellar-wallets-kit/types"),
     ]);
-    StellarWalletsKit.init({ modules: defaultModules(), network: Networks.TESTNET });
+    StellarWalletsKit.init({
+      modules: defaultModules(),
+      network: Networks.TESTNET,
+      // The app's own colours (styles.css) on the kit's dark theme.
+      theme: {
+        ...SwkAppDarkTheme,
+        background: "#111118",
+        "background-secondary": "#07070b",
+        primary: "#fdda24",
+        "primary-foreground": "#07070b",
+        border: "#262633",
+        shadow: "0 20px 60px rgba(0, 0, 0, 0.6)",
+        "border-radius": "24px",
+        "font-family": "Inter, system-ui, sans-serif",
+      },
+    });
     return StellarWalletsKit;
   })();
   return kitReady;
