@@ -11,6 +11,11 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet US
 | PriceGuard | Nothing: no admin, no upgrade; its limits are fixed at deployment (`deployments/testnet.json` → `guard`) | |
 | NavFeed | Nothing: no admin, no upgrade; it reads the vault and PriceGuard | Give a price while PriceGuard refuses one |
 | Blend pool admin (`deployments/blend-testnet.json` → `admin`) | Freeze the pool; change its reserves after Blend's one-week timelock | Move anyone's collateral; set a price |
+| Studio factory (`deployments/factory-testnet.json`) | Nothing: no admin, no upgrade; it deploys one weighted vault per creator and ticker from the code hash fixed at deployment | Pick another guard, dollar or vault code for a launch |
+| Weighted vault creator | Pause and resume new buys and LP deposits in their own vault | Change its guard, dollar, code, cap or fill delay; pause sells, cancels or withdrawals |
+| Quorum signers (three per relay) | Vote for a complete snapshot; two identical fresh votes confirm it, and a move over 30% needs all three | Confirm alone; replace a signer (a new deployment is needed); confirm with a vote older than 45 seconds |
+| Basket receipts (`contracts/backing`) | Nothing: no admin, no oracle; a holder issues or redeems whole lots in kind | Withdraw the reserve other than by redeeming receipts |
+| Hedge venue owner (`deployments/hedge-testnet.json`) | Halt or resume the test venue; execute a quoted hedge within its per-order and daily limits | Replay a quote, use one older than 90 seconds, or touch the vault's pool (the hedge is held outside it) |
 | Anyone | Place and cancel their own order; call `settle`; call `rebalance` once per 30 days; read the guard | Cancel someone else's order; fill an order early |
 
 ## Threats and what stops them
@@ -44,6 +49,16 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet US
 - The calendar is slow for times millions of years out (it counts years up from a drifting estimate), so MarketClock's read `status_at` runs out of budget there. `status` uses the ledger's time.
 
 **Filling the order queue.** At most 50 orders wait at once (`QueueFull`), one per account, and `settle` fills at most 10 per call. Someone with many funded accounts could hold the queue full until their orders fill or they cancel. Each order escrows real (test) funds.
+
+## Studio contracts
+
+Studio's contracts run only on testnet and are separate from the sMAG7 vault, its guard and the Blend pool. A review of them found two problems and one maintenance gap; all three were fixed before the current testnet deployment, and the recorded runs were repeated on the fixed code:
+
+- **LP shares in weighted vaults were priced against equity net of the fee reserve.** A late LP bought shares below what the reserve made them worth, and a leaver forfeited their part of it to the LPs who stayed. Deposits and withdrawals now both use gross equity (assets less claims). A leaver takes their pro-rata part of the reserve; the cap check still leaves the remaining reserve out. `a_late_lp_pays_full_price_and_a_leaver_takes_only_their_part_of_the_reserve` pins it.
+- **A real price gap over 30% stopped a quorum relay for good.** Every honest post reverted and nothing could recover the feed, so vaults on it froze. Such a snapshot is now recorded and confirms only when all three signers agree; two signers alone still cannot move a price more than 30%.
+- **A held order could expire.** Orders live in persistent storage with a TTL; while the guard refused prices, nothing extended it. Every `settle` call, filled or held, now extends the queued orders.
+
+Scout's findings for the Studio crates are in [`audits/SCOUT.md`](audits/SCOUT.md).
 
 ## In the browser
 
