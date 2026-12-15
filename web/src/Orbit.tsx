@@ -1,70 +1,70 @@
-// The basket as an orbit: seven stocks circle the index price. Tap a stock to see both of its
-// prices. Every number is read from the vault.
+// The basket as an orbit: seven stocks circle the index price. Each stock's ring fills with the gap
+// between its two prices, measured against the limit. Tap a stock to see its price. Every number is
+// read from the vault.
 import { useState } from "react";
-import { Component, NAMES, P8, fmt } from "./chain";
+import { ArrowDownRight, ArrowUpRight, Scale } from "lucide-react";
+import { Component, NAMES, fmt } from "./chain";
 
-type Props = { nav: bigint; launch: bigint; components: Component[]; maxGap: number; spinning: boolean };
+type Props = { nav: bigint; launch: bigint; components: Component[]; maxGap: number; live: boolean };
 
-export function Orbit({ nav, launch, components, maxGap, spinning }: Props) {
+const R = 46;
+const CIRC = 2 * Math.PI * R;
+
+export function Orbit({ nav, launch, components, maxGap, live }: Props) {
   const [pick, setPick] = useState<string | null>(null);
   const change = Number(((nav - launch) * 10_000n) / launch) / 100;
   const sel = components.find((c) => c.symbol === pick);
   return (
-    <div className="orbit-wrap">
-      <div className={`orbit ${spinning ? "spin" : ""}`} aria-label="The seven stocks in the index">
-        <div className="ring" />
-        <div className="ring r2" />
-        {components.map((c, i) => {
-          const a = (i / components.length) * 2 * Math.PI - Math.PI / 2;
-          const warn = c.gap_bps > maxGap;
-          return (
-            <button
-              key={c.symbol}
-              className={`moon ${warn ? "warn" : ""} ${pick === c.symbol ? "on" : ""}`}
-              style={{ left: `${50 + 42 * Math.cos(a)}%`, top: `${50 + 42 * Math.sin(a)}%` }}
-              onClick={() => setPick(pick === c.symbol ? null : c.symbol)}
-              aria-pressed={pick === c.symbol}
-              title={NAMES[c.symbol]}
-            >
-              <span className="tick">{c.symbol}</span>
-              <span className="w">{(c.weight_bps / 100).toFixed(1)}%</span>
-            </button>
-          );
-        })}
-        <div className="core">
-          {sel ? (
-            <>
-              <div className="core-label">{NAMES[sel.symbol]}</div>
-              <div className="core-num small">${fmt(sel.price, 8)}</div>
-              <div className="core-sub">
-                check ${fmt(sel.check_price, 8)} · gap {(sel.gap_bps / 100).toFixed(2)}%
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="core-label">1 sMAG7</div>
-              <div className="core-num">${fmt(nav, 8)}</div>
-              <div className={`core-sub ${change >= 0 ? "up" : "down"}`}>
-                {change >= 0 ? "+" : ""}
-                {change.toFixed(2)}% since launch
-              </div>
-            </>
-          )}
+    <div className={`orbit ${live ? "live" : ""}`} aria-label="The seven stocks in the index">
+      <div className="ring" />
+      <div className="ring r2" />
+      {live && (
+        <div className="comet" aria-hidden>
+          <i />
         </div>
+      )}
+      {components.map((c, i) => {
+        const a = (i / components.length) * 2 * Math.PI - Math.PI / 2;
+        const f = Math.min(1, c.gap_bps / maxGap);
+        const tone = f >= 1 ? "bad" : f >= 0.5 ? "warm" : "ok";
+        return (
+          <button
+            key={c.symbol}
+            className={`moon ${tone} ${pick === c.symbol ? "on" : ""}`}
+            style={{ left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%` }}
+            onClick={() => setPick(pick === c.symbol ? null : c.symbol)}
+            aria-pressed={pick === c.symbol}
+            aria-label={`${NAMES[c.symbol]}: gap ${(c.gap_bps / 100).toFixed(2)}%`}
+            title={`${NAMES[c.symbol]} · gap ${(c.gap_bps / 100).toFixed(2)}%`}
+          >
+            <svg viewBox="0 0 100 100" aria-hidden>
+              <circle className="track" cx="50" cy="50" r={R} />
+              <circle className="gap" cx="50" cy="50" r={R} strokeDasharray={`${Math.max(0.03, f) * CIRC} ${CIRC}`} />
+            </svg>
+            <span className="tick">{c.symbol}</span>
+          </button>
+        );
+      })}
+      <div className="core">
+        {sel ? (
+          <>
+            <div className="core-label">{NAMES[sel.symbol]}</div>
+            <div className="core-num small">${fmt(sel.price, 8)}</div>
+            <div className="core-sub">
+              <Scale size={13} /> {(sel.gap_bps / 100).toFixed(2)}%
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="core-label">sMAG7</div>
+            <div className="core-num">${fmt(nav, 8)}</div>
+            <div className={`core-sub ${change >= 0 ? "up" : "down"}`}>
+              {change >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
+              {Math.abs(change).toFixed(2)}%
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
 }
-
-/** The same weights as one bar, for small screens and for the pool view. */
-export function WeightBar({ components }: { components: Component[] }) {
-  return (
-    <div className="wbar" aria-hidden>
-      {components.map((c) => (
-        <span key={c.symbol} style={{ flex: c.weight_bps }} title={`${c.symbol} ${(c.weight_bps / 100).toFixed(1)}%`} />
-      ))}
-    </div>
-  );
-}
-
-export const priceOf = (c: Component) => Number(c.price) / Number(P8);

@@ -72,7 +72,9 @@ Chainlink NAV, Base                         Chainlink US stock price, Arbitrum
 
 ## The app
 
-One screen. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees; it cannot move your money. Pick $25–$250 and press Buy, and a card follows the order from placed, to price confirmed, to filled. Tap a stock in the orbit, or open **Price check**, to see both of its prices.
+One screen. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees; it cannot move your money. Pick $25–$250 and press Buy, and three dots follow the order from placed, to price confirmed (a 20-second ring), to filled.
+
+The screen is mostly pictures, not words. Each stock in the orbit has a ring that fills as its two prices drift apart, measured against the 3% limit. Three lights under the orbit are the guard itself: market open, the largest gap between the two sources, and the age of the last confirmed price. Green means orders fill now. Tap anything for a one-line label. The two buttons in the header open the pool and a one-picture diagram of how an order fills.
 
 Devices without passkeys can use a test key kept in the browser instead.
 
