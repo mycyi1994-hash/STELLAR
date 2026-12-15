@@ -16,6 +16,7 @@
     "factory": "node --experimental-strip-types tools/factory.mjs",
     "quorum": "node tools/quorum.mjs",
     "backing": "node tools/backing.mjs",
+    "build:deployed": "node tools/build-deployed.mjs",
     "build:lab": "stellar contract build --package orbit7-lab-fixture && cp target/wasm32v1-none/release/orbit7_lab_fixture.wasm web/public/lab-fixture.wasm",
     "verify:studio": "node tools/factory-verify.mjs && node tools/lab-verify.mjs && node tools/quorum-check.mjs && node tools/backing-check.mjs --rpc",
     "test:studio": "npm --prefix sdk test && node --experimental-strip-types --test web/tests/*.test.mjs tools/quorum.test.mjs",

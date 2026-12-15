@@ -27,14 +27,14 @@ npm run build
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-stellar contract build --locked
+npm run build:deployed
 cargo test -p orbit7-factory -- --ignored
 cmp web/public/lab-fixture.wasm target/wasm32v1-none/release/orbit7_lab_fixture.wasm
 npx playwright install chromium
 npm run e2e -w web -- studio.spec.ts lab.spec.ts
 ```
 
-The [Rust toolchain](rust-toolchain.toml) and Stellar CLI 30.0.1 pin the WASM build. Use `npm run verify:studio` for read-only testnet comparisons. Some receipt checks need recent RPC history. A testnet reset or expired history can prevent verification. No existing admin or wallet key is required for the read-only checks.
+Use the [pinned Rust toolchain](rust-toolchain.toml) and the Stellar CLI 30.0.1 release with the optimizer (`additional-libs`). The original market used `--optimize=false`. Studio used `--optimize=true`. A uniform build gives different hashes for one of the two groups. `npm run build:deployed` recreates both profiles, checks SHA-256, and keeps the quorum demonstration’s clock and guard under `target/wasm32v1-none/release/quorum/`. It does not deploy anything. Run `npm run verify` to compare the market binaries and read both sets of Chainlink rounds. Use `npm run verify:studio` for read-only testnet comparisons. Some receipt checks need recent RPC history. A testnet reset or expired history can prevent verification. No existing admin or wallet key is required for the read-only checks.
 
 ## The original sMAG7 market
 
