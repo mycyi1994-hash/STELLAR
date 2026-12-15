@@ -8,7 +8,7 @@ Stellar has tokenized funds that track US stocks (JQQQ follows the Nasdaq-100), 
 - **PriceGuard**: a stock price only when it can be trusted. Each price comes from Chainlink's tokenized-stock NAV on Base and is checked against Chainlink's US stock price on Arbitrum; the guard refuses it if the market is closed, the price is from before the session opened or has gone unconfirmed, or the two sources are more than 3% apart. Apps call `prices()` (or read SEP-40 `lastprice()`, which returns nothing while a stock fails). The vault takes every price through it.
 - **NavFeed**: sMAG7's price for lending protocols (SEP-40), only while PriceGuard accepts the prices. A pool on **[Blend](https://blend.capital)**, Stellar's lending protocol, deployed through Blend's own pool factory and backstop on testnet, takes sMAG7 as collateral through it: borrow USDC against seven stocks without selling them, and when the market closes or the sources disagree, Blend gets no price and lends nothing more against sMAG7.
 
-**Try it: https://mycyi1994-hash.github.io/STELLAR/** (passkey, $1,000 of testnet USDC, one tap).
+**Try it: https://mycyi1994-hash.github.io/STELLAR/** (passkey or your Stellar wallet, $1,000 of testnet USDC, one tap). **[Demo video, 77 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**: recorded from the live testnet app by `web/scripts/video.mjs` (sign up, buy, fill, borrow on Blend, repay, guard, pool; waits sped up).
 
 Built for Stellar Hacks: Full Orbit (14–29 Dec 2026). **Testnet only.** sMAG7 is a synthetic price exposure, not shares. Dollars are Circle's testnet USDC, which the app buys for you on the Stellar DEX with test XLM from Friendbot; it has no value.
 
@@ -34,10 +34,12 @@ npm run demo
 | --- | --- |
 | `npm run web` | The app at http://localhost:5173: market, portfolio, guard and pool tabs |
 | `npm run scenarios` | The guard refusing on-chain: a private copy of the guard and vault with scripted prices (below) |
-| `npm run e2e` | The app in a browser on the live contracts: every tab, then a new passkey account gets USDC, buys, borrows on Blend and repays (or cancels while the market is closed) |
+| `npm run e2e` | The app in a browser on the live contracts: every tab; a new passkey account gets USDC, buys, borrows on Blend and repays (or cancels while the market is closed); a Freighter wallet connects through Stellar Wallets Kit and trades (a stand-in answers Freighter's page messages and signs; the kit and the app are real) |
 | `npm run blend -- --demo` | A new account buys sMAG7, posts it on the Blend pool, borrows USDC, is refused more, and repays part |
 | `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build, and every stored price equals its Chainlink round on Base or Arbitrum |
-| `cargo test` | 43 contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test |
+| `cargo test` | 45 contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test; 93% of contract lines (`cargo llvm-cov`, checked in CI) |
+| `cd fuzz && cargo +nightly fuzz run vault` | Fuzzing (`cargo-fuzz`, also in CI): the vault's books under any sequence of orders, transfers, price moves, source splits and closures; the guard's gap arithmetic; the market calendar at any time |
+| `npm run stress` | Scripted load test: 100 testnet wallets, 20,000 transactions on the live vault (below) |
 | `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
 | `RELAYER_SECRET=S… npm run relay` | The relayer for your deployment |
 | `npm run gap` | Recomputes the price guard's limits from two weeks of Chainlink history |
@@ -78,6 +80,24 @@ CI runs it every weekday during US hours. It needs the market in session: when t
 | It repays 39.88 USDC | [repay](https://stellar.expert/explorer/testnet/tx/1fac7345d1e1d24658d71cf2d20c123556939bcf3d98c6113259492d3c75d163) |
 
 In the app, the Portfolio tab has a Borrow card: one tap posts your sMAG7 and borrows 40% of its value (Blend allows 47.5%), one tap repays and takes the sMAG7 back. The end-to-end test does both on every CI run while the market is open.
+
+## Stress test (scripted, not users)
+
+`npm run stress` ran on 15 Dec 2026 against the live vault: 100 new testnet wallets (Friendbot XLM, $300 of USDC each from the DEX) placed and cancelled orders, settled, sent sMAG7 and USDC to each other, and moved LP dollars in and out at 5 transactions a second, keeping at most 30 of the 50 order slots busy so people could still trade. Then `npm run stress -- --unwind` sold every share and withdrew every LP dollar. **These wallets are not users.** Every transaction is in [`deployments/stress-testnet.json`](deployments/stress-testnet.json); samples: [place sell](https://stellar.expert/explorer/testnet/tx/9b76e66f50fb236ed027aa91ddfa0a3b033211623d0c4367e778c0ef3fd693c9), [usdc transfer](https://stellar.expert/explorer/testnet/tx/fc98319d2b0669681929443c302187411eb6f136dee5830e202ca09d369d9d09), [place buy](https://stellar.expert/explorer/testnet/tx/b6c82d819d6cb6eba732b8db366dc99e42473b5a0463ce96132c1e46d2a2fd16), [settle](https://stellar.expert/explorer/testnet/tx/5c8bb8df058b47c83a7f7f1f8c7888aa38f25b3feedd7326901b23fcf48ee904), [share transfer](https://stellar.expert/explorer/testnet/tx/722bc7df98cdb66157fb939537595d4012c8905f1a74b1439ff700d8ffb46130), [lp deposit](https://stellar.expert/explorer/testnet/tx/2c99833b2737635c9faef11f04ed47d49626515629043a2df4e9f3dee67ea73c), [lp withdraw](https://stellar.expert/explorer/testnet/tx/e13a1142a79f70f055d9c37da5c31be781f09dac1d79f7cf1687aea930606028).
+
+| | Run 1, 11:27–11:44 UTC | Run 2, 11:44–12:44 UTC |
+| --- | --- | --- |
+| Confirmed | 2,245 | 17,844 |
+| Failed on chain | 921 | 30 (all `settle`, below) |
+| Refused by the contract on purpose | 3 | 3 |
+| Sent to confirmed, median / 95th percentile | — | 4.2 s / 6.4 s |
+| Rate | | 4.96 a second for an hour, up to 28 in one ledger |
+
+In all, 20,371 transactions confirmed, including the 100 USDC purchases and 182 to unwind. What it found:
+
+- **A transaction sized exactly to its simulation fails under load.** Between simulation and inclusion other orders change the vault's queue, so a call needs a little more CPU or I/O than simulated and the network rejects it (`INVOKE_HOST_FUNCTION_RESOURCE_LIMIT_EXCEEDED`): 921 failures in run 1, which was stopped. Since then the stress script, the tools and the app (passkey, wallet and key accounts) add a margin to the simulated resources (instructions ×1.25, reads and writes ×1.2 plus 1 KB, resource fee ×1.5): none of the 17,877 calls in run 2 failed this way. Run 1 also lost 297 calls to a bug in the script before sending, and timed from before its own rate limiter, so its latency is not shown.
+- **`settle` can miss an order that became ready after its simulation.** It then reads storage outside the transaction's footprint and the host traps (`trying to access contract data key outside of the footprint`): 30 of 123 settles in run 2. Nothing changes, the fee is spent, and the next settle fills the order. The relayer and the app simulate again each time, so this costs one ledger.
+- **No accounting drift.** After the unwind the stress wallets hold no sMAG7 and no LP shares, and the vault's open orders and escrow are zero.
 
 ## On testnet
 
@@ -127,7 +147,7 @@ Chainlink NAV, Base                         Chainlink US stock price, Arbitrum
 
 ## The app
 
-Four tabs, mostly pictures. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees and buys your testnet USDC on the Stellar DEX (`pathPaymentStrictReceive` against the XLM/USDC pool, about 20 refills of $1,000 per Friendbot grant); it cannot move your money. When your order's price has arrived, the app calls `settle` itself rather than wait for the relayer. Devices without passkeys can use a test key kept in the browser instead. Each tab has its own link (`#portfolio`, `#guard`, `#pool`).
+Four tabs, mostly pictures. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees and buys your testnet USDC on the Stellar DEX (`pathPaymentStrictReceive` against the XLM/USDC pool, about 20 refills of $1,000 per Friendbot grant); it cannot move your money. When your order's price has arrived, the app calls `settle` itself rather than wait for the relayer. Or connect your own Stellar wallet (Freighter, LOBSTR, xBull, Albedo, Hana and others) through [Stellar Wallets Kit](https://stellarwalletskit.dev): it signs every transaction and pays its own testnet fees, the app adds the USDC trustline in one signature, and Friendbot funds a new testnet address. Devices without passkeys can also use a test key kept in the browser. Each tab has its own link (`#portfolio`, `#guard`, `#pool`).
 
 - **Market.** sMAG7's price over a day, a week or a month, from every Chainlink round of the seven NAV feeds on Base, priced with the vault's units. The last point is the vault's live NAV; green and red dots are real fills, a yellow ring marks yours, a dashed line marks the launch. The seven stocks show as a list (sparkline, price, a ring that fills as the stock's two sources drift apart against the 3% limit) or a heatmap. Tap a stock to chart both of its prices, Base solid and Arbitrum dashed, with its weight, gap, value per sMAG7 and round age. Pick $25–$250 and press Buy: three dots follow the order from placed, to price confirmed (a 20-second ring), to filled, and a browser notification arrives if the tab is in the background.
 - **Portfolio.** Your total, split into sMAG7, cash, pool and open order; profit and loss on sMAG7 (fees included) worked out from your own fills; the dollars you hold in each of the seven stocks through your sMAG7; a Borrow card for the Blend pool (a ring for how much of your limit you use, one tap to borrow, one to repay); every action you took, read back from the contracts' events with a link to each transaction; sending and receiving sMAG7 (SEP-41 `transfer`, with a QR code of your address); and another $1,000 of testnet USDC, with a ring for how many refills the fee account's XLM still pays for.
@@ -161,9 +181,10 @@ The submission period opened on 14 Dec 2026 at 16:00 UTC. A first version existe
 | `contracts/guard` | PriceGuard contract |
 | `contracts/index` | Vault and sMAG7 token (tested against a Stellar Asset Contract, as USDC is) |
 | `contracts/navfeed` | NavFeed contract (SEP-40 price of sMAG7 for Blend) |
+| `fuzz` | `cargo-fuzz` targets: vault books, guard gap, market calendar |
 | `contracts/sep41` | The SEP-41 token code of sMAG7 |
 | `tools` | Relayer, verify, demo, scenarios, Blend pool, deploy, history and gap calibration |
 | `web` | The app (React, Vite) and its end-to-end tests (`web/e2e`, Playwright) |
-| `deployments/testnet.json` | What is deployed; `blend-testnet.json` is the Blend pool, `scenarios-testnet.json` the last scripted run |
+| `deployments/testnet.json` | What is deployed; `blend-testnet.json` is the Blend pool, `scenarios-testnet.json` the last scripted run, `stress-testnet.json` the stress test |
 
 Toolchain: Rust 1.97 with `wasm32v1-none`, soroban-sdk 30.0.0, stellar CLI 30.0.1, Node 22.12+, @stellar/stellar-sdk 17.5.0. MIT licensed.

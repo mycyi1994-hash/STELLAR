@@ -341,34 +341,47 @@ async function run() {
 }
 
 async function unwind() {
+  // Give the vault back: cancel or settle every open order, sell every share in waves that leave
+  // room in the 50-order queue for real users, then take the LP money out.
   const ws = loadWallets().filter((w) => w.key.funded);
-  let n = 0;
-  const work = ws.slice();
-  const worker = async () => {
-    while (work.length) {
-      const w = work.shift();
-      const o = await read(vault.call("order", addr(w.pk))).catch(() => null);
-      if (o) await call(w, "cancel", vault.call("cancel", addr(w.pk)));
-      const lp = await read(vault.call("lp_balance", addr(w.pk))).then(BigInt).catch(() => 0n);
-      if (lp > 0n) await call(w, "lp_withdraw", vault.call("lp_withdraw", addr(w.pk), i128(lp)));
-      const shares = await balanceOf(vault, w.pk).catch(() => 0n);
-      if (shares > 0n) await call(w, "place_sell", vault.call("place_sell", addr(w.pk), i128(shares)));
-      n++;
+  const s = ws[0];
+  const settleAll = async () => {
+    for (let i = 0; i < 40; i++) {
+      const q = await read(vault.call("queue")).catch(() => []);
+      if (!q.length) return;
+      await call(s, "unwind_settle", vault.call("settle", u32(10))).catch(() => {});
+      await sleep(8_000);
     }
   };
-  await Promise.all(Array.from({ length: 10 }, worker));
-  console.log(`${n} wallets unwound; their sells fill on the next live prices (anyone can settle)`);
-  const s = ws[0];
-  for (let i = 0; i < 20; i++) {
-    const q = await read(vault.call("queue")).catch(() => []);
-    if (!q.length) break;
-    await call(s, "settle", vault.call("settle", u32(10)));
-    await sleep(15_000);
+  await sleep(25_000);
+  await settleAll();
+  for (const w of ws) {
+    if (await read(vault.call("order", addr(w.pk))).catch(() => null))
+      await call(w, "unwind_cancel", vault.call("cancel", addr(w.pk))).catch(() => {});
+  }
+  for (let pass = 0; pass < 12; pass++) {
+    const todo = [];
+    for (const w of ws) {
+      const shares = await balanceOf(vault, w.pk).catch(() => 0n);
+      if (shares > 0n) todo.push([w, shares]);
+    }
+    console.log(`pass ${pass}: ${todo.length} wallets still hold sMAG7`);
+    if (!todo.length) break;
+    await Promise.all(
+      todo.slice(0, 30).map(([w, sh]) => call(w, "unwind_sell", vault.call("place_sell", addr(w.pk), i128(sh))).catch(() => {})),
+    );
+    await sleep(25_000);
+    await settleAll();
+  }
+  for (const w of ws) {
+    const lp = await read(vault.call("lp_balance", addr(w.pk))).then(BigInt).catch(() => 0n);
+    if (lp > 0n) await call(w, "unwind_lp_withdraw", vault.call("lp_withdraw", addr(w.pk), i128(lp))).catch(() => {});
   }
   const meta = new URL("meta.json", dir);
   const m = JSON.parse(readFileSync(meta, "utf8"));
   m.after = await snapshot();
   writeFileSync(meta, JSON.stringify(m, null, 1));
+  console.log("unwound", JSON.stringify(m.after));
 }
 
 function pct(xs, p) {
@@ -381,44 +394,68 @@ function report() {
   const log = readLog();
   const ws = loadWallets();
   const m = existsSync(new URL("meta.json", dir)) ? JSON.parse(readFileSync(new URL("meta.json", dir), "utf8")) : {};
-  const calls = log.filter((r) => r.kind !== "setup");
-  const kinds = {};
-  for (const r of calls) {
-    const k = (kinds[r.kind] ??= { attempts: 0, confirmed: 0, ms: [], refused: {} });
-    k.attempts++;
-    if (r.ok) {
-      k.confirmed++;
-      k.ms.push(r.ms);
-    } else k.refused[r.err] = (k.refused[r.err] ?? 0) + 1;
-  }
-  const ok = calls.filter((r) => r.ok);
-  const times = ok.map((r) => Date.parse(r.t));
-  const spanS = times.length ? (Math.max(...times) - Math.min(...times)) / 1000 : 0;
-  const ledgers = new Set(ok.map((r) => r.ledger));
+  const span = (rs) => {
+    const ts = rs.map((r) => Date.parse(r.t));
+    return ts.length ? { from: new Date(Math.min(...ts)).toISOString(), to: new Date(Math.max(...ts)).toISOString(), s: (Math.max(...ts) - Math.min(...ts)) / 1000 } : {};
+  };
+  const scriptError = (r) => !r.ok && /is not a function/.test(r.err ?? "");
+  // Run 1 sized each transaction exactly to its simulation; run 2 (from its first record with total_ms) adds a margin.
+  const summarize = (rs, note) => {
+    const ok = rs.filter((r) => r.ok);
+    const { from, to, s } = span(rs);
+    const perLedger = {};
+    for (const r of ok) if (r.ledger) perLedger[r.ledger] = (perLedger[r.ledger] ?? 0) + 1;
+    const kinds = {};
+    for (const r of rs) {
+      const k = (kinds[r.kind] ??= { attempts: 0, confirmed: 0, ms: [], failed: {} });
+      k.attempts++;
+      if (r.ok) {
+        k.confirmed++;
+        k.ms.push(r.ms);
+      } else k.failed[r.err] = (k.failed[r.err] ?? 0) + 1;
+    }
+    return {
+      note,
+      from,
+      to,
+      attempts: rs.length,
+      not_sent_script_error: rs.filter(scriptError).length,
+      confirmed: ok.length,
+      failed_on_chain: rs.filter((r) => !r.ok && r.err === "failed on chain").length,
+      refused_by_contract: rs.filter((r) => !r.ok && /^contract#/.test(r.err ?? "")).length,
+      per_second: s ? +(ok.length / s).toFixed(2) : null,
+      ledgers: Object.keys(perLedger).length,
+      max_per_ledger: Math.max(0, ...Object.values(perLedger)),
+      send_to_confirm_ms: { p50: pct(ok.map((r) => r.ms), 50), p95: pct(ok.map((r) => r.ms), 95) },
+      by_kind: Object.fromEntries(
+        Object.entries(kinds).map(([k, v]) => [k, { attempts: v.attempts, confirmed: v.confirmed, p50_ms: pct(v.ms, 50), failed: v.failed }]),
+      ),
+      samples: Object.fromEntries(Object.keys(kinds).map((k) => [k, ok.filter((r) => r.kind === k).slice(0, 2).map((r) => r.hash)])),
+    };
+  };
+  const setup = log.filter((r) => r.kind === "setup");
+  const calls = log.filter((r) => r.kind !== "setup" && !r.kind.startsWith("unwind_"));
+  const unwound = log.filter((r) => r.kind.startsWith("unwind_"));
+  const cut = log.find((r) => r.total_ms !== undefined)?.t ?? "9999";
+  const run1 = calls.filter((r) => r.t < cut);
+  const run2 = calls.filter((r) => r.t >= cut);
   const out = {
     what: "Scripted stress test of the live testnet vault. These wallets are not users.",
     script: "tools/stress.mjs",
-    from: times.length ? new Date(Math.min(...times)).toISOString() : null,
-    to: times.length ? new Date(Math.max(...times)).toISOString() : null,
     wallets: ws.filter((w) => w.key.funded).map((w) => w.pk),
-    setup: { usdc_purchases: log.filter((r) => r.kind === "setup" && r.ok).length },
-    attempts: calls.length,
-    confirmed: ok.length,
-    ledgers: ledgers.size,
-    per_second: spanS ? +(ok.length / spanS).toFixed(2) : null,
-    latency_ms: { p50: pct(ok.map((r) => r.ms), 50), p95: pct(ok.map((r) => r.ms), 95) },
-    by_kind: Object.fromEntries(
-      Object.entries(kinds).map(([k, v]) => [
-        k,
-        { attempts: v.attempts, confirmed: v.confirmed, p50_ms: pct(v.ms, 50), p95_ms: pct(v.ms, 95), refused: v.refused },
-      ]),
-    ),
-    samples: Object.fromEntries(Object.keys(kinds).map((k) => [k, ok.filter((r) => r.kind === k).slice(0, 3).map((r) => r.hash)])),
+    setup: { usdc_purchases: setup.filter((r) => r.ok).length },
+    confirmed_total: log.filter((r) => r.ok).length,
+    runs: [
+      summarize(run1, "Run 1: each transaction sized exactly to its simulation. Under load the order queue changed between simulation and inclusion and transactions ran out of their resource budget on chain (INVOKE_HOST_FUNCTION_RESOURCE_LIMIT_EXCEEDED); a script bug also stopped some before sending. Stopped and fixed."),
+      summarize(run2, "Run 2: simulated resources padded (instructions x1.3, reads and writes x1.2 + 1000 bytes, fee x1.5), the same margin the app and relayer now use."),
+    ],
+    unwind: { confirmed: unwound.filter((r) => r.ok).length, failed: unwound.filter((r) => !r.ok).length },
     vault_before: m.before ?? null,
     vault_after: m.after ?? null,
   };
   writeFileSync(reportFile, JSON.stringify(out, null, 1) + "\n");
-  console.log(JSON.stringify({ ...out, wallets: out.wallets.length, samples: undefined, vault_before: undefined, vault_after: undefined }, null, 1));
+  const brief = (r) => ({ ...r, by_kind: undefined, samples: undefined, note: undefined });
+  console.log(JSON.stringify({ wallets: out.wallets.length, confirmed_total: out.confirmed_total, runs: out.runs.map(brief) }, null, 1));
 }
 
 process.on("SIGINT", () => {

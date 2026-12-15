@@ -4,7 +4,7 @@
 // cancels it instead, and checks the dollars come back. Stale prices during market hours fail the
 // test: that means the relayer is down.
 import { expect, test, type Page } from "@playwright/test";
-import { contract } from "@stellar/stellar-sdk";
+import { Keypair, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json" with { type: "json" };
 
 function watchErrors(page: Page) {
@@ -88,5 +88,70 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Cancelled", { timeout: 60_000 });
   }
   await expect(page.locator(".acts li .act-main b").last()).toHaveText("USDC in");
+  expect(errors).toEqual([]);
+});
+
+// Stellar Wallets Kit with Freighter. The extension itself is replaced by a stand-in that answers
+// Freighter's page messages (the protocol of @stellar/freighter-api) and signs with a fresh testnet
+// key here in the test; everything else (the kit, its wallet picker, the app) is the real thing.
+test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets USDC and trades", async ({ page }) => {
+  const errors = watchErrors(page);
+  const kp = Keypair.random();
+  await page.exposeFunction("__freighterSign", (xdr: string, passphrase: string) => {
+    const tx = TransactionBuilder.fromXDR(xdr, passphrase);
+    tx.sign(kp);
+    return tx.toXDR();
+  });
+  await page.addInitScript(
+    ({ pk, passphrase }) => {
+      (window as any).freighter = true;
+      window.addEventListener("message", async (ev) => {
+        const d = ev.data;
+        if (ev.source !== window || d?.source !== "FREIGHTER_EXTERNAL_MSG_REQUEST") return;
+        const reply = (x: object) => window.postMessage({ source: "FREIGHTER_EXTERNAL_MSG_RESPONSE", messagedId: d.messageId, ...x }, window.location.origin);
+        switch (d.type) {
+          case "REQUEST_CONNECTION_STATUS":
+            return reply({ isConnected: true });
+          case "REQUEST_ALLOWED_STATUS":
+          case "SET_ALLOWED_STATUS":
+            return reply({ isAllowed: true });
+          case "REQUEST_ACCESS":
+          case "REQUEST_PUBLIC_KEY":
+            return reply({ publicKey: pk });
+          case "REQUEST_NETWORK":
+          case "REQUEST_NETWORK_DETAILS":
+            return reply({
+              network: "TESTNET",
+              networkPassphrase: passphrase,
+              networkDetails: { network: "TESTNET", networkName: "Testnet", networkUrl: "https://horizon-testnet.stellar.org", networkPassphrase: passphrase, sorobanRpcUrl: "https://soroban-testnet.stellar.org" },
+            });
+          case "SUBMIT_TRANSACTION":
+            return reply({ signedTransaction: await (window as any).__freighterSign(d.transactionXdr, d.networkPassphrase ?? passphrase), signerAddress: pk });
+        }
+      });
+    },
+    { pk: kp.publicKey(), passphrase: deploy.passphrase },
+  );
+
+  await page.goto("./");
+  await page.click('.alt-accounts button:has-text("Wallet")');
+  await page.getByText(/^(Freighter|Varial)$/).first().click({ timeout: 30_000 });
+  await expect(page.locator(".trade")).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator(".hold-total")).toHaveText("$1,000.00", { timeout: 30_000 });
+  await expect(page.locator('.acct button[title="' + kp.publicKey() + '"]')).toBeVisible();
+
+  const n = await navInfo();
+  await page.click('.presets button:has-text("$25")');
+  await page.click(".trade .cta");
+  await expect(page.locator(".order")).toBeVisible({ timeout: 120_000 });
+  if (n.tradable) {
+    await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
+    await page.click(".filled");
+    await tab(page, "Portfolio");
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought", { timeout: 60_000 });
+  } else {
+    await page.click(".order .cancel");
+    await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
+  }
   expect(errors).toEqual([]);
 });

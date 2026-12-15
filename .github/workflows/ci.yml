@@ -27,6 +27,40 @@ jobs:
           name: wasm
           path: target/wasm32v1-none/release/*.wasm
 
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup show && rustup component add llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - name: Line coverage of the contracts by their tests (fails under 90%)
+        run: |
+          cargo llvm-cov --workspace --ignore-filename-regex 'test\.rs$' --summary-only --fail-under-lines 90 | tee coverage.txt
+          { echo '```'; cat coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install nightly --profile minimal
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - name: Fuzz the guard's gap, the market calendar and the vault's books (90 s each)
+        working-directory: fuzz
+        run: |
+          for t in gap session vault; do
+            cargo +nightly fuzz run "$t" -- -max_total_time=90 -max_len=256 -len_control=0
+          done
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-crashes
+          path: fuzz/artifacts
+
   web:
     runs-on: ubuntu-latest
     steps:

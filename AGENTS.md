@@ -12,7 +12,9 @@ npm run blend -- --demo   # new account: buy sMAG7, post it on the Blend pool, b
 npm run stress       # scripted load test: 100 testnet wallets, 20,000 transactions (--unwind, --report)
 npm run chart        # 30-day history for the charts: both sources and the open hours (web/public/history.json)
 npm run web          # app on http://localhost:5173
-cargo test           # contract tests
+cargo test           # contract tests (cargo llvm-cov for coverage)
+(cd fuzz && cargo +nightly fuzz run vault)   # fuzzing; also gap, session
+npm run video -w web # the demo video from the live app (needs vite preview on :4173 and the market open)
 npm run build        # production build of the app into web/dist
 ```
 

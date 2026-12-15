@@ -708,3 +708,53 @@ fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
     t.at(SAT_TS);
     assert_eq!(feed.lastprice(&smag7), None);
 }
+
+#[test]
+fn smag7_is_a_complete_sep41_token() {
+    use soroban_sdk::testutils::Ledger as _;
+    let t = T::new();
+    t.lp(5_000 * D);
+    let (a, b, spender) = (t.user(1_000 * D), t.user(0), t.user(0));
+    let got = t.buy(&a, 1_000 * D);
+    assert_eq!(t.vault.decimals(), 7);
+    assert_eq!(t.vault.symbol(), String::from_str(&t.env, "sMAG7"));
+    assert!(!t.vault.name().is_empty());
+    let token_err = |code: u32| Err(Ok(soroban_sdk::Error::from_contract_error(code)));
+
+    // Allowances: approve, spend part, refuse more than is left, expire.
+    let until = t.env.ledger().sequence() + 100;
+    t.vault.approve(&a, &spender, &(got / 2), &until);
+    assert_eq!(t.vault.allowance(&a, &spender), got / 2);
+    t.vault.transfer_from(&spender, &a, &b, &(got / 4));
+    assert_eq!(t.vault.balance(&b), got / 4);
+    assert_eq!(t.vault.allowance(&a, &spender), got / 2 - got / 4);
+    assert_eq!(
+        t.vault.try_transfer_from(&spender, &a, &b, &(got / 2)),
+        token_err(103)
+    );
+    t.vault.burn_from(&spender, &a, &1);
+    assert_eq!(t.vault.allowance(&a, &spender), got / 2 - got / 4 - 1);
+    t.env.ledger().set_sequence_number(until + 1);
+    assert_eq!(t.vault.allowance(&a, &spender), 0);
+    assert_eq!(
+        t.vault.try_approve(&a, &spender, &1, &until),
+        token_err(104)
+    );
+    t.vault.approve(&a, &spender, &0, &0);
+
+    // No negative amounts, no overdrafts.
+    assert_eq!(t.vault.try_transfer(&a, &b, &-1), token_err(101));
+    assert_eq!(
+        t.vault.try_approve(&a, &spender, &-1, &until),
+        token_err(101)
+    );
+    assert_eq!(t.vault.try_transfer(&b, &a, &(got / 4 + 1)), token_err(102));
+
+    // Burning gives up the claim: the supply falls with it and the books still balance.
+    let before = t.vault.total_supply();
+    t.vault.burn(&b, &(got / 4));
+    assert_eq!(t.vault.balance(&b), 0);
+    assert_eq!(t.vault.total_supply(), before - got / 4);
+    assert_eq!(t.vault.pool().supply, t.vault.total_supply());
+    assert_eq!(t.vault.try_burn(&b, &1), token_err(102));
+}

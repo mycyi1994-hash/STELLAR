@@ -37,10 +37,15 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet US
 
 **Lending against a closed market or a bad price.** The Blend pool prices sMAG7 through NavFeed, which returns the vault's NAV only while PriceGuard accepts every stock's price and nothing otherwise. Blend aborts any borrow or collateral withdrawal that needs a price it cannot get, so nobody borrows against a frozen weekend price or a price the two sources dispute. *Residual:* liquidations also need a price, so they wait for the market too; a Monday gap lands on a loan that was at most 47.5% of its collateral (collateral factor 50%, USDC liability factor 95%). Tests: navfeed's own, and the vault's `navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses`.
 
+**What fuzzing found.** `fuzz/` runs `cargo-fuzz` on every push. The vault target (any sequence of orders, cancels, transfers, settles, price moves, source splits, waits across closures, LP moves) has found no broken invariant and no call that aborts instead of failing with a contract error. Two edge cases came out of the others, both failing closed, and are pinned rather than patched, because the deployed wasm must stay equal to this repo's build:
+- `gap_bps` panics on overflow when a price gap exceeds about 1.7e26 dollars, instead of saturating. The panic refuses the fill. Test: `a_gap_too_large_to_compute_panics_and_refuses`.
+- The calendar is slow for times millions of years out (it counts years up from a drifting estimate), so MarketClock's read `status_at` runs out of budget there. `status` uses the ledger's time.
+
 **Filling the order queue.** At most 50 orders wait at once (`QueueFull`), one per account, and `settle` fills at most 10 per call. Someone with many funded accounts could hold the queue full until their orders fill or they cancel. Each order escrows real (test) funds.
 
 ## In the browser
 
 - **Passkey accounts** are Smart Account Kit wallets (OpenZeppelin `stellar-accounts` v0.8.0 build with the WebAuthn verifier). The kit is unaudited.
 - **The fee account** is a random testnet key in `localStorage`, funded by Friendbot. It pays fees, buys testnet USDC on the DEX and sends it to the user, and is not a signer on the passkey wallet, so a page script that reads it can spend its test XLM and USDC but not move the user's money.
+- **Wallet accounts** connect through Stellar Wallets Kit (Creit Tech, MIT). The wallet signs every transaction; the app never sees its key. Connecting adds a trustline for Circle's testnet USDC, and borrowing adds one for Blend's testnet USDC, each with the wallet's approval.
 - **Test-key accounts** keep the account key itself in `localStorage`. Anything that can run script on the page can take it. They exist for devices without passkeys, on testnet only.

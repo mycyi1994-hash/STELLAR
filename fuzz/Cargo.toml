@@ -1,0 +1,43 @@
+[package]
+name = "orbit7-fuzz"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+arbitrary = { version = "1", features = ["derive"] }
+soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+orbit7-index = { path = "../contracts/index" }
+orbit7-oracle = { path = "../contracts/oracle" }
+orbit7-clock = { path = "../contracts/clock" }
+orbit7-guard = { path = "../contracts/guard" }
+orbit7-session = { path = "../contracts/session" }
+
+# Not part of the contracts' workspace.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "vault"
+path = "fuzz_targets/vault.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "session"
+path = "fuzz_targets/session.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "gap"
+path = "fuzz_targets/gap.rs"
+test = false
+doc = false
+bench = false

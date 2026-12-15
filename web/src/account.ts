@@ -1,13 +1,16 @@
-// The user's account. Two kinds, same flow:
+// The user's account. Three kinds, same flow:
 //   passkey: a smart-account contract controlled by a passkey (Face ID, Touch ID, Windows Hello),
 //            made with Stellar's Smart Account Kit. No seed phrase.
+//   wallet:  the user's own Stellar wallet (Freighter, LOBSTR, xBull, Albedo, Hana, ...) through
+//            Stellar Wallets Kit. It signs every transaction and pays its own (testnet) fees.
 //   key:     a plain testnet key kept in this browser, for devices without passkeys.
-// Either way a throwaway testnet fee account in this browser, funded by Friendbot, pays the network
-// fees, so the user never needs XLM. It holds only test XLM and cannot move the user's money.
+// A throwaway testnet fee account in this browser, funded by Friendbot, pays the network fees for
+// passkey and key accounts and buys the test USDC. It holds only test XLM and cannot move the
+// user's money.
 //
 // Dollars are Circle's testnet USDC. The fee account buys it on the Stellar DEX with its test XLM
 // (Friendbot gives 10,000, about twenty refills of $1,000) and hands it to the user.
-import { Asset, Keypair, Operation, TransactionBuilder, contract } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Operation, Transaction, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
 import { BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
 
@@ -18,8 +21,9 @@ const WEBAUTHN_VERIFIER = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIO
 
 const FEE_KEY = "orbit7.fee";
 const KIND_KEY = "orbit7.kind";
+const WALLET_KEY = "orbit7.wallet";
 
-export type Kind = "passkey" | "key";
+export type Kind = "passkey" | "key" | "wallet";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tx = any;
 export type Writers = { vault: any; usd: any; pool: any };
@@ -83,13 +87,19 @@ async function feeAccount(): Promise<Keypair> {
   return kp;
 }
 
+type Signer = (xdr: string) => Promise<{ signedTxXdr: string; signerAddress?: string }>;
+
 async function writers(kp: Keypair): Promise<Writers> {
+  return writersFor(kp.publicKey(), contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction);
+}
+
+async function writersFor(publicKey: string, signTransaction: Signer): Promise<Writers> {
   const opts = (contractId: string) => ({
     contractId,
     networkPassphrase: DEPLOY.passphrase,
     rpcUrl: DEPLOY.rpcUrl,
-    publicKey: kp.publicKey(),
-    signTransaction: contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction,
+    publicKey,
+    signTransaction,
   });
   const [vault, usd, pool] = await Promise.all([
     contract.Client.from(opts(C.vault)),
@@ -170,18 +180,32 @@ async function settle(w: Writers): Promise<string> {
   return hashOf(await padAssembled(tx).signAndSend());
 }
 
-/** Add a trustline for Blend's testnet USDC (a classic asset) to a key account, once. */
-async function trustBlendUsdc(kp: Keypair): Promise<void> {
+/** Sign a classic transaction with `sign`, submit it and wait for it. */
+async function submitClassic(tx: Transaction, sign: Signer, what: string): Promise<string> {
+  const signed = TransactionBuilder.fromXDR((await sign(tx.toXDR())).signedTxXdr, DEPLOY.passphrase);
+  const sent = await server.sendTransaction(signed);
+  if (sent.status === "ERROR") throw new Error(`Could not ${what}. Try again.`);
+  const r = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (r.status !== "SUCCESS") throw new Error(`Could not ${what}. Try again.`);
+  return sent.hash;
+}
+
+/** Add trustlines a G account lacks (one signature for all of them). */
+async function trust(address: string, assets: Asset[], sign: Signer): Promise<void> {
+  const acct = await fetch(`${HORIZON}/accounts/${address}`).then((r) => r.json());
+  const has = (a: Asset) =>
+    (acct.balances ?? []).some((b: { asset_code?: string; asset_issuer?: string }) => b.asset_code === a.code && b.asset_issuer === a.issuer);
+  const missing = assets.filter((a) => !has(a));
+  if (!missing.length) return;
+  const b = new TransactionBuilder(await server.getAccount(address), { fee: "10000", networkPassphrase: DEPLOY.passphrase });
+  for (const a of missing) b.addOperation(Operation.changeTrust({ asset: a }));
+  await submitClassic(b.setTimeout(120).build(), sign, "add the trustline");
+}
+
+/** Blend's testnet USDC, a classic asset (its SAC's name is CODE:ISSUER). */
+async function blendUsdc(): Promise<Asset> {
   const [code, issuer] = String((await (await reader(BLEND.usdc)).name()).result).split(":");
-  const acct = await fetch(`${HORIZON}/accounts/${kp.publicKey()}`).then((r) => r.json());
-  if ((acct.balances ?? []).some((b: { asset_code?: string; asset_issuer?: string }) => b.asset_code === code && b.asset_issuer === issuer)) return;
-  const tx = new TransactionBuilder(await server.getAccount(kp.publicKey()), { fee: "10000", networkPassphrase: DEPLOY.passphrase })
-    .addOperation(Operation.changeTrust({ asset: new Asset(code, issuer) }))
-    .setTimeout(60)
-    .build();
-  tx.sign(kp);
-  const r = await server.pollTransaction((await server.sendTransaction(tx)).hash, { attempts: 30 });
-  if (r.status !== "SUCCESS") throw new Error("Could not add the Blend USDC trustline. Try again.");
+  return new Asset(code, issuer);
 }
 
 function keyAccount(kp: Keypair, w: Writers): Account {
@@ -192,7 +216,7 @@ function keyAccount(kp: Keypair, w: Writers): Account {
     refill: () => buyUsdc(kp),
     refillsLeft: () => refillsLeft(kp.publicKey()),
     settle: () => settle(w),
-    blendReady: () => trustBlendUsdc(kp),
+    blendReady: async () => trust(kp.publicKey(), [await blendUsdc()], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
   };
 }
 
@@ -217,6 +241,61 @@ function passkeyAccount(kit: SmartAccountKit, fee: Keypair, w: Writers): Account
   };
 }
 
+/* Stellar Wallets Kit, loaded only when someone picks "Wallet". */
+type Kit = (typeof import("@creit.tech/stellar-wallets-kit/sdk"))["StellarWalletsKit"];
+let kitReady: Promise<Kit> | null = null;
+function walletKit(): Promise<Kit> {
+  kitReady ??= (async () => {
+    const [{ StellarWalletsKit }, { defaultModules }, { Networks }] = await Promise.all([
+      import("@creit.tech/stellar-wallets-kit/sdk"),
+      import("@creit.tech/stellar-wallets-kit/modules/utils"),
+      import("@creit.tech/stellar-wallets-kit/types"),
+    ]);
+    StellarWalletsKit.init({ modules: defaultModules(), network: Networks.TESTNET });
+    return StellarWalletsKit;
+  })();
+  return kitReady;
+}
+
+function walletAccount(kit: Kit, address: string, fee: Keypair, w: Writers, own: Writers): Account {
+  const sign: Signer = (xdr) => kit.signTransaction(xdr, { networkPassphrase: DEPLOY.passphrase, address });
+  return {
+    kind: "wallet",
+    address,
+    send: async (build) => hashOf(await padAssembled(await build(own)).signAndSend()),
+    refill: async () => {
+      await buyUsdc(fee);
+      const amount = BigInt(REFILL) * 10_000_000n;
+      return hashOf(await (await w.usd.transfer({ from: fee.publicKey(), to: address, amount })).signAndSend());
+    },
+    refillsLeft: () => refillsLeft(fee.publicKey()),
+    settle: () => settle(w),
+    blendReady: async () => trust(address, [await blendUsdc()], sign),
+  };
+}
+
+async function connectWallet(fee: Keypair, w: Writers, saved?: { id: string; address: string }): Promise<Account> {
+  const kit = await walletKit();
+  let address: string;
+  if (saved) {
+    kit.setWallet(saved.id);
+    address = saved.address;
+  } else {
+    address = (await kit.authModal()).address;
+    if (!(await exists(address))) {
+      // A new testnet address: Friendbot gives it XLM for its own fees.
+      const r = await fetch(`https://friendbot.stellar.org/?addr=${address}`);
+      if (!r.ok && !(await exists(address))) throw new Error("Friendbot could not fund this wallet's testnet account. Try again.");
+    }
+    store.set(WALLET_KEY, JSON.stringify({ id: kit.selectedModule.productId, address }));
+  }
+  const sign: Signer = (xdr) => kit.signTransaction(xdr, { networkPassphrase: DEPLOY.passphrase, address });
+  const acct = walletAccount(kit, address, fee, w, await writersFor(address, sign));
+  // Circle's USDC needs a trustline on a G account before anyone can send it there.
+  if (!saved) await trust(address, [USDC], sign);
+  return acct;
+}
+
 /** The account saved in this browser, if any. Never prompts. */
 export async function restore(): Promise<Account | null> {
   const kind = store.get(KIND_KEY) as Kind | null;
@@ -225,6 +304,10 @@ export async function restore(): Promise<Account | null> {
   const fee = Keypair.fromSecret(secret);
   const w = await writers(fee);
   if (kind === "key") return keyAccount(fee, w);
+  if (kind === "wallet") {
+    const saved = JSON.parse(store.get(WALLET_KEY) ?? "null");
+    return saved ? connectWallet(fee, w, saved).catch(() => null) : null;
+  }
   const kit = makeKit(fee);
   const ok = await kit.connectWallet().catch(() => null);
   return ok && kit.contractId ? passkeyAccount(kit, fee, w) : null;
@@ -250,6 +333,8 @@ export async function create(kind: Kind, step: (i: number) => void): Promise<Acc
     if (made.submitResult && !made.submitResult.success) throw new Error(made.submitResult.error?.message ?? "Could not create the account.");
     if (!kit.contractId) await kit.connectWallet({ contractId: made.contractId });
     acct = passkeyAccount(kit, fee, w);
+  } else if (kind === "wallet") {
+    acct = await connectWallet(fee, w);
   } else {
     acct = keyAccount(fee, w);
   }
@@ -263,6 +348,8 @@ export async function create(kind: Kind, step: (i: number) => void): Promise<Acc
 
 /** Forget the account on this device. */
 export function forget() {
+  if (store.get(KIND_KEY) === "wallet") walletKit().then((k) => k.disconnect()).catch(() => null);
   store.del(KIND_KEY);
   store.del(FEE_KEY);
+  store.del(WALLET_KEY);
 }

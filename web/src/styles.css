@@ -245,6 +245,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .perks { display: flex; gap: 16px; justify-content: center; color: var(--muted); font-size: 13px; font-weight: 600; flex-wrap: wrap; }
 .perks span { display: inline-flex; align-items: center; gap: 6px; }
 .link { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--muted); font-size: 14px; padding: 4px 8px; }
+.alt-accounts { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .link:hover { color: var(--text); }
 .setup { padding: 24px 18px 20px; }
 

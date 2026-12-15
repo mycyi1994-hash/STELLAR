@@ -1,6 +1,6 @@
 // Small shared pieces: status pill, account chip, sheet, progress track, countdown ring.
 import { ReactNode, useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, FingerprintPattern, Hourglass, KeyRound, LoaderCircle, LogOut, Moon, X } from "lucide-react";
+import { Check, Copy, ExternalLink, FingerprintPattern, Hourglass, KeyRound, LoaderCircle, LogOut, Moon, Wallet, X } from "lucide-react";
 import type { Account } from "./account";
 import { Guard, short, until } from "./lib";
 
@@ -84,7 +84,7 @@ export function AccountChip({ me, onForget }: { me: Account; onForget: () => voi
     <div className="acct">
       <button className="addr" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account" title={me.address}>
         <Avatar addr={me.address} />
-        {me.kind === "passkey" ? <FingerprintPattern size={15} /> : <KeyRound size={15} />}
+        {me.kind === "passkey" ? <FingerprintPattern size={15} /> : me.kind === "wallet" ? <Wallet size={15} /> : <KeyRound size={15} />}
       </button>
       {open && (
         <div className="menu" onMouseLeave={() => setOpen(false)}>

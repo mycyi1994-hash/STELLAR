@@ -46,8 +46,12 @@ export function Onboard({ m, g, onDone, toast, compact }: { m: Market; g: Guard;
     }
   };
   if (step >= 0) {
-    const icons = [<Fuel size={20} />, kind === "passkey" ? <FingerprintPattern size={20} /> : <KeyRound size={20} />, <CircleDollarSign size={20} />];
-    const labels = ["Fee", kind === "passkey" ? "Passkey" : "Key", "$1,000"];
+    const icons = [
+      <Fuel size={20} />,
+      kind === "passkey" ? <FingerprintPattern size={20} /> : kind === "wallet" ? <Wallet size={20} /> : <KeyRound size={20} />,
+      <CircleDollarSign size={20} />,
+    ];
+    const labels = ["Fee", kind === "passkey" ? "Passkey" : kind === "wallet" ? "Wallet" : "Key", "$1,000"];
     return (
       <div className="card setup" aria-live="polite">
         <Track steps={icons.map((icon, i) => ({ icon, label: labels[i], state: i < step ? "done" : i === step ? "now" : "todo" }))} />
@@ -91,11 +95,16 @@ export function Onboard({ m, g, onDone, toast, compact }: { m: Market; g: Guard;
           <Fuel size={16} /> No fees
         </span>
       </div>
-      {passkeys && (
-        <button className="link" onClick={() => go("key")}>
-          <Wallet size={15} /> Test key
+      <div className="alt-accounts">
+        <button className="link" onClick={() => go("wallet")} title="Freighter, LOBSTR, xBull, Albedo, Hana and more">
+          <Wallet size={15} /> Wallet
         </button>
-      )}
+        {passkeys && (
+          <button className="link" onClick={() => go("key")} title="A testnet key kept in this browser">
+            <KeyRound size={15} /> Test key
+          </button>
+        )}
+      </div>
     </div>
   );
 }

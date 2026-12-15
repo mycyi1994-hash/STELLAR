@@ -258,3 +258,12 @@ fn a_zero_gap_limit_is_refused() {
     c.max_gap_bps = 0;
     env.register(PriceGuard, (c,));
 }
+
+/// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128 panics on the
+/// overflow check (the contracts build with `overflow-checks = true`), which refuses the fill.
+#[test]
+#[should_panic(expected = "overflow")]
+fn a_gap_too_large_to_compute_panics_and_refuses() {
+    assert_eq!(crate::gap_bps(103 * 100_000_000, 100 * 100_000_000), 300);
+    crate::gap_bps(i128::MAX / 2, 1);
+}

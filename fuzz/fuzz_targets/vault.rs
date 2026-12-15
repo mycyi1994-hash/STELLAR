@@ -1,0 +1,304 @@
+//! The vault under any sequence of orders, cancels, transfers, settles, price moves, source
+//! splits, waits across closures and LP moves. After every step: no dollar is created or lost,
+//! escrowed dollars and sMAG7 equal the open orders exactly, the supply adds up, and no call dies
+//! on anything but a contract error (no overflow, no unwrap of nothing).
+#![no_main]
+use arbitrary::Arbitrary;
+use libfuzzer_sys::fuzz_target;
+use orbit7_clock::MarketClock;
+use orbit7_guard::{GuardConfig, PriceGuard};
+use orbit7_index::{Config, IndexVault, IndexVaultClient, PRICE_SCALE};
+use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
+use soroban_sdk::{
+    symbol_short, testutils::Address as _, testutils::Ledger, token, vec, Address, Env,
+    InvokeError, String, Symbol, Vec,
+};
+
+const OPEN_TS: u64 = 1_797_346_800; // Tuesday 15 Dec 2026, 10:00 New York
+const D: i128 = 10_000_000;
+const P: i128 = PRICE_SCALE;
+const USERS: usize = 4;
+
+#[derive(Arbitrary, Debug)]
+enum Step {
+    Buy {
+        who: u8,
+        usd: u16,
+    },
+    Sell {
+        who: u8,
+        pct: u8,
+    },
+    Cancel {
+        who: u8,
+    },
+    Send {
+        from: u8,
+        to: u8,
+        pct: u8,
+    },
+    Settle {
+        max: u8,
+    },
+    /// Every price on both sources moves by this many percent (clamped to the relay's 20% limit).
+    Move {
+        pct: i8,
+    },
+    /// One stock's check price moves away from its main price.
+    Split {
+        asset: u8,
+        bps: u16,
+    },
+    /// The check source catches up with the main one.
+    Agree,
+    /// Time passes (up to about four days: across a weekend or a holiday), then both relays confirm.
+    Wait {
+        mins: u16,
+        confirm: bool,
+    },
+    LpIn {
+        usd: u16,
+    },
+    LpOut {
+        pct: u8,
+    },
+}
+
+struct W {
+    env: Env,
+    usd: token::TokenClient<'static>,
+    relay: PriceRelayClient<'static>,
+    check: PriceRelayClient<'static>,
+    vault: IndexVaultClient<'static>,
+    syms: Vec<Symbol>,
+    prices: [i128; 7],
+    checks: [i128; 7],
+    round: u64,
+    check_round: u64,
+}
+
+impl W {
+    fn now(&self) -> u64 {
+        self.env.ledger().timestamp()
+    }
+    fn posts(&self, p: &[i128; 7], round: u64) -> Vec<Post> {
+        let mut v = Vec::new(&self.env);
+        for (i, s) in self.syms.iter().enumerate() {
+            v.push_back(Post {
+                asset: s,
+                price: p[i],
+                source_time: round - 1,
+                round: round as u128,
+            });
+        }
+        v
+    }
+    fn push(&mut self) {
+        self.round = self.round.max(self.now() - 1) + 1;
+        self.relay.post(&self.posts(&self.prices, self.round));
+    }
+    fn push_check(&mut self) {
+        self.check_round = self.check_round.max(self.now() - 1) + 1;
+        self.check.post(&self.posts(&self.checks, self.check_round));
+    }
+    fn confirm(&self) {
+        self.relay.post(&self.posts(&self.prices, self.round));
+        self.check.post(&self.posts(&self.checks, self.check_round));
+    }
+}
+
+/// A call may fail only with an error a contract raised on purpose.
+fn ok_or_refused<T, E: core::fmt::Debug, C>(r: Result<T, Result<E, InvokeError>>, _c: C) {
+    if let Err(Err(InvokeError::Abort)) = r {
+        panic!("a call aborted instead of failing with a contract error");
+    }
+}
+
+fuzz_target!(|steps: std::vec::Vec<Step>| {
+    if steps.len() > 48 {
+        return;
+    }
+    let env = Env::default();
+    env.mock_all_auths();
+    env.cost_estimate().budget().reset_unlimited();
+    env.ledger().set_timestamp(OPEN_TS);
+    let admin = Address::generate(&env);
+    let syms = vec![
+        &env,
+        symbol_short!("AAPL"),
+        symbol_short!("MSFT"),
+        symbol_short!("NVDA"),
+        symbol_short!("AMZN"),
+        symbol_short!("META"),
+        symbol_short!("TSLA"),
+        symbol_short!("GOOGL"),
+    ];
+    let usd_id = env
+        .register_stellar_asset_contract_v2(admin.clone())
+        .address();
+    let sac = token::StellarAssetClient::new(&env, &usd_id);
+    let relay = |name: &str| {
+        env.register(
+            PriceRelay,
+            (
+                admin.clone(),
+                admin.clone(),
+                String::from_str(&env, name),
+                syms.clone(),
+                2_000u32,
+            ),
+        )
+    };
+    let (relay_id, check_id) = (relay("index"), relay("check"));
+    let guard = env.register(
+        PriceGuard,
+        (GuardConfig {
+            clock: env.register(MarketClock, ()),
+            primary: relay_id.clone(),
+            check: check_id.clone(),
+            max_gap_bps: 300,
+            max_age: 300,
+            check_max_age: 2 * 86_400,
+        },),
+    );
+    let vault_id = env.register(
+        IndexVault,
+        (Config {
+            admin: admin.clone(),
+            usd: usd_id.clone(),
+            guard,
+            components: syms.clone(),
+            launch_nav: 100 * P,
+            fee_bps: 30,
+            fill_delay: 20,
+            max_trade: 1_000 * D,
+            cap_bps: 8_000,
+            rebalance_interval: 30 * 86_400,
+        },),
+    );
+    let prices = [
+        358 * P,
+        495 * P,
+        150 * P,
+        254 * P,
+        629 * P,
+        399 * P,
+        276 * P,
+    ];
+    let mut w = W {
+        usd: token::TokenClient::new(&env, &usd_id),
+        relay: PriceRelayClient::new(&env, &relay_id),
+        check: PriceRelayClient::new(&env, &check_id),
+        vault: IndexVaultClient::new(&env, &vault_id),
+        env: env.clone(),
+        syms,
+        prices,
+        checks: prices,
+        round: 0,
+        check_round: 0,
+    };
+    w.push();
+    w.push_check();
+    w.vault.start();
+    let lp = Address::generate(&env);
+    sac.mint(&lp, &(20_000 * D));
+    w.vault.lp_deposit(&lp, &(10_000 * D));
+    let users: std::vec::Vec<Address> = (0..USERS).map(|_| Address::generate(&env)).collect();
+    for u in &users {
+        sac.mint(u, &(3_000 * D));
+    }
+    let minted = 20_000 * D + USERS as i128 * 3_000 * D;
+
+    for step in steps {
+        let user = |i: u8| &users[i as usize % USERS];
+        match step {
+            Step::Buy { who, usd } => ok_or_refused(
+                w.vault.try_place_buy(user(who), &(usd as i128 * D / 50)),
+                (),
+            ),
+            Step::Sell { who, pct } => {
+                let b = w.vault.balance(user(who));
+                ok_or_refused(
+                    w.vault
+                        .try_place_sell(user(who), &(b * (pct as i128 % 101) / 100)),
+                    (),
+                );
+            }
+            Step::Cancel { who } => ok_or_refused(w.vault.try_cancel(user(who)), ()),
+            Step::Send { from, to, pct } => {
+                let b = w.vault.balance(user(from));
+                ok_or_refused(
+                    w.vault
+                        .try_transfer(user(from), user(to), &(b * (pct as i128 % 101) / 100)),
+                    (),
+                );
+            }
+            Step::Settle { max } => ok_or_refused(w.vault.try_settle(&(max as u32 % 12)), ()),
+            Step::Move { pct } => {
+                let pct = (pct as i128).clamp(-15, 15);
+                for p in w.prices.iter_mut() {
+                    *p = (*p * (100 + pct) / 100).max(P / 100);
+                }
+                w.checks = w.prices;
+                w.env.ledger().set_timestamp(w.now() + 1);
+                w.push();
+                w.push_check();
+            }
+            Step::Split { asset, bps } => {
+                let i = asset as usize % 7;
+                w.checks[i] = w.prices[i] * (10_000 + (bps as i128 % 1_500)) / 10_000;
+                w.env.ledger().set_timestamp(w.now() + 1);
+                w.push_check();
+            }
+            Step::Agree => {
+                w.checks = w.prices;
+                w.env.ledger().set_timestamp(w.now() + 1);
+                w.push_check();
+            }
+            Step::Wait { mins, confirm } => {
+                w.env
+                    .ledger()
+                    .set_timestamp(w.now() + 60 * (mins as u64 % 6_000) + 1);
+                if confirm {
+                    w.confirm();
+                }
+            }
+            Step::LpIn { usd } => {
+                ok_or_refused(w.vault.try_lp_deposit(&lp, &(usd as i128 * D / 10)), ())
+            }
+            Step::LpOut { pct } => {
+                let b = w.vault.lp_balance(&lp);
+                ok_or_refused(
+                    w.vault
+                        .try_lp_withdraw(&lp, &(b * (pct as i128 % 101) / 100)),
+                    (),
+                );
+            }
+        }
+
+        // No dollar created or lost.
+        let mut total = w.usd.balance(&vault_id) + w.usd.balance(&lp);
+        let (mut pending, mut held, mut open) = (0, 0, 0u32);
+        let mut supply = w.vault.balance(&vault_id);
+        for u in &users {
+            total += w.usd.balance(u);
+            supply += w.vault.balance(u);
+            if let Some(o) = w.vault.order(u) {
+                open += 1;
+                if o.buy {
+                    pending += o.amount;
+                } else {
+                    held += o.amount;
+                }
+            }
+        }
+        assert_eq!(total, minted, "dollars");
+        let pool = w.vault.pool();
+        assert_eq!(pool.pending_usd, pending, "escrowed dollars");
+        assert_eq!(w.vault.balance(&vault_id), held, "escrowed sMAG7");
+        assert_eq!(pool.supply, supply, "supply");
+        assert_eq!(pool.open_orders, open, "open orders");
+        assert!(w.usd.balance(&vault_id) >= pending, "vault short of escrow");
+        assert!(pool.supply >= 0 && pool.lp_supply >= 0);
+    }
+});
