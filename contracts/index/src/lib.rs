@@ -1,7 +1,8 @@
 //! Orbit7 index vault: sMAG7, one token that follows an equal-weight basket of seven US stocks.
 //!
-//! The vault does not hold shares. A buyer pays test dollars (USDC on mainnet) and receives sMAG7
-//! at the index value (NAV); a seller returns sMAG7 and receives dollars at NAV. Liquidity providers
+//! The vault does not hold shares. A buyer pays dollars (`usd`: any SEP-41 token; on testnet,
+//! Circle's USDC through its Stellar Asset Contract) and receives sMAG7 at the index value (NAV); a
+//! seller returns sMAG7 and receives dollars at NAV. Liquidity providers
 //! (LPs) fund the pool and take the other side: when the index rises they owe holders more, when it
 //! falls they keep the difference, and they collect every fee.
 //!
@@ -11,13 +12,13 @@
 //!   the order. Nobody, the relayer included, can trade against a price they already know is old.
 //!   Anyone may call `settle`. An order can be cancelled until a live price for it has arrived.
 //!   One open order per account.
-//! - **Market hours.** Fills and LP moves happen only while `MarketClock` says the US equity feeds
-//!   are live, and only with prices set after the feeds last reopened: never a price frozen across a
-//!   weekend, holiday or early close. Orders can be placed any time.
-//! - **Price guard.** NAV uses the Chainlink tokenized-stock NAV feeds (`relay`). Every stock is
-//!   checked against a second, independent feed (`check_relay`, the US stock price): if any of the
-//!   seven differs by more than `max_gap_bps`, or either relay has not confirmed its prices within
-//!   `max_check_age`, nothing fills.
+//! - **Price guard.** Every price comes through `PriceGuard` (`orbit7-guard`), a separate contract
+//!   any protocol can call. NAV uses the Chainlink tokenized-stock NAV feeds; every stock is checked
+//!   against a second, independent feed (the US stock price). Fills and LP moves happen only while
+//!   the guard passes all seven: the market is in session (`MarketClock`), every price was set in
+//!   this session (never one frozen across a weekend, holiday or early close) and recently
+//!   confirmed, and the two feeds agree within the guard's limit. Otherwise orders wait, and a
+//!   `settle` that finds them waiting records why (`held`). Orders can be placed any time.
 //! - **Limits.** One order moves at most `max_trade`. Holder claims (supply x NAV) may not exceed
 //!   `cap_bps` of the LPs' equity; a buy that would pass it is refunded.
 //! - **If the pool runs short** (the index rose more than LPs can pay), buys are refunded and every
@@ -32,7 +33,7 @@ use soroban_sdk::{
     panic_with_error, token, Address, Env, String, Symbol, Vec,
 };
 
-/// NAV and prices use 8 decimals; the index token and dollars use 7.
+/// NAV and prices use 8 decimals; the index token and dollars (USDC) use 7.
 pub const PRICE_SCALE: i128 = 100_000_000;
 /// Units per index share are stored with 12 decimals.
 pub const UNIT_SCALE: i128 = 1_000_000_000_000;
@@ -72,22 +73,7 @@ pub enum Error {
     QueueFull = 18,
 }
 
-#[contracttype]
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Quote {
-    pub price: i128,
-    pub source_time: u64,
-    pub round: u128,
-    pub checked_at: u64,
-}
-
-/// The subset of a price relay the vault reads.
-#[contractclient(name = "RelayClient")]
-pub trait Relay {
-    fn quotes(env: Env, assets: Vec<Symbol>) -> Vec<Quote>;
-}
-
-/// `MarketClock::status`. `state` 0 is open.
+/// `MarketClock::status`, as `PriceGuard` reports it. `state` 0 is open.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MarketStatus {
@@ -97,9 +83,27 @@ pub struct MarketStatus {
     pub next_open: u64,
 }
 
-#[contractclient(name = "ClockClient")]
-pub trait Clock {
-    fn status(env: Env) -> MarketStatus;
+/// `PriceGuard::verdict`: the prices of the components and whether they may be used.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Verdict {
+    pub reason: u32,
+    pub prices: Vec<i128>,
+    pub checks: Vec<i128>,
+    pub gaps: Vec<u32>,
+    pub source_times: Vec<u64>,
+    pub max_gap_bps: u32,
+    pub oldest_source: u64,
+    pub primary_confirmed: u64,
+    pub oldest_confirmed: u64,
+    pub check_oldest_source: u64,
+    pub market: MarketStatus,
+}
+
+/// The subset of `PriceGuard` the vault calls.
+#[contractclient(name = "GuardClient")]
+pub trait Guard {
+    fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict;
 }
 
 #[contracttype]
@@ -107,20 +111,11 @@ pub trait Clock {
 pub struct Config {
     pub admin: Address,
     pub usd: Address,
-    pub clock: Address,
-    /// Prices the index: Chainlink tokenized-stock NAV, 24/5.
-    pub relay: Address,
-    /// Checks every price: an independent feed of the same stocks.
-    pub check_relay: Address,
+    /// `PriceGuard`: market hours, freshness and the second source, for every price used.
+    pub guard: Address,
     pub components: Vec<Symbol>,
     pub launch_nav: i128,
     pub fee_bps: u32,
-    /// Both relays must have confirmed their prices within this many seconds.
-    pub max_check_age: u64,
-    /// The check feed's own round may be at most this old (it pauses outside NYSE hours).
-    pub check_max_age: u64,
-    /// Largest gap allowed between the two feeds for any stock.
-    pub max_gap_bps: u32,
     /// An order fills only at a price confirmed at least this many seconds after it was placed.
     pub fill_delay: u64,
     pub max_trade: i128,
@@ -252,6 +247,15 @@ pub struct Refunded {
     pub reason: u32,
 }
 
+/// `settle` found orders waiting and the guard refusing the prices. `reason` is an `Error` code
+/// (4 market closed, 5 stale price, 9 the two sources disagree).
+#[contractevent(topics = ["held"], data_format = "vec")]
+pub struct Held {
+    pub reason: u32,
+    pub waiting: u32,
+    pub max_gap_bps: u32,
+}
+
 #[contractevent(topics = ["lp_add"], data_format = "vec")]
 pub struct LpAdded {
     #[topic]
@@ -284,20 +288,22 @@ pub struct IndexVault;
 
 orbit7_sep41::impl_sep41!(IndexVault);
 
-/// Prices of all components from both relays.
+/// The guard's verdict on the components, and NAV at those prices.
 struct Priced {
     nav: i128,
-    prices: Vec<i128>,
-    checks: Vec<i128>,
-    /// Oldest Chainlink source time among the index prices.
-    oldest: u64,
-    /// Oldest relayer confirmation of the index prices.
-    main_check: u64,
-    /// Oldest relayer confirmation across both relays.
-    oldest_check: u64,
-    /// Oldest source time among the check prices.
-    check_oldest: u64,
-    max_gap_bps: u32,
+    v: Verdict,
+}
+
+impl Priced {
+    /// Why the prices cannot be used now, or None if they can.
+    fn blocked(&self) -> Option<Error> {
+        match self.v.reason {
+            0 => None,
+            4 => Some(Error::MarketClosed),
+            5 => Some(Error::StalePrice),
+            _ => Some(Error::PriceMismatch),
+        }
+    }
 }
 
 fn config(env: &Env) -> Config {
@@ -317,68 +323,19 @@ fn units(env: &Env) -> Vec<i128> {
     }
 }
 
-fn gap_bps(price: i128, check: i128) -> u32 {
-    let g = (price - check).abs() * BPS / check;
-    g.min(u32::MAX as i128) as u32
-}
-
 fn price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Priced {
-    let main = RelayClient::new(env, &cfg.relay).quotes(&cfg.components);
-    let chk = RelayClient::new(env, &cfg.check_relay).quotes(&cfg.components);
-    let mut p = Priced {
-        nav: 0,
-        prices: Vec::new(env),
-        checks: Vec::new(env),
-        oldest: u64::MAX,
-        main_check: u64::MAX,
-        oldest_check: u64::MAX,
-        check_oldest: u64::MAX,
-        max_gap_bps: 0,
-    };
-    for i in 0..main.len() {
-        let q = main.get(i).unwrap();
-        let c = chk.get(i).unwrap();
-        if q.price <= 0 || c.price <= 0 {
-            panic_with_error!(env, Error::BadPrice);
-        }
-        p.nav += units.get(i).unwrap() * q.price / UNIT_SCALE;
-        p.prices.push_back(q.price);
-        p.checks.push_back(c.price);
-        p.oldest = p.oldest.min(q.source_time);
-        p.main_check = p.main_check.min(q.checked_at);
-        p.oldest_check = p.oldest_check.min(q.checked_at).min(c.checked_at);
-        p.check_oldest = p.check_oldest.min(c.source_time);
-        p.max_gap_bps = p.max_gap_bps.max(gap_bps(q.price, c.price));
+    let v = GuardClient::new(env, &cfg.guard).verdict(&cfg.components);
+    let mut nav = 0;
+    for (u, p) in units.iter().zip(v.prices.iter()) {
+        nav += u * p / UNIT_SCALE;
     }
-    p
-}
-
-/// Why prices cannot be used now, or None if they can.
-fn blocked(cfg: &Config, p: &Priced, st: &MarketStatus, now: u64) -> Option<Error> {
-    if st.state != 0 || st.stretch_open == 0 {
-        return Some(Error::MarketClosed);
-    }
-    if p.oldest < st.stretch_open
-        || now > p.oldest_check + cfg.max_check_age
-        || now > p.check_oldest + cfg.check_max_age
-    {
-        return Some(Error::StalePrice);
-    }
-    if p.max_gap_bps > cfg.max_gap_bps {
-        return Some(Error::PriceMismatch);
-    }
-    None
-}
-
-fn clock(env: &Env, cfg: &Config) -> MarketStatus {
-    ClockClient::new(env, &cfg.clock).status()
+    Priced { nav, v }
 }
 
 /// Prices for an action that needs the market open and every price live.
 fn live_prices(env: &Env, cfg: &Config) -> Priced {
-    let st = clock(env, cfg);
     let p = price_all(env, cfg, &units(env));
-    if let Some(e) = blocked(cfg, &p, &st, env.ledger().timestamp()) {
+    if let Some(e) = p.blocked() {
         panic_with_error!(env, e);
     }
     p
@@ -582,7 +539,7 @@ fn fill(env: &Env, cfg: &Config, user: &Address, o: &Order, nav: i128) {
 }
 
 fn is_ready(cfg: &Config, o: &Order, p: &Priced) -> bool {
-    p.main_check >= o.placed_at + cfg.fill_delay
+    p.v.primary_confirmed >= o.placed_at + cfg.fill_delay
 }
 
 #[contractimpl]
@@ -592,14 +549,10 @@ impl IndexVault {
         if n == 0
             || cfg.launch_nav <= 0
             || cfg.fee_bps > 500
-            || cfg.max_check_age == 0
-            || cfg.check_max_age == 0
-            || cfg.max_gap_bps == 0
             || cfg.fill_delay == 0
             || cfg.max_trade <= 0
             || cfg.cap_bps == 0
             || cfg.cap_bps > 10_000
-            || cfg.relay == cfg.check_relay
         {
             panic_with_error!(&env, Error::InvalidConfig);
         }
@@ -626,10 +579,10 @@ impl IndexVault {
             zeros.push_back(0i128);
         }
         let p = price_all(&env, &cfg, &zeros);
-        if env.ledger().timestamp() > p.oldest + LAUNCH_MAX_AGE {
+        if env.ledger().timestamp() > p.v.oldest_source + LAUNCH_MAX_AGE {
             panic_with_error!(&env, Error::StalePrice);
         }
-        let u = equal_units(&env, n, cfg.launch_nav, &p.prices);
+        let u = equal_units(&env, n, cfg.launch_nav, &p.v.prices);
         env.storage().instance().set(&Key::Units, &u);
         env.storage()
             .instance()
@@ -706,8 +659,7 @@ impl IndexVault {
             None => panic_with_error!(&env, Error::NoOrder),
         };
         let p = price_all(&env, &cfg, &units(&env));
-        let st = clock(&env, &cfg);
-        if is_ready(&cfg, &o, &p) && blocked(&cfg, &p, &st, env.ledger().timestamp()).is_none() {
+        if is_ready(&cfg, &o, &p) && p.blocked().is_none() {
             panic_with_error!(&env, Error::OrderReady);
         }
         close_order(&env, &user);
@@ -722,13 +674,21 @@ impl IndexVault {
     }
 
     /// Fill up to `max` ready orders, oldest first, at the current live NAV. Anyone may call it.
-    /// Returns how many orders it closed (filled or refunded); 0 while the market is closed or the
-    /// prices are not live.
+    /// Returns how many orders it closed (filled or refunded). While the guard refuses the prices it
+    /// fills nothing and, if orders are waiting, records why (`held`).
     pub fn settle(env: Env, max: u32) -> u32 {
         let cfg = config(&env);
-        let st = clock(&env, &cfg);
         let p = price_all(&env, &cfg, &units(&env));
-        if blocked(&cfg, &p, &st, env.ledger().timestamp()).is_some() {
+        if let Some(e) = p.blocked() {
+            let waiting = queue(&env).len();
+            if waiting > 0 {
+                Held {
+                    reason: e as u32,
+                    waiting,
+                    max_gap_bps: p.v.max_gap_bps,
+                }
+                .publish(&env);
+            }
             return 0;
         }
         let limit = max.min(MAX_FILLS_PER_CALL);
@@ -850,7 +810,7 @@ impl IndexVault {
             panic_with_error!(&env, Error::RebalanceTooSoon);
         }
         let p = live_prices(&env, &cfg);
-        let u = equal_units(&env, cfg.components.len(), p.nav, &p.prices);
+        let u = equal_units(&env, cfg.components.len(), p.nav, &p.v.prices);
         env.storage().instance().set(&Key::Units, &u);
         env.storage().instance().set(&Key::LastRebalance, &now);
         let nav = price_all(&env, &cfg, &u).nav;
@@ -879,15 +839,14 @@ impl IndexVault {
 
     pub fn nav_info(env: Env) -> NavInfo {
         let cfg = config(&env);
-        let now = env.ledger().timestamp();
         let p = price_all(&env, &cfg, &units(&env));
-        let st = clock(&env, &cfg);
-        let b = blocked(&cfg, &p, &st, now);
+        let b = p.blocked();
+        let st = p.v.market;
         NavInfo {
             nav: p.nav,
-            oldest_source_time: p.oldest,
-            oldest_check: p.oldest_check,
-            max_gap_bps: p.max_gap_bps,
+            oldest_source_time: p.v.oldest_source,
+            oldest_check: p.v.oldest_confirmed,
+            max_gap_bps: p.v.max_gap_bps,
             stretch_open: st.stretch_open,
             live: b.is_none(),
             blocked_by: b.map(|e| e as u32).unwrap_or(0),
@@ -901,27 +860,26 @@ impl IndexVault {
     pub fn components(env: Env) -> Vec<Component> {
         let cfg = config(&env);
         let u = units(&env);
-        let main = RelayClient::new(&env, &cfg.relay).quotes(&cfg.components);
         let p = price_all(&env, &cfg, &u);
         let mut out = Vec::new(&env);
-        for i in 0..main.len() {
+        for i in 0..u.len() {
             let units = u.get(i).unwrap();
-            let price = p.prices.get(i).unwrap();
-            let check = p.checks.get(i).unwrap();
+            let price = p.v.prices.get(i).unwrap();
+            let check = p.v.checks.get(i).unwrap();
             let value = units * price / UNIT_SCALE;
             out.push_back(Component {
                 symbol: cfg.components.get(i).unwrap(),
                 units,
                 price,
                 check_price: check,
-                gap_bps: gap_bps(price, check),
+                gap_bps: p.v.gaps.get(i).unwrap(),
                 value,
                 weight_bps: if p.nav > 0 {
                     (value * BPS / p.nav) as u32
                 } else {
                     0
                 },
-                source_time: main.get(i).unwrap().source_time,
+                source_time: p.v.source_times.get(i).unwrap(),
             });
         }
         out
@@ -966,8 +924,7 @@ impl IndexVault {
             None => false,
             Some(o) => {
                 let p = price_all(&env, &cfg, &units(&env));
-                let st = clock(&env, &cfg);
-                is_ready(&cfg, &o, &p) && blocked(&cfg, &p, &st, env.ledger().timestamp()).is_none()
+                is_ready(&cfg, &o, &p) && p.blocked().is_none()
             }
         }
     }

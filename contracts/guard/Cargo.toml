@@ -1,0 +1,19 @@
+[package]
+name = "orbit7-guard"
+description = "PriceGuard: a US stock price only when the market is in session, the price is fresh and a second, independent source agrees; SEP-40 reads for any Soroban protocol"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+orbit7-oracle = { path = "../oracle" }
+orbit7-clock = { path = "../clock" }

@@ -1,0 +1,260 @@
+extern crate std;
+use super::*;
+use orbit7_clock::MarketClock;
+use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
+use soroban_sdk::{
+    symbol_short,
+    testutils::{Address as _, Ledger},
+    vec, Env, String,
+};
+
+// Tuesday 15 Dec 2026 15:00 UTC = 10:00 New York: open since Sunday 13 Dec 20:00 New York.
+const OPEN_TS: u64 = 1_797_346_800;
+const STRETCH_OPEN: u64 = 1_797_210_000;
+// Saturday 19 Dec 2026 15:00 UTC: weekend.
+const SAT_TS: u64 = 1_797_692_400;
+// Sunday 20 Dec 2026 20:00 New York: the feeds reopen.
+const REOPEN_TS: u64 = 1_797_814_800;
+const P: i128 = 100_000_000;
+
+struct T {
+    env: Env,
+    primary: PriceRelayClient<'static>,
+    check: PriceRelayClient<'static>,
+    guard: PriceGuardClient<'static>,
+    syms: Vec<Symbol>,
+    round: u128,
+}
+
+fn cfg(env: &Env, primary: &Address, check: &Address) -> GuardConfig {
+    GuardConfig {
+        clock: env.register(MarketClock, ()),
+        primary: primary.clone(),
+        check: check.clone(),
+        max_gap_bps: 300,
+        max_age: 300,
+        check_max_age: 3_600,
+    }
+}
+
+impl T {
+    fn new() -> T {
+        let env = Env::default();
+        env.mock_all_auths();
+        env.cost_estimate().budget().reset_unlimited();
+        env.ledger().set_timestamp(OPEN_TS);
+        let admin = Address::generate(&env);
+        let syms = vec![&env, symbol_short!("AAPL"), symbol_short!("NVDA")];
+        let relay = |name: &str| {
+            env.register(
+                PriceRelay,
+                (
+                    admin.clone(),
+                    admin.clone(),
+                    String::from_str(&env, name),
+                    syms.clone(),
+                    2_000u32,
+                ),
+            )
+        };
+        let (p, c) = (relay("primary"), relay("check"));
+        let guard = env.register(PriceGuard, (cfg(&env, &p, &c),));
+        T {
+            primary: PriceRelayClient::new(&env, &p),
+            check: PriceRelayClient::new(&env, &c),
+            guard: PriceGuardClient::new(&env, &guard),
+            env,
+            syms,
+            round: 0,
+        }
+    }
+
+    fn now(&self) -> u64 {
+        self.env.ledger().timestamp()
+    }
+
+    fn wait(&self, secs: u64) {
+        self.env.ledger().set_timestamp(self.now() + secs);
+    }
+
+    fn posts(&self, prices: [i128; 2], source_time: u64, round: u128) -> Vec<Post> {
+        let mut out = Vec::new(&self.env);
+        for (i, s) in self.syms.iter().enumerate() {
+            out.push_back(Post {
+                asset: s,
+                price: prices[i],
+                source_time,
+                round,
+            });
+        }
+        out
+    }
+
+    /// A new round on both relays, set one second ago.
+    fn post(&mut self, primary: [i128; 2], check: [i128; 2]) {
+        self.round += 1;
+        let t = self.now() - 1;
+        self.primary.post(&self.posts(primary, t, self.round));
+        self.check.post(&self.posts(check, t, self.round));
+    }
+
+    fn reason(&self) -> u32 {
+        self.guard.verdict(&self.syms).reason
+    }
+}
+
+fn err(e: Error) -> Result<soroban_sdk::Error, soroban_sdk::InvokeError> {
+    Ok(e.into())
+}
+
+fn nvda() -> Asset {
+    Asset::Other(symbol_short!("NVDA"))
+}
+
+#[test]
+fn passes_live_agreeing_prices() {
+    let mut t = T::new();
+    t.post([358 * P, 150 * P], [358 * P, 151 * P]);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!(v.reason, 0);
+    assert_eq!(v.prices, vec![&t.env, 358 * P, 150 * P]);
+    assert_eq!(v.gaps, vec![&t.env, 0, 66]);
+    assert_eq!(v.max_gap_bps, 66);
+    assert_eq!((v.market.state, v.market.stretch_open), (0, STRETCH_OPEN));
+    assert_eq!(v.primary_confirmed, OPEN_TS);
+    assert_eq!(t.guard.prices(&t.syms), vec![&t.env, 358 * P, 150 * P]);
+    assert_eq!(
+        t.guard.lastprice(&nvda()),
+        Some(PriceData {
+            price: 150 * P,
+            timestamp: OPEN_TS - 1
+        })
+    );
+    assert_eq!(t.guard.decimals(), 8);
+    assert_eq!(t.guard.resolution(), 300);
+    assert_eq!(t.guard.assets().len(), 2);
+}
+
+#[test]
+fn refuses_when_the_sources_disagree() {
+    let mut t = T::new();
+    // NVDA 5% apart: refused. AAPL alone still passes.
+    t.post([358 * P, 150 * P], [358 * P, 157_50000000]);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!((v.reason, v.max_gap_bps), (9, 476));
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::PriceMismatch)
+    );
+    assert_eq!(t.guard.lastprice(&nvda()), None);
+    assert!(t
+        .guard
+        .lastprice(&Asset::Other(symbol_short!("AAPL")))
+        .is_some());
+    let aapl = vec![&t.env, symbol_short!("AAPL")];
+    assert_eq!(t.guard.verdict(&aapl).reason, 0);
+}
+
+#[test]
+fn a_gap_exactly_at_the_limit_passes() {
+    let mut t = T::new();
+    // 300 bps of the check price: 3% exactly.
+    t.post([358 * P, 103 * P], [358 * P, 100 * P]);
+    assert_eq!(t.guard.verdict(&t.syms).max_gap_bps, 300);
+    assert_eq!(t.reason(), 0);
+    t.wait(1);
+    t.post([358 * P, 103 * P + 1], [358 * P, 100 * P]);
+    assert_eq!(t.reason(), 0); // 300.000001 bps rounds down to 300
+    t.wait(1);
+    t.post([358 * P, 103_01000000], [358 * P, 100 * P]);
+    assert_eq!(t.reason(), 9);
+}
+
+#[test]
+fn refuses_unconfirmed_prices() {
+    let mut t = T::new();
+    t.post([358 * P, 150 * P], [358 * P, 150 * P]);
+    // Five minutes pass; only the primary relay is confirmed again (a heartbeat of the same round).
+    t.wait(301);
+    t.primary
+        .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
+    assert_eq!(t.reason(), 5);
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::StalePrice)
+    );
+    assert_eq!(t.guard.lastprice(&nvda()), None);
+    // The check relay is confirmed too: live again.
+    t.check
+        .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
+    assert_eq!(t.reason(), 0);
+}
+
+#[test]
+fn refuses_a_check_round_older_than_its_limit() {
+    let mut t = T::new();
+    t.post([358 * P, 150 * P], [358 * P, 150 * P]);
+    // Two hours of heartbeats on the check relay without a new round.
+    t.wait(7_200);
+    let r = t.round;
+    t.round += 1;
+    t.primary
+        .post(&t.posts([358 * P, 150 * P], t.now() - 1, t.round));
+    t.check.post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, r));
+    assert_eq!(t.reason(), 5);
+}
+
+#[test]
+fn refuses_while_the_market_is_closed_and_prices_from_before_the_reopening() {
+    let mut t = T::new();
+    t.post([358 * P, 150 * P], [358 * P, 150 * P]);
+    t.env.ledger().set_timestamp(SAT_TS);
+    t.primary
+        .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
+    t.check
+        .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!((v.reason, v.market.state), (4, 1));
+    assert_eq!(v.market.next_open, REOPEN_TS);
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::MarketClosed)
+    );
+    assert_eq!(t.guard.lastprice(&nvda()), None);
+    // After the reopening, Friday's price is confirmed again but still refused: it is not from
+    // this session.
+    t.env.ledger().set_timestamp(REOPEN_TS + 60);
+    t.primary
+        .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
+    t.check
+        .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
+    assert_eq!(t.reason(), 5);
+    // The first round of the new session passes.
+    t.post([359 * P, 151 * P], [359 * P, 151 * P]);
+    assert_eq!(t.reason(), 0);
+}
+
+#[test]
+fn only_tickers_are_priced() {
+    let mut t = T::new();
+    t.post([358 * P, 150 * P], [358 * P, 150 * P]);
+    let a = Asset::Stellar(Address::generate(&t.env));
+    assert_eq!(t.guard.lastprice(&a), None);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn one_relay_cannot_check_itself() {
+    let env = Env::default();
+    let relay = Address::generate(&env);
+    env.register(PriceGuard, (cfg(&env, &relay, &relay),));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_zero_gap_limit_is_refused() {
+    let env = Env::default();
+    let mut c = cfg(&env, &Address::generate(&env), &Address::generate(&env));
+    c.max_gap_bps = 0;
+    env.register(PriceGuard, (c,));
+}

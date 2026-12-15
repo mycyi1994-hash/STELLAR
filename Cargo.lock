@@ -1256,13 +1256,22 @@ dependencies = [
 ]
 
 [[package]]
-name = "orbit7-index"
+name = "orbit7-guard"
 version = "0.1.0"
 dependencies = [
  "orbit7-clock",
  "orbit7-oracle",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "orbit7-index"
+version = "0.1.0"
+dependencies = [
+ "orbit7-clock",
+ "orbit7-guard",
+ "orbit7-oracle",
  "orbit7-sep41",
- "orbit7-test-usd",
  "soroban-sdk",
 ]
 
@@ -1284,14 +1293,6 @@ dependencies = [
 [[package]]
 name = "orbit7-session"
 version = "0.1.0"
-
-[[package]]
-name = "orbit7-test-usd"
-version = "0.1.0"
-dependencies = [
- "orbit7-sep41",
- "soroban-sdk",
-]
 
 [[package]]
 name = "p256"

@@ -13,5 +13,5 @@ soroban-sdk={workspace=true}
 [dev-dependencies]
 soroban-sdk={workspace=true,features=["testutils"]}
 orbit7-oracle={path="../oracle"}
-orbit7-test-usd={path="../test-usd"}
 orbit7-clock={path="../clock"}
+orbit7-guard={path="../guard"}

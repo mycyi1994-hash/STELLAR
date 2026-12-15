@@ -1,12 +1,12 @@
 extern crate std;
 use super::*;
 use orbit7_clock::MarketClock;
+use orbit7_guard::{GuardConfig, PriceGuard};
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
-use orbit7_test_usd::{TestUsd, TestUsdClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Ledger},
-    vec, Env,
+    testutils::{Address as _, Events, Ledger},
+    vec, Env, Event,
 };
 
 // Tuesday 15 Dec 2026 15:00 UTC = 10:00 New York: open.
@@ -18,9 +18,25 @@ const REOPEN_TS: u64 = 1_797_814_800;
 const D: i128 = 10_000_000; // one dollar / one share, 7 decimals
 const P: i128 = PRICE_SCALE;
 
+/// The dollar token: transfers and balances, plus minting by the issuer for the tests.
+struct Usd {
+    token: token::TokenClient<'static>,
+    sac: token::StellarAssetClient<'static>,
+}
+
+impl Usd {
+    fn mint(&self, to: &Address, amount: &i128) {
+        self.sac.mint(to, amount);
+    }
+
+    fn balance(&self, id: &Address) -> i128 {
+        self.token.balance(id)
+    }
+}
+
 struct T {
     env: Env,
-    usd: TestUsdClient<'static>,
+    usd: Usd,
     relay: PriceRelayClient<'static>,
     check: PriceRelayClient<'static>,
     vault: IndexVaultClient<'static>,
@@ -32,31 +48,38 @@ struct T {
     check_round: u64,
 }
 
-fn base_config(env: &Env, admin: &Address, usd: &Address, syms: &Vec<Symbol>) -> Config {
-    let relay = |name: &str| {
-        env.register(
-            PriceRelay,
-            (
-                admin.clone(),
-                admin.clone(),
-                String::from_str(env, name),
-                syms.clone(),
-                2_000u32,
-            ),
-        )
-    };
+fn relay(env: &Env, admin: &Address, name: &str, syms: &Vec<Symbol>) -> Address {
+    env.register(
+        PriceRelay,
+        (
+            admin.clone(),
+            admin.clone(),
+            String::from_str(env, name),
+            syms.clone(),
+            2_000u32,
+        ),
+    )
+}
+
+fn guard_config(env: &Env, relay: &Address, check: &Address) -> GuardConfig {
+    GuardConfig {
+        clock: env.register(MarketClock, ()),
+        primary: relay.clone(),
+        check: check.clone(),
+        max_gap_bps: 300,
+        max_age: 300,
+        check_max_age: 2 * 86_400,
+    }
+}
+
+fn base_config(admin: &Address, usd: &Address, guard: &Address, syms: &Vec<Symbol>) -> Config {
     Config {
         admin: admin.clone(),
         usd: usd.clone(),
-        clock: env.register(MarketClock, ()),
-        relay: relay("index feeds"),
-        check_relay: relay("check feeds"),
+        guard: guard.clone(),
         components: syms.clone(),
         launch_nav: 100 * P,
         fee_bps: 30,
-        max_check_age: 300,
-        check_max_age: 2 * 86_400,
-        max_gap_bps: 300,
         fill_delay: 20,
         max_trade: 1_000 * D,
         cap_bps: 8_000,
@@ -69,7 +92,7 @@ impl T {
         T::with(|_| {})
     }
 
-    fn with(tweak: impl FnOnce(&mut Config)) -> T {
+    fn with(tweak: impl FnOnce(&mut GuardConfig)) -> T {
         let env = Env::default();
         env.mock_all_auths();
         env.cost_estimate().budget().reset_unlimited();
@@ -85,11 +108,16 @@ impl T {
             symbol_short!("TSLA"),
             symbol_short!("GOOGL"),
         ];
-        let usd_id = env.register(TestUsd, (admin.clone(), 1_000 * D, 86_400u64));
-        let mut cfg = base_config(&env, &admin, &usd_id, &syms);
-        tweak(&mut cfg);
-        let relay_id = cfg.relay.clone();
-        let check_id = cfg.check_relay.clone();
+        // Dollars are a Stellar Asset Contract, as USDC is on Stellar.
+        let usd_id = env
+            .register_stellar_asset_contract_v2(admin.clone())
+            .address();
+        let relay_id = relay(&env, &admin, "index feeds", &syms);
+        let check_id = relay(&env, &admin, "check feeds", &syms);
+        let mut g = guard_config(&env, &relay_id, &check_id);
+        tweak(&mut g);
+        let guard_id = env.register(PriceGuard, (g,));
+        let cfg = base_config(&admin, &usd_id, &guard_id, &syms);
         let vault_id = env.register(IndexVault, (cfg,));
         let prices = std::vec![
             358 * P,
@@ -101,7 +129,10 @@ impl T {
             276 * P
         ];
         let mut t = T {
-            usd: TestUsdClient::new(&env, &usd_id),
+            usd: Usd {
+                token: token::TokenClient::new(&env, &usd_id),
+                sac: token::StellarAssetClient::new(&env, &usd_id),
+            },
             relay: PriceRelayClient::new(&env, &relay_id),
             check: PriceRelayClient::new(&env, &check_id),
             vault: IndexVaultClient::new(&env, &vault_id),
@@ -361,6 +392,16 @@ fn the_price_guard_stops_fills_when_the_feeds_disagree_or_go_quiet() {
     assert_eq!((n.live, n.blocked_by), (false, 9));
     assert!(n.max_gap_bps >= 476);
     assert_eq!(t.vault.settle(&10), 0);
+    // The settle that found the order waiting says why, on-chain.
+    let held = Held {
+        reason: 9,
+        waiting: 1,
+        max_gap_bps: n.max_gap_bps,
+    };
+    assert_eq!(
+        t.env.events().all().filter_by_contract(&t.vault.address),
+        [held.to_xdr(&t.env, &t.vault.address)]
+    );
     let late_lp = t.user(10 * D);
     assert_eq!(
         t.vault.try_lp_deposit(&late_lp, &D).unwrap_err(),
