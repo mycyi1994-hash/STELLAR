@@ -6,7 +6,7 @@ Requirements: Node 22.12+. For contracts: Rust (see `rust-toolchain.toml`) and t
 npm install          # tools and web
 npm run demo         # new testnet account: faucet, buy $100, wait for the fill, sell; prints tx links
 npm run verify       # deployed wasm = local build; every stored price = its Chainlink round
-npm run chart        # 30-day price history for the app's chart (web/public/history.json)
+npm run chart        # 30-day history for the charts: both sources and the open hours (web/public/history.json)
 npm run web          # app on http://localhost:5173
 cargo test           # contract tests
 npm run build        # production build of the app into web/dist

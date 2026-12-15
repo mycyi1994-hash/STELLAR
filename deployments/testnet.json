@@ -3,6 +3,7 @@
   "rpcUrl": "https://soroban-testnet.stellar.org",
   "passphrase": "Test SDF Network ; September 2015",
   "deployedAt": "2026-12-14T17:26:53.929Z",
+  "eventsFrom": 6249000,
   "admin": "GAUVNQXUE4XHVBEVMVMM4PKS7IFPWJOIV6PCTAQ3GDOKVHHVIDZSX2RQ",
   "relayer": "GAEEJR2KCZQXVJFU2XBA7GDR2ZAPEIUYE23VS6SOSS56D7USOWB5XR6U",
   "contracts": {

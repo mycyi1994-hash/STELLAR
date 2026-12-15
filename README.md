@@ -24,13 +24,13 @@ npm run demo
 
 | Command | What it does |
 | --- | --- |
-| `npm run web` | The app at http://localhost:5173: passkey account, buy and sell, order tracking, pool |
+| `npm run web` | The app at http://localhost:5173: market, portfolio, guard and pool tabs |
 | `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build, and every stored price equals its Chainlink round on Base or Arbitrum |
 | `cargo test` | 30 contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test |
 | `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
 | `RELAYER_SECRET=S… npm run relay` | The relayer for your deployment |
 | `npm run gap` | Recomputes the price guard's limits from two weeks of Chainlink history |
-| `npm run chart` | Writes the app's 30-day price history from Chainlink on Base |
+| `npm run chart` | Writes the app's 30-day history: both Chainlink sources and the MarketClock's open hours |
 
 ## On testnet
 
@@ -75,24 +75,20 @@ Chainlink NAV, Base                         Chainlink US stock price, Arbitrum
 
 ## The app
 
-One screen. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees; it cannot move your money. Pick $25–$250 and press Buy, and three dots follow the order from placed, to price confirmed (a 20-second ring), to filled.
+Four tabs, mostly pictures. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees; it cannot move your money. Devices without passkeys can use a test key kept in the browser instead. Each tab has its own link (`#portfolio`, `#guard`, `#pool`).
 
-The screen is mostly pictures, not words:
+- **Market.** sMAG7's price over a day, a week or a month, from every Chainlink round of the seven NAV feeds on Base, priced with the vault's units. The last point is the vault's live NAV; green and red dots are real fills, a yellow ring marks yours, a dashed line marks the launch. The seven stocks show as a list (sparkline, price, a ring that fills as the stock's two sources drift apart against the 3% limit) or a heatmap. Tap a stock to chart both of its prices, Base solid and Arbitrum dashed, with its weight, gap, value per sMAG7 and round age. Pick $25–$250 and press Buy: three dots follow the order from placed, to price confirmed (a 20-second ring), to filled, and a browser notification arrives if the tab is in the background.
+- **Portfolio.** Your total, split into sMAG7, cash, pool and open order; profit and loss on sMAG7 (fees included) worked out from your own fills; the dollars you hold in each of the seven stocks through your sMAG7; every action you took, read back from the contracts' events with a link to each transaction; sending and receiving sMAG7 (SEP-41 `transfer`, with a QR code of your address); and the daily $1,000 test-dollar refill with its countdown.
+- **Guard.** The vault's checks now (market open, largest gap, age of the last confirmed price, the 20-second fill delay); the next two weeks of market hours read live from the MarketClock contract (`status_at`), with the Christmas holiday and the 24 December early close; each stock's gap between Base and Arbitrum against the limit; the largest gap over the last day, week or month with the closed hours shaded and the share of open hours it stayed under 3%; and a diagram of the pipeline with links to every contract.
+- **Pool.** How much of the pool holders can claim against the 80% cap, what backs it, LP equity and the price of a pool share, open orders, the next rebalance, and adding or withdrawing your own dollars.
 
-- **The chart** is sMAG7's price over a day, a week or a month, from every Chainlink round of the seven NAV feeds on Base, priced with the vault's units (`npm run chart` builds `web/public/history.json`; the Pages workflow rebuilds it every hour). The last point is the vault's live NAV. Green and red dots are real fills on the vault, a yellow ring marks yours, and a dashed line marks the launch; before it the line shows what the index would have been. Drag across the chart to read any point.
-- **The seven stocks** each have a sparkline, a price and a ring that fills as the stock's two price sources drift apart, against the 3% limit. Tap one to chart it.
-- **The guard lights** are the vault's own checks: market open, the largest gap between the two sources, and the age of the last confirmed price. Green means orders fill now.
-- **Your holdings**: total value, sMAG7 and test dollars, and a donut of the seven stocks inside your sMAG7.
-
-Tap any light for a one-line label. The two buttons in the header open the pool and a one-picture diagram of how an order fills.
-
-Devices without passkeys can use a test key kept in the browser instead.
+The charts come from `web/public/history.json`, which `npm run chart` builds from Chainlink on Base and Arbitrum and the MarketClock contract; the Pages workflow rebuilds it every hour. Activity is read with the RPC's `getEvents`, which keeps about seven days on testnet: profit and loss shows only while every fill since launch is still there, and only for sMAG7 that was not sent or received.
 
 ## What you trust, and what is not done
 
-- **Our relayer** (`GB67…FDXG`) copies prices and must stay online. The contracts stop it from back-dating a price or moving one more than 30% in a post, and a price more than 3% off would have to be faked on both relays to pass the guard. It posts both, so it could. `npm run verify` lets anyone audit every stored price against Chainlink. Removing this trust needs signed reports verified on-chain (Chainlink Data Streams or Pyth Pro on Stellar); both need paid access, so they are not here.
+- **Our relayer** (`GAEE…XR6U`) copies prices and must stay online. The contracts stop it from back-dating a price or moving one more than 30% in a post, and a price more than 3% off would have to be faked on both relays to pass the guard. It posts both, so it could. `npm run verify` lets anyone audit every stored price against Chainlink. Removing this trust needs signed reports verified on-chain (Chainlink Data Streams or Pyth Pro on Stellar); both need paid access, so they are not here.
 - **Both sources are Chainlink.** They are different feeds on different chains with different inputs (tokenized-stock NAV vs. exchange price), not different oracle networks. We found no third source of these seven prices that is free to read without a key.
-- **If the relayer stops, orders wait.** It runs on a schedule in this repository's GitHub Actions (`.github/workflows/relayer.yml`), which can start late. Orders placed while it is down fill when it is back, or can be cancelled.
+- **If the relayer stops, orders wait.** It runs in this repository's GitHub Actions (`.github/workflows/relayer.yml`): each 55-minute run queues the next, with a five-minute schedule as a fallback, so it is down for about a minute at each hand-over and longer if GitHub is slow to start a run. Orders placed while it is down fill when it is back, or can be cancelled.
 - **Testnet only.** The contracts and the Smart Account Kit are unaudited. The admin key can pause buys, rotate the relayer and change a relay's per-post move limit.
 
 [SECURITY.md](SECURITY.md) has the threat model and the known edges.

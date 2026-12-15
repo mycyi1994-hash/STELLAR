@@ -1,0 +1,131 @@
+// Shared helpers: time and money formatting, the chart history file, and the guard's state.
+import { useEffect, useState } from "react";
+import { DEPLOY, Market } from "./chain";
+import type { Pt } from "./viz";
+
+export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
+export const FILL_DELAY = DEPLOY.config.fill_delay;
+export const MAX_GAP = DEPLOY.config.max_gap_bps;
+export const CAP_BPS = DEPLOY.config.cap_bps;
+
+export type Toast = { kind: "ok" | "err"; text: string; href?: string } | null;
+export type Range = "1D" | "1W" | "1M";
+export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M": 30 * 86400 };
+
+/* ---------- time and money ---------- */
+export function until(t: number, now: number) {
+  let s = Math.max(0, t - now);
+  const d = Math.floor(s / 86400);
+  s -= d * 86400;
+  const h = Math.floor(s / 3600);
+  const m = Math.ceil((s - h * 3600) / 60);
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+export function age(s: number) {
+  s = Math.max(0, s);
+  if (s < 60) return `${s}s`;
+  if (s < 3600) return `${Math.floor(s / 60)}m`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h`;
+  return `${Math.floor(s / 86400)}d`;
+}
+export const money = (v: number, d = 2) => (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+export const pctText = (v: number, d = 2) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)}%`;
+export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+
+/** True on phone-width screens (matches the CSS breakpoint). */
+export function useNarrow() {
+  const q = "(max-width: 900px)";
+  const [narrow, setNarrow] = useState(() => matchMedia(q).matches);
+  useEffect(() => {
+    const mq = matchMedia(q);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
+
+/* ---------- history (web/public/history.json, built by tools/chart.mjs) ---------- */
+export type History = {
+  generated: number;
+  step: number;
+  launch: number;
+  t0: number;
+  n: number;
+  nav: number[];
+  prices: Record<string, number[]>;
+  checks: Record<string, number[]> | null;
+  sessions: [number, number][];
+};
+export async function loadHistory(): Promise<History | null> {
+  try {
+    const r = await fetch("./history.json", { cache: "no-cache" });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+/** The history inside the range, plus the live value as the last point. */
+export function slice(h: History | null, values: number[] | undefined, range: number, now: number, live?: number): Pt[] {
+  const pts: Pt[] = [];
+  if (h && values) {
+    const from = now - range;
+    const start = Math.max(0, Math.ceil((from - h.t0) / h.step));
+    for (let i = start; i < h.n; i++) pts.push({ t: h.t0 + i * h.step, v: values[i] });
+  }
+  if (live !== undefined) pts.push({ t: Math.max(now, (pts.at(-1)?.t ?? 0) + 1), v: live });
+  return pts;
+}
+/** Largest gap between the two sources across the seven stocks at each history point, in %. */
+export function gapSeries(h: History): number[] {
+  if (!h.checks) return [];
+  const out: number[] = [];
+  const syms = Object.keys(h.prices);
+  for (let i = 0; i < h.n; i++) {
+    let mx = 0;
+    for (const s of syms) {
+      const c = h.checks[s][i];
+      const g = c ? Math.abs(h.prices[s][i] - c) / c : 0;
+      if (g > mx) mx = g;
+    }
+    out.push(mx * 100);
+  }
+  return out;
+}
+export const inSession = (sessions: [number, number][], t: number) => sessions.some(([a, b]) => t >= a && t < b);
+
+/* ---------- the guard ---------- */
+export type Light = "ok" | "bad" | "off";
+export type Guard = { open: boolean; next: number; gap: Light; fresh: Light; paused: boolean; tone: "open" | "wait" | "closed" };
+export function guard(m: Market): Guard {
+  const n = m.nav;
+  const open = n.state === 0 && n.blocked_by !== 4;
+  return {
+    open,
+    next: Number(n.next_open),
+    gap: !open ? "off" : n.max_gap_bps <= MAX_GAP ? "ok" : "bad",
+    fresh: !open ? "off" : n.blocked_by === 5 ? "bad" : "ok",
+    // tradable = open, live and not paused, so only a live, open market that is not tradable is paused.
+    paused: open && n.live && !n.tradable,
+    tone: !open ? "closed" : n.live ? "open" : "wait",
+  };
+}
+
+/* ---------- New York calendar arithmetic for the market calendar ---------- */
+const NY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" });
+/** New York wall-clock parts of a unix time. */
+export function nyParts(t: number) {
+  const p = Object.fromEntries(NY.formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
+  return { y: +p.year, m: +p.month, d: +p.day, h: +p.hour, min: +p.minute };
+}
+/** Unix time of midnight in New York on a calendar date. */
+export function nyMidnight(y: number, m: number, d: number) {
+  for (const off of [5, 4]) {
+    const t = Date.UTC(y, m - 1, d, off) / 1000;
+    const p = nyParts(t);
+    if (p.h === 0 && p.d === d) return t;
+  }
+  return Date.UTC(y, m - 1, d, 5) / 1000;
+}

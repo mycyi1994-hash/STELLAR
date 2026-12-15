@@ -1,5 +1,5 @@
 // Reads from the Orbit7 contracts on Stellar testnet. Every number on screen comes from here.
-import { contract, rpc } from "@stellar/stellar-sdk";
+import { Address, contract, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json";
 
 export const DEPLOY = deploy;
@@ -82,6 +82,128 @@ export async function readHoldings(addr: string): Promise<Holdings> {
   const ready = order ? await res<boolean>(v.order_ready({ user: addr })) : false;
   return { usd, shares, lp, lpValue, order: order ?? null, ready };
 }
+
+/* ---------- the market calendar, from the MarketClock contract ---------- */
+export type MarketStatus = { state: number; stretch_open: bigint; closes_at: bigint; next_open: bigint };
+/** Open stretches [start, end) between two times, walking status_at from one boundary to the next. */
+export async function readSessions(from: number, to: number): Promise<[number, number][]> {
+  const clock = await reader(C.clock);
+  const out: [number, number][] = [];
+  for (let x = from, n = 0; x < to && n < 40; n++) {
+    const s = await res<MarketStatus>(clock.status_at({ t: BigInt(x) }));
+    if (s.state === 0) {
+      const end = Number(s.closes_at);
+      out.push([Math.max(x, Number(s.stretch_open)), end]);
+      x = end;
+    } else {
+      const next = Number(s.next_open);
+      if (!next) break;
+      x = next;
+    }
+  }
+  return out;
+}
+
+/* ---------- your activity, from contract events ---------- */
+export type Activity = {
+  id: string;
+  kind: "faucet" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive";
+  at: number;
+  tx: string;
+  buy?: boolean;
+  /** Dollars (7 decimals): paid or received, order amount for a buy, pool deposit or withdrawal. */
+  usd?: bigint;
+  /** sMAG7 (7 decimals), or pool shares for lp_*. */
+  shares?: bigint;
+  fee?: bigint;
+  nav?: bigint;
+  reason?: number;
+  other?: string;
+};
+/** `complete`: every event since the deployment is still kept, so totals over `items` are whole. */
+export type ActivityLog = { items: Activity[]; complete: boolean; since: number };
+
+// The first ledger of this deployment; events before it belong to no Orbit7 contract.
+const EVENTS_FROM = (deploy as { eventsFrom?: number }).eventsFrom ?? 0;
+const CHUNK = 10_000;
+const sym = (s: string) => nativeToScVal(s, { type: "symbol" }).toXDR("base64");
+
+/**
+ * Everything this address did with Orbit7 that the RPC still keeps (testnet keeps about 7 days),
+ * newest first. `since` is when the searched ledgers begin.
+ */
+export async function readActivity(addr: string): Promise<ActivityLog> {
+  const health = await server.getHealth();
+  const latest = health.latestLedger;
+  const start = Math.max(health.oldestLedger + 1, EVENTS_FROM);
+  const me = new Address(addr).toScVal().toXDR("base64");
+  const filters = [
+    { type: "contract" as const, contractIds: [C.vault], topics: [["*", me]] },
+    { type: "contract" as const, contractIds: [C.vault], topics: [[sym("transfer"), me, "*"], [sym("transfer"), "*", me]] },
+    { type: "contract" as const, contractIds: [C.usd], topics: [[sym("mint"), me]] },
+  ];
+  const ranges: [number, number][] = [];
+  for (let a = start; a <= latest; a += CHUNK) ranges.push([a, Math.min(a + CHUNK, latest + 1)]);
+  const pages = await Promise.all(
+    ranges.map(async ([a, b]) => {
+      const evs: rpc.Api.EventResponse[] = [];
+      let r = await server.getEvents({ startLedger: a, endLedger: b, filters, limit: 200 });
+      evs.push(...r.events);
+      while (r.events.length === 200) {
+        r = await server.getEvents({ cursor: r.cursor, filters, limit: 200 });
+        evs.push(...r.events.filter((e) => e.ledger < b));
+      }
+      return evs;
+    }),
+  );
+  const items: Activity[] = [];
+  for (const e of pages.flat()) {
+    const topic = e.topic.map((t) => scValToNative(t));
+    const kind = String(topic[0]);
+    const v = scValToNative(e.value);
+    const cid = String((e.contractId as unknown as { contractId?: () => string })?.contractId?.() ?? e.contractId);
+    const base = { id: e.id, at: Math.floor(Date.parse(e.ledgerClosedAt) / 1000), tx: e.txHash };
+    if (cid === C.usd) {
+      if (kind === "mint") items.push({ ...base, kind: "faucet", usd: BigInt(v) });
+      continue;
+    }
+    switch (kind) {
+      case "order":
+        items.push({ ...base, kind, buy: v[0], ...(v[0] ? { usd: BigInt(v[1]) } : { shares: BigInt(v[1]) }) });
+        break;
+      case "fill":
+        items.push({ ...base, kind, buy: v[0], usd: BigInt(v[1]), shares: BigInt(v[2]), fee: BigInt(v[3]), nav: BigInt(v[4]) });
+        break;
+      case "cancel":
+        items.push({ ...base, kind, buy: v[0], ...(v[0] ? { usd: BigInt(v[1]) } : { shares: BigInt(v[1]) }) });
+        break;
+      case "refund":
+        items.push({ ...base, kind, buy: v[0], ...(v[0] ? { usd: BigInt(v[1]) } : { shares: BigInt(v[1]) }), reason: Number(v[2]) });
+        break;
+      case "lp_add":
+        items.push({ ...base, kind, usd: BigInt(v[0]), shares: BigInt(v[1]) });
+        break;
+      case "lp_remove":
+        items.push({ ...base, kind, shares: BigInt(v[0]), usd: BigInt(v[1]) });
+        break;
+      case "transfer": {
+        // Moves to and from the vault are the sell orders themselves; only transfers between people count.
+        const from = String(topic[1]);
+        const to = String(topic[2]);
+        if (from === C.vault || to === C.vault) break;
+        const amount = BigInt((v as { amount: bigint }).amount ?? v);
+        items.push(from === addr ? { ...base, kind: "send", shares: amount, other: to } : { ...base, kind: "receive", shares: amount, other: from });
+        break;
+      }
+    }
+  }
+  items.sort((a, b) => (a.id < b.id ? 1 : -1));
+  const complete = health.oldestLedger < EVENTS_FROM;
+  const oldestAt = Number((health as { oldestLedgerCloseTime?: string }).oldestLedgerCloseTime ?? 0);
+  return { items, complete, since: complete ? Math.floor(Date.parse(deploy.deployedAt) / 1000) : oldestAt };
+}
+
+export const faucetWait = async (addr: string) => Number(await res<bigint>((await reader(C.usd)).faucet_wait({ who: addr })));
 
 export const quoteBuy = async (usd: bigint) => res<bigint>((await reader(C.vault)).quote_buy({ usd_in: usd }));
 export const quoteSell = async (shares: bigint) => res<bigint>((await reader(C.vault)).quote_sell({ shares }));

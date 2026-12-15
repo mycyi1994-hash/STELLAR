@@ -1,0 +1,151 @@
+// Small shared pieces: status pill, account chip, sheet, progress track, countdown ring.
+import { ReactNode, useEffect, useState } from "react";
+import { Check, Copy, ExternalLink, FingerprintPattern, Hourglass, KeyRound, LoaderCircle, LogOut, Moon, X } from "lucide-react";
+import type { Account } from "./account";
+import { Guard, short, until } from "./lib";
+
+export function Skeleton() {
+  return (
+    <div className="skeleton" aria-label="Loading">
+      <div className="orbit">
+        <div className="ring" />
+        <div className="ring r2" />
+        <div className="core">
+          <LoaderCircle className="spin-ico" size={30} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function StatusPill({ g, now, onClick }: { g: Guard; now: number; onClick?: () => void }) {
+  const text = g.tone === "open" ? "Live" : g.tone === "closed" ? until(g.next, now) : "Waiting";
+  const tip = g.tone === "open" ? "Orders fill now" : g.tone === "closed" ? "US market closed · orders wait for the open" : "Orders wait for confirmed prices";
+  return (
+    <button className={`pill ${g.tone}`} title={tip} aria-label={tip} onClick={onClick}>
+      {g.tone === "open" ? <span className="pulse" /> : g.tone === "closed" ? <Moon size={14} /> : <Hourglass size={14} />}
+      {text}
+    </button>
+  );
+}
+
+/** A card heading: an icon and one or two words, with an optional control on the right. */
+export function Head({ icon, title, right }: { icon: ReactNode; title: string; right?: ReactNode }) {
+  return (
+    <div className="head">
+      <span className="head-ico">{icon}</span>
+      <h2>{title}</h2>
+      {right && <div className="head-right">{right}</div>}
+    </div>
+  );
+}
+
+function hue(a: string) {
+  let x = 0;
+  for (const ch of a) x = (x * 31 + ch.charCodeAt(0)) >>> 0;
+  return x % 360;
+}
+export function Avatar({ addr, size = 30 }: { addr: string; size?: number }) {
+  const a = hue(addr);
+  return (
+    <span
+      className="avatar"
+      style={{ width: size, height: size, background: `conic-gradient(from ${a}deg, hsl(${a} 90% 60%), hsl(${(a + 120) % 360} 90% 55%), hsl(${(a + 240) % 360} 90% 60%), hsl(${a} 90% 60%))` }}
+    />
+  );
+}
+export const explorerOf = (addr: string) => `https://stellar.expert/explorer/testnet/${addr.startsWith("G") ? "account" : "contract"}/${addr}`;
+
+export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      className="icon-btn sm"
+      aria-label={label}
+      title={label}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        } catch {
+          /* clipboard blocked */
+        }
+      }}
+    >
+      {done ? <Check size={16} /> : <Copy size={16} />}
+    </button>
+  );
+}
+
+export function AccountChip({ me, onForget }: { me: Account; onForget: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="acct">
+      <button className="addr" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account" title={me.address}>
+        <Avatar addr={me.address} />
+        {me.kind === "passkey" ? <FingerprintPattern size={15} /> : <KeyRound size={15} />}
+      </button>
+      {open && (
+        <div className="menu" onMouseLeave={() => setOpen(false)}>
+          <div className="menu-row mono">
+            <Avatar addr={me.address} size={20} /> {short(me.address)}
+            <CopyButton text={me.address} label="Copy address" />
+          </div>
+          <a className="menu-row" href={explorerOf(me.address)} target="_blank" rel="noreferrer">
+            <ExternalLink size={16} /> Explorer
+          </a>
+          <button className="menu-row danger" onClick={() => confirm("Forget this account on this device?") && onForget()}>
+            <LogOut size={16} /> Forget
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function SheetView({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", k);
+    return () => removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-label={label} onClick={(e) => e.stopPropagation()}>
+        <button className="icon-btn close" onClick={onClose} aria-label="Close">
+          <X size={18} />
+        </button>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export type Step = { icon: ReactNode; label: string; state: "done" | "now" | "todo" };
+export function Track({ steps }: { steps: Step[] }) {
+  return (
+    <ol className="track">
+      {steps.map((s, i) => (
+        <li key={i} className={s.state}>
+          <span className="node">{s.state === "done" ? <Check size={20} /> : s.icon}</span>
+          <span className="lbl">{s.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function Countdown({ left, total, size = 40 }: { left: number; total: number; size?: number }) {
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  return (
+    <span className="countdown" style={{ width: size, height: size }}>
+      <svg viewBox="0 0 36 36" aria-hidden>
+        <circle cx="18" cy="18" r={r} className="track-c" />
+        <circle cx="18" cy="18" r={r} className="prog" strokeDasharray={`${(left / total) * c} ${c}`} />
+      </svg>
+      <b>{left}</b>
+    </span>
+  );
+}

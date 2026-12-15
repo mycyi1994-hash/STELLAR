@@ -1,0 +1,341 @@
+// The Portfolio tab: what you have and what you made, the seven stocks underneath your sMAG7, every
+// action you took (read back from contract events), sending and receiving sMAG7, and the daily
+// test-dollar refill.
+import { ReactNode, useEffect, useState } from "react";
+import {
+  ArrowDown,
+  ArrowDownLeft,
+  ArrowUp,
+  ArrowUpRight,
+  CircleDollarSign,
+  ExternalLink,
+  FingerprintPattern,
+  History as HistoryIcon,
+  Hourglass,
+  Layers,
+  LoaderCircle,
+  Orbit as OrbitIcon,
+  QrCode,
+  RefreshCw,
+  Send,
+  Undo2,
+  Wallet,
+  X,
+} from "lucide-react";
+import { StrKey } from "@stellar/stellar-sdk";
+import type { Account } from "./account";
+import { Activity, ActivityLog, Holdings, Market, NAMES, explainError, faucetWait, fmt, parse7, txUrl, usd7 } from "./chain";
+import { Toast, age, pctText, short } from "./lib";
+import { Avatar, CopyButton, Head } from "./ui";
+import { BRAND, Badge, Donut, Qr } from "./viz";
+
+const P8 = 100_000_000n;
+
+/** Profit and loss on sMAG7 from your fills, when every fill since launch is still on the RPC. */
+export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint) {
+  if (!log || !log.complete) return null;
+  let spent = 0n;
+  let got = 0n;
+  let moved = false;
+  for (const a of log.items) {
+    if (a.kind === "fill") {
+      if (a.buy) spent += a.usd!;
+      else got += a.usd!;
+    }
+    if (a.kind === "send" || a.kind === "receive") moved = true;
+  }
+  // sMAG7 that came or went without a price has no cost to measure against.
+  if (moved || spent === 0n) return null;
+  const pendingSell = h.order && !h.order.buy ? h.order.amount : 0n;
+  const value = ((h.shares + pendingSell) * nav) / P8;
+  const pl = value + got - spent;
+  return { pl, pct: Number((pl * 1_000_000n) / spent) / 10_000, spent };
+}
+
+export function Portfolio(p: {
+  m: Market;
+  me: Account;
+  h: Holdings | null;
+  log: ActivityLog | null;
+  logErr: boolean;
+  reloadLog: () => void;
+  now: number;
+  refresh: () => Promise<unknown>;
+  toast: (t: Toast) => void;
+  trade: ReactNode;
+}) {
+  const { m, me, h, log, logErr, reloadLog, now, refresh, toast, trade } = p;
+  if (!h)
+    return (
+      <div className="card center">
+        <LoaderCircle className="spin-ico" size={24} />
+      </div>
+    );
+  const nav = m.nav.nav;
+  const value = (h.shares * nav) / P8;
+  const pending = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * nav) / P8) : 0n;
+  const total = h.usd + value + pending + h.lpValue;
+  const r = pnl(log, h, nav);
+  const parts: { key: string; v: bigint; color: string; icon: ReactNode; label: string }[] = [
+    { key: "smag7", v: value, color: "var(--yellow)", icon: <OrbitIcon size={15} />, label: "sMAG7" },
+    { key: "usd", v: h.usd, color: "#5d5d73", icon: <CircleDollarSign size={15} />, label: "Cash" },
+    { key: "pool", v: h.lpValue, color: "#8b6bff", icon: <Layers size={15} />, label: "Pool" },
+    { key: "order", v: pending, color: "#22b5f2", icon: <Hourglass size={15} />, label: "Order" },
+  ].filter((x) => x.v > 0n);
+  return (
+    <div className="grid">
+      <section className="main">
+        <div className="card worth">
+          <div className="worth-top">
+            <Avatar addr={me.address} size={44} />
+            <div className="worth-num">
+              <span className="muted small">
+                <Wallet size={14} /> Total
+              </span>
+              <b>{usd7(total)}</b>
+              {r ? (
+                <span className={`chg ${r.pl >= 0n ? "up" : "down"}`} title="sMAG7 profit and loss, fees included">
+                  {r.pl >= 0n ? <ArrowUpRight size={16} /> : <ArrowDown size={16} />}
+                  {r.pl >= 0n ? "+" : "−"}
+                  {usd7(r.pl < 0n ? -r.pl : r.pl)} ({pctText(r.pct)})
+                </span>
+              ) : (
+                <span className="muted small">{h.shares > 0n ? "" : "No sMAG7 yet"}</span>
+              )}
+            </div>
+            <Donut parts={m.components.map((c) => ({ sym: c.symbol, w: c.weight_bps }))} dim={h.shares === 0n} size={72} />
+          </div>
+          <div className="stack" aria-label="Where your money is">
+            {parts.map((x) => (
+              <span key={x.key} style={{ flexGrow: Number(x.v), background: x.color }} title={`${x.label} ${usd7(x.v)}`} />
+            ))}
+          </div>
+          <div className="stack-legend">
+            {parts.map((x) => (
+              <span key={x.key}>
+                <i style={{ background: x.color }} />
+                {x.icon}
+                <b>{usd7(x.v)}</b>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {h.shares > 0n && <Underneath m={m} shares={h.shares} />}
+
+        <div className="card acts-card">
+          <Head
+            icon={<HistoryIcon size={18} />}
+            title="Activity"
+            right={
+              <button className="icon-btn sm" onClick={reloadLog} aria-label="Reload" title="Reload">
+                <RefreshCw size={15} />
+              </button>
+            }
+          />
+          <ActivityList log={log} err={logErr} now={now} />
+        </div>
+      </section>
+      <aside className="side">
+        {trade}
+        <Transfer m={m} me={me} h={h} refresh={refresh} toast={toast} onSent={reloadLog} />
+        <Refill me={me} now={now} refresh={refresh} toast={toast} onDone={reloadLog} />
+      </aside>
+    </div>
+  );
+}
+
+/** Your dollars in each of the seven stocks, through your sMAG7. */
+function Underneath({ m, shares }: { m: Market; shares: bigint }) {
+  const rows = m.components.map((c) => ({ c, v: (shares * c.value) / P8 }));
+  const max = rows.reduce((a, b) => (b.v > a ? b.v : a), 1n);
+  return (
+    <div className="card under">
+      <Head icon={<OrbitIcon size={18} />} title="Underneath" />
+      <div className="bars">
+        {rows.map(({ c, v }) => (
+          <div className="bar-row" key={c.symbol} title={`${NAMES[c.symbol]}: ${usd7(v)} of your sMAG7`}>
+            <Badge sym={c.symbol} size={28} />
+            <b className="bar-sym">{c.symbol}</b>
+            <span className="bar">
+              <span style={{ width: `${(Number(v) / Number(max)) * 100}%`, background: BRAND[c.symbol] }} />
+            </span>
+            <b className="bar-val">{usd7(v)}</b>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- activity ---------- */
+function describe(a: Activity): { icon: ReactNode; tone: string; title: string; amount: string; sub?: string } {
+  const sm = (v?: bigint) => `${fmt(v ?? 0n, 7, 4)} sMAG7`;
+  switch (a.kind) {
+    case "faucet":
+      return { icon: <CircleDollarSign size={18} />, tone: "y", title: "Test dollars", amount: `+${usd7(a.usd!)}` };
+    case "order":
+      return { icon: <Hourglass size={18} />, tone: "n", title: a.buy ? "Buy order" : "Sell order", amount: a.buy ? usd7(a.usd!) : sm(a.shares) };
+    case "fill":
+      return a.buy
+        ? { icon: <ArrowDown size={18} />, tone: "g", title: "Bought", amount: `+${sm(a.shares)}`, sub: `−${usd7(a.usd!)} · @ $${fmt(a.nav!, 8)}` }
+        : { icon: <ArrowUp size={18} />, tone: "r", title: "Sold", amount: `+${usd7(a.usd!)}`, sub: `−${sm(a.shares)} · @ $${fmt(a.nav!, 8)}` };
+    case "cancel":
+      return { icon: <X size={18} />, tone: "n", title: "Cancelled", amount: a.buy ? usd7(a.usd!) : sm(a.shares) };
+    case "refund":
+      return { icon: <Undo2 size={18} />, tone: "o", title: "Refunded", amount: a.buy ? usd7(a.usd!) : sm(a.shares), sub: explainError(`Error(Contract, #${a.reason})`) };
+    case "lp_add":
+      return { icon: <Layers size={18} />, tone: "p", title: "Pool deposit", amount: `−${usd7(a.usd!)}` };
+    case "lp_remove":
+      return { icon: <Layers size={18} />, tone: "p", title: "Pool withdrawal", amount: `+${usd7(a.usd!)}` };
+    case "send":
+      return { icon: <ArrowUpRight size={18} />, tone: "n", title: `To ${short(a.other!)}`, amount: `−${sm(a.shares)}` };
+    case "receive":
+      return { icon: <ArrowDownLeft size={18} />, tone: "g", title: `From ${short(a.other!)}`, amount: `+${sm(a.shares)}` };
+  }
+}
+
+function ActivityList({ log, err, now }: { log: ActivityLog | null; err: boolean; now: number }) {
+  if (err && !log) return <p className="muted small">Stellar RPC unreachable</p>;
+  if (!log)
+    return (
+      <div className="center-pad">
+        <LoaderCircle className="spin-ico" size={20} />
+      </div>
+    );
+  if (log.items.length === 0) return <p className="muted small">Nothing yet</p>;
+  return (
+    <ul className="acts">
+      {log.items.slice(0, 40).map((a) => {
+        const d = describe(a);
+        return (
+          <li key={a.id}>
+            <span className={`act-ico ${d.tone}`}>{d.icon}</span>
+            <span className="act-main">
+              <b>{d.title}</b>
+              <small>{d.sub ?? `${age(now - a.at)} ago`}</small>
+            </span>
+            <span className="act-amt">
+              <b className={d.tone === "g" ? "up" : ""}>{d.amount}</b>
+              {d.sub && <small>{age(now - a.at)} ago</small>}
+            </span>
+            <a href={txUrl(a.tx)} target="_blank" rel="noreferrer" aria-label="Transaction" title="Transaction" className="act-link">
+              <ExternalLink size={14} />
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/* ---------- send and receive ---------- */
+function Transfer(p: { m: Market; me: Account; h: Holdings; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onSent: () => void }) {
+  const { me, h, refresh, toast, onSent } = p;
+  const [mode, setMode] = useState<"send" | "receive">("receive");
+  const [to, setTo] = useState("");
+  const [amt, setAmt] = useState("");
+  const [busy, setBusy] = useState(false);
+  const v = parse7(amt);
+  const valid = StrKey.isValidEd25519PublicKey(to.trim()) || StrKey.isValidContract(to.trim());
+  const err = !to ? null : !valid ? "Address?" : to.trim() === me.address ? "That is you" : v === 0n ? null : v > h.shares ? "Not enough sMAG7" : null;
+  const send = async () => {
+    setBusy(true);
+    try {
+      const hash = await me.send((w) => w.vault.transfer({ from: me.address, to: to.trim(), amount: v }));
+      toast({ kind: "ok", text: "Sent", href: txUrl(hash) });
+      setAmt("");
+      setTo("");
+      await refresh();
+      onSent();
+    } catch (e) {
+      toast({ kind: "err", text: explainError(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card xfer">
+      <div className="seg" role="tablist">
+        <button role="tab" aria-selected={mode === "receive"} className={mode === "receive" ? "on" : ""} onClick={() => setMode("receive")}>
+          <QrCode size={16} /> Receive
+        </button>
+        <button role="tab" aria-selected={mode === "send"} className={mode === "send" ? "on" : ""} onClick={() => setMode("send")}>
+          <Send size={16} /> Send
+        </button>
+      </div>
+      {mode === "receive" ? (
+        <div className="receive">
+          <Qr text={me.address} />
+          <div className="addr-line">
+            <code title={me.address}>{short(me.address)}</code>
+            <CopyButton text={me.address} label="Copy address" />
+          </div>
+        </div>
+      ) : (
+        <div className="send">
+          <label className="field">
+            <span className="field-ico">{valid ? <Avatar addr={to.trim()} size={22} /> : <Wallet size={18} />}</span>
+            <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="G… or C…" aria-label="Address to send to" spellCheck={false} />
+          </label>
+          <label className="amount sm">
+            <OrbitIcon size={20} />
+            <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} placeholder="0.00" aria-label="sMAG7 to send" />
+            <button className="chip in" onClick={() => setAmt(fmt(h.shares, 7, 7).replace(/,/g, ""))} disabled={h.shares === 0n}>
+              Max
+            </button>
+          </label>
+          <button className="cta" disabled={busy || !valid || v === 0n || !!err} onClick={send}>
+            {busy ? me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} /> : (err ?? <><Send size={18} /> Send</>)}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- daily test dollars ---------- */
+function Refill({ me, now, refresh, toast, onDone }: { me: Account; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onDone: () => void }) {
+  const [wait, setWait] = useState<{ s: number; at: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    faucetWait(me.address)
+      .then((s) => setWait({ s, at: Math.floor(Date.now() / 1000) }))
+      .catch(() => setWait(null));
+  }, [me.address, busy]);
+  const left = wait ? Math.max(0, wait.s - (now - wait.at)) : null;
+  const go = async () => {
+    setBusy(true);
+    try {
+      const hash = await me.refill();
+      toast({ kind: "ok", text: "$1,000 added", href: txUrl(hash) });
+      await refresh();
+      onDone();
+    } catch (e) {
+      toast({ kind: "err", text: explainError(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const f = left === null ? 0 : 1 - left / 86400;
+  const r = 20;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="card refill">
+      <span className="refill-ring" aria-hidden>
+        <svg viewBox="0 0 48 48">
+          <circle cx="24" cy="24" r={r} className="t" />
+          <circle cx="24" cy="24" r={r} className="f" strokeDasharray={`${Math.max(0.02, f) * c} ${c}`} transform="rotate(-90 24 24)" />
+        </svg>
+        <CircleDollarSign size={20} />
+      </span>
+      <div className="refill-txt">
+        <b>$1,000</b>
+        <small className="muted">{left === null ? " " : left === 0 ? "Ready" : `in ${age(left)}`}</small>
+      </div>
+      <button className="ghost sm" disabled={busy || left !== 0} onClick={go} aria-label="Refill test dollars">
+        {busy ? <LoaderCircle className="spin-ico" size={18} /> : <RefreshCw size={18} />}
+      </button>
+    </div>
+  );
+}

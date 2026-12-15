@@ -33,6 +33,15 @@ function identity(name) {
   }
 }
 
+// The app reads its activity from events; none of this deployment's are older than this ledger.
+const eventsFrom = Number(
+  (await (await fetch("https://soroban-testnet.stellar.org", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getLatestLedger" }),
+  })).json()).result.sequence,
+);
+
 function deploy(wasm, ctor = []) {
   const id = stellar(["contract", "deploy", "--wasm", `target/wasm32v1-none/release/${wasm}.wasm`, "--source", ADMIN, ...NET, "--", ...ctor]);
   console.log(`${wasm.padEnd(16)} ${id}`);
@@ -82,6 +91,7 @@ const d = {
   rpcUrl: "https://soroban-testnet.stellar.org",
   passphrase: "Test SDF Network ; September 2015",
   deployedAt: new Date().toISOString(),
+  eventsFrom,
   admin,
   relayer,
   contracts: { usd, clock, indexRelay, checkRelay, vault },

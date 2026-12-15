@@ -1,6 +1,7 @@
 // Small drawing pieces: the price chart, sparklines, stock badges, the gap ring and the holdings
 // donut. They only draw what they are given.
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import qrcode from "qrcode-generator";
 
 export type Pt = { t: number; v: number };
 export type Mark = { t: number; v: number; buy: boolean; you: boolean };
@@ -39,9 +40,26 @@ function useWidth<T extends HTMLElement>() {
 const fmtTime = (t: number, long: boolean) =>
   new Date(t * 1000).toLocaleString("en-US", long ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
 
-/** Area chart with a touch/hover crosshair. `onHover` reports the point under the finger. */
-export function Chart(p: { pts: Pt[]; marks?: Mark[]; launch?: number; height: number; up: boolean; long: boolean; onHover: (pt: Pt | null) => void; animKey: string }) {
-  const { pts, marks = [], launch, height, up, long, onHover, animKey } = p;
+/** Area chart with a touch/hover crosshair. `onHover` reports the point under the finger.
+ *  `overlay` draws a second, dashed line on the same scale; `shade` greys out time spans;
+ *  `hline` draws a dashed level (a limit); `floor` keeps zero in view. */
+export function Chart(p: {
+  pts: Pt[];
+  marks?: Mark[];
+  launch?: number;
+  height: number;
+  up: boolean;
+  long: boolean;
+  onHover: (pt: Pt | null) => void;
+  animKey: string;
+  overlay?: Pt[];
+  shade?: [number, number][];
+  hline?: number;
+  color?: string;
+  floor?: boolean;
+  label?: string;
+}) {
+  const { pts, marks = [], launch, height, up, long, onHover, animKey, overlay, shade, hline, floor, label = "Price chart" } = p;
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hi, setHi] = useState<number | null>(null);
   const id = useId().replace(/:/g, "");
@@ -50,21 +68,28 @@ export function Chart(p: { pts: Pt[]; marks?: Mark[]; launch?: number; height: n
     if (pts.length < 2 || w === 0) return null;
     const t0 = pts[0].t;
     const t1 = pts[pts.length - 1].t;
-    let lo = Infinity;
+    let lo = floor ? 0 : Infinity;
     let hiV = -Infinity;
     for (const q of pts) {
       if (q.v < lo) lo = q.v;
       if (q.v > hiV) hiV = q.v;
     }
+    for (const q of overlay ?? []) {
+      if (q.t < t0) continue;
+      if (q.v < lo) lo = q.v;
+      if (q.v > hiV) hiV = q.v;
+    }
+    if (hline !== undefined) hiV = Math.max(hiV, hline * 1.15);
     const span = hiV - lo || hiV * 0.001 || 1;
-    lo -= span * 0.08;
+    if (!floor) lo -= span * 0.08;
     hiV += span * 0.08;
     const x = (t: number) => ((t - t0) / (t1 - t0 || 1)) * w;
     const y = (v: number) => pad + (1 - (v - lo) / (hiV - lo)) * (height - 2 * pad);
-    const line = pts.map((q, i) => `${i ? "L" : "M"}${x(q.t).toFixed(1)},${y(q.v).toFixed(1)}`).join("");
+    const path = (q: Pt[]) => q.filter((r) => r.t >= t0 && r.t <= t1).map((r, i) => `${i ? "L" : "M"}${x(r.t).toFixed(1)},${y(r.v).toFixed(1)}`).join("");
+    const line = path(pts);
     const area = `${line}L${w},${height}L0,${height}Z`;
-    return { x, y, line, area, t0, t1 };
-  }, [pts, w, height]);
+    return { x, y, line, area, t0, t1, over: overlay ? path(overlay) : null };
+  }, [pts, w, height, overlay, hline, floor]);
 
   const pick = (clientX: number) => {
     if (!geo || !ref.current) return;
@@ -85,18 +110,36 @@ export function Chart(p: { pts: Pt[]; marks?: Mark[]; launch?: number; height: n
     setHi(null);
     onHover(null);
   };
-  const color = up ? "var(--green)" : "var(--red)";
+  const color = p.color ?? (up ? "var(--green)" : "var(--red)");
   const h = hi !== null ? pts[hi] : null;
   return (
     <div className="chart" ref={ref} style={{ height }} onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)} onPointerLeave={leave} onPointerUp={(e) => e.pointerType !== "mouse" && leave()}>
       {geo && (
-        <svg width={w} height={height} role="img" aria-label="Price chart">
+        <svg width={w} height={height} role="img" aria-label={label}>
           <defs>
             <linearGradient id={`g${id}`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor={color} stopOpacity=".28" />
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
+            <pattern id={`h${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="6" fill="rgba(255,255,255,.025)" />
+              <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,.06)" strokeWidth="2" />
+            </pattern>
           </defs>
+          {shade
+            ?.filter(([a, b]) => b > geo.t0 && a < geo.t1)
+            .map(([a, b], i) => {
+              const x0 = geo.x(Math.max(a, geo.t0));
+              return <rect key={i} className="shade" x={x0} y={0} width={Math.max(0, geo.x(Math.min(b, geo.t1)) - x0)} height={height} fill={`url(#h${id})`} />;
+            })}
+          {hline !== undefined && (
+            <g className="hline">
+              <line x1={0} x2={w} y1={geo.y(hline)} y2={geo.y(hline)} />
+              <text x={w - 4} y={geo.y(hline) - 6} textAnchor="end">
+                {hline}%
+              </text>
+            </g>
+          )}
           {launch !== undefined && launch > geo.t0 && launch < geo.t1 && (
             <g className="launch">
               <line x1={geo.x(launch)} x2={geo.x(launch)} y1={0} y2={height} />
@@ -106,6 +149,7 @@ export function Chart(p: { pts: Pt[]; marks?: Mark[]; launch?: number; height: n
             </g>
           )}
           <path key={`a${animKey}`} className="area" d={geo.area} fill={`url(#g${id})`} />
+          {geo.over && <path key={`o${animKey}`} className="over" d={geo.over} />}
           <path key={`l${animKey}`} className="line" d={geo.line} stroke={color} pathLength={1} />
           {marks
             .filter((m) => m.t >= geo.t0 && m.t <= geo.t1)
@@ -176,4 +220,39 @@ export function Donut({ parts, size = 84, dim }: { parts: { sym: string; w: numb
     return `${BRAND[p.sym]} ${a.toFixed(1)}deg ${(b - 1.5).toFixed(1)}deg, transparent ${(b - 1.5).toFixed(1)}deg ${b.toFixed(1)}deg`;
   });
   return <span className={`donut7 ${dim ? "dim" : ""}`} style={{ width: size, height: size, background: `conic-gradient(${stops.join(",")})` }} aria-hidden />;
+}
+
+/** A half-circle gauge from 0 to 1, with an optional limit tick. */
+export function Gauge({ value, size = 220, tone = "var(--yellow)", children }: { value: number; size?: number; tone?: string; children?: React.ReactNode }) {
+  const r = 80;
+  const c = Math.PI * r;
+  const f = Math.max(0, Math.min(1, value));
+  return (
+    <div className="gauge" style={{ width: size }}>
+      <svg viewBox="0 0 200 110" aria-hidden>
+        <path d="M20,100 A80,80 0 0 1 180,100" className="g-track" />
+        <path d="M20,100 A80,80 0 0 1 180,100" className="g-fill" stroke={tone} strokeDasharray={`${f * c} ${c}`} />
+      </svg>
+      <div className="gauge-in">{children}</div>
+    </div>
+  );
+}
+
+/** A QR code drawn as SVG squares. */
+export function Qr({ text, size = 168 }: { text: string; size?: number }) {
+  const cells = useMemo(() => {
+    const q = qrcode(0, "M");
+    q.addData(text);
+    q.make();
+    const n = q.getModuleCount();
+    const rects: string[] = [];
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) rects.push(`M${c},${r}h1v1h-1z`);
+    return { n, d: rects.join("") };
+  }, [text]);
+  return (
+    <svg className="qr" width={size} height={size} viewBox={`-2 -2 ${cells.n + 4} ${cells.n + 4}`} role="img" aria-label="QR code of your address">
+      <rect x={-2} y={-2} width={cells.n + 4} height={cells.n + 4} fill="#fff" rx={2} />
+      <path d={cells.d} fill="#0b0b10" />
+    </svg>
+  );
 }

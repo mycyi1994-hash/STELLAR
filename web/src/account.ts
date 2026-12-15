@@ -25,6 +25,8 @@ export type Account = {
   address: string;
   /** Build a call with the given clients, have the user approve it, submit; returns the tx hash. */
   send: (build: (w: Writers) => Promise<Tx>) => Promise<string>;
+  /** Today's test dollars from the faucet; the fee account asks, the owner signs nothing. */
+  refill: () => Promise<string>;
 };
 
 const store = {
@@ -98,11 +100,14 @@ function makeKit(fee: Keypair) {
   });
 }
 
+const faucet = async (w: Writers, to: string) => hashOf(await (await w.usd.faucet({ to })).signAndSend());
+
 function keyAccount(kp: Keypair, w: Writers): Account {
   return {
     kind: "key",
     address: kp.publicKey(),
     send: async (build) => hashOf(await (await build(w)).signAndSend()),
+    refill: () => faucet(w, kp.publicKey()),
   };
 }
 
@@ -116,6 +121,7 @@ function passkeyAccount(kit: SmartAccountKit, w: Writers): Account {
       if (!r.success) throw new Error(r.error?.message ?? "The transaction failed.");
       return r.hash;
     },
+    refill: () => faucet(w, kit.contractId!),
   };
 }
 
@@ -158,7 +164,7 @@ export async function create(kind: Kind, step: (i: number) => void): Promise<Acc
   store.set(KIND_KEY, kind);
   step(2);
   // The faucet needs no signature from the receiver, so the fee account asks for it.
-  await (await w.usd.faucet({ to: acct.address })).signAndSend();
+  await acct.refill();
   step(3);
   return acct;
 }
