@@ -1,0 +1,8 @@
+{
+  "name": "orbit7-independent-reader",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": { "start": "node report.mjs" },
+  "engines": { "node": ">=22.12" }
+}

@@ -1,4 +1,11 @@
-import { contract, rpc, StrKey } from "@stellar/stellar-sdk";
+import { contract, hash, rpc, StrKey } from "@stellar/stellar-sdk";
+
+import {
+  BACKING_HASH, FACTORY, QUORUM_HASH, checkRisk, checkTicker, checkVault, digestText, participation, reserveReport,
+  type FactoryPins, type Health, type QuorumConfig, type Reserve, type VaultConfig, type WeightedRisk
+} from "./studio.js";
+export { BACKING_HASH, FACTORY, QUORUM_HASH, participation, reserveReport } from "./studio.js";
+export type { FactoryPins, Health, QuorumConfig, Reserve, VaultConfig, VerifiedVault, WeightedRisk } from "./studio.js";
 
 export const SYMBOLS = Object.freeze(["AAPL", "MSFT", "NVDA", "AMZN", "META", "TSLA", "GOOGL"] as const);
 export type Symbol = typeof SYMBOLS[number];
@@ -21,6 +28,8 @@ export interface Options {
   timeoutMs?: number;
   /** Override when deploying to another set of testnet addresses. */
   contracts?: Partial<Contracts>;
+  /** Override the complete set of pins together for another compatible deployment. */
+  factory?: FactoryPins;
 }
 
 /** Times are Unix seconds. States: open, weekend, holiday, early close, out of range. */
@@ -166,6 +175,7 @@ export function verifyVerdict(
 /** Read-only Soroban simulations. Contract clients are shared, prices never are. */
 export class Orbit7 {
   readonly contracts: Readonly<Contracts>;
+  readonly pins: Readonly<FactoryPins>;
   private readonly server: rpc.Server;
   private readonly rpcUrl: string;
   private readonly clients = new Map<string, Promise<contract.Client>>();
@@ -174,6 +184,11 @@ export class Orbit7 {
     if (options.network && options.network !== "testnet") throw new RangeError("Only Stellar testnet is supported");
     this.contracts = Object.freeze({ ...TESTNET.contracts, ...options.contracts });
     Object.values(this.contracts).forEach(address);
+    this.pins = Object.freeze({ ...(options.factory ?? FACTORY) });
+    const {factory, usd, guard, factoryHash, vaultHash} = this.pins;
+    [factory,usd,guard].forEach(address);
+    if (new Set([factory, usd, guard]).size !== 3 || ![factoryHash,vaultHash].every(h=>typeof h === "string" && /^[0-9a-f]{64}$/.test(h)))
+      throw new TypeError("Invalid factory pins");
     this.rpcUrl = options.rpcUrl ?? TESTNET.rpcUrl;
     const timeout = options.timeoutMs ?? 12_000;
     if (!Number.isSafeInteger(timeout) || timeout <= 0) throw new RangeError("Expected a positive timeout");
@@ -193,6 +208,75 @@ export class Orbit7 {
     }
     return (await contract.Client.invoke<T>(await ready, method, args)).result;
   }
+
+  private async checkCode(id: string, expected: string) {
+    const bytes = await this.server.getContractWasmByContractId(address(id));
+    if (digestText(hash(bytes)) !== expected) throw new Error("WASM mismatch for " + id);
+  }
+
+  readonly factory = {
+    /** Verify the factory code and immutable configuration before constructing a launch. */
+    verifyTemplate: async () => {
+      const pins = this.pins;
+      const [cfg] = await Promise.all([
+        this.read<{ guard: string; usd: string; vault_hash: Uint8Array }>(pins.factory, "config"),
+        this.checkCode(pins.factory, pins.factoryHash),
+      ]);
+      if (cfg.guard !== pins.guard || cfg.usd !== pins.usd || digestText(cfg.vault_hash) !== pins.vaultHash)
+        throw new Error("Unexpected factory configuration");
+      return pins;
+    },
+    /** Registry only. Use verify() to check code, ownership and policy. */
+    lookup: async (creator: string, symbol: string) => {
+      checkTicker(creator, symbol);
+      const result = await this.read<string | undefined>(this.pins.factory, "lookup", { creator, symbol });
+      return result == null ? null : address(result);
+    },
+    /** Fails closed on any mismatch. Optionally require a specific known child address. */
+    verify: async (creator: string, symbol: string, expectedVault?: string) => {
+      checkTicker(creator, symbol);
+      if (expectedVault !== undefined) address(expectedVault);
+      const [vault, pins] = await Promise.all([this.factory.lookup(creator, symbol), this.factory.verifyTemplate()]);
+      if (!vault || (expectedVault !== undefined && expectedVault !== vault))
+        throw new Error("Missing or unexpected registry entry");
+      const [config, ticker, weights_bps, risk] = await Promise.all([
+        this.read<VaultConfig>(vault, "config"),
+        this.read<string>(vault, "symbol"),
+        this.read<number[]>(vault, "target_weights"),
+        this.index.risk(vault),
+        this.checkCode(vault, pins.vaultHash),
+      ]);
+      basket(config.components);
+      return checkVault(pins, creator, symbol, { vault, symbol: ticker, config, weights_bps, risk });
+    },
+  };
+
+  readonly quorum = {
+    /** A health report never authorizes use of prices. Check PriceGuard separately. */
+    health: async (relay: string, maxAge = 300n) => {
+      address(relay);
+      if (typeof maxAge !== "bigint" || maxAge <= 0n || maxAge >= 1n << 64n)
+        throw new RangeError("Invalid confirmation age limit");
+      const [config, health] = await Promise.all([
+        this.read<QuorumConfig>(relay, "config"),
+        this.read<Health>(relay, "health"),
+        this.checkCode(relay, QUORUM_HASH),
+      ]);
+      basket(config.symbols);
+      return participation(config, health, maxAge);
+    },
+  };
+
+  readonly backing = {
+    /** Checks the receipt WASM. The caller must separately approve the assets and issuer. */
+    reserves: async (id: string) => {
+      const [rows] = await Promise.all([
+        this.read<Reserve[]>(address(id), "reserves"),
+        this.checkCode(id, BACKING_HASH),
+      ]);
+      return reserveReport(id, rows);
+    },
+  };
 
   readonly market = {
     status: () => this.read<MarketStatus>(this.contracts.clock, "status"),
@@ -226,6 +310,8 @@ export class Orbit7 {
   };
 
   readonly index = {
+    /** Current weighted vault parameters only. Pin the vault via factory.verify() first. */
+    risk: async (vault:string) => checkRisk(await this.read<WeightedRisk>(address(vault), "risk_info")),
     /** Returns null unless the vault's NAV is live. This does not establish order eligibility. */
     nav: async (symbol: "sMAG7" = "sMAG7") => {
       if (symbol !== "sMAG7") throw new RangeError("Expected sMAG7. Use index.info(vaultId) for another vault.");

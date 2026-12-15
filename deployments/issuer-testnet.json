@@ -1,0 +1,196 @@
+{
+  "network": "testnet",
+  "contract": "CC2Z4X2NRA26KZNPCTY67LEUPM3NL3A7AHJR2HCP7G4IAHNYQTFNHOBZ",
+  "holder": "GBD47YGHSZJFJEHOWQPVXXVP4MQHWTRD7ZQYKOOHXZVJYPOBSTE7RKNO",
+  "wasmHash": "4f0e4191947d617ff72b3936a2e14166b30d930baee88a14e3cc8180a0e1be84",
+  "completedAt": "2026-12-15T16:47:44.134Z",
+  "assets": [
+    {
+      "code": "USDC",
+      "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "units": "2500000",
+      "decimals": 7,
+      "kind": "classic",
+      "synthetic": false
+    },
+    {
+      "code": "XLM",
+      "issuer": null,
+      "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "units": "1250000",
+      "decimals": 7,
+      "kind": "native",
+      "synthetic": false
+    }
+  ],
+  "transactions": [
+    {
+      "step": "Fund 5 test USDC",
+      "hash": "7b8636e79377d3ab6770561c50addf9a321a3f3cf5b55395166cace1a8fd81ad"
+    },
+    {
+      "step": "Deploy",
+      "hash": "5a2c565c4d57c09e10d8cb88979f2db72bf599f83eaaf4064114d8b5e291fd31"
+    },
+    {
+      "step": "issue 8",
+      "hash": "0a07ceb98e29e5b68266b0172d43bc7bc43e38a74a8f508697f7ecba8aef8338"
+    },
+    {
+      "step": "redeem 3",
+      "hash": "aaee01aa7e47f78d9c3b56315e191023797232cf99ef9ecc70610e0b5fd4a34d"
+    },
+    {
+      "step": "redeem 5",
+      "hash": "cae413152c30076b3b434829e3eb342ee372528bcb3fa35b4eb568d1c7a90ff7"
+    }
+  ],
+  "checks": [
+    {
+      "remaining": "8",
+      "reserves": [
+        {
+          "held": "20000000",
+          "leg": {
+            "synthetic": false,
+            "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "units": "2500000"
+          },
+          "required": "20000000"
+        },
+        {
+          "held": "10000000",
+          "leg": {
+            "synthetic": false,
+            "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+            "units": "1250000"
+          },
+          "required": "10000000"
+        }
+      ],
+      "cash": "30000000",
+      "policy": [
+        {
+          "code": "USDC",
+          "issuerActive": true,
+          "authorized": true,
+          "authRequired": false,
+          "authRevocable": true,
+          "clawback": false
+        },
+        {
+          "code": "XLM",
+          "issuerActive": true,
+          "authorized": true,
+          "authRequired": false,
+          "authRevocable": false,
+          "clawback": false
+        }
+      ]
+    },
+    {
+      "remaining": "5",
+      "reserves": [
+        {
+          "held": "12500000",
+          "leg": {
+            "synthetic": false,
+            "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "units": "2500000"
+          },
+          "required": "12500000"
+        },
+        {
+          "held": "6250000",
+          "leg": {
+            "synthetic": false,
+            "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+            "units": "1250000"
+          },
+          "required": "6250000"
+        }
+      ],
+      "cash": "37500000",
+      "policy": [
+        {
+          "code": "USDC",
+          "issuerActive": true,
+          "authorized": true,
+          "authRequired": false,
+          "authRevocable": true,
+          "clawback": false
+        },
+        {
+          "code": "XLM",
+          "issuerActive": true,
+          "authorized": true,
+          "authRequired": false,
+          "authRevocable": false,
+          "clawback": false
+        }
+      ]
+    },
+    {
+      "remaining": "0",
+      "reserves": [
+        {
+          "held": "0",
+          "leg": {
+            "synthetic": false,
+            "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+            "units": "2500000"
+          },
+          "required": "0"
+        },
+        {
+          "held": "0",
+          "leg": {
+            "synthetic": false,
+            "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+            "units": "1250000"
+          },
+          "required": "0"
+        }
+      ],
+      "cash": "50000000",
+      "policy": [
+        {
+          "code": "USDC",
+          "issuerActive": true,
+          "authorized": true,
+          "authRequired": false,
+          "authRevocable": true,
+          "clawback": false
+        },
+        {
+          "code": "XLM",
+          "issuerActive": true,
+          "authorized": true,
+          "authRequired": false,
+          "authRevocable": false,
+          "clawback": false
+        }
+      ]
+    }
+  ],
+  "policy": [
+    {
+      "code": "USDC",
+      "issuerActive": true,
+      "authorized": true,
+      "authRequired": false,
+      "authRevocable": true,
+      "clawback": false
+    },
+    {
+      "code": "XLM",
+      "issuerActive": true,
+      "authorized": true,
+      "authRequired": false,
+      "authRevocable": false,
+      "clawback": false
+    }
+  ],
+  "openingCash": "50000000"
+}

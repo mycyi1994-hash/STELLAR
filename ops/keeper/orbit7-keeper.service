@@ -1,0 +1,30 @@
+[Unit]
+Description=Orbit7 Stellar testnet keeper
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/orbit7
+StateDirectory=orbit7-keeper
+StateDirectoryMode=0700
+UMask=0077
+EnvironmentFile=/etc/orbit7/keeper.env
+Environment=KEEPER_STATE=/var/lib/orbit7-keeper/state.json
+LoadCredential=fee-key:/etc/orbit7/keeper.secret
+Environment=KEEPER_SECRET_FILE=%d/fee-key
+ExecStart=/usr/bin/flock -n /var/lib/orbit7-keeper/lock /usr/bin/env node tools/keeper.mjs --send --loop
+Restart=on-failure
+RestartSec=20
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+PrivateTmp=yes
+PrivateDevices=yes
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

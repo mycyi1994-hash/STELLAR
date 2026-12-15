@@ -441,3 +441,13 @@
     font-size: 12px;
   }
 }
+
+@media(max-width:660px) {
+  .o7-switch {gap:6px;justify-content:space-between}
+  .o7-switch a {font-size:13px}
+  .o7-switch svg {display:none}
+}
+@media(max-width:365px) {
+  .o7-switch {gap:3px}
+  .o7-switch a {font-size:12px;padding-inline:0}
+}

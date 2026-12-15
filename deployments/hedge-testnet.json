@@ -1,0 +1,127 @@
+{
+  "network": "testnet",
+  "mockAssets": true,
+  "contract": "CAOHLPLBLNJCJYSK2NQBFPTHUMLOK5F6QTGCWN7O34DYY2MWAVKSFN2U",
+  "owner": "GAKDC2633SXZNYKP3IBRTTYW67OFBCOKQC4DSO7ZK5WDFCQFHFGIAO3A",
+  "lp": "GAKDC2633SXZNYKP3IBRTTYW67OFBCOKQC4DSO7ZK5WDFCQFHFGIAO3A",
+  "vault": "CABIDHPFOC5TKHO55BRPHITBLL5FLGQJTUEFFSRVRWMAMCPGLFA4OUMY",
+  "issuer": "GC25DO4XBLFSSARGMR2ZIR4CZ7FDYMVFN5CWNSEZQU5OPJHEBQZT3KH7",
+  "wasmHash": "7d7a200ac6dfea5a67e24477630f783b1a2b700a708aa19a9b9f31ad948cdab5",
+  "coverageBps": 7500,
+  "config": {
+    "owner": "GAKDC2633SXZNYKP3IBRTTYW67OFBCOKQC4DSO7ZK5WDFCQFHFGIAO3A",
+    "vault": "CABIDHPFOC5TKHO55BRPHITBLL5FLGQJTUEFFSRVRWMAMCPGLFA4OUMY",
+    "lp": "GAKDC2633SXZNYKP3IBRTTYW67OFBCOKQC4DSO7ZK5WDFCQFHFGIAO3A",
+    "quote": "CD7QNZOR6BZORZB3GPSYJZZ7UFKEGY7UUV2KYH4G4XTFRHEW3HESR73R",
+    "coverage_bps": 7500,
+    "max_order": "1000000000",
+    "max_day": "3000000000",
+    "markets": [
+      {
+        "symbol": "NVDA",
+        "asset": "CBH6CQHHCDPBQEFHSN3BP45RI4VU4WPBW74VLBOGBZQS5EGGV5ZJ4ZKP"
+      },
+      {
+        "symbol": "MSFT",
+        "asset": "CD7TRS5BZJGRJTGKDYYONNMDRFTWT6Y4O5FAXT5QLM3YQ4K7QTX4UONT"
+      }
+    ]
+  },
+  "user": "GAMNGC4FKPSH53B7TP5L4LXZEVIT5SLVDY5M34KH2LNOHLCSAEPH2YP7",
+  "completedAt": "2026-12-15T16:49:09.525Z",
+  "open": {
+    "action": "trade",
+    "tx": "2af0e6eb5fb3c633fde5e9e27e718307ec8244ab40ac4bdc42020afba48a6017",
+    "notionalUsd": "224549072",
+    "at": "1797353278",
+    "cash": "224549072",
+    "legs": [
+      {
+        "asset": "CBH6CQHHCDPBQEFHSN3BP45RI4VU4WPBW74VLBOGBZQS5EGGV5ZJ4ZKP",
+        "before": "0",
+        "pay": "134729569",
+        "price": "12134451592",
+        "symbol": "NVDA",
+        "target": "1109197",
+        "units": "494459923014",
+        "after": "1109197"
+      },
+      {
+        "asset": "CD7TRS5BZJGRJTGKDYYONNMDRFTWT6Y4O5FAXT5QLM3YQ4K7QTX4UONT",
+        "before": "0",
+        "pay": "89819503",
+        "price": "42705686863",
+        "symbol": "MSFT",
+        "target": "210112",
+        "units": "93664340602",
+        "after": "210112"
+      }
+    ],
+    "lp_balance": "1500000000",
+    "lp_supply": "2000000000",
+    "nonce": "1",
+    "supply": "3988000",
+    "turnover": "224549072"
+  },
+  "close": {
+    "action": "trade",
+    "tx": "1c03f05042690d947db36e7a13ceb859b7a30dcda376c9c6c848e8186edf94f9",
+    "notionalUsd": "224100420",
+    "at": "1797353333",
+    "cash": "-224100420",
+    "legs": [
+      {
+        "asset": "CBH6CQHHCDPBQEFHSN3BP45RI4VU4WPBW74VLBOGBZQS5EGGV5ZJ4ZKP",
+        "before": "1109197",
+        "pay": "-134460378",
+        "price": "12134451592",
+        "symbol": "NVDA",
+        "target": "0",
+        "units": "494459923014",
+        "after": "0"
+      },
+      {
+        "asset": "CD7TRS5BZJGRJTGKDYYONNMDRFTWT6Y4O5FAXT5QLM3YQ4K7QTX4UONT",
+        "before": "210112",
+        "pay": "-89640042",
+        "price": "42705686863",
+        "symbol": "MSFT",
+        "target": "0",
+        "units": "93664340602",
+        "after": "0"
+      }
+    ],
+    "lp_balance": "1500000000",
+    "lp_supply": "2000000000",
+    "nonce": "2",
+    "supply": "0",
+    "turnover": "224100420"
+  },
+  "transactions": {
+    "fund": "e1ee093cce6daba043594802d2143f8d2dfcb86a4263917dcc62ce740389354b",
+    "trader": "f6f4f6d16cd57e123f9f329f0c69bdb7b055dca8a232b0ee3e9c5a43f248d464",
+    "vault": "5eb8a3edbe11451513067fe8708d2cf910d44f1ec624ecc7a10068efb8756792",
+    "launch": "46f5a150e635a3950a0ffeaa741aff8253d4fddc6189d21f78b6aa5f3d938d71",
+    "lp": "b10086c5865de71c5c6a88a36c6b0cb496b88a9ce2739e9b3238d083417877b3",
+    "otherLp": "f87e8a144c86c7e26f4535d1c6f4856a821a2149d6df96bf77d3fd0439c745e4",
+    "buy": "fc0ae5a0c44a7cdddfd1ec072497880c815e19f90bea8543a8d5b88d3c4e03d7",
+    "mock": "e540ba0a1c42d16bced592615062fec2c3e58390324bf27288f6c55abfd39dea",
+    "wrapH7USD": "ce12a35492d03fd82b27327946b8fc17417136a4e0889600690b0ffe76fe0669",
+    "wrapH7NVDA": "f4a275638a6588d8c0dc9f8acd26cc882165fc0546362280db443df2a188bf40",
+    "wrapH7MSFT": "a5edbb985417005ea351f235c7969704fda2da5d64abf76272f63f42ff63628e",
+    "upload": "5dc1eb8989338fdaa3d8c7f2e5f01f731102ef1d5a6e0f9535ccb84c3972e72e",
+    "venue": "3236a1f7e700f9300fe860a6a5306b992d2095e9faaf0af03ee23c66ff1d7192",
+    "seedH7USD": "fadcf241ec1cf006ef300f73352a7868a90aa790c97e4b10c068773b26fa5527",
+    "seedH7NVDA": "92f718b9719fc3c70a5711f5a5071b017092ef259742377b32a8bd8d273fa841",
+    "seedH7MSFT": "144b7682ecb124ecbb54811189102172ede38d67ed640ba5518bbbed6725b9cd",
+    "buySettle": "abcf67a462ff63519b9c8402a31366685e16dc75c56df34837702f962a0c42eb",
+    "resume": "e15db7662828c3dc205507c70df68b952ce0aa47b9aacd601278106bda847474",
+    "open": "2af0e6eb5fb3c633fde5e9e27e718307ec8244ab40ac4bdc42020afba48a6017",
+    "sell": "8a3e15e026abdfc2dbeb92bd7e797beabdb881ae66e789ab9a3c872af14d77f2",
+    "sellSettle": "2221f89311d12fed363808486fda203047825250cfe376e0da9f5fe2c5491d3b",
+    "close": "1c03f05042690d947db36e7a13ceb859b7a30dcda376c9c6c848e8186edf94f9",
+    "halt": "7002d462a63b3f037e79626c0a38d1519afec4d3c13e5884909b2411a9d66e1a"
+  },
+  "duplicateSkipped": true,
+  "halted": true
+}

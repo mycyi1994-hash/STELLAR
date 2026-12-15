@@ -1,0 +1,12 @@
+{
+  "network": "testnet",
+  "lots": 4,
+  "testKey": [
+    "89d8c9e3b2ee679cf737af42acc516def20656122ca077eaaa1d9b1a9bb49081",
+    "11870ad8132cd978d8699bbefe3064deb2dac95aec1248b759572713ae58ece9"
+  ],
+  "virtualPasskey": [
+    "1a3cc260f11c02b738ef4afb65dbdeafb99a43293ca72056b601539a0fde02e4",
+    "8b47de1d5eb026406724a31e32e7fb2c4556f4e5c140f6c08827c7d30fbf70ef"
+  ]
+}

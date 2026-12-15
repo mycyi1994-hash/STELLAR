@@ -1282,6 +1282,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit7-hedge"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-index"
 version = "0.1.0"
 dependencies = [

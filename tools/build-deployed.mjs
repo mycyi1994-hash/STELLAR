@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, mkdirSync, copyFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import hedge from "../deployments/hedge-testnet.json" with { type: "json" };
 import factory from "../deployments/factory-testnet.json" with { type: "json" };
 import quorum from "../deployments/quorum-proof.json" with { type: "json" };
 import backing from "../deployments/backing-testnet.json" with { type: "json" };
@@ -30,6 +31,7 @@ if (!/^stellar 30\.0\.1\b/m.test(version))
   throw Error("Use Stellar CLI 30.0.1 with additional-libs");
 build("--optimize=true");
 const studio = {
+  hedge: hedge.wasmHash,
   weighted: factory.vaultHash,
   factory: factory.factoryHash,
   backing: backing.wasmHash,

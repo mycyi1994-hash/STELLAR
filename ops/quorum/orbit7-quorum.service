@@ -1,0 +1,34 @@
+[Unit]
+Description=Orbit7 testnet price relay signer
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=30min
+StartLimitBurst=15
+
+[Service]
+Type=exec
+DynamicUser=yes
+WorkingDirectory=/opt/orbit7
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=/etc/orbit7-quorum/operator.env
+Environment=QUORUM_FILE=/etc/orbit7-quorum/manifest.json
+LoadCredential=signer:/etc/orbit7-quorum/signing-key
+Environment=QUORUM_SECRET_FILE=%d/signer
+ExecStart=/usr/bin/env node tools/quorum.mjs run
+Restart=on-failure
+RestartSec=30
+TimeoutStopSec=100
+UMask=0077
+LimitCORE=0
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

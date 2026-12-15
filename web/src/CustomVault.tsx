@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
 import { ArrowLeft, ArrowUpRight, LoaderCircle, RefreshCw } from "lucide-react";
-import { StrKey } from "@stellar/stellar-sdk";
+import { checkEntry } from "./directoryTrust";
+import { within } from "./directory";
 import type { StudioProps } from "./Studio";
 import {
   C,
@@ -18,18 +19,6 @@ import {
 } from "./chain";
 import { short } from "./lib";
 import { Badge } from "./viz";
-import record from "../../deployments/factory-testnet.json";
-
-export const factoryId = record.factory;
-export async function findVault(creator: string, symbol: string): Promise<string> {
-  if (!StrKey.isValidEd25519PublicKey(creator) && !StrKey.isValidContract(creator))
-    throw Error("Check the creator's Stellar public address.");
-  if (!/^s[A-Z0-9]{2,9}$/.test(symbol)) throw Error("Enter a ticker like sAI.");
-  const id = (await (await reader(factoryId)).lookup({ creator, symbol })).result;
-  if (!id) throw Error("No vault registered for this creator and ticker.");
-  return id;
-}
-
 type Snapshot = {
   m: Market;
   h: Holdings | null;
@@ -38,7 +27,7 @@ type Snapshot = {
   next: number;
   risk: { buy_fee_bps: number; sell_fee_bps: number; issue_cap_bps: number; reserve_usd: bigint };
 };
-async function state(id: string, owner: string, address?: string): Promise<Snapshot> {
+async function state(id: string, owner: string, ticker: string, address?: string): Promise<Snapshot> {
   const v = await reader(id);
   const [cfg, sym, target, risk, m, h] = await Promise.all([
     v.config(),
@@ -49,6 +38,7 @@ async function state(id: string, owner: string, address?: string): Promise<Snaps
     address ? readHoldings(address, id) : null,
   ]);
   if (
+    sym.result !== ticker ||
     cfg.result.admin !== owner ||
     cfg.result.guard !== C.guard ||
     cfg.result.usd !== C.usd ||
@@ -73,8 +63,15 @@ type Action =
   | "Rebalance"
   | "Pause entries"
   | "Resume entries";
-type Props = Pick<StudioProps, "account" | "onboard"> & { id: string; owner: string; back: () => void };
-export function CustomVault({ id, owner, account, onboard, back }: Props) {
+type Props = Pick<StudioProps, "account" | "onboard"> & {
+  id: string;
+  owner: string;
+  ticker: string;
+  toolbar: ReactNode;
+  launchTx?: string;
+  back: () => void;
+};
+export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onboard, back }: Props) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [action, choose] = useState<(typeof actions)[number]>("Buy");
   const [qty, edit] = useState("");
@@ -83,14 +80,21 @@ export function CustomVault({ id, owner, account, onboard, back }: Props) {
   const [review, confirm] = useState<Action | null>(null);
   const [error, fail] = useState("");
   const [readErr, warn] = useState("");
-  const [tx, receipt] = useState("");
+  const [tx, receipt] = useState(launchTx ?? "");
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const amount = parse7(qty);
   useEffect(() => {
     let stopped = false,
       timer = 0;
     async function update() {
       try {
-        const fresh = await state(id, owner, account?.address);
+        const fresh = await within(state(id, owner, ticker, account?.address));
         if (!stopped) {
           setSnap(fresh);
           warn("");
@@ -105,7 +109,7 @@ export function CustomVault({ id, owner, account, onboard, back }: Props) {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [id, owner, account?.address, refresh]);
+  }, [id, owner, ticker, account?.address, refresh]);
   async function submit(kind: Action) {
     if (!account || busy || readErr) return;
     wait(true);
@@ -113,6 +117,9 @@ export function CustomVault({ id, owner, account, onboard, back }: Props) {
     receipt("");
     const user = account.address;
     try {
+      const path = location.hash;
+      await checkEntry(owner, ticker, id);
+      if (!active.current || location.hash !== path) return;
       const hash = await account.send(async (w) => {
         const v = await w.at(id);
         switch (kind) {
@@ -336,6 +343,7 @@ export function CustomVault({ id, owner, account, onboard, back }: Props) {
           <RefreshCw size={16} />
         </button>
       </div>
+      {toolbar}
       {tx && (
         <a href={txUrl(tx)} className="up" target="_blank" rel="noreferrer">
           Transaction confirmed · {short(tx)} ↗

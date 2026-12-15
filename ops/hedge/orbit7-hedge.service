@@ -1,0 +1,28 @@
+[Unit]
+Description=Orbit7 testnet LP hedge worker
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/orbit7
+StateDirectory=orbit7-hedge
+StateDirectoryMode=0700
+UMask=0077
+LoadCredential=operator:/etc/orbit7/hedge.secret
+Environment=HEDGE_TESTNET_SECRET_FILE=%d/operator
+ExecStart=/usr/bin/flock -n /var/lib/orbit7-hedge/lock /usr/bin/env node tools/hedge.mjs run --file /etc/orbit7/hedge.json --interval 30 --journal /var/lib/orbit7-hedge/actions.jsonl --send
+Restart=no
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+PrivateTmp=yes
+PrivateDevices=yes
+LimitCORE=0
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

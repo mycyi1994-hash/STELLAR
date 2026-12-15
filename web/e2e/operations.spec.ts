@@ -1,0 +1,58 @@
+import { expect, test } from "@playwright/test";
+import q from "../../deployments/quorum-live.json" with { type: "json" };
+import h from "../../deployments/hedge-testnet.json" with { type: "json" };
+import k from "../../deployments/keeper-testnet.json" with { type: "json" };
+
+for (const width of [320, 390, 1024, 1280]) {
+  test("operations stays inspectable without RPC at " + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 960 });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    let funded = false;
+    await page.route(/^https:\/\//, (r) => {
+      if (r.request().url().includes("friendbot")) funded = true;
+      return r.abort();
+    });
+    const widthOk = async () =>
+      expect(
+        await page.locator("main").evaluate((el) =>
+          Array.from(el.querySelectorAll("*"))
+            .filter((n) => n.clientWidth > 0 && n.getBoundingClientRect().right > window.innerWidth + 1)
+            .map((n) => n.nodeName),
+        ),
+      ).toEqual([]);
+    await page.goto("./#studio/ops/basket");
+    const tab = page.getByRole("navigation", { name: "Operation type" });
+    await expect(page.getByText("1 USDC + 0.5 XLM")).toBeVisible();
+    await page.getByLabel("Whole lots").fill("101");
+    await expect(page.getByText("Use 1–100 whole lots.")).toBeVisible();
+    await expect(page.getByText("No verified snapshot available.")).toBeVisible();
+    await widthOk();
+    await tab.getByText("Price relays").click();
+    const verdict = page.getByText("View verdict", { exact: true });
+    await expect(verdict).toHaveAttribute("href", new RegExp(q.phases[1].verdict.tx + "$"));
+    await page.getByRole("button", { name: "All workers" }).click();
+    await expect(verdict).toHaveAttribute("href", new RegExp(q.phases[0].verdict.tx + "$"));
+    await page.getByText("Check current feed age").click();
+    await expect(page.locator(".op-live [role=alert]")).toBeVisible({ timeout: 15000 });
+    await widthOk();
+    await tab.getByText("LP hedge").click();
+    await page.getByText("Close hedge", { exact: true }).click();
+    await expect(page.getByText("Hedge trade", { exact: true })).toHaveAttribute(
+      "href",
+      new RegExp(h.close.tx + "$"),
+    );
+    await expect(page.locator(".op-table b.up")).toHaveText(["0.0000000", "0.0000000"]);
+    await widthOk();
+    await tab.getByText("Keeper").click();
+    await expect(page.getByText("Inspect vault")).toHaveAttribute(
+      "href",
+      "#studio/factory/" + k.creator + "/" + k.symbol,
+    );
+    await widthOk();
+    await page.goBack();
+    await expect(page.getByText("Open hedge", { exact: true })).toBeVisible();
+    expect(funded).toBe(false);
+    expect(errors).toEqual([]);
+  });
+}

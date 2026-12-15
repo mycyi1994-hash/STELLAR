@@ -10,7 +10,7 @@
 //
 // Dollars are Circle's testnet USDC. The fee account buys it on the Stellar DEX with its test XLM
 // (Friendbot gives 10,000, about twenty refills of $1,000) and hands it to the user.
-import { Asset, Keypair, Operation, Transaction, TransactionBuilder, contract } from "@stellar/stellar-sdk";
+import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
 import { BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
 
@@ -34,6 +34,8 @@ export type Account = {
   send: (build: (w: Writers) => Promise<Tx>) => Promise<string>;
   /** $1,000 of testnet USDC, bought on the Stellar DEX by the fee account; the owner signs nothing. */
   refill: () => Promise<string>;
+  /** Opt-in, fixed testnet-only transfer to this passkey account. */
+  testXlm?: () => Promise<string>;
   /** How many more refills the fee account's test XLM pays for, or null if unknown. */
   refillsLeft: () => Promise<number | null>;
   /** Fill ready orders now (anyone may); the fee account pays. Resolves to "" if none filled. */
@@ -224,6 +226,12 @@ function passkeyAccount(kit: SmartAccountKit, fee: Keypair, w: Writers): Account
   return {
     kind: "passkey",
     address: kit.contractId!,
+    testXlm: async () => {
+      if (DEPLOY.passphrase !== Networks.TESTNET || !kit.contractId) throw Error("Testnet passkey required");
+      const native = await w.at(Asset.native().contractId(Networks.TESTNET));
+      const transfer = await native.transfer({from:fee.publicKey(),to:kit.contractId,amount:150_000_000n});
+      return hashOf(await transfer.signAndSend());
+    },
     send: async (build) => {
       const tx = await build(w); // simulated first: a refusal shows before any passkey prompt
       const r = await kit.signAndSubmit(tx, { forceMethod: "rpc" });

@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
   Check,
   Download,
   Equal,
+  Library,
   LoaderCircle,
   Plus,
   Search,
@@ -17,7 +18,9 @@ import { BRAND, Badge } from "./viz";
 import type { StudioProps } from "./Studio";
 import { callArgs, equal, Plan, presets, symbols, validate, Weights } from "./factoryPlan";
 import example from "../../deployments/factory-example-testnet.json";
-import { CustomVault, findVault, factoryId } from "./CustomVault";
+import { readRoute, registryRoute, vaultRoute, within } from "./directory";
+import { checkTemplate, factoryId } from "./directoryTrust";
+import { ImportPlan, VaultDirectory, VerifiedVault } from "./directoryView";
 
 const storeKey = "orbit7.studio.basket.v1";
 const initial = { symbol: "sAI", weights: presets[0].allocations as Weights, fee: "30", days: "30", seed: "500" };
@@ -53,12 +56,21 @@ export default function Factory({ market, account, onboard }: StudioProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState("");
-  const [vault, setVault] = useState("");
+  const [path, setPath] = useState(() => location.hash);
+  const route = readRoute(path);
+  const current = useRef(account?.address);
+  useEffect(() => {
+    current.current = account?.address;
+    const navigate = () => setPath(location.hash);
+    window.addEventListener("hashchange", navigate);
+    return () => {
+      current.current = undefined;
+      window.removeEventListener("hashchange", navigate);
+    };
+  }, [account?.address]);
   const [creator, setCreator] = useState("");
   const [lookup, setLookup] = useState("");
-  const [finding, setFinding] = useState(false);
   const [lookupErr, setLookupErr] = useState("");
-  const [owner, setOwner] = useState("");
   useEffect(() => {
     try {
       sessionStorage.setItem(storeKey, JSON.stringify(draft));
@@ -91,18 +103,22 @@ export default function Factory({ market, account, onboard }: StudioProps) {
     else names.add(key);
     patch({ weights: equal([...names]) });
   }
-  async function open(creatorId: string, ticker: string) {
-    setFinding(true);
+  function open(creatorId: string, ticker: string) {
     setLookupErr("");
     try {
-      const id = await findVault(creatorId.trim(), ticker.trim());
-      setOwner(creatorId.trim());
-      setVault(id);
+      location.hash = vaultRoute({ creator: creatorId.trim(), symbol: ticker.trim() });
     } catch (e) {
       setLookupErr(explainError(e));
-    } finally {
-      setFinding(false);
     }
+  }
+  function importPlan(p: Plan) {
+    update({
+      symbol: p.symbol,
+      weights: Object.fromEntries(p.components.map((sym, i) => [sym, p.weights_bps[i]])),
+      fee: String(p.fee_bps),
+      days: String(p.rebalance_interval / 86400),
+      seed: String(p.seed_usdc),
+    });
   }
   async function create() {
     if (!account || !review || problem || !factoryId || pending) return;
@@ -110,39 +126,42 @@ export default function Factory({ market, account, onboard }: StudioProps) {
     setPending(true);
     try {
       const args = callArgs(plan, account.address);
-      const verdict = (await (await reader(C.guard)).verdict({ assets: plan.components })).result;
-      if (verdict.reason !== 0)
+      const [verdict, existing, balance] = await within(
+        Promise.all([
+          reader(C.guard).then((v) => v.verdict({ assets: plan.components })),
+          checkTemplate()
+            .then(() => reader(factoryId))
+            .then((f) => f.lookup({ creator: account.address, symbol })),
+          reader(C.usd).then((u) => u.balance({ id: account.address })),
+        ]),
+      );
+      if (verdict.result.reason !== 0)
         throw Error("PriceGuard has paused this basket. Wait for a new valid quote before launching.");
-      const factory = await reader(factoryId);
-      const cfg = (await factory.config()).result;
-      if (cfg.usd !== C.usd || cfg.guard !== C.guard)
-        throw Error("Factory assets or guard do not match the configured deployment.");
-      if ((await factory.lookup({ creator: account.address, symbol })).result)
-        throw Error("You already deployed this ticker. Open it below.");
-      const balance = (await (await reader(C.usd)).balance({ id: account.address })).result;
-      if (BigInt(balance) < BigInt(plan.seed_usdc) * D7)
+      if (existing.result) throw Error("You already deployed this ticker. Open it below.");
+      if (BigInt(balance.result) < BigInt(plan.seed_usdc) * D7)
         throw Error("Insufficient test USDC. Lower the seed or refill your wallet.");
+      if (current.current !== account.address || location.hash !== path) return;
       const tx = await account.send(async (w) => (await w.at(factoryId)).create(args));
       setReceipt(tx);
       setReview(false);
       setCreator(account.address);
       setLookup(symbol);
-      await open(account.address, symbol);
+      if (current.current === account.address && location.hash === path) open(account.address, symbol);
     } catch (e) {
       setError(explainError(e));
     } finally {
       setPending(false);
     }
   }
-  if (vault)
+  if (route === "directory") return <VaultDirectory key={account?.address || "guest"} wallet={account?.address} />;
+  if (route !== "build")
     return (
-      <CustomVault
-        key={vault + (account?.address ?? "")}
-        id={vault}
-        owner={owner}
+      <VerifiedVault
+        key={path}
+        entry={route}
         account={account}
         onboard={onboard}
-        back={() => setVault("")}
+        receipt={route !== "invalid" && creator === route.creator && lookup === route.symbol ? receipt : undefined}
       />
     );
   const status = !factoryId
@@ -159,13 +178,21 @@ export default function Factory({ market, account, onboard }: StudioProps) {
           <small>INDEX FACTORY · TESTNET</small>
           <h1>Build an index</h1>
         </div>
-        <button
-          className="chip in"
-          disabled={pending || finding}
-          onClick={() => open(example.creator, example.symbol)}
-        >
-          {finding ? "Checking registry…" : "Open sAI demo vault"} <ArrowUpRight size={14} />
-        </button>
+        <div className="dir-header">
+          <button
+            className="chip in"
+            disabled={pending}
+            onClick={() => {
+              location.hash = registryRoute;
+            }}
+          >
+            <Library size={15} />
+            Vault directory
+          </button>
+          <button className="chip in" disabled={pending} onClick={() => open(example.creator, example.symbol)}>
+            Open sAI demo vault <ArrowUpRight size={14} />
+          </button>
+        </div>
       </div>
       {lookupErr && (
         <span className="down" role="alert">
@@ -328,6 +355,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
           <div className="card o7-summary">
             <div className="o7-split">
               <h2>{review ? "Review launch" : "Allocation"}</h2>
+              <ImportPlan disabled={pending || review} apply={importPlan} />
               <button className="chip in" disabled={!!problem} onClick={() => download(plan)}>
                 <Download size={14} /> JSON
               </button>
@@ -458,9 +486,9 @@ export default function Factory({ market, account, onboard }: StudioProps) {
               Index ticker
               <input placeholder={symbol} value={lookup} onChange={(e) => setLookup(e.target.value)} />
             </label>
-            <button className="ghost" disabled={!factoryId || finding || pending}>
+            <button className="ghost" disabled={!factoryId || pending}>
               <Search size={16} />
-              {finding ? "Searching…" : "Find vault"}
+              Find vault
             </button>
             {lookupErr && <span className="down">{lookupErr}</span>}
           </form>

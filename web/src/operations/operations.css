@@ -1,0 +1,367 @@
+.op-panel {
+  font-variant-numeric: tabular-nums;
+  --op-mute: #acacbf;
+  min-width: 0;
+  display: grid;
+  gap: 22px;
+}
+.op-panel header,
+.op-line,
+.op-links,
+.op-live,
+.op-form dl > div,
+.op-meters label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.op-panel header {
+  gap: 18px;
+}
+.op-panel header small {
+  font-weight: 750;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  color: var(--yellow);
+}
+.op-panel h1,
+.op-panel h2,
+.op-panel h3,
+.op-panel p,
+.op-panel dl,
+.op-panel dd {
+  margin: 0;
+}
+.op-panel h1 {
+  font-size: clamp(28px, 4vw, 38px);
+  letter-spacing: -0.045em;
+  margin-top: 4px;
+}
+.op-panel h2 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+}
+.op-panel h3 {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.op-panel small,
+.op-panel dt,
+.op-panel p {
+  font-size: 13px;
+  color: var(--op-mute);
+  line-height: 1.55;
+}
+.op-panel :is(b, strong, dd, p, code, a) {
+  overflow-wrap: anywhere;
+}
+.op-panel p.down {
+  color: var(--red);
+}
+.op-panel header nav,
+.op-toggle {
+  display: flex;
+  background: var(--panel-2);
+  border-radius: 15px;
+  padding: 4px;
+  gap: 3px;
+}
+.op-panel header nav a,
+.op-toggle button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 11px 13px;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 11px;
+  color: var(--op-mute);
+  text-decoration: none;
+}
+.op-panel header nav a[aria-current],
+.op-toggle button[aria-pressed="true"] {
+  background: #363643;
+  color: var(--text);
+}
+.op-toggle button {
+  flex: 1;
+}
+.op-layout {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(350px, 1fr);
+}
+.op-stack {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.op-panel section.card {
+  display: grid;
+  gap: 17px;
+}
+.op-recipe,
+.op-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.op-recipe article,
+.op-stats article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--panel-2);
+  border-radius: 16px;
+  padding: 18px;
+}
+.op-recipe b,
+.op-stats b {
+  display: block;
+  font-size: 25px;
+  letter-spacing: -0.04em;
+}
+.op-logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 25px;
+  font-weight: 750;
+  background: #2775ca;
+  color: #fff;
+}
+.op-logo.XLM {
+  background: var(--text);
+  color: var(--bg);
+}
+.op-logo.USDC {
+  outline: 1px solid #bce1ff;
+  outline-offset: -6px;
+}
+.op-links,
+.op-live {
+  justify-content: flex-start;
+  gap: 12px 18px;
+}
+.op-live {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.op-live > div {
+  width: 100%;
+}
+.op-live .chip.in {
+  height: auto;
+  min-height: 32px;
+  padding: 6px 14px;
+}
+.op-check,
+.op-success,
+.op-tx {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--green);
+}
+.op-check > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.op-success {
+  flex-wrap: wrap;
+}
+.op-tx {
+  color: var(--yellow);
+  text-decoration: none;
+}
+.op-tx:hover {
+  text-decoration: underline;
+}
+.op-panel code {
+  display: block;
+  white-space: pre-wrap;
+  padding: 12px;
+  font-size: 12px;
+  line-height: 1.65;
+  color: #cecedd;
+}
+.op-table > div {
+  display: grid;
+  grid-template-columns: minmax(70px, 1fr) repeat(2, minmax(0, 1.2fr));
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.op-table > div > *:not(:first-child) {
+  text-align: right;
+}
+.op-table > div:first-child {
+  color: var(--op-mute);
+  font-size: 12px;
+  padding-top: 0;
+}
+.op-form label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--op-mute);
+}
+.op-form input {
+  padding: 13px;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 22px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+.op-quote {
+  display: grid;
+  gap: 12px;
+  background: var(--panel-2);
+  padding: 16px;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.op-quote > svg {
+  color: var(--yellow);
+}
+.op-form dl,
+.op-meters,
+.op-rows {
+  display: grid;
+  gap: 12px;
+}
+.op-form dd {
+  font-weight: 650;
+  font-size: 14px;
+}
+.op-meters progress {
+  display: block;
+  width: 100%;
+  height: 9px;
+  accent-color: var(--green);
+  margin-top: 6px;
+}
+.op-meters label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px;
+  font-size: 13px;
+}
+.op-meters progress {
+  grid-column: 1/-1;
+}
+.op-rows > div {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.op-rows i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #223e34;
+  color: var(--green);
+  width: 32px;
+  height: 32px;
+  font-weight: 750;
+  font-style: normal;
+  font-size: 13px;
+}
+.op-rows b {
+  display: block;
+  margin-bottom: 4px;
+}
+.op-rows > div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.op-panel .op-stats article {
+  display: grid;
+  gap: 3px;
+}
+@media (max-width: 930px) {
+  .op-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .op-panel header nav {
+    margin: 0;
+  }
+  .op-stack .card {
+    min-width: 0;
+  }
+}
+@media (max-width: 600px) {
+  .op-panel {
+    gap: 16px;
+  }
+  .op-panel header nav {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .op-panel header nav a {
+    padding: 10px 3px;
+  }
+  .op-panel section.card {
+    padding: 17px;
+    gap: 15px;
+  }
+  .op-recipe article,
+  .op-stats article {
+    padding: 12px;
+    gap: 8px;
+  }
+  .op-recipe b,
+  .op-stats b {
+    font-size: 20px;
+  }
+  .op-recipe small,
+  .op-stats small {
+    font-size: 11px;
+  }
+  .op-logo {
+    width: 30px;
+    height: 30px;
+    font-size: 17px;
+  }
+  .op-logo.USDC {
+    outline-offset: -4px;
+  }
+  .op-table > div {
+    font-size: 12px;
+  }
+  .op-check {
+    font-size: 12px;
+  }
+}
+@media (max-width: 390px) {
+  .op-recipe article {
+    display: grid;
+  }
+  .op-panel h2 {
+    font-size: 18px;
+  }
+  .op-layout {
+    gap: 12px;
+  }
+}

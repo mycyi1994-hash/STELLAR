@@ -1,0 +1,8 @@
+{
+  "network": "testnet",
+  "symbol": "sAI",
+  "creator": "GBTTAFLCMXDXVYGXHIDPDXS4BK5ADEAQL3QF6BXCM4TIVU3HENMDN6BH",
+  "vault": "CDLKILBPDU7BYLVOJJCIJ7YRCLBSXOEZPOUT235VAK3455KHO3BTPQH5",
+  "createTx": "010f0a9f8783fe5e3faaed60ba4b626812e4d3fa5fc94994f14881bad350353c",
+  "fundTx": "397c0aca94d97daa0aa2f8704e2f8e6ffdc427119e9daf47d1bcfcb1ca9bfdde"
+}

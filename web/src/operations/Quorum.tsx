@@ -1,0 +1,168 @@
+import { useState } from "react";
+import { Radio } from "lucide-react";
+import live from "../../../deployments/quorum-live.json";
+import factory from "../../../deployments/threshold-factory.json";
+import vault from "../../../deployments/threshold-vault.json";
+import { AddressLink, Query, Tx } from "./shared";
+import { reader, fmt } from "../chain";
+import { health } from "./model";
+import { age } from "../lib";
+
+const groups = ["index", "check"] as const;
+const source = { index: "Base · NAV", check: "Arbitrum · USD" };
+async function latest() {
+  const [index, check, guard] = await Promise.all(
+    [live.contracts.indexRelay, live.contracts.checkRelay, live.contracts.guard].map(reader),
+  );
+  const [a, b, g] = await Promise.all([
+    index.health(),
+    check.health(),
+    guard.verdict({ assets: live.phases[0].feeds.index.quotes.map((x) => x.symbol) }),
+  ]);
+  return { feeds: [health(a.result), health(b.result)], reason: Number(g.result.reason) };
+}
+export default function Quorum() {
+  const [phase, set] = useState(1);
+  const s = live.phases[phase];
+  return (
+    <div className="op-layout">
+      <div className="op-stack">
+        <section className="card">
+          <div className="op-line">
+            <h2>Two-source consensus</h2>
+            <small>Testnet recording</small>
+          </div>
+          <div className="op-toggle">
+            {live.phases.map((p, i) => (
+              <button key={p.name} aria-pressed={i === phase} onClick={() => set(i)}>
+                {i ? "Worker C offline" : "All workers"}
+              </button>
+            ))}
+          </div>
+          <div className="op-stats">
+            <article>
+              <small>Active signers</small>
+              <b>{s.workers.length} / 3</b>
+            </article>
+            <article>
+              <small>Largest gap</small>
+              <b>{s.verdict.maxGapBps / 100}%</b>
+            </article>
+          </div>
+          <div className="op-table">
+            <div>
+              <span>Worker</span>
+              {groups.map((k) => (
+                <span key={k}>{source[k]}</span>
+              ))}
+            </div>
+            {live.signers.map((id, i) => (
+              <div key={id}>
+                <b title={id}>{"ABC"[i]}</b>
+                {groups.map((k) => {
+                  const feed = s.feeds[k],
+                    vote = s.votes.filter((v) => v.source === k && v.signer === i).at(-1);
+                  return (
+                    <span key={k}>
+                      {vote ? (
+                        <Tx id={vote.tx} label={feed.participants & (1 << i) ? "Signed" : "Posted"} />
+                      ) : (
+                        <span className="muted">Offline</span>
+                      )}
+                    </span>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+          <div className="op-line">
+            <span className="op-check">
+              <Radio size={16} /> {s.verdict.reason === 0 ? "Accepted" : "Held"} · ledger {s.verdict.ledger}
+            </span>
+            <Tx id={s.verdict.tx} label="View verdict" />
+          </div>
+          <p>
+            Each price needed two matching observations. Three processes shared one host. Worker C stopped for more
+            than a full voting window. Both feeds advanced with A and B alone.
+          </p>
+        </section>
+        <section className="card">
+          <h3>Recorded round prices</h3>
+          <div className="op-table">
+            <div>
+              <span>Stock</span>
+              <span>Base</span>
+              <span>Arbitrum</span>
+            </div>
+            {s.feeds.index.quotes.map((q, i) => (
+              <div key={q.symbol}>
+                <b>{q.symbol}</b>
+                {groups.map((k) => (
+                  <span key={k} title={"Round " + s.feeds[k].quotes[i].round}>
+                    {fmt(BigInt(s.feeds[k].quotes[i].price), 8, 4)}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+          <small>Oldest confirmation {new Date(s.verdict.oldestConfirmed * 1000).toUTCString()} · USD</small>
+        </section>
+      </div>
+      <aside className="op-stack">
+        <section className="card">
+          <div className="op-line">
+            <h3>Current guard</h3>
+            <AddressLink id={live.contracts.guard} />
+          </div>
+          <p>
+            All temporary signers have stopped. A stale reading is expected once the 300-second freshness window
+            expires.
+          </p>
+          <Query load={latest} title="Check current feed age">
+            {(result) => (
+              <div className="op-stack">
+                <b className={result.reason === 0 ? "up" : "down"}>
+                  {result.reason === 0 ? "Fresh guard verdict" : "Price held · reason " + result.reason}
+                </b>
+                {result.feeds.map((f, i) => (
+                  <div key={i}>
+                    <div className="op-line">
+                      <strong>{source[groups[i]]}</strong>
+                      <small>{f.age === null ? "No votes" : age(f.age) + " ago"}</small>
+                    </div>
+                    <div className="op-meters">
+                      {f.workers.map((w, j) => (
+                        <label key={j}>
+                          {"ABC"[j]}
+                          <span>
+                            {w.active} / {f.minutes} min
+                          </span>
+                          <progress value={w.rate} max="100" />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <small>Active minutes include any submitted vote. Elapsed minutes include downtime.</small>
+              </div>
+            )}
+          </Query>
+        </section>
+        <section className="card">
+          <div className="op-line">
+            <h3>Downstream vault</h3>
+            <AddressLink id={vault.vault} />
+          </div>
+          <p>
+            A separate factory launched {vault.symbol} with 100 test USDC using this guard. That vault is for
+            inspection only. The original market runs independently.
+          </p>
+          <div className="op-links">
+            <Tx id={factory.deployTx} label="Factory" />
+            <Tx id={vault.createTx} label="Funded launch" />
+          </div>
+        </section>
+      </aside>
+    </div>
+  );
+}

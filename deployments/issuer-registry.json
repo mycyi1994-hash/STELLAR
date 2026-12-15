@@ -1,0 +1,30 @@
+{
+  "network": "testnet",
+  "basketWasmHash": "4f0e4191947d617ff72b3936a2e14166b30d930baee88a14e3cc8180a0e1be84",
+  "maxLots": 100,
+  "assets": [
+    {
+      "kind": "classic",
+      "status": "active",
+      "code": "USDC",
+      "issuer": "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+      "token": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+      "admin": "CCELIKMY7RQ3BQERWSOQHLIVYC5E3UHLTLDYIO2NVS5XGFEXYER5UWSB",
+      "decimals": 7,
+      "units": "2500000",
+      "synthetic": false,
+      "allowRevocation": true,
+      "source": "https://developers.circle.com/stablecoins/usdc-contract-addresses"
+    },
+    {
+      "kind": "native",
+      "status": "active",
+      "code": "XLM",
+      "issuer": null,
+      "token": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+      "decimals": 7,
+      "units": "1250000",
+      "synthetic": false
+    }
+  ]
+}

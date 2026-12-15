@@ -14,6 +14,35 @@ The existing public vault and Blend pool continue to use their original guard. A
 
 Two colluding operators can fabricate both feeds. The source rounds are operator attestations, with no cryptographic proof from Chainlink. Independent control of keys, infrastructure and RPC endpoints remains an operational requirement. Changing signers or recovering from a legitimate jump beyond 30% requires redeployment. There is no admin bypass.
 
+## Live feed failover on Stellar testnet
+
+[Public deployment](../deployments/quorum-live-manifest.json) · [observations and transaction IDs](../deployments/quorum-live.json) · [systemd operator guide](../ops/quorum/README.md)
+
+On 15 December 2026 UTC, three disposable signer processes on a single host separately queried Chainlink on Base and Arbitrum. Each generated a key locally in memory and independently verified chain IDs, feed descriptions and decimals. A fourth disposable account deployed two relay instances, a clock and a guard, and recorded both guard decisions. The observations used real Chainlink prices. These processes shared a machine and public RPC endpoints, so this test demonstrates a process outage only. It does not establish independent ownership of operators or network infrastructure.
+
+| Phase | Index feed | Check feed | Largest gap | On-chain result |
+| --- | --- | --- | ---: | --- |
+| All online | A, B, C | A, B, C | 0.32% | [Accepted at ledger 6265910](https://stellar.expert/explorer/testnet/tx/cbc154687ac22147d49614afc982cb5722f76a69b0cbfba02e99f8e4f2a41381) |
+| C stopped | A, B | A, B | 0.32% | [Accepted at ledger 6265928](https://stellar.expert/explorer/testnet/tx/4048db7759c22cd78f874b5bc2a13d5c6e94209c80ed5c8292d512ceacf65b82) |
+
+After the first result the coordinator stopped C and waited for its votes to fall outside the 45-second window. Index confirmation advanced 100 seconds and check confirmation advanced 95 seconds. Both participant masks changed from 7 to 3. C's last-seen timestamps stayed fixed. The [index vote](https://stellar.expert/explorer/testnet/tx/85a85dcdf4711eec7c7ff6d5d527ae1ce69c54b4f525345a20c32dd7c35c462e) and [check vote](https://stellar.expert/explorer/testnet/tx/8ede14cea6e48a7139950c15cf55df635bbbd0e046d0017b7664aa3812b864e0) confirmed the second set of prices. The on-chain counters include deployment and waiting time. The two phases are a bounded exercise and do not measure steady-state uptime.
+
+A [separate factory](../deployments/threshold-factory.json) used the guard during its fresh interval. A [new sAI vault](https://stellar.expert/explorer/testnet/tx/010f0a9f8783fe5e3faaed60ba4b626812e4d3fa5fc94994f14881bad350353c) was created with that factory. All three processes have stopped and their keys were discarded. The last confirmation is valid only through 16:52:13 UTC on 15 December 2026. This makes the opt-in vault a historical example with no subsequent price updates. The original sMAG7 vault and regular Studio factory remain on their previous guard.
+
+The health check returned exit 0 for signer A while recent and exit 2 for signer C after its silence exceeded 120 seconds, even with the two feeds still accepted. The included operator service checks its configured identity, so two healthy peers cannot mask a local outage.
+
+### Verification
+
+```sh
+node tools/quorum-live-check.mjs
+node tools/quorum-live-check.mjs --offline
+QUORUM_FILE=deployments/quorum-live-manifest.json node tools/quorum.mjs status
+```
+
+The first command reads the ten signed submissions, two verdict receipts, WASM hashes, contract configuration and final signer timestamps. It checks the confirmed values and source times against 28 historical Chainlink observations covering seven assets, two chains and two phases. This check requires receipts to remain in the Stellar testnet RPC history. The offline command checks the recorded data's internal consistency only. The status command reports present-time freshness and returns 2 once the temporary relays are stale.
+
+To repeat the live exercise in a separate checkout, run `npm run build:deployed` and then `node tools/quorum-live.mjs --send`. It spends test XLM from Friendbot accounts, starts and stops three workers, and replaces both local live-record files. For other runs the guard may refuse prices due to trading hours or source disagreement. The script never writes to the original vault, public relays, or the earlier synthetic test.
+
 ## Reproduce the checks
 
 From the repository root, with the pinned toolchain, Stellar CLI 30.0.1 and npm dependencies installed, run
@@ -63,7 +92,7 @@ QUORUM_SIGNERS="$PUBLIC_A,$PUBLIC_B,$PUBLIC_C" QUORUM_DEPLOYER=orbit7-admin node
 
 The deployer writes `deployments/quorum-testnet.json`. Use `QUORUM_FILE` to choose another path. Deployment refuses to overwrite an existing manifest. Distribute the verified public manifest to the operators. Each should compare its quorum SHA-256 against a local build and independently check the listed keys and contract addresses. Each process checks on-chain relay code, configuration, feed descriptions and decimals.
 
-On each operator host configure `QUORUM_SECRET` in the environment from its secret manager. Set independent `BASE_RPC_URL`, `ARBITRUM_RPC_URL` and `STELLAR_RPC_URL` where available. Then run one of
+On each operator host configure `QUORUM_SECRET_FILE` to point to a read-only credential. A direct `QUORUM_SECRET` from a secret manager is also supported. Use one key source per process. Set `QUORUM_OPERATOR_PUBLIC` to check against the expected account. Follow the [systemd guide](../ops/quorum/README.md) for startup, health checks and maintenance. Set independent `BASE_RPC_URL`, `ARBITRUM_RPC_URL` and `STELLAR_RPC_URL` where available. Then run one of
 
 ```sh
 node tools/quorum.mjs once
