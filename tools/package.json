@@ -9,6 +9,7 @@
     "relay:dry": "node relay.mjs --dry",
     "verify": "node verify.mjs",
     "demo": "node demo.mjs",
+    "scenarios": "node scenarios.mjs",
     "deploy": "node deploy.mjs",
     "history": "node history.mjs",
     "gap": "node gap.mjs",

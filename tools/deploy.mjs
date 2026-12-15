@@ -1,14 +1,20 @@
-// Builds the contracts and deploys a complete Orbit7 to Stellar testnet with the stellar CLI:
-// test dollar, market clock, two price relays and the vault. It then posts the first prices,
-// starts the index at 100 and seeds the LP pool. Writes deployments/testnet.json.
+// Builds the contracts and deploys Orbit7 to Stellar testnet with the stellar CLI: market clock, two
+// price relays, the price guard and the vault, priced in Circle's testnet USDC. It then posts the
+// first prices, starts the index at 100 and seeds the LP pool with USDC bought on the Stellar DEX.
+// Writes deployments/testnet.json.
 //
-//   node deploy.mjs [--admin <identity>] [--relayer <identity>] [--lp <tUSD>]
+//   node deploy.mjs [--admin <identity>] [--relayer <identity>] [--lp <USDC>] [--keep-feeds]
+//
+// --keep-feeds reuses the clock and both relays of the current deployments/testnet.json, so the
+// running relayer carries on, and deploys a new guard and vault on top of them.
 //
 // Identities are stellar CLI keys; missing ones are generated and funded by Friendbot. Their
-// secrets stay in the CLI's keystore and are handed to the relayer through the environment only.
+// secrets stay in the CLI's keystore and are handed to scripts through the environment only.
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { Keypair } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
+import { buyUsdc } from "./stellar.mjs";
 
 const arg = (name, d) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -16,10 +22,18 @@ const arg = (name, d) => {
 };
 const ADMIN = arg("admin", "orbit7-admin");
 const RELAYER = arg("relayer", "orbit7-relayer");
-const LP = BigInt(arg("lp", "50000")) * 10_000_000n;
+const LP = Number(arg("lp", "20000"));
+const KEEP = process.argv.includes("--keep-feeds");
 const NET = ["--network", "testnet"];
 const root = new URL("..", import.meta.url).pathname;
 const out = new URL("../deployments/testnet.json", import.meta.url);
+
+// Circle's USDC on Stellar testnet and its Stellar Asset Contract.
+const USDC = {
+  code: "USDC",
+  issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5",
+  contract: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+};
 
 const stellar = (args, opts = {}) =>
   (execFileSync("stellar", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...opts }) ?? "").trim();
@@ -53,32 +67,44 @@ const invoke = (id, source, fn, args = []) => stellar(["contract", "invoke", "--
 console.log("building contracts");
 stellar(["contract", "build"], { stdio: ["ignore", "ignore", "inherit"] });
 const admin = identity(ADMIN);
-const relayer = identity(RELAYER);
+let clock, indexRelay, checkRelay, relayer;
+if (KEEP) {
+  if (!existsSync(out)) throw new Error("--keep-feeds needs an existing deployments/testnet.json");
+  const old = JSON.parse(readFileSync(out, "utf8"));
+  ({ clock, indexRelay, checkRelay } = old.contracts);
+  relayer = old.relayer;
+  console.log(`keeping clock ${clock}, relays ${indexRelay} ${checkRelay}`);
+} else {
+  relayer = identity(RELAYER);
+  const assets = JSON.stringify(SYMBOLS);
+  clock = deploy("orbit7_clock");
+  const relay = (source) =>
+    deploy("orbit7_oracle", ["--admin", admin, "--relayer", relayer, "--source", source, "--assets", assets, "--max_move_bps", "3000"]);
+  indexRelay = relay(SOURCES.index.name);
+  checkRelay = relay(SOURCES.check.name);
+}
 console.log(`admin   ${admin}\nrelayer ${relayer}`);
 
-const assets = JSON.stringify(SYMBOLS);
-const usd = deploy("orbit7_test_usd", ["--admin", admin, "--drip_amount", "10000000000", "--drip_interval", "86400"]);
-const clock = deploy("orbit7_clock");
-const relay = (source) =>
-  deploy("orbit7_oracle", ["--admin", admin, "--relayer", relayer, "--source", source, "--assets", assets, "--max_move_bps", "3000"]);
-const indexRelay = relay(SOURCES.index.name);
-const checkRelay = relay(SOURCES.check.name);
+// The guard's limits come from data/gap-history.json (npm run gap): over two weeks the two sources
+// differed by at most 0.59% in 99% of regular-hours minutes and the check price was never more than
+// 23 hours old during feed hours.
+const guardCfg = {
+  clock,
+  primary: indexRelay,
+  check: checkRelay,
+  max_gap_bps: 300,
+  max_age: 300,
+  check_max_age: 172800,
+};
+const guard = deploy("orbit7_guard", ["--cfg", JSON.stringify(guardCfg)]);
 
-// The price guard's limits come from data/gap-history.json (npm run gap): over two weeks the two
-// sources differed by at most 0.59% in 99% of regular-hours minutes and the check price was never
-// more than 23 hours old during feed hours.
 const cfg = {
   admin,
-  usd,
-  clock,
-  relay: indexRelay,
-  check_relay: checkRelay,
+  usd: USDC.contract,
+  guard,
   components: SYMBOLS,
   launch_nav: "10000000000",
   fee_bps: 30,
-  max_check_age: 300,
-  check_max_age: 172800,
-  max_gap_bps: 300,
   fill_delay: 20,
   max_trade: "10000000000",
   cap_bps: 8000,
@@ -94,17 +120,22 @@ const d = {
   eventsFrom,
   admin,
   relayer,
-  contracts: { usd, clock, indexRelay, checkRelay, vault },
+  usdc: { code: USDC.code, issuer: USDC.issuer },
+  contracts: { usd: USDC.contract, clock, indexRelay, checkRelay, guard, vault },
+  guard: guardCfg,
   config: cfg,
 };
 writeFileSync(out, JSON.stringify(d, null, 2) + "\n");
 
-console.log("posting the first prices");
-const secret = stellar(["keys", "secret", RELAYER]);
-execFileSync("node", ["relay.mjs"], { cwd: new URL(".", import.meta.url).pathname, stdio: "inherit", env: { ...process.env, RELAYER_SECRET: secret } });
+if (!KEEP) {
+  console.log("posting the first prices");
+  const secret = stellar(["keys", "secret", RELAYER]);
+  execFileSync("node", ["relay.mjs"], { cwd: new URL(".", import.meta.url).pathname, stdio: "inherit", env: { ...process.env, RELAYER_SECRET: secret } });
+}
 
-console.log("starting the index and seeding the pool");
+console.log("starting the index");
 invoke(vault, ADMIN, "start");
-invoke(usd, ADMIN, "mint", ["--to", admin, "--amount", LP.toString()]);
-invoke(vault, ADMIN, "lp_deposit", ["--user", admin, "--usd_in", LP.toString()]);
+console.log(`buying ${LP} USDC on the Stellar DEX and seeding the pool`);
+await buyUsdc(d, Keypair.fromSecret(stellar(["keys", "secret", ADMIN])), LP);
+invoke(vault, ADMIN, "lp_deposit", ["--user", admin, "--usd_in", String(BigInt(LP) * 10_000_000n)]);
 console.log(`done: ${out.pathname}`);

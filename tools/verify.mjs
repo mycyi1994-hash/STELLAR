@@ -3,7 +3,7 @@
 //     this repo (when target/ has a build; otherwise it prints the on-chain hashes).
 //  2. Prices: for every price stored in the two PriceRelay contracts, it reads the same Chainlink
 //     round on Base or Arbitrum and confirms the price and time are identical.
-//  3. Guard: what the vault's price guard sees right now.
+//  3. Guard: what the price guard sees right now. (USDC is Circle's contract, not ours: not compared.)
 //
 //   node verify.mjs
 import { createHash } from "node:crypto";
@@ -15,11 +15,11 @@ import { client, deployment } from "./stellar.mjs";
 
 const d = deployment();
 const sha = (b) => createHash("sha256").update(b).digest("hex");
-const WASM = { usd: "orbit7_test_usd", clock: "orbit7_clock", indexRelay: "orbit7_oracle", checkRelay: "orbit7_oracle", vault: "orbit7_index" };
+const WASM = { clock: "orbit7_clock", indexRelay: "orbit7_oracle", checkRelay: "orbit7_oracle", guard: "orbit7_guard", vault: "orbit7_index" };
 const server = new rpc.Server(d.rpcUrl);
 let codeBad = 0;
 console.log("code");
-for (const [name, id] of Object.entries(d.contracts)) {
+for (const [name, id] of Object.entries(d.contracts).filter(([n]) => WASM[n])) {
   const onChain = sha(await server.getContractWasmByContractId(id));
   const file = new URL(`../target/wasm32v1-none/release/${WASM[name]}.wasm`, import.meta.url);
   const local = existsSync(file) ? sha(readFileSync(file)) : null;
@@ -57,11 +57,14 @@ for (const [key, relayId] of [["index", d.contracts.indexRelay], ["check", d.con
   });
 }
 
+const guard = await client(d, d.contracts.guard);
+const g = (await guard.config()).result;
+console.log(`\nguard ${d.contracts.guard}`);
+console.log(`  limits: gap ${(g.max_gap_bps / 100).toFixed(2)}%, confirmed within ${g.max_age}s, check round within ${Number(g.check_max_age) / 3600}h`);
 const vault = await client(d, d.contracts.vault);
 const n = (await vault.nav_info()).result;
-const cfg = (await vault.config()).result;
 console.log(`\nvault ${d.contracts.vault}`);
-console.log(`  NAV ${(Number(n.nav) / 1e8).toFixed(4)} tUSD   market ${STATE[n.state] ?? n.state}   largest gap ${(n.max_gap_bps / 100).toFixed(2)}% (limit ${(cfg.max_gap_bps / 100).toFixed(2)}%)`);
+console.log(`  NAV $${(Number(n.nav) / 1e8).toFixed(4)}   market ${STATE[n.state] ?? n.state}   largest gap ${(n.max_gap_bps / 100).toFixed(2)}%`);
 console.log(`  ${n.tradable ? "orders fill now" : `orders wait: ${n.live ? "the vault is paused" : BLOCKED[n.blocked_by] ?? n.blocked_by}`}`);
 console.log(bad ? `\n${bad} price(s) do not match their source round` : "\nevery stored price matches its Chainlink round");
 if (codeBad) console.log(`${codeBad} contract(s) differ from the local build (a different toolchain changes the bytes; CI builds with the pinned one)`);

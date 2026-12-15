@@ -22,6 +22,7 @@ import { checkFeeds, clientFor, readLatest } from "./chainlink.mjs";
 import { client, deployment, send } from "./stellar.mjs";
 
 const MAX_READ_AGE = 15;
+const WAITING = { 4: "market closed", 5: "stale price", 9: "sources disagree" };
 const args = new Set(process.argv.slice(2));
 const DRY = args.has("--dry");
 const LOOP = args.has("--loop");
@@ -76,7 +77,10 @@ async function tick() {
     const tx = await c.vault.settle({ max: 10 });
     const filled = tx.result;
     if (filled > 0) out.push(`settled ${filled} ${(await send(tx)).slice(0, 10)}`);
-    else out.push(`${queue.length} waiting`);
+    else {
+      const why = (await c.vault.nav_info()).result.blocked_by;
+      out.push(`${queue.length} waiting${why ? ` (${WAITING[why] ?? why})` : ""}`);
+    }
   }
   console.log(new Date().toISOString(), out.join(" | "));
   return (await c.clock.is_open()).result;

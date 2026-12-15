@@ -6,6 +6,8 @@
   "engines": { "node": ">=22.12" },
   "scripts": {
     "demo": "npm run demo -w tools",
+    "scenarios": "npm run scenarios -w tools",
+    "e2e": "npm run e2e -w web",
     "verify": "npm run verify -w tools",
     "web": "npm run dev -w web",
     "build": "npm run build -w web",
