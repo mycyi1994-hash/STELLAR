@@ -39,6 +39,7 @@ npm run demo
 | `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build, and every stored price equals its Chainlink round on Base or Arbitrum |
 | `cargo test` | 45 contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test; 93% of contract lines (`cargo llvm-cov`, checked in CI) |
 | `cd fuzz && cargo +nightly fuzz run vault` | Fuzzing (`cargo-fuzz`, also in CI): the vault's books under any sequence of orders, transfers, price moves, source splits and closures; the guard's gap arithmetic; the market calendar at any time |
+| `cargo scout-audit` | CoinFabrik's Scout static analysis, also in CI; every finding class explained in [`audits/SCOUT.md`](audits/SCOUT.md) |
 | `npm run stress` | Scripted load test: 100 testnet wallets, 20,000 transactions on the live vault (below) |
 | `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
 | `RELAYER_SECRET=S… npm run relay` | The relayer for your deployment |
@@ -182,6 +183,7 @@ The submission period opened on 14 Dec 2026 at 16:00 UTC. A first version existe
 | `contracts/index` | Vault and sMAG7 token (tested against a Stellar Asset Contract, as USDC is) |
 | `contracts/navfeed` | NavFeed contract (SEP-40 price of sMAG7 for Blend) |
 | `fuzz` | `cargo-fuzz` targets: vault books, guard gap, market calendar |
+| `audits` | Scout report and its triage |
 | `contracts/sep41` | The SEP-41 token code of sMAG7 |
 | `tools` | Relayer, verify, demo, scenarios, Blend pool, deploy, history and gap calibration |
 | `web` | The app (React, Vite) and its end-to-end tests (`web/e2e`, Playwright) |

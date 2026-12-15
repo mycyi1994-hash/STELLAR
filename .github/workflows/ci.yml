@@ -53,13 +53,31 @@ jobs:
         working-directory: fuzz
         run: |
           for t in gap session vault; do
-            cargo +nightly fuzz run "$t" -- -max_total_time=90 -max_len=256 -len_control=0
+            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu "$t" -- -max_total_time=90 -max_len=256 -len_control=0
           done
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: fuzz-crashes
           path: fuzz/artifacts
+
+  scout:
+    # CoinFabrik's Scout over the contracts. Findings are triaged in audits/SCOUT.md, so they do
+    # not fail the build; the report goes to the job summary.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scout
+        uses: CoinFabrik/scout-actions@v3.2
+        continue-on-error: true
+        with:
+          working_directory: "."
+          fail_on_error: "false"
+      - name: Report
+        if: always()
+        run: |
+          f=scout-report/report.md; [ -f "$f" ] || f=report.md
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; else echo "Scout produced no report" >> "$GITHUB_STEP_SUMMARY"; fi
 
   web:
     runs-on: ubuntu-latest
