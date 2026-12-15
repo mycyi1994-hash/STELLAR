@@ -5,6 +5,7 @@ import { short } from "../lib";
 import { Tx, AddressLink, Query } from "./shared";
 import { verifyWasm } from "./receipt";
 
+import { More } from "../ui";
 async function scan() {
   const [f, v] = await Promise.all([
     reader(run.factory),
@@ -59,10 +60,10 @@ export default function Keeper() {
             </div>
           ))}
         </div>
-        <p>
+        <More>
           The buyer and keeper used separate keys. The keeper waited for the next eligible price, settled one order
           and found nothing to submit on its next check.
-        </p>
+        </More>
         <div className="op-line">
           <span className="muted">Recorded {new Date(run.observedAt).toUTCString()}</span>
           <a className="op-tx" href={"#studio/factory/" + run.creator + "/" + run.symbol}>
@@ -87,10 +88,10 @@ export default function Keeper() {
               <dd>{fmt(BigInt(run.feeStroops), 7, 7)} XLM</dd>
             </div>
           </dl>
-          <p>
+          <More>
             A worker discovers new vaults, checks the factory registration and only sends transactions to approved
             vaults. It can settle the queue or rebalance once the configured interval elapses.
-          </p>
+          </More>
           <p>The demonstration worker has stopped. Its time-based rebalance rule was tested locally.</p>
           <Query load={scan} title="Read queue and schedule">
             {(s) => (

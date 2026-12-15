@@ -9,6 +9,7 @@ import { Tx, AddressLink } from "./shared";
 import browser from "../../../deployments/basket-browser-testnet.json";
 import proof from "../../../deployments/issuer-testnet.json";
 
+import { More } from "../ui";
 const id = proof.contract;
 const display = (n: bigint) => fmt(n, 7, 7).replace(/\.?0+$/, "");
 export default function Basket({ account, onboard }: StudioProps) {
@@ -151,10 +152,10 @@ export default function Basket({ account, onboard }: StudioProps) {
         </section>
         <section className="card">
           <h3>Recorded issuance</h3>
-          <p>
+          <More>
             A disposable wallet minted eight lots with Circle testnet USDC and native test XLM, then redeemed them
             in two transactions. This record is separate from current balances.
-          </p>
+          </More>
           <div className="op-links">
             {proof.transactions.slice(-3).map((t) => (
               <Tx key={t.hash} id={t.hash} label={t.step} />

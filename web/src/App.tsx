@@ -1,4 +1,4 @@
-// The app shell: five tabs (Market, Portfolio, Guard, Pool), the header, the bottom tab bar on
+// The app shell: five tabs (Market, Portfolio, Guard, Pool, Studio), the header, the bottom tab bar on
 // phones, and the state every tab shares. Prices are Chainlink's (history from
 // web/public/history.json, the live point from the vault); balances, orders, fills and your
 // activity are read from the contracts and their events.

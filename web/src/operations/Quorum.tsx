@@ -8,6 +8,7 @@ import { reader, fmt } from "../chain";
 import { health } from "./model";
 import { age } from "../lib";
 
+import { More } from "../ui";
 const groups = ["index", "check"] as const;
 const source = { index: "Base · NAV", check: "Arbitrum · USD" };
 async function latest() {
@@ -81,10 +82,10 @@ export default function Quorum() {
             </span>
             <Tx id={s.verdict.tx} label="View verdict" />
           </div>
-          <p>
+          <More>
             Each price needed two matching observations. Three processes shared one host. Worker C stopped for more
             than a full voting window. Both feeds advanced with A and B alone.
-          </p>
+          </More>
         </section>
         <section className="card">
           <h3>Recorded round prices</h3>
@@ -114,10 +115,10 @@ export default function Quorum() {
             <h3>Current guard</h3>
             <AddressLink id={live.contracts.guard} />
           </div>
-          <p>
+          <More>
             All temporary signers have stopped. A stale reading is expected once the 300-second freshness window
             expires.
-          </p>
+          </More>
           <Query load={latest} title="Check current feed age">
             {(result) => (
               <div className="op-stack">

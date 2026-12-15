@@ -4,6 +4,7 @@ import { reader, fmt } from "../chain";
 import { verifyWasm } from "./receipt";
 import { Tx, AddressLink, Query } from "./shared";
 
+import { More } from "../ui";
 async function observe() {
   await verifyWasm(run.contract, run.wasmHash);
   const v = await reader(run.contract);
@@ -64,10 +65,10 @@ export default function Hedge() {
             <small>{new Date(Number(item.at) * 1000).toUTCString()}</small>
             <Tx id={item.tx} label="Hedge trade" />
           </div>
-          <p>
+          <More>
             The operator traded mock SEP-41 tokens at a dedicated testnet venue. Both legs settled in one
             transaction. The position closed when the index holder sold. No real stocks changed hands.
-          </p>
+          </More>
         </section>
         <section className="card">
           <h3>Execution sequence</h3>
@@ -115,10 +116,10 @@ export default function Hedge() {
               <dd>{fmt(BigInt(run.config.max_day), 7)} H7USD</dd>
             </div>
           </dl>
-          <p>
+          <More>
             The second pass found no position change and sent no duplicate order. The contract also checks quote
             age, price drift, authorization and order sequence.
-          </p>
+          </More>
           <a className="op-tx" href="#studio/risk">
             Model a different hedge →
           </a>

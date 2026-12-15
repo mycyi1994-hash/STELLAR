@@ -1,6 +1,6 @@
 // Small shared pieces: status pill, account chip, sheet, progress track, countdown ring.
 import { ReactNode, useEffect, useState } from "react";
-import { Check, Copy, ExternalLink, FingerprintPattern, Hourglass, KeyRound, LoaderCircle, LogOut, Moon, Wallet, X } from "lucide-react";
+import { Check, Copy, ExternalLink, FingerprintPattern, Hourglass, Info, KeyRound, LoaderCircle, LogOut, Moon, Wallet, X } from "lucide-react";
 import type { Account } from "./account";
 import { Guard, short, until } from "./lib";
 
@@ -147,5 +147,17 @@ export function Countdown({ left, total, size = 40 }: { left: number; total: num
       </svg>
       <b>{left}</b>
     </span>
+  );
+}
+
+// Long explanations stay folded behind an info icon until someone asks for them.
+export function More({ children, label = "Details" }: { children: ReactNode; label?: string }) {
+  return (
+    <details className="more">
+      <summary aria-label={label} title={label}>
+        <Info size={15} />
+      </summary>
+      <div className="more-body">{children}</div>
+    </details>
   );
 }

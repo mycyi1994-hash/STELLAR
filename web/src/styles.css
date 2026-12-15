@@ -526,6 +526,7 @@ a.node.guard3 { color: inherit; text-decoration: none; }
   .trade, .order, .filled, .onboard, .setup { order: 4; }
   .stocks-wrap { order: 5; }
   .tape-wrap { order: 6; }
+  .studio-link { order: 6; }
   .worth { order: 1; }
   .borrow { order: 5; }
   .under { order: 5; }
@@ -564,3 +565,10 @@ a.node.guard3 { color: inherit; text-decoration: none; }
 .studio-link svg { color:var(--yellow); }
 .studio-link span { margin-left:auto; color:#b6b6c9; font-size:12px; }
 .studio-link:hover { border-color:var(--yellow); }
+
+/* Folded explanation behind an info icon */
+details.more { margin: 6px 0; }
+details.more > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more[open] > summary { color: var(--text); }
+.more-body { margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.5; }

@@ -11,6 +11,7 @@ import example from "../../deployments/factory-example-testnet.json";
 import early from "../../deployments/lab-testnet.json";
 import quorum from "../../deployments/quorum-proof.json";
 
+import { More } from "./ui";
 function Receipt({ label, tx }: { label: string; tx: string }) {
   return (
     <a className="o7-ticket" target="_blank" rel="noreferrer" href={txUrl(tx)}>
@@ -99,10 +100,10 @@ export default function Proof() {
           <h2>
             <Layers3 size={21} /> Basket reserves
           </h2>
-          <p>
+          <More>
             Replay the issuance and in-kind redemption of fixed lots. Both examples use mock tokens. The hybrid
             example designates one synthetic leg. Neither holds real shares.
-          </p>
+          </More>
           <div className="o7-presets">
             {["Fully backed", "Hybrid"].map((s, i) => (
               <button key={s} aria-pressed={mixed === !!i} onClick={() => setMixed(!!i)}>
@@ -140,10 +141,10 @@ export default function Proof() {
           <h2>
             <ShieldCheck size={21} /> Two of three signers
           </h2>
-          <p>
+          <More>
             Two disposable keys signed each scripted feed. A third key stayed offline. This isolated run
             demonstrates consensus. The public sMAG7 vault and Factory still use the original relayer.
-          </p>
+          </More>
           <div className="o7-steps">
             {quorum.signers.map((s, i) => (
               <span key={s} title={s}>
@@ -204,10 +205,10 @@ export default function Proof() {
           <h2>
             <ShieldCheck size={21} /> Early close
           </h2>
-          <p>
+          <More>
             With both scripted feeds in agreement, the isolated guard still refused the 13:00 New York close on
             December 24. The fixture supplies a test date.
-          </p>
+          </More>
           <dl className="o7-facts">
             <dt>Price gap</dt>
             <dd>{early.gap / 100}%</dd>
@@ -220,10 +221,10 @@ export default function Proof() {
           </a>
         </section>
       </div>
-      <p>
+      <More>
         Check code reads the deployed WebAssembly and compares its SHA-256 with the saved deployment record. This
         checks code identity only. Testnet records can expire.
-      </p>
+      </More>
     </div>
   );
 }

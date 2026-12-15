@@ -8,6 +8,7 @@ import history from "./riskHistory.json";
 import { symbols, validate, type Plan } from "./factoryPlan";
 import "./risk.css";
 
+import { More } from "./ui";
 function readDraft(): Plan | null {
   try {
     const raw = sessionStorage.getItem("orbit7.studio.basket.v1");
@@ -367,10 +368,10 @@ export default function Risk({ snap }: { snap?: Market | null }) {
       <div className="rk-grid">
         <section className="card rk-stress">
           <h2>Stress test</h2>
-          <p>
+          <More>
             One price shock over the same period, with entry, exit and financing costs. Negative vault equity
             means claims exceed assets.
-          </p>
+          </More>
           <table>
             <thead>
               <tr>
@@ -392,10 +393,10 @@ export default function Risk({ snap }: { snap?: Market | null }) {
               })}
             </tbody>
           </table>
-          <p>
+          <More>
             “With hedge” adds outside P&amp;L to vault equity. Holders can claim only the assets inside the
             vault.
-          </p>
+          </More>
         </section>
         <section className="card rk-policy">
           <h2>
@@ -438,10 +439,10 @@ export default function Risk({ snap }: { snap?: Market | null }) {
           <strong className={candidate.passes ? "up" : "down"} role="status">
             {candidate.passes ? "Within issuance limit" : "Refund in full · no fee"}
           </strong>
-          <p>
+          <More>
             Wider gaps lower the limit. Buyers pay up to 100 extra bps as the pool fills. The vault sets aside
             20% of fees while claims remain. PriceGuard must still approve the fill.
-          </p>
+          </More>
         </section>
       </div>
     </div>
