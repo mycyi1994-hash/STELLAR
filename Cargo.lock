@@ -1248,10 +1248,27 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "orbit7-backing"
+version = "0.1.0"
+dependencies = [
+ "orbit7-index",
+ "orbit7-sep41",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-clock"
 version = "0.1.0"
 dependencies = [
  "orbit7-session",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "orbit7-factory"
+version = "0.1.0"
+dependencies = [
+ "orbit7-weighted",
  "soroban-sdk",
 ]
 
@@ -1277,6 +1294,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit7-lab-fixture"
+version = "0.1.0"
+dependencies = [
+ "orbit7-guard",
+ "orbit7-session",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-navfeed"
 version = "0.1.0"
 dependencies = [
@@ -1291,6 +1317,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit7-quorum"
+version = "0.1.0"
+dependencies = [
+ "orbit7-clock",
+ "orbit7-guard",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-sep41"
 version = "0.1.0"
 dependencies = [
@@ -1301,6 +1336,18 @@ dependencies = [
 [[package]]
 name = "orbit7-session"
 version = "0.1.0"
+
+[[package]]
+name = "orbit7-weighted"
+version = "0.1.0"
+dependencies = [
+ "orbit7-clock",
+ "orbit7-guard",
+ "orbit7-navfeed",
+ "orbit7-oracle",
+ "orbit7-sep41",
+ "soroban-sdk",
+]
 
 [[package]]
 name = "p256"

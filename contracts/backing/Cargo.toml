@@ -1,0 +1,19 @@
+[package]
+name = "orbit7-backing"
+description = "Fixed-lot, in-kind SEP-41 basket for test assets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+orbit7-sep41 = { path = "../sep41" }
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+orbit7-index = { path = "../index" }

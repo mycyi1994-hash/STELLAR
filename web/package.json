@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && npm pack ../sdk --pack-destination dist",
     "preview": "vite preview",
     "e2e": "playwright test",
     "video": "node scripts/video.mjs"

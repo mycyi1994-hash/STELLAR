@@ -1,0 +1,49 @@
+{
+  "network": "testnet",
+  "scripted": true,
+  "observedAt": "2026-12-15T16:15:15.848Z",
+  "signers": [
+    "GA7BRI6SPMEQFHILSCYE5HLGTNYOKSFDAIDVLU7EPWAOIBETPHHKPDNE",
+    "GBHEWRQDO5JFV4VPNCPTPLUYD7UMZTSPW4SU7DGHLEVCMPIALQRAXHON",
+    "GAR4CADTDL4EWNDHCD2F36PH7IVOSXZ7FHHHBRC7M37QJIKIDQXMOPJ5"
+  ],
+  "contracts": {
+    "indexRelay": "CDMCHU7SEMFE4GI6BUXCGTMS7LHOAEL7CAW554Q7PGVNEK52OO2HSQF3",
+    "checkRelay": "CCE4RJQED5WBW4GZTPIAZGPRQRQMWI7DKDSKZYDTGJ645TKVGC64XP7V",
+    "guard": "CAIC2OVVGMOTD26XG6KMCW5SREOV6ZINN2AE4JKO7CINMACC2LQWPVPX",
+    "clock": "CDJU3UJ576XTFEFCTXHF24D5FE5VSHN3RBPSRJIQLEV5UWNRADNPWVWQ"
+  },
+  "wasm": {
+    "clock": "8f46b7436833d537bd792a136ec63ed129277252ab867889eee107d6e4deb931",
+    "guard": "6d72b67f188755d34eb5b93e0bc339bbdd66a8e03cf84c84d8eeac234ca62ed8",
+    "quorum": "c90e6ccb985884193cbb9a42adb3aa8c6643e802b3ff112cd78f5e1549368303"
+  },
+  "deploymentTransactions": {
+    "indexRelay": "90ce89fb25fdc3c73a561ecf0f82e00d1a64a71d43b4745fa4674618d6b023b1",
+    "checkRelay": "80044b4afa755df4c52a9954769e49dd3b788d889e4b913554105ae6cb6ee61f",
+    "clock": "5170969eafa229cd1d355099885ba5efb573ac7d49890556a0858b3cca9cfd93",
+    "guard": "80de4310836a6e089e1ba8d501872e444a927af7b459e67a3a0a2eb6341c2f72"
+  },
+  "feeds": {
+    "index": {
+      "transactions": [
+        "816fadd39cdb7953f02ac856435577887a91c04a0253f2db710e9546a1ac2eea",
+        "640c42510b53b8ca7c5c3fc6c06a0ae2470642a2b0471ca7bca1ed5852305ea6"
+      ],
+      "participants": 3,
+      "confirmedAt": 1797351298
+    },
+    "check": {
+      "transactions": [
+        "29825bcf3c99f55be53d084b76b246c847638e9bd463eeb154fa44ea15d61c9c",
+        "4fae341b473605df42c5ff0727db1e2eb6a89fb3c5328b09689bf12f575af9e1"
+      ],
+      "participants": 3,
+      "confirmedAt": 1797351298
+    }
+  },
+  "verdict": {
+    "reason": 0,
+    "maxGapBps": 49
+  }
+}

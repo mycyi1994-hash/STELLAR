@@ -1,0 +1,357 @@
+import { useEffect, useState } from "react";
+import { ArrowLeft, ArrowUpRight, LoaderCircle, RefreshCw } from "lucide-react";
+import { StrKey } from "@stellar/stellar-sdk";
+import type { StudioProps } from "./Studio";
+import {
+  C,
+  Holdings,
+  Market,
+  contractUrl,
+  explainError,
+  fmt,
+  parse7,
+  readHoldings,
+  readMarket,
+  reader,
+  txUrl,
+  usd7,
+} from "./chain";
+import { short } from "./lib";
+import { Badge } from "./viz";
+import record from "../../deployments/factory-testnet.json";
+
+export const factoryId = record.factory;
+export async function findVault(creator: string, symbol: string): Promise<string> {
+  if (!StrKey.isValidEd25519PublicKey(creator) && !StrKey.isValidContract(creator))
+    throw Error("Check the creator's Stellar public address.");
+  if (!/^s[A-Z0-9]{2,9}$/.test(symbol)) throw Error("Enter a ticker like sAI.");
+  const id = (await (await reader(factoryId)).lookup({ creator, symbol })).result;
+  if (!id) throw Error("No vault registered for this creator and ticker.");
+  return id;
+}
+
+type Snapshot = {
+  m: Market;
+  h: Holdings | null;
+  symbol: string;
+  weights: number[];
+  next: number;
+  risk: { buy_fee_bps: number; sell_fee_bps: number; issue_cap_bps: number; reserve_usd: bigint };
+};
+async function state(id: string, owner: string, address?: string): Promise<Snapshot> {
+  const v = await reader(id);
+  const [cfg, sym, target, risk, m, h] = await Promise.all([
+    v.config(),
+    v.symbol(),
+    v.target_weights(),
+    v.risk_info(),
+    readMarket(id),
+    address ? readHoldings(address, id) : null,
+  ]);
+  if (
+    cfg.result.admin !== owner ||
+    cfg.result.guard !== C.guard ||
+    cfg.result.usd !== C.usd ||
+    !risk.result.enabled ||
+    target.result?.length !== m.components.length
+  )
+    throw Error("Unexpected vault configuration.");
+  return {
+    m,
+    h,
+    symbol: sym.result,
+    weights: target.result,
+    risk: risk.result,
+    next: Number(m.pool.last_rebalance) + Number(cfg.result.rebalance_interval),
+  };
+}
+const actions = ["Buy", "Sell", "Supply LP", "Withdraw LP"] as const;
+type Action =
+  | (typeof actions)[number]
+  | "Settle"
+  | "Cancel order"
+  | "Rebalance"
+  | "Pause entries"
+  | "Resume entries";
+type Props = Pick<StudioProps, "account" | "onboard"> & { id: string; owner: string; back: () => void };
+export function CustomVault({ id, owner, account, onboard, back }: Props) {
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [action, choose] = useState<(typeof actions)[number]>("Buy");
+  const [qty, edit] = useState("");
+  const [refresh, bump] = useState(0);
+  const [busy, wait] = useState(false);
+  const [review, confirm] = useState<Action | null>(null);
+  const [error, fail] = useState("");
+  const [readErr, warn] = useState("");
+  const [tx, receipt] = useState("");
+  const amount = parse7(qty);
+  useEffect(() => {
+    let stopped = false,
+      timer = 0;
+    async function update() {
+      try {
+        const fresh = await state(id, owner, account?.address);
+        if (!stopped) {
+          setSnap(fresh);
+          warn("");
+        }
+      } catch (e) {
+        if (!stopped) warn(explainError(e));
+      }
+      if (!stopped) timer = window.setTimeout(update, 12000);
+    }
+    void update();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [id, owner, account?.address, refresh]);
+  async function submit(kind: Action) {
+    if (!account || busy || readErr) return;
+    wait(true);
+    fail("");
+    receipt("");
+    const user = account.address;
+    try {
+      const hash = await account.send(async (w) => {
+        const v = await w.at(id);
+        switch (kind) {
+          case "Buy":
+            return v.place_buy({ user, usd_in: amount });
+          case "Sell":
+            return v.place_sell({ user, shares: amount });
+          case "Supply LP":
+            return v.lp_deposit({ user, usd_in: amount });
+          case "Withdraw LP":
+            return v.lp_withdraw({ user, lp_shares: amount });
+          case "Settle":
+            return v.settle({ max: 10 });
+          case "Cancel order":
+            return v.cancel({ user });
+          case "Rebalance":
+            return v.rebalance();
+          case "Pause entries":
+          case "Resume entries":
+            return v.set_paused({ paused: kind === "Pause entries" });
+        }
+      });
+      receipt(hash);
+      edit("");
+      setSnap(null);
+      bump((x) => x + 1);
+    } catch (e) {
+      fail(explainError(e));
+    } finally {
+      wait(false);
+      confirm(null);
+    }
+  }
+  const details =
+    snap &&
+    (() => {
+      const { m, h, weights, risk, symbol, next } = snap;
+      const unit = action === "Sell" ? symbol : action === "Withdraw LP" ? "LP units" : "USDC";
+      const available = h && (action === "Sell" ? h.shares : action === "Withdraw LP" ? h.lp : h.usd);
+      const allowed =
+        !!h &&
+        amount > 0n &&
+        /^\d{1,15}(\.\d{1,7})?$/.test(qty) &&
+        amount <= (available ?? 0n) &&
+        (action !== "Buy" || amount <= 1000n * 10000000n) &&
+        (!m.pool.paused || action === "Sell" || action === "Withdraw LP") &&
+        (action.endsWith("LP") ? m.nav.live : !h.order);
+      return (
+        <div className="o7-layout">
+          <section className="card">
+            <div className="o7-heading">
+              <div>
+                <small>{symbol} · NAV</small>
+                <h1>${fmt(m.nav.nav, 8)}</h1>
+              </div>
+              <span className={m.nav.live ? "up" : "down"}>
+                {m.nav.live ? "Guard passing" : "Prices on hold"}
+                {m.pool.paused ? " · Paused" : ""}
+              </span>
+            </div>
+            <a className="o7-proof" href={contractUrl(id)} target="_blank" rel="noreferrer">
+              Vault {short(id)} · Created by {short(owner)} <ArrowUpRight size={15} />
+            </a>
+            <dl className="o7-facts">
+              {m.components.map((c, i) => (
+                <div key={c.symbol}>
+                  <dt>
+                    <Badge sym={c.symbol} size={22} /> {c.symbol}
+                  </dt>
+                  <dd>
+                    {c.weight_bps / 100}% <small>target {weights[i] / 100}%</small>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <dl className="o7-facts">
+              <dt>Pool assets</dt>
+              <dd>{usd7(m.pool.assets)}</dd>
+              <dt>LP equity</dt>
+              <dd>{usd7(m.pool.lp_equity)}</dd>
+              <dt>Fee reserve</dt>
+              <dd>{usd7(risk.reserve_usd, 4)}</dd>
+              <dt>Issuance limit</dt>
+              <dd>{risk.issue_cap_bps / 100}%</dd>
+              <dt>Buy / sell fee</dt>
+              <dd>
+                {risk.buy_fee_bps} / {risk.sell_fee_bps} bps
+              </dd>
+              <dt>Open orders</dt>
+              <dd>{m.pool.open_orders}</dd>
+            </dl>
+            <p>Rebalance eligible from {new Date(next * 1000).toLocaleString()}.</p>
+            {account && (
+              <div className="o7-presets">
+                <button disabled={!m.nav.live || m.now < next || !!review} onClick={() => confirm("Rebalance")}>
+                  Rebalance
+                </button>
+                {m.pool.open_orders > 0 && (
+                  <button disabled={!!review || !m.nav.live} onClick={() => confirm("Settle")}>
+                    Settle queue
+                  </button>
+                )}
+                {account.address === owner && (
+                  <button
+                    disabled={!!review}
+                    onClick={() => confirm(m.pool.paused ? "Resume entries" : "Pause entries")}
+                  >
+                    {m.pool.paused ? "Resume" : "Pause"} entries
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+          {!h ? (
+            onboard
+          ) : (
+            <section className="card o7-open">
+              <h2>Testnet wallet</h2>
+              <dl className="o7-facts">
+                <dt>USDC</dt>
+                <dd>{usd7(h.usd)}</dd>
+                <dt>{symbol}</dt>
+                <dd>{fmt(h.shares, 7, 7)}</dd>
+                <dt>LP units</dt>
+                <dd>{fmt(h.lp, 7, 7)}</dd>
+              </dl>
+              {h.order && (
+                <>
+                  <p>
+                    Open {h.order.buy ? "buy" : "sell"} · {fmt(h.order.amount, 7, 7)}{" "}
+                    {h.order.buy ? "USDC" : symbol}
+                  </p>
+                  <button
+                    className="ghost"
+                    disabled={!!review}
+                    onClick={() => confirm(h.ready ? "Settle" : "Cancel order")}
+                  >
+                    {h.ready ? "Settle" : "Cancel order"}
+                  </button>
+                </>
+              )}
+              <div className="o7-presets">
+                {actions.map((a) => (
+                  <button
+                    key={a}
+                    disabled={!!review}
+                    aria-pressed={action === a}
+                    onClick={() => {
+                      choose(a);
+                      edit("");
+                    }}
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+              <label>
+                Amount in {unit}
+                <input
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  disabled={!!review}
+                  value={qty}
+                  onChange={(e) => edit(e.target.value)}
+                />
+              </label>
+              {qty && !allowed && (
+                <small role="alert">
+                  {amount > (available ?? 0n)
+                    ? "Insufficient balance."
+                    : action === "Buy" && amount > 10000000000n
+                      ? "The maximum buy is 1,000 USDC."
+                      : h.order && !action.endsWith("LP")
+                        ? "Resolve your open order first."
+                        : m.pool.paused && (action === "Buy" || action === "Supply LP")
+                          ? "Entries are paused."
+                          : action.endsWith("LP") && !m.nav.live
+                            ? "Wait for a live valuation."
+                            : "Use a positive amount with at most seven decimals."}
+                </small>
+              )}
+              <p>
+                {action.endsWith("LP")
+                  ? "LPs bear index gains. Withdrawals require sufficient remaining equity and a live price."
+                  : "Orders settle against the next qualifying price after 20 seconds. Price and fee can change before settlement. Use Settle once ready."}
+              </p>
+              {review ? (
+                <>
+                  <strong>
+                    {review}
+                    {review === action ? " " + qty + " " + unit : ""} · {short(id)}
+                  </strong>
+                  <button
+                    className="cta"
+                    disabled={busy || !!readErr || (review === action && !allowed)}
+                    onClick={() => submit(review)}
+                  >
+                    {busy ? "Submitting…" : "Confirm on testnet"}
+                  </button>
+                  <button className="ghost" disabled={busy} onClick={() => confirm(null)}>
+                    Go back
+                  </button>
+                </>
+              ) : (
+                <button className="cta" disabled={!allowed || !!readErr} onClick={() => confirm(action)}>
+                  Review {action.toLowerCase()}
+                </button>
+              )}
+            </section>
+          )}
+        </div>
+      );
+    })();
+  return (
+    <div className="o7-factory">
+      <div className="o7-split">
+        <button className="chip in" disabled={busy} onClick={back}>
+          <ArrowLeft size={14} /> Factory
+        </button>
+        <button className="icon-btn sm" onClick={() => bump((x) => x + 1)} aria-label="Refresh vault">
+          <RefreshCw size={16} />
+        </button>
+      </div>
+      {tx && (
+        <a href={txUrl(tx)} className="up" target="_blank" rel="noreferrer">
+          Transaction confirmed · {short(tx)} ↗
+        </a>
+      )}
+      {(readErr || error) && (
+        <p role="alert" className="down">
+          {readErr || error}
+        </p>
+      )}
+      {details ||
+        (!readErr && (
+          <div className="center-pad">
+            <LoaderCircle className="spin-ico" aria-label="Reading vault" />
+          </div>
+        ))}
+    </div>
+  );
+}

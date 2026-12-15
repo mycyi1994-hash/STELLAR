@@ -1,0 +1,471 @@
+import { useState, useEffect, useMemo } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  Download,
+  Equal,
+  LoaderCircle,
+  Plus,
+  Search,
+  ShieldCheck,
+  X,
+} from "lucide-react";
+import { C, D7, NAMES, contractUrl, explainError, reader, txUrl } from "./chain";
+import { short } from "./lib";
+import { BRAND, Badge } from "./viz";
+import type { StudioProps } from "./Studio";
+import { callArgs, equal, Plan, presets, symbols, validate, Weights } from "./factoryPlan";
+import example from "../../deployments/factory-example-testnet.json";
+import { CustomVault, findVault, factoryId } from "./CustomVault";
+
+const storeKey = "orbit7.studio.basket.v1";
+const initial = { symbol: "sAI", weights: presets[0].allocations as Weights, fee: "30", days: "30", seed: "500" };
+function load() {
+  try {
+    const p = JSON.parse(sessionStorage.getItem(storeKey) || "null");
+    if (
+      p &&
+      typeof p.symbol === "string" &&
+      p.weights &&
+      Object.values(p.weights).every(Number.isInteger) &&
+      [p.seed, p.days, p.fee].every((x) => typeof x === "string")
+    )
+      return p as typeof initial;
+  } catch {
+    /* optional draft */
+  }
+  return initial;
+}
+function download(plan: Plan) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2) + "\n"], { type: "application/json" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = plan.symbol + ".json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export default function Factory({ market, account, onboard }: StudioProps) {
+  const [draft, update] = useState(load);
+  const { weights, symbol, days, fee, seed } = draft;
+  const [review, setReview] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [receipt, setReceipt] = useState("");
+  const [vault, setVault] = useState("");
+  const [creator, setCreator] = useState("");
+  const [lookup, setLookup] = useState("");
+  const [finding, setFinding] = useState(false);
+  const [lookupErr, setLookupErr] = useState("");
+  const [owner, setOwner] = useState("");
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(storeKey, JSON.stringify(draft));
+    } catch {
+      /* optional */
+    }
+  }, [draft]);
+  useEffect(() => {
+    setReview(false);
+    setReceipt("");
+    setError("");
+  }, [draft, account?.address]);
+  const plan: Plan = useMemo(() => {
+    const components = symbols.filter((k) => Object.hasOwn(weights, k));
+    return {
+      components,
+      symbol,
+      weights_bps: components.map((k) => weights[k]),
+      fee_bps: fee === "" ? NaN : Number(fee),
+      rebalance_interval: Number(days) * 86400,
+      seed_usdc: Number(seed),
+    };
+  }, [draft]);
+  const total = plan.weights_bps.reduce((a, b) => a + b, 0);
+  const problem = validate(plan);
+  const patch = (changes: Partial<typeof draft>) => update({ ...draft, ...changes });
+  function toggle(key: string) {
+    const names = new Set(plan.components);
+    if (names.has(key)) names.delete(key);
+    else names.add(key);
+    patch({ weights: equal([...names]) });
+  }
+  async function open(creatorId: string, ticker: string) {
+    setFinding(true);
+    setLookupErr("");
+    try {
+      const id = await findVault(creatorId.trim(), ticker.trim());
+      setOwner(creatorId.trim());
+      setVault(id);
+    } catch (e) {
+      setLookupErr(explainError(e));
+    } finally {
+      setFinding(false);
+    }
+  }
+  async function create() {
+    if (!account || !review || problem || !factoryId || pending) return;
+    setError("");
+    setPending(true);
+    try {
+      const args = callArgs(plan, account.address);
+      const verdict = (await (await reader(C.guard)).verdict({ assets: plan.components })).result;
+      if (verdict.reason !== 0)
+        throw Error("PriceGuard has paused this basket. Wait for a new valid quote before launching.");
+      const factory = await reader(factoryId);
+      const cfg = (await factory.config()).result;
+      if (cfg.usd !== C.usd || cfg.guard !== C.guard)
+        throw Error("Factory assets or guard do not match the configured deployment.");
+      if ((await factory.lookup({ creator: account.address, symbol })).result)
+        throw Error("You already deployed this ticker. Open it below.");
+      const balance = (await (await reader(C.usd)).balance({ id: account.address })).result;
+      if (BigInt(balance) < BigInt(plan.seed_usdc) * D7)
+        throw Error("Insufficient test USDC. Lower the seed or refill your wallet.");
+      const tx = await account.send(async (w) => (await w.at(factoryId)).create(args));
+      setReceipt(tx);
+      setReview(false);
+      setCreator(account.address);
+      setLookup(symbol);
+      await open(account.address, symbol);
+    } catch (e) {
+      setError(explainError(e));
+    } finally {
+      setPending(false);
+    }
+  }
+  if (vault)
+    return (
+      <CustomVault
+        key={vault + (account?.address ?? "")}
+        id={vault}
+        owner={owner}
+        account={account}
+        onboard={onboard}
+        back={() => setVault("")}
+      />
+    );
+  const status = !factoryId
+    ? "No testnet factory configured. Export this plan to use the CLI."
+    : !market
+      ? "Waiting for a live price check."
+      : market.nav.state !== 0
+        ? "Market closed. Save the plan and launch after reopening."
+        : "";
+  return (
+    <div className="o7-factory">
+      <div className="o7-heading">
+        <div>
+          <small>INDEX FACTORY · TESTNET</small>
+          <h1>Build an index</h1>
+        </div>
+        <button
+          className="chip in"
+          disabled={pending || finding}
+          onClick={() => open(example.creator, example.symbol)}
+        >
+          {finding ? "Checking registry…" : "Open sAI demo vault"} <ArrowUpRight size={14} />
+        </button>
+      </div>
+      {lookupErr && (
+        <span className="down" role="alert">
+          {lookupErr}
+        </span>
+      )}
+      <div className="o7-layout">
+        <section className="main">
+          <fieldset className="card" disabled={pending || review}>
+            <div className="o7-split">
+              <h2>Choose your basket</h2>
+              <button
+                className="chip in"
+                disabled={!plan.components.length}
+                onClick={() => patch({ weights: equal(plan.components) })}
+              >
+                <Equal size={15} /> Equal weights
+              </button>
+            </div>
+            <div className="o7-presets">
+              {presets.map((p) => (
+                <button
+                  key={p.symbol}
+                  aria-pressed={
+                    symbol === p.symbol && symbols.every((k) => weights[k] === (p.allocations as Weights)[k])
+                  }
+                  onClick={() => patch({ symbol: p.symbol, weights: { ...p.allocations } })}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+            <div className="o7-rows">
+              {symbols.map((key) => {
+                const active = Object.hasOwn(weights, key);
+                const set = (n: number) =>
+                  patch({ weights: { ...weights, [key]: Math.min(10000, Math.max(0, n)) } });
+                return (
+                  <div key={key} className={"o7-row" + (active ? "" : " is-off")}>
+                    <button
+                      className="o7-name"
+                      aria-pressed={active}
+                      aria-label={(active ? "Remove " : "Add ") + key}
+                      onClick={() => toggle(key)}
+                    >
+                      <Badge sym={key} size={32} />
+                      <span>
+                        <b>{key}</b>
+                        <small>{NAMES[key]}</small>
+                      </span>
+                    </button>
+                    {active ? (
+                      <>
+                        <input
+                          type="range"
+                          aria-label={key + " allocation"}
+                          min={0}
+                          max={10000}
+                          step={1}
+                          value={weights[key]}
+                          style={{ accentColor: BRAND[key] }}
+                          onChange={(e) => set(Number(e.target.value))}
+                        />
+                        <label className="o7-field">
+                          <input
+                            aria-label={key + " percent"}
+                            type="number"
+                            min="0"
+                            max="100"
+                            step=".01"
+                            value={weights[key] / 100 || ""}
+                            onChange={(e) => set(Math.round(Number(e.target.value) * 100))}
+                          />
+                          %
+                        </label>
+                      </>
+                    ) : (
+                      <span className="o7-unused">Available</span>
+                    )}
+                    <button
+                      className="icon-btn sm"
+                      aria-label={(active ? "Exclude " : "Include ") + key}
+                      onClick={() => toggle(key)}
+                    >
+                      {active ? <X size={15} /> : <Plus size={16} />}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="o7-split">
+              <small>Adding or removing a stock resets weights equally.</small>
+              <strong className={total === 10000 ? "up" : "down"}>{(total / 100).toFixed(2)}%</strong>
+            </div>
+          </fieldset>
+          <fieldset className="card" disabled={pending || review}>
+            <h2>Launch settings</h2>
+            <div className="o7-inputs">
+              <label>
+                Ticker
+                <span className="o7-field">
+                  s
+                  <input
+                    aria-label="Ticker"
+                    maxLength={9}
+                    value={symbol.slice(1)}
+                    onChange={(e) =>
+                      patch({ symbol: "s" + e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })
+                    }
+                  />
+                </span>
+              </label>
+              <label>
+                Rebalance every
+                <span className="o7-field">
+                  <input
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={days}
+                    onChange={(e) => patch({ days: e.target.value })}
+                  />
+                  days
+                </span>
+              </label>
+              <label>
+                Base fee
+                <span className="o7-field">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={fee}
+                    onChange={(e) => patch({ fee: e.target.value })}
+                  />
+                  bps
+                </span>
+              </label>
+              <label>
+                Initial liquidity
+                <span className="o7-field">
+                  <input
+                    type="number"
+                    min={25}
+                    max={1000000}
+                    value={seed}
+                    onChange={(e) => patch({ seed: e.target.value })}
+                  />
+                  USDC
+                </span>
+              </label>
+            </div>
+            <p>
+              Rebalancing becomes available after this interval. A keeper or a user must submit it. The creator can
+              pause buys and new liquidity.
+            </p>
+          </fieldset>
+        </section>
+        <aside className="main">
+          <div className="card o7-summary">
+            <div className="o7-split">
+              <h2>{review ? "Review launch" : "Allocation"}</h2>
+              <button className="chip in" disabled={!!problem} onClick={() => download(plan)}>
+                <Download size={14} /> JSON
+              </button>
+            </div>
+            <div className="o7-ring">
+              <svg viewBox="0 0 200 200" aria-hidden="true">
+                <circle cx="100" cy="100" r="85" fill="none" stroke="var(--line)" strokeWidth="14" />
+                {plan.components.map((k, i) => {
+                  const width = (weights[k] / Math.max(total, 10000)) * 100;
+                  const start =
+                    (plan.weights_bps.slice(0, i).reduce((a, b) => a + b, 0) / Math.max(total, 10000)) * 100;
+                  return (
+                    <circle
+                      key={k}
+                      cx="100"
+                      cy="100"
+                      r="85"
+                      pathLength="100"
+                      fill="none"
+                      stroke={BRAND[k]}
+                      strokeWidth="14"
+                      strokeDasharray={Math.max(0, width - 0.45) + " 100"}
+                      strokeDashoffset={-start}
+                      transform="rotate(-90 100 100)"
+                    />
+                  );
+                })}
+              </svg>
+              <div>
+                <b>{symbol}</b>
+                <small>{plan.components.length} stocks</small>
+              </div>
+            </div>
+            <div className="o7-legend">
+              {plan.components.map((k) => (
+                <span key={k}>
+                  <i style={{ background: BRAND[k] }} />
+                  {k} {weights[k] / 100}%
+                </span>
+              ))}
+            </div>
+            <dl className="o7-facts">
+              <dt>Launch NAV</dt>
+              <dd>$100.00</dd>
+              <dt>Initial LP deposit</dt>
+              <dd>{Number(seed).toLocaleString("en-US")} USDC</dd>
+              <dt>Buy fee range</dt>
+              <dd>
+                {Number(fee)}–{Number(fee) + 100} bps
+              </dd>
+              <dt>Sale fee</dt>
+              <dd>{Number(fee)} bps</dd>
+            </dl>
+            <p>
+              <ShieldCheck size={15} /> The buy fee rises with utilization. 20% of fees go to a reserve while
+              claims are open. As prices diverge the issuance limit falls from 80% to 40% of LP equity.
+            </p>
+            <p>
+              This synthetic index buys no shares. As the first LP, you can lose the entire deposit if the index
+              rises.{" "}
+              <a href="#studio/risk">
+                Stress test <ArrowUpRight size={13} />
+              </a>
+            </p>
+            {factoryId && (
+              <a className="o7-proof" href={contractUrl(factoryId)} target="_blank" rel="noreferrer">
+                Factory {short(factoryId)} <ArrowUpRight size={14} />
+              </a>
+            )}
+            {problem && (
+              <p role="alert" className="down">
+                {problem}
+              </p>
+            )}
+            {status && <p>{status}</p>}
+            {review && account && (
+              <p>
+                Authorize {short(account.address)} to create {symbol} and deposit {seed} test USDC in one
+                transaction.
+              </p>
+            )}
+            {account && !receipt && (
+              <button
+                className="cta"
+                disabled={!!problem || !!status || pending}
+                onClick={() => (review ? create() : setReview(true))}
+              >
+                {pending ? <LoaderCircle className="spin-ico" /> : review ? "Create & fund index" : "Review index"}{" "}
+                {!pending && <ArrowRight size={18} />}
+              </button>
+            )}
+            {review && !pending && (
+              <button className="ghost" onClick={() => setReview(false)}>
+                Edit plan
+              </button>
+            )}
+            {error && (
+              <p role="alert" className="down">
+                {error}
+              </p>
+            )}
+            {receipt && (
+              <a className="up" href={txUrl(receipt)} target="_blank" rel="noreferrer">
+                <Check size={16} /> Created · View transaction
+              </a>
+            )}
+          </div>
+          {!account && onboard}
+          <form
+            className="card o7-open"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void open(creator || account?.address || "", lookup || symbol);
+            }}
+          >
+            <h2>Open an existing index</h2>
+            <p>Tickers belong to individual creators. Check both fields before trading.</p>
+            <label>
+              Creator address
+              <input
+                placeholder={account?.address || "G… or C…"}
+                value={creator}
+                onChange={(e) => setCreator(e.target.value)}
+                required={!account}
+              />
+            </label>
+            <label>
+              Index ticker
+              <input placeholder={symbol} value={lookup} onChange={(e) => setLookup(e.target.value)} />
+            </label>
+            <button className="ghost" disabled={!factoryId || finding || pending}>
+              <Search size={16} />
+              {finding ? "Searching…" : "Find vault"}
+            </button>
+            {lookupErr && <span className="down">{lookupErr}</span>}
+          </form>
+        </aside>
+      </div>
+    </div>
+  );
+}

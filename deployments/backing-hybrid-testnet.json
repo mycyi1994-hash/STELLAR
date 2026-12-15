@@ -1,0 +1,129 @@
+{
+  "network": "testnet",
+  "mockAssets": true,
+  "hybrid": true,
+  "completedAt": "2026-12-15T16:11:01.311Z",
+  "contract": "CAUDAZFZQNO5HKYEUO4HKPW4XDWYPJ4QSJLR2T7VJPNHLFRBQTVCYQDA",
+  "wasmHash": "4f0e4191947d617ff72b3936a2e14166b30d930baee88a14e3cc8180a0e1be84",
+  "holder": "GBXO2WYKATHI32PFD6EEEFQZMJDVFL2XXELC3PVQDJEG3PUGPY3DO3NX",
+  "issuer": "GBMAQB7KHO4FFVUM3SM3KHA4VFLKH2OQIWA6UJ6RGZCV2QC5FKY4HFTE",
+  "assets": [
+    {
+      "token": "CAMN5KABZRW2ZNTKLWOAR72ELNQV53ODYR476LLLH6RQ3EVTYQJAENCM",
+      "units": "2500000",
+      "synthetic": false,
+      "code": "O7MOCKA"
+    },
+    {
+      "token": "CA5EZ6DEDWAN6JBDWAK4LN6S57V4XRTUAG6Q3LEUW7OCUDXBL6FH7O7K",
+      "units": "1250000",
+      "synthetic": true,
+      "code": "O7MOCKS"
+    }
+  ],
+  "transactions": [
+    {
+      "step": "Issue mock assets",
+      "hash": "01b9b99539275457b62b56c961a1a0d220f27d246e801e2d95f310450a6223bb"
+    },
+    {
+      "step": "O7MOCKA",
+      "hash": "a36fc1cb727d810e568c5956fa4ca1da9adb69f32953a576b98a3f07885918d5"
+    },
+    {
+      "step": "O7MOCKS",
+      "hash": "a502c2a1c4e73ae871be0549d1f7ff28897c0105883301472d9aa0ef25029258"
+    },
+    {
+      "step": "Upload basket",
+      "hash": "cb823a79d4d1a3c4708120125f0bd754cd7155c06eeba3c996e9db6b85312305"
+    },
+    {
+      "step": "Deploy",
+      "hash": "6adf6eefa45f6f6293d6bf9ed1f1cc13d347416fd6a1f277262425a415d01e46"
+    },
+    {
+      "step": "issue 8",
+      "hash": "fd7495d25ee0aa8720b259a9eb1ae7f759625b253903f9ca6ea1cc2772b1901b"
+    },
+    {
+      "step": "redeem 3",
+      "hash": "ccb9e8fe244cb6f8722f723f6d0665901cc346c88c3a74e14c5b0550e73baa47"
+    },
+    {
+      "step": "redeem 5",
+      "hash": "58468485317d3742a4b1b8204d3f5e4011439201299b7231fa9b87b64bd6b63c"
+    }
+  ],
+  "checks": [
+    {
+      "remaining": "8",
+      "reserves": [
+        {
+          "held": "20000000",
+          "leg": {
+            "synthetic": false,
+            "token": "CAMN5KABZRW2ZNTKLWOAR72ELNQV53ODYR476LLLH6RQ3EVTYQJAENCM",
+            "units": "2500000"
+          },
+          "required": "20000000"
+        },
+        {
+          "held": "10000000",
+          "leg": {
+            "synthetic": true,
+            "token": "CA5EZ6DEDWAN6JBDWAK4LN6S57V4XRTUAG6Q3LEUW7OCUDXBL6FH7O7K",
+            "units": "1250000"
+          },
+          "required": "10000000"
+        }
+      ]
+    },
+    {
+      "remaining": "5",
+      "reserves": [
+        {
+          "held": "12500000",
+          "leg": {
+            "synthetic": false,
+            "token": "CAMN5KABZRW2ZNTKLWOAR72ELNQV53ODYR476LLLH6RQ3EVTYQJAENCM",
+            "units": "2500000"
+          },
+          "required": "12500000"
+        },
+        {
+          "held": "6250000",
+          "leg": {
+            "synthetic": true,
+            "token": "CA5EZ6DEDWAN6JBDWAK4LN6S57V4XRTUAG6Q3LEUW7OCUDXBL6FH7O7K",
+            "units": "1250000"
+          },
+          "required": "6250000"
+        }
+      ]
+    },
+    {
+      "remaining": "0",
+      "reserves": [
+        {
+          "held": "0",
+          "leg": {
+            "synthetic": false,
+            "token": "CAMN5KABZRW2ZNTKLWOAR72ELNQV53ODYR476LLLH6RQ3EVTYQJAENCM",
+            "units": "2500000"
+          },
+          "required": "0"
+        },
+        {
+          "held": "0",
+          "leg": {
+            "synthetic": true,
+            "token": "CA5EZ6DEDWAN6JBDWAK4LN6S57V4XRTUAG6Q3LEUW7OCUDXBL6FH7O7K",
+            "units": "1250000"
+          },
+          "required": "0"
+        }
+      ]
+    }
+  ]
+}

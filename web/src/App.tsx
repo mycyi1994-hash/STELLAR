@@ -1,9 +1,9 @@
-// The app shell: four tabs (Market, Portfolio, Guard, Pool), the header, the bottom tab bar on
+// The app shell: five tabs (Market, Portfolio, Guard, Pool), the header, the bottom tab bar on
 // phones, and the state every tab shares. Prices are Chainlink's (history from
 // web/public/history.json, the live point from the vault); balances, orders, fills and your
 // activity are read from the contracts and their events.
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Check, CircleDollarSign, ExternalLink, Hourglass, Layers, LoaderCircle, Orbit as OrbitIcon, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Shapes, Check, CircleDollarSign, ExternalLink, Hourglass, Layers, LoaderCircle, Orbit as OrbitIcon, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket, usd7 } from "./chain";
@@ -16,14 +16,17 @@ import { Onboard, Trade, notifyFill } from "./trade";
 import { AccountChip, Skeleton, StatusPill } from "./ui";
 import { Donut } from "./viz";
 
-type Tab = "market" | "portfolio" | "guard" | "pool";
+const Studio = lazy(() => import("./Studio"));
+
+type Tab = "studio" | "market" | "portfolio" | "guard" | "pool";
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "market", label: "Market", icon: <TrendingUp size={20} /> },
   { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
   { id: "guard", label: "Guard", icon: <ShieldCheck size={20} /> },
   { id: "pool", label: "Pool", icon: <Layers size={20} /> },
+  { id: "studio", label: "Studio", icon: <Shapes size={20} /> },
 ];
-const tabOf = (h: string): Tab => (TABS.some((t) => `#${t.id}` === h) ? (h.slice(1) as Tab) : "market");
+const tabOf = (h: string): Tab => (h.startsWith("#studio/") ? "studio" : TABS.some((t) => `#${t.id}` === h) ? (h.slice(1) as Tab) : "market");
 
 export function App() {
   const [tab, setTabState] = useState<Tab>(() => tabOf(location.hash));
@@ -41,6 +44,7 @@ export function App() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
   const setTab = useCallback((t: Tab) => {
+    if (t === "studio" && tabOf(location.hash) === t) { location.hash = "studio"; return; }
     setTabState(t);
     history.replaceState(null, "", t === "market" ? location.pathname : `#${t}`);
     scrollTo({ top: 0 });
@@ -153,8 +157,8 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
-    if (m) document.title = `$${fmt(m.nav.nav, 8)} · sMAG7 · Orbit7`;
-  }, [m]);
+    document.title = tab === "studio" ? "Studio · Orbit7" : m ? `$${fmt(m.nav.nav, 8)} · sMAG7 · Orbit7` : "Orbit7";
+  }, [m, tab]);
 
   const refresh = useCallback(async () => {
     await Promise.all([loadMarket(), loadMe()]);
@@ -185,7 +189,7 @@ export function App() {
         </a>
         <nav className="tabs" aria-label="Sections">
           {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+            <button key={t.id} aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
               {t.icon}
               <span>{t.label}</span>
             </button>
@@ -195,18 +199,20 @@ export function App() {
         {me && <AccountChip me={me} onForget={forget} />}
       </header>
 
-      {!m && !mErr && <Skeleton />}
-      {mErr && !m && (
+      {tab === "studio" && <Suspense fallback={<Skeleton />}><Studio market={mErr ? null : m} account={me} onboard={onboard(true)} /></Suspense>}
+      {tab !== "studio" && !m && !mErr && <Skeleton />}
+      {tab !== "studio" && mErr && !m && (
         <div className="card center error">
           <Server size={28} />
           <p>Stellar testnet unreachable</p>
+          <a href="#studio/lab">Open the offline demo</a>
           <button className="ghost" onClick={loadMarket} aria-label="Retry">
             <RefreshCw size={18} />
           </button>
         </div>
       )}
 
-      {m && g && (
+      {tab !== "studio" && m && g && (
         <main key={tab} className="view">
           {tab === "market" && (
             <div className="grid">
@@ -248,7 +254,7 @@ export function App() {
 
       <nav className="tabbar" aria-label="Sections">
         {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+          <button key={t.id} aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
             {t.icon}
             <span>{t.label}</span>
             {t.id === "portfolio" && h?.order && <i className="badge-dot" />}

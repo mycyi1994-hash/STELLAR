@@ -26,7 +26,7 @@ const WALLET_KEY = "orbit7.wallet";
 export type Kind = "passkey" | "key" | "wallet";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tx = any;
-export type Writers = { vault: any; usd: any; pool: any };
+export type Writers = { at: (contractId: string) => Promise<any>; vault: any; usd: any; pool: any };
 export type Account = {
   kind: Kind;
   address: string;
@@ -106,7 +106,7 @@ async function writersFor(publicKey: string, signTransaction: Signer): Promise<W
     contract.Client.from(opts(C.usd)),
     contract.Client.from(opts(BLEND.pool)),
   ]);
-  return { vault, usd, pool };
+  return { vault, usd, pool, at: (id) => contract.Client.from(opts(id)) };
 }
 
 const hashOf = (sent: Tx): string => sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";

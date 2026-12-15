@@ -1,0 +1,33 @@
+{
+  "user": "GDRTCXCWHBUAV7PAXQNN6PTY5YC6CDYGCJWI6CB4RXBGPHSXRXTLXGQC",
+  "vault": "CBXTK6W5G5TDPNTSVHTO76MRMCUKUQVVTEZDNTVXTGHZDDRRJQ3GKBD2",
+  "symbol": "sAI",
+  "testnet": true,
+  "seed": 25,
+  "fund": "54e04deb36fb67a08d5b66d98277dbeb9759cb9bc0c6a451bd9e291172006ed3",
+  "before": {
+    "cash": "250000000",
+    "shares": "0",
+    "buyFeeBps": 30,
+    "sellFeeBps": 30,
+    "reserve": "0"
+  },
+  "buy": "b8ebfea1a2fa86d36b28405c213cc982de47783f33c633f64d6f286c17d0cf3f",
+  "buySettle": "9d029db5a62a6a5bd7315ebe37056d2fa15457a3bf7a0a22a5abf1d305534587",
+  "holding": {
+    "cash": "0",
+    "shares": "2492500",
+    "buyFeeBps": 40,
+    "sellFeeBps": 30,
+    "reserve": "150000"
+  },
+  "sell": "d70cedaedfe1a725d7b6865d15afe8a362020849d7767a9215c843a6cff82c68",
+  "sellSettle": "d87b0992050119c1e64999e62a40b1219aa14f5a20889a7d5f856f6644500888",
+  "after": {
+    "cash": "248502250",
+    "shares": "0",
+    "buyFeeBps": 30,
+    "sellFeeBps": 30,
+    "reserve": "0"
+  }
+}

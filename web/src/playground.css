@@ -1,0 +1,51 @@
+.sdk-play { display:grid; gap:18px; min-width:0; margin-block:12px; }
+.sdk-play h1, .sdk-play h3, .sdk-play p, .sdk-play pre { margin:0; }
+.sdk-play h1 { font-size:clamp(26px,4vw,34px); letter-spacing:-.04em; }
+.sdk-play p { font-size:14px; color:#a9a9ba; line-height:1.55; overflow-wrap:anywhere; }
+.sdk-play header > div:first-child p { margin-top:5px; }
+.sdk-play .sdk-line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
+.sdk-play h3, .sdk-play span, .sdk-play a, .sdk-play .sdk-copy { display:inline-flex; align-items:center; gap:7px; }
+.sdk-play h3 { font-size:17px; }
+.sdk-play h3 svg { color:var(--yellow); }
+.sdk-play a { text-decoration:none; font-size:13px; color:var(--yellow); font-weight:650; }
+.sdk-play a:hover { text-decoration:underline; }
+.sdk-play .sdk-install { font-size:13px; padding:10px 14px; border-radius:16px; background:var(--panel); min-width:0; }
+.sdk-play .sdk-install code { background:none; padding:0; color:#c8c8d8; overflow-wrap:anywhere; }
+.sdk-play .sdk-copy { font-size:12px; border:0; padding:8px 2px; background:none; color:#c3c3d4; }
+.sdk-play .sdk-copy:hover { color:var(--text); }
+.sdk-play .sdk-grid { display:grid; grid-template-columns:186px minmax(0,1.15fr) minmax(0,1fr); gap:14px; align-items:start; }
+.sdk-play .sdk-methods { display:grid; gap:4px; padding:10px; }
+.sdk-play .sdk-methods button, .sdk-play .sdk-tickers button { border:1px solid transparent; background:none; color:#c2c2d2; border-radius:14px; font-size:14px; font-weight:650; display:flex; align-items:center; justify-content:space-between; padding:12px 10px; }
+.sdk-play .sdk-methods button[aria-pressed=true] { color:var(--text); background:var(--panel-2); border-color:#39394a; }
+.sdk-play .sdk-methods button[aria-pressed=true] svg { color:var(--yellow); }
+.sdk-play .sdk-methods button:hover, .sdk-play .sdk-tickers button:hover { color:white; background:var(--panel-2); }
+.sdk-play .sdk-work, .sdk-play .sdk-response { display:grid; grid-template-columns:minmax(0,1fr); gap:13px; }
+.sdk-play .sdk-tickers { display:flex; flex-wrap:wrap; gap:6px; }
+.sdk-play .sdk-tickers button { padding:8px; border-radius:10px; border-color:#343442; font-size:12px; }
+.sdk-play .sdk-tickers button[aria-pressed=true] { color:var(--yellow); border-color:currentColor; background:#fdda240e; }
+.sdk-play .sdk-meta, .sdk-play .sdk-stamp, .sdk-play time { font-size:12px; color:#aaaabc; }
+.sdk-play .sdk-sample { color:var(--yellow); }
+.sdk-play .sdk-value { font-size:clamp(20px,2.2vw,24px); font-weight:750; margin-top:7px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.sdk-play pre { display:block; background:var(--bg); border-radius:14px; padding:16px; color:#dcdcf3; font:13px/1.7 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:380px; overflow:auto; }
+.sdk-play .sdk-work pre { color:#b5dfca; margin-top:-9px; }
+.sdk-play .sdk-response p { font-size:13px; }
+@media(max-width:960px) {
+  .sdk-play .sdk-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .sdk-play .sdk-methods { grid-column:1/-1; grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media(max-width:720px) {
+  .sdk-play .sdk-grid { grid-template-columns:minmax(0,1fr); }
+  .sdk-play .sdk-methods { display:flex; flex-wrap:wrap; justify-content:flex-start; column-gap:3px; padding:6px; border-radius:18px; }
+  .sdk-play .sdk-methods button { font-size:13px; padding:10px 8px; }
+  .sdk-play .sdk-methods svg { display:none; }
+  .sdk-play .sdk-install { width:100%; margin-top:7px; }
+  .sdk-play .sdk-work, .sdk-play .sdk-response { padding:15px; }
+}
+.sdk-play .sdk-policy { display:grid; grid-template-columns:1fr auto; gap:8px; color:#c2c2d2; font-size:13px; }
+.sdk-play .sdk-policy strong { color:var(--text); font-variant-numeric:tabular-nums; }
+.sdk-play .sdk-policy input { grid-column:1/-1; width:100%; accent-color:var(--yellow); margin:0; }
+.sdk-play .sdk-check { display:grid; gap:7px; font-size:12px; color:#c8c8d8; }
+.sdk-play .sdk-check .sdk-line { margin-bottom:4px; }
+.sdk-play .sdk-gap { display:grid; align-items:center; gap:6px; grid-template-columns:52px minmax(0,1fr) 52px; font-variant-numeric:tabular-nums; }
+.sdk-play .sdk-gap div, .sdk-play .sdk-gap i { display:block; background:var(--line); border-radius:4px; height:5px; }
+.sdk-play .sdk-gap span { justify-self:end; }

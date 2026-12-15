@@ -53,15 +53,18 @@ const clients = new Map<string, Promise<Any>>();
 /** A read-only client for one contract (simulations need no account). */
 export function reader(id: string): Promise<Any> {
   if (!clients.has(id)) {
-    clients.set(id, contract.Client.from({ contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl }));
+    clients.set(id, contract.Client.from({ contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl }).catch((error) => {
+      clients.delete(id);
+      throw error;
+    }));
   }
   return clients.get(id)!;
 }
 
 const res = async <T,>(p: Promise<{ result: T }>): Promise<T> => (await p).result;
 
-export async function readMarket(): Promise<Market> {
-  const v = await reader(C.vault);
+export async function readMarket(vault = C.vault): Promise<Market> {
+  const v = await reader(vault);
   const [nav, components, pool, fills] = await Promise.all([
     res<NavInfo>(v.nav_info()),
     res<Component[]>(v.components()),
@@ -71,8 +74,8 @@ export async function readMarket(): Promise<Market> {
   return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000) };
 }
 
-export async function readHoldings(addr: string): Promise<Holdings> {
-  const [v, u] = await Promise.all([reader(C.vault), reader(C.usd)]);
+export async function readHoldings(addr: string, vault = C.vault): Promise<Holdings> {
+  const [v, u] = await Promise.all([reader(vault), reader(C.usd)]);
   const [usd, shares, lp, lpValue, order] = await Promise.all([
     res<bigint>(u.balance({ id: addr })),
     res<bigint>(v.balance({ id: addr })),
