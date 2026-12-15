@@ -354,6 +354,24 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .refill-txt { display: grid; flex: 1; }
 .refill-txt b { font-size: 18px; }
 
+/* ---------- borrow on Blend ---------- */
+.borrow { display: grid; gap: 12px; padding: 16px 18px; }
+.borrow-top { display: flex; align-items: center; gap: 14px; }
+.loan-ring { position: relative; width: 52px; height: 52px; display: grid; place-content: center; color: #8b6bff; flex: none; }
+.loan-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.loan-ring .t { fill: none; stroke: var(--panel-2); stroke-width: 4; }
+.loan-ring .f { fill: none; stroke: #8b6bff; stroke-width: 4; stroke-linecap: round; transition: stroke-dasharray .6s; }
+.loan-ring.hot, .loan-ring.hot .f { color: var(--red, #ff6b6b); stroke: var(--red, #ff6b6b); }
+.borrow-nums { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.borrow-nums b { font-size: 18px; }
+.borrow-nums span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; font-weight: 700; color: var(--muted); text-decoration: none; }
+.pill.warn { color: var(--yellow); border-color: #4d431d; justify-self: start; }
+.borrow-acts { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
+.borrow-acts .ghost { width: auto; padding: 0 18px; }
+.borrow-acts > :only-child { grid-column: 1 / -1; }
+.borrow-acts > .ghost:only-child { width: 100%; }
+
 /* ---------- guard tab ---------- */
 .guard-tab { display: grid; gap: 18px; }
 .hero { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "s w" "c c"; align-items: center; gap: 18px 22px; overflow: hidden; }
@@ -508,6 +526,7 @@ a.node.guard3 { color: inherit; text-decoration: none; }
   .stocks-wrap { order: 5; }
   .tape-wrap { order: 6; }
   .worth { order: 1; }
+  .borrow { order: 5; }
   .under { order: 5; }
   .acts-card { order: 6; }
   .xfer { order: 7; }

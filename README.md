@@ -6,6 +6,7 @@ Stellar has tokenized funds that track US stocks (JQQQ follows the Nasdaq-100), 
 
 - **MarketClock**: the NYSE calendar as a contract. 24/5 sessions, holidays and early closes for 2026–2035, computed from the exchange rules and checked day by day against `exchange_calendars`.
 - **PriceGuard**: a stock price only when it can be trusted. Each price comes from Chainlink's tokenized-stock NAV on Base and is checked against Chainlink's US stock price on Arbitrum; the guard refuses it if the market is closed, the price is from before the session opened or has gone unconfirmed, or the two sources are more than 3% apart. Apps call `prices()` (or read SEP-40 `lastprice()`, which returns nothing while a stock fails). The vault takes every price through it.
+- **NavFeed**: sMAG7's price for lending protocols (SEP-40), only while PriceGuard accepts the prices. A pool on **[Blend](https://blend.capital)**, Stellar's lending protocol, deployed through Blend's own pool factory and backstop on testnet, takes sMAG7 as collateral through it: borrow USDC against seven stocks without selling them, and when the market closes or the sources disagree, Blend gets no price and lends nothing more against sMAG7.
 
 **Try it: https://mycyi1994-hash.github.io/STELLAR/** (passkey, $1,000 of testnet USDC, one tap).
 
@@ -14,7 +15,7 @@ Built for Stellar Hacks: Full Orbit (14–29 Dec 2026). **Testnet only.** sMAG7 
 ## Who it is for
 
 - **People who hold dollars on Stellar and want the biggest US companies.** USDC is the dollar Stellar's anchors and MoneyGram cash in and out; a US brokerage account is what many of their users cannot open. sMAG7 is seven stocks in one token from $25, bought with the USDC already in the wallet, with a passkey instead of a seed phrase and no XLM to manage.
-- **Builders of anything priced in stocks on Soroban.** A lending market that takes tokenized stocks as collateral should not liquidate at Friday's frozen price on a Saturday, or at one bad feed. It can call PriceGuard and MarketClock instead of rebuilding them.
+- **Builders of anything priced in stocks on Soroban.** A lending market that takes tokenized stocks as collateral should not liquidate at Friday's frozen price on a Saturday, or at one bad feed. It can call PriceGuard and MarketClock instead of rebuilding them, or read NavFeed, as the Blend pool below does.
 
 What stands between this and real money: a licensed operator (a synthetic stock exposure is a regulated product in most countries), signed price reports instead of our relayer, and LPs who hedge with real tokenized shares. The contracts already take any SEP-41 dollar; on mainnet that is USDC's Stellar Asset Contract, as here.
 
@@ -33,9 +34,10 @@ npm run demo
 | --- | --- |
 | `npm run web` | The app at http://localhost:5173: market, portfolio, guard and pool tabs |
 | `npm run scenarios` | The guard refusing on-chain: a private copy of the guard and vault with scripted prices (below) |
-| `npm run e2e` | The app in a browser on the live contracts: every tab, then a new passkey account gets USDC and buys (or cancels while the market is closed) |
+| `npm run e2e` | The app in a browser on the live contracts: every tab, then a new passkey account gets USDC, buys, borrows on Blend and repays (or cancels while the market is closed) |
+| `npm run blend -- --demo` | A new account buys sMAG7, posts it on the Blend pool, borrows USDC, is refused more, and repays part |
 | `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build, and every stored price equals its Chainlink round on Base or Arbitrum |
-| `cargo test` | 37 contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test |
+| `cargo test` | 43 contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test |
 | `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
 | `RELAYER_SECRET=S… npm run relay` | The relayer for your deployment |
 | `npm run gap` | Recomputes the price guard's limits from two weeks of Chainlink history |
@@ -58,6 +60,25 @@ npm run demo
 
 CI runs it every weekday during US hours. It needs the market in session: when the market is closed it says so and stops.
 
+## Borrow against it on Blend
+
+[Blend](https://blend.capital) is Stellar's lending protocol: anyone can deploy a lending pool through its factory, and a pool lends once enough BLND:USDC is deposited behind it in Blend's backstop. Blend asks the pool's oracle for each reserve's price with SEP-40 `lastprice`, and aborts when there is none. That makes NavFeed a safe oracle for sMAG7: it answers the vault's NAV only while PriceGuard accepts every price, and nothing otherwise, so Blend refuses new borrowing and collateral withdrawals rather than lend against a closed market or a disputed price.
+
+`npm run blend` built the pool on 15 Dec 2026 with Blend's testnet contracts (from Blend's [`testnet.contracts.json`](https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json)); everything is in [`deployments/blend-testnet.json`](deployments/blend-testnet.json):
+
+| Step | Transaction |
+| --- | --- |
+| BLND and USDC from Blend's testnet faucet, joined into Blend's BLND:USDC pool for 23,000 LP tokens | [join](https://stellar.expert/explorer/testnet/tx/00dd561ce3c76db068a002258e1b873bd50916a626065992617f210109f869a7) |
+| Pool "Orbit7 sMAG7" deployed by Blend's pool factory, oracle NavFeed | [deploy](https://stellar.expert/explorer/testnet/tx/5350e442b40e71e16fdb92e7cc85e6084206372eb49b5d4798b3a556ab7cd59b) |
+| Reserves: sMAG7 as collateral only (counts at 50%), Blend's testnet USDC to borrow (debt counts at 1/0.95) | in the JSON |
+| LP tokens deposited in Blend's backstop for this pool: 162% of Blend's threshold | [deposit](https://stellar.expert/explorer/testnet/tx/37916f22e0720bca73a31076e7ed54a112739d2f6f411e14dd6cf9d12c214cdc) |
+| Pool switched on; $20,000 USDC supplied for borrowers | [on](https://stellar.expert/explorer/testnet/tx/8f2dcd14d1a6cd91d909b1b9b0f9de19df374d7932cbb3dd70efb6842e958d35), [supply](https://stellar.expert/explorer/testnet/tx/a089661765c61d8dfe0251977a87e589a9921c024554066c969497832ab96443) |
+| A new account posts 1.99 sMAG7 ($199.40) and borrows 79.76 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/5ef320a38a3ed3e9012ade589928847c707d7dfe7f163e9c9e6c0af95908792a) |
+| It asks for 20% more: Blend refuses (`#1205`, health factor) | — |
+| It repays 39.88 USDC | [repay](https://stellar.expert/explorer/testnet/tx/1fac7345d1e1d24658d71cf2d20c123556939bcf3d98c6113259492d3c75d163) |
+
+In the app, the Portfolio tab has a Borrow card: one tap posts your sMAG7 and borrows 40% of its value (Blend allows 47.5%), one tap repays and takes the sMAG7 back. The end-to-end test does both on every CI run while the market is open.
+
 ## On testnet
 
 | Contract | ID |
@@ -67,6 +88,8 @@ CI runs it every weekday during US hours. It needs the market in session: when t
 | MarketClock | [`CCHFBEYY…ZXRI`](https://stellar.expert/explorer/testnet/contract/CCHFBEYYKZVKOTLR2IXUBDELYQQUSDWQOB4PL3PJHKODIILAI22BZXRI) |
 | Index price relay, Chainlink NAV on Base (SEP-40) | [`CCHAFAMH…6FNB`](https://stellar.expert/explorer/testnet/contract/CCHAFAMH2S3NNIWWPXAEOTMC3ZCWJLJ3XLIA54FJ6TWIS3WLVE656FNB) |
 | Check price relay, Chainlink price on Arbitrum (SEP-40) | [`CBYNAUR3…4GS6`](https://stellar.expert/explorer/testnet/contract/CBYNAUR3TC62XAERM7QNXCNNFYNLM2AB6FKTIWSEOMHABUF72QT24GS6) |
+| NavFeed, sMAG7's price for lenders (SEP-40) | [`CAKGNB4L…NXPL`](https://stellar.expert/explorer/testnet/contract/CAKGNB4LKQHMLOEMIIJXDHA2MBGBRPQNGPMN3PURCAOS3HQOPN26NXPL) |
+| Blend pool "Orbit7 sMAG7" (Blend's code, our pool) | [`CBJ3VGPR…DJSN`](https://stellar.expert/explorer/testnet/contract/CBJ3VGPRY4BYGNTE5RALOHVNKLIN3OKGO76CJIN6HOMLPGIWD7U2DJSN) |
 | USDC, Circle's testnet issuer (Stellar Asset Contract) | [`CBIELTK6…DAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) |
 
 All IDs, the admin and relayer addresses and both configurations are in [`deployments/testnet.json`](deployments/testnet.json). This vault replaced the first one (`CB4573JA…4T7Y`, test dollars, guard built in, now paused) on 15 Dec 2026, when the guard became its own contract and the dollars became USDC.
@@ -107,7 +130,7 @@ Chainlink NAV, Base                         Chainlink US stock price, Arbitrum
 Four tabs, mostly pictures. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees and buys your testnet USDC on the Stellar DEX (`pathPaymentStrictReceive` against the XLM/USDC pool, about 20 refills of $1,000 per Friendbot grant); it cannot move your money. When your order's price has arrived, the app calls `settle` itself rather than wait for the relayer. Devices without passkeys can use a test key kept in the browser instead. Each tab has its own link (`#portfolio`, `#guard`, `#pool`).
 
 - **Market.** sMAG7's price over a day, a week or a month, from every Chainlink round of the seven NAV feeds on Base, priced with the vault's units. The last point is the vault's live NAV; green and red dots are real fills, a yellow ring marks yours, a dashed line marks the launch. The seven stocks show as a list (sparkline, price, a ring that fills as the stock's two sources drift apart against the 3% limit) or a heatmap. Tap a stock to chart both of its prices, Base solid and Arbitrum dashed, with its weight, gap, value per sMAG7 and round age. Pick $25–$250 and press Buy: three dots follow the order from placed, to price confirmed (a 20-second ring), to filled, and a browser notification arrives if the tab is in the background.
-- **Portfolio.** Your total, split into sMAG7, cash, pool and open order; profit and loss on sMAG7 (fees included) worked out from your own fills; the dollars you hold in each of the seven stocks through your sMAG7; every action you took, read back from the contracts' events with a link to each transaction; sending and receiving sMAG7 (SEP-41 `transfer`, with a QR code of your address); and another $1,000 of testnet USDC, with a ring for how many refills the fee account's XLM still pays for.
+- **Portfolio.** Your total, split into sMAG7, cash, pool and open order; profit and loss on sMAG7 (fees included) worked out from your own fills; the dollars you hold in each of the seven stocks through your sMAG7; a Borrow card for the Blend pool (a ring for how much of your limit you use, one tap to borrow, one to repay); every action you took, read back from the contracts' events with a link to each transaction; sending and receiving sMAG7 (SEP-41 `transfer`, with a QR code of your address); and another $1,000 of testnet USDC, with a ring for how many refills the fee account's XLM still pays for.
 - **Guard.** The vault's checks now (market open, largest gap, age of the last confirmed price, the 20-second fill delay); the next two weeks of market hours read live from the MarketClock contract (`status_at`), with the Christmas holiday and the 24 December early close; each stock's gap between Base and Arbitrum against the limit; the largest gap over the last day, week or month with the closed hours shaded and the share of open hours it stayed under 3%; the scripted on-chain run above, each step linked to its transaction; and a diagram of the pipeline with links to every contract.
 - **Pool.** How much of the pool holders can claim against the 80% cap, what backs it, LP equity and the price of a pool share, open orders, the next rebalance, and adding or withdrawing your own dollars.
 
@@ -119,6 +142,7 @@ The charts come from `web/public/history.json`, which `npm run chart` builds fro
 - **Both sources are Chainlink.** They are different feeds on different chains with different inputs (tokenized-stock NAV vs. exchange price), not different oracle networks. We found no third source of these seven prices that is free to read without a key.
 - **If the relayer stops, orders wait.** It runs in this repository's GitHub Actions (`.github/workflows/relayer.yml`): each 55-minute run queues the next, with a five-minute schedule as a fallback, so it is down for about a minute at each hand-over and longer if GitHub is slow to start a run. Orders placed while it is down fill when it is back (the app and `npm run demo` call `settle` themselves once a price has arrived), or can be cancelled.
 - **Testnet only.** The contracts and the Smart Account Kit are unaudited. The admin key can pause buys, rotate the relayer and change a relay's per-post move limit. PriceGuard has no admin: its limits are fixed when it is deployed.
+- **The Blend pool is ours, on Blend's code.** Its admin (`GCR3…7EHQ`) can freeze it and, after Blend's one-week timelock, change its reserves. What it lends is Blend's own testnet USDC (from Blend's faucet), not Circle's. sMAG7 gets no price while the market is closed, so a loan cannot be liquidated over a weekend either: the 50% collateral factor is what absorbs a Monday gap.
 - **Testnet USDC comes from the testnet DEX.** The app buys it from the XLM/USDC liquidity pool on testnet, which we do not control. If that pool is drained or testnet is reset, getting dollars fails until it is back.
 
 [SECURITY.md](SECURITY.md) has the threat model and the known edges.
@@ -136,9 +160,10 @@ The submission period opened on 14 Dec 2026 at 16:00 UTC. A first version existe
 | `contracts/oracle` | PriceRelay contract (two instances) |
 | `contracts/guard` | PriceGuard contract |
 | `contracts/index` | Vault and sMAG7 token (tested against a Stellar Asset Contract, as USDC is) |
+| `contracts/navfeed` | NavFeed contract (SEP-40 price of sMAG7 for Blend) |
 | `contracts/sep41` | The SEP-41 token code of sMAG7 |
-| `tools` | Relayer, verify, demo, scenarios, deploy, history and gap calibration |
+| `tools` | Relayer, verify, demo, scenarios, Blend pool, deploy, history and gap calibration |
 | `web` | The app (React, Vite) and its end-to-end tests (`web/e2e`, Playwright) |
-| `deployments/testnet.json` | What is deployed; `scenarios-testnet.json` is the last scripted run |
+| `deployments/testnet.json` | What is deployed; `blend-testnet.json` is the Blend pool, `scenarios-testnet.json` the last scripted run |
 
 Toolchain: Rust 1.97 with `wasm32v1-none`, soroban-sdk 30.0.0, stellar CLI 30.0.1, Node 22.12+, @stellar/stellar-sdk 17.5.0. MIT licensed.

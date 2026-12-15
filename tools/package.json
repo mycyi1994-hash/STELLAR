@@ -10,6 +10,8 @@
     "verify": "node verify.mjs",
     "demo": "node demo.mjs",
     "scenarios": "node scenarios.mjs",
+    "blend": "node blend.mjs",
+    "stress": "node stress.mjs",
     "deploy": "node deploy.mjs",
     "history": "node history.mjs",
     "gap": "node gap.mjs",

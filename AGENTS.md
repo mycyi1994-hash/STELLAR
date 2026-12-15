@@ -8,6 +8,8 @@ npm run demo         # new testnet account: USDC from the DEX, buy $100, wait fo
 npm run scenarios    # the guard refusing on-chain: private copy, scripted prices (needs the market in session)
 npm run e2e          # the app in Chromium on the live contracts (Playwright; npx playwright install chromium first)
 npm run verify       # deployed wasm = local build; every stored price = its Chainlink round
+npm run blend -- --demo   # new account: buy sMAG7, post it on the Blend pool, borrow USDC, get refused more, repay
+npm run stress       # scripted load test: 100 testnet wallets, 20,000 transactions (--unwind, --report)
 npm run chart        # 30-day history for the charts: both sources and the open hours (web/public/history.json)
 npm run web          # app on http://localhost:5173
 cargo test           # contract tests
@@ -22,6 +24,7 @@ Your own deployment:
 npm run deploy                                   # stellar CLI identities orbit7-admin / orbit7-relayer, created if missing
 npm run deploy -- --keep-feeds                   # only a new guard and vault, on the current clock and relays
 RELAYER_SECRET="$(stellar keys secret orbit7-relayer)" npm run relay
+npm run blend                                    # NavFeed + a Blend pool for sMAG7 (identity orbit7-blend; resumes from deployments/blend-testnet.json)
 ```
 
 Environment (all optional): `BASE_RPC_URL`, `ARBITRUM_RPC_URL`, `STELLAR_RPC_URL`, `INDEX_RELAY_ID`, `CHECK_RELAY_ID`, `VAULT_ID`, `GUARD_ID`, `CLOCK_ID`, `INTERVAL_SECONDS`, `E2E_URL` (run the e2e tests against a deployed copy).

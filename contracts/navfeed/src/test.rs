@@ -1,0 +1,122 @@
+extern crate std;
+
+use super::*;
+use soroban_sdk::{testutils::Address as _, testutils::Ledger, vec};
+
+/// A vault whose `nav_info` the test sets.
+#[contract]
+struct FakeVault;
+
+#[contractimpl]
+impl FakeVault {
+    pub fn set(env: Env, info: NavInfo) {
+        env.storage().instance().set(&0u32, &info);
+    }
+    pub fn nav_info(env: Env) -> NavInfo {
+        env.storage().instance().get(&0u32).unwrap()
+    }
+}
+
+fn info(live: bool, nav: i128, blocked_by: u32) -> NavInfo {
+    NavInfo {
+        nav,
+        oldest_source_time: 1_000,
+        oldest_check: 1_010,
+        max_gap_bps: 40,
+        stretch_open: 900,
+        live,
+        blocked_by,
+        state: if blocked_by == 4 { 1 } else { 0 },
+        next_open: 0,
+        closes_at: 5_000,
+        tradable: live,
+    }
+}
+
+struct T {
+    env: Env,
+    vault: Address,
+    usdc: Address,
+    feed: NavFeedClient<'static>,
+}
+
+fn setup(i: NavInfo) -> T {
+    let env = Env::default();
+    env.ledger().set_timestamp(1_020);
+    let vault = env.register(FakeVault, ());
+    FakeVaultClient::new(&env, &vault).set(&i);
+    let usdc = Address::generate(&env);
+    let feed_id = env.register(NavFeed, (vault.clone(), vec![&env, usdc.clone()]));
+    let feed = NavFeedClient::new(&env, &feed_id);
+    T {
+        env,
+        vault,
+        usdc,
+        feed,
+    }
+}
+
+#[test]
+fn prices_smag7_at_the_live_nav_with_the_oldest_confirmation() {
+    let t = setup(info(true, 10_125_000_000, 0));
+    assert_eq!(
+        t.feed.lastprice(&Asset::Stellar(t.vault.clone())),
+        Some(PriceData {
+            price: 10_125_000_000,
+            timestamp: 1_010
+        })
+    );
+}
+
+#[test]
+fn no_price_while_the_guard_refuses() {
+    for code in [4u32, 5, 9] {
+        let t = setup(info(false, 10_125_000_000, code));
+        assert_eq!(
+            t.feed.lastprice(&Asset::Stellar(t.vault.clone())),
+            None,
+            "blocked by {code}"
+        );
+    }
+}
+
+#[test]
+fn no_price_for_a_non_positive_nav() {
+    let t = setup(info(true, 0, 0));
+    assert_eq!(t.feed.lastprice(&Asset::Stellar(t.vault.clone())), None);
+}
+
+#[test]
+fn dollars_are_one_and_everything_else_is_unknown() {
+    let t = setup(info(true, 100 * ONE, 0));
+    assert_eq!(
+        t.feed.lastprice(&Asset::Stellar(t.usdc.clone())),
+        Some(PriceData {
+            price: ONE,
+            timestamp: 1_020
+        })
+    );
+    assert_eq!(
+        t.feed.lastprice(&Asset::Stellar(Address::generate(&t.env))),
+        None
+    );
+    assert_eq!(
+        t.feed.lastprice(&Asset::Other(Symbol::new(&t.env, "AAPL"))),
+        None
+    );
+}
+
+#[test]
+fn describes_itself() {
+    let t = setup(info(true, 100 * ONE, 0));
+    assert_eq!(t.feed.decimals(), 8);
+    assert_eq!(t.feed.base(), Asset::Other(Symbol::new(&t.env, "USD")));
+    assert_eq!(
+        t.feed.assets(),
+        vec![
+            &t.env,
+            Asset::Stellar(t.vault.clone()),
+            Asset::Stellar(t.usdc.clone())
+        ]
+    );
+}

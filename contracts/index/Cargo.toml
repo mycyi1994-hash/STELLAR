@@ -15,3 +15,4 @@ soroban-sdk={workspace=true,features=["testutils"]}
 orbit7-oracle={path="../oracle"}
 orbit7-clock={path="../clock"}
 orbit7-guard={path="../guard"}
+orbit7-navfeed={path="../navfeed"}

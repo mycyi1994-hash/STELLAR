@@ -1,6 +1,6 @@
 // Stellar side of the relayer: the deployment record and typed contract clients.
 import { readFileSync } from "node:fs";
-import { Asset, Keypair, Operation, TransactionBuilder, contract, rpc } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, contract, rpc } from "@stellar/stellar-sdk";
 
 const here = new URL("../deployments/testnet.json", import.meta.url);
 
@@ -33,9 +33,28 @@ export function client(d, contractId, secret) {
   return contract.Client.from(opts);
 }
 
+/**
+ * A resource margin for a simulated call: under load the vault's order queue changes between
+ * simulation and inclusion, and a transaction sized exactly to its simulation then fails with
+ * RESOURCE_LIMIT_EXCEEDED (found by tools/stress.mjs). Unused resource fee is refunded.
+ */
+export function pad(tx) {
+  void tx.simulationData; // simulates if needed and caches the transaction data
+  const b = new SorobanDataBuilder(tx.simulationTransactionData);
+  const x = b.build();
+  b.setResources(
+    Math.ceil(Number(x.resources.instructions) * 1.25),
+    Math.ceil(Number(x.resources.diskReadBytes) * 1.2) + 1000,
+    Math.ceil(Number(x.resources.writeBytes) * 1.2) + 1000,
+  );
+  b.setResourceFee(String((BigInt(x.resourceFee) * 3n) / 2n));
+  tx.simulationTransactionData = b.build();
+  return tx;
+}
+
 /** Send a prepared call and return its hash, throwing with the contract error if it failed. */
 export async function send(tx) {
-  const sent = await tx.signAndSend();
+  const sent = await pad(tx).signAndSend();
   return sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
 }
 

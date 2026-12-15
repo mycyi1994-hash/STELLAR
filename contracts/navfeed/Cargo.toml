@@ -1,0 +1,17 @@
+[package]
+name = "orbit7-navfeed"
+description = "SEP-40 price feed for sMAG7 at the vault's guarded NAV, so lending protocols such as Blend can take it as collateral"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

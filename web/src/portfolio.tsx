@@ -12,6 +12,7 @@ import {
   FingerprintPattern,
   History as HistoryIcon,
   Hourglass,
+  Landmark,
   Layers,
   LoaderCircle,
   Orbit as OrbitIcon,
@@ -24,15 +25,16 @@ import {
 } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
-import { Activity, ActivityLog, Holdings, Market, NAMES, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
+import { Activity, ActivityLog, Holdings, Loan, Market, NAMES, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { Toast, age, pctText, short } from "./lib";
 import { Avatar, CopyButton, Head } from "./ui";
 import { BRAND, Badge, Donut, Qr } from "./viz";
+import { Borrow } from "./borrow";
 
 const P8 = 100_000_000n;
 
 /** Profit and loss on sMAG7 from your fills, when every fill since launch is still on the RPC. */
-export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint) {
+export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint, posted = 0n) {
   if (!log || !log.complete) return null;
   let spent = 0n;
   let got = 0n;
@@ -47,7 +49,8 @@ export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint) {
   // sMAG7 that came or went without a price has no cost to measure against.
   if (moved || spent === 0n) return null;
   const pendingSell = h.order && !h.order.buy ? h.order.amount : 0n;
-  const value = ((h.shares + pendingSell) * nav) / P8;
+  // sMAG7 posted on Blend is still yours.
+  const value = ((h.shares + pendingSell + posted) * nav) / P8;
   const pl = value + got - spent;
   return { pl, pct: Number((pl * 1_000_000n) / spent) / 10_000, spent };
 }
@@ -65,6 +68,7 @@ export function Portfolio(p: {
   trade: ReactNode;
 }) {
   const { m, me, h, log, logErr, reloadLog, now, refresh, toast, trade } = p;
+  const [loan, setLoan] = useState<Loan | null>(null);
   if (!h)
     return (
       <div className="card center">
@@ -74,13 +78,16 @@ export function Portfolio(p: {
   const nav = m.nav.nav;
   const value = (h.shares * nav) / P8;
   const pending = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * nav) / P8) : 0n;
-  const total = h.usd + value + pending + h.lpValue;
-  const r = pnl(log, h, nav);
+  // On Blend: the sMAG7 posted plus Blend USDC held, less what is owed.
+  const onBlend = loan ? (loan.collateral * (loan.price ?? nav)) / P8 + loan.cash - loan.debt : 0n;
+  const total = h.usd + value + pending + h.lpValue + onBlend;
+  const r = pnl(log, h, nav, loan?.collateral ?? 0n);
   const parts: { key: string; v: bigint; color: string; icon: ReactNode; label: string }[] = [
     { key: "smag7", v: value, color: "var(--yellow)", icon: <OrbitIcon size={15} />, label: "sMAG7" },
     { key: "usd", v: h.usd, color: "#5d5d73", icon: <CircleDollarSign size={15} />, label: "Cash" },
     { key: "pool", v: h.lpValue, color: "#8b6bff", icon: <Layers size={15} />, label: "Pool" },
     { key: "order", v: pending, color: "#22b5f2", icon: <Hourglass size={15} />, label: "Order" },
+    { key: "blend", v: onBlend, color: "#4fe3a5", icon: <Landmark size={15} />, label: "On Blend, net of the loan" },
   ].filter((x) => x.v > 0n);
   return (
     <div className="grid">
@@ -100,7 +107,7 @@ export function Portfolio(p: {
                   {usd7(r.pl < 0n ? -r.pl : r.pl)} ({pctText(r.pct)})
                 </span>
               ) : (
-                <span className="muted small">{h.shares > 0n ? "" : "No sMAG7 yet"}</span>
+                <span className="muted small">{h.shares > 0n || onBlend > 0n ? "" : "No sMAG7 yet"}</span>
               )}
             </div>
             <Donut parts={m.components.map((c) => ({ sym: c.symbol, w: c.weight_bps }))} dim={h.shares === 0n} size={72} />
@@ -138,6 +145,7 @@ export function Portfolio(p: {
       </section>
       <aside className="side">
         {trade}
+        <Borrow me={me} h={h} nav={m.nav.nav} refresh={refresh} toast={toast} onDone={reloadLog} onLoan={setLoan} />
         <Transfer m={m} me={me} h={h} refresh={refresh} toast={toast} onSent={reloadLog} />
         <Refill me={me} now={now} refresh={refresh} toast={toast} onDone={reloadLog} />
       </aside>
@@ -194,6 +202,10 @@ function describe(a: Activity): { icon: ReactNode; tone: string; title: string; 
       return { icon: <ArrowUpRight size={18} />, tone: "n", title: `To ${short(a.other!)}`, amount: `−${sm(a.shares)}` };
     case "receive":
       return { icon: <ArrowDownLeft size={18} />, tone: "g", title: `From ${short(a.other!)}`, amount: `+${sm(a.shares)}` };
+    case "post":
+      return { icon: <Landmark size={18} />, tone: "p", title: "Posted on Blend", amount: sm(a.shares) };
+    case "unpost":
+      return { icon: <Landmark size={18} />, tone: "p", title: "Back from Blend", amount: sm(a.shares) };
   }
 }
 

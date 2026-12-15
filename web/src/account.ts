@@ -9,7 +9,7 @@
 // (Friendbot gives 10,000, about twenty refills of $1,000) and hands it to the user.
 import { Asset, Keypair, Operation, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
-import { C, DEPLOY, server } from "./chain";
+import { BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
 
 // Smart Account Kit testnet deployment (stellar-accounts v0.8.0 account, WebAuthn verifier),
 // from the kit's demo/.env.example.
@@ -22,7 +22,7 @@ const KIND_KEY = "orbit7.kind";
 export type Kind = "passkey" | "key";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tx = any;
-export type Writers = { vault: any; usd: any };
+export type Writers = { vault: any; usd: any; pool: any };
 export type Account = {
   kind: Kind;
   address: string;
@@ -34,6 +34,8 @@ export type Account = {
   refillsLeft: () => Promise<number | null>;
   /** Fill ready orders now (anyone may); the fee account pays. Resolves to "" if none filled. */
   settle: () => Promise<string>;
+  /** Ready to receive Blend's USDC: a key account needs a trustline; a passkey account does not. */
+  blendReady: () => Promise<void>;
 };
 
 const store = {
@@ -89,14 +91,18 @@ async function writers(kp: Keypair): Promise<Writers> {
     publicKey: kp.publicKey(),
     signTransaction: contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction,
   });
-  const [vault, usd] = await Promise.all([contract.Client.from(opts(C.vault)), contract.Client.from(opts(C.usd))]);
-  return { vault, usd };
+  const [vault, usd, pool] = await Promise.all([
+    contract.Client.from(opts(C.vault)),
+    contract.Client.from(opts(C.usd)),
+    contract.Client.from(opts(BLEND.pool)),
+  ]);
+  return { vault, usd, pool };
 }
 
 const hashOf = (sent: Tx): string => sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
 
 function makeKit(fee: Keypair) {
-  return new SmartAccountKit({
+  const kit = new SmartAccountKit({
     rpcUrl: DEPLOY.rpcUrl,
     networkPassphrase: DEPLOY.passphrase,
     accountWasmHash: ACCOUNT_WASM_HASH,
@@ -105,6 +111,13 @@ function makeKit(fee: Keypair) {
     deployerSecret: fee.secret(),
     rpName: "Orbit7",
   });
+  // The kit re-simulates once the passkey has signed and sizes the transaction to that simulation
+  // exactly; give it the same margin as every other transaction (see padData).
+  // signResimulateAndPrepare is private in the kit's types, so it is reached through a cast.
+  const k = kit as unknown as { signResimulateAndPrepare: (...a: unknown[]) => Promise<Parameters<typeof padTx>[0]> };
+  const prepare = k.signResimulateAndPrepare.bind(kit);
+  k.signResimulateAndPrepare = async (...args: unknown[]) => padTx(await prepare(...args));
+  return kit;
 }
 
 const REFILL = 1000;
@@ -154,17 +167,32 @@ async function refillsLeft(fee: string): Promise<number | null> {
 async function settle(w: Writers): Promise<string> {
   const tx = await w.vault.settle({ max: 10 });
   if (!(Number(tx.result) > 0)) return ""; // nothing ready: the simulation filled nothing
-  return hashOf(await tx.signAndSend());
+  return hashOf(await padAssembled(tx).signAndSend());
+}
+
+/** Add a trustline for Blend's testnet USDC (a classic asset) to a key account, once. */
+async function trustBlendUsdc(kp: Keypair): Promise<void> {
+  const [code, issuer] = String((await (await reader(BLEND.usdc)).name()).result).split(":");
+  const acct = await fetch(`${HORIZON}/accounts/${kp.publicKey()}`).then((r) => r.json());
+  if ((acct.balances ?? []).some((b: { asset_code?: string; asset_issuer?: string }) => b.asset_code === code && b.asset_issuer === issuer)) return;
+  const tx = new TransactionBuilder(await server.getAccount(kp.publicKey()), { fee: "10000", networkPassphrase: DEPLOY.passphrase })
+    .addOperation(Operation.changeTrust({ asset: new Asset(code, issuer) }))
+    .setTimeout(60)
+    .build();
+  tx.sign(kp);
+  const r = await server.pollTransaction((await server.sendTransaction(tx)).hash, { attempts: 30 });
+  if (r.status !== "SUCCESS") throw new Error("Could not add the Blend USDC trustline. Try again.");
 }
 
 function keyAccount(kp: Keypair, w: Writers): Account {
   return {
     kind: "key",
     address: kp.publicKey(),
-    send: async (build) => hashOf(await (await build(w)).signAndSend()),
+    send: async (build) => hashOf(await padAssembled(await build(w)).signAndSend()),
     refill: () => buyUsdc(kp),
     refillsLeft: () => refillsLeft(kp.publicKey()),
     settle: () => settle(w),
+    blendReady: () => trustBlendUsdc(kp),
   };
 }
 
@@ -185,6 +213,7 @@ function passkeyAccount(kit: SmartAccountKit, fee: Keypair, w: Writers): Account
     },
     refillsLeft: () => refillsLeft(fee.publicKey()),
     settle: () => settle(w),
+    blendReady: async () => {}, // a contract account holds any token without a trustline
   };
 }
 

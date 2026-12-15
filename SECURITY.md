@@ -9,6 +9,8 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet US
 | Admin (`deployments/testnet.json` → `admin`) | Start the index once; pause and resume new buys and LP deposits; rotate a relay's relayer key; change a relay's per-post move limit | Move anyone's dollars or sMAG7; pause sells, cancels or LP withdrawals; set a price |
 | Relayer (`relayer`) | Post prices to both relays | Back-date a price, post one dated in the future, or move a price more than the limit (30%) in one post |
 | PriceGuard | Nothing: no admin, no upgrade; its limits are fixed at deployment (`deployments/testnet.json` → `guard`) | |
+| NavFeed | Nothing: no admin, no upgrade; it reads the vault and PriceGuard | Give a price while PriceGuard refuses one |
+| Blend pool admin (`deployments/blend-testnet.json` → `admin`) | Freeze the pool; change its reserves after Blend's one-week timelock | Move anyone's collateral; set a price |
 | Anyone | Place and cancel their own order; call `settle`; call `rebalance` once per 30 days; read the guard | Cancel someone else's order; fill an order early |
 
 ## Threats and what stops them
@@ -32,6 +34,8 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet US
 **The pool running short.** A buy that would push holders' claims past 80% of LP equity is refunded at settlement, and LP withdrawals that would pass it fail. If the index still rises past what the pool holds, buys are refunded and every seller gets a pro-rata share instead of NAV. Tests: `a_buy_past_the_exposure_cap_is_refunded`, `a_short_pool_refunds_buys_and_pays_sellers_pro_rata`, `lp_withdrawal_respects_the_cap`.
 
 **Money leaking in the accounting.** `random_sequences_never_lose_track_of_money` runs 300 random steps (orders, cancels, settles, price moves, LP moves) and checks after each that dollars are conserved, escrowed dollars equal open buys, escrowed sMAG7 equals open sells, and the supply and order counts match.
+
+**Lending against a closed market or a bad price.** The Blend pool prices sMAG7 through NavFeed, which returns the vault's NAV only while PriceGuard accepts every stock's price and nothing otherwise. Blend aborts any borrow or collateral withdrawal that needs a price it cannot get, so nobody borrows against a frozen weekend price or a price the two sources dispute. *Residual:* liquidations also need a price, so they wait for the market too; a Monday gap lands on a loan that was at most 47.5% of its collateral (collateral factor 50%, USDC liability factor 95%). Tests: navfeed's own, and the vault's `navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses`.
 
 **Filling the order queue.** At most 50 orders wait at once (`QueueFull`), one per account, and `settle` fills at most 10 per call. Someone with many funded accounts could hold the queue full until their orders fill or they cancel. Each order escrows real (test) funds.
 

@@ -9,6 +9,8 @@
     "scenarios": "npm run scenarios -w tools",
     "e2e": "npm run e2e -w web",
     "verify": "npm run verify -w tools",
+    "blend": "npm run blend -w tools",
+    "stress": "npm run stress -w tools",
     "web": "npm run dev -w web",
     "build": "npm run build -w web",
     "relay": "npm run relay -w tools",

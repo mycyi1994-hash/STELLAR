@@ -1,6 +1,7 @@
 // Reads from the Orbit7 contracts on Stellar testnet. Every number on screen comes from here.
-import { Address, contract, nativeToScVal, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Address, SorobanDataBuilder, Transaction, TransactionBuilder, contract, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json";
+import blend from "../../deployments/blend-testnet.json";
 
 export const DEPLOY = deploy;
 export const C = deploy.contracts;
@@ -83,6 +84,83 @@ export async function readHoldings(addr: string): Promise<Holdings> {
   return { usd, shares, lp, lpValue, order: order ?? null, ready };
 }
 
+/* ---------- resource margin ---------- */
+// A transaction carries the resources its simulation measured. When many people trade at once the
+// vault's order queue changes between simulation and inclusion, and a transaction sized to the
+// exact simulation fails with RESOURCE_LIMIT_EXCEEDED (found by the stress test, tools/stress.mjs).
+// So every transaction the app sends gets a margin; unused resource fee is refunded.
+export function padData(d: xdr.SorobanTransactionData): xdr.SorobanTransactionData {
+  const b = new SorobanDataBuilder(d);
+  const x = b.build() as unknown as { resources: { instructions: number; diskReadBytes: number; writeBytes: number }; resourceFee: bigint };
+  b.setResources(
+    Math.ceil(Number(x.resources.instructions) * 1.25),
+    Math.ceil(Number(x.resources.diskReadBytes) * 1.2) + 1000,
+    Math.ceil(Number(x.resources.writeBytes) * 1.2) + 1000,
+  );
+  b.setResourceFee(String((BigInt(x.resourceFee) * 3n) / 2n));
+  return b.build();
+}
+
+/** The same transaction with a resource margin (unsigned envelope; signed auth entries are kept). */
+export function padTx(tx: Transaction): Transaction {
+  const env = tx.toEnvelope() as unknown as { type: string; value: { tx: { ext: { type: string; value: xdr.SorobanTransactionData } } } };
+  const ext = env.value?.tx?.ext;
+  if (env.type !== "envelopeTypeTx" || ext?.type !== "sorobanData") return tx;
+  return TransactionBuilder.cloneFrom(tx, { sorobanData: padData(ext.value) }).build();
+}
+
+/** Give an assembled contract call a resource margin before it is signed and sent. */
+export function padAssembled<T>(tx: T): T {
+  const t = tx as unknown as { simulationData: unknown; simulationTransactionData?: xdr.SorobanTransactionData };
+  void t.simulationData; // simulates if needed and caches the transaction data
+  if (t.simulationTransactionData) t.simulationTransactionData = padData(t.simulationTransactionData);
+  return tx;
+}
+
+/* ---------- borrowing on Blend against sMAG7 ---------- */
+/** The Blend pool that lends Blend's testnet USDC against sMAG7, priced by NavFeed. */
+export const BLEND = {
+  pool: blend.pool,
+  usdc: blend.blend.USDC,
+  navfeed: blend.navfeed,
+  /** sMAG7 counts at c_factor of its value; USDC debt at 1 / l_factor. */
+  cFactor: blend.reserves[C.vault as keyof typeof blend.reserves].c_factor,
+  lFactor: blend.reserves[blend.blend.USDC as keyof typeof blend.reserves].l_factor,
+};
+const R12 = 1_000_000_000_000n;
+export type Loan = {
+  /** sMAG7 posted as collateral. */
+  collateral: bigint;
+  /** Blend USDC owed, interest included. */
+  debt: bigint;
+  /** Blend USDC in the wallet. */
+  cash: bigint;
+  /** NavFeed's sMAG7 price (8 decimals), or null while PriceGuard refuses: then Blend lends nothing. */
+  price: bigint | null;
+  /** The most that can be owed against the collateral now (Blend's own health limit). */
+  limit: bigint;
+};
+const pairs = (m: unknown): Map<number, bigint> => new Map((m as [number, bigint][]) ?? []);
+
+export async function readLoan(addr: string): Promise<Loan> {
+  const [pool, feed, usdc] = await Promise.all([reader(BLEND.pool), reader(BLEND.navfeed), reader(BLEND.usdc)]);
+  type Reserve = { data: { b_rate: bigint; d_rate: bigint } };
+  const [pos, rv, ru, pd, cash] = await Promise.all([
+    res<{ collateral: unknown; liabilities: unknown }>(pool.get_positions({ address: addr })),
+    res<Reserve>(pool.get_reserve({ asset: C.vault })),
+    res<Reserve>(pool.get_reserve({ asset: BLEND.usdc })),
+    res<{ price: bigint } | undefined>(feed.lastprice({ asset: { tag: "Stellar", values: [C.vault] } })),
+    // A key account without a Blend USDC trustline cannot hold it: the token contract refuses the read.
+    res<bigint>(usdc.balance({ id: addr })).catch(() => 0n),
+  ]);
+  const collateral = ((pairs(pos.collateral).get(0) ?? 0n) * rv.data.b_rate) / R12;
+  const d = pairs(pos.liabilities).get(1) ?? 0n;
+  const debt = (d * ru.data.d_rate + R12 - 1n) / R12;
+  const price = pd?.price ?? null;
+  const limit = price === null ? 0n : (((collateral * price) / P8) * BigInt(BLEND.cFactor) * BigInt(BLEND.lFactor)) / 100_000_000_000_000n;
+  return { collateral, debt, cash, price, limit };
+}
+
 /* ---------- the market calendar, from the MarketClock contract ---------- */
 export type MarketStatus = { state: number; stretch_open: bigint; closes_at: bigint; next_open: bigint };
 /** Open stretches [start, end) between two times, walking status_at from one boundary to the next. */
@@ -107,7 +185,7 @@ export async function readSessions(from: number, to: number): Promise<[number, n
 /* ---------- your activity, from contract events ---------- */
 export type Activity = {
   id: string;
-  kind: "cash_in" | "cash_out" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive";
+  kind: "cash_in" | "cash_out" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive" | "post" | "unpost";
   at: number;
   tx: string;
   buy?: boolean;
@@ -198,7 +276,10 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
         const to = String(topic[2]);
         if (from === C.vault || to === C.vault) break;
         const amount = BigInt((v as { amount: bigint }).amount ?? v);
-        items.push(from === addr ? { ...base, kind: "send", shares: amount, other: to } : { ...base, kind: "receive", shares: amount, other: from });
+        // Collateral posted on Blend and taken back.
+        if (to === BLEND.pool) items.push({ ...base, kind: "post", shares: amount, other: to });
+        else if (from === BLEND.pool) items.push({ ...base, kind: "unpost", shares: amount, other: from });
+        else items.push(from === addr ? { ...base, kind: "send", shares: amount, other: to } : { ...base, kind: "receive", shares: amount, other: from });
         break;
       }
     }
@@ -229,6 +310,14 @@ const VAULT_ERRORS: Record<number, string> = {
   18: "Too many orders are waiting. Try again in a minute.",
   102: "Not enough balance.",
 };
+/** Blend pool errors (blend-contracts-v2 pool/src/errors.rs). */
+const BLEND_ERRORS: Record<number, string> = {
+  1205: "That is more than your sMAG7 can back.",
+  1206: "Blend is paused.",
+  1207: "Blend has no more USDC to lend right now.",
+  1210: "Blend has no live sMAG7 price right now.",
+  1220: "Blend is full for sMAG7.",
+};
 
 export function explainError(e: unknown): string {
   const msg = String((e as Error)?.message ?? e);
@@ -236,9 +325,12 @@ export function explainError(e: unknown): string {
   if (m) {
     const code = Number(m[1]);
     if (msg.includes(C.usd) && code === 10) return "Not enough USDC.";
+    if (BLEND_ERRORS[code]) return BLEND_ERRORS[code];
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }
   if (/NotAllowedError|AbortError|cancel/i.test(msg)) return "Cancelled.";
+  // NavFeed answered "no price" (PriceGuard refused) and Blend stopped rather than guess.
+  if (msg.includes(BLEND.navfeed) || /UnreachableCodeReached/.test(msg)) return "Blend has no live sMAG7 price right now.";
   return msg.split("\n")[0].slice(0, 160);
 }
 

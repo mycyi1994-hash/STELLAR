@@ -675,3 +675,36 @@ fn random_sequences_never_lose_track_of_money() {
     // The sequence actually exercised fills.
     assert!(t.vault.recent_fills().len() > 3);
 }
+
+#[test]
+fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
+    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient};
+    let mut t = T::new();
+    let feed_id = t.env.register(
+        NavFeed,
+        (
+            t.vault.address.clone(),
+            vec![&t.env, t.usd.token.address.clone()],
+        ),
+    );
+    let feed = NavFeedClient::new(&t.env, &feed_id);
+    let smag7 = FeedAsset::Stellar(t.vault.address.clone());
+    let live = feed.lastprice(&smag7).unwrap();
+    let n = t.vault.nav_info();
+    assert_eq!((live.price, live.timestamp), (n.nav, n.oldest_check));
+    assert_eq!(
+        feed.lastprice(&FeedAsset::Stellar(t.usd.token.address.clone()))
+            .unwrap()
+            .price,
+        P
+    );
+    // The sources disagree by 5%: a lender gets no price, so it lends nothing against sMAG7.
+    t.checks[2] = t.prices[2] * 105 / 100;
+    t.wait(1);
+    t.push_check();
+    assert_eq!(t.vault.nav_info().blocked_by, 9);
+    assert_eq!(feed.lastprice(&smag7), None);
+    // Weekend: closed, so no price either.
+    t.at(SAT_TS);
+    assert_eq!(feed.lastprice(&smag7), None);
+}

@@ -11,3 +11,5 @@ test_snapshots/
 web/public/history.json
 web/test-results/
 web/playwright-report/
+tools/.stress/
+tools/.blend/

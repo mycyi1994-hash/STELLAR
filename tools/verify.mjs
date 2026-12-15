@@ -15,7 +15,10 @@ import { client, deployment } from "./stellar.mjs";
 
 const d = deployment();
 const sha = (b) => createHash("sha256").update(b).digest("hex");
-const WASM = { clock: "orbit7_clock", indexRelay: "orbit7_oracle", checkRelay: "orbit7_oracle", guard: "orbit7_guard", vault: "orbit7_index" };
+const WASM = { clock: "orbit7_clock", indexRelay: "orbit7_oracle", checkRelay: "orbit7_oracle", guard: "orbit7_guard", vault: "orbit7_index", navfeed: "orbit7_navfeed" };
+const blendFile = new URL("../deployments/blend-testnet.json", import.meta.url);
+const blend = existsSync(blendFile) ? JSON.parse(readFileSync(blendFile, "utf8")) : null;
+if (blend) d.contracts = { ...d.contracts, navfeed: blend.navfeed };
 const server = new rpc.Server(d.rpcUrl);
 let codeBad = 0;
 console.log("code");
@@ -66,6 +69,18 @@ const n = (await vault.nav_info()).result;
 console.log(`\nvault ${d.contracts.vault}`);
 console.log(`  NAV $${(Number(n.nav) / 1e8).toFixed(4)}   market ${STATE[n.state] ?? n.state}   largest gap ${(n.max_gap_bps / 100).toFixed(2)}%`);
 console.log(`  ${n.tradable ? "orders fill now" : `orders wait: ${n.live ? "the vault is paused" : BLOCKED[n.blocked_by] ?? n.blocked_by}`}`);
+if (blend) {
+  const feed = await client(d, blend.navfeed);
+  const p = (await feed.lastprice({ asset: { tag: "Stellar", values: [d.contracts.vault] } })).result;
+  const pool = await client(d, blend.pool);
+  const cfg = (await pool.get_config()).result;
+  const usdc = (await pool.get_reserve({ asset: blend.blend.USDC })).result;
+  const lent = (Number(usdc.data.d_supply) * Number(usdc.data.d_rate)) / 1e12 / 1e7;
+  console.log(`\nBlend pool ${blend.pool} (Blend's factory and backstop)`);
+  console.log(`  status ${cfg.status === 0 ? "active" : cfg.status}   oracle NavFeed ${blend.navfeed}`);
+  console.log(`  sMAG7 price for Blend: ${p ? `$${(Number(p.price) / 1e8).toFixed(4)} (= the vault's NAV while the guard accepts it)` : "none: the guard refuses, so Blend lends nothing against sMAG7"}`);
+  console.log(`  USDC lent out now: $${lent.toFixed(2)}`);
+}
 console.log(bad ? `\n${bad} price(s) do not match their source round` : "\nevery stored price matches its Chainlink round");
 if (codeBad) console.log(`${codeBad} contract(s) differ from the local build (a different toolchain changes the bytes; CI builds with the pinned one)`);
 process.exit(bad ? 1 : 0);

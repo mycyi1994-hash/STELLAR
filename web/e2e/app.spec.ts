@@ -47,7 +47,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("a new passkey account gets USDC and buys, or cancels while it cannot fill", async ({ page, context }) => {
+test("a new passkey account gets USDC, buys, borrows on Blend and repays, or cancels while it cannot fill", async ({ page, context }) => {
   const errors = watchErrors(page);
   // A virtual authenticator stands in for Face ID / Touch ID.
   const cdp = await context.newCDPSession(page);
@@ -73,6 +73,13 @@ test("a new passkey account gets USDC and buys, or cancels while it cannot fill"
     await page.click(".filled");
     await tab(page, "Portfolio");
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought", { timeout: 60_000 });
+    // Borrow Blend's USDC against the sMAG7, then repay and take the sMAG7 back.
+    await page.click(".borrow .cta");
+    await expect(page.locator(".toast")).toContainText("Borrowed", { timeout: 120_000 });
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Posted on Blend", { timeout: 60_000 });
+    await page.click('.borrow button:has-text("Repay")');
+    await expect(page.locator(".toast")).toContainText("Repaid", { timeout: 120_000 });
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Back from Blend", { timeout: 60_000 });
   } else {
     await page.click(".order .cancel");
     await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });

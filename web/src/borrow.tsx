@@ -1,0 +1,147 @@
+// Borrow on Blend against your sMAG7. Blend's own pool contracts hold the collateral and lend Blend's
+// testnet USDC; the price Blend uses is NavFeed: the vault's NAV, and nothing while PriceGuard refuses
+// the prices, so Blend then lends nothing against sMAG7.
+import { useCallback, useEffect, useState } from "react";
+import { ArrowDownLeft, ExternalLink, FingerprintPattern, Landmark, LoaderCircle, Lock, ShieldOff, Undo2 } from "lucide-react";
+import type { Account } from "./account";
+import { BLEND, C, Holdings, Loan, contractUrl, explainError, readLoan, txUrl, usd7 } from "./chain";
+import type { Toast } from "./lib";
+
+const P8 = 100_000_000n;
+const D7 = 10_000_000n;
+/** One tap borrows up to this share of the collateral's value (Blend allows cFactor x lFactor = 47.5%). */
+const TARGET_BPS = 4_000n;
+const ask = (type: number, address: string, amount: bigint) => ({ request_type: type, address, amount });
+
+export function Borrow(p: {
+  me: Account;
+  h: Holdings;
+  nav: bigint;
+  refresh: () => Promise<unknown>;
+  toast: (t: Toast) => void;
+  onDone: () => void;
+  onLoan: (l: Loan) => void;
+}) {
+  const { me, h, nav, refresh, toast, onDone, onLoan } = p;
+  const [loan, setLoan] = useState<Loan | null>(null);
+  const [busy, setBusy] = useState<"borrow" | "repay" | null>(null);
+  const load = useCallback(
+    () =>
+      readLoan(me.address)
+        .then((l) => {
+          setLoan(l);
+          onLoan(l);
+        })
+        .catch(() => {}),
+    [me.address, onLoan],
+  );
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 20_000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  if (!loan) return null;
+  // Under a cent owed and under a dime posted (the sliver a repay leaves), there is nothing to do here.
+  const posted = loan.debt >= 100_000n || (loan.collateral * (loan.price ?? nav)) / P8 >= 1_000_000n;
+  if (!posted && h.shares === 0n) return null;
+
+  const live = loan.price !== null;
+  const price = loan.price ?? nav;
+  const postedValue = (loan.collateral * price) / P8;
+  const allValue = ((loan.collateral + h.shares) * price) / P8;
+  const borrowNow = (allValue * TARGET_BPS) / 10_000n - loan.debt;
+  const canBorrow = live && borrowNow >= D7;
+  // Before anything is posted, show what posting all your sMAG7 would back.
+  const base = posted ? postedValue : allValue;
+  const max = (base * BigInt(BLEND.cFactor) * BigInt(BLEND.lFactor)) / 100_000_000_000_000n;
+  const used = max > 0n ? Math.min(1, Number((loan.debt * 1000n) / max) / 1000) : 0;
+
+  const run = async (kind: "borrow" | "repay", requests: ReturnType<typeof ask>[], done: string) => {
+    setBusy(kind);
+    try {
+      if (kind === "borrow") await me.blendReady();
+      const hash = await me.send((w) => w.pool.submit({ from: me.address, spender: me.address, to: me.address, requests }));
+      toast({ kind: "ok", text: done, href: txUrl(hash) });
+      await Promise.all([refresh(), load()]);
+      onDone();
+    } catch (e) {
+      toast({ kind: "err", text: explainError(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const borrow = () => {
+    const reqs = [];
+    if (h.shares > 0n) reqs.push(ask(2, C.vault, h.shares));
+    if (borrowNow >= D7) reqs.push(ask(4, BLEND.usdc, borrowNow));
+    return run("borrow", reqs, `Borrowed ${usd7(borrowNow > 0n ? borrowNow : 0n)}`);
+  };
+
+  // Repay what the wallet holds (Blend refunds any excess), then take back all the sMAG7 that no
+  // longer backs a debt. Interest accrues every second, so a few cents of debt may remain; that
+  // keeps a sliver of sMAG7 posted.
+  const repay = () => {
+    const reqs = [];
+    const pay = loan.cash < loan.debt + loan.debt / 1000n + 1n ? loan.cash : loan.debt + loan.debt / 1000n + 1n;
+    if (loan.debt > 0n && pay > 0n) reqs.push(ask(5, BLEND.usdc, pay));
+    const left = loan.debt > pay ? loan.debt - pay : 0n;
+    // Blend rounds the collateral it burns up, so the sliver kept back is at least 0.001 sMAG7.
+    const need = (left * P8 * 3n) / price + 1n;
+    const keep = left === 0n ? 0n : live ? (need > 10_000n ? need : 10_000n) : loan.collateral;
+    if (loan.collateral > keep) reqs.push(ask(3, C.vault, left === 0n ? loan.collateral : loan.collateral - keep));
+    return run("repay", reqs, "Repaid");
+  };
+
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="card borrow">
+      <div className="borrow-top">
+        <span className={`loan-ring ${used > 0.9 ? "hot" : ""}`} title={`${Math.round(used * 100)}% of what your sMAG7 can back`}>
+          <svg viewBox="0 0 52 52" aria-hidden>
+            <circle cx="26" cy="26" r={r} className="t" />
+            <circle cx="26" cy="26" r={r} className="f" strokeDasharray={`${Math.max(0.01, used) * c} ${c}`} transform="rotate(-90 26 26)" />
+          </svg>
+          <Landmark size={20} />
+        </span>
+        <div className="borrow-nums">
+          <span title="Blend testnet USDC you owe, interest included">
+            <ArrowDownLeft size={14} /> <b>{usd7(loan.debt)}</b>
+          </span>
+          <span className="muted small" title="sMAG7 posted on Blend as collateral">
+            <Lock size={12} /> {usd7(base)}
+            {max > 0n && <> · max {usd7(max)}</>}
+          </span>
+        </div>
+        <a className="tag" href={contractUrl(BLEND.pool)} target="_blank" rel="noreferrer" title="Blend pool contract">
+          Blend <ExternalLink size={11} />
+        </a>
+      </div>
+      {!live && (
+        <div className="pill warn" title="PriceGuard refuses the prices now, so NavFeed gives Blend no price and Blend lends nothing against sMAG7">
+          <ShieldOff size={14} /> Paused
+        </div>
+      )}
+      <div className="borrow-acts">
+        {(h.shares > 0n || canBorrow) && (
+          <button className="cta" disabled={!!busy || !canBorrow} onClick={borrow} aria-label="Borrow USDC against your sMAG7">
+            {busy === "borrow" ? (
+              me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />
+            ) : (
+              <>
+                <Landmark size={18} /> {canBorrow ? usd7(borrowNow) : "Borrow"}
+              </>
+            )}
+          </button>
+        )}
+        {posted && (
+          <button className="ghost" disabled={!!busy} onClick={repay} aria-label="Repay and take back your sMAG7">
+            {busy === "repay" ? <LoaderCircle className="spin-ico" size={18} /> : <><Undo2 size={18} /> Repay</>}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
