@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Refresh the price chart every hour.
+  schedule:
+    - cron: "23 * * * *"
 permissions:
   contents: read
   pages: write
@@ -16,6 +19,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: Price history for the chart (Chainlink on Base)
+        run: npm run chart
+        continue-on-error: true
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: web/dist }

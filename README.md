@@ -30,6 +30,7 @@ npm run demo
 | `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
 | `RELAYER_SECRET=S… npm run relay` | The relayer for your deployment |
 | `npm run gap` | Recomputes the price guard's limits from two weeks of Chainlink history |
+| `npm run chart` | Writes the app's 30-day price history from Chainlink on Base |
 
 ## On testnet
 
@@ -76,7 +77,14 @@ Chainlink NAV, Base                         Chainlink US stock price, Arbitrum
 
 One screen. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees; it cannot move your money. Pick $25–$250 and press Buy, and three dots follow the order from placed, to price confirmed (a 20-second ring), to filled.
 
-The screen is mostly pictures, not words. Each stock in the orbit has a ring that fills as its two prices drift apart, measured against the 3% limit. Three lights under the orbit are the guard itself: market open, the largest gap between the two sources, and the age of the last confirmed price. Green means orders fill now. Tap anything for a one-line label. The two buttons in the header open the pool and a one-picture diagram of how an order fills.
+The screen is mostly pictures, not words:
+
+- **The chart** is sMAG7's price over a day, a week or a month, from every Chainlink round of the seven NAV feeds on Base, priced with the vault's units (`npm run chart` builds `web/public/history.json`; the Pages workflow rebuilds it every hour). The last point is the vault's live NAV. Green and red dots are real fills on the vault, a yellow ring marks yours, and a dashed line marks the launch; before it the line shows what the index would have been. Drag across the chart to read any point.
+- **The seven stocks** each have a sparkline, a price and a ring that fills as the stock's two price sources drift apart, against the 3% limit. Tap one to chart it.
+- **The guard lights** are the vault's own checks: market open, the largest gap between the two sources, and the age of the last confirmed price. Green means orders fill now.
+- **Your holdings**: total value, sMAG7 and test dollars, and a donut of the seven stocks inside your sMAG7.
+
+Tap any light for a one-line label. The two buttons in the header open the pool and a one-picture diagram of how an order fills.
 
 Devices without passkeys can use a test key kept in the browser instead.
 

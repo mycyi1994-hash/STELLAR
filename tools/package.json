@@ -11,7 +11,8 @@
     "demo": "node demo.mjs",
     "deploy": "node deploy.mjs",
     "history": "node history.mjs",
-    "gap": "node gap.mjs"
+    "gap": "node gap.mjs",
+    "chart": "node chart.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",

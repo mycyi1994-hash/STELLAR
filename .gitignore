@@ -8,3 +8,4 @@ dist/
 *.secret
 test_snapshots/
 *.tsbuildinfo
+web/public/history.json

@@ -12,6 +12,7 @@
     "relay": "npm run relay -w tools",
     "deploy": "npm run deploy -w tools",
     "test": "cargo test",
-    "gap": "npm run gap -w tools"
+    "gap": "npm run gap -w tools",
+    "chart": "npm run chart -w tools"
   }
 }

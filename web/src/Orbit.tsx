@@ -1,16 +1,17 @@
 // The basket as an orbit: seven stocks circle the index price. Each stock's ring fills with the gap
 // between its two prices, measured against the limit. Tap a stock to see its price. Every number is
 // read from the vault.
-import { useState } from "react";
+import { ReactNode, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, Scale } from "lucide-react";
 import { Component, NAMES, fmt } from "./chain";
+import { BRAND } from "./viz";
 
-type Props = { nav: bigint; launch: bigint; components: Component[]; maxGap: number; live: boolean };
+type Props = { nav: bigint; launch: bigint; components: Component[]; maxGap: number; live: boolean; center?: ReactNode };
 
 const R = 46;
 const CIRC = 2 * Math.PI * R;
 
-export function Orbit({ nav, launch, components, maxGap, live }: Props) {
+export function Orbit({ nav, launch, components, maxGap, live, center }: Props) {
   const [pick, setPick] = useState<string | null>(null);
   const change = Number(((nav - launch) * 10_000n) / launch) / 100;
   const sel = components.find((c) => c.symbol === pick);
@@ -31,7 +32,7 @@ export function Orbit({ nav, launch, components, maxGap, live }: Props) {
           <button
             key={c.symbol}
             className={`moon ${tone} ${pick === c.symbol ? "on" : ""}`}
-            style={{ left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%` }}
+            style={{ left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%`, ["--b" as string]: BRAND[c.symbol] }}
             onClick={() => setPick(pick === c.symbol ? null : c.symbol)}
             aria-pressed={pick === c.symbol}
             aria-label={`${NAMES[c.symbol]}: gap ${(c.gap_bps / 100).toFixed(2)}%`}
@@ -54,6 +55,8 @@ export function Orbit({ nav, launch, components, maxGap, live }: Props) {
               <Scale size={13} /> {(sel.gap_bps / 100).toFixed(2)}%
             </div>
           </>
+        ) : center ? (
+          center
         ) : (
           <>
             <div className="core-label">sMAG7</div>
