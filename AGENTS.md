@@ -4,7 +4,9 @@ Requirements: Node 22.12+. For contracts: Rust (see `rust-toolchain.toml`) and t
 
 ```bash
 npm install          # tools and web
-npm run demo         # new testnet account: faucet, buy $100, wait for the fill, sell; prints tx links
+npm run demo         # new testnet account: USDC from the DEX, buy $100, wait for the fill, sell; prints tx links
+npm run scenarios    # the guard refusing on-chain: private copy, scripted prices (needs the market in session)
+npm run e2e          # the app in Chromium on the live contracts (Playwright; npx playwright install chromium first)
 npm run verify       # deployed wasm = local build; every stored price = its Chainlink round
 npm run chart        # 30-day history for the charts: both sources and the open hours (web/public/history.json)
 npm run web          # app on http://localhost:5173
@@ -18,7 +20,8 @@ Your own deployment:
 
 ```bash
 npm run deploy                                   # stellar CLI identities orbit7-admin / orbit7-relayer, created if missing
+npm run deploy -- --keep-feeds                   # only a new guard and vault, on the current clock and relays
 RELAYER_SECRET="$(stellar keys secret orbit7-relayer)" npm run relay
 ```
 
-Environment (all optional): `BASE_RPC_URL`, `ARBITRUM_RPC_URL`, `STELLAR_RPC_URL`, `INDEX_RELAY_ID`, `CHECK_RELAY_ID`, `VAULT_ID`, `CLOCK_ID`, `INTERVAL_SECONDS`.
+Environment (all optional): `BASE_RPC_URL`, `ARBITRUM_RPC_URL`, `STELLAR_RPC_URL`, `INDEX_RELAY_ID`, `CHECK_RELAY_ID`, `VAULT_ID`, `GUARD_ID`, `CLOCK_ID`, `INTERVAL_SECONDS`, `E2E_URL` (run the e2e tests against a deployed copy).

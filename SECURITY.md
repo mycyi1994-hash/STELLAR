@@ -1,6 +1,6 @@
 # Security
 
-Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and the test dollars have no value. Please report problems by opening an issue.
+Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet USDC has no value. Please report problems by opening an issue.
 
 ## Who can do what
 
@@ -8,7 +8,8 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and the test d
 | --- | --- | --- |
 | Admin (`deployments/testnet.json` → `admin`) | Start the index once; pause and resume new buys and LP deposits; rotate a relay's relayer key; change a relay's per-post move limit | Move anyone's dollars or sMAG7; pause sells, cancels or LP withdrawals; set a price |
 | Relayer (`relayer`) | Post prices to both relays | Back-date a price, post one dated in the future, or move a price more than the limit (30%) in one post |
-| Anyone | Place and cancel their own order; call `settle`; call `rebalance` once per 30 days; take test dollars from the faucet | Cancel someone else's order; fill an order early |
+| PriceGuard | Nothing: no admin, no upgrade; its limits are fixed at deployment (`deployments/testnet.json` → `guard`) | |
+| Anyone | Place and cancel their own order; call `settle`; call `rebalance` once per 30 days; read the guard | Cancel someone else's order; fill an order early |
 
 ## Threats and what stops them
 
@@ -18,9 +19,9 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and the test d
 
 **Feed lag inside its deviation threshold.** Chainlink feeds update on a deviation threshold or a heartbeat, so the stored price can trail the market by up to that threshold while still being the newest round. Someone watching the underlying stock can trade inside that band. The 0.30% fee covers part of it; LPs carry the rest.
 
-**A wrong price from one source.** Every stock must agree within `max_gap_bps` (3%) across the two relays, both relays must have confirmed their prices within 5 minutes, and the check price must be under 2 days old. Otherwise nothing fills. Tests: `the_price_guard_stops_fills_when_the_feeds_disagree_or_go_quiet`, `an_old_check_round_blocks_fills`.
+**A wrong price from one source.** Every stock must agree within `max_gap_bps` (3%) across the two relays, both relays must have confirmed their prices within 5 minutes, and the check price must be under 2 days old. Otherwise nothing fills. These checks live in PriceGuard, which the vault calls for every price. Tests: the guard's own (`refuses_when_the_sources_disagree`, `a_gap_exactly_at_the_limit_passes`, `refuses_unconfirmed_prices`, `refuses_a_check_round_older_than_its_limit`), and the vault's `the_price_guard_stops_fills_when_the_feeds_disagree_or_go_quiet`, `an_old_check_round_blocks_fills`. On-chain: `npm run scenarios`.
 
-**A price frozen over a weekend or holiday.** MarketClock says when the market is open, and every index price must be dated after the current session stretch began. Orders wait and fill at the first new price. After 2035 the clock reports out of range, which counts as closed. Tests: `weekend_orders_wait_for_a_price_from_after_the_reopening`, the clock and session tests.
+**A price frozen over a weekend or holiday.** MarketClock says when the market is open, and every index price must be dated after the current session stretch began. Orders wait and fill at the first new price. After 2035 the clock reports out of range, which counts as closed. Tests: `refuses_while_the_market_is_closed_and_prices_from_before_the_reopening`, `weekend_orders_wait_for_a_price_from_after_the_reopening`, the clock and session tests.
 
 **A compromised relayer key.** It posts to both relays, so it could move both prices together, up to 30% per post, and trade against the pool. `npm run verify` compares every stored price with its Chainlink round, so this is detectable. The admin can pause buys and rotate the key. Removing this trust needs signed price reports verified on-chain.
 
@@ -37,5 +38,5 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and the test d
 ## In the browser
 
 - **Passkey accounts** are Smart Account Kit wallets (OpenZeppelin `stellar-accounts` v0.8.0 build with the WebAuthn verifier). The kit is unaudited.
-- **The fee account** is a random testnet key in `localStorage`, funded by Friendbot. It pays fees and is not a signer on the passkey wallet, so a page script that reads it can spend test XLM but not move the user's money.
+- **The fee account** is a random testnet key in `localStorage`, funded by Friendbot. It pays fees, buys testnet USDC on the DEX and sends it to the user, and is not a signer on the passkey wallet, so a page script that reads it can spend its test XLM and USDC but not move the user's money.
 - **Test-key accounts** keep the account key itself in `localStorage`. Anything that can run script on the page can take it. They exist for devices without passkeys, on testnet only.
