@@ -1,7 +1,9 @@
-# Keeps the testnet relayer running from GitHub Actions. Each run relays for about 55 minutes. The
-# schedule queues the next run every 5 minutes, so a new run starts as soon as one ends (GitHub may
-# still start scheduled runs late; orders wait until prices are back). Needs the secret
-# RELAYER_SECRET: the key of the relayer address in deployments/testnet.json. Without it, runs exit.
+# Keeps the testnet relayer running from GitHub Actions. Each run relays for about 55 minutes and,
+# once it is set up, queues the next run with workflow_dispatch; the concurrency group holds that run
+# until this one ends, so the relayer hands over with only a short gap. The schedule is a fallback
+# in case a hand-over fails (GitHub can start scheduled runs late; orders wait until prices are
+# back). Needs the secret RELAYER_SECRET: the key of the relayer address in
+# deployments/testnet.json. Without it, runs exit at once and queue nothing.
 name: relayer
 on:
   schedule:
@@ -13,6 +15,9 @@ on:
 concurrency:
   group: relayer
   cancel-in-progress: false
+permissions:
+  contents: read
+  actions: write
 jobs:
   relay:
     runs-on: ubuntu-latest
@@ -34,5 +39,11 @@ jobs:
       - if: steps.key.outputs.ok
         run: npm ci -w tools
       - if: steps.key.outputs.ok
+        name: Queue the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run relayer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" || echo "could not queue; the schedule will"
+      - if: steps.key.outputs.ok
         name: Relay for about 55 minutes
-        run: timeout 3300 npm run relay || [ $? -eq 124 ]
+        # The loop survives tick errors; if it exits early anyway, wait before the queued run starts.
+        run: timeout 3300 npm run relay || [ $? -eq 124 ] || { sleep 300; exit 1; }
