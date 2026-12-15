@@ -1,28 +1,38 @@
-# Keeps the testnet relayer running from GitHub Actions while no server runs it. Each run relays for
-# about 5 minutes; the schedule starts a new run every 5 minutes (GitHub may start scheduled runs
-# late, and orders wait until the next run). Off until the repository variable RUN_RELAYER is
-# "true" and the secret RELAYER_SECRET holds the relayer key from deployments/testnet.json.
+# Keeps the testnet relayer running from GitHub Actions. Each run relays for about 55 minutes. The
+# schedule queues the next run every 5 minutes, so a new run starts as soon as one ends (GitHub may
+# still start scheduled runs late; orders wait until prices are back). Needs the secret
+# RELAYER_SECRET: the key of the relayer address in deployments/testnet.json. Without it, runs exit.
 name: relayer
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/relayer.yml, tools/relay.mjs]
 concurrency:
   group: relayer
   cancel-in-progress: false
 jobs:
   relay:
-    if: ${{ vars.RUN_RELAYER == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 60
+    env:
+      RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check for the relayer key
+        id: key
+        run: |
+          if [ -z "$RELAYER_SECRET" ]; then echo "RELAYER_SECRET is not set; nothing to do."; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.key.outputs.ok
+        uses: actions/checkout@v4
+      - if: steps.key.outputs.ok
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci -w tools
-      - name: Relay for about five minutes
-        env:
-          RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
-        run: timeout 285 npm run relay || [ $? -eq 124 ]
+      - if: steps.key.outputs.ok
+        run: npm ci -w tools
+      - if: steps.key.outputs.ok
+        name: Relay for about 55 minutes
+        run: timeout 3300 npm run relay || [ $? -eq 124 ]
