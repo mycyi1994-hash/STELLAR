@@ -328,7 +328,11 @@ export async function restore(): Promise<Account | null> {
   return ok && kit.contractId ? passkeyAccount(kit, fee, w) : null;
 }
 
-export const passkeysSupported = () => typeof window !== "undefined" && !!window.PublicKeyCredential && window.isSecureContext;
+// A loopback IP can be a secure context even though the browser will reject it
+// as a WebAuthn relying-party domain. localhost supports passkeys.
+export const passkeysSupported = () =>
+  typeof window !== "undefined" && !!window.PublicKeyCredential && window.isSecureContext &&
+  !/^(?:\d+\.){3}\d+$/.test(window.location.hostname) && !window.location.hostname.includes(":");
 
 export const STEPS = ["Fee account", "Your account", "$1,000 USDC"];
 

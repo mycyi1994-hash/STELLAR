@@ -79,3 +79,16 @@ node tools/quorum.mjs status
 ```
 
 The output reports the last agreeing operators, confirmation age, guard verdict once initialized, and participation per signer. Participation measures UTC minutes containing at least one accepted observation divided by minutes since deployment, including partial minutes. It counts dissenting votes. Confirmation coverage counts minutes when the agreement timestamp advanced. Neither metric represents trading uptime. Exit status 2 means a relay has no confirmation or the confirmation is stale. Status 1 means a configuration, RPC or processing error.
+
+## Point a separate factory at the new guard
+
+Inspect the deployment manifest, compare the WASM hashes, and run the public status check above. Use the guard ID from the deployment with operating signers. The one-shot proof has expired snapshots. Its keys were discarded.
+
+```sh
+export GUARD_ID="$(node -p 'require("./deployments/quorum-testnet.json").contracts.guard')"
+npm run factory -- deploy --out deployments/factory-quorum.json --source orbit7-admin
+npm run factory -- deploy --out deployments/factory-quorum.json --source orbit7-admin --send
+npm run factory -- create --out deployments/factory-quorum.json --plan docs/factory-example.json --source orbit7-admin --send
+```
+
+The first command after the export shows the deployment plan. The two `--send` commands deploy a new factory and spend 100 test USDC on the new seed. The default Studio UI remains pinned to its original factory. Keep the separate manifest and use the CLI for this deployment.

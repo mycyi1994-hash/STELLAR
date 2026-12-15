@@ -85,12 +85,18 @@ export function Onboard({ m, g, onDone, toast, compact }: { m: Market; g: Guard;
       </div>
       <button className="cta" onClick={() => go(passkeys ? "passkey" : "key")}>
         {passkeys ? <FingerprintPattern size={20} /> : <KeyRound size={20} />}
-        Start
+        {passkeys ? "Start" : "Start with a test key"}
       </button>
       <div className="perks">
-        <span title="Sign with Face ID, Touch ID or Windows Hello. No seed phrase.">
-          <FingerprintPattern size={16} /> No seed phrase
-        </span>
+        {passkeys ? (
+          <span title="Sign with Face ID, Touch ID or Windows Hello. No seed phrase.">
+            <FingerprintPattern size={16} /> No seed phrase
+          </span>
+        ) : (
+          <span title="This test account is stored only in this browser.">
+            <KeyRound size={16} /> Local key
+          </span>
+        )}
         <span title="Fees are paid for you on testnet">
           <Fuel size={16} /> No fees
         </span>

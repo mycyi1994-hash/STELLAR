@@ -1,8 +1,46 @@
-# Orbit7: the Magnificent Seven in one token, on Stellar
+# Orbit7 · Build and check synthetic equity indices on Stellar
 
-**sMAG7 follows Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla and Alphabet in equal parts. An order fills only when two independent Chainlink sources agree on every stock and the US market is open.**
+Orbit7 lets a Stellar user build a basket of US stocks and test it with USDC. A developer can use the same market calendar and price checks without adopting the index vault. All funds and contracts here are on **Stellar testnet**. A synthetic token gives price exposure only. It carries no ownership rights in a company.
 
-Stellar has tokenized funds that track US stocks (JQQQ follows the Nasdaq-100), but they sit behind whitelists and $100,000 minimums, and no contract on Stellar can ask whether the US market is open. Orbit7 adds the two pieces any stock product on Soroban needs, as contracts other apps can call, and shows them working on a small index anyone can try with USDC:
+## Try Studio
+
+Run `npm ci` and `npm run web` with Node 22.12 or later. Open [Studio](http://localhost:5173/#studio/factory). The public Pages site follows the repository's main branch. The links in this guide target your local checkout.
+
+| Screen | What to try | What you can verify |
+| --- | --- | --- |
+| [Factory](http://localhost:5173/#studio/factory) | Open the sAI demo vault, or choose two to seven stocks, set weights, fee, interval and liquidity. | [Registry and contracts](docs/factory.md). A single transaction launches and funds a separate SEP-41 vault. |
+| [LP risk](http://localhost:5173/#studio/risk) | Pick a basket in Factory first. Compare the draft with the sMAG7 pool and change hedge coverage. | [Historical replay and policy](docs/risk.md). The hedge is hypothetical. CSV exports include trading and financing assumptions. |
+| [Demo lab](http://localhost:5173/#studio/lab) | Play eight interactive scenarios. Move a price across the guard threshold. | [Isolated guard runs](docs/lab.md). Six scenes support a fresh on-chain verdict. The loan and crash scenes run locally. |
+| [API](http://localhost:5173/#studio/sdk) | Switch between a recorded response and a testnet query. Copy the consumer code. | [SDK and examples](sdk/README.md). `npm run build` creates the downloadable SDK tarball in `web/dist`. |
+| [Proof](http://localhost:5173/#studio/proof) | Check deployed code hashes, compare signer votes and replay issuance and redemption. | [Quorum](docs/quorum.md) and [asset backing](docs/backing.md) run in separate testnet deployments. |
+
+**One recorded round trip.** A disposable account seeded [sAI](https://stellar.expert/explorer/testnet/tx/4e02c23b887871c3830b47e59f3293ad6ef42b11f3319e514a39705f26d457ec) with 100 test USDC. A second account [bought 0.24925 sAI](https://stellar.expert/explorer/testnet/tx/9d029db5a62a6a5bd7315ebe37056d2fa15457a3bf7a0a22a5abf1d305534587) for 25 test USDC, then [sold the position](https://stellar.expert/explorer/testnet/tx/d87b0992050119c1e64999e62a40b1219aa14f5a20889a7d5f856f6644500888) for 24.850225 test USDC. While claims were outstanding, the next buy fee rose from 30 to 40 bps and the vault locked 0.015 USDC. [Raw amounts](deployments/factory-roundtrip-testnet.json) use seven decimal places. Scripted accounts and test activity are excluded from adoption claims.
+
+**Boundaries.** The live sMAG7 vault and Studio's deployed factory share the original single-relayer guard. The two-of-three test used two disposable keys in one process and scripted prices. Independent operators are still needed. The collateral prototypes use mock SEP-41 assets. No broker, share issuer or external hedge execution is connected. Blend accepts only the original sMAG7 in our pool. The weighted vault is a separate build so its fee policy does not change the existing contract.
+
+## Reproduce Studio checks
+
+```sh
+npm ci
+npm run test:studio
+npm run build
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+stellar contract build --locked
+cargo test -p orbit7-factory -- --ignored
+cmp web/public/lab-fixture.wasm target/wasm32v1-none/release/orbit7_lab_fixture.wasm
+npx playwright install chromium
+npm run e2e -w web -- studio.spec.ts lab.spec.ts
+```
+
+The [Rust toolchain](rust-toolchain.toml) and Stellar CLI 30.0.1 pin the WASM build. Use `npm run verify:studio` for read-only testnet comparisons. Some receipt checks need recent RPC history. A testnet reset or expired history can prevent verification. No existing admin or wallet key is required for the read-only checks.
+
+## The original sMAG7 market
+
+**sMAG7 follows Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla and Alphabet in equal parts. An order fills only when two Chainlink feeds are within the guard threshold for every stock and the configured feed session is open.**
+
+The exchange calendar, the stock price feeds and Stellar have different operating hours. A lending protocol needs to know when prices can be used. The following contracts expose that decision to Soroban apps.
 
 - **MarketClock**: the NYSE calendar as a contract. 24/5 sessions, holidays and early closes for 2026–2035, computed from the exchange rules and checked day by day against `exchange_calendars`.
 - **PriceGuard**: a stock price only when it can be trusted. Each price comes from Chainlink's tokenized-stock NAV on Base and is checked against Chainlink's US stock price on Arbitrum; the guard refuses it if the market is closed, the price is from before the session opened or has gone unconfirmed, or the two sources are more than 3% apart. Apps call `prices()` (or read SEP-40 `lastprice()`, which returns nothing while a stock fails). The vault takes every price through it.
@@ -32,14 +70,14 @@ npm run demo
 
 | Command | What it does |
 | --- | --- |
-| `npm run web` | The app at http://localhost:5173: market, portfolio, guard and pool tabs |
+| `npm run web` | The app at http://localhost:5173: market, portfolio, guard, pool and Studio tabs |
 | `npm run scenarios` | The guard refusing on-chain: a private copy of the guard and vault with scripted prices (below) |
 | `npm run e2e` | The app in a browser on the live contracts: every tab; a new passkey account gets USDC, buys, borrows on Blend and repays (or cancels while the market is closed); a Freighter wallet connects through Stellar Wallets Kit and trades (a stand-in answers Freighter's page messages and signs; the kit and the app are real) |
 | `npm run blend -- --demo` | A new account buys sMAG7, posts it on the Blend pool, borrows USDC, is refused more, and repays part |
 | `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build, and every stored price equals its Chainlink round on Base or Arbitrum |
-| `cargo test` | 45 contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test; 93% of contract lines (`cargo llvm-cov`, checked in CI) |
+| `cargo test` | 85 native contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test; 92.79% of contract lines (`cargo llvm-cov`, checked in CI) |
 | `cd fuzz && cargo +nightly fuzz run vault` | Fuzzing (`cargo-fuzz`, also in CI): the vault's books under any sequence of orders, transfers, price moves, source splits and closures; the guard's gap arithmetic; the market calendar at any time |
-| `cargo scout-audit` | CoinFabrik's Scout static analysis, also in CI; every finding class explained in [`audits/SCOUT.md`](audits/SCOUT.md) |
+| `cargo scout-audit` | CoinFabrik's Scout static analysis, also in CI; prior findings documented in [`audits/SCOUT.md`](audits/SCOUT.md) |
 | `npm run stress` | Scripted load test: 100 testnet wallets, 20,000 transactions on the live vault (below) |
 | `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
 | `RELAYER_SECRET=S… npm run relay` | The relayer for your deployment |
@@ -148,7 +186,7 @@ Chainlink NAV, Base                         Chainlink US stock price, Arbitrum
 
 ## The app
 
-Four tabs, mostly pictures. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees and buys your testnet USDC on the Stellar DEX (`pathPaymentStrictReceive` against the XLM/USDC pool, about 20 refills of $1,000 per Friendbot grant); it cannot move your money. When your order's price has arrived, the app calls `settle` itself rather than wait for the relayer. Or connect your own Stellar wallet (Freighter, LOBSTR, xBull, Albedo, Hana and others) through [Stellar Wallets Kit](https://stellarwalletskit.dev): it signs every transaction and pays its own testnet fees, the app adds the USDC trustline in one signature, and Friendbot funds a new testnet address. Devices without passkeys can also use a test key kept in the browser. Each tab has its own link (`#portfolio`, `#guard`, `#pool`).
+The four original market tabs share an account with Studio. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees and buys your testnet USDC on the Stellar DEX (`pathPaymentStrictReceive` against the XLM/USDC pool, about 20 refills of $1,000 per Friendbot grant); it cannot move your money. When your order's price has arrived, the app calls `settle` itself rather than wait for the relayer. Or connect your own Stellar wallet (Freighter, LOBSTR, xBull, Albedo, Hana and others) through [Stellar Wallets Kit](https://stellarwalletskit.dev): it signs every transaction and pays its own testnet fees, the app adds the USDC trustline in one signature, and Friendbot funds a new testnet address. Devices without passkeys can also use a test key kept in the browser. Each tab has its own link (`#portfolio`, `#guard`, `#pool`).
 
 - **Market.** sMAG7's price over a day, a week or a month, from every Chainlink round of the seven NAV feeds on Base, priced with the vault's units. The last point is the vault's live NAV; green and red dots are real fills, a yellow ring marks yours, a dashed line marks the launch. The seven stocks show as a list (sparkline, price, a ring that fills as the stock's two sources drift apart against the 3% limit) or a heatmap. Tap a stock to chart both of its prices, Base solid and Arbitrum dashed, with its weight, gap, value per sMAG7 and round age. Pick $25–$250 and press Buy: three dots follow the order from placed, to price confirmed (a 20-second ring), to filled, and a browser notification arrives if the tab is in the background.
 - **Portfolio.** Your total, split into sMAG7, cash, pool and open order; profit and loss on sMAG7 (fees included) worked out from your own fills; the dollars you hold in each of the seven stocks through your sMAG7; a Borrow card for the Blend pool (a ring for how much of your limit you use, one tap to borrow, one to repay); every action you took, read back from the contracts' events with a link to each transaction; sending and receiving sMAG7 (SEP-41 `transfer`, with a QR code of your address); and another $1,000 of testnet USDC, with a ring for how many refills the fee account's XLM still pays for.
@@ -170,12 +208,19 @@ The charts come from `web/public/history.json`, which `npm run chart` builds fro
 
 ## Timeline
 
+The Studio changes in this branch follow `80b6ebb`. Earlier sMAG7 development is documented below. The new weighted implementation starts from that vault's source. Its shared code should not be counted twice.
+
 The submission period opened on 14 Dec 2026 at 16:00 UTC. A first version existed before that: a session calendar library, one NAV relay, a vault that traded instantly at the stored price, and a Freighter web app (first testnet transaction at 15:05 UTC). Its history was squashed into the first commit, `de11a0a` (16:33 UTC). Everything after it was written during the submission period: MarketClock, the second price source and the guard, next-price orders, the relayer and verifier, the deployment above, and the passkey app. `git diff de11a0a` shows it.
 
 ## Repository
 
 | Path | |
 | --- | --- |
+| `contracts/factory`, `contracts/weighted` | Immutable factory, per-creator registry, custom weights and LP policy |
+| `contracts/quorum` | Optional threshold-based relays |
+| `contracts/backing` | In-kind basket receipts with mock assets |
+| `contracts/lab-fixture` | Test-only clock and price inputs for isolated checks |
+| `sdk` | Read-only TypeScript client and example consumer |
 | `contracts/session` | NYSE calendar rules (library), tested against `exchange_calendars` for every day of 2026–2035 |
 | `contracts/clock` | MarketClock contract |
 | `contracts/oracle` | PriceRelay contract (two instances) |

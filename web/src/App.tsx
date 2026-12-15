@@ -230,6 +230,9 @@ export function App() {
                 ) : (
                   onboard(false)
                 )}
+                <a className="studio-link" href="#studio/lab">
+                  <Shapes size={18} /> Explore Studio <span>8 scenarios →</span>
+                </a>
                 <Tape fills={m.fills} me={me?.address} now={now} />
               </aside>
             </div>
