@@ -1,6 +1,6 @@
 // Records the demo video from the live app: Playwright drives a real browser on the testnet
 // contracts (a virtual authenticator stands in for Face ID), then ffmpeg speeds up the waits and
-// adds one caption per scene. Needs the market in session for the fill.
+// adds one caption per scene, Studio included. Needs the market in session for the fill.
 //   npm run build && npx vite preview --port 4173 &
 //   node scripts/video.mjs [out.mp4]
 import { chromium } from "@playwright/test";
@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { recordingLead, studioScenes } from "./studio-scenes.mjs";
 
 const url = process.env.URL ?? "http://localhost:4173/";
 const out = resolve(process.argv[2] ?? "orbit7-demo.mp4");
@@ -92,6 +93,9 @@ try {
   scene("Liquidity providers take the other side");
   await tab("Pool");
   await pause(3500);
+  await tab("Studio");
+  await studioScenes(page, scene);
+  await scroll(0);
   scene("Orbit7 · Soroban testnet · github.com/mycyi1994-hash/STELLAR");
   await tab("Market");
   await pause(3500);
@@ -101,6 +105,7 @@ try {
 }
 const end = (Date.now() - t0) / 1000;
 const webm = join(raw, readdirSync(raw).find((f) => f.endsWith(".webm")));
+const lead = recordingLead(execFileSync, webm, end);
 
 // One trimmed, re-timed segment per scene, then the captions on the joined video.
 const parts = [];
@@ -109,7 +114,7 @@ let at = 0;
 scenes.forEach((s, i) => {
   const until = i + 1 < scenes.length ? scenes[i + 1].t : end;
   if (until - s.t < 0.05) return;
-  parts.push(`[0:v]trim=start=${s.t.toFixed(3)}:end=${until.toFixed(3)},setpts=(PTS-STARTPTS)/${s.speed}[v${parts.length}]`);
+  parts.push(`[0:v]trim=start=${(s.t + lead).toFixed(3)}:end=${(until + lead).toFixed(3)},setpts=(PTS-STARTPTS)/${s.speed}[v${parts.length}]`);
   const len = (until - s.t) / s.speed;
   if (s.caption) captions.push({ text: s.caption, from: at, to: at + len });
   at += len;

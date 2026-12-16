@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { recordingLead, studioScenes } from "./studio-scenes.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -31,62 +32,20 @@ const page = await context.newPage();
 const t0 = Date.now();
 const scenes = [];
 const scene = (caption, speed = 1) => scenes.push({ t: (Date.now() - t0) / 1000, caption, speed });
-const pause = (ms) => page.waitForTimeout(ms);
-const nav = () => page.getByRole("navigation", { name: "Studio tools" });
 
 try {
   scene("", 6);
   await page.goto(new URL("#studio/factory", url).href);
   await page.getByRole("button", { name: "Cloud", exact: true }).waitFor({ timeout: 60_000 });
-  await pause(1500);
-
-  scene("Studio: build your own index from the seven");
-  await pause(1800);
-  await page.getByRole("button", { name: "Cloud", exact: true }).click();
-  await pause(1600);
-  await page.getByRole("button", { name: "Social", exact: true }).click();
-  await pause(1600);
-  await page.getByRole("button", { name: "AI", exact: true }).click();
-  await pause(1500);
-
-  scene("Demo lab: what the guard does in eight cases, even on weekends");
-  await nav().getByText("Demo lab").click();
-  const toggle = page.locator(".olab-output button");
-  await toggle.waitFor({ timeout: 30_000 });
-  await pause(1500);
-  await toggle.click();
-  await pause(1800);
-  for (let i = 0; i < 2; i++) {
-    await page.getByRole("button", { name: "Next scenario" }).click();
-    await pause(1400);
-    await toggle.click();
-    await pause(1600);
-  }
-
-  scene("LP risk: test a hedge on real price history before you launch");
-  await nav().getByText("LP risk").click();
-  await pause(2500);
-  await page.evaluate(() => window.scrollTo({ top: 380, behavior: "smooth" }));
-  await pause(3000);
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
-  await pause(600);
-
-  scene("Every Studio result links to a testnet transaction");
-  await nav().getByText("Proof").click();
-  await pause(2500);
-  await page.getByRole("button", { name: "Hybrid", exact: true }).click();
-  await pause(1500);
-  await page.getByRole("button", { name: /Redeem 5/ }).click();
-  await pause(2500);
+  await page.waitForTimeout(1500);
+  await studioScenes(page, scene);
 } finally {
   await context.close();
   await browser.close();
 }
 const end = (Date.now() - t0) / 1000;
 const webm = join(raw, readdirSync(raw).find((f) => f.endsWith(".webm")));
-// The recording starts a little before t0; shift scene times by that lead so captions match the cuts.
-const probed = execFileSync("ffprobe", ["-v", "error", "-count_packets", "-show_entries", "format=duration", "-of", "csv=p=0", webm]).toString().trim();
-const lead = Number.isFinite(Number(probed)) ? Math.max(0, Number(probed) - end) : 0;
+const lead = recordingLead(execFileSync, webm, end);
 
 const parts = [];
 const captions = [];
