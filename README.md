@@ -210,9 +210,15 @@ The charts come from `web/public/history.json`, which `npm run chart` builds fro
 
 ## Timeline
 
-Studio was added on 15 Dec 2026, in the commits after `80b6ebb`. Its weighted vault starts from the sMAG7 vault's source, so that shared code should not be counted twice.
+We started building Orbit7 on 15 December 2026 in Korea (KST, UTC+9). The [submission window](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) opened at 01:00 KST that day (14 December, 16:00 UTC).
 
-The submission period opened on 14 Dec 2026 at 16:00 UTC. A first version existed before that: a session calendar library, one NAV relay, a vault that traded instantly at the stored price, and a Freighter web app (first testnet transaction at 15:05 UTC). Its history was squashed into the first commit, `de11a0a` (16:33 UTC). Everything after it was written during the submission period: MarketClock, the second price source and the guard, next-price orders, the relayer and verifier, the deployment above, and the passkey app. `git diff de11a0a` shows it.
+| 15 December (KST) | Milestone |
+| --- | --- |
+| 00:14 | [Testnet price relay](https://stellar.expert/explorer/testnet/tx/7ebc569e19e72148c209d03b9a3435ce2bb588ee9bb0d7a9847a7cc9422b7b57) before submissions opened |
+| 01:31 | [First testnet purchase of sMAG7](https://stellar.expert/explorer/testnet/tx/b42434649c41b57aa332c5006cb715a938364d031e869409a0662e265951f9c6) |
+| 01:33 | [First Git commit, `de11a0a`](https://github.com/mycyi1994-hash/STELLAR/commit/de11a0a) |
+
+Later commits added MarketClock, a second price source, PriceGuard, next-price orders, the relayer and verifier, and the passkey app. Run `git diff de11a0a` to review those changes. Studio followed after `80b6ebb`. Its weighted vault reuses the sMAG7 vault's source, so the two share some code.
 
 ## Repository
 
