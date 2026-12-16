@@ -271,10 +271,12 @@ export default function Basket({ account, onboard }: StudioProps) {
               )}
             </>
           ) : (
-            <p>Testnet wallet needed · check amounts before signing</p>
+            <>
+              <p>Testnet wallet needed · check amounts before signing</p>
+              {onboard}
+            </>
           )}
         </section>
-        {!account && onboard}
       </aside>
     </div>
   );

@@ -1,5 +1,5 @@
-// The Studio part of the demo video, shared by scripts/video.mjs (full recording) and
-// scripts/video-studio.mjs (splice into an earlier recording). Starts on the Studio factory page.
+// The Studio part of the demo video (scripts/video.mjs), with the marker frame that lines the
+// captions up with the recording. Starts on the Studio factory page.
 export async function studioScenes(page, scene, enter = async () => {}) {
   const pause = (ms) => page.waitForTimeout(ms);
   const nav = () => page.getByRole("navigation", { name: "Studio tools" });

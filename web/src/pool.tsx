@@ -1,7 +1,7 @@
 // The Pool tab: the liquidity pool that takes the other side of every trade. How much of it holders
 // can claim against the cap, what backs it, and adding or withdrawing your own dollars.
 import { ReactNode, useState } from "react";
-import { ArrowLeftRight, CalendarClock, CircleDollarSign, FingerprintPattern, Hourglass, Layers, LoaderCircle, Minus, Orbit as OrbitIcon, Plus, Users } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, CircleDollarSign, FingerprintPattern, Hourglass, Layers, LoaderCircle, Minus, Orbit as OrbitIcon, Plus } from "lucide-react";
 import type { Account } from "./account";
 import { DEPLOY, Holdings, Market, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { CAP_BPS, Toast, age, until } from "./lib";
@@ -13,14 +13,11 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
   const pool = m.pool;
   const exposure = Number(pool.exposure_bps) / 100;
   const cap = CAP_BPS / 100;
-  const total = pool.liability + pool.lp_equity;
   const lpPrice = pool.lp_supply > 0n ? Number((pool.lp_equity * 10_000_000n) / pool.lp_supply) / 1e7 : 1;
   const nextRebalance = Number(pool.last_rebalance) + DEPLOY.config.rebalance_interval;
   const tone = exposure >= cap ? "var(--red)" : exposure >= cap * 0.75 ? "var(--yellow)" : "var(--green)";
   const stats: { icon: ReactNode; v: string; k: string; tip: string }[] = [
     { icon: <CircleDollarSign size={18} />, v: usd7(pool.assets, 0), k: "Assets", tip: "Dollars in the pool, not counting open buy orders" },
-    { icon: <Users size={18} />, v: usd7(pool.liability, 0), k: "Holders", tip: "What all sMAG7 is worth now: the pool owes this to holders" },
-    { icon: <Layers size={18} />, v: usd7(pool.lp_equity, 0), k: "LP equity", tip: "What is left for liquidity providers" },
     { icon: <ArrowLeftRight size={18} />, v: `$${lpPrice.toFixed(4)}`, k: "Per LP share", tip: "LP equity per pool share" },
     { icon: <Hourglass size={18} />, v: `${pool.open_orders}`, k: "Open orders", tip: `${usd7(pool.pending_usd)} waiting in buy orders` },
     { icon: <CalendarClock size={18} />, v: nextRebalance > now ? until(nextRebalance, now) : "Due", k: "Rebalance", tip: `Back to equal weight every ${DEPLOY.config.rebalance_interval / 86400} days · last ${age(now - Number(pool.last_rebalance))} ago` },
@@ -29,10 +26,12 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
     <div className="grid">
       <section className="main">
         <div className="card poolcard">
-          <Gauge value={exposure / cap} tone={tone}>
-            <b>{exposure.toFixed(1)}%</b>
-            <span>of {cap}% cap</span>
-          </Gauge>
+          <div title={`What holders are owed, as a share of LP equity. New buys stop at ${cap}%.`}>
+            <Gauge value={exposure / cap} tone={tone}>
+              <b>{exposure.toFixed(1)}%</b>
+              <span>of LP · cap {cap}%</span>
+            </Gauge>
+          </div>
           <p className="muted small center-text">
             <Layers size={14} /> The pool takes the other side of every trade.
           </p>
@@ -42,18 +41,18 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
               <span style={{ flexGrow: Number(pool.lp_equity > 0n ? pool.lp_equity : 0n), background: "#8b6bff" }} title={`LP equity ${usd7(pool.lp_equity)}`} />
             </div>
             <div className="stack-legend">
-              <span>
+              <span title="What all sMAG7 is worth now: the pool owes this to holders">
                 <i style={{ background: "var(--yellow)" }} />
-                <OrbitIcon size={15} /> <b>{total > 0n ? ((Number(pool.liability) / Number(total)) * 100).toFixed(1) : "0"}%</b>
+                <OrbitIcon size={15} /> Holders <b>{usd7(pool.liability, 0)}</b>
               </span>
-              <span>
+              <span title="What is left for liquidity providers">
                 <i style={{ background: "#8b6bff" }} />
-                <Layers size={15} /> <b>{total > 0n ? ((Number(pool.lp_equity) / Number(total)) * 100).toFixed(1) : "0"}%</b>
+                <Layers size={15} /> LP <b>{usd7(pool.lp_equity, 0)}</b>
               </span>
             </div>
           </div>
         </div>
-        <div className="tiles six">
+        <div className="tiles pool-tiles">
           {stats.map((s) => (
             <div className="tile" key={s.k} title={s.tip}>
               <span className="tile-ico">{s.icon}</span>

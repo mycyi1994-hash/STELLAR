@@ -436,6 +436,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                 transaction.
               </p>
             )}
+            {!account && onboard}
             {account && !receipt && (
               <button
                 className="cta"
@@ -462,7 +463,6 @@ export default function Factory({ market, account, onboard }: StudioProps) {
               </a>
             )}
           </div>
-          {!account && onboard}
           <form
             className="card o7-open"
             onSubmit={(e) => {

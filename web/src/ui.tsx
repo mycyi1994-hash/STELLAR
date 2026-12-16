@@ -18,11 +18,11 @@ export function Skeleton() {
   );
 }
 
-export function StatusPill({ g, now, onClick }: { g: Guard; now: number; onClick?: () => void }) {
+export function StatusPill({ g, now, onClick, hidden }: { g: Guard; now: number; onClick?: () => void; hidden?: boolean }) {
   const text = g.tone === "open" ? "Live" : g.tone === "closed" ? until(g.next, now) : "Waiting";
   const tip = g.tone === "open" ? "Orders fill now" : g.tone === "closed" ? "US market closed · orders wait for the open" : "Orders wait for confirmed prices";
   return (
-    <button className={`pill ${g.tone}`} title={tip} aria-label={tip} onClick={onClick}>
+    <button className={`pill ${g.tone}`} title={tip} aria-label={tip} onClick={onClick} style={hidden ? { visibility: "hidden" } : undefined} tabIndex={hidden ? -1 : undefined}>
       {g.tone === "open" ? <span className="pulse" /> : g.tone === "closed" ? <Moon size={14} /> : <Hourglass size={14} />}
       {text}
     </button>

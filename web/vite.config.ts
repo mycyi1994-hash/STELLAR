@@ -7,4 +7,7 @@ export default defineConfig({
   define: { global: "globalThis" },
   // The app reads contract ids from ../deployments/testnet.json.
   server: { fs: { allow: [".."] } },
+  // The first chunk is mostly @stellar/stellar-sdk (~940 kB, ~235 kB gzipped), which the first paint
+  // needs to read the contracts. Signing code (passkey kit, wallet kit) is split out and loads later.
+  build: { chunkSizeWarningLimit: 1000 },
 });

@@ -11,7 +11,7 @@
 // Dollars are Circle's testnet USDC. The fee account buys it on the Stellar DEX with its test XLM
 // (Friendbot gives 10,000, about twenty refills of $1,000) and hands it to the user.
 import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, contract } from "@stellar/stellar-sdk";
-import { IndexedDBStorage, SmartAccountKit } from "smart-account-kit";
+import type { SmartAccountKit } from "smart-account-kit";
 import { BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
 
 // Smart Account Kit testnet deployment (stellar-accounts v0.8.0 account, WebAuthn verifier),
@@ -113,7 +113,13 @@ async function writersFor(publicKey: string, signTransaction: Signer): Promise<W
 
 const hashOf = (sent: Tx): string => sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
 
-function makeKit(fee: Keypair) {
+// The passkey kit is about a third of the app's code and only signs, so it loads after the first
+// paint: the sign-up card asks for it as soon as it shows (preloadKit), and makeKit waits for it.
+let kitModule: Promise<typeof import("smart-account-kit")> | null = null;
+export const preloadKit = () => (kitModule ??= import("smart-account-kit"));
+
+async function makeKit(fee: Keypair) {
+  const { IndexedDBStorage, SmartAccountKit } = await preloadKit();
   const kit = new SmartAccountKit({
     rpcUrl: DEPLOY.rpcUrl,
     networkPassphrase: DEPLOY.passphrase,
@@ -331,7 +337,7 @@ export async function restore(): Promise<Account | null> {
     const saved = JSON.parse(store.get(WALLET_KEY) ?? "null");
     return saved ? connectWallet(fee, w, saved).catch(() => null) : null;
   }
-  const kit = makeKit(fee);
+  const kit = await makeKit(fee);
   const ok = await kit.connectWallet().catch(() => null);
   return ok && kit.contractId ? passkeyAccount(kit, fee, w) : null;
 }
@@ -352,7 +358,7 @@ export async function create(kind: Kind, step: (i: number) => void): Promise<Acc
   step(1);
   let acct: Account;
   if (kind === "passkey") {
-    const kit = makeKit(fee);
+    const kit = await makeKit(fee);
     const made = await kit.createWallet("Orbit7", `Orbit7 ${new Date().toISOString().slice(0, 10)}`, {
       autoSubmit: true,
       forceMethod: "rpc",

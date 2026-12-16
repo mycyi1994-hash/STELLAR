@@ -32,10 +32,14 @@ export function notifyFill(f: Fill) {
 }
 
 /* ---------- onboarding ---------- */
-export function Onboard({ m, g, onDone, toast, compact }: { m: Market; g: Guard; onDone: (a: Account) => void; toast: (t: Toast) => void; compact?: boolean }) {
+/** The sign-up card. `inline` drops the card and the $1,000 gift: one Start button for Studio pages. */
+export function Onboard({ m, g, onDone, toast, compact, inline }: { m: Market; g: Guard; onDone: (a: Account) => void; toast: (t: Toast) => void; compact?: boolean; inline?: boolean }) {
   const [step, setStep] = useState(-1);
   const [kind, setKind] = useState<Kind>("passkey");
   const passkeys = acct.passkeysSupported();
+  useEffect(() => {
+    if (passkeys) void acct.preloadKit();
+  }, [passkeys]);
   const go = async (k: Kind) => {
     setKind(k);
     try {
@@ -53,11 +57,33 @@ export function Onboard({ m, g, onDone, toast, compact }: { m: Market; g: Guard;
     ];
     const labels = ["Fee", kind === "passkey" ? "Passkey" : kind === "wallet" ? "Wallet" : "Key", "$1,000"];
     return (
-      <div className="card setup" aria-live="polite">
+      <div className={inline ? "setup-inline" : "card setup"} aria-live="polite">
         <Track steps={icons.map((icon, i) => ({ icon, label: labels[i], state: i < step ? "done" : i === step ? "now" : "todo" }))} />
       </div>
     );
   }
+  const alt = (
+    <div className="alt-accounts">
+      <button className="link" onClick={() => go("wallet")} title="Freighter, LOBSTR, xBull, Albedo, Hana and more">
+        <Wallet size={15} /> Wallet
+      </button>
+      {passkeys && (
+        <button className="link" onClick={() => go("key")} title="A testnet key kept in this browser">
+          <KeyRound size={15} /> Test key
+        </button>
+      )}
+    </div>
+  );
+  if (inline)
+    return (
+      <div className="onboard-inline">
+        <button className="cta" onClick={() => go(passkeys ? "passkey" : "key")} title="Get a testnet account with $1,000 of test USDC. Fees are paid for you.">
+          {passkeys ? <FingerprintPattern size={20} /> : <KeyRound size={20} />}
+          {passkeys ? "Start" : "Start with a test key"}
+        </button>
+        {alt}
+      </div>
+    );
   return (
     <div className={`card onboard ${compact ? "compact" : ""}`}>
       {!compact && (
@@ -101,16 +127,7 @@ export function Onboard({ m, g, onDone, toast, compact }: { m: Market; g: Guard;
           <Fuel size={16} /> No fees
         </span>
       </div>
-      <div className="alt-accounts">
-        <button className="link" onClick={() => go("wallet")} title="Freighter, LOBSTR, xBull, Albedo, Hana and more">
-          <Wallet size={15} /> Wallet
-        </button>
-        {passkeys && (
-          <button className="link" onClick={() => go("key")} title="A testnet key kept in this browser">
-            <KeyRound size={15} /> Test key
-          </button>
-        )}
-      </div>
+      {alt}
     </div>
   );
 }

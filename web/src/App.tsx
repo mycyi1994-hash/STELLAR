@@ -178,7 +178,7 @@ export function App() {
   };
 
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} /> : null;
-  const onboard = (compact: boolean) => (m && g ? <Onboard m={m} g={g} onDone={started} toast={setToast} compact={compact} /> : null);
+  const onboard = (compact: boolean, inline = false) => (m && g ? <Onboard m={m} g={g} onDone={started} toast={setToast} compact={compact} inline={inline} /> : null);
 
   return (
     <div className="app">
@@ -195,11 +195,11 @@ export function App() {
             </button>
           ))}
         </nav>
-        {g && <StatusPill g={g} now={now} onClick={() => setTab("guard")} />}
+        {g && <StatusPill g={g} now={now} onClick={() => setTab("guard")} hidden={tab === "guard"} />}
         {me && <AccountChip me={me} onForget={forget} />}
       </header>
 
-      {tab === "studio" && <Suspense fallback={<Skeleton />}><Studio market={mErr ? null : m} account={me} onboard={onboard(true)} /></Suspense>}
+      {tab === "studio" && <Suspense fallback={<Skeleton />}><Studio market={mErr ? null : m} account={me} onboard={onboard(true, true)} /></Suspense>}
       {tab !== "studio" && !m && !mErr && <Skeleton />}
       {tab !== "studio" && mErr && !m && (
         <div className="card center error">

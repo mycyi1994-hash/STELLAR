@@ -3,7 +3,7 @@
 // with the hours the vault refuses shaded, the guard refusing on-chain in a scripted run, and the
 // contracts that do it.
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Ban, CalendarDays, Check, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2 } from "lucide-react";
+import { Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2 } from "lucide-react";
 import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
 import { FILL_DELAY, Guard, History, MAX_GAP, RANGES, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
@@ -235,6 +235,11 @@ function GapHistory({ hist, now }: { hist: History | null; now: number }) {
               </svg>
               <b>{Math.round(data.pass * 100)}%</b>
             </span>
+            <small className="pass-label">
+              in limit
+              <br />
+              while open
+            </small>
             <div className="gaphist-now">
               <b className={(hover?.v ?? data.pts.at(-1)!.v) > MAX_GAP / 100 ? "down" : "up"}>{(hover?.v ?? data.pts.at(-1)!.v).toFixed(2)}%</b>
               <div className="legend">
@@ -257,6 +262,20 @@ function GapHistory({ hist, now }: { hist: History | null; now: number }) {
   );
 }
 
+/** A card that starts folded on phones, where the Guard page is long, and open on wider screens. */
+function Fold({ head, label, children }: { head: ReactNode; label: string; children: ReactNode }) {
+  const narrow = useNarrow();
+  return (
+    <details className="card fold" open={!narrow}>
+      <summary aria-label={label}>
+        {head}
+        <ChevronDown size={18} className="fold-chev" aria-hidden />
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 /* ---------- the guard refusing, on-chain (npm run scenarios) ---------- */
 // What each scripted step did to the price, in a few words; the outcome is the icon.
 const STEP_LABEL = ["Old price", "Agree", "Gap 4.8%", "guard.prices()", "Gap 2%", "Silent 65s", "Confirmed", "Over cap", "Over $200"];
@@ -271,16 +290,20 @@ function outcome(got: string): { icon: ReactNode; tone: string; word: string } {
 function Proof() {
   const steps = scenarios.steps;
   return (
-    <div className="card">
-      <Head
-        icon={<FlaskConical size={18} />}
-        title="Tested on-chain"
-        right={
-          <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer" title="A private copy of the guard and vault with scripted prices (npm run scenarios)">
-            {new Date(scenarios.ranAt).toISOString().slice(0, 10)} <ExternalLink size={13} />
-          </a>
-        }
-      />
+    <Fold
+      label="Tested on-chain"
+      head={
+        <Head
+          icon={<FlaskConical size={18} />}
+          title="Tested on-chain"
+          right={
+            <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer" title="A private copy of the guard and vault with scripted prices (npm run scenarios)">
+              {new Date(scenarios.ranAt).toISOString().slice(0, 10)} <ExternalLink size={13} />
+            </a>
+          }
+        />
+      }
+    >
       <ol className="proof">
         {steps.map((st, i) => {
           const o = outcome(st.got);
@@ -304,7 +327,7 @@ function Proof() {
           );
         })}
       </ol>
-    </div>
+    </Fold>
   );
 }
 
@@ -319,8 +342,7 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
     [<CircleDollarSign size={16} />, "USDC · Circle", C.usd],
   ];
   return (
-    <div className="card">
-      <Head icon={<Server size={18} />} title="How it works" />
+    <Fold label="How it works" head={<Head icon={<Server size={18} />} title="How it works" />}>
       <div className="pipe" aria-label="Two Chainlink prices, copied by a relayer, pass the checks before an order fills">
         <div className="pipe-src">
           <div className="node src">
@@ -375,6 +397,6 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
           </li>
         ))}
       </ul>
-    </div>
+    </Fold>
   );
 }

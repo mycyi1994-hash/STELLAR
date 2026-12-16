@@ -234,7 +234,10 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
             )}
           </section>
           {!h ? (
-            onboard
+            <section className="card o7-open">
+              <h2>Testnet wallet</h2>
+              {onboard}
+            </section>
           ) : (
             <section className="card o7-open">
               <h2>Testnet wallet</h2>
