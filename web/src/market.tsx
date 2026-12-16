@@ -3,7 +3,7 @@
 import { ReactNode, useMemo, useState } from "react";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Clock, LayoutGrid, List, LoaderCircle, Moon, Pause, Radio, Scale, ShieldCheck, X } from "lucide-react";
 import { Component, Fill, Market, NAMES, fmt, usd7 } from "./chain";
-import { Guard, History, Light, MAX_GAP, RANGES, Range, age, money, pctText, slice, until, useNarrow } from "./lib";
+import { Guard, History, Light, MAX_GAP, RANGES, Range, age, money, pctText, short, slice, until, useNarrow } from "./lib";
 import { Badge, Chart, GapRing, Mark, Pt, Spark } from "./viz";
 
 export function PriceView(p: { m: Market; hist: History | null; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number }) {
@@ -240,14 +240,15 @@ export function Tape({ fills, me, now }: { fills: Fill[]; me?: string; now: numb
   if (fills.length === 0) return null;
   return (
     <div className="tape-wrap">
-      <span className="tape-head muted small" title="Latest fills on the vault">
-        <Radio size={13} /> Fills
+      <span className="tape-head muted small" title="Latest fills on the testnet vault. Our CI tests and scripted demos trade here too, so most of these are automated.">
+        <Radio size={13} /> Fills <span className="tape-note">testnet · mostly automated tests</span>
       </span>
       <div className="tape" aria-label="Latest fills">
         {fills.slice(0, 10).map((f, i) => (
-          <span key={i} className={`fill ${f.buy ? "b" : "s"} ${f.user === me ? "you" : ""}`} title={`${f.buy ? "Buy" : "Sell"} ${usd7(f.usd)} @ $${fmt(f.nav, 8)} · ${age(now - Number(f.at))} ago${f.user === me ? " · you" : ""}`}>
+          <span key={i} className={`fill ${f.buy ? "b" : "s"} ${f.user === me ? "you" : ""}`} title={`${f.buy ? "Buy" : "Sell"} ${usd7(f.usd)} @ $${fmt(f.nav, 8)} · ${short(f.user)} · ${age(now - Number(f.at))} ago${f.user === me ? " · you" : ""}`}>
             {f.buy ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
             {usd7(f.usd, 0)}
+            <small>{age(now - Number(f.at))}</small>
           </span>
         ))}
       </div>

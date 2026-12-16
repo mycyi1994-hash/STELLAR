@@ -151,7 +151,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .toggle button { width: 34px; height: 30px; display: grid; place-content: center; border: 0; border-radius: 9px; background: none; color: var(--muted); }
 .toggle button.on { background: var(--panel-2); color: var(--text); }
 .stocks { display: grid; gap: 2px; }
-.stock { display: grid; grid-template-columns: 40px minmax(0, 1fr) 80px 96px 28px; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: none; border: 1px solid transparent; text-align: left; transition: background .15s; }
+.stock { display: grid; grid-template-columns: 40px minmax(96px, 1fr) minmax(80px, 2fr) 96px 28px; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; background: none; border: 1px solid transparent; text-align: left; transition: background .15s; }
 .stock:hover { background: var(--panel); }
 .stock.on { background: var(--panel); border-color: var(--line); }
 .badge { display: inline-grid; place-content: center; border-radius: 50%; color: #0b0b10; font-weight: 900; letter-spacing: -.02em; flex: none; }
@@ -303,6 +303,8 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .fill.b { background: rgba(79,227,165,.1); color: var(--green); }
 .fill.s { background: rgba(255,107,107,.1); color: var(--red); }
 .fill.you { border-color: var(--yellow); }
+.fill small { margin-left: 3px; font-size: 10px; font-weight: 600; opacity: .65; }
+.tape-note { margin-left: 4px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); font-size: 10px; font-weight: 600; letter-spacing: .02em; }
 
 /* ---------- portfolio ---------- */
 .worth { display: grid; gap: 16px; }
