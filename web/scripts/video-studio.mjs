@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { recordingLead, studioScenes } from "./studio-scenes.mjs";
+import { calibrate, recordingLead, studioScenes } from "./studio-scenes.mjs";
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -33,6 +33,7 @@ const t0 = Date.now();
 const scenes = [];
 const scene = (caption, speed = 1) => scenes.push({ t: (Date.now() - t0) / 1000, caption, speed });
 
+const mark = await calibrate(page, t0);
 try {
   scene("", 6);
   await page.goto(new URL("#studio/factory", url).href);
@@ -45,7 +46,7 @@ try {
 }
 const end = (Date.now() - t0) / 1000;
 const webm = join(raw, readdirSync(raw).find((f) => f.endsWith(".webm")));
-const lead = recordingLead(execFileSync, webm, end);
+const lead = recordingLead(execFileSync, webm, mark);
 
 const parts = [];
 const captions = [];
@@ -53,7 +54,7 @@ let at = cutAt;
 scenes.forEach((s, i) => {
   const until = i + 1 < scenes.length ? scenes[i + 1].t : end;
   if (until - s.t < 0.05) return;
-  parts.push(`[1:v]trim=start=${(s.t + lead).toFixed(3)}:end=${(until + lead).toFixed(3)},setpts=(PTS-STARTPTS)/${s.speed},fps=30,setsar=1[s${parts.length}]`);
+  parts.push(`[1:v]trim=start=${Math.max(0, s.t + lead).toFixed(3)}:end=${(until + lead).toFixed(3)},setpts=(PTS-STARTPTS)/${s.speed},fps=30,setsar=1[s${parts.length}]`);
   const len = (until - s.t) / s.speed;
   if (s.caption) captions.push({ text: s.caption, from: at, to: at + len });
   at += len;

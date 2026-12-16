@@ -1,12 +1,13 @@
 // The Studio part of the demo video, shared by scripts/video.mjs (full recording) and
 // scripts/video-studio.mjs (splice into an earlier recording). Starts on the Studio factory page.
-export async function studioScenes(page, scene) {
+export async function studioScenes(page, scene, enter = async () => {}) {
   const pause = (ms) => page.waitForTimeout(ms);
   const nav = () => page.getByRole("navigation", { name: "Studio tools" });
   const preset = (name) => page.getByRole("button", { name, exact: true });
-  await preset("Cloud").waitFor({ timeout: 60_000 });
 
   scene("Studio: build your own index from the seven");
+  await enter();
+  await preset("Cloud").waitFor({ timeout: 60_000 });
   await pause(1800);
   await preset("Cloud").click();
   await pause(1600);
@@ -46,10 +47,24 @@ export async function studioScenes(page, scene) {
   await pause(2500);
 }
 
-/** Seconds the browser recording started before the script's clock, so captions line up with cuts. */
-export function recordingLead(execFileSync, webm, end) {
-  const probed = execFileSync("ffprobe", ["-v", "error", "-count_packets", "-show_entries", "format=duration", "-of", "csv=p=0", webm])
-    .toString()
-    .trim();
-  return Number.isFinite(Number(probed)) ? Math.max(0, Number(probed) - end) : 0;
+/**
+ * Shows one magenta frame and returns when it was asked for on the script's clock. recordingLead
+ * finds that frame in the recording, so scene times map onto video times, paint delay included.
+ */
+export async function calibrate(page, t0) {
+  const at = (Date.now() - t0) / 1000;
+  await page.setContent('<html><body style="margin:0;height:100vh;background:#ff00ff"></body></html>');
+  await page.waitForTimeout(500);
+  return at;
+}
+
+/** Video time minus script time, from the magenta frame shown by calibrate (0 if it is not found). */
+export function recordingLead(execFileSync, webm, markAt) {
+  const rgb = execFileSync("ffmpeg", ["-v", "error", "-t", "15", "-i", webm, "-vf", "fps=30,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], {
+    maxBuffer: 1 << 20,
+  });
+  for (let i = 0; i + 2 < rgb.length; i += 3) {
+    if (rgb[i] > 200 && rgb[i + 1] < 90 && rgb[i + 2] > 200) return i / 3 / 30 - markAt;
+  }
+  return 0;
 }
