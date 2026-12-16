@@ -9,9 +9,18 @@ Stellar has tokenized funds that track US stocks (JQQQ follows the Nasdaq-100), 
 - **NavFeed**: sMAG7's price for lending protocols (SEP-40), only while PriceGuard accepts the prices. A pool on **[Blend](https://blend.capital)**, Stellar's lending protocol, deployed through Blend's own pool factory and backstop on testnet, takes sMAG7 as collateral through it: borrow USDC against seven stocks without selling them, and when the market closes or the sources disagree, Blend gets no price and lends nothing more against sMAG7.
 - **Studio**: the same parts as a kit. Launch your own weighted index from a factory, check its LP risk, opt into a two-of-three price quorum, and play eight guard scenarios even while the market is closed. [Below](#studio-build-your-own-index).
 
-**Try it: https://mycyi1994-hash.github.io/STELLAR/** (passkey or your Stellar wallet, $1,000 of testnet USDC, one tap). **[Demo video, 98 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**: recorded in one take on 16 Dec 2026 from the app on the live testnet contracts by `web/scripts/video.mjs` (sign up, buy, fill, borrow on Blend, repay, guard, pool, Studio; waits sped up).
+**Try it: https://mycyi1994-hash.github.io/STELLAR/** (passkey or your Stellar wallet, $1,000 of testnet USDC, one tap). **[Earlier testnet interface, 98 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**: recorded in one take on 16 Dec 2026 from the app on the live testnet contracts by `web/scripts/video.mjs` (sign up, buy, fill, borrow on Blend, repay, guard, pool, Studio; waits sped up).
 
 Built for Stellar Hacks: Full Orbit (14–29 Dec 2026). **Testnet only.** sMAG7 is a synthetic price exposure, not shares. Dollars are Circle's testnet USDC, which the app buys for you on the Stellar DEX with test XLM from Friendbot; it has no value.
+
+## Try a trade and verify it
+
+1. [Practice a round trip](https://mycyi1994-hash.github.io/STELLAR/#demo) at any hour. Place a $200 buy. Select **Price gap** to hold it, restore **Normal**, and advance to the next quote. Borrow, repay and sell. The $998.80 ending balance reflects two fees at a flat $100 NAV. This local simulation uses no wallet. [Watch the 40-second simulation](https://mycyi1994-hash.github.io/STELLAR/practice.mp4) or read the [usability trial guide](docs/trials.md).
+2. [Open Proof center](https://mycyi1994-hash.github.io/STELLAR/#studio/proof). Inspect vault state and the Blend quote, then click **Check source rounds**. The browser reads both Stellar relays and compares all 14 recorded prices with the exact Base and Arbitrum rounds through public RPCs. A match checks the stored rounds only. The page separates recent events from historical transaction links.
+3. [Stress the LP pool](https://mycyi1994-hash.github.io/STELLAR/#studio/risk) with a weekend drop, an individual stock shock, a large withdrawal or lost feeds. [Run the SDK](https://mycyi1994-hash.github.io/STELLAR/#studio/sdk) to check whether PriceGuard, sMAG7 NAV and the SEP-40 quote agree. The playground labels recorded examples until you run a request.
+4. [Use the testnet market](https://mycyi1994-hash.github.io/STELLAR/). Choose a passkey, test key or supported wallet. Market hours, fresh confirmations and the pool cap govern fills. If the vault cannot be reached, the landing page switches to a dated, read-only chart. The bundled hourly archive was sampled from Orbit7’s public chart on 16 December 2026. Before launch, the chart reconstructs the index using launch weights.
+
+The public vault still trusts one relayer. The simulated majority in practice and the [separate quorum deployment path](docs/quorum.md#separate-smag7-candidate) do not change its authority. Historical testnet activity and scripted wallets are technical evidence only.
 
 ## Who it is for
 
@@ -21,6 +30,8 @@ Built for Stellar Hacks: Full Orbit (14–29 Dec 2026). **Testnet only.** sMAG7 
 What stands between this and real money: a licensed operator (a synthetic stock exposure is a regulated product in most countries), signed price reports instead of our relayer, and LPs who hedge with real tokenized shares. The contracts already take any SEP-41 dollar; on mainnet that is USDC's Stellar Asset Contract, as here.
 
 ## Run it
+
+For the browser app, use `npm ci` and `npm run web` at the repository root. Append `#demo` to the printed URL for the simulation. No environment variables are required. `npm run build` creates the static site and SDK tarball in `web/dist`. Run `npm run chart` before starting or building for fresh price history.
 
 Needs Node 22.12+.
 

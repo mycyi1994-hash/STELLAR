@@ -75,3 +75,18 @@ export function basketReplay(
     return point;
   });
 }
+
+// Fixed-unit balance sheet. The hedge sits outside the vault. Withdrawals cannot use it.
+export function shock(equity:number, claims:number, weight:number, move:number, exitPct:number, halted:boolean, capBps=8000) {
+  if (![equity,claims,weight,move,exitPct,capBps].every(Number.isFinite) ||
+      claims<0 || weight<0 || weight>1 || move < -100 || exitPct<0 || exitPct>100 || capBps<=0 || capBps>10000)
+    throw new RangeError("Invalid stress inputs");
+  const ratio=1+weight*move/100;
+  const adjusted=claims*ratio;
+  const pnl=claims-adjusted;
+  const after=equity+pnl;
+  const capacity=halted?0:Math.max(0,after-adjusted*10000/capBps);
+  const requested=Math.max(0,after)*exitPct/100;
+  const allowed=!halted && after>0 && requested<=capacity;
+  return {ratio,pnl,after,capacity,requested,allowed,coverage:adjusted>0?(claims+equity)/adjusted:null};
+}

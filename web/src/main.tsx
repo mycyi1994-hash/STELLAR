@@ -1,12 +1,34 @@
 import { Buffer } from "buffer";
 (globalThis as any).Buffer ??= Buffer;
-import React from "react";
+import React, { lazy, Suspense, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import "@fontsource-variable/manrope/index.css";
 import "./styles.css";
+import "./finish.css";
 
+const Walkthrough = lazy(() => import("./Walkthrough"));
+const Dashboard = lazy(() => import("./App").then(({ App }) => ({ default: App })));
+function listen(callback: () => void) {
+  window.addEventListener("hashchange", callback);
+  return () => window.removeEventListener("hashchange", callback);
+}
+function Root() {
+  // Keep the demo independent of account restoration, RPC polling and auto-settlement.
+  const practice = useSyncExternalStore(listen, () => location.hash === "#demo");
+  return (
+    <Suspense
+      fallback={
+        <div className="center-pad" role="status">
+          Loading Orbit7…
+        </div>
+      }
+    >
+      {practice ? <Walkthrough /> : <Dashboard />}
+    </Suspense>
+  );
+}
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <Root />
   </React.StrictMode>,
 );

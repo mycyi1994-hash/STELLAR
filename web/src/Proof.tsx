@@ -1,3 +1,5 @@
+import ProofBoard from "./ProofBoard";
+import type { Market } from "./chain";
 import { ReactNode, useState } from "react";
 import { ArrowRight, ArrowUpRight, ChevronDown, Fingerprint, Layers3, ShieldCheck, Wallet } from "lucide-react";
 import { hash } from "@stellar/stellar-sdk";
@@ -101,7 +103,7 @@ function Participation() {
     </div>
   );
 }
-export default function Proof() {
+export default function Proof({market}:{market:Market|null}) {
   const [mixed, setMixed] = useState(false);
   const [step, select] = useState(0);
   const run = mixed ? hybrid : backing;
@@ -111,10 +113,11 @@ export default function Proof() {
       <div className="o7-heading">
         <div>
           <small>STELLAR TESTNET</small>
-          <h1>Deployment records</h1>
+          <h1>Proof center</h1>
         </div>
-        <span>Recorded transactions · No signature needed</span>
+        <span>Testnet reads · No signature needed</span>
       </div>
+      <ProofBoard market={market}/>
       <div className="grid2 o7-records">
         <section className="card">
           <Titled

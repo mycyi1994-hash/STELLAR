@@ -1,0 +1,53 @@
+import { expect, test } from "@playwright/test";
+
+for (const width of [320, 390, 768, 1280]) {
+  test("local trade and loan with network disabled at " + width, async ({ page }) => {
+    const requests: string[] = [];
+    await page.route(/^https:/, (r) => {
+      requests.push(r.request().url());
+      return r.abort();
+    });
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("./#demo");
+    const button = (name: RegExp) => page.getByRole("button", { name });
+    await button(/Place buy/).click();
+    const fill = button(/Advance/);
+    for (const name of [/Weekend/, /Price gap/, /Stale feed/]) {
+      await button(name).click();
+      await expect(fill).toBeDisabled();
+    }
+    await button(/Normal/).click();
+    await button(/Signer C/).click();
+    await expect(fill).toBeEnabled();
+    await button(/Signer B/).click();
+    await expect(fill).toBeDisabled();
+    await button(/Restore normal/).click();
+    await fill.click();
+    await button(/Borrow \$79.76/).click();
+    await button(/Repay \$79.76/).click();
+    await button(/Sell all/).click();
+    await expect(page.getByText("Round trip complete")).toBeVisible();
+    await expect(page.locator(".demo-totals")).toContainText("$998.80");
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
+    await button(/Restart/).click();
+    await expect(button(/Place buy/)).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+}
+
+test("archive to proof center, stress and API without a network", async ({ page }) => {
+  await page.route(/^https:/, (r) => r.abort());
+  await page.goto("./");
+  await expect(page.locator(".archive-note")).toContainText("Read-only");
+  await page.locator(".stock").first().click();
+  await expect(page.locator(".phead")).toContainText("AAPL");
+  await page.getByRole("link", { name: "Proof center" }).click();
+  await page.getByRole("button", { name: "Check source rounds" }).click();
+  await expect(page.getByText("Base · Unavailable")).toBeVisible();
+  await page.getByText("LP risk", { exact: true }).click();
+  await page.getByRole("button", { name: "Feed outage" }).click();
+  await expect(page.locator(".stress")).toContainText("Withdrawals held");
+  await page.getByText("API", { exact: true }).click();
+  await page.getByRole("button", { name: "Collateral check" }).click();
+  await expect(page.locator(".sdk-value")).toHaveText("Quotes agree");
+});

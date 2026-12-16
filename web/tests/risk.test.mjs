@@ -78,3 +78,14 @@ test("custom legs use ticker order, rebalance at marks and preserve NAV", () => 
   assert.equal(mark(sample, 1, 0, 1.125).rebalanceCost, 67.5);
   assert.equal(basketReplay(history, null).at(-1).r, history.marks.at(-1).r);
 });
+
+test("exit liquidity is capped on remaining equity and frozen without prices", async()=>{
+  const {shock}=await import("../src/riskMath.ts");
+  const run=(move,pct,halt=false)=>shock(100000,60000,1,move,pct,halt);
+  assert.equal(run(0,25).allowed,true);
+  assert.equal(run(0,26).allowed,false);
+  assert.equal(run(-20,10,true).capacity,0);
+  assert.equal(run(50,10).capacity,0);
+  assert.equal(run(50,10).pnl,-30000);
+  assert.ok(Math.abs(shock(100000,70000,1/7,-30,25,false).pnl-3000)<0.001);
+});

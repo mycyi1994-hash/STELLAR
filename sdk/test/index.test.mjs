@@ -144,3 +144,15 @@ test("the primary source must be from this session even if just confirmed", () =
   const result = verifyVerdict({ ...verdict, source_times, oldest_source: badTime }, config, time);
   assert.deepEqual(result, { accepted: false, reason: "Stale price" });
 });
+
+test("collateral snapshot rejects stale, partial, withheld and inconsistent reads", async () => {
+  const {collateralCheck} = await import("@orbit7/sdk");
+  const {nav,sep}=recording;
+  assert.equal(collateralCheck(verdict,nav,sep,time).price,nav.nav);
+  for(const quote of [null,{...sep,price:sep.price+1n},{...sep,timestamp:sep.timestamp-1n}]){
+    assert.equal(collateralCheck(verdict,nav,quote,time).accepted,false);
+  }
+  assert.equal(collateralCheck(verdict,nav,sep,time+301n).accepted,false);
+  assert.equal(collateralCheck({...verdict,prices:[]},nav,sep,time).accepted,false);
+  assert.equal(collateralCheck(verdict,{...nav,live:false},sep,time).accepted,false);
+});

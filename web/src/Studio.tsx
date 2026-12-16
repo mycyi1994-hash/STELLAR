@@ -56,7 +56,7 @@ export default function Studio(props: StudioProps) {
         {page === "risk" && <Risk snap={props.market} />}
         {page === "sdk" && <Playground />}
         {page === "ops" && <Operations {...props} />}
-        {page === "proof" && <Proof />}
+        {page === "proof" && <Proof market={props.market} />}
       </Suspense>
     </main>
   );

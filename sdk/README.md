@@ -10,7 +10,7 @@ Use Node 22.12+ with ESM. Download the SDK tarball from **Studio → API** on a
 build of Orbit7 that includes this release. In your own project, run
 
 ```sh
-npm install ./orbit7-sdk-0.2.1.tgz
+npm install ./orbit7-sdk-0.3.0.tgz
 ```
 
 To build the tarball from this repository, run `npm ci` and
@@ -135,3 +135,11 @@ Use `STELLAR_RPC_URL` to select another testnet RPC in these examples.
 at 16:07 UTC. The playground labels these as recorded examples and only shows
 a fresh response after a successful call. The recording is for interface
 examples and repeatable tests. It has no authority as a current quote.
+
+### Collateral check
+
+`await new Orbit7().collateral()` reads all seven pairs, sMAG7 NAV and the NavFeed quote.
+Use the bigint `price` (eight decimal places) only when `accepted` is true. Otherwise inspect
+`reason`. Catch RPC failures separately. The reads may straddle updates and disagree,
+in which case refresh all three. The check applies the public deployment's time and gap
+limits. It does not establish pool liquidity, borrower eligibility or independent operator control.

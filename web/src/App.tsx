@@ -3,7 +3,7 @@
 // web/public/history.json, the live point from the vault); balances, orders, fills and your
 // activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Shapes, Check, CircleDollarSign, ExternalLink, Hourglass, Layers, LoaderCircle, Orbit as OrbitIcon, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { ArrowUpRight, Play, Code2, Scale, Shapes, Check, CircleDollarSign, ExternalLink, Hourglass, Layers, LoaderCircle, Orbit as OrbitIcon, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket, usd7 } from "./chain";
@@ -15,6 +15,9 @@ import { PoolTab } from "./pool";
 import { Onboard, Trade, notifyFill } from "./trade";
 import { AccountChip, Skeleton, StatusPill } from "./ui";
 import { Donut } from "./viz";
+
+import Planet from "./Planet";
+import { Archive } from "./Archive";
 
 const Studio = lazy(() => import("./Studio"));
 
@@ -55,13 +58,21 @@ export function App() {
     return () => removeEventListener("hashchange", on);
   }, []);
 
+  const marketRequest = useRef(0);
   const loadMarket = useCallback(async () => {
+    const id = ++marketRequest.current;
     try {
-      const x = await readMarket();
+      let timeout: number | undefined;
+      const deadline = new Promise<never>((_,reject)=>{
+        timeout=window.setTimeout(()=>reject(new Error("Market read timed out")),9000);
+      });
+      const x = await Promise.race([readMarket(),deadline]).finally(()=>clearTimeout(timeout));
+      if (id !== marketRequest.current) return null;
       setM(x);
       setMErr(null);
       return x;
     } catch (e) {
+      if (id !== marketRequest.current) return null;
       console.warn("market read failed:", explainError(e));
       setMErr(explainError(e));
       return null;
@@ -89,6 +100,7 @@ export function App() {
     let next: Holdings;
     try {
       next = await readHoldings(me.address);
+      if(location.hash==="#demo") return;
     } catch (e) {
       console.warn("balance read failed, keeping the last one:", explainError(e));
       return;
@@ -164,7 +176,8 @@ export function App() {
     await Promise.all([loadMarket(), loadMe()]);
     void loadLog();
   }, [loadMarket, loadMe, loadLog]);
-  const g = m ? guard(m) : null;
+  const offline = !!mErr || !m || now - m.now > 45;
+  const g = m && !offline ? guard(m) : null;
   const forget = () => {
     acct.forget();
     setMe(null);
@@ -178,7 +191,7 @@ export function App() {
   };
 
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} /> : null;
-  const onboard = (compact: boolean, inline = false) => (m && g ? <Onboard m={m} g={g} onDone={started} toast={setToast} compact={compact} inline={inline} /> : null);
+  const onboard = (compact: boolean, inline = false, embedded = false) => (m && g ? <Onboard m={m} g={g} onDone={started} toast={setToast} compact={compact} inline={inline} embedded={embedded} /> : null);
 
   return (
     <div className="app">
@@ -195,48 +208,55 @@ export function App() {
             </button>
           ))}
         </nav>
+        <a className="demo-link" href="#demo"><Play size={14} fill="currentColor"/> Try demo</a>
         {g && <StatusPill g={g} now={now} onClick={() => setTab("guard")} hidden={tab === "guard"} />}
         {me && <AccountChip me={me} onForget={forget} />}
       </header>
 
-      {tab === "studio" && <Suspense fallback={<Skeleton />}><Studio market={mErr ? null : m} account={me} onboard={onboard(true, true)} /></Suspense>}
-      {tab !== "studio" && !m && !mErr && <Skeleton />}
-      {tab !== "studio" && mErr && !m && (
+      {tab === "studio" && <Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me} onboard={onboard(true, true)} /></Suspense>}
+      {tab === "market" && (
+        <main className="view grid">
+          <section className="main">
+            {m && g ? <>
+              <PriceView m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
+              <Lights m={m} g={g} now={now} onOpen={() => setTab("guard")}/>
+              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
+            </> : <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>}
+          </section>
+          <aside className="side">
+            {me && m && g ? <>
+              <HoldingsMini m={m} h={h} onOpen={() => setTab("portfolio")}/>
+              {trade}
+            </> :
+              <section className="card welcome">
+                <Planet/>
+                <h1>Seven stocks. <span>One token.</span></h1>
+                <p>Start with $1,000 in test USDC. Buy sMAG7 and borrow against it.</p>
+                {g ? onboard(false, false, true) : <>
+                  <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
+                  <small>Simulation · No wallet needed</small>
+                </>}
+              </section>}
+            <nav className="card shortcuts" aria-label="Explore Orbit7">
+              <a href="#studio/proof"><ShieldCheck/>Proof center<ArrowUpRight/></a>
+              <a href="#studio/risk"><Scale/>LP risk simulator<ArrowUpRight/></a>
+              <a href="#studio/sdk"><Code2/>Developer hub<ArrowUpRight/></a>
+              <a href="#studio/lab"><Shapes/>Demo lab<ArrowUpRight/></a>
+            </nav>
+            {m && g && <Tape fills={m.fills} me={me?.address} now={now}/>}
+          </aside>
+        </main>
+      )}
+      {tab !== "studio" && tab !== "market" && offline && (!mErr && !m ? <Skeleton/> :
         <div className="card center error">
           <Server size={28} />
           <p>Stellar testnet unreachable</p>
-          <a href="#studio/lab">Open the offline demo</a>
-          <button className="ghost" onClick={loadMarket} aria-label="Retry">
-            <RefreshCw size={18} />
-          </button>
+          <a href="#demo">Open the offline demo</a>
+          <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>
         </div>
       )}
-
-      {tab !== "studio" && m && g && (
+      {tab !== "studio" && tab !== "market" && m && g && (
         <main key={tab} className="view">
-          {tab === "market" && (
-            <div className="grid">
-              <section className="main">
-                <PriceView m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now} />
-                <Lights m={m} g={g} now={now} onOpen={() => setTab("guard")} />
-                <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} />
-              </section>
-              <aside className="side">
-                {me ? (
-                  <>
-                    <HoldingsMini m={m} h={h} onOpen={() => setTab("portfolio")} />
-                    {trade}
-                  </>
-                ) : (
-                  onboard(false)
-                )}
-                <a className="studio-link" href="#studio/lab">
-                  <Shapes size={18} /> Explore Studio <span>8 scenarios →</span>
-                </a>
-                <Tape fills={m.fills} me={me?.address} now={now} />
-              </aside>
-            </div>
-          )}
           {tab === "portfolio" &&
             (me ? (
               <Portfolio m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} refresh={refresh} toast={setToast} trade={trade} />

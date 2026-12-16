@@ -33,7 +33,7 @@ export function notifyFill(f: Fill) {
 
 /* ---------- onboarding ---------- */
 /** The sign-up card. `inline` drops the card and the $1,000 gift: one Start button for Studio pages. */
-export function Onboard({ m, g, onDone, toast, compact, inline }: { m: Market; g: Guard; onDone: (a: Account) => void; toast: (t: Toast) => void; compact?: boolean; inline?: boolean }) {
+export function Onboard({ m, g, onDone, toast, compact, inline, embedded }: { m: Market; g: Guard; onDone: (a: Account) => void; toast: (t: Toast) => void; compact?: boolean; inline?: boolean; embedded?: boolean }) {
   const [step, setStep] = useState(-1);
   const [kind, setKind] = useState<Kind>("passkey");
   const passkeys = acct.passkeysSupported();
@@ -86,7 +86,7 @@ export function Onboard({ m, g, onDone, toast, compact, inline }: { m: Market; g
     );
   return (
     <div className={`card onboard ${compact ? "compact" : ""}`}>
-      {!compact && (
+      {!compact && !embedded && (
         <div className="onboard-orbit">
           <Orbit
             nav={m.nav.nav}

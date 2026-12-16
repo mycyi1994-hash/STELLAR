@@ -9,7 +9,7 @@ export default defineConfig({
   timeout: 6 * 60_000,
   workers: 1,
   reporter: [["list"]],
-  use: { ...devices["Desktop Chrome"], baseURL: url, trace: "off", screenshot: "only-on-failure" },
+  use: { ...devices["Desktop Chrome"], launchOptions: { executablePath: process.env.ORBIT_CHROMIUM }, baseURL: url, trace: "off", screenshot: "only-on-failure" },
   webServer: process.env.E2E_URL
     ? undefined
     : { command: "npm run build && npx vite preview --port 4173 --strictPort", url, reuseExistingServer: !process.env.CI, timeout: 180_000 },
