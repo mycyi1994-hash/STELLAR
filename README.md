@@ -35,7 +35,7 @@ npm run demo
 | --- | --- |
 | `npm run web` | The app at http://localhost:5173: market, portfolio, guard, pool and Studio tabs |
 | `npm run scenarios` | The guard refusing on-chain: a private copy of the guard and vault with scripted prices (below) |
-| `npm run e2e` | The app in a browser on the live contracts: every tab; a new passkey account gets USDC, buys, borrows on Blend and repays (or cancels while the market is closed); a Freighter wallet connects through Stellar Wallets Kit and trades (a stand-in answers Freighter's page messages and signs; the kit and the app are real) |
+| `npm run e2e` | The app in a browser on the live contracts: every tab; a new passkey account gets USDC, buys, borrows on Blend and repays (or cancels while the market is closed); a Freighter wallet connects through Stellar Wallets Kit and trades (a stand-in answers Freighter's page messages and signs; the kit and the app are real). CI places these orders on the weekday schedule and by hand only; on push, `E2E_TRADE=0` checks the pages without trading |
 | `npm run blend -- --demo` | A new account buys sMAG7, posts it on the Blend pool, borrows USDC, is refused more, and repays part |
 | `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build, and every stored price equals its Chainlink round on Base or Arbitrum |
 | `cargo test` | 92 native contract tests, including a 10-year day-by-day calendar check and a 300-step random money-conservation test; 92.74% of contract lines (`cargo llvm-cov`, checked in CI) |

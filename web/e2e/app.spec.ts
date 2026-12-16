@@ -2,7 +2,8 @@
 // and a brand-new passkey account gets $1,000 of testnet USDC and buys sMAG7. While the market is
 // closed (or the two price sources disagree) the order cannot fill, so the test places it and
 // cancels it instead, and checks the dollars come back. Stale prices during market hours fail the
-// test: that means the relayer is down.
+// test: that means the relayer is down. The two trading tests put real orders on the shared testnet
+// vault, so CI runs them on the weekday schedule and by hand only (E2E_TRADE=0 skips them).
 import { expect, test, type Page } from "@playwright/test";
 import { Keypair, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json" with { type: "json" };
@@ -20,6 +21,9 @@ async function navInfo() {
   const vault = await contract.Client.from({ contractId: deploy.contracts.vault, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl });
   return ((await (vault as any).nav_info()).result) as { tradable: boolean; state: number; blocked_by: number };
 }
+
+const TRADE = process.env.E2E_TRADE !== "0";
+const TRADE_SKIP = "E2E_TRADE=0: no orders on the shared testnet vault";
 
 const tab = (page: Page, name: string) => page.click(`.tabs button:has-text("${name}")`);
 
@@ -48,6 +52,7 @@ test("every tab renders from the contracts", async ({ page }) => {
 });
 
 test("a new passkey account gets USDC, buys, borrows on Blend and repays, or cancels while it cannot fill", async ({ page, context }) => {
+  test.skip(!TRADE, TRADE_SKIP);
   const errors = watchErrors(page);
   // A virtual authenticator stands in for Face ID / Touch ID.
   const cdp = await context.newCDPSession(page);
@@ -95,6 +100,7 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
 // Freighter's page messages (the protocol of @stellar/freighter-api) and signs with a fresh testnet
 // key here in the test; everything else (the kit, its wallet picker, the app) is the real thing.
 test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets USDC and trades", async ({ page }) => {
+  test.skip(!TRADE, TRADE_SKIP);
   const errors = watchErrors(page);
   const kp = Keypair.random();
   await page.exposeFunction("__freighterSign", (xdr: string, passphrase: string) => {

@@ -103,6 +103,10 @@ jobs:
       - name: Price history for the chart (Chainlink on Base and Arbitrum)
         run: npm run chart
       - name: The app on the live testnet contracts (new passkey account, USDC, buy or cancel)
+        # Real orders on the shared vault only on the weekday schedule and by hand, so pushes
+        # do not fill the public Fills strip with test buys. Pushes still check every page.
+        env:
+          E2E_TRADE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
         run: npm run e2e -w web
 
   scenarios:
