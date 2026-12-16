@@ -10,6 +10,7 @@ import deployment from "../../deployments/testnet.json";
 import runs from "../../deployments/scenarios-testnet.json";
 import recorded from "../../deployments/lab-testnet.json";
 import blend from "../../deployments/blend-testnet.json";
+import { More, Titled } from "./ui";
 import "./lab.css";
 
 const icons = [CircleDollarSign, Moon, Scale, History, CalendarClock, CloudOff, Landmark, TrendingDown];
@@ -79,8 +80,7 @@ function Probe({ result, lock, busy }: { result: Result; lock: (v: boolean) => v
     } finally { lock(false); }
   };
   return <section className="olab-verify">
-    <h3><FlaskConical size={16}/> Check a new PriceGuard</h3>
-    <p>Deploy two simulated feeds and a guard copy with a temporary Friendbot account. This submits the price check only. No wallet or trade.</p>
+    <Titled as="h3" title={<><FlaskConical size={16}/> Check a new PriceGuard</>}>Deploy two simulated feeds and a guard copy with a temporary Friendbot account. This submits the price check only. No wallet or trade.</Titled>
     {receipt ? <div role="status">
       <strong>{receipt.reason === receipt.expected ? "Matched" : "Different result"} · reason {receipt.reason} · {(receipt.gap / 100).toFixed(2)}% gap</strong>
       <a href={testnet + "tx/" + receipt.tx} target="_blank" rel="noreferrer">Transaction <ExternalLink size={13}/></a>
@@ -120,7 +120,7 @@ export default function Lab() {
 
   return <div className="olab">
     <div className="olab-intro">
-      <div><h1>Demo lab</h1><p>Explore eight scenarios with simulated prices, even when markets close.</p></div>
+      <div><h1>Demo lab</h1><p>8 scenarios · simulated prices · any hour</p></div>
       <button disabled={busy} className="olab-tour" onClick={() => playing ? play(false) : jump(0, true)}>
         {playing ? <><Pause size={15}/> Pause</> : <><Play size={15}/> Play tour</>}
       </button>
@@ -156,12 +156,12 @@ export default function Lab() {
               <span><Icon size={30}/></span>
               <div><small>SIMULATION · {loan ? "HEALTH CHECK" : result.reason ? "GUARD #" + result.reason : "VAULT"}</small>
                 <strong>{result.decision}</strong></div>
+              <More label="Why">{result.detail}</More>
             </div>
             <button disabled={busy} onClick={() => set(value === item.start ? item.compare : item.start)}>
               {value === item.start ? <>{item.action} <ArrowRight size={15}/></> : <><RotateCcw size={15}/> Reset inputs</>}
             </button>
           </div>
-          <p className="olab-detail">{result.detail}</p>
           <dl>{result.facts.map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           {!loan && <div className="olab-checks">{result.guard.map(([name, label, ok], i) => {
             const skip = i > 0 && result.reason === 4 || i === 2 && result.reason === 5;

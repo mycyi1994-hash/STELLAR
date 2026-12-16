@@ -8,7 +8,7 @@ import history from "./riskHistory.json";
 import { symbols, validate, type Plan } from "./factoryPlan";
 import "./risk.css";
 
-import { More } from "./ui";
+import { More, Titled } from "./ui";
 function readDraft(): Plan | null {
   try {
     const raw = sessionStorage.getItem("orbit7.studio.basket.v1");
@@ -156,11 +156,10 @@ export default function Risk({ snap }: { snap?: Market | null }) {
     <div className="rk">
       <div className="rk-title">
         <div>
-          <h1>LP risk simulator</h1>
-          <p>
+          <Titled as="h1" inline title="LP risk simulator">
             When the index rises, the pool owes holders more. Explore how a separate long hedge changes that
             exposure.
-          </p>
+          </Titled>
         </div>
         <div className="rk-source" aria-label="Simulation inputs" role="group">
           <button aria-pressed={source === "example"} onClick={() => setSource("example")}>
@@ -183,8 +182,8 @@ export default function Risk({ snap }: { snap?: Market | null }) {
             {plan.components.map((sym, i) => sym + " " + plan.weights_bps[i] / 100 + "%").join(" · ")}
           </p>
           <p>
-            Uses your planned seed and hypothetical claims. Rebalances every {plan.rebalance_interval / 86400}{" "}
-            {plan.rebalance_interval === 86400 ? "day" : "days"} at the next available mark. <a href="#studio/factory">Edit basket ↗</a>
+            Planned seed · hypothetical claims · rebalance every {plan.rebalance_interval / 86400}{" "}
+            {plan.rebalance_interval === 86400 ? "day" : "days"} · <a href="#studio/factory">Edit basket ↗</a>
           </p>
         </div>
       )}
@@ -260,8 +259,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
             <span>Dec 12</span>
           </div>
           <p>
-            {history.marks.length} hourly {ticker} marks from Chainlink NAV feeds on Base · 2026. Shading
-            marks the weekend closure.
+            {history.marks.length} hourly {ticker} marks · Chainlink NAV feeds on Base · shaded = weekend
           </p>
           <div className="rk-worst">
             Lowest P&amp;L{" "}
@@ -358,20 +356,22 @@ export default function Risk({ snap }: { snap?: Market | null }) {
               <dd>{money(snapshot.financing)}</dd>
             </div>
             <div>
-              <dt>Total hedge cost</dt>
+              <dt>
+                Total hedge cost
+                <More>Costs span the full replay and are rounded separately. Each basis point (bp) is 0.01%.</More>
+              </dt>
               <dd>{money(snapshot.cost)}</dd>
             </div>
           </dl>
-          <p>Costs span the full replay and are rounded separately. Each basis point (bp) is 0.01%.</p>
         </section>
       </div>
       <div className="rk-grid">
         <section className="card rk-stress">
-          <h2>Stress test</h2>
-          <More>
+          <Titled title="Stress test">
             One price shock over the same period, with entry, exit and financing costs. Negative vault equity
-            means claims exceed assets.
-          </More>
+            means claims exceed assets. “With hedge” adds outside P&amp;L to vault equity. Holders can claim only
+            the assets inside the vault.
+          </Titled>
           <table>
             <thead>
               <tr>
@@ -393,19 +393,20 @@ export default function Risk({ snap }: { snap?: Market | null }) {
               })}
             </tbody>
           </table>
-          <More>
-            “With hedge” adds outside P&amp;L to vault equity. Holders can claim only the assets inside the
-            vault.
-          </More>
         </section>
         <section className="card rk-policy">
-          <h2>
-            <ShieldCheck size={18} /> Factory policy preview
-          </h2>
-          <p>
+          <Titled
+            title={
+              <>
+                <ShieldCheck size={18} /> Factory policy preview
+              </>
+            }
+          >
             Model a {money(order, 0)} buy in a weighted vault with these balances, $100 NAV and a {baseFee} bp
-            base fee. The original sMAG7 pool uses a flat fee.
-          </p>
+            base fee. Wider gaps lower the limit. Buyers pay up to 100 extra bps as the pool fills. The vault sets
+            aside 20% of fees while claims remain. PriceGuard must still approve the fill. The original sMAG7 pool
+            uses a flat fee.
+          </Titled>
           <Slider
             name="Price feed gap"
             label={(input.gap / 100).toFixed(2) + "%"}
@@ -439,10 +440,6 @@ export default function Risk({ snap }: { snap?: Market | null }) {
           <strong className={candidate.passes ? "up" : "down"} role="status">
             {candidate.passes ? "Within issuance limit" : "Refund in full · no fee"}
           </strong>
-          <More>
-            Wider gaps lower the limit. Buyers pay up to 100 extra bps as the pool fills. The vault sets aside
-            20% of fees while claims remain. PriceGuard must still approve the fill.
-          </More>
         </section>
       </div>
     </div>

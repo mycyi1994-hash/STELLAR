@@ -5,7 +5,7 @@ import { short } from "../lib";
 import { Tx, AddressLink, Query } from "./shared";
 import { verifyWasm } from "./receipt";
 
-import { More } from "../ui";
+import { Titled } from "../ui";
 async function scan() {
   const [f, v] = await Promise.all([
     reader(run.factory),
@@ -32,7 +32,10 @@ export default function Keeper() {
     <div className="op-layout">
       <section className="card">
         <div className="op-line">
-          <h2>{run.symbol} order</h2>
+          <Titled inline title={run.symbol + " order"}>
+            The buyer and keeper used separate keys. The keeper waited for the next eligible price, settled one order
+          and found nothing to submit on its next check.
+          </Titled>
           <AddressLink id={run.vault} />
         </div>
         <div className="op-stats">
@@ -60,10 +63,6 @@ export default function Keeper() {
             </div>
           ))}
         </div>
-        <More>
-          The buyer and keeper used separate keys. The keeper waited for the next eligible price, settled one order
-          and found nothing to submit on its next check.
-        </More>
         <div className="op-line">
           <span className="muted">Recorded {new Date(run.observedAt).toUTCString()}</span>
           <a className="op-tx" href={"#studio/factory/" + run.creator + "/" + run.symbol}>
@@ -73,7 +72,10 @@ export default function Keeper() {
       </section>
       <aside className="op-stack">
         <section className="card op-form">
-          <h3>Keeper policy</h3>
+          <Titled as="h3" title="Keeper policy">
+            A worker discovers new vaults, checks the factory registration and only sends transactions to approved
+            vaults. It can settle the queue or rebalance once the configured interval elapses.
+          </Titled>
           <dl>
             <div>
               <dt>Creator</dt>
@@ -88,10 +90,6 @@ export default function Keeper() {
               <dd>{fmt(BigInt(run.feeStroops), 7, 7)} XLM</dd>
             </div>
           </dl>
-          <More>
-            A worker discovers new vaults, checks the factory registration and only sends transactions to approved
-            vaults. It can settle the queue or rebalance once the configured interval elapses.
-          </More>
           <p>The demonstration worker has stopped. Its time-based rebalance rule was tested locally.</p>
           <Query load={scan} title="Read queue and schedule">
             {(s) => (

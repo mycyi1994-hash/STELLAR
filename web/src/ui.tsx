@@ -1,5 +1,5 @@
 // Small shared pieces: status pill, account chip, sheet, progress track, countdown ring.
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, FingerprintPattern, Hourglass, Info, KeyRound, LoaderCircle, LogOut, Moon, Wallet, X } from "lucide-react";
 import type { Account } from "./account";
 import { Guard, short, until } from "./lib";
@@ -150,14 +150,55 @@ export function Countdown({ left, total, size = 40 }: { left: number; total: num
   );
 }
 
-// Long explanations stay folded behind an info icon until someone asks for them.
-export function More({ children, label = "Details" }: { children: ReactNode; label?: string }) {
+// Long explanations stay behind an info icon and open as a small popover, so layouts keep their shape.
+export function More({ children, label = "Details", align = "left" }: { children: ReactNode; label?: string; align?: "left" | "right" }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const away = (e: PointerEvent) => {
+      const d = ref.current;
+      if (d?.open && !d.contains(e.target as Node)) d.open = false;
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && ref.current) ref.current.open = false;
+    };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, []);
+  // Keep the popover inside the viewport: shift it sideways if it would spill over an edge.
+  function place() {
+    const d = ref.current;
+    const body = d?.querySelector<HTMLElement>(".more-body");
+    if (!d?.open || !body) return;
+    body.style.transform = "";
+    const r = body.getBoundingClientRect();
+    const edge = 12;
+    const room = document.documentElement.clientWidth - edge;
+    const dx = r.right > room ? room - r.right : r.left < edge ? edge - r.left : 0;
+    if (dx) body.style.transform = `translateX(${Math.round(dx)}px)`;
+  }
   return (
-    <details className="more">
-      <summary aria-label={label} title={label}>
+    <details ref={ref} className={"more " + align} onToggle={place}>
+      <summary aria-label={label} title={label} onClick={() => requestAnimationFrame(place)}>
         <Info size={15} />
       </summary>
-      <div className="more-body">{children}</div>
+      <div className="more-body" role="note">
+        {children}
+      </div>
     </details>
+  );
+}
+
+/** A card heading with its explanation behind an info icon on the right. */
+export function Titled({ title, children, as = "h2", inline = false }: { title: ReactNode; children: ReactNode; as?: "h1" | "h2" | "h3"; inline?: boolean }) {
+  const Heading = as;
+  return (
+    <div className={inline ? "titled inline" : "titled"}>
+      <Heading>{title}</Heading>
+      <More align={inline ? "left" : "right"}>{children}</More>
+    </div>
   );
 }

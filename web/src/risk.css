@@ -39,9 +39,9 @@
 .rk .rk-clock,.rk-dates { font-size: 11px; font-weight: 600; color: var(--rk-muted); margin: 10px 0; }
 .rk-dates { margin: 0 0 16px; }
 .rk .cross-time { display: none; }
-.rk details { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 13px; font-size: 13px; }
-.rk summary { cursor: pointer; font-weight: 650; }
-.rk details p { margin: 9px 0; }
+.rk details:not(.more) { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 13px; font-size: 13px; }
+.rk details:not(.more) > summary { cursor: pointer; font-weight: 650; }
+.rk details:not(.more) p { margin: 9px 0; }
 .rk details a { color: var(--yellow); }
 .rk table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: right; }
 .rk th,.rk td { padding: 10px 0; border-bottom: 1px solid var(--line); }

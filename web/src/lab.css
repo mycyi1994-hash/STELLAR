@@ -95,3 +95,5 @@
  .olab dt { font-size:10px; }
  .olab dd { font-size:13px; }
 }
+
+.olab .olab-output + dl { margin-top: 16px; }

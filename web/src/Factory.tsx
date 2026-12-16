@@ -22,7 +22,7 @@ import { readRoute, registryRoute, vaultRoute, within } from "./directory";
 import { checkTemplate, factoryId } from "./directoryTrust";
 import { ImportPlan, VaultDirectory, VerifiedVault } from "./directoryView";
 
-import { More } from "./ui";
+import { Titled } from "./ui";
 const storeKey = "orbit7.studio.basket.v1";
 const initial = { symbol: "sAI", weights: presets[0].allocations as Weights, fee: "30", days: "30", seed: "500" };
 function load() {
@@ -290,7 +290,10 @@ export default function Factory({ market, account, onboard }: StudioProps) {
             </div>
           </fieldset>
           <fieldset className="card" disabled={pending || review}>
-            <h2>Launch settings</h2>
+            <Titled title="Launch settings">
+              Rebalancing becomes available after this interval. A keeper or a user must submit it. The creator can
+              pause buys and new liquidity.
+            </Titled>
             <div className="o7-inputs">
               <label>
                 Ticker
@@ -346,16 +349,15 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                 </span>
               </label>
             </div>
-            <More>
-              Rebalancing becomes available after this interval. A keeper or a user must submit it. The creator can
-              pause buys and new liquidity.
-            </More>
           </fieldset>
         </section>
         <aside className="main">
           <div className="card o7-summary">
             <div className="o7-split">
-              <h2>{review ? "Review launch" : "Allocation"}</h2>
+              <Titled inline title={review ? "Review launch" : "Allocation"}>
+                <ShieldCheck size={15} /> The buy fee rises with utilization. 20% of fees go to a reserve while
+              claims are open. As prices diverge the issuance limit falls from 80% to 40% of LP equity.
+              </Titled>
               <ImportPlan disabled={pending || review} apply={importPlan} />
               <button className="chip in" disabled={!!problem} onClick={() => download(plan)}>
                 <Download size={14} /> JSON
@@ -410,10 +412,6 @@ export default function Factory({ market, account, onboard }: StudioProps) {
               <dt>Sale fee</dt>
               <dd>{Number(fee)} bps</dd>
             </dl>
-            <More>
-              <ShieldCheck size={15} /> The buy fee rises with utilization. 20% of fees go to a reserve while
-              claims are open. As prices diverge the issuance limit falls from 80% to 40% of LP equity.
-            </More>
             <p>
               This synthetic index buys no shares. As the first LP, you can lose the entire deposit if the index
               rises.{" "}

@@ -9,7 +9,7 @@ import { Tx, AddressLink } from "./shared";
 import browser from "../../../deployments/basket-browser-testnet.json";
 import proof from "../../../deployments/issuer-testnet.json";
 
-import { More } from "../ui";
+import { Titled } from "../ui";
 const id = proof.contract;
 const display = (n: bigint) => fmt(n, 7, 7).replace(/\.?0+$/, "");
 export default function Basket({ account, onboard }: StudioProps) {
@@ -97,10 +97,7 @@ export default function Basket({ account, onboard }: StudioProps) {
             <h2>USDC + XLM</h2>
             <AddressLink id={id} />
           </div>
-          <p>
-            One receipt redeems for both tokens in the same transaction. It has no stock exposure. The USDC issuer
-            can revoke authorization.
-          </p>
+          <p>No stock exposure · redeems for both tokens · USDC issuer can revoke</p>
           <div className="op-recipe">
             {assets.map((a, i) => (
               <article key={a.token}>
@@ -151,11 +148,10 @@ export default function Basket({ account, onboard }: StudioProps) {
           )}
         </section>
         <section className="card">
-          <h3>Recorded issuance</h3>
-          <More>
+          <Titled as="h3" title="Recorded issuance">
             A disposable wallet minted eight lots with Circle testnet USDC and native test XLM, then redeemed them
             in two transactions. This record is separate from current balances.
-          </More>
+          </Titled>
           <div className="op-links">
             {proof.transactions.slice(-3).map((t) => (
               <Tx key={t.hash} id={t.hash} label={t.step} />
@@ -275,7 +271,7 @@ export default function Basket({ account, onboard }: StudioProps) {
               )}
             </>
           ) : (
-            <p>Connect a testnet wallet to issue or redeem receipts. Check the amounts before signing.</p>
+            <p>Testnet wallet needed · check amounts before signing</p>
           )}
         </section>
         {!account && onboard}

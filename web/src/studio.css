@@ -451,3 +451,90 @@
   .o7-switch {gap:3px}
   .o7-switch a {font-size:12px;padding-inline:0}
 }
+
+/* Proof: weights bar, round trip, receipts row and folded on-chain checks */
+.o7-weights {
+  display: flex;
+  gap: 3px;
+  margin-top: 18px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.o7-weights span {
+  padding: 9px 8px;
+  font-size: 12px;
+  font-weight: 750;
+  color: #0b0b10;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.o7-trip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 13px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: #a6a6b8;
+}
+.o7-trip b {
+  display: block;
+  font-size: 16px;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+.o7-trip svg {
+  flex: none;
+  color: var(--yellow);
+}
+.o7-tickets {
+  display: flex;
+  flex-wrap: wrap;
+}
+.o7-checks {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.o7-checks > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #a6a6b8;
+}
+.o7-checks > summary::-webkit-details-marker {
+  display: none;
+}
+.o7-checks > summary span {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  text-align: center;
+  font-size: 11px;
+}
+.o7-checks > summary svg:last-child {
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+.o7-checks[open] > summary {
+  color: var(--text);
+}
+.o7-checks[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.o7-checks > small {
+  display: block;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}

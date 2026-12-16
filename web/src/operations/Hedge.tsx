@@ -4,7 +4,7 @@ import { reader, fmt } from "../chain";
 import { verifyWasm } from "./receipt";
 import { Tx, AddressLink, Query } from "./shared";
 
-import { More } from "../ui";
+import { Titled } from "../ui";
 async function observe() {
   await verifyWasm(run.contract, run.wasmHash);
   const v = await reader(run.contract);
@@ -27,7 +27,10 @@ export default function Hedge() {
       <div className="op-stack">
         <section className="card">
           <div className="op-line">
-            <h2>Exposure hedge</h2>
+            <Titled inline title="Exposure hedge">
+              The operator traded mock SEP-41 tokens at a dedicated testnet venue. Both legs settled in one
+            transaction. The position closed when the index holder sold. No real stocks changed hands.
+            </Titled>
             <small>Recorded · Test assets</small>
           </div>
           <div className="op-toggle">
@@ -65,10 +68,6 @@ export default function Hedge() {
             <small>{new Date(Number(item.at) * 1000).toUTCString()}</small>
             <Tx id={item.tx} label="Hedge trade" />
           </div>
-          <More>
-            The operator traded mock SEP-41 tokens at a dedicated testnet venue. Both legs settled in one
-            transaction. The position closed when the index holder sold. No real stocks changed hands.
-          </More>
         </section>
         <section className="card">
           <h3>Execution sequence</h3>
@@ -93,7 +92,10 @@ export default function Hedge() {
       </div>
       <aside className="op-stack">
         <section className="card op-form">
-          <h3>Operator limits</h3>
+          <Titled as="h3" title="Operator limits">
+            The second pass found no position change and sent no duplicate order. The contract also checks quote
+            age, price drift, authorization and order sequence.
+          </Titled>
           <dl>
             <div>
               <dt>LP share</dt>
@@ -116,10 +118,6 @@ export default function Hedge() {
               <dd>{fmt(BigInt(run.config.max_day), 7)} H7USD</dd>
             </div>
           </dl>
-          <More>
-            The second pass found no position change and sent no duplicate order. The contract also checks quote
-            age, price drift, authorization and order sequence.
-          </More>
           <a className="op-tx" href="#studio/risk">
             Model a different hedge →
           </a>

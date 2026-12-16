@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ArrowUpRight, Fingerprint, Layers3, ShieldCheck, Wallet } from "lucide-react";
+import { ReactNode, useState } from "react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Fingerprint, Layers3, ShieldCheck, Wallet } from "lucide-react";
 import { hash } from "@stellar/stellar-sdk";
 import { contractUrl, fmt, server, txUrl, reader } from "./chain";
 import { short } from "./lib";
@@ -10,8 +10,12 @@ import trip from "../../deployments/factory-roundtrip-testnet.json";
 import example from "../../deployments/factory-example-testnet.json";
 import early from "../../deployments/lab-testnet.json";
 import quorum from "../../deployments/quorum-proof.json";
+import plan from "../../docs/factory-example.json";
+import { BRAND } from "./viz";
 
-import { More } from "./ui";
+import { Titled } from "./ui";
+// Target weights of the sAI example vault, from the plan the factory created it with.
+const WEIGHTS = plan.components.map((sym, i) => [sym, plan.weights_bps[i] / 100, BRAND[sym] ?? "#555"] as const);
 function Receipt({ label, tx }: { label: string; tx: string }) {
   return (
     <a className="o7-ticket" target="_blank" rel="noreferrer" href={txUrl(tx)}>
@@ -46,6 +50,22 @@ function Verify({ id, digest }: { id: string; digest: string }) {
         <span aria-live="polite">{status}</span>
       </button>
     </div>
+  );
+}
+/** Contract ids and their code checks, folded into one row per card. */
+function Checks({ items, children }: { items: { id: string; digest: string }[]; children?: ReactNode }) {
+  return (
+    <details className="o7-checks">
+      <summary>
+        <Fingerprint size={15} /> On-chain checks <span>{items.length + (children ? 1 : 0)}</span>
+        <ChevronDown size={15} />
+      </summary>
+      {items.map((c) => (
+        <Verify key={c.id} id={c.id} digest={c.digest} />
+      ))}
+      {children}
+      <small>Check code compares the deployed WebAssembly SHA-256 with the deployment record. Testnet records can expire.</small>
+    </details>
   );
 }
 function Participation() {
@@ -97,13 +117,16 @@ export default function Proof() {
       </div>
       <div className="grid2 o7-records">
         <section className="card">
-          <h2>
-            <Layers3 size={21} /> Basket reserves
-          </h2>
-          <More>
+          <Titled
+            title={
+              <>
+                <Layers3 size={21} /> Basket reserves
+              </>
+            }
+          >
             Replay the issuance and in-kind redemption of fixed lots. Both examples use mock tokens. The hybrid
             example designates one synthetic leg. Neither holds real shares.
-          </More>
+          </Titled>
           <div className="o7-presets">
             {["Fully backed", "Hybrid"].map((s, i) => (
               <button key={s} aria-pressed={mixed === !!i} onClick={() => setMixed(!!i)}>
@@ -135,16 +158,19 @@ export default function Proof() {
             tx={run.transactions[run.transactions.length - 3 + step].hash}
             label="View selected transaction"
           />
-          <Verify key={run.contract} id={run.contract} digest={run.wasmHash} />
+          <Checks key={run.contract} items={[{ id: run.contract, digest: run.wasmHash }]} />
         </section>
         <section className="card">
-          <h2>
-            <ShieldCheck size={21} /> Two of three signers
-          </h2>
-          <More>
+          <Titled
+            title={
+              <>
+                <ShieldCheck size={21} /> Two of three signers
+              </>
+            }
+          >
             Two disposable keys signed each scripted feed. A third key stayed offline. This isolated run
             demonstrates consensus. The public sMAG7 vault and Factory still use the original relayer.
-          </More>
+          </Titled>
           <div className="o7-steps">
             {quorum.signers.map((s, i) => (
               <span key={s} title={s}>
@@ -177,38 +203,76 @@ export default function Proof() {
               </div>
             ))}
           </dl>
-          <Verify id={quorum.contracts.indexRelay} digest={quorum.wasm.quorum} />
-          <Verify id={quorum.contracts.checkRelay} digest={quorum.wasm.quorum} />
-          <Participation />
+          <Checks
+            items={[
+              { id: quorum.contracts.indexRelay, digest: quorum.wasm.quorum },
+              { id: quorum.contracts.checkRelay, digest: quorum.wasm.quorum },
+            ]}
+          >
+            <Participation />
+          </Checks>
         </section>
         <section className="card">
-          <h2>
-            <Wallet size={21} /> Weighted index
-          </h2>
-          <p>
-            One transaction created {example.symbol} and seeded its pool with 100 test USDC. Targets are 50%
-            NVIDIA, 30% Microsoft and 20% Alphabet.
-          </p>
-          <Receipt tx={factory.deployTx} label="Factory deployment" />
-          <Receipt tx={example.createTx} label="sAI launch" />
-          <p>
-            Scripted round trip · {trip.seed} test USDC → {fmt(BigInt(trip.holding.shares), 7, 5)} sAI →{" "}
-            {fmt(BigInt(trip.after.cash), 7, 6)} test USDC. The next buy fee rose from {trip.before.buyFeeBps} to{" "}
-            {trip.holding.buyFeeBps} bps while the position was open.
-          </p>
-          <Receipt tx={trip.buySettle} label="Buy settlement" />
-          <Receipt tx={trip.sellSettle} label="Sale settlement" />
-          <Verify id={factory.factory} digest={factory.factoryHash} />
-          <Verify id={example.vault} digest={factory.vaultHash} />
+          <Titled
+            title={
+              <>
+                <Wallet size={21} /> Weighted index
+              </>
+            }
+          >
+            One transaction created {example.symbol} and seeded its pool with 100 test USDC. The round trip was
+            scripted. The next buy fee rose while the position was open.
+          </Titled>
+          <div className="o7-weights" aria-label="Target weights">
+            {WEIGHTS.map(([sym, pct, color]) => (
+              <span key={sym} style={{ flexGrow: pct, background: color }}>
+                {sym} {pct}%
+              </span>
+            ))}
+          </div>
+          <div className="o7-trip" aria-label="Scripted round trip">
+            <span>
+              <b>{trip.seed}</b> USDC
+            </span>
+            <ArrowRight size={15} />
+            <span>
+              <b>{fmt(BigInt(trip.holding.shares), 7, 5)}</b> {example.symbol}
+            </span>
+            <ArrowRight size={15} />
+            <span>
+              <b>{fmt(BigInt(trip.after.cash), 7, 2)}</b> USDC
+            </span>
+          </div>
+          <dl className="o7-facts">
+            <dt>Buy fee</dt>
+            <dd>
+              {trip.before.buyFeeBps} → {trip.holding.buyFeeBps} bps
+            </dd>
+          </dl>
+          <div className="o7-tickets">
+            <Receipt tx={factory.deployTx} label="Factory" />
+            <Receipt tx={example.createTx} label="Launch" />
+            <Receipt tx={trip.buySettle} label="Buy" />
+            <Receipt tx={trip.sellSettle} label="Sale" />
+          </div>
+          <Checks
+            items={[
+              { id: factory.factory, digest: factory.factoryHash },
+              { id: example.vault, digest: factory.vaultHash },
+            ]}
+          />
         </section>
         <section className="card">
-          <h2>
-            <ShieldCheck size={21} /> Early close
-          </h2>
-          <More>
+          <Titled
+            title={
+              <>
+                <ShieldCheck size={21} /> Early close
+              </>
+            }
+          >
             With both scripted feeds in agreement, the isolated guard still refused the 13:00 New York close on
             December 24. The fixture supplies a test date.
-          </More>
+          </Titled>
           <dl className="o7-facts">
             <dt>Price gap</dt>
             <dd>{early.gap / 100}%</dd>
@@ -221,10 +285,6 @@ export default function Proof() {
           </a>
         </section>
       </div>
-      <More>
-        Check code reads the deployed WebAssembly and compares its SHA-256 with the saved deployment record. This
-        checks code identity only. Testnet records can expire.
-      </More>
     </div>
   );
 }

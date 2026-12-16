@@ -8,7 +8,7 @@ import { reader, fmt } from "../chain";
 import { health } from "./model";
 import { age } from "../lib";
 
-import { More } from "../ui";
+import { Titled } from "../ui";
 const groups = ["index", "check"] as const;
 const source = { index: "Base · NAV", check: "Arbitrum · USD" };
 async function latest() {
@@ -30,7 +30,10 @@ export default function Quorum() {
       <div className="op-stack">
         <section className="card">
           <div className="op-line">
-            <h2>Two-source consensus</h2>
+            <Titled inline title="Two-source consensus">
+              Each price needed two matching observations. Three processes shared one host. Worker C stopped for more
+            than a full voting window. Both feeds advanced with A and B alone.
+            </Titled>
             <small>Testnet recording</small>
           </div>
           <div className="op-toggle">
@@ -82,10 +85,6 @@ export default function Quorum() {
             </span>
             <Tx id={s.verdict.tx} label="View verdict" />
           </div>
-          <More>
-            Each price needed two matching observations. Three processes shared one host. Worker C stopped for more
-            than a full voting window. Both feeds advanced with A and B alone.
-          </More>
         </section>
         <section className="card">
           <h3>Recorded round prices</h3>
@@ -112,13 +111,12 @@ export default function Quorum() {
       <aside className="op-stack">
         <section className="card">
           <div className="op-line">
-            <h3>Current guard</h3>
+            <Titled as="h3" inline title="Current guard">
+              All temporary signers have stopped. A stale reading is expected once the 300-second freshness window
+            expires.
+            </Titled>
             <AddressLink id={live.contracts.guard} />
           </div>
-          <More>
-            All temporary signers have stopped. A stale reading is expected once the 300-second freshness window
-            expires.
-          </More>
           <Query load={latest} title="Check current feed age">
             {(result) => (
               <div className="op-stack">
