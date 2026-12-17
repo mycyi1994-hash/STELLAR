@@ -19,7 +19,7 @@ import {
 } from "./chain";
 import { marketNotice } from "./marketStatus";
 import { MAX_GAP, short } from "./lib";
-import { Badge, BRAND } from "./viz";
+import { BRAND } from "./viz";
 type Snapshot = {
   m: Market;
   h: Holdings | null;
@@ -190,18 +190,20 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
             <div className="weight-bar" aria-hidden>
               {m.components.map(c => <i key={c.symbol} style={{background: BRAND[c.symbol], width: c.weight_bps/100 + "%"}}/>)}
             </div>
-            <dl className="o7-facts">
-              {m.components.map((c, i) => (
-                <div key={c.symbol}>
-                  <dt>
-                    <Badge sym={c.symbol} size={22} /> {c.symbol}
-                  </dt>
-                  <dd>
-                    {c.weight_bps / 100}% <small>target {weights[i] / 100}%</small>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <table className="vault-allocation" aria-label="Basket weights">
+              <thead><tr><th>Stock</th><th>Current</th><th>Target</th><th>Diff. (pp)</th></tr></thead>
+              <tbody>
+                {m.components.map((c, i) => {
+                  const delta = (c.weight_bps - weights[i]) / 100;
+                  return <tr key={c.symbol}>
+                    <th scope="row"><i style={{ background: BRAND[c.symbol] }} />{c.symbol}</th>
+                    <td>{(c.weight_bps / 100).toFixed(2)}%</td>
+                    <td>{weights[i] / 100}%</td>
+                    <td>{delta > 0 ? "+" : ""}{delta.toFixed(2)}</td>
+                  </tr>;
+                })}
+              </tbody>
+            </table>
             <dl className="o7-facts">
               <dt>Pool assets</dt>
               <dd>{usd7(m.pool.assets)}</dd>

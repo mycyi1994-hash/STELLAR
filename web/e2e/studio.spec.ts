@@ -42,6 +42,10 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByText("Recorded example", { exact: true })).toBeVisible();
     await checkWidth();
     if (width < 960) {
+      const payload = page.locator(".sdk-payload pre");
+      await expect(payload).toBeHidden();
+      await page.getByText("Raw JSON", { exact: true }).click();
+      await expect(payload).toBeVisible();
       const reads = page.getByRole("combobox", { name: "Contract read" });
       await reads.selectOption("credit");
       await expect(page.locator(".sdk-value")).toHaveText("Quotes agree");

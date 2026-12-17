@@ -34,7 +34,11 @@ for (const width of [390, 1160]) {
     }
     await page.getByRole("button", { name: "Play tour" }).click();
     await page.getByRole("button", { name: "Pause" }).click();
-    await expect(page.getByRole("button", { name: "Play tour" })).toBeVisible();
+    await page.locator("#olab-param").press("ArrowRight");
+    const adjusted = await page.locator("#olab-param").inputValue();
+    await page.getByRole("button", { name: "Resume" }).click();
+    await expect(page.locator("#olab-param")).toHaveValue(adjusted);
+    await page.getByRole("button", { name: "Pause" }).click();
     await page.getByRole("button", { name: "Run on testnet" }).click();
     await expect(page.locator(".olab-verify [role=alert]")).toContainText("verification stopped", { timeout: 15_000 });
     await expect(page.getByRole("button", { name: "Next scenario" })).toBeEnabled();

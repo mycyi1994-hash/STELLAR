@@ -1,3 +1,4 @@
+import { ToolRecord } from "../ToolRecord";
 import { useState } from "react";
 import { Radio } from "lucide-react";
 import live from "../../../deployments/quorum-live.json";
@@ -86,8 +87,7 @@ export default function Quorum() {
             <Tx id={s.verdict.tx} label="View verdict" />
           </div>
         </section>
-        <section className="card">
-          <h3>Recorded round prices</h3>
+        <ToolRecord title="Recorded round prices">
           <div className="op-table">
             <div>
               <span>Stock</span>
@@ -106,7 +106,7 @@ export default function Quorum() {
             ))}
           </div>
           <small>Oldest confirmation {new Date(s.verdict.oldestConfirmed * 1000).toUTCString()} · USD</small>
-        </section>
+        </ToolRecord>
       </div>
       <aside className="op-stack">
         <section className="card">

@@ -34,10 +34,11 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   const pct = first ? (diff / first) * 100 : 0;
   const up = pts[pts.length - 1].v - first >= 0;
   const checkAt = hover && overlay ? overlay.reduce((a, b) => (Math.abs(b.t - hover.t) < Math.abs(a.t - hover.t) ? b : a)) : null;
+  const checkPrice = hover ? checkAt?.v : comp && Number(comp.check_price) / 1e8;
   const ranges = (
     <div className="mk-ranges" role="tablist" aria-label="Price range">
           {(Object.keys(RANGES) as Range[]).map((r) => (
-            <button key={r} role="tab" aria-selected={range === r} className={range === r ? "on" : ""} onClick={() => setRange(r)}>
+            <button key={r} role="tab" aria-selected={range === r} className={range === r ? "on" : ""} onClick={() => { setHover(null); setRange(r); }}>
               {r}
             </button>
           ))}
@@ -45,15 +46,13 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   );
   return (
     <section className="mk-hero" aria-label="Price">
-      {comp && (
-        <button className="mk-back" onClick={() => setFocus(null)} aria-label="Back to sMAG7">
-          <ArrowLeft size={16} /> sMAG7
-        </button>
-      )}
       {comp ? (
         <div className="mk-id asset-detail">
+          <button className="mk-back" onClick={() => setFocus(null)} aria-label="Back to sMAG7" title="Back to sMAG7">
+            <ArrowLeft size={19} />
+          </button>
           <Badge sym={comp.symbol} size={44} />
-          <span><b>{NAMES[comp.symbol]} · {comp.symbol}</b><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7 · Traded only as part of the index</small></span>
+          <span><b>{NAMES[comp.symbol]} · {comp.symbol}</b><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7 · Index only</small></span>
         </div>
       ) : <IndexName />}
       <div className="market-readout">
@@ -71,11 +70,13 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
       </div>
       {hist && pts.length > 1 ? (
         <Chart
+          key={range}
+          label={(comp?.symbol ?? "sMAG7") + " price history"}
           pts={pts}
           marks={marks}
           overlay={overlay}
           launch={comp ? undefined : hist.launch}
-          height={narrow ? (shortScreen ? 118 : 170) : 248}
+          height={narrow ? (shortScreen ? 110 : me ? 120 : comp ? 138 : 162) : 248}
           priceAxis
           color={comp ? undefined : "var(--yellow)"}
           up={up}
@@ -91,14 +92,11 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
       {pts.length > 1 && <TimeScale pts={pts} day={range === "1D"} />}
       <div className="mk-chart-foot">
         {!comp && hist && pts[0].t < hist.launch && <small>Pre-launch prices reconstructed</small>}
-        {comp && overlay ? (
-          <div className="legend" aria-label="Two price sources">
-            <span title="Chainlink tokenized-stock NAV on Base: prices the index">
-              <i className={`sw ${up ? "up" : "down"}`} /> Base
-            </span>
-            <span title="Chainlink US stock price on Arbitrum: checks every price">
-              <i className="sw dash" /> Arbitrum {checkAt ? money(checkAt.v) : ""}
-            </span>
+        {comp ? (
+          <div className="legend source-compare" aria-label="Two price sources">
+            <span><i className={`sw ${up ? "up" : "down"}`} />Base <b>{money(shown.v)}</b></span>
+            <span><i className="sw dash" />Arbitrum <b>{checkPrice ? money(checkPrice) : "—"}</b></span>
+            {!hover && <span className="source-spread">{(comp.gap_bps/100).toFixed(2)}% gap</span>}
           </div>
         ) : (
           marks.length > 0 && (

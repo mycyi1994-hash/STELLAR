@@ -219,6 +219,10 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
             </>
           )}
         </div>
+        {query && <div className="filter-result" role="status">
+          <span>{entries.length} {entries.length === 1 ? "match" : "matches"}</span>
+          <button className="chip in" onClick={() => filter("")}>Clear filter</button>
+        </div>}
         {notice && <p role="status">{notice}</p>}
         {entries.length > 0 && <div className="dir-caution">
           <strong>Tickers can repeat.</strong> Check both addresses. Opening rechecks the registry and code.

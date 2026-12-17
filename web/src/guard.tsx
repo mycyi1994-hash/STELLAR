@@ -154,22 +154,30 @@ function ymdAfter(y: number, m: number, d: number): [number, number, number] {
 
 /* ---------- each stock's two prices now ---------- */
 function GapNow({ m }: { m: Market }) {
+  const [prices, setPrices] = useState(false);
   const scale = Math.max(MAX_GAP * 1.5, ...m.components.map(c => c.gap_bps));
   return (
     <div className="card">
       <Head icon={<Scale size={18} />} title="Base vs Arbitrum" right={<span className="limit-label">{MAX_GAP / 100}% limit</span>} />
-      <div className="gaps">
+      <button className="gap-switch" aria-pressed={prices} onClick={() => setPrices(!prices)}>
+        {prices ? "Show gap bars" : "Compare source prices"}
+      </button>
+      {prices && <div className="gap-labels"><span>Stock</span><span>Base</span><span>Arbitrum</span><span>Gap</span></div>}
+      <div className={"gaps" + (prices ? " prices" : "")}>
         {m.components.map((c) => {
           const f = Math.min(1, c.gap_bps / scale);
           const tone = c.gap_bps > MAX_GAP ? "bad" : c.gap_bps > MAX_GAP / 2 ? "warm" : "ok";
           return (
             <div key={c.symbol} className="gap-row" title={`${NAMES[c.symbol]}: Base $${fmt(c.price, 8)} · Arbitrum $${fmt(c.check_price, 8)}`}>
-              <Badge sym={c.symbol} size={26} />
+              {!prices && <Badge sym={c.symbol} size={26} />}
               <b className="gap-sym">{c.symbol}</b>
-              <span className="gap-bar">
+              {prices ? <>
+                <span>${fmt(c.price, 8, 2)}</span>
+                <span>${fmt(c.check_price, 8, 2)}</span>
+              </> : <span className="gap-bar">
                 <span className={tone} style={{ width: `${Math.max(2, f * 100)}%` }} />
                 <i style={{ left: `${(MAX_GAP / scale) * 100}%` }} />
-              </span>
+              </span>}
               <b className={`gap-val ${tone}`}>{(c.gap_bps / 100).toFixed(2)}%</b>
             </div>
           );
@@ -231,7 +239,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
         right={
           <div className="ranges sm" role="tablist">
             {(Object.keys(RANGES) as Range[]).map((x) => (
-              <button key={x} role="tab" aria-selected={range === x} className={range === x ? "on" : ""} onClick={() => setRange(x)}>
+              <button key={x} role="tab" aria-selected={range === x} className={range === x ? "on" : ""} onClick={() => { setHover(null); setRange(x); }}>
                 {x}
               </button>
             ))}
@@ -268,7 +276,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
               </div>
             </div>
           </div>
-          <Chart pts={data.pts} shade={data.shade} hline={MAX_GAP / 100} floor color="var(--yellow)" height={narrow ? 150 : 190} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two price sources over time" />
+          <Chart key={range} unit="percent" pts={data.pts} shade={data.shade} hline={MAX_GAP / 100} floor color="var(--yellow)" height={narrow ? 150 : 190} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two price sources over time" />
         </>
       )}
     </div>

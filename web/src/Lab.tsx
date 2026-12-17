@@ -105,6 +105,7 @@ export default function Lab() {
   const [index, select] = useState(0);
   const [value, change] = useState<number>(cases[0].start);
   const [playing, play] = useState(false);
+  const [paused, pause] = useState(false);
   const [busy, block] = useState(false);
   const item = cases[index];
   const result = evaluate(item, value, deployment);
@@ -113,11 +114,17 @@ export default function Lab() {
 
   function jump(n: number, auto = false) {
     if (busy) return;
+    pause(false);
     play(auto);
     select(n);
     change(cases[n].start);
   }
-  function set(v: number) { play(false); change(v); }
+  function set(v: number) { if (playing) pause(true); play(false); change(v); }
+  function toggleTour() {
+    if (playing) { pause(true); play(false); }
+    else if (paused) { pause(false); play(true); }
+    else jump(0, true);
+  }
   useEffect(() => {
     if (!playing || busy) return;
     const next = window.setTimeout(() => {
@@ -129,9 +136,9 @@ export default function Lab() {
 
   return <div className="olab">
     <div className="olab-intro">
-      <div><h1>Demo lab</h1><p>{playing ? "Auto tour · pause to explore each scenario" : "Simulated prices · choose a scenario or play all eight"}</p></div>
-      <button disabled={busy} className="olab-tour" onClick={() => playing ? play(false) : jump(0, true)}>
-        {playing ? <><Pause size={15}/> Pause</> : <><Play size={15}/> Play tour</>}
+      <div><h1>Demo lab</h1><p>{playing ? "Auto tour · pause to explore each scenario" : paused ? "Tour paused · resume here or choose a scenario" : "Simulated prices · choose a scenario or play all eight"}</p></div>
+      <button disabled={busy} className="olab-tour" onClick={toggleTour}>
+        {playing ? <><Pause size={15}/> Pause</> : <><Play size={15}/> {paused ? "Resume" : "Play tour"}</>}
       </button>
     </div>
     <div className="olab-body">
@@ -153,6 +160,9 @@ export default function Lab() {
               {cases.map((c, i) => <option key={c.id} value={i}>{c.name}</option>)}
             </select>
             <button aria-label="Next scenario" disabled={busy} onClick={() => jump((index + 1) % cases.length)}><ChevronRight size={17}/></button>
+          </div>
+          <div className="scenario-steps" aria-hidden="true">
+            {cases.map(({ id }, i) => <i className={i === index ? "selected" : ""} key={id} />)}
           </div>
           <div className="olab-ruler">
             <div><label htmlFor="olab-param">{item.control}</label><output htmlFor="olab-param">{display(item, value)}</output></div>

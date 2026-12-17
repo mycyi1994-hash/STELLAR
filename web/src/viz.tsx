@@ -59,6 +59,7 @@ export function Chart(p: {
   floor?: boolean;
   label?: string;
   priceAxis?: boolean;
+  unit?: "USD" | "percent";
 }) {
   const { pts, marks = [], launch, height, up, long, onHover, animKey, overlay, shade, hline, floor, label = "Price chart" } = p;
   const [ref, w] = useWidth<HTMLDivElement>();
@@ -93,6 +94,10 @@ export function Chart(p: {
     return { x, y, line, area, t0, t1, ticks, over: overlay ? path(overlay) : null };
   }, [pts, w, height, overlay, hline, floor]);
 
+  const inspect = (i: number) => {
+    setHi(i);
+    onHover(pts[i]);
+  };
   const pick = (clientX: number) => {
     if (!geo || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
@@ -105,19 +110,43 @@ export function Chart(p: {
       else b = m;
     }
     const i = a > 0 && Math.abs(pts[a - 1].t - t) < Math.abs(pts[a].t - t) ? a - 1 : a;
-    setHi(i);
-    onHover(pts[i]);
+    inspect(i);
   };
   const leave = () => {
     setHi(null);
     onHover(null);
   };
   const color = p.color ?? (up ? "var(--green)" : "var(--red)");
-  const h = hi !== null ? pts[hi] : null;
+  const h = hi === null ? null : pts[hi];
+  const point = h ?? pts.at(-1);
+  const value = point && (p.unit === "percent" ? point.v.toFixed(2) + "%" : "$" + point.v.toFixed(2));
+  const keyboard = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const last = pts.length - 1;
+    const current = h ? hi! : last;
+    const step = Math.max(1, Math.round(last / 10));
+    let next: number;
+    switch (e.key) {
+      case "ArrowLeft": case "ArrowDown": next = current - 1; break;
+      case "ArrowRight": case "ArrowUp": next = current + 1; break;
+      case "PageUp": next = current + step; break;
+      case "PageDown": next = current - step; break;
+      case "Home": next = 0; break;
+      case "End": next = last; break;
+      case "Escape": leave(); return;
+      default: return;
+    }
+    e.preventDefault();
+    inspect(Math.max(0, Math.min(last, next)));
+  };
   return (
-    <div className="chart" ref={ref} style={{ height }} onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)} onPointerLeave={leave} onPointerUp={(e) => e.pointerType !== "mouse" && leave()}>
+    <div className="chart" ref={ref} style={{ height }}
+      role="slider" tabIndex={0} aria-label={label} aria-valuemin={0} aria-valuemax={pts.length - 1}
+      aria-valuenow={h && hi !== null ? hi : pts.length - 1} aria-valuetext={point && value + " · " + fmtTime(point.t, long)}
+      onKeyDown={keyboard} onBlur={leave} onPointerCancel={leave}
+      onPointerMove={e => pick(e.clientX)} onPointerDown={e => pick(e.clientX)}
+      onPointerLeave={leave} onPointerUp={e => e.pointerType !== "mouse" && leave()}>
       {geo && (
-        <svg width={w} height={height} role="img" aria-label={label}>
+        <svg width={w} height={height} aria-hidden="true">
           <defs>
             <linearGradient id={`g${id}`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0" stopColor={color} stopOpacity=".28" />
@@ -176,7 +205,7 @@ export function Chart(p: {
         </svg>
       )}
       {h && geo && (
-        <span className="cross-time" style={{ left: Math.min(Math.max(geo.x(h.t), 50), w - 50) }}>
+        <span className="cross-time" style={{ left: Math.min(Math.max(geo.x(h.t), 64), w - 64) }}>
           {fmtTime(h.t, long)}
         </span>
       )}

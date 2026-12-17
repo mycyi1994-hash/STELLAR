@@ -27,7 +27,7 @@ export function Orbit({ nav, launch, components, maxGap, live, center }: Props) 
       {components.map((c, i) => {
         const a = (i / components.length) * 2 * Math.PI - Math.PI / 2;
         const f = Math.min(1, c.gap_bps / maxGap);
-        const tone = f >= 1 ? "bad" : f >= 0.5 ? "warm" : "ok";
+        const tone = c.gap_bps > maxGap ? "bad" : f > 0.5 ? "warm" : "ok";
         return (
           <button
             key={c.symbol}
@@ -46,7 +46,7 @@ export function Orbit({ nav, launch, components, maxGap, live, center }: Props) 
           </button>
         );
       })}
-      <div className="core">
+      <div className="core" aria-live="polite">
         {sel ? (
           <>
             <div className="core-label">{NAMES[sel.symbol]}</div>

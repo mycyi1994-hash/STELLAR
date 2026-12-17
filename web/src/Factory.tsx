@@ -267,6 +267,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                         <input
                           type="range"
                           aria-label={key + " allocation"}
+                          aria-valuetext={weights[key] / 100 + "%"}
                           min={0}
                           max={10000}
                           step={1}
@@ -277,6 +278,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                         <label className="o7-field">
                           <input
                             aria-label={key + " percent"}
+                            inputMode="decimal"
                             type="number"
                             min="0"
                             max="100"
