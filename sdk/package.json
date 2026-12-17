@@ -33,6 +33,7 @@
     "test": "npm run build && node --test test/*.test.mjs",
     "prepack": "npm run build",
     "verify": "npm run build && node examples/verify.mjs",
+    "record": "npm run build && node test/record.mjs",
     "release:check": "npm test && node scripts/check-release.mjs"
   },
   "dependencies": {

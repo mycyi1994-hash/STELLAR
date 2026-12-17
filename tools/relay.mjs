@@ -61,12 +61,12 @@ async function post(c, s, snap) {
   return `${s.key} ${hash.slice(0, 10)}`;
 }
 
-/** One tick; returns whether the market is open. */
+/** One tick; returns how many seconds to wait before the next one. */
 async function tick() {
   const snaps = await Promise.all(sources.map(read));
   if (DRY) {
     sources.forEach((s, i) => console.log(new Date().toISOString(), s.key.padEnd(5), fmt(snaps[i].reads)));
-    return true;
+    return INTERVAL;
   }
   const c = await clients();
   const out = [];
@@ -84,18 +84,22 @@ async function tick() {
     }
   }
   console.log(new Date().toISOString(), out.join(" | "));
-  return (await c.clock.is_open()).result;
+  // Closed: a heartbeat every 5 minutes, but wake at the next open so the first post is not late.
+  const status = (await c.clock.status()).result;
+  if (Number(status.state) === 0) return INTERVAL;
+  const untilOpen = Number(status.next_open) - now();
+  return untilOpen > 0 ? Math.min(300, Math.max(INTERVAL, untilOpen)) : INTERVAL;
 }
 
 const short = (e) => String(e?.message ?? e).split("\n")[0].slice(0, 160);
 
 if (LOOP) {
   for (;;) {
-    const open = await tick().catch((e) => {
+    const wait = await tick().catch((e) => {
       console.error(new Date().toISOString(), "tick failed:", short(e));
-      return true;
+      return INTERVAL;
     });
-    await new Promise((r) => setTimeout(r, (open ? INTERVAL : 300) * 1000));
+    await new Promise((r) => setTimeout(r, wait * 1000));
   }
 } else {
   await tick();

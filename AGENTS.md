@@ -7,7 +7,7 @@ npm install          # tools and web
 npm run demo         # new testnet account: USDC from the DEX, buy $100, wait for the fill, sell; prints tx links
 npm run scenarios    # the guard refusing on-chain: private copy, scripted prices (needs the market in session)
 npm run e2e          # the app in Chromium on the live contracts (Playwright; npx playwright install chromium first)
-npm run verify       # deployed wasm = local build; every stored price = its Chainlink round
+npm run build:deployed && npm run verify   # deployed wasm = this repo's build; every stored price = its Chainlink round
 npm run blend -- --demo   # new account: buy sMAG7, post it on the Blend pool, borrow USDC, get refused more, repay
 npm run stress       # scripted load test: 100 testnet wallets, 20,000 transactions (--unwind, --report)
 npm run chart        # 30-day history for the charts: both sources and the open hours (web/public/history.json)

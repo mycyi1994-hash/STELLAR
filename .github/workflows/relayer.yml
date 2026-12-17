@@ -11,10 +11,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [.github/workflows/relayer.yml, tools/relay.mjs]
+    # A change to what the relayer runs or relays for replaces the running relayer at once.
+    paths:
+      - .github/workflows/relayer.yml
+      - deployments/testnet.json
+      - tools/relay.mjs
+      - tools/stellar.mjs
+      - tools/feeds.mjs
+      - tools/chainlink.mjs
 concurrency:
   group: relayer
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 permissions:
   contents: read
   actions: write
@@ -22,28 +29,40 @@ jobs:
   relay:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
     steps:
+      # The key is only in the environment of the two steps that need it.
       - name: Check for the relayer key
         id: key
+        env:
+          RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
         run: |
           if [ -z "$RELAYER_SECRET" ]; then echo "RELAYER_SECRET is not set; nothing to do."; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+      # The branch head, not the commit this run was queued on: a run queued before a redeploy
+      # still relays for the deployment in deployments/testnet.json now.
       - if: steps.key.outputs.ok
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - if: steps.key.outputs.ok
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - if: steps.key.outputs.ok
-        run: npm ci -w tools
+        run: npm ci --ignore-scripts -w tools
       - if: steps.key.outputs.ok
         name: Queue the next run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run relayer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" || echo "could not queue; the schedule will"
+        run: |
+          for i in 1 2 3 4 5; do
+            gh workflow run relayer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" && exit 0
+            sleep $((i * 10))
+          done
+          echo "could not queue; the schedule will"
       - if: steps.key.outputs.ok
         name: Relay for about 55 minutes
         # The loop survives tick errors; if it exits early anyway, wait before the queued run starts.
+        env:
+          RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
         run: timeout 3300 npm run relay || [ $? -eq 124 ] || { sleep 300; exit 1; }

@@ -20,7 +20,14 @@ jobs:
         run: |
           sudo apt-get install -y libdbus-1-dev libudev-dev pkg-config
           cargo install --locked stellar-cli@30.0.1
-          stellar contract build
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Reproduce every deployed binary (fails on any hash mismatch)
+        # Studio contracts are deployed optimized, the market ones unoptimized; this leaves the
+        # market builds in target/ for the live job's npm run verify.
+        run: |
+          node tools/build-deployed.mjs
           sha256sum target/wasm32v1-none/release/*.wasm
       - uses: actions/upload-artifact@v4
         with:
@@ -101,6 +108,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - name: Price history for the chart (Chainlink on Base and Arbitrum)
+        # A public RPC hiccup should not fail the page checks; the app falls back to its archive.
+        continue-on-error: true
         run: npm run chart
       - name: The app on the live testnet contracts (new passkey account, USDC, buy or cancel)
         # Real orders on the shared vault only on the weekday schedule and by hand, so pushes

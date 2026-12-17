@@ -1,6 +1,8 @@
 // Checks the deployment without trusting us. Needs no key.
-//  1. Code: each contract's wasm on testnet has the same SHA-256 as `stellar contract build` of
-//     this repo (when target/ has a build; otherwise it prints the on-chain hashes).
+//  1. Code: each contract's wasm on testnet has the same SHA-256 as this repo's build (when target/
+//     has one; otherwise it prints the on-chain hashes). The market contracts are deployed
+//     unoptimized: run `npm run build:deployed` first (Stellar CLI 30.0.1), which reproduces every
+//     deployed binary and leaves the market ones in target/.
 //  2. Prices: for every price stored in the two PriceRelay contracts, it reads the same Chainlink
 //     round on Base or Arbitrum and confirms the price and time are identical.
 //  3. Guard: what the price guard sees right now. (USDC is Circle's contract, not ours: not compared.)
@@ -82,5 +84,5 @@ if (blend) {
   console.log(`  USDC lent out now: $${lent.toFixed(2)}`);
 }
 console.log(bad ? `\n${bad} price(s) do not match their source round` : "\nevery stored price matches its Chainlink round");
-if (codeBad) console.log(`${codeBad} contract(s) differ from the local build (a different toolchain changes the bytes; CI builds with the pinned one)`);
-process.exit(bad ? 1 : 0);
+if (codeBad) console.log(`${codeBad} contract(s) differ from the local build (build with \`npm run build:deployed\` and Stellar CLI 30.0.1)`);
+process.exit(bad || codeBad ? 1 : 0);

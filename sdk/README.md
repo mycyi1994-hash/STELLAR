@@ -131,8 +131,8 @@ The first command builds the SDK and runs deterministic checks. The other
 two query testnet. Remove `--once` to log changes and outages every 30 seconds.
 Use `STELLAR_RPC_URL` to select another testnet RPC in these examples.
 
-`test/recording.json` contains testnet reads captured on 15 December 2026
-at 16:07 UTC. The playground labels these as recorded examples and only shows
+`test/recording.json` contains testnet reads captured on 17 December 2026
+at 06:02 UTC from the deployment above (`npm run record` captures it again). The playground labels these as recorded examples and only shows
 a fresh response after a successful call. The recording is for interface
 examples and repeatable tests. It has no authority as a current quote.
 

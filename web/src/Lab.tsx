@@ -15,14 +15,22 @@ import "./lab.css";
 
 const icons = [CircleDollarSign, Moon, Scale, History, CalendarClock, CloudOff, Landmark, TrendingDown];
 const testnet = "https://stellar.expert/explorer/testnet/";
+function run(n: number) { return runs.steps.find((s) => s.step.startsWith(n + "."))?.tx ?? null; }
+function step(what: RegExp) { return blend.demo.steps.find((s) => what.test(s.what)); }
 const archive: Record<string, [string, string | null][]> = {
-  fill: [["$50 filled", runs.steps[1].tx], ["Cap refund", runs.steps[7].tx]],
-  gap: [["4.76% gap held", runs.steps[2].tx], ["Filled after recovery", runs.steps[4].tx]],
+  fill: [["$50 filled", run(2)], ["Cap refund", run(7)]],
+  gap: [["4.76% gap held", run(3)], ["Filled after recovery", run(4)]],
   early: [["13:00 ET · guard #4", recorded.tx]],
-  stale: [["Pre-open price held", runs.steps[0].tx], ["Fresh prices filled", runs.steps[1].tx]],
-  offline: [["65s silence held", runs.steps[5].tx], ["Confirmed again", runs.steps[6].tx]],
-  borrow: [["$79.76 borrowed", blend.demo.steps[1].tx], ["$39.88 repaid", blend.demo.steps[2].tx]],
+  stale: [["Pre-open price held", run(1)], ["Fresh prices filled", run(2)]],
+  offline: [["65s silence held", run(5)], ["Confirmed again", run(6)]],
+  borrow: [
+    [`$${/borrow ([\d.,]+) USDC/.exec(step(/borrow/)?.what ?? "")?.[1] ?? ""} borrowed`, step(/borrow/)?.tx ?? null],
+    [`$${/repay ([\d.,]+) USDC/.exec(step(/^repay/)?.what ?? "")?.[1] ?? ""} repaid`, step(/^repay/)?.tx ?? null],
+  ],
 };
+// The date each archive was recorded, from its own record.
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const recordedOn: Record<string, string> = { early: day(recorded.at), borrow: day(blend.demo.at) };
 
 function Evidence({ item }: { item: Episode }) {
   const links = archive[item.id];
@@ -30,7 +38,7 @@ function Evidence({ item }: { item: Episode }) {
   return <section className="olab-archive">
     <h3><History size={16}/> {links ? "Recorded testnet runs" : stress ? "Model assumptions" : "Calendar source"}</h3>
     <p>{links
-      ? "Dec 15, 2026 · Separate from this simulation." + (item.id === "offline" ? " The recorded test used a 60s timeout." : "")
+      ? (recordedOn[item.id] ?? day(runs.ranAt)) + " · Separate from this simulation." + (item.id === "offline" ? " The recorded test used a 60s timeout." : "")
       : stress
       ? "The loan starts at 40% of collateral value. The reserve factors come from Orbit7’s testnet pool on Blend."
       : "The clock applies the US equity feed calendar to the selected time in 2026. Check its status_at method on testnet."}</p>
