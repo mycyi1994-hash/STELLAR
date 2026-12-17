@@ -1,4 +1,11 @@
 {
+ "previous": [
+  {
+   "vault": "CBM2AETWALFGHGAH6PUICDVCCCO2CSZF3ILBKDPGHOMC725LISKWT5EP",
+   "navfeed": "CAKGNB4LKQHMLOEMIIJXDHA2MBGBRPQNGPMN3PURCAOS3HQOPN26NXPL",
+   "pool": "CBJ3VGPRY4BYGNTE5RALOHVNKLIN3OKGO76CJIN6HOMLPGIWD7U2DJSN"
+  }
+ ],
  "admin": "GCR3EHWD2E6OFALJH2WST6LWIYLPR6ZF7QYM3GAPCFGTXNS7T4CY7EHQ",
  "blend": {
   "factory": "CDV6RX4CGPCOKGTBFS52V3LMWQGZN3LCQTXF5RVPOOCG4XVMHXQ4NTF6",
@@ -9,17 +16,17 @@
   "faucet": "https://ewqw4hx7oa.execute-api.us-east-1.amazonaws.com/getAssets",
   "source": "https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json"
  },
- "navfeed": "CAKGNB4LKQHMLOEMIIJXDHA2MBGBRPQNGPMN3PURCAOS3HQOPN26NXPL",
- "vault": "CBM2AETWALFGHGAH6PUICDVCCCO2CSZF3ILBKDPGHOMC725LISKWT5EP",
- "adminFaucet": "393df777dbc40e3b352243a7bb94565324f0cebca9b546e905717076b176170b",
- "helpers": 45,
- "cometJoin": "00dd561ce3c76db068a002258e1b873bd50916a626065992617f210109f869a7",
- "pool": "CBJ3VGPRY4BYGNTE5RALOHVNKLIN3OKGO76CJIN6HOMLPGIWD7U2DJSN",
- "poolDeploy": "5350e442b40e71e16fdb92e7cc85e6084206372eb49b5d4798b3a556ab7cd59b",
+ "vault": "CDF7JZ4WUGCWDERBSWPYC6HY7IRB4DHBO7IOHZ7TD7MBAVROEO2LSOYZ",
+ "navfeed": "CBBGDASFZPPJLDXBB3KZZZXXSDKUFSXBT63MODJMPXVAXE3PBLEXBMNP",
+ "adminFaucet": "served for an earlier pool",
+ "helpers": 37,
+ "cometJoin": "dc3d2c8dfc445befeef8d19c0f2a646d1f243d15a3c366b947ed48974d527622",
+ "pool": "CCQPMX7KNYEBHH5AYPT3A2BY5WROLYXCPQVCHQ53RZ4WFMIWH4GK655K",
+ "poolDeploy": "5686ff1e247764cd6870ff2469e081ab70a574d9bb50cdd8f65567e6766cffaa",
  "reserves": {
-  "CBM2AETWALFGHGAH6PUICDVCCCO2CSZF3ILBKDPGHOMC725LISKWT5EP": {
-   "queue": "ebcb70034ea27596390e0a2afa06265076a787e92df49116aaea3930a2f590bf",
-   "set": "93d9ebed8dfaebeed4bcee6dc680f738c3c6d289a52aae5b68a6bae926e254db",
+  "CDF7JZ4WUGCWDERBSWPYC6HY7IRB4DHBO7IOHZ7TD7MBAVROEO2LSOYZ": {
+   "queue": "f7aa10d22cbaa4375ff2e5ab1175dc59709a089972f997f210f7a4f1cb59f342",
+   "set": "de372881338adf840ee388a1bfb6889fbc1098eabbe8c0d4eea52410ea2d5230",
    "index": 0,
    "decimals": 7,
    "c_factor": 5000000,
@@ -35,8 +42,8 @@
    "enabled": true
   },
   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU": {
-   "queue": "1e82abb4db7214e4bc5686db8f952813680870615dffeb7ad687172e39b76f60",
-   "set": "5dba48fccf6d46889eca833b6be174df8e068dd55bbe370fe7fdd16d8eec563f",
+   "queue": "627838130c39eaa4ee61000a2718774524b26cf1de855476544b4c701e1aabe0",
+   "set": "646ffd0a98bb456717b515505c9607c0a7ac9337ed5312f29587a70652ffab54",
    "index": 1,
    "decimals": 7,
    "c_factor": 0,
@@ -52,29 +59,37 @@
    "enabled": true
   }
  },
- "backstopDeposit": "37916f22e0720bca73a31076e7ed54a112739d2f6f411e14dd6cf9d12c214cdc",
+ "backstopDeposit": "e7a30e36d7378274de8f143a64c194d78cdec7efe6324ff0294f3432d15e4b5b",
  "backstop": {
-  "blnd": "1852641237000",
-  "usdc": "137224969000",
+  "blnd": "1852680935000",
+  "usdc": "137213239000",
   "threshold_pct": 161.65
  },
- "activate": "8f2dcd14d1a6cd91d909b1b9b0f9de19df374d7932cbb3dd70efb6842e958d35",
- "supply": "a089661765c61d8dfe0251977a87e589a9921c024554066c969497832ab96443",
+ "activate": "be1cafa780966a486b822b788c8f38154032bca7ee597891781a13e943cea62d",
+ "supply": "2c8d65784466a2fab098bbc32de94c26aebcde3e93ab1eee9a79dd5dddde21cf",
  "demo": {
-  "at": "2026-12-15T11:41:50.753Z",
-  "account": "GDUNCQXCLNH4O2W7EETD77UI55KWMYQ7VKUYVUCVVL33YKN7VPXGXYZV",
+  "at": "2026-12-17T05:14:26.194Z",
+  "account": "GAB7F62ML657Z4VSYU7345WGOXAVOZS4APQFYLTGLOLOSCJ6CGZIC3NL",
   "steps": [
    {
+    "what": "buy USDC on the DEX",
+    "tx": "7d0fcdbbab28c479f6346deea1e61f90148722d5cae77a0a78067e93b62ab813"
+   },
+   {
+    "what": "order $200 of sMAG7",
+    "tx": "a5c8e0b0c38f4e4feaadb1b2ee076e46e35feb1997927e6aa21322284b397406"
+   },
+   {
     "what": "fill",
-    "tx": "9a764e3e8238e6f9d99f1c28837332ffbac329fbfad8131dd45f22776c484071"
+    "tx": "3f10d48bec46915c5bf2600845e6fd4c41d6152b70b88b7c6c51e44739163361"
    },
    {
     "what": "post 1.99 sMAG7 ($199.4) and borrow 79.76 USDC",
-    "tx": "5ef320a38a3ed3e9012ade589928847c707d7dfe7f163e9c9e6c0af95908792a"
+    "tx": "f806b2348657db0483f983ad76a73b3d919c01022be81ca163055fff199dd283"
    },
    {
     "what": "repay 39.88 USDC",
-    "tx": "1fac7345d1e1d24658d71cf2d20c123556939bcf3d98c6113259492d3c75d163"
+    "tx": "b3591e3165e388a5fe882426f012f12bc01515303b637c58835965a6eee02a3f"
    }
   ],
   "over_borrow_refused": "Error(Contract, #1205)",
@@ -82,13 +97,13 @@
    "collateral": [
     [
      0,
-     "19942039"
+     "19940000"
     ]
    ],
    "liabilities": [
     [
      1,
-     "398799999"
+     "398800001"
     ]
    ],
    "supply": []

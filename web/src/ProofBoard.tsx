@@ -8,14 +8,18 @@ import blend from "../../deployments/blend-testnet.json";
 import scenarios from "../../deployments/scenarios-testnet.json";
 import stress from "../../deployments/stress-testnet.json";
 
+// The Blend demo's own receipts (npm run blend -- --demo), labelled from what each step did.
+const demo = (what: RegExp) => blend.demo.steps.find((s) => what.test(s.what));
+const borrowed = demo(/borrow/);
+const repaid = demo(/^repay/);
 const receipts = [
   ["Blend pool deployment", blend.poolDeploy],
-  ["Buy order", "81baa543367074268a9f59842cf9d0ba32898bdb3012f6ad9dc4007afd3a368a"],
-  ["Borrow 79.76 USDC", "5ef320a38a3ed3e9012ade589928847c707d7dfe7f163e9c9e6c0af95908792a"],
-  ["Repay 39.88 USDC", "1fac7345d1e1d24658d71cf2d20c123556939bcf3d98c6113259492d3c75d163"],
+  ["Buy order", demo(/^order/)?.tx],
+  [`Borrow ${/borrow ([\d.,]+) USDC/.exec(borrowed?.what ?? "")?.[1] ?? ""} USDC`, borrowed?.tx],
+  [`Repay ${/repay ([\d.,]+) USDC/.exec(repaid?.what ?? "")?.[1] ?? ""} USDC`, repaid?.tx],
   ["Price mismatch · isolated guard", scenarios.steps[2].tx],
   ["Settlement · isolated vault", scenarios.steps.find((s) => s.step.startsWith("4."))!.tx],
-];
+].filter((r): r is [string, string] => !!r[1]);
 async function timed<T>(read: Promise<T>) {
   let timer: number | undefined;
   const limit = new Promise<null>((resolve) => {

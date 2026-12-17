@@ -311,6 +311,7 @@ const VAULT_ERRORS: Record<number, string> = {
   16: "There is no order to cancel.",
   17: "Too late to cancel: your price has arrived and it fills in a moment.",
   18: "Too many orders are waiting. Try again in a minute.",
+  90: "That amount is too large to compute. Try less.",
   102: "Not enough balance.",
 };
 /** Blend pool errors (blend-contracts-v2 pool/src/errors.rs). */

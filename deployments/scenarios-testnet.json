@@ -1,15 +1,15 @@
 {
-  "ranAt": "2026-12-15T07:49:20.155Z",
-  "account": "GBV7MOFX5R7RG36TKOZIMRXOFZ6V5AM77BAD6D5XGR7QMFEXNNHXSXUE",
+  "ranAt": "2026-12-17T05:14:45.963Z",
+  "account": "GC3ECJB34KQMK6O52ULHBP3S53J5PUNJSIRVVMWMFYJVFJ7IKYI63IX7",
   "contracts": {
-    "primary": "CDTZQPXE37SUWCDZ6TWWG2V7ZN5PT6QLUQNQD3OLNCPUTYI2NK4M5RRJ",
-    "check": "CA5UGZFSQSZ6YSF34YZZV4OSMSCU4TZ36EV3DSA3M46NDHCCAWVPYAPC",
-    "guard": "CA4VGWAAC5JMVTEI4JXABZKX2EELJMKBRENHC4IX22UAZH6WSTIF6CGQ",
-    "vault": "CCIJHUT7POKH5GRFN2FQZRSOH5HL2JKYKE46NEYFJC7PV6W3S53WAKTZ"
+    "primary": "CB6VDI2E2GPUGKMS6UIMAPDZHALOASG3IPSXNHEEBCDEPVO3EBWY33DT",
+    "check": "CDJ3QFYWYXZUKRKKPZDWBLR7AJ4OV7NJF3CJFTGDGK46MOK37BDNZOQG",
+    "guard": "CBNAR7PUDEWCU7BRCVCWO26F2FCKJVD6U2WI7ZE2XF2QCAVBIIS66QMT",
+    "vault": "CDUL4IJ653Z63EZ65JFTAT2VFDNOF3EJLVEEB7IVUEOUS7CAW3HLAARE"
   },
   "liveCodeFrom": {
-    "guard": "CCXFZNEFZT7LG6BRFLH4LK3B4GMPCVSIQWNSHBO24GHIHE4TS64ASOCP",
-    "vault": "CBM2AETWALFGHGAH6PUICDVCCCO2CSZF3ILBKDPGHOMC725LISKWT5EP"
+    "guard": "CCMCGKCG2TJ27XZM7PQXMWKANVMJHB2TZRUEEVCLM2QB2QMZQZVOMJ2C",
+    "vault": "CDF7JZ4WUGCWDERBSWPYC6HY7IRB4DHBO7IOHZ7TD7MBAVROEO2LSOYZ"
   },
   "steps": [
     {
@@ -17,21 +17,21 @@
       "expect": "held: stale price",
       "got": "held: stale price",
       "ok": true,
-      "tx": "e59b80c553d3647cbd476da533a5ac2872093c3f82a8a6d48163134302ac1956"
+      "tx": "8d61bca3c1a7e4592549be08320e729411e06d31f9ec53fc4fc7b35b1130f2d4"
     },
     {
       "step": "2. fresh prices, both sources agree",
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "61cdae757897462147acc46dfd818849b277de6e875b2cb613656b1ea70c9480"
+      "tx": "cec56cb74d508eaac1228e6a057c14ce14d05fc4fe2f7cd9e433493b8e3d126a"
     },
     {
       "step": "3. second source 5% away on NVDA",
       "expect": "held: sources disagree",
       "got": "held: sources disagree",
       "ok": true,
-      "tx": "2661a3415603f082e26c8627cbda3b61e3218cbbcfceb9aaf34c9bedba94ce90"
+      "tx": "225926b0dbeb367a8f1a7539a95096b5001e2fcffa34abd70a8898deda5d1f7a"
     },
     {
       "step": "   guard.prices(), as any app would call it",
@@ -45,28 +45,28 @@
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "019d3a06223b2ae8f1db601331933ee22174749590ff25a74c700fd8d784a10e"
+      "tx": "5ab2c3867ad03633908e75975c3262d6b14025d00eee777e06c62f2a35ad3ed6"
     },
     {
       "step": "5. no confirmation for 65s",
       "expect": "held: stale price",
       "got": "held: stale price",
       "ok": true,
-      "tx": "dfaba8564b246605652f307156632c28baee5607ba9f612891988ded674b1d00"
+      "tx": "6213262e2b16d420d870179b5df99f62066b52c892a44753349c287130e3facb"
     },
     {
       "step": "6. confirmed again",
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "d93f39e84ed32e33c70096237bdd72fe5380f42ce0a09c21d81bebab7dee1f85"
+      "tx": "bd49a8f953f160f3d482a905a5212dcf1d1e4a85c523b10134df79de220764fa"
     },
     {
       "step": "7. a buy past the exposure cap",
       "expect": "refunded: exposure cap",
       "got": "refunded: exposure cap",
       "ok": true,
-      "tx": "7b3f80ba559ea38cfbd8c431dbdc386ceab0994476cdd852667b3d43d960d960"
+      "tx": "8d880f7d304ffae1d43c315331a252e470fb3eb5dcbfd5a4d6bd293e60d66cac"
     },
     {
       "step": "8. a $250 order above the $200 limit",

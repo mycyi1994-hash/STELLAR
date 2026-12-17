@@ -44,10 +44,10 @@ for (const name of ["clock", "guard"])
   copyFileSync(wasm(name), dir + "/quorum/orbit7_" + name + ".wasm");
 const market = {
   clock: "88f764fb6e2814aeb7564ba70b88b20d426731f4da2d9b7b4abdb5272a95389f",
-  guard: "84212bba2fa5d24803829c12422b25b74bc4de86c1850f5e7d4600b4053e6ac8",
-  navfeed: "1f753495b27f09de8c7d8c34b5f57a0fb5d02bba48d7d1476242f9eddbbeceb8",
-  index: "1da8b4d4ed577e14e266347a77fb3cc8357f8e25205f47bb7851759edcc15f67",
-  oracle: "e9a56a2220e4fca8db2fb98cdffb28a5daff66a861c8af58fcb2f9f1b3ac3694",
+  guard: "41ae75e1a48c8cfe99bf21c2ccf54ec4d48a02988becf760fb0fe64694c42233",
+  navfeed: "11237fcdf6f8312ac7020577e8ee470ab52e5dcf49c4052ebf6acf15ae81fafe",
+  index: "f79ef3e343fd382e81412f15cad5aab6794e9869235aec7d2f59d8b434a7880f",
+  oracle: "d841c5e2a665c7cf8cf26dce9591a4b1c0c7f5b446ff4519a64235234e477523",
 };
 for (const [name, expected] of Object.entries(market)) {
   build("--package", "orbit7-" + name, "--optimize=false");

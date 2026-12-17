@@ -24,7 +24,6 @@ const BLEND = {
   faucet: "https://ewqw4hx7oa.execute-api.us-east-1.amazonaws.com/getAssets",
   source: "https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json",
 };
-const NAVFEED = process.env.NAVFEED_ID || "CAKGNB4LKQHMLOEMIIJXDHA2MBGBRPQNGPMN3PURCAOS3HQOPN26NXPL";
 const S7 = 10_000_000n; // 7 decimals, Blend's scalar and both tokens'
 const LP_TARGET = 23_000n * S7; // about 185k BLND + 14k USDC underlying: over Blend's threshold
 const SUPPLY_USDC = 20_000n * S7;
@@ -34,7 +33,12 @@ const server = new rpc.Server(d.rpcUrl);
 const dir = new URL("./.blend/", import.meta.url);
 const stateFile = new URL("../deployments/blend-testnet.json", import.meta.url);
 mkdirSync(dir, { recursive: true });
-const state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
+let state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
+// A pool belongs to one vault: after a vault redeploy, start a new pool and keep the old one's ids.
+if (state.vault && state.vault !== d.contracts.vault && !process.argv.includes("--demo")) {
+  const { vault, navfeed, pool, previous = [] } = state;
+  state = { previous: [...previous, { vault, navfeed, pool }] };
+}
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 1) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const big = (x) => BigInt(x);
@@ -106,7 +110,9 @@ async function send(c, method, args) {
 async function collect(admin) {
   const [blndAsset, usdcAsset] = await Promise.all([classicAsset(BLEND.BLND), classicAsset(BLEND.USDC)]);
   if (!state.adminFaucet) {
-    state.adminFaucet = await faucet(admin);
+    // The faucet serves an account once; an admin that already holds BLND was served for an earlier pool.
+    const held = await balance(BLEND.BLND, admin.publicKey()).catch(() => 0n);
+    state.adminFaucet = held > 0n ? "served for an earlier pool" : await faucet(admin);
     save();
   }
   const need = (LP_TARGET * 81n) / 10n; // 8.1 BLND per LP token, with a margin
@@ -141,8 +147,16 @@ async function setup() {
   const sign = (id) => client(d, id, admin.secret());
   state.admin = A;
   state.blend = BLEND;
-  state.navfeed = NAVFEED;
   state.vault = d.contracts.vault;
+  // NavFeed prices this vault's sMAG7 for Blend and both testnet USDCs at $1.
+  state.navfeed ??=
+    process.env.NAVFEED_ID ||
+    execFileSync(
+      "stellar",
+      ["contract", "deploy", "--wasm", "target/wasm32v1-none/release/orbit7_navfeed.wasm", "--source", "orbit7-blend",
+        "--network", "testnet", "--", "--vault", d.contracts.vault, "--dollars", JSON.stringify([BLEND.USDC, d.contracts.usd])],
+      { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+    ).trim();
   save();
 
   if (!state.backstopDeposit) await collect(admin);
@@ -167,7 +181,7 @@ async function setup() {
       admin: A,
       name: "Orbit7 sMAG7",
       salt: Buffer.from(Keypair.random().rawPublicKey()),
-      oracle: NAVFEED,
+      oracle: state.navfeed,
       backstop_take_rate: 1_000_000, // 10% of interest to the backstop
       max_positions: 4,
       min_collateral: 0n,
@@ -266,7 +280,7 @@ async function demo() {
   t.sign(kp);
   await server.pollTransaction((await server.sendTransaction(t)).hash, { attempts: 30 });
 
-  const nav = big((await (await client(d, NAVFEED)).lastprice({ asset: { tag: "Stellar", values: [d.contracts.vault] } })).result?.price ?? 0);
+  const nav = big((await (await client(d, state.navfeed)).lastprice({ asset: { tag: "Stellar", values: [d.contracts.vault] } })).result?.price ?? 0);
   if (nav === 0n) throw new Error("NavFeed has no price now: the guard refuses, so Blend would too");
   const value = (shares * nav) / 100_000_000n; // dollars, 7 decimals
   const borrow = (value * 40n) / 100n; // 40% of the value: under the 50% collateral factor

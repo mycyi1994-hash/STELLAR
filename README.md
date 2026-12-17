@@ -64,13 +64,13 @@ npm run demo
 
 | | Scripted | What the contracts did | Transaction |
 | --- | --- | --- | --- |
-| 1 | Prices from before this session opened (Friday's), confirmed now | Order waits: `held`, stale | [settle](https://stellar.expert/explorer/testnet/tx/e59b80c553d3647cbd476da533a5ac2872093c3f82a8a6d48163134302ac1956) |
-| 2 | Fresh prices, both sources agree | Filled | [settle](https://stellar.expert/explorer/testnet/tx/61cdae757897462147acc46dfd818849b277de6e875b2cb613656b1ea70c9480) |
-| 3 | The second source puts NVDA 5% higher (gap 4.76%) | Order waits: `held`, sources disagree; `guard.prices()` refuses with `#9 PriceMismatch` | [settle](https://stellar.expert/explorer/testnet/tx/2661a3415603f082e26c8627cbda3b61e3218cbbcfceb9aaf34c9bedba94ce90) |
-| 4 | Back within 2% | Filled | [settle](https://stellar.expert/explorer/testnet/tx/019d3a06223b2ae8f1db601331933ee22174749590ff25a74c700fd8d784a10e) |
-| 5 | No relayer confirmation for 65 s (limit 60 s here) | Order waits: `held`, stale | [settle](https://stellar.expert/explorer/testnet/tx/dfaba8564b246605652f307156632c28baee5607ba9f612891988ded674b1d00) |
-| 6 | Confirmed again | Filled | [settle](https://stellar.expert/explorer/testnet/tx/d93f39e84ed32e33c70096237bdd72fe5380f42ce0a09c21d81bebab7dee1f85) |
-| 7 | A buy that would push holders' claims past 80% of LP equity | Refunded: `refund`, exposure cap | [settle](https://stellar.expert/explorer/testnet/tx/7b3f80ba559ea38cfbd8c431dbdc386ceab0994476cdd852667b3d43d960d960) |
+| 1 | Prices from before this session opened (Friday's), confirmed now | Order waits: `held`, stale | [settle](https://stellar.expert/explorer/testnet/tx/8d61bca3c1a7e4592549be08320e729411e06d31f9ec53fc4fc7b35b1130f2d4) |
+| 2 | Fresh prices, both sources agree | Filled | [settle](https://stellar.expert/explorer/testnet/tx/cec56cb74d508eaac1228e6a057c14ce14d05fc4fe2f7cd9e433493b8e3d126a) |
+| 3 | The second source puts NVDA 5% higher (gap 4.76%) | Order waits: `held`, sources disagree; `guard.prices()` refuses with `#9 PriceMismatch` | [settle](https://stellar.expert/explorer/testnet/tx/225926b0dbeb367a8f1a7539a95096b5001e2fcffa34abd70a8898deda5d1f7a) |
+| 4 | Back within 2% | Filled | [settle](https://stellar.expert/explorer/testnet/tx/5ab2c3867ad03633908e75975c3262d6b14025d00eee777e06c62f2a35ad3ed6) |
+| 5 | No relayer confirmation for 65 s (limit 60 s here) | Order waits: `held`, stale | [settle](https://stellar.expert/explorer/testnet/tx/6213262e2b16d420d870179b5df99f62066b52c892a44753349c287130e3facb) |
+| 6 | Confirmed again | Filled | [settle](https://stellar.expert/explorer/testnet/tx/bd49a8f953f160f3d482a905a5212dcf1d1e4a85c523b10134df79de220764fa) |
+| 7 | A buy that would push holders' claims past 80% of LP equity | Refunded: `refund`, exposure cap | [settle](https://stellar.expert/explorer/testnet/tx/8d880f7d304ffae1d43c315331a252e470fb3eb5dcbfd5a4d6bd293e60d66cac) |
 | 8 | A $250 order above the $200 limit | Refused before sending: `#8 TradeTooLarge` | — |
 
 CI runs it every weekday during US hours. It needs the market in session: when the market is closed it says so and stops.
@@ -79,20 +79,20 @@ CI runs it every weekday during US hours. It needs the market in session: when t
 
 [Blend](https://blend.capital) is Stellar's lending protocol: anyone can deploy a lending pool through its factory, and a pool lends once enough BLND:USDC is deposited behind it in Blend's backstop. Blend asks the pool's oracle for each reserve's price with SEP-40 `lastprice`, and aborts when there is none. That makes NavFeed a safe oracle for sMAG7: it answers the vault's NAV only while PriceGuard accepts every price, and nothing otherwise, so Blend refuses new borrowing and collateral withdrawals rather than lend against a closed market or a disputed price.
 
-`npm run blend` built the pool on 15 Dec 2026 with Blend's testnet contracts (from Blend's [`testnet.contracts.json`](https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json)); everything is in [`deployments/blend-testnet.json`](deployments/blend-testnet.json):
+`npm run blend` built the pool on 17 Dec 2026, for the redeployed vault, with Blend's testnet contracts (from Blend's [`testnet.contracts.json`](https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json)); everything is in [`deployments/blend-testnet.json`](deployments/blend-testnet.json):
 
 | Step | Transaction |
 | --- | --- |
-| BLND and USDC from Blend's testnet faucet, joined into Blend's BLND:USDC pool for 23,000 LP tokens | [join](https://stellar.expert/explorer/testnet/tx/00dd561ce3c76db068a002258e1b873bd50916a626065992617f210109f869a7) |
-| Pool "Orbit7 sMAG7" deployed by Blend's pool factory, oracle NavFeed | [deploy](https://stellar.expert/explorer/testnet/tx/5350e442b40e71e16fdb92e7cc85e6084206372eb49b5d4798b3a556ab7cd59b) |
+| BLND and USDC from Blend's testnet faucet, joined into Blend's BLND:USDC pool for 23,000 LP tokens | [join](https://stellar.expert/explorer/testnet/tx/dc3d2c8dfc445befeef8d19c0f2a646d1f243d15a3c366b947ed48974d527622) |
+| Pool "Orbit7 sMAG7" deployed by Blend's pool factory, oracle NavFeed | [deploy](https://stellar.expert/explorer/testnet/tx/5686ff1e247764cd6870ff2469e081ab70a574d9bb50cdd8f65567e6766cffaa) |
 | Reserves: sMAG7 as collateral only (counts at 50%), Blend's testnet USDC to borrow (debt counts at 1/0.95) | in the JSON |
-| LP tokens deposited in Blend's backstop for this pool: 162% of Blend's threshold | [deposit](https://stellar.expert/explorer/testnet/tx/37916f22e0720bca73a31076e7ed54a112739d2f6f411e14dd6cf9d12c214cdc) |
-| Pool switched on; $20,000 USDC supplied for borrowers | [on](https://stellar.expert/explorer/testnet/tx/8f2dcd14d1a6cd91d909b1b9b0f9de19df374d7932cbb3dd70efb6842e958d35), [supply](https://stellar.expert/explorer/testnet/tx/a089661765c61d8dfe0251977a87e589a9921c024554066c969497832ab96443) |
-| A new account posts 1.99 sMAG7 ($199.40) and borrows 79.76 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/5ef320a38a3ed3e9012ade589928847c707d7dfe7f163e9c9e6c0af95908792a) |
+| LP tokens deposited in Blend's backstop for this pool: 162% of Blend's threshold | [deposit](https://stellar.expert/explorer/testnet/tx/e7a30e36d7378274de8f143a64c194d78cdec7efe6324ff0294f3432d15e4b5b) |
+| Pool switched on; $20,000 USDC supplied for borrowers | [on](https://stellar.expert/explorer/testnet/tx/be1cafa780966a486b822b788c8f38154032bca7ee597891781a13e943cea62d), [supply](https://stellar.expert/explorer/testnet/tx/2c8d65784466a2fab098bbc32de94c26aebcde3e93ab1eee9a79dd5dddde21cf) |
+| A new account posts 1.99 sMAG7 ($199.40) and borrows 79.76 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/f806b2348657db0483f983ad76a73b3d919c01022be81ca163055fff199dd283) |
 | It asks for 20% more: Blend refuses (`#1205`, health factor) | — |
-| It repays 39.88 USDC | [repay](https://stellar.expert/explorer/testnet/tx/1fac7345d1e1d24658d71cf2d20c123556939bcf3d98c6113259492d3c75d163) |
+| It repays 39.88 USDC | [repay](https://stellar.expert/explorer/testnet/tx/b3591e3165e388a5fe882426f012f12bc01515303b637c58835965a6eee02a3f) |
 
-In the app, the Portfolio tab has a Borrow card: one tap posts your sMAG7 and borrows 40% of its value (Blend allows 47.5%), one tap repays and takes the sMAG7 back. The end-to-end test does both on every CI run while the market is open.
+In the app, the Portfolio tab has a Borrow card: one tap posts your sMAG7 and borrows 40% of its value (Blend allows 47.5%), one tap repays and takes the sMAG7 back. The end-to-end test does both on every scheduled CI run while the market is open.
 
 ## Studio: build your own index
 
@@ -154,18 +154,18 @@ In all, 20,371 transactions confirmed, including the 100 USDC purchases and 182 
 
 | Contract | ID |
 | --- | --- |
-| Vault and sMAG7 token (SEP-41) | [`CBM2AETW…T5EP`](https://stellar.expert/explorer/testnet/contract/CBM2AETWALFGHGAH6PUICDVCCCO2CSZF3ILBKDPGHOMC725LISKWT5EP) |
-| PriceGuard | [`CCXFZNEF…SOCP`](https://stellar.expert/explorer/testnet/contract/CCXFZNEFZT7LG6BRFLH4LK3B4GMPCVSIQWNSHBO24GHIHE4TS64ASOCP) |
-| MarketClock | [`CCHFBEYY…ZXRI`](https://stellar.expert/explorer/testnet/contract/CCHFBEYYKZVKOTLR2IXUBDELYQQUSDWQOB4PL3PJHKODIILAI22BZXRI) |
-| Index price relay, Chainlink NAV on Base (SEP-40) | [`CCHAFAMH…6FNB`](https://stellar.expert/explorer/testnet/contract/CCHAFAMH2S3NNIWWPXAEOTMC3ZCWJLJ3XLIA54FJ6TWIS3WLVE656FNB) |
-| Check price relay, Chainlink price on Arbitrum (SEP-40) | [`CBYNAUR3…4GS6`](https://stellar.expert/explorer/testnet/contract/CBYNAUR3TC62XAERM7QNXCNNFYNLM2AB6FKTIWSEOMHABUF72QT24GS6) |
-| NavFeed, sMAG7's price for lenders (SEP-40) | [`CAKGNB4L…NXPL`](https://stellar.expert/explorer/testnet/contract/CAKGNB4LKQHMLOEMIIJXDHA2MBGBRPQNGPMN3PURCAOS3HQOPN26NXPL) |
-| Blend pool "Orbit7 sMAG7" (Blend's code, our pool) | [`CBJ3VGPR…DJSN`](https://stellar.expert/explorer/testnet/contract/CBJ3VGPRY4BYGNTE5RALOHVNKLIN3OKGO76CJIN6HOMLPGIWD7U2DJSN) |
+| Vault and sMAG7 token (SEP-41) | [`CDF7JZ4W…SOYZ`](https://stellar.expert/explorer/testnet/contract/CDF7JZ4WUGCWDERBSWPYC6HY7IRB4DHBO7IOHZ7TD7MBAVROEO2LSOYZ) |
+| PriceGuard | [`CCMCGKCG…MJ2C`](https://stellar.expert/explorer/testnet/contract/CCMCGKCG2TJ27XZM7PQXMWKANVMJHB2TZRUEEVCLM2QB2QMZQZVOMJ2C) |
+| MarketClock | [`CDURDFNF…Y2Y7`](https://stellar.expert/explorer/testnet/contract/CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7) |
+| Index price relay, Chainlink NAV on Base (SEP-40) | [`CANBACWN…SVSL`](https://stellar.expert/explorer/testnet/contract/CANBACWNDI3GIWZ6BGT7RO6S55HWBYZURVG34NTHCC7TOBEO3VS3SVSL) |
+| Check price relay, Chainlink price on Arbitrum (SEP-40) | [`CCEGMZ5F…WCDE`](https://stellar.expert/explorer/testnet/contract/CCEGMZ5FDSKCNWMFTEZVN6W6ZKK2XMDO6DE4YY54NFCOWSFC3UWUWCDE) |
+| NavFeed, sMAG7's price for lenders (SEP-40) | [`CBBGDASF…BMNP`](https://stellar.expert/explorer/testnet/contract/CBBGDASFZPPJLDXBB3KZZZXXSDKUFSXBT63MODJMPXVAXE3PBLEXBMNP) |
+| Blend pool "Orbit7 sMAG7" (Blend's code, our pool) | [`CCQPMX7K…655K`](https://stellar.expert/explorer/testnet/contract/CCQPMX7KNYEBHH5AYPT3A2BY5WROLYXCPQVCHQ53RZ4WFMIWH4GK655K) |
 | USDC, Circle's testnet issuer (Stellar Asset Contract) | [`CBIELTK6…DAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) |
 
-All IDs, the admin and relayer addresses and both configurations are in [`deployments/testnet.json`](deployments/testnet.json). This vault replaced the first one (`CB4573JA…4T7Y`, test dollars, guard built in, now paused) on 15 Dec 2026, when the guard became its own contract and the dollars became USDC.
+All IDs, the admin and relayer addresses and both configurations are in [`deployments/testnet.json`](deployments/testnet.json). This vault replaced the first one (`CB4573JA…4T7Y`, test dollars, guard built in, now paused) on 15 Dec 2026, when the guard became its own contract and the dollars became USDC. On 17 Dec 2026 every contract was redeployed with checked arithmetic and the events Scout asked for ([audits/SCOUT.md](audits/SCOUT.md)); the 15 Dec vault (`CBM2AETW…T5EP`) no longer receives prices.
 
-A round trip by `npm run demo` on 15 Dec 2026 with the market open: [$1,000 USDC bought on the DEX](https://stellar.expert/explorer/testnet/tx/1133f68092727df560dcb554a2a8d16d1345f4b3df800101811ae49f356aa272), a [buy order](https://stellar.expert/explorer/testnet/tx/81baa543367074268a9f59842cf9d0ba32898bdb3012f6ad9dc4007afd3a368a) filled at NAV 100.0000, then a [sell order](https://stellar.expert/explorer/testnet/tx/a09c23bce829feb0aeb60d825abae0566eafaad2459405a82d4408f6fac8e8ec) at the same NAV; $1,000.00 became $999.40 (0.30% fee each way). Every account that has traded so far is ours, made while testing.
+A round trip by `npm run demo` on 17 Dec 2026 with the market open: [$1,000 USDC bought on the DEX](https://stellar.expert/explorer/testnet/tx/17e09e3520e8244bb1da7d1b7df80f803249a9236c6a3ff364b960a9adf0baa2), a [buy order](https://stellar.expert/explorer/testnet/tx/cf92bff2bee6e7253a03da8098b266d86f4b30af884764b2dfc709e5edddf00e) filled at NAV 100.0000, then a [sell order](https://stellar.expert/explorer/testnet/tx/3e1f3179e942b7cdd3057ce7ee53a8472cf0814011b0276b4f4b8c4eeed50f8c) at the same NAV; $1,000.00 became $999.40 (0.30% fee each way). Every account that has traded so far is ours, made while testing.
 
 ## How an order fills
 
