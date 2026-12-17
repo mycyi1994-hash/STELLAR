@@ -112,7 +112,6 @@ export default function Proof({market}:{market:Market|null}) {
     <div className="o7-factory">
       <div className="o7-heading">
         <div>
-          <small>STELLAR TESTNET</small>
           <h1>Proof center</h1>
         </div>
         <span>Testnet reads · No signature needed</span>

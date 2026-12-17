@@ -263,6 +263,7 @@ export function App() {
 
       <footer className="foot">
         <span>Testnet · Circle test USDC · not shares · prices by Chainlink</span>
+        <a href="#studio/proof" aria-label="Proof center">Proof</a>
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
           <ExternalLink size={14} />
         </a>

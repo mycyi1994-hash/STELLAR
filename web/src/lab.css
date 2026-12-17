@@ -16,7 +16,7 @@
 .olab-body nav button { gap:12px; justify-content:flex-start; font-size:14px; color:var(--text-soft); font-weight:620; min-height:49px; border-radius:15px; border:1px solid transparent; background:transparent; }
 .olab-body nav small { margin-left:auto; font-size:11px; color:var(--muted); }
 .olab-body nav button[aria-pressed=true] { background:var(--panel-2); border-color:var(--line); color:var(--text); }
-.olab-body nav button[aria-pressed=true] svg { color:var(--yellow); }
+.olab-body nav button[aria-pressed=true] svg { color:var(--text); }
 .olab .olab-console { padding:24px 28px 20px; }
 .olab-pager button { width:36px; height:36px; padding:0; flex:none; }
 .olab-pager button:last-child { margin-left:auto; }
@@ -26,7 +26,7 @@
 .olab-ruler { padding:20px 0 23px; }
 .olab-ruler>div { justify-content:space-between; }
 .olab-ruler label { font-size:14px; color:var(--text-soft); line-height:1.45; font-weight:620; }
-.olab-ruler output { color:var(--yellow); font-size:clamp(21px,4vw,27px); letter-spacing:-.03em; font-weight:740; }
+.olab-ruler output { color:var(--text); font-size:clamp(21px,4vw,27px); letter-spacing:-.03em; font-weight:740; }
 .olab-band { display:flex; position:relative; gap:3px; margin:15px 9px 0; height:26px; }
 .olab-band i { flex:1; background:#775134; border-radius:2px; }
 .olab-band i.olab-pass { background:#28684f; }
@@ -54,7 +54,7 @@
 .olab-evidence.olab-wide { grid-template-columns:1fr; }
 .olab-evidence section { border:1px solid var(--line); border-radius:20px; padding:19px 21px; }
 .olab h3 { font-size:15px; gap:8px; }
-.olab h3 svg { color:var(--yellow); }
+.olab h3 svg { color:var(--muted); }
 .olab-evidence p { color:var(--text-soft); margin:9px 0 12px; font-size:13px; line-height:1.5; }
 .olab-evidence div { display:flex; flex-wrap:wrap; gap:9px 17px; }
 .olab-evidence a,.olab-verify strong { gap:5px; text-decoration:none; font-size:13px; font-weight:650; }

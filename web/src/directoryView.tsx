@@ -126,7 +126,6 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
     <div className="o7-factory">
       <div className="o7-heading">
         <div>
-          <small>INDEX FACTORY · TESTNET</small>
           <h1>Vault directory</h1>
         </div>
         <a href={builderRoute} className="chip in">

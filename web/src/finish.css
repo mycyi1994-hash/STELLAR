@@ -341,9 +341,9 @@ body {
   font-weight: 680;
 }
 .choices [aria-pressed="true"] {
-  color: var(--yellow);
-  background: #ffdf5410;
-  border-color: #ffdf5480;
+  color: var(--text);
+  background: #ffffff0a;
+  border-color: var(--text);
 }
 .choices.voters [aria-pressed="true"] {
   color: var(--green);
@@ -517,9 +517,12 @@ body {
   text-align: right;
 }
 .board-line svg,
-.board-line:hover,
 .proof-board h2 svg {
-  color: var(--yellow);
+  color: var(--muted);
+}
+.board-line:hover,
+.board-line:hover svg {
+  color: var(--text);
 }
 .audit summary {
   cursor: pointer;

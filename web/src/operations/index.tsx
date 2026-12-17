@@ -22,7 +22,6 @@ export default function Operations(props: StudioProps) {
     <div className="op-panel">
       <header>
         <div>
-          <small>OPERATIONS &nbsp; / &nbsp; STELLAR TESTNET</small>
           <h1>{section[2]}</h1>
         </div>
         <nav aria-label="Operation type">

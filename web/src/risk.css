@@ -2,32 +2,32 @@
 .rk h1, .rk h2, .rk p, .rk dl, .rk dd { margin: 0; }
 .rk h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -.04em; font-weight: 800; }
 .rk h2 { font-size: 17px; display: flex; align-items: center; gap: 9px; letter-spacing: -.025em; }
-.rk h2 svg { color: var(--yellow); }
+.rk h2 svg { color: var(--muted); }
 .rk p { color: var(--rk-muted); font-size: 13px; line-height: 1.55; text-wrap: pretty; }
 .rk-title, .rk-line, .rk-source, .rk dl div, .rk-slider span, .rk-dates { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rk-title { flex-wrap: wrap; }
 .rk-title p { margin-top: 6px; max-width: 620px; font-size: 14px; }
 .rk-source { gap: 3px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
 .rk-source button { border: 0; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 700; color: var(--rk-muted); background: transparent; }
-.rk-source button[aria-pressed="true"] { background: var(--yellow); color: var(--bg); }
+.rk-source button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .rk button:disabled { opacity: .52; }
 .rk button:focus-visible, .rk input:focus-visible, .rk summary:focus-visible { outline: 2px solid var(--yellow); outline-offset: 4px; }
 .rk-book { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-block: 1px solid var(--line); padding: 17px 0; }
 .rk-book span { display: grid; gap: 5px; color: var(--rk-muted); font-size: 13px; font-weight: 600; }
 .rk-book span + span { border-left: 1px solid var(--line); padding-left: clamp(14px, 2vw, 26px); }
 .rk-book b { font-size: clamp(20px, 2.5vw, 26px); line-height: 1.15; letter-spacing: -.04em; color: var(--text); overflow-wrap: anywhere; }
-.rk-book span:last-child b { color: var(--yellow); }
+.rk-book span:last-child b { color: var(--text); }
 .rk-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(330px,34%); gap: 18px; }
 .rk-controls,.rk-policy,.rk-stress { display: flex; flex-direction: column; gap: 15px; }
 .rk-slider { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
-.rk-slider b { color: var(--yellow); }
+.rk-slider b { color: var(--text); }
 .rk-slider input { appearance: none; border: none; height: 5px; width: 100%; border-radius: 6px; margin: 12px 0; cursor: pointer; }
 .rk-slider input::-webkit-slider-thumb { appearance: none; background: var(--yellow); width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 4px #fdda2414; }
 .rk-slider input::-moz-range-thumb { background: var(--yellow); border: none; border-radius: 50%; height: 16px; width: 16px; }
 .rk dl { display: grid; gap: 12px; border-block: 1px solid var(--line); padding: 15px 0; color: var(--rk-muted); font-size: 13px; }
 .rk-controls dl { margin-top: auto; }
 .rk dd { color: var(--text); font-weight: 700; }
-.rk-controls dl div:last-child dd { color: var(--yellow); }
+.rk-controls dl div:last-child dd { color: var(--text); }
 .rk-policy strong { font-size: 14px; }
 .rk-gains { display: grid; grid-template-columns: 1fr 1fr .8fr; gap: 8px; margin-top: 16px; }
 .rk-gains div { display: grid; gap: 3px; align-content: start; }
@@ -42,7 +42,7 @@
 .rk details:not(.more) { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 13px; font-size: 13px; }
 .rk details:not(.more) > summary { cursor: pointer; font-weight: 650; }
 .rk details:not(.more) p { margin: 9px 0; }
-.rk details a { color: var(--yellow); }
+.rk details a { color: var(--text); }
 .rk table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: right; }
 .rk th,.rk td { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .rk th:first-child { text-align: left; }
@@ -75,6 +75,6 @@
 .rk-worst { margin-top: 14px; display:flex; flex-wrap:wrap; gap: 6px 16px; font-size:12px; color:var(--rk-muted); }
 .rk-worst b { color: var(--text); }
 .rk-plan { background: var(--panel); padding:12px 16px; border-radius:14px; display:grid; gap:4px; }
-.rk-plan a, .rk-plan b { color:var(--yellow); }
+.rk-plan a, .rk-plan b { color:var(--text); }
 .rk-source { flex-wrap:wrap; max-width:100%; justify-content:flex-start; }
 @media(max-width:550px) { .rk-source button { font-size:12px; padding: 10px 8px; } }

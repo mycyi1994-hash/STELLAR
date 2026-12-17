@@ -176,7 +176,6 @@ export default function Factory({ market, account, onboard }: StudioProps) {
     <div className="o7-factory">
       <div className="o7-heading">
         <div>
-          <small>INDEX FACTORY · TESTNET</small>
           <h1>Build an index</h1>
         </div>
         <div className="dir-header">

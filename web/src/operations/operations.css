@@ -24,7 +24,7 @@
   font-weight: 750;
   font-size: 11px;
   letter-spacing: 0.13em;
-  color: var(--yellow);
+  color: var(--muted);
 }
 .op-panel h1,
 .op-panel h2,
@@ -182,7 +182,7 @@
   flex-wrap: wrap;
 }
 .op-tx {
-  color: var(--yellow);
+  color: var(--text);
   text-decoration: none;
 }
 .op-tx:hover {
@@ -240,7 +240,7 @@
   font-size: 14px;
 }
 .op-quote > svg {
-  color: var(--yellow);
+  color: var(--muted);
 }
 .op-form dl,
 .op-meters,

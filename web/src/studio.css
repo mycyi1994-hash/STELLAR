@@ -22,7 +22,7 @@
 }
 .o7-switch a[aria-current],
 .o7-switch a:hover {
-  color: var(--yellow);
+  color: var(--text);
   border-color: currentColor;
 }
 .o7-factory {
@@ -80,7 +80,7 @@
   overflow-wrap: anywhere;
 }
 .o7-factory a {
-  color: var(--yellow);
+  color: var(--text);
   text-decoration: none;
 }
 .o7-factory a:hover {
@@ -108,9 +108,9 @@
   border: 1px solid transparent;
 }
 .o7-presets button[aria-pressed="true"] {
-  background: #2a2615;
-  border-color: #665a20;
-  color: var(--yellow);
+  background: #ffffff0a;
+  border-color: var(--text);
+  color: var(--text);
 }
 .o7-presets button:hover:enabled {
   border-color: var(--muted);
@@ -383,7 +383,7 @@
   gap: 8px;
 }
 .o7-records h2 svg {
-  color: var(--yellow);
+  color: var(--muted);
 }
 .o7-verify {
   margin-top: 12px;
@@ -422,8 +422,8 @@
   letter-spacing: -0.02em;
 }
 .o7-steps button[aria-pressed="true"] {
-  border-color: var(--yellow);
-  color: var(--yellow);
+  border-color: var(--text);
+  color: var(--text);
 }
 @media (max-width: 550px) {
   .o7-steps > * {
@@ -490,7 +490,7 @@
 }
 .o7-trip svg {
   flex: none;
-  color: var(--yellow);
+  color: var(--muted);
 }
 .o7-tickets {
   display: flex;
