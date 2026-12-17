@@ -1,0 +1,149 @@
+/* The Market tab and the shared trade panel, after brokerage asset pages (Coinbase, Kraken, Gemini
+   on the web; Wealthsimple, Revolut on phones): one price, a bare chart, flat sections with plain
+   headings, and a single trade panel. One accent (yellow) for actions; green and red only for moves. */
+:root {
+  --fs-cap: 13px;
+  --fs-sub: 14px;
+  --fs-body: 16px;
+  --fs-h2: 20px;
+  --hair: #ffffff12;
+}
+
+/* ---------- header: one quiet bar, so the trade button is the only yellow on the page ---------- */
+.tabs button.on { background: #ffffff10; color: var(--text); }
+.demo-link { background: none; color: var(--text); border: 1px solid var(--line); }
+.demo-link svg { color: var(--yellow); }
+.pill, .pill.wait, .pill.open, .pill.closed { background: none; border-color: var(--line); color: var(--text); font-weight: 650; }
+.pill.wait svg { color: var(--yellow); }
+.pill.closed svg { color: var(--muted); }
+
+/* ---------- stock monograms: neutral, so color means price moves only ---------- */
+.badge { background: #1f242d !important; color: var(--text) !important; font-weight: 750; box-shadow: inset 0 0 0 1px var(--hair); border-radius: 50% !important; }
+
+/* ---------- layout ---------- */
+.mk { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 56px; align-items: start; }
+.mk-main { display: grid; gap: 44px; min-width: 0; }
+.mk-side { position: sticky; top: 104px; display: grid; gap: 16px; min-width: 0; }
+
+/* ---------- price ---------- */
+.mk-hero { display: grid; gap: 6px; min-width: 0; }
+.mk-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; margin-bottom: 6px; color: var(--muted); font-size: var(--fs-sub); font-weight: 650; }
+.mk-back:hover { color: var(--text); }
+.mk-id { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.mk-id span { display: grid; line-height: 1.25; }
+.mk-id b { font-size: var(--fs-body); font-weight: 700; }
+.mk-id small { font-size: var(--fs-sub); color: var(--muted); font-weight: 550; }
+.mk-price { font-size: 52px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
+.mk-chg { display: flex; align-items: center; gap: 4px; font-size: var(--fs-body); font-weight: 650; margin-bottom: 18px; }
+.mk-chg span { color: var(--muted); font-weight: 550; margin-left: 4px; }
+.mk-hero .chart { background: none; margin-top: 4px; }
+.mk-hero .chart .line { stroke-width: 2; }
+.mk-hero .chart .area { opacity: 0.55; }
+.mk-hero .chart .mark { stroke-width: 1.5; }
+.mk-hero .chart .mark:not(.you) { r: 3; opacity: 0.8; }
+.mk-hero .time-scale { margin-top: 6px; }
+.mk-chart-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 10px; }
+.mk-ranges { display: flex; gap: 4px; }
+.mk-ranges button { border: 0; background: none; padding: 7px 14px; border-radius: 999px; font-size: var(--fs-sub); font-weight: 700; color: var(--muted); }
+.mk-ranges button:hover { color: var(--text); }
+.mk-ranges button.on { background: var(--text); color: var(--bg); }
+.mk .legend { font-size: var(--fs-cap); font-weight: 550; }
+
+/* ---------- sections ---------- */
+.mk-sec { display: grid; gap: 14px; min-width: 0; }
+.mk .stocks-wrap { background: none; border: 0; border-radius: 0; padding: 0; gap: 14px; }
+.mk-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 0; border: 0; background: none; text-align: left; color: var(--text); }
+.mk-sec-head h2 { margin: 0; font-size: var(--fs-h2); font-weight: 700; letter-spacing: -0.02em; }
+.mk-sec-head > span { color: var(--muted); font-size: var(--fs-sub); font-weight: 550; }
+.mk-sec-head.link-head { align-items: center; justify-content: flex-start; gap: 4px; }
+.mk-sec-head.link-head svg { color: var(--muted); }
+.mk-sec-head.link-head:hover svg { color: var(--text); }
+.mk-total { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; }
+
+/* key/value grid (stats, your position) */
+.mk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; margin: 0; }
+.mk-stats > div { padding: 14px 0; border-top: 1px solid var(--hair); min-width: 0; }
+.mk-stats dt { font-size: var(--fs-sub); color: var(--muted); font-weight: 550; margin-bottom: 4px; }
+.mk-stats dd { margin: 0; font-size: var(--fs-body); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* holdings: weight bar, then rows */
+.mk-weights { display: flex; gap: 3px; height: 8px; }
+.mk-weights i { display: block; flex-basis: 0; border-radius: 3px; background: var(--yellow); opacity: 0.85; transition: opacity 0.2s; }
+.mk-weights:has(i.on) i { opacity: 0.25; }
+.mk-weights i.on { opacity: 1 !important; }
+.mk .stocks { display: grid; gap: 0; }
+.mk .stock {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1.2fr) minmax(60px, 1fr) 110px 56px;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 10px;
+  margin: 0 -10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  text-align: left;
+}
+.mk .stock + .stock { border-top: 0; }
+.mk .stock:hover, .mk .stock[aria-pressed="true"] { background: #ffffff08; }
+.mk .stock-id b, .mk .stock-px b { font-size: var(--fs-body); font-weight: 650; }
+.mk .stock-id small, .mk .stock-px small { font-size: var(--fs-sub); font-weight: 550; }
+.mk .stock-px small.up { color: var(--green); }
+.mk .stock-px small.down { color: var(--red); }
+.mk .stock .spark { opacity: 0.9; }
+.mk-w { justify-self: end; font-size: var(--fs-sub); color: var(--muted); font-weight: 600; }
+
+/* ---------- trade panel (Market and Portfolio) ---------- */
+.card.panel { padding: 20px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 0; }
+.panel-title { font-size: var(--fs-body); font-weight: 700; margin-bottom: 8px; }
+.panel .seg { margin-bottom: 4px; border-radius: 12px; background: #0a0c10; padding: 4px; }
+.panel .seg button { padding: 9px; border-radius: 9px; font-size: var(--fs-sub); color: var(--muted); }
+.panel .seg button.on { background: #262b35; color: var(--text); }
+.panel .amount.big { justify-content: center; gap: 2px; margin: 26px 0 4px; padding: 0; border: 0; background: none; font-size: 52px; font-weight: 700; letter-spacing: -0.035em; color: var(--text); }
+.panel .amount.big span { color: var(--text); }
+.panel .amount.big input { flex: 0 1 auto; min-width: 1ch; max-width: 100%; text-align: left; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.panel .amount.big:focus-within { border: 0; }
+.panel .amount.static { display: flex; margin-bottom: 4px; }
+.panel .quote { justify-content: center; margin: 0 0 22px; font-size: var(--fs-sub); color: var(--muted); }
+.panel .presets { gap: 8px; margin-bottom: 18px; }
+.panel .presets button { padding: 9px 0; border-radius: 999px; border: 1px solid var(--line); font-size: var(--fs-sub); font-weight: 650; background: none; color: var(--text); }
+.panel .presets button:hover { border-color: #3a404c; }
+.panel .presets button.on { border-color: var(--text); color: var(--text); background: #ffffff0a; }
+.panel-kv { margin: 0 0 16px; display: grid; gap: 0; }
+.panel-kv > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); font-size: var(--fs-sub); }
+.panel-kv dt { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 550; }
+.panel-kv dd { margin: 0; font-weight: 650; }
+.panel .cta { border-radius: 14px; min-height: 52px; padding: 14px; font-size: var(--fs-body); font-weight: 750; text-decoration: none; }
+.panel .onboard { display: grid; gap: 10px; padding: 0; border: 0; background: none; justify-items: stretch; }
+.panel .onboard-inline { gap: 10px; }
+.panel .alt-accounts { gap: 18px; }
+.panel .alt-accounts .link { font-size: var(--fs-sub); color: var(--muted); font-weight: 600; }
+.panel .alt-accounts .link:hover { color: var(--text); }
+.panel.start > small { text-align: center; margin-top: 10px; font-size: var(--fs-cap); }
+
+/* ---------- phones ---------- */
+@media (max-width: 900px) {
+  .mk { display: flex; flex-direction: column; align-items: stretch; gap: 36px; }
+  .mk-main, .mk-side { display: contents; }
+  .mk-hero { order: 1; }
+  .mk-position { order: 2; }
+  .mk-side > * { order: 3; }
+  .mk .stocks-wrap { order: 4; }
+  .mk-main > .mk-sec:last-child { order: 5; }
+  .mk-price { font-size: 42px; }
+  .mk-hero .chart { margin-inline: -20px; width: calc(100% + 40px); }
+  .mk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mk .stock { grid-template-columns: 40px minmax(0, 1fr) 56px 92px; gap: 12px; }
+  .mk .stock .mk-w { display: none; }
+  .card.panel { padding: 18px; }
+  .panel .amount.big { margin-top: 18px; font-size: 46px; }
+}
+@media (max-width: 359px) {
+  .mk .stock { grid-template-columns: 40px minmax(0, 1fr) 84px; }
+  .mk .stock .spark { display: none; }
+}
+@media (max-width: 900px) {
+  .mk .stock-id small { display: block; }
+}
+/* the offline archive keeps the same flat look */
+.mk .market { background: none; border: 0; border-radius: 0; padding: 0; }

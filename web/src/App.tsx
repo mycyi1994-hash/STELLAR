@@ -4,20 +4,18 @@
 // activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { Play, Code2, Scale, Shapes, Check, CircleDollarSign, ExternalLink, Hourglass, Layers, LoaderCircle, Orbit as OrbitIcon, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { Play, Shapes, Check, ExternalLink, Layers, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
-import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket, usd7 } from "./chain";
+import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
 import { GuardTab } from "./guard";
 import { History, Range, Toast, guard, loadHistory } from "./lib";
-import { Lights, PriceView, Stocks, Tape } from "./market";
+import { Position, PriceView, Stats, Stocks } from "./market";
 import { Portfolio } from "./portfolio";
 import { PoolTab } from "./pool";
-import { Onboard, Trade, notifyFill } from "./trade";
+import { Onboard, StartPanel, Trade, notifyFill } from "./trade";
 import { AccountChip, Skeleton, StatusPill } from "./ui";
-import { Donut } from "./viz";
 
-import Planet from "./Planet";
 import { Archive } from "./Archive";
 
 const Studio = lazy(() => import("./Studio"));
@@ -46,6 +44,7 @@ export function App() {
   const [toast, setToast] = useState<Toast>(null);
   const [done, setDone] = useState<Fill | null>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const [draft, setDraft] = useState("100");
 
   const setTab = useCallback((t: Tab) => {
     if (t === "studio" && tabOf(location.hash) === t) { location.hash = "studio"; return; }
@@ -197,7 +196,7 @@ export function App() {
     setToast({ kind: "ok", text: "$1,000 ready" });
   };
 
-  const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} /> : null;
+  const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} /> : null;
   const onboard = (compact: boolean, inline = false, embedded = false) => (m && g ? <Onboard m={m} g={g} onDone={started} toast={setToast} compact={compact} inline={inline} embedded={embedded} /> : null);
 
   return (
@@ -222,37 +221,22 @@ export function App() {
 
       {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me} onboard={onboard(true, true)} /></Suspense></Boundary>}
       {tab === "market" && (
-        <main className="view grid">
-          <section className="main">
+        <main className="view mk">
+          <div className="mk-main">
             {m && g ? <>
               <PriceView m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
-              <Lights m={m} g={g} now={now} onOpen={() => setTab("guard")}/>
+              {me && <Position m={m} h={h} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
+              <Stats m={m} focus={focus} now={now}/>
             </> : <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>}
-          </section>
-          <aside className="side">
-            {me && m && g ? <>
-              <HoldingsMini m={m} h={h} onOpen={() => setTab("portfolio")}/>
-              {trade}
-            </> :
-              <section className="card welcome">
-                <Planet/>
-                <h1>Seven stocks. <span>One token.</span></h1>
-                <div className="welcome-gift" title="Test USDC on Stellar testnet">
-                  <CircleDollarSign size={20} /> <b>$1,000</b> <span>USDC</span>
-                </div>
-                {g ? onboard(false, false, true) : <>
-                  <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
-                  <small>Simulation · No wallet needed</small>
-                </>}
-              </section>}
-            <nav className="card shortcuts" aria-label="Explore Orbit7">
-              <a href="#studio/proof" aria-label="Proof center" title="Proof center"><ShieldCheck/><span>Proof</span></a>
-              <a href="#studio/risk" aria-label="LP risk simulator" title="LP risk simulator"><Scale/><span>LP risk</span></a>
-              <a href="#studio/sdk" aria-label="Developer hub" title="Developer hub"><Code2/><span>API</span></a>
-              <a href="#studio/lab" aria-label="Demo lab" title="Demo lab"><Shapes/><span>Lab</span></a>
-            </nav>
-            {m && g && <Tape fills={m.fills} me={me?.address} now={now}/>}
+          </div>
+          <aside className="mk-side">
+            {m && g ? (me ? trade : <StartPanel amt={draft} setAmt={setDraft} start={onboard(true, true)} />) :
+              <div className="card panel start">
+                <div className="panel-title">Buy sMAG7</div>
+                <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
+                <small className="muted">Simulation · No wallet needed</small>
+              </div>}
           </aside>
         </main>
       )}
@@ -306,42 +290,5 @@ export function App() {
         </div>
       )}
     </div>
-  );
-}
-
-/** Your total and the seven stocks inside it, on the Market tab. Opens the Portfolio tab. */
-function HoldingsMini({ m, h, onOpen }: { m: Market; h: Holdings | null; onOpen: () => void }) {
-  if (!h)
-    return (
-      <div className="card center small-card">
-        <LoaderCircle className="spin-ico" size={22} />
-      </div>
-    );
-  const value = (h.shares * m.nav.nav) / 100_000_000n;
-  const pending = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * m.nav.nav) / 100_000_000n) : 0n;
-  const total = h.usd + value + pending + h.lpValue;
-  return (
-    <button className="card hold" onClick={onOpen} aria-label="Open portfolio">
-      <Donut parts={m.components.map((c) => ({ sym: c.symbol, w: c.weight_bps }))} dim={h.shares === 0n} size={64} />
-      <div className="hold-split">
-        <span className="muted small">
-          <Wallet size={14} /> Total
-        </span>
-        <b className="hold-total">{usd7(total)}</b>
-        <span className="hold-line">
-          <span title="sMAG7">
-            <OrbitIcon size={14} /> {usd7(value)}
-          </span>
-          <span title="USDC">
-            <CircleDollarSign size={14} /> {usd7(h.usd)}
-          </span>
-          {pending > 0n && (
-            <span title="In your open order">
-              <Hourglass size={14} /> {usd7(pending)}
-            </span>
-          )}
-        </span>
-      </div>
-    </button>
   );
 }

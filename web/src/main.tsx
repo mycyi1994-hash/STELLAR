@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/manrope/index.css";
 import "./styles.css";
 import "./finish.css";
+import "./market.css";
 import { Boundary } from "./Boundary";
 
 const Walkthrough = lazy(() => import("./Walkthrough"));
