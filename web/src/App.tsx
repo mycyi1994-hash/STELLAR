@@ -3,7 +3,7 @@
 // web/public/history.json, the live point from the vault); balances, orders, fills and your
 // activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Play, Code2, Scale, Shapes, Check, CircleDollarSign, ExternalLink, Hourglass, Layers, LoaderCircle, Orbit as OrbitIcon, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { Play, Code2, Scale, Shapes, Check, CircleDollarSign, ExternalLink, Hourglass, Layers, LoaderCircle, Orbit as OrbitIcon, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket, usd7 } from "./chain";
@@ -100,7 +100,6 @@ export function App() {
     let next: Holdings;
     try {
       next = await readHoldings(me.address);
-      if(location.hash==="#demo") return;
     } catch (e) {
       console.warn("balance read failed, keeping the last one:", explainError(e));
       return;
@@ -176,7 +175,9 @@ export function App() {
     await Promise.all([loadMarket(), loadMe()]);
     void loadLog();
   }, [loadMarket, loadMe, loadLog]);
-  const offline = !!mErr || !m || now - m.now > 45;
+  // One failed poll keeps the last read on screen; the archive takes over only once the last good
+  // read is more than 45 s old (four missed polls), so a brief RPC hiccup does not swap the page.
+  const offline = !m || now - m.now > 45;
   const g = m && !offline ? guard(m) : null;
   const forget = () => {
     acct.forget();
@@ -208,7 +209,7 @@ export function App() {
             </button>
           ))}
         </nav>
-        <a className="demo-link" href="#demo"><Play size={14} fill="currentColor"/> Try demo</a>
+        <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Demo</a>
         {g && <StatusPill g={g} now={now} onClick={() => setTab("guard")} hidden={tab === "guard"} />}
         {me && <AccountChip me={me} onForget={forget} />}
       </header>
@@ -231,17 +232,19 @@ export function App() {
               <section className="card welcome">
                 <Planet/>
                 <h1>Seven stocks. <span>One token.</span></h1>
-                <p>Start with $1,000 in test USDC. Buy sMAG7 and borrow against it.</p>
+                <div className="welcome-gift" title="Test USDC on Stellar testnet">
+                  <CircleDollarSign size={20} /> <b>$1,000</b> <span>USDC</span>
+                </div>
                 {g ? onboard(false, false, true) : <>
                   <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
                   <small>Simulation · No wallet needed</small>
                 </>}
               </section>}
             <nav className="card shortcuts" aria-label="Explore Orbit7">
-              <a href="#studio/proof"><ShieldCheck/>Proof center<ArrowUpRight/></a>
-              <a href="#studio/risk"><Scale/>LP risk simulator<ArrowUpRight/></a>
-              <a href="#studio/sdk"><Code2/>Developer hub<ArrowUpRight/></a>
-              <a href="#studio/lab"><Shapes/>Demo lab<ArrowUpRight/></a>
+              <a href="#studio/proof" aria-label="Proof center" title="Proof center"><ShieldCheck/><span>Proof</span></a>
+              <a href="#studio/risk" aria-label="LP risk simulator" title="LP risk simulator"><Scale/><span>LP risk</span></a>
+              <a href="#studio/sdk" aria-label="Developer hub" title="Developer hub"><Code2/><span>API</span></a>
+              <a href="#studio/lab" aria-label="Demo lab" title="Demo lab"><Shapes/><span>Lab</span></a>
             </nav>
             {m && g && <Tape fills={m.fills} me={me?.address} now={now}/>}
           </aside>

@@ -742,3 +742,79 @@ body {
     margin-top: 9px;
   }
 }
+
+/* One yellow call to action per screen: the header Demo link is secondary, Start stays yellow. */
+.demo-link {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 8px 13px;
+  min-height: 36px;
+  font-size: 13px;
+}
+.demo-link svg {
+  color: var(--yellow);
+}
+.demo-link:hover {
+  border-color: var(--yellow);
+  filter: none;
+}
+.welcome-gift {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  margin: 2px 0 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.welcome-gift svg {
+  color: var(--yellow);
+  align-self: center;
+}
+.welcome-gift b {
+  color: var(--text);
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+/* Four shortcuts as icon tiles: a word each, the full name on hover and for screen readers. */
+.shortcuts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+}
+.shortcuts a {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 4px;
+  border-radius: 12px;
+  background: var(--panel-2);
+  font-size: 12px;
+  text-align: center;
+}
+.shortcuts a + a {
+  border-top: 0;
+}
+.shortcuts a svg {
+  width: 20px;
+  height: 20px;
+}
+.shortcuts a:hover {
+  outline: 1px solid var(--yellow);
+}
+.proof-board .card.audit {
+  height: auto;
+  align-self: start;
+}
+@media (max-width: 900px) {
+  .grid .welcome .welcome-gift {
+    justify-content: flex-start;
+    width: 58%;
+    margin: 8px 0 14px;
+  }
+}
+.trial .trial-note {
+  font-size: 12px;
+}

@@ -47,7 +47,7 @@ function Trial({ reset }: { reset: () => void }) {
         </button>
       </div>
       <h1>Trade the seven</h1>
-      <p>Practice with $1,000. No wallet, signatures or real funds. All steps run in this tab.</p>
+      <p className="trial-sub">$1,000 practice · no wallet · nothing leaves this tab</p>
       <ol className="journey">
         {steps.map((v, i) => (
           <li key={v} className={i <= step ? "active" : ""} aria-current={i === step ? "step" : undefined}>
@@ -73,7 +73,6 @@ function Trial({ reset }: { reset: () => void }) {
             {step === 0 && (
               <>
                 <h2>Buy sMAG7</h2>
-                <p>One token tracks seven stocks at equal target weights. Pick an order size in test USDC.</p>
                 <div className="choices">
                   {[50, 100, 200, 500]
                     .map((v) => v * unit)
@@ -84,8 +83,7 @@ function Trial({ reset }: { reset: () => void }) {
                     ))}
                 </div>
                 <p>
-                  At $100 per token, you receive {((amount - fee(amount)) / (100 * unit)).toFixed(4)} sMAG7 after a{" "}
-                  {dollars(fee(amount))} fee.
+                  → {((amount - fee(amount)) / (100 * unit)).toFixed(4)} sMAG7 at $100 · fee {dollars(fee(amount))}
                 </p>
                 {ready("Place buy order", () => send({ type: "buy", amount }))}
               </>
@@ -94,8 +92,7 @@ function Trial({ reset }: { reset: () => void }) {
               <>
                 <h2>{blocked ? "Order held" : "Order queued"}</h2>
                 <p>
-                  {blocked ||
-                    "The vault waits 20 seconds for a new price. Try a price gap below or skip ahead to a matching quote."}
+                  {blocked || "Fills at the next price, 20 s later"}
                 </p>
                 {ready(
                   "Advance 20s & fill",
@@ -113,17 +110,14 @@ function Trial({ reset }: { reset: () => void }) {
             {step === 2 && (
               <>
                 <h2>Borrow against your basket</h2>
-                <p>Post {dollars(s.position)} of sMAG7. Borrow 40% of its value, below the modeled 47.5% limit.</p>
+                <p>40% of {dollars(s.position)} · limit 47.5%</p>
                 {ready("Borrow " + dollars(loan(s)), () => send({ type: "borrow" }), !!blocked)}
               </>
             )}
             {step === 3 && (
               <>
                 <h2>Repay the loan</h2>
-                <p>
-                  Your {dollars(s.debt)} of Blend USDC is separate from your trading balance. Return it to release
-                  your collateral.
-                </p>
+                <p>Releases your sMAG7</p>
                 {ready("Repay " + dollars(s.debt), () => send({ type: "repay" }))}
               </>
             )}
@@ -131,8 +125,7 @@ function Trial({ reset }: { reset: () => void }) {
               <>
                 <h2>Sell the basket</h2>
                 <p>
-                  The next quote stays at $100. Your balance will increase by{" "}
-                  {dollars(s.position - fee(s.position))} after fees.
+                  Next quote $100 · you get {dollars(s.position - fee(s.position))}
                 </p>
                 {ready("Sell all sMAG7", () => send({ type: "sell" }), !!blocked)}
               </>
@@ -140,12 +133,9 @@ function Trial({ reset }: { reset: () => void }) {
             {step === 5 && (
               <>
                 <h2>Round trip complete</h2>
-                <p>
-                  You paid {dollars(s.fees)} in trading fees. See the corresponding transactions on Stellar
-                  testnet.
-                </p>
+                <p>Fees {dollars(s.fees)}</p>
                 <a className="cta" href="#studio/proof">
-                  Explore proofs <ArrowRight size={17} />
+                  Real testnet transactions <ArrowRight size={17} />
                 </a>
                 <label className="feedback">
                   What worked or felt confusing?
@@ -165,7 +155,7 @@ function Trial({ reset }: { reset: () => void }) {
                 >
                   <Download size={15} /> Save test report
                 </a>
-                <p>Includes time to first fill, actions and notes. Nothing is sent.</p>
+                <p>Stays on this device</p>
               </>
             )}
           </div>
@@ -174,9 +164,7 @@ function Trial({ reset }: { reset: () => void }) {
           <h2>
             <ShieldCheck size={21} /> Test the guard
           </h2>
-          <p>
-            Change the market or turn signers off. Each online signer confirms both quotes in this 2-of-3 model.
-          </p>
+          <p>2 of 3 signers must confirm both prices</p>
           <div className="choices">
             {conditions.map(([id, title]) => (
               <button
@@ -226,9 +214,8 @@ function Trial({ reset }: { reset: () => void }) {
               Restore normal prices &amp; signers
             </button>
           )}
-          <p>
-            The public vault uses one relayer. This model assumes expired prior votes, flat prices, ample liquidity
-            and no interest. Balances display rounded cents.
+          <p className="trial-note" title="This model assumes expired prior votes, flat prices, ample liquidity and no interest. Balances show rounded cents.">
+            Model only · the public vault uses one relayer
           </p>
         </section>
       </div>

@@ -31,7 +31,8 @@ export const initial: State = {
   history: [],
   completed: false,
 };
-export const dollars = (n: number) => "$" + (n / unit).toFixed(2);
+export const dollars = (n: number) =>
+  "$" + (n / unit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const fee = (amount: number) => Math.floor((amount * 30) / 10000);
 export const loan = (s: State) => Math.floor((s.position * 40) / 100);
 export function hold(s: State) {
