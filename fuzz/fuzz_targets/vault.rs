@@ -40,7 +40,7 @@ enum Step {
     Settle {
         max: u8,
     },
-    /// Every price on both sources moves by this many percent (clamped to the relay's 20% limit).
+    /// Every price on both sources moves by this many percent (clamped to 15%, under the relay's 20% limit).
     Move {
         pct: i8,
     },
@@ -245,11 +245,12 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
             }
             Step::Settle { max } => ok_or_refused(w.vault.try_settle(&(max as u32 % 12)), ()),
             Step::Move { pct } => {
+                // Both sources move by the same percent and keep any split between them: setting
+                // the check to the new main price could move it past the relay's 20% post limit.
                 let pct = (pct as i128).clamp(-15, 15);
-                for p in w.prices.iter_mut() {
+                for p in w.prices.iter_mut().chain(w.checks.iter_mut()) {
                     *p = (*p * (100 + pct) / 100).max(P / 100);
                 }
-                w.checks = w.prices;
                 w.env.ledger().set_timestamp(w.now() + 1);
                 w.push();
                 w.push_check();
