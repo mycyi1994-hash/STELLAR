@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative } from "@stellar/stellar-sdk";
-import { BLEND, C, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
+import { BLEND, C, DEPLOY, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
 import { age } from "./lib";
 import type { audit } from "./roundAudit";
 import blend from "../../deployments/blend-testnet.json";
@@ -49,17 +49,38 @@ function AuditRounds() {
       <h2>
         <ShieldCheck size={20} /> Cross-check the relayer
       </h2>
-      <p className="detail-line">
-        Compare 14 stored prices, feed identities and timestamps with the same Chainlink rounds on Base and
-        Arbitrum. This checks a snapshot using public RPCs. One operator still posts both feeds.
+      <p
+        className="detail-line"
+        title="Compares feed identities, rounds and timestamps through public RPCs. A matching round can still be stale; one operator still posts both feeds."
+      >
+        14 stored prices vs the same Chainlink rounds.
       </p>
+      <div className="audit-grid" aria-label="Source rounds">
+        {["Base", "Arbitrum"].map((net, i) => {
+          const feed = result?.rows[i];
+          return (
+            <div key={net} className="audit-row">
+              <span className="audit-net">{net}</span>
+              {(DEPLOY.config.components as string[]).map((sym) => {
+                const v = feed?.find((x) => x.symbol === sym);
+                const state = busy ? "busy" : !result ? "idle" : !v ? "na" : v.matches ? "ok" : "bad";
+                return (
+                  <span key={sym} className={"audit-cell " + state} title={v ? `${sym} · round ${v.round}` : sym}>
+                    {sym}
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })}
+      </div>
       <button className="chip in" onClick={run} disabled={busy}>
         {busy ? "Reading three networks…" : "Check source rounds"}
       </button>
       <div role="status">
         {!busy && result && (
           <>
-            <p className="detail-line">Checked {clocks(result.at)} · Matching rounds can still be stale.</p>
+            <p className="detail-line">Checked {clocks(result.at)}</p>
             {result.rows.map((feed, i) => (
               <details key={i}>
                 <summary>

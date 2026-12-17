@@ -818,3 +818,54 @@ body {
 .trial .trial-note {
   font-size: 12px;
 }
+
+.audit-grid {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 16px;
+}
+.audit-row {
+  display: grid;
+  grid-template-columns: 62px repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  align-items: center;
+}
+.audit-net {
+  color: var(--muted);
+  font-size: 12px;
+}
+.audit-cell {
+  padding: 9px 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: center;
+  overflow: hidden;
+}
+.audit-cell.ok {
+  border-color: rgba(79, 227, 165, 0.45);
+  background: rgba(79, 227, 165, 0.1);
+  color: var(--green);
+}
+.audit-cell.bad {
+  border-color: rgba(255, 107, 107, 0.5);
+  background: rgba(255, 107, 107, 0.1);
+  color: var(--red);
+}
+.audit-cell.busy {
+  animation: blink 1.2s ease-in-out infinite;
+}
+@media (max-width: 520px) {
+  .audit-row {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  .audit-net {
+    grid-column: 1 / -1;
+  }
+  .audit-cell {
+    font-size: 9px;
+  }
+}
