@@ -59,9 +59,10 @@ export type History = {
   checks: Record<string, number[]> | null;
   sessions: [number, number][];
 };
+declare const __HAS_PRICE_HISTORY__: boolean;
 export async function loadHistory(): Promise<History | null> {
   try {
-    const r = await fetch("./history.json", { cache: "no-cache" });
+    const r = await fetch(__HAS_PRICE_HISTORY__ ? "./history.json" : "./market-archive.json", { cache: "no-cache" });
     return r.ok ? await r.json() : null;
   } catch {
     return null;

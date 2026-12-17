@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Braces, Check, ChevronRight, CodeXml, Copy, Download, ExternalLink, LoaderCircle, Play, Terminal } from "lucide-react";
-import { Orbit7, SYMBOLS, formatPrice, jsonReplacer, reasonName, verifyVerdict, type Verdict, type Symbol as Ticker } from "../../sdk/src";
+import { Orbit7, collateralCheck, SYMBOLS, formatPrice, jsonReplacer, reasonName, verifyVerdict, type Verdict, type NavInfo, type PriceData, type Symbol as Ticker } from "../../sdk/src";
 import recording from "../../sdk/test/recording.json";
 import pkg from "../../sdk/package.json";
 import { contractUrl } from "./chain";
@@ -11,6 +11,7 @@ const file = `orbit7-sdk-${pkg.version}.tgz`;
 const packed = (import.meta as ImportMeta & { env: { PROD: boolean } }).env.PROD;
 const install = packed ? `npm install ./${file}` : "npm pack ./sdk && npm install ./" + file;
 const endpoints = {
+  credit: ["Collateral check", "navfeed", "lastprice", "Check seven feed pairs, vault NAV and the lending quote together. A mismatch or stale read blocks the result. This does not grant a loan."],
   price: ["PriceGuard", "guard", "lastprice", "Read one stock in USD. A blank quote (null) means you should wait."],
   verdict: ["Basket check", "guard", "verdict", "Inspect all seven feed pairs. Use the prices only if reason is zero."],
   config: ["Guard limits", "guard", "config", "Discover the clock, both sources and the freshness and gap limits."],
@@ -24,6 +25,7 @@ type Method = keyof typeof endpoints;
 
 function request(ticker: Ticker) {
   return {
+    credit: { code: "collateral()", run: () => sdk.collateral() },
     price: { code: `guard.price("${ticker}")`, run: () => sdk.guard.price(ticker) },
     verdict: { code: "guard.verdict()", run: sdk.guard.verdict },
     config: { code: "guard.config()", run: sdk.guard.config },
@@ -40,6 +42,7 @@ function describe(method: Method, data: unknown) {
   if (data == null) return "No quote available";
   if (Array.isArray(data)) return `${data.length} components`;
   const d = data as Record<string, unknown>;
+  if (method === "credit") return String(d.reason);
   if (method === "price" || method === "sep") return "$" + formatPrice(BigInt(String(d.price)));
   if (method === "status") return ["Open", "Weekend", "Holiday", "Early close", "Outside calendar"][Number(d.state)];
   if (method === "verdict") return "Guard · " + reasonName(Number(d.reason));
@@ -48,10 +51,15 @@ function describe(method: Method, data: unknown) {
   return `${Number(d.max_gap_bps) / 100}% gap limit`;
 }
 
-// The recorded response serialized all BigInts as decimal strings. Restrict this
-// conversion to Verdict, whose string fields are exclusively integer data.
-const recordedVerdict: Verdict = JSON.parse(JSON.stringify(recording.verdict), (_, v) =>
-  typeof v === "string" && /^\d+$/.test(v) ? BigInt(v) : v);
+// These three recordings use decimal strings only for integer fields.
+function revive<T>(raw:unknown): T {
+  return JSON.parse(JSON.stringify(raw), (_,v)=>typeof v==="string" && /^\d+$/.test(v)?BigInt(v):v);
+}
+const recordedVerdict = revive<Verdict>(recording.verdict);
+const creditSample = collateralCheck(
+  recordedVerdict, revive<NavInfo>(recording.nav), revive<PriceData>(recording.sep),
+  BigInt(Math.floor(Date.parse(recording.capturedAt)/1000)),
+);
 
 function CheckResult({ verdict, limit, captured }: { verdict: Verdict; limit: number; captured: string }) {
   const at = BigInt(Math.floor(Date.parse(captured) / 1000));
@@ -118,7 +126,7 @@ const result = await orbit.${code};
 console.log(result);`;
   const archive = answer === null;
   const error = answer && "error" in answer ? answer.error : null;
-  const data = answer && "data" in answer ? answer.data : recording[method];
+  const data = answer && "data" in answer ? answer.data : method==="credit" ? creditSample : recording[method];
   const raw = JSON.stringify(data, jsonReplacer, 2);
   const captured = answer && "at" in answer ? answer.at : recording.capturedAt;
   const example = method !== "price" || symbol === "AAPL";
@@ -149,8 +157,8 @@ console.log(result);`;
   return <section className="sdk-play" aria-label="Developer playground">
     <header className="sdk-line">
       <div>
-        <h1>API playground</h1>
-        <p>Read Orbit7 on Stellar testnet without a wallet.</p>
+        <h1>Developer hub</h1>
+        <p>Run read-only examples on Stellar testnet. No wallet needed.</p>
       </div>
       <div className="sdk-install">
         <div className="sdk-line">

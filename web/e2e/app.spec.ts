@@ -30,9 +30,9 @@ const tab = (page: Page, name: string) => page.click(`.tabs button:has-text("${n
 test("every tab renders from the contracts", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./");
-  await expect(page.locator(".stocks .stock")).toHaveCount(7, { timeout: 60_000 });
+  await expect(page.locator(".stocks:not(.archive-stocks) .stock")).toHaveCount(7, { timeout: 60_000 });
   await expect(page.locator(".onboard .cta")).toBeVisible();
-  const stock = page.locator(".stocks .stock").nth(2);
+  const stock = page.locator(".stocks:not(.archive-stocks) .stock").nth(2);
   await stock.click();
   await expect(stock).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(`.legend[aria-label="Two price sources"]`)).toContainText("Arbitrum", { timeout: 30_000 });

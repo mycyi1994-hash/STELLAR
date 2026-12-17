@@ -30,3 +30,5 @@ npm run blend                                    # NavFeed + a Blend pool for sM
 ```
 
 Environment (all optional): `BASE_RPC_URL`, `ARBITRUM_RPC_URL`, `STELLAR_RPC_URL`, `INDEX_RELAY_ID`, `CHECK_RELAY_ID`, `VAULT_ID`, `GUARD_ID`, `CLOCK_ID`, `INTERVAL_SECONDS`, `E2E_URL` (run the e2e tests against a deployed copy).
+
+The local practice route is `#demo`. It runs with no wallet, account restoration or RPC. The optional `ORBIT_CHROMIUM` variable selects a system Chromium for Playwright. Run `E2E_TRADE=0 npm run e2e` for the suite without public orders. To regenerate the separate practice clip, start Vite preview on port 4173 and run `node web/scripts/practice-video.mjs web/public/practice.mp4` with Chromium and FFmpeg installed.

@@ -256,3 +256,14 @@ export function Qr({ text, size = 168 }: { text: string; size?: number }) {
     </svg>
   );
 }
+
+export function TimeScale({pts,launch,day}:{pts:Pt[];launch?:number;day:boolean}) {
+  if(pts.length<2) return <div className="small muted">No history in this range</div>;
+  const first=pts[0].t, last=pts[pts.length-1].t;
+  const format=new Intl.DateTimeFormat("en-US", day ?
+    {hour:"numeric",minute:"2-digit"} : {month:"short",day:"numeric"});
+  return <div className="time-scale">
+    <div>{[0,1,2,3,4].map(i=><span key={i}>{format.format((first+(last-first)*i/4)*1000)}</span>)}</div>
+    {launch && first<launch && <small>Before launch · reconstructed from historical prices</small>}
+  </div>
+}

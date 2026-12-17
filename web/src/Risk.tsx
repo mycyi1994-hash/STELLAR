@@ -1,3 +1,4 @@
+import Stress from "./Stress";
 import { useMemo, useState } from "react";
 import { Download, RotateCcw, ShieldCheck } from "lucide-react";
 import type { Market } from "./chain";
@@ -210,6 +211,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
             " With no claims there is no directional risk. Switch to Example for a populated pool."}
         </p>
       )}
+      <Stress key={source} equity={equity} claims={claims} nvda={plan ? (plan.weights_bps[plan.components.indexOf("NVDA")] ?? 0)/10000 : selected ? (selected.components.find(x=>x.symbol==="NVDA")?.weight_bps ?? 0)/10000 : 1/7}/>
       <div className="rk-grid">
         <section className="card rk-chart">
           <div className="rk-line">

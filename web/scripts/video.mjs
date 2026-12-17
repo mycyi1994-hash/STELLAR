@@ -41,13 +41,13 @@ const mark = await calibrate(page, t0);
 try {
   scene("", 4);
   await page.goto(url);
-  await page.locator(".stocks .stock").first().waitFor({ timeout: 60_000 });
+  await page.locator(".stocks:not(.archive-stocks) .stock").first().waitFor({ timeout: 60_000 });
   await page.locator(`.legend[aria-label="Two price sources"]`).count();
   scene("Seven US stocks in one token, on Stellar");
   await pause(3500);
-  await page.locator(".stocks .stock").nth(2).click();
+  await page.locator(".stocks:not(.archive-stocks) .stock").nth(2).click();
   await pause(3000);
-  await page.locator(".stocks .stock").nth(2).click();
+  await page.locator(".stocks:not(.archive-stocks) .stock").nth(2).click();
 
   scene("Sign up with a passkey: no seed phrase, no XLM", 3);
   await page.click(".onboard .cta");

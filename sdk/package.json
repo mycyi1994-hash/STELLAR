@@ -1,6 +1,6 @@
 {
   "name": "@orbit7/sdk",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Read and verify Stellar testnet price guards, weighted index vaults, quorum participation and reserve balances",
   "license": "MIT",
   "type": "module",

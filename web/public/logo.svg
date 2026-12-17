@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0b0b10"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fdda24" stroke-width="3"/><g fill="#fdda24"><circle cx="32" cy="15" r="3.4"/><circle cx="45.3" cy="21.4" r="3.4"/><circle cx="48.6" cy="35.8" r="3.4"/><circle cx="39.4" cy="47.3" r="3.4"/><circle cx="24.6" cy="47.3" r="3.4"/><circle cx="15.4" cy="35.8" r="3.4"/><circle cx="18.7" cy="21.4" r="3.4"/></g><text x="32" y="38" font-family="Inter,Arial" font-weight="800" font-size="15" text-anchor="middle" fill="#fff">7</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+<circle cx="24" cy="24" r="14" stroke="#ffe050" stroke-width="5"/>
+<ellipse cx="24" cy="24" rx="24" ry="7" transform="rotate(-34 24 24)" stroke="#ffe050" stroke-width="2.5"/>
+<circle cx="43" cy="9" r="3" fill="white"/>
+</svg>

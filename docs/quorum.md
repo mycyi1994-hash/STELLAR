@@ -121,3 +121,11 @@ npm run factory -- create --out deployments/factory-quorum.json --plan docs/fact
 ```
 
 The first command after the export shows the deployment plan. The two `--send` commands deploy a new factory and spend 100 test USDC on the new seed. The default Studio UI remains pinned to its original factory. Keep the separate manifest and use the CLI for this deployment.
+
+## Separate sMAG7 candidate
+
+The index guard is a constructor argument. A new deployment has its own supply, balances and liquidity. The original public sMAG7 and Blend reserve keep their original addresses and trust model. Never send the candidate to that reserve.
+
+Use `node tools/quorum-index.mjs plan <manifest> <public-admin-address>` for a local configuration preview. This checks key and contract separation and pins the public sMAG7 risk limits. It does not establish signer ownership. For a read-only preflight, build the contracts and use `check` in place of `plan`. It compares local WASM digests, on-chain configuration, vote masks, confirmation ages and the seven-price verdict. The historical exercise above is stale by design and cannot pass the freshness gate.
+
+Only after independent operators control the keys and run the workers, an authorized deployer can run `node tools/quorum-index.mjs deploy <manifest> <CLI-alias>` on testnet. This spends test XLM, records the candidate in `deployments/quorum-index-testnet.json`, checks its bytecode, repeats the price checks and calls start. A deployment can exist even if a later check fails. Inspect the saved address and transaction history before retrying. The command makes no deposits and does not change the web app, original contracts or lending pool. Independently confirm the signer identities, fund separate liquidity and review any proposed lending integration before promotion.

@@ -1,10 +1,10 @@
 // The Market tab: the sMAG7 chart with every fill on it, the seven stocks as a list or a heatmap,
 // and, for one stock, both of its Chainlink prices on one chart.
 import { ReactNode, useMemo, useState } from "react";
-import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Clock, LayoutGrid, List, LoaderCircle, Moon, Pause, Radio, Scale, ShieldCheck, X } from "lucide-react";
+import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Clock, LayoutGrid, List, Moon, Pause, Radio, Scale, ShieldCheck, X } from "lucide-react";
 import { Component, Fill, Market, NAMES, fmt, usd7 } from "./chain";
 import { Guard, History, Light, MAX_GAP, RANGES, Range, age, money, pctText, short, slice, until, useNarrow } from "./lib";
-import { Badge, Chart, GapRing, Mark, Pt, Spark } from "./viz";
+import { Badge, Chart, TimeScale, GapRing, Mark, Pt, Spark } from "./viz";
 
 export function PriceView(p: { m: Market; hist: History | null; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number }) {
   const { m, hist, range, setRange, focus, setFocus, me, now } = p;
@@ -56,7 +56,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
           marks={marks}
           overlay={overlay}
           launch={comp ? undefined : hist.launch}
-          height={narrow ? 180 : 260}
+          height={narrow ? 180 : 214}
           up={up}
           long={range !== "1D"}
           onHover={setHover}
@@ -64,9 +64,10 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
         />
       ) : (
         <div className="chart empty">
-          <LoaderCircle className="spin-ico" size={22} />
+          <span className="muted small">Price history unavailable</span>
         </div>
       )}
+      <TimeScale pts={pts} launch={comp ? undefined : hist?.launch} day={range==="1D"}/>
       <div className="chart-foot">
         <div className="ranges" role="tablist">
           {(Object.keys(RANGES) as Range[]).map((r) => (
@@ -155,7 +156,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
   return (
     <div className="stocks-wrap">
       <div className="stocks-head">
-        <span className="muted small">7 stocks · {range}</span>
+        <b>Constituents <span className="muted small"> · {range}</span></b>
         <div className="toggle" role="tablist" aria-label="View">
           <button role="tab" aria-selected={view === "list"} className={view === "list" ? "on" : ""} onClick={() => setView("list")} aria-label="List" title="List">
             <List size={16} />
@@ -221,14 +222,14 @@ export function Lights({ m, g, now, onOpen }: { m: Market; g: Guard; now: number
   ];
   if (g.paused) lights.push({ key: "pause", state: "bad", icon: <Pause size={18} />, value: "Buys", tip: "New buys paused · selling works" });
   return (
-    <button className="lights" onClick={onOpen} aria-label="Open the guard" title="Price guard">
+    <button className="lights" onClick={onOpen} title="Open price guard">
       <span className={`shield ${g.tone}`} aria-hidden>
         <ShieldCheck size={20} />
       </span>
       {lights.map((l) => (
         <span key={l.key} className={`light ${l.state}`} title={l.tip}>
           <span className="light-ico">{l.icon}</span>
-          <span className="light-val">{l.value}</span>
+          <span className="light-val"><small>{{clock:"Session",gap:"Max gap",fresh:"Checked",pause:"Paused"}[l.key]}</small>{l.value}</span>
         </span>
       ))}
     </button>

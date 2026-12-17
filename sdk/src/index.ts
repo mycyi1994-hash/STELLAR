@@ -172,6 +172,21 @@ export function verifyVerdict(
   return { accepted: true, reason: reasonName(0) };
 }
 
+/** Compare separate reads of the public basket and lending quote. Reject a mixed
+ * snapshot even when both individual reads succeeded. No authentication of RPC providers. */
+export function collateralCheck(v: Verdict, nav: NavInfo, quote: PriceData | null, now = BigInt(Math.floor(Date.now()/1000))) {
+  const reject = (reason:string) => ({ accepted:false as const, reason, price:null });
+  const guard = verifyVerdict(v, {max_age:300n,check_max_age:172800n,max_gap_bps:300}, now);
+  if (!guard.accepted) return reject(guard.reason);
+  if (v.prices.length !== SYMBOLS.length) return reject("Incomplete basket");
+  if (!nav.live || nav.blocked_by !== 0 || nav.state !== 0 || !quote) return reject("Quote withheld");
+  if (typeof nav.nav !== "bigint" || nav.nav <= 0n || nav.nav !== quote.price ||
+      nav.oldest_check !== quote.timestamp || nav.oldest_check !== v.oldest_confirmed ||
+      nav.max_gap_bps !== v.max_gap_bps || nav.oldest_source_time !== v.oldest_source)
+    return reject("Inconsistent reads");
+  return {accepted:true as const, reason:"Quotes agree", price:nav.nav};
+}
+
 /** Read-only Soroban simulations. Contract clients are shared, prices never are. */
 export class Orbit7 {
   readonly contracts: Readonly<Contracts>;
@@ -308,6 +323,11 @@ export class Orbit7 {
       return result;
     },
   };
+
+  async collateral() {
+    const [v, nav, quote] = await Promise.all([this.guard.verdict(), this.index.info(), this.navfeed.price()]);
+    return collateralCheck(v, nav, quote);
+  }
 
   readonly index = {
     /** Current weighted vault parameters only. Pin the vault via factory.verify() first. */
