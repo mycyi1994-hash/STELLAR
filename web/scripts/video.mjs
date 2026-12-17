@@ -96,8 +96,22 @@ try {
   await pause(3500);
   await studioScenes(page, scene, () => tab("Studio"));
   await scroll(0);
+
+  scene("No wallet? Practice the round trip in a simulation, no funds");
+  await page.evaluate(() => (location.hash = "#demo"));
+  const practice = (name) => page.getByRole("button", { name });
+  await practice(/Place buy/).click();
+  await pause(1200);
+  await practice(/Price gap/).click();
+  await pause(1800);
+  await practice(/Normal/).click();
+  await pause(900);
+  await practice(/Advance/).click();
+  await pause(1800);
+
   scene("Orbit7 · Soroban testnet · github.com/mycyi1994-hash/STELLAR");
-  await tab("Market");
+  await page.evaluate(() => (location.hash = "#market"));
+  await page.locator(".stocks:not(.archive-stocks) .stock").first().waitFor({ timeout: 60_000 });
   await pause(3500);
 } finally {
   await context.close();

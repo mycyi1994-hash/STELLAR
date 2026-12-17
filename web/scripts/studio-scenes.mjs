@@ -38,9 +38,16 @@ export async function studioScenes(page, scene, enter = async () => {}) {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: "smooth" }));
   await pause(600);
 
-  scene("Every Studio result links to a testnet transaction");
+  scene("Proof center: live reads, cross-checked against Chainlink on Base and Arbitrum");
   await nav().getByText("Proof").click();
-  await pause(2500);
+  await pause(2000);
+  await page.getByRole("button", { name: "Check source rounds" }).click();
+  await page.locator(".audit summary").first().waitFor({ timeout: 40_000 }).catch(() => {});
+  await pause(3000);
+
+  scene("Every Studio result links to a testnet transaction");
+  await page.getByRole("button", { name: "Hybrid", exact: true }).scrollIntoViewIfNeeded();
+  await pause(800);
   await page.getByRole("button", { name: "Hybrid", exact: true }).click();
   await pause(1500);
   await page.getByRole("button", { name: /Redeem 5/ }).click();
