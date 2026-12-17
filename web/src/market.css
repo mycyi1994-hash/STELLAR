@@ -147,3 +147,64 @@
 }
 /* the offline archive keeps the same flat look */
 .mk .market { background: none; border: 0; border-radius: 0; padding: 0; }
+
+/* ---------- Portfolio, Pool and Guard: the same flat sections and quiet headings ---------- */
+.view > .grid { grid-template-columns: minmax(0, 1fr) 360px; gap: 56px; }
+.view > .grid > .main { gap: 44px; }
+.view > .grid > .side { gap: 16px; position: sticky; top: 104px; }
+.view > .grid > .main > .card,
+.guard-tab > .card,
+.guard-tab > .grid2 > .card { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; overflow: visible; }
+.guard-tab { gap: 48px; }
+.guard-tab > .grid2 { gap: 48px; }
+.head { margin-bottom: 16px; min-height: 0; }
+.head-ico { display: none; }
+.head h2 { font-size: var(--fs-h2); font-weight: 700; letter-spacing: -0.02em; }
+
+/* stat tiles become label-over-value rows on a hairline */
+.tiles { gap: 0 24px; margin-top: 0; }
+.tile { background: none; border: 0; border-top: 1px solid var(--hair); border-radius: 0; padding: 14px 0; animation: none; gap: 4px; }
+.tile-ico { display: none; }
+.tile small { order: -1; font-size: var(--fs-sub); font-weight: 550; }
+.tile b { font-size: var(--fs-body); font-weight: 650; }
+
+/* side cards share the trade panel's shape */
+.view > .grid > .side > .card { border-radius: 20px; padding: 20px; }
+
+/* Guard: the verdict as a heading, the checks as a stats row */
+.hero { grid-template-columns: 1fr; grid-template-areas: "w" "c"; gap: 20px; }
+.hero::before, .hero-shield { display: none; }
+.hero-word b { font-size: 44px; font-weight: 700; letter-spacing: -0.035em; }
+.hero-word .muted { font-size: var(--fs-body); }
+.checks { gap: 0 24px; }
+.check { background: none; border: 0; border-top: 1px solid var(--hair); border-radius: 0; padding: 14px 0 0; gap: 4px; }
+.check.bad { border-color: var(--hair); }
+.check-ico { display: none; }
+.check small { order: -1; font-size: var(--fs-sub); font-weight: 550; }
+.check b { font-size: var(--fs-body); font-weight: 650; }
+.check.bad b { color: var(--red); }
+.check .meter { background: #ffffff14; height: 3px; }
+
+/* Pool: the gauge sits on the page, not in a box */
+.poolcard { justify-items: start; }
+.poolcard p { display: none; }
+.backing { width: 100%; }
+
+/* Portfolio: one total, no avatar */
+.worth-top .avatar { display: none; }
+.worth-num b { font-size: 44px; font-weight: 700; letter-spacing: -0.035em; }
+
+@media (max-width: 900px) {
+  .view > .grid { display: flex; flex-direction: column; align-items: stretch; gap: 36px; }
+  .view > .grid > .main { gap: 36px; }
+  .view > .grid > .side { position: static; }
+  .guard-tab, .guard-tab > .grid2 { gap: 36px; }
+  .tiles, .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-word b { font-size: 38px; }
+  .worth-num b { font-size: 38px; }
+}
+:root { --lp: #6b7280; }
+.poolcard .mk-id { justify-self: stretch; margin-bottom: 12px; }
+.pool-ico { color: var(--yellow); }
+.view > .grid:has(.poolcard) > .side { align-self: start; }
+.view > .grid:has(.poolcard) > .side > :only-child { min-height: 0; display: grid; }

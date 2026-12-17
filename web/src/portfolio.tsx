@@ -85,7 +85,7 @@ export function Portfolio(p: {
   const parts: { key: string; v: bigint; color: string; icon: ReactNode; label: string }[] = [
     { key: "smag7", v: value, color: "var(--yellow)", icon: <OrbitIcon size={15} />, label: "sMAG7" },
     { key: "usd", v: h.usd, color: "#5d5d73", icon: <CircleDollarSign size={15} />, label: "Cash" },
-    { key: "pool", v: h.lpValue, color: "#8b6bff", icon: <Layers size={15} />, label: "Pool" },
+    { key: "pool", v: h.lpValue, color: "var(--lp)", icon: <Layers size={15} />, label: "Pool" },
     { key: "order", v: pending, color: "#22b5f2", icon: <Hourglass size={15} />, label: "Order" },
     { key: "blend", v: onBlend, color: "#4fe3a5", icon: <Landmark size={15} />, label: "On Blend, net of the loan" },
   ].filter((x) => x.v > 0n);

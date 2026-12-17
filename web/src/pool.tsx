@@ -26,19 +26,23 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
     <div className="grid">
       <section className="main">
         <div className="card poolcard">
+          <div className="mk-id">
+            <Layers size={28} className="pool-ico" />
+            <span>
+              <b>Liquidity pool</b>
+              <small>Takes the other side of every trade</small>
+            </span>
+          </div>
           <div title={`What holders are owed, as a share of LP equity. New buys stop at ${cap}%.`}>
             <Gauge value={exposure / cap} tone={tone}>
               <b>{exposure.toFixed(1)}%</b>
               <span>of LP · cap {cap}%</span>
             </Gauge>
           </div>
-          <p className="muted small center-text">
-            <Layers size={14} /> The pool takes the other side of every trade.
-          </p>
           <div className="backing" aria-label="What backs the pool">
             <div className="stack tall">
               <span style={{ flexGrow: Number(pool.liability), background: "var(--yellow)" }} title={`Holders ${usd7(pool.liability)}`} />
-              <span style={{ flexGrow: Number(pool.lp_equity > 0n ? pool.lp_equity : 0n), background: "#8b6bff" }} title={`LP equity ${usd7(pool.lp_equity)}`} />
+              <span style={{ flexGrow: Number(pool.lp_equity > 0n ? pool.lp_equity : 0n), background: "var(--lp)" }} title={`LP equity ${usd7(pool.lp_equity)}`} />
             </div>
             <div className="stack-legend">
               <span title="What all sMAG7 is worth now: the pool owes this to holders">
@@ -46,7 +50,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
                 <OrbitIcon size={15} /> Holders <b>{usd7(pool.liability, 0)}</b>
               </span>
               <span title="What is left for liquidity providers">
-                <i style={{ background: "#8b6bff" }} />
+                <i style={{ background: "var(--lp)" }} />
                 <Layers size={15} /> LP <b>{usd7(pool.lp_equity, 0)}</b>
               </span>
             </div>
