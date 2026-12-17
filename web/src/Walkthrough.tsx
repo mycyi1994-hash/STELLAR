@@ -135,7 +135,7 @@ function Trial({ reset }: { reset: () => void }) {
                 <h2>Round trip complete</h2>
                 <p>Fees {dollars(s.fees)}</p>
                 <a className="cta" href="#studio/proof">
-                  Real testnet transactions <ArrowRight size={17} />
+                  Explore recorded testnet trades <ArrowRight size={17} />
                 </a>
                 <label className="feedback">
                   What worked or felt confusing?
@@ -164,6 +164,15 @@ function Trial({ reset }: { reset: () => void }) {
           <h2>
             <ShieldCheck size={21} /> Test the guard
           </h2>
+          <p className="trial-note">Simulation · the public vault uses one relayer.</p>
+          {step === 0 || step === 5 ? (
+            <div className="trial-guide">
+              <strong>{step === 0 ? "What happens after you buy?" : tested ? "You tested a hold" : "Try a price gap next"}</strong>
+              <p>Orders wait for the next quote. In this simulation, two of three signers must confirm both prices.</p>
+              <p>After placing a buy, change a price or disconnect a signer to see when the guard stops the fill.</p>
+            </div>
+          ) : (
+          <>
           <p>2 of 3 signers must confirm both prices</p>
           <div className="choices">
             {conditions.map(([id, title]) => (
@@ -214,9 +223,10 @@ function Trial({ reset }: { reset: () => void }) {
               Restore normal prices &amp; signers
             </button>
           )}
-          <p className="trial-note" title="This model assumes expired prior votes, flat prices, ample liquidity and no interest. Balances show rounded cents.">
-            Model only · the public vault uses one relayer
-          </p>
+          </>)}
+          <details className="trial-assumptions"><summary>Model assumptions</summary>
+            <p>Expired prior votes, flat prices, ample liquidity and no interest. Balances show rounded cents.</p>
+          </details>
         </section>
       </div>
       {s.history.length > 0 && (

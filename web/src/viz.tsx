@@ -58,6 +58,7 @@ export function Chart(p: {
   color?: string;
   floor?: boolean;
   label?: string;
+  priceAxis?: boolean;
 }) {
   const { pts, marks = [], launch, height, up, long, onHover, animKey, overlay, shade, hline, floor, label = "Price chart" } = p;
   const [ref, w] = useWidth<HTMLDivElement>();
@@ -88,7 +89,8 @@ export function Chart(p: {
     const path = (q: Pt[]) => q.filter((r) => r.t >= t0 && r.t <= t1).map((r, i) => `${i ? "L" : "M"}${x(r.t).toFixed(1)},${y(r.v).toFixed(1)}`).join("");
     const line = path(pts);
     const area = `${line}L${w},${height}L0,${height}Z`;
-    return { x, y, line, area, t0, t1, over: overlay ? path(overlay) : null };
+    const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hiV - lo) * i) / 4);
+    return { x, y, line, area, t0, t1, ticks, over: overlay ? path(overlay) : null };
   }, [pts, w, height, overlay, hline, floor]);
 
   const pick = (clientX: number) => {
@@ -126,6 +128,14 @@ export function Chart(p: {
               <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,.06)" strokeWidth="2" />
             </pattern>
           </defs>
+          {p.priceAxis && <g aria-hidden="true" className="market-axis">
+            {geo.ticks.map((v, i) => (
+              <g key={i} transform={`translate(0 ${geo.y(v)})`}>
+                <line x2={w} />
+                <text x={w + 12} dy="0.35em">{v.toFixed(2)}</text>
+              </g>
+            ))}
+          </g>}
           {shade
             ?.filter(([a, b]) => b > geo.t0 && a < geo.t1)
             .map(([a, b], i) => {

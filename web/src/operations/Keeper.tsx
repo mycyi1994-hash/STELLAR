@@ -31,6 +31,23 @@ export default function Keeper() {
   return (
     <div className="op-layout">
       <section className="card">
+        <div className="tool-status held">
+          <strong>Order settled · worker stopped</strong>
+          <span>Read the vault to check for new orders.</span>
+        </div>
+          <Query load={scan} title="Read queue and schedule">
+            {(s) => (
+              <div className="op-stack">
+                <b>
+                  {s.n} open orders · {s.live ? "Price available" : "Price on hold"}
+                </b>
+                <small>
+                  {s.now >= s.due ? "Rebalance interval elapsed" : "Next eligible time"} ·{" "}
+                  {new Date(s.due * 1000).toUTCString()}
+                </small>
+              </div>
+            )}
+          </Query>
         <div className="op-line">
           <Titled inline title={run.symbol + " order"}>
             The buyer and keeper used separate keys. The keeper waited for the next eligible price, settled one order
@@ -58,7 +75,7 @@ export default function Keeper() {
               <i>{i + 1}</i>
               <div className="op-line">
                 <b>{label}</b>
-                <Tx id={tx} label="View receipt" />
+                <Tx id={tx} label={["Creation receipt", "Buy receipt", "Settlement receipt"][i]} />
               </div>
             </div>
           ))}
@@ -90,20 +107,8 @@ export default function Keeper() {
               <dd>{fmt(BigInt(run.feeStroops), 7, 7)} XLM</dd>
             </div>
           </dl>
-          <p>The demonstration worker has stopped. Its time-based rebalance rule was tested locally.</p>
-          <Query load={scan} title="Read queue and schedule">
-            {(s) => (
-              <div className="op-stack">
-                <b>
-                  {s.n} open orders · {s.live ? "Price available" : "Price on hold"}
-                </b>
-                <small>
-                  {s.now >= s.due ? "Rebalance interval elapsed" : "Next eligible time"} ·{" "}
-                  {new Date(s.due * 1000).toUTCString()}
-                </small>
-              </div>
-            )}
-          </Query>
+          <p>Time-based rebalancing was tested locally.</p>
+
         </section>
       </aside>
     </div>

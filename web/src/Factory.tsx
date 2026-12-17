@@ -57,6 +57,8 @@ export default function Factory({ market, account, onboard }: StudioProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState("");
+  const basket = useRef<HTMLFieldSetElement>(null);
+  const allocation = useRef<HTMLDivElement>(null);
   const [path, setPath] = useState(() => location.hash);
   const route = readRoute(path);
   const current = useRef(account?.address);
@@ -201,7 +203,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
       )}
       <div className="o7-layout">
         <section className="main">
-          <fieldset className="card" disabled={pending || review}>
+          <fieldset ref={basket} className="card basket-editor" tabIndex={-1} disabled={pending || review}>
             <div className="o7-split">
               <h2>Choose your basket</h2>
               <button
@@ -225,6 +227,22 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                 </button>
               ))}
             </div>
+            <div className="allocation-track">
+              <div role="status" className="o7-split">
+                <span>{plan.components.length} selected</span>
+                <button type="button" className="jump-plan" onClick={() => {
+                  allocation.current?.focus({ preventScroll: true });
+                  allocation.current?.scrollIntoView({ block: "start" });
+                }}>Summary ↓</button>
+                <strong className={total === 10000 ? "up" : "down"}>
+                  {total === 10000 ? "100% allocated" : (total / 100).toFixed(2) + "% of 100%"}
+                </strong>
+              </div>
+              <div className="weight-bar" aria-hidden>
+                {plan.components.map((key, i) => <i key={key} style={{background: BRAND[key], width: plan.weights_bps[i]/100+"%"}}/>)}
+              </div>
+            </div>
+            <small>Adding or removing a stock resets the split to equal weights.</small>
             <div className="o7-rows">
               {symbols.map((key) => {
                 const active = Object.hasOwn(weights, key);
@@ -235,7 +253,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                     <button
                       className="o7-name"
                       aria-pressed={active}
-                      aria-label={(active ? "Remove " : "Add ") + key}
+                      title={(active ? "Remove " : "Add ") + key}
                       onClick={() => toggle(key)}
                     >
                       <Badge sym={key} size={32} />
@@ -283,10 +301,6 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                 );
               })}
             </div>
-            <div className="o7-split">
-              <span />
-              <strong className={total === 10000 ? "up" : "down"} title="Adding or removing a stock resets weights equally">{(total / 100).toFixed(2)}%</strong>
-            </div>
           </fieldset>
           <fieldset className="card" disabled={pending || review}>
             <Titled title="Launch settings">
@@ -308,6 +322,23 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                   />
                 </span>
               </label>
+              <label>
+                Initial liquidity
+                <span className="o7-field">
+                  <input
+                    type="number"
+                    min={25}
+                    max={1000000}
+                    value={seed}
+                    onChange={(e) => patch({ seed: e.target.value })}
+                  />
+                  USDC
+                </span>
+              </label>
+            </div>
+            <details className="tool-extra">
+              <summary>Rebalance &amp; fees · {days} days · {fee} bps</summary>
+              <div className="o7-inputs">
               <label>
                 Rebalance every
                 <span className="o7-field">
@@ -334,24 +365,16 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                   bps
                 </span>
               </label>
-              <label>
-                Initial liquidity
-                <span className="o7-field">
-                  <input
-                    type="number"
-                    min={25}
-                    max={1000000}
-                    value={seed}
-                    onChange={(e) => patch({ seed: e.target.value })}
-                  />
-                  USDC
-                </span>
-              </label>
-            </div>
+              </div>
+            </details>
           </fieldset>
         </section>
         <aside className="main">
-          <div className="card o7-summary">
+          <div ref={allocation} tabIndex={-1} className="card o7-summary">
+            {!review && <button type="button" className="jump-plan" onClick={() => {
+              basket.current?.focus({ preventScroll: true });
+              basket.current?.scrollIntoView({ block: "start" });
+            }}>↑ Edit weights</button>}
             <div className="o7-split">
               <Titled inline title={review ? "Review launch" : "Allocation"}>
                 <ShieldCheck size={15} /> The buy fee rises with utilization. 20% of fees go to a reserve while
@@ -461,6 +484,8 @@ export default function Factory({ market, account, onboard }: StudioProps) {
               </a>
             )}
           </div>
+          <details className="tool-extra">
+            <summary>Find a vault by creator and ticker</summary>
           <form
             className="card o7-open"
             onSubmit={(e) => {
@@ -489,6 +514,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
             </button>
             {lookupErr && <span className="down">{lookupErr}</span>}
           </form>
+          </details>
         </aside>
       </div>
     </div>

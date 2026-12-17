@@ -117,6 +117,8 @@ export default function Proof({market}:{market:Market|null}) {
         <span>Testnet reads · No signature needed</span>
       </div>
       <ProofBoard market={market}/>
+      <details className="tool-extra proof-history">
+        <summary>Recorded experiments · reserves, signers, launches and market hours</summary>
       <div className="grid2 o7-records">
         <section className="card">
           <Titled
@@ -287,6 +289,7 @@ export default function Proof({market}:{market:Market|null}) {
           </a>
         </section>
       </div>
+      </details>
     </div>
   );
 }

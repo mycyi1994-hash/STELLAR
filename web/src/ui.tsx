@@ -1,8 +1,8 @@
-// Small shared pieces: status pill, account chip, sheet, progress track, countdown ring.
+// Small shared pieces: account chip, sheet, progress track, countdown ring.
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, FingerprintPattern, Hourglass, Info, KeyRound, LoaderCircle, LogOut, Moon, Wallet, X } from "lucide-react";
+import { Check, Copy, ExternalLink, FingerprintPattern, Info, KeyRound, LoaderCircle, LogOut, Wallet, X } from "lucide-react";
 import type { Account } from "./account";
-import { Guard, short, until } from "./lib";
+import { short } from "./lib";
 
 export function Skeleton() {
   return (
@@ -15,17 +15,6 @@ export function Skeleton() {
         </div>
       </div>
     </div>
-  );
-}
-
-export function StatusPill({ g, now, onClick, hidden }: { g: Guard; now: number; onClick?: () => void; hidden?: boolean }) {
-  const text = g.tone === "open" ? "Live" : g.tone === "closed" ? until(g.next, now) : "Waiting";
-  const tip = g.tone === "open" ? "Orders fill now" : g.tone === "closed" ? "US market closed · orders wait for the open" : "Orders wait for confirmed prices";
-  return (
-    <button className={`pill ${g.tone}`} title={tip} aria-label={text + " · " + tip} onClick={onClick} style={hidden ? { visibility: "hidden" } : undefined} tabIndex={hidden ? -1 : undefined}>
-      {g.tone === "open" ? <span className="pulse" /> : g.tone === "closed" ? <Moon size={14} /> : <Hourglass size={14} />}
-      {text}
-    </button>
   );
 }
 
@@ -58,22 +47,24 @@ export const explorerOf = (addr: string) => `https://stellar.expert/explorer/tes
 
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
   return (
     <button
       className="icon-btn sm"
-      aria-label={label}
-      title={label}
+      aria-label={done ? "Copied" : failed ? "Copy failed. Retry " + label : label}
+      title={failed ? "Clipboard unavailable. Select and copy the address." : label}
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
+          setFailed(false);
           setDone(true);
           setTimeout(() => setDone(false), 1500);
         } catch {
-          /* clipboard blocked */
+          setFailed(true);
         }
       }}
     >
-      {done ? <Check size={16} /> : <Copy size={16} />}
+      {done ? <Check size={16} /> : failed ? <X className="down" size={16}/> : <Copy size={16} />}
     </button>
   );
 }

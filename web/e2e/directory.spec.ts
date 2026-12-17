@@ -51,6 +51,8 @@ for (const width of [320, 1160]) {
     await expect(page.getByText(/last 12/)).toBeVisible();
     await page.getByRole("button", { name: "Saved", exact: true }).click();
     await expect(page.locator(".dir-open")).toHaveAttribute("href", route);
+    await page.getByRole("button", {name: "Verify basket"}).click();
+    await expect(page.getByRole("button", {name: "Unavailable · retry"})).toBeVisible();
     await assertWidth();
     await page.locator(".dir-open").click();
     await expect(page.getByRole("alert")).toContainText("Unable to verify", { timeout: 30000 });

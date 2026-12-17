@@ -23,6 +23,7 @@ export default function Operations(props: StudioProps) {
       <header>
         <div>
           <h1>{section[2]}</h1>
+          {section[0] !== "basket" && <span className="op-archive">Recorded on a separate testnet deployment</span>}
         </div>
         <nav aria-label="Operation type">
           {areas.map(([id, name, , Icon]) => (

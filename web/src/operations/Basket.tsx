@@ -90,7 +90,7 @@ export default function Basket({ account, onboard }: StudioProps) {
     }
   }
   return (
-    <div className="op-layout">
+    <div className="op-layout reserve-layout">
       <div className="op-stack">
         <section className="card">
           <div className="op-line">
@@ -136,11 +136,11 @@ export default function Basket({ account, onboard }: StudioProps) {
                   </div>
                 ))}
               </div>
-              <div className="op-line op-check">
+              <div className={"op-line " + (Number(snapshot.supply) ? "op-check" : "op-empty")}>
                 <span>
-                  <ShieldCheck size={16} /> Code and reserves checked
+                  <ShieldCheck size={16} /> Contract &amp; reserves checked
                 </span>
-                <b>{String(snapshot.supply)} lots</b>
+                <b>{Number(snapshot.supply) ? String(snapshot.supply) + " lots" : "No lots issued"}</b>
               </div>
             </>
           ) : (
@@ -173,7 +173,7 @@ export default function Basket({ account, onboard }: StudioProps) {
       <aside className="op-stack">
         <section className="card op-form">
           <div className="op-line">
-            <h2>Your receipts</h2>
+            <h2>Receipt quote</h2>
             {who && <small>{short(who)}</small>}
           </div>
           <div className="op-toggle">

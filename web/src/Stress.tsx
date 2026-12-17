@@ -30,18 +30,24 @@ export default function Stress({ equity, claims, nvda }: { equity: number; claim
           </button>
         ))}
       </div>
+      <div className={"tool-status " + (r.allowed ? "open" : "held")} role="status">
+        <strong>{halted ? "Withdrawals held" : r.allowed ? "Within modeled cap" : "Outside modeled cap"}</strong>
+        <span>{halted
+          ? (mode === 1 ? "Market closed." : "Feed unavailable.") + " Gains and losses are estimates until prices return."
+          : "Claims must stay within 80% of remaining LP equity."}</span>
+      </div>
       <div className="rk-book" aria-live="polite">
         <span>
           Basket move<b>{pctText((r.ratio - 1) * 100)}</b>
         </span>
         <span>
-          LP gain / loss<b className={r.pnl < 0 ? "down" : "up"}>{money(r.pnl, 0)}</b>
+          Modeled LP P&amp;L<b className={r.pnl < 0 ? "down" : "up"}>{money(r.pnl, 0)}</b>
         </span>
         <span>
           Assets / claims<b>{r.coverage === null ? "—" : r.coverage.toFixed(2) + "×"}</b>
         </span>
         <span>
-          Exit capacity<b>{money(r.capacity, 0)}</b>
+          Withdrawable<b>{money(r.capacity, 0)}</b>
         </span>
       </div>
       <label className="rk-slider">
@@ -57,16 +63,7 @@ export default function Stress({ equity, claims, nvda }: { equity: number; claim
           onChange={(e) => change(e.target.valueAsNumber)}
         />
       </label>
-      <p>
-        <strong className={r.allowed ? "up" : "down"}>
-          {halted ? "Withdrawals held" : r.allowed ? "Within modeled cap" : "Outside modeled cap"}
-        </strong>
-        {" · "}
-        {halted
-          ? "No live price. The mark is hypothetical until fresh quotes return."
-          : "Claims must stay within 80% of remaining LP equity."}{" "}
-        Uses the sMAG7 cap for comparison across baskets. Excludes hedges, fees and execution rounding.
-      </p>
+      <small>Uses the sMAG7 cap for all baskets. Excludes hedges, fees and rounding.</small>
     </section>
   );
 }

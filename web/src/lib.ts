@@ -35,15 +35,14 @@ export const pctText = (v: number, d = 2) => `${v >= 0 ? "+" : "−"}${Math.abs(
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 /** True on phone-width screens (matches the CSS breakpoint). */
-export function useNarrow() {
-  const q = "(max-width: 900px)";
+export function useNarrow(q = "(max-width: 900px)") {
   const [narrow, setNarrow] = useState(() => matchMedia(q).matches);
   useEffect(() => {
     const mq = matchMedia(q);
     const on = () => setNarrow(mq.matches);
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
-  }, []);
+  }, [q]);
   return narrow;
 }
 

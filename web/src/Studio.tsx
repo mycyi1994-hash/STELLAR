@@ -4,6 +4,7 @@ import { Activity, Blocks, FileCheck2, Code2, FlaskConical, Scale, LoaderCircle 
 import type { Market } from "./chain";
 import type { Account } from "./account";
 import "./studio.css";
+import "./studioPolish.css";
 
 const Factory = lazy(() => import("./Factory"));
 const Lab = lazy(() => import("./Lab"));
