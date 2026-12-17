@@ -1,9 +1,9 @@
 {
   "network": "testnet",
-  "contract": "CC2Z4X2NRA26KZNPCTY67LEUPM3NL3A7AHJR2HCP7G4IAHNYQTFNHOBZ",
-  "holder": "GBD47YGHSZJFJEHOWQPVXXVP4MQHWTRD7ZQYKOOHXZVJYPOBSTE7RKNO",
-  "wasmHash": "4f0e4191947d617ff72b3936a2e14166b30d930baee88a14e3cc8180a0e1be84",
-  "completedAt": "2026-12-15T16:47:44.134Z",
+  "contract": "CANGSPUJ2DYNSEXFLYVFWZSDDT3AWMOCWK443RC3UBOJKPJWUYITC4BI",
+  "holder": "GAO2XARR6R75JBRGNSEPVU3LD73WISU2RQLJUOOB54HSPYCPIEKITPQ2",
+  "wasmHash": "3f1d53b015cc875ecaef38f0d0542674f84bf509d87323fba33c4ce66c8c676f",
+  "completedAt": "2026-12-17T05:09:56.396Z",
   "assets": [
     {
       "code": "USDC",
@@ -27,23 +27,23 @@
   "transactions": [
     {
       "step": "Fund 5 test USDC",
-      "hash": "7b8636e79377d3ab6770561c50addf9a321a3f3cf5b55395166cace1a8fd81ad"
+      "hash": "238c93d28ab0f5ec84a9632d13f7d589364246e01e1c2d071d50033a84bb2213"
     },
     {
       "step": "Deploy",
-      "hash": "5a2c565c4d57c09e10d8cb88979f2db72bf599f83eaaf4064114d8b5e291fd31"
+      "hash": "3e660490daa7c90ddff4a2e8afb914e6337e2c7b6106641a4908c7bccec3f7bf"
     },
     {
       "step": "issue 8",
-      "hash": "0a07ceb98e29e5b68266b0172d43bc7bc43e38a74a8f508697f7ecba8aef8338"
+      "hash": "89474578866d163faf0551fac333d1854e4cb71d2b27a55ae491b3ba5bee332c"
     },
     {
       "step": "redeem 3",
-      "hash": "aaee01aa7e47f78d9c3b56315e191023797232cf99ef9ecc70610e0b5fd4a34d"
+      "hash": "7a6cb96073c61c1c09c777d2c3281282275dc2309784e3cb93e9e1404f532317"
     },
     {
       "step": "redeem 5",
-      "hash": "cae413152c30076b3b434829e3eb342ee372528bcb3fa35b4eb568d1c7a90ff7"
+      "hash": "65f40eef8ec3981e0f15edf2db3f0d8d9b146fd32c1960d2c1b354433fb46811"
     }
   ],
   "checks": [

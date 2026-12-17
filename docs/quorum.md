@@ -18,16 +18,16 @@ Two colluding operators can fabricate both feeds. The source rounds are operator
 
 [Public deployment](../deployments/quorum-live-manifest.json) · [observations and transaction IDs](../deployments/quorum-live.json) · [systemd operator guide](../ops/quorum/README.md)
 
-On 15 December 2026 UTC, three disposable signer processes on a single host separately queried Chainlink on Base and Arbitrum. Each generated a key locally in memory and independently verified chain IDs, feed descriptions and decimals. A fourth disposable account deployed two relay instances, a clock and a guard, and recorded both guard decisions. The observations used real Chainlink prices. These processes shared a machine and public RPC endpoints, so this test demonstrates a process outage only. It does not establish independent ownership of operators or network infrastructure.
+On 17 December 2026 UTC, three disposable signer processes on a single host separately queried Chainlink on Base and Arbitrum. Each generated a key locally in memory and independently verified chain IDs, feed descriptions and decimals. A fourth disposable account deployed two relay instances, a clock and a guard, and recorded both guard decisions. The observations used real Chainlink prices. These processes shared a machine and public RPC endpoints, so this test demonstrates a process outage only. It does not establish independent ownership of operators or network infrastructure.
 
 | Phase | Index feed | Check feed | Largest gap | On-chain result |
 | --- | --- | --- | ---: | --- |
-| All online | A, B, C | A, B, C | 0.52% | [Accepted at ledger 6267268](https://stellar.expert/explorer/testnet/tx/7dd7ad9768452dc713f78273cb3925d59d70544c552fc86f61668c3896afd443) |
-| C stopped | A, B | A, B | 0.20% | [Accepted at ledger 6267283](https://stellar.expert/explorer/testnet/tx/0043d153951c670df677b4b1cb52af1f406ea177a99682e67ba0625203444742) |
+| All online | A, B, C | A, B, C | 2.32% | [Accepted at ledger 6292225](https://stellar.expert/explorer/testnet/tx/42d0e0d8be8c6d2c937f66968954a6527818ebe43e122993cc1d2e5db11258c0) |
+| C stopped | A, B | A, B | 2.32% | [Accepted at ledger 6292240](https://stellar.expert/explorer/testnet/tx/70e73ef72ea36a952777f3c092fb5a18ec1e13e7a6e6d0ae34039652781bb28a) |
 
-After the first result the coordinator stopped C and waited for its votes to fall outside the 45-second window. Index confirmation advanced 80 seconds and check confirmation advanced 75 seconds. Both participant masks changed from 7 to 3. C's last-seen timestamps stayed fixed. The [index vote](https://stellar.expert/explorer/testnet/tx/50afec4c558b77056e6ea3617d221302da4a58e8554ce89234cf3481fbbce865) and [check vote](https://stellar.expert/explorer/testnet/tx/eeb7122a320fc498567dce745a2f32fe1ca2af5f4f756cd16f49e38dde4b7210) confirmed the second set of prices. The on-chain counters include deployment and waiting time. The two phases are a bounded exercise and do not measure steady-state uptime.
+After the first result the coordinator stopped C and waited for its votes to fall outside the 45-second window. Index confirmation advanced 80 seconds and check confirmation advanced 75 seconds. Both participant masks changed from 7 to 3. C's last-seen timestamps stayed fixed. The [index vote](https://stellar.expert/explorer/testnet/tx/47dce68ff4084e9e844d93720ffa50292bea763e04cd64a2265c7ef7743ef584) and [check vote](https://stellar.expert/explorer/testnet/tx/03fe88e5a810a27aac3e2b02c61fcd3b9ab5965b2c0f9dc0c78469af86972471) confirmed the second set of prices. The on-chain counters include deployment and waiting time. The two phases are a bounded exercise and do not measure steady-state uptime.
 
-A [separate factory](../deployments/threshold-factory.json) used the guard during its fresh interval. A [new sAI vault](https://stellar.expert/explorer/testnet/tx/02f7d0f3ec6ae257fa8d782229e37401289508384536df0a7c86647dd105c082) was created with that factory. All three processes have stopped and their keys were discarded. The last confirmation is valid only through 18:45:33 UTC on 15 December 2026. This makes the opt-in vault a historical example with no subsequent price updates. The original sMAG7 vault and regular Studio factory remain on their previous guard.
+A [separate factory](../deployments/threshold-factory.json) used the guard during its fresh interval. A [new sAI vault](https://stellar.expert/explorer/testnet/tx/801a34f5580238a3292d572561635c393f19bede72c97a029a7a73fb0c6a0beb) was created with that factory. All three processes have stopped and their keys were discarded. The last confirmation is valid only through 05:25:19 UTC on 17 December 2026. This makes the opt-in vault a historical example with no subsequent price updates. The original sMAG7 vault and regular Studio factory remain on their previous guard.
 
 The health check returned exit 0 for signer A while recent and exit 2 for signer C after its silence exceeded 120 seconds, even with the two feeds still accepted. The included operator service checks its configured identity, so two healthy peers cannot mask a local outage.
 
@@ -75,12 +75,12 @@ This exercise writes `deployments/quorum-proof.json` using two throwaway Friendb
 
 Run `node tools/quorum-check.mjs` to check the saved proof against Stellar RPC while the four vote transactions remain in its retention window. This reads both deployed binaries and verifies the target contract, signer set, matching snapshots and false-then-true return values independently of the submission script.
 
-The [saved exercise](../deployments/quorum-proof.json) completed on December 15 at 18:38 UTC. With signer C offline, the isolated [guard](https://stellar.expert/explorer/testnet/contract/CAKTK7NHZZTJRCL453QY7URMEW4SBWPOXFXH7KI7ZSZEWM46LQ62TILF) accepted both seven-stock snapshots with a maximum gap of 49 basis points. The signers stopped after the exercise, so those confirmations are now historical.
+The [saved exercise](../deployments/quorum-proof.json) completed on December 17 at 05:11 UTC. With signer C offline, the isolated [guard](https://stellar.expert/explorer/testnet/contract/CB2IX6CBBCTNGCOKJNUAIBCMW22MSH3LEGITVNAMNP3D46ZULSCOZSE5) accepted both seven-stock snapshots with a maximum gap of 49 basis points. The signers stopped after the exercise, so those confirmations are now historical.
 
 | Scripted feed | Vote A | Vote B |
 | --- | --- | --- |
-| Index | [Waiting](https://stellar.expert/explorer/testnet/tx/94dc9e541dc441533307cde5fdc6c6018287ba0825d33b0d22d06d8af2051fba) | [Confirmed](https://stellar.expert/explorer/testnet/tx/e94128beb405a2bd718dee554d3fdf2f765409c185089ec52882f57af3a8a3f2) |
-| Check | [Confirmed](https://stellar.expert/explorer/testnet/tx/86a39f287bf7ddd7fa928df0607b1142415dda19ae36096227306f50f6769c62) | [Waiting](https://stellar.expert/explorer/testnet/tx/864670948ff1b30bab090d03d2569f2e5e2ef355c405ca791d4603d226f21cd9) |
+| Index | [Waiting](https://stellar.expert/explorer/testnet/tx/423dd351fe76fb7a392a95ff82bf67836ecc623c743f44f745a22043abdbabdd) | [Confirmed](https://stellar.expert/explorer/testnet/tx/87b820634390c96ba43b5e9134a90293a6128ee5fd2e2f238e65a0c11712fea5) |
+| Check | [Confirmed](https://stellar.expert/explorer/testnet/tx/9170f907d0acaebf0b1841a6346b192305fb5ef2bd33a68816d85eadefe9b089) | [Waiting](https://stellar.expert/explorer/testnet/tx/194bd9636c4dfa4072e946b52be51fbba766f18da9b7b461f5d12295f2ab8e4a) |
 
 ## Run separate operators on testnet
 

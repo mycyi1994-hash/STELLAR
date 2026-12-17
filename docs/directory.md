@@ -10,7 +10,7 @@ Open **Studio → Factory → Vault directory** or use `#studio/factory/explore`
 For a vault outside the event window, enter the creator and ticker under **Open an existing index** in Factory. Copy the link from the vault page. The fragment carries a public creator address and ticker, for example:
 
 ```text
-#studio/factory/GB3STHZEA7EAJ567JOJNBMEG777WMNJY7RDGTRUMD3JAA7VAZKZ6DSNG/sAI
+#studio/factory/GDY4Z3CC7KMYEE7JQTPO3BJCAKPFZHHIPTWX43VVCUUTGXCVSMOWIFJB/sAI
 ```
 
 Opening a shared link is read-only. Orbit7 checks the creator and ticker, resolves them through the testnet registry, compares the factory and vault WASM hashes against the bundled deployment record, and validates the guard, dollar asset, weights and policy with the SDK. It repeats these checks against the displayed vault ID before every transaction from this screen. A new deployment checks the factory template before the creator signs. These checks rely on the connected testnet RPC. They attest neither to the creator's reputation nor to future returns. Testnet expiration and resets can invalidate a link.

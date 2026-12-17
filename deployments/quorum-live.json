@@ -1,17 +1,17 @@
 {
   "network": "testnet",
   "scripted": false,
-  "startedAt": "2026-12-15T18:38:45.780Z",
+  "startedAt": "2026-12-17T05:18:29.461Z",
   "contracts": {
-    "indexRelay": "CB32D5KVNPUXTSEPJZQ5HLGXJWQ4NH6VLCZLM5PH22VB7Q4CUYH6WBIA",
-    "checkRelay": "CDIK2P3B6Q45NT3XBSLOI5ZDX6BYXNKQVVJM7ATJLCLXWW7UA2VLAHLN",
-    "clock": "CCBLYHH7VJLZOXPHUL6ENTU7HB4PSK2BDFBULCGHYEM3MZWGT4ABSVK4",
-    "guard": "CAF5APW5LV4SQNL7X3JFI4CL6VBRVCXAPIPNKDRCMY6GXE3G4I7ZOPLN"
+    "indexRelay": "CCBXAA4NIX7POITQAGTDF33CWFXO32EO42P3K22C56CXBG46AMXAVQZQ",
+    "checkRelay": "CC3AUFRNCLIHKWYXYJKMXZ5STYBTIPZUFY6HVMYHSWT7XVTNSEYBVF2C",
+    "clock": "CBDD2NED3BEGJ7U7XYSLKNII2NI2ASTPKLNHSQSGRKERBJCTUHJYD3ZK",
+    "guard": "CB4DIHVB557RFI6WASRDD7RCKX5FKAW3VY4VMWY25HLIWNGEHWEBQBOC"
   },
   "signers": [
-    "GA5YLAYFZ37FJXH4MGIUW2SLF2NSNZBWQNU7QP2VNPYU4V5AKEV4VZLD",
-    "GDUJPVM7IAHGEPUBA3LVT3KMYP3BUOM5IBPK6W5C4YVS7CNMB3R6BZ5Q",
-    "GA4NYEHTXD6QTZ4RM75AVTAZ2RAAJ62A6U54LF4WOPSVUXK34FMOCLUE"
+    "GDAH7DOBXWM4FMG53IYXU5FGCCF542HK6WEJOEHVXSQLLX6MPM5C2GSO",
+    "GDHJ3QBSQ3SZY2JMREL5NWGXCBHM24NQALLSARLSMH5MGIED7GTYIZIK",
+    "GB5CHOQ7SGQRP2SRYCGGZPCQD3DFQRXRGEADSE2NX4P7F4HHWCDSM2K4"
   ],
   "phases": [
     {
@@ -24,61 +24,61 @@
       "votes": [
         {
           "source": "index",
-          "tx": "c9bba2c4d60e94f6c988becb88c8b59def773f86118ceb6c52770d039038e7b1",
+          "tx": "d8cc8f40e35061c21fd995ce932505c9310247cad49a6c5551f7b70f31c2a276",
           "confirmed": false,
-          "observedAt": 1797359948,
-          "ledger": 6267260,
+          "observedAt": 1797484734,
+          "ledger": 6292217,
           "signer": 0
         },
         {
           "source": "index",
-          "tx": "590d50efccc9fbcbebde33127806c75466cf9661632b08fb6c1741607a5d5305",
+          "tx": "81dabb9e1253e7ebac0e7771e43320cf0f8b02370586eb85bcbeafea0631a39f",
           "confirmed": true,
-          "observedAt": 1797359953,
-          "ledger": 6267261,
+          "observedAt": 1797484739,
+          "ledger": 6292219,
           "signer": 1
         },
         {
           "source": "index",
-          "tx": "616dfbde3f1e9f483b9b7e551db6eb1c66aaadb41f7c67b7bf7fd6832a303e72",
+          "tx": "a19d5f8337e2aab4309bd1b3a1ae1a579c371a403919ff3ebe1961a5bea3e5d9",
           "confirmed": true,
-          "observedAt": 1797359963,
-          "ledger": 6267263,
+          "observedAt": 1797484749,
+          "ledger": 6292220,
           "signer": 2
         },
         {
           "source": "check",
-          "tx": "b7acbe69ce71fe9787f257ecf0131e35c3f971d067d96a854b092235632906c4",
+          "tx": "2753b55a1f361093c94a973269abec80759fdcdd345411fa40de2a060ecf856f",
           "confirmed": false,
-          "observedAt": 1797359968,
-          "ledger": 6267264,
+          "observedAt": 1797484754,
+          "ledger": 6292221,
           "signer": 0
         },
         {
           "source": "check",
-          "tx": "9c787b1dd3e0136e6b2f164290e6d2a16ec286d2e4f108108c9a672ebf2f6dfb",
+          "tx": "c0e928507a86da4c924324450d863c86b3b5228f3deb6b2cfdba2507249829d5",
           "confirmed": true,
-          "observedAt": 1797359973,
-          "ledger": 6267266,
+          "observedAt": 1797484759,
+          "ledger": 6292223,
           "signer": 1
         },
         {
           "source": "check",
-          "tx": "1e412c605bd0905d78d191df273013707b27366dc8d3df95042b4fa74c334b58",
+          "tx": "4ecbeb2a58bbfda61dcc1cd4c0a036188029b75f06072539bbb22e4e18cfd291",
           "confirmed": true,
-          "observedAt": 1797359983,
-          "ledger": 6267267,
+          "observedAt": 1797484769,
+          "ledger": 6292224,
           "signer": 2
         }
       ],
       "feeds": {
         "index": {
           "participants": 7,
-          "confirmedAt": 1797359953,
+          "confirmedAt": 1797484739,
           "lastSeen": [
-            1797359948,
-            1797359953,
-            1797359963
+            1797484734,
+            1797484739,
+            1797484749
           ],
           "observedMinutes": 2,
           "confirmedMinutes": 1,
@@ -91,55 +91,55 @@
           "quotes": [
             {
               "symbol": "AAPL",
-              "round": "36893488147419103955",
-              "price": "32912773462",
-              "sourceTime": 1797359385
+              "round": "36893488147419103967",
+              "price": "32849430482",
+              "sourceTime": 1797473659
             },
             {
               "symbol": "MSFT",
-              "round": "36893488147419104291",
-              "price": "42271858451",
-              "sourceTime": 1797359545
+              "round": "36893488147419104307",
+              "price": "42666602357",
+              "sourceTime": 1797473535
             },
             {
               "symbol": "NVDA",
-              "round": "36893488147419105803",
-              "price": "12132022786",
-              "sourceTime": 1797358460
+              "round": "36893488147419105863",
+              "price": "12606350933",
+              "sourceTime": 1797482632
             },
             {
               "symbol": "AMZN",
-              "round": "36893488147419104454",
-              "price": "25376552500",
-              "sourceTime": 1797358880
+              "round": "36893488147419104475",
+              "price": "25170937598",
+              "sourceTime": 1797473593
             },
             {
               "symbol": "META",
-              "round": "36893488147419105094",
-              "price": "66978598274",
-              "sourceTime": 1797355064
+              "round": "36893488147419105130",
+              "price": "68494440433",
+              "sourceTime": 1797476453
             },
             {
               "symbol": "TSLA",
-              "round": "36893488147419105301",
-              "price": "36648550000",
-              "sourceTime": 1797359372
+              "round": "36893488147419105334",
+              "price": "36965353504",
+              "sourceTime": 1797475496
             },
             {
               "symbol": "GOOGL",
-              "round": "36893488147419104456",
-              "price": "26515263450",
-              "sourceTime": 1797355981
+              "round": "36893488147419104477",
+              "price": "26933266972",
+              "sourceTime": 1797475508
             }
           ]
         },
         "check": {
           "participants": 7,
-          "confirmedAt": 1797359973,
+          "confirmedAt": 1797484759,
           "lastSeen": [
-            1797359968,
-            1797359973,
-            1797359983
+            1797484754,
+            1797484759,
+            1797484769
           ],
           "observedMinutes": 2,
           "confirmedMinutes": 1,
@@ -152,55 +152,55 @@
           "quotes": [
             {
               "symbol": "AAPL",
-              "round": "36893488147419104566",
-              "price": "32845500000",
-              "sourceTime": 1797359704
+              "round": "36893488147419104577",
+              "price": "32674000000",
+              "sourceTime": 1797443471
             },
             {
               "symbol": "MSFT",
-              "round": "36893488147419104974",
-              "price": "42350000000",
-              "sourceTime": 1797355360
+              "round": "36893488147419104986",
+              "price": "42331000000",
+              "sourceTime": 1797454585
             },
             {
               "symbol": "NVDA",
-              "round": "36893488147419106105",
-              "price": "12112000000",
-              "sourceTime": 1797358690
+              "round": "36893488147419106136",
+              "price": "12320000000",
+              "sourceTime": 1797454810
             },
             {
               "symbol": "AMZN",
-              "round": "36893488147419105011",
-              "price": "25426999999",
-              "sourceTime": 1797352904
+              "round": "36893488147419105032",
+              "price": "25063000000",
+              "sourceTime": 1797454497
             },
             {
               "symbol": "META",
-              "round": "36893488147419105435",
-              "price": "66628000000",
-              "sourceTime": 1797359377
+              "round": "36893488147419105454",
+              "price": "67767000000",
+              "sourceTime": 1797448236
             },
             {
               "symbol": "TSLA",
-              "round": "36893488147419106286",
-              "price": "36620000000",
-              "sourceTime": 1797359709
+              "round": "36893488147419106308",
+              "price": "36555000000",
+              "sourceTime": 1797458056
             },
             {
               "symbol": "GOOGL",
-              "round": "36893488147419105051",
-              "price": "26515999999",
-              "sourceTime": 1797355392
+              "round": "36893488147419105064",
+              "price": "26639000000",
+              "sourceTime": 1797448221
             }
           ]
         }
       },
       "verdict": {
         "reason": 0,
-        "maxGapBps": 52,
-        "tx": "7dd7ad9768452dc713f78273cb3925d59d70544c552fc86f61668c3896afd443",
-        "ledger": 6267268,
-        "oldestConfirmed": 1797359953
+        "maxGapBps": 232,
+        "tx": "42d0e0d8be8c6d2c937f66968954a6527818ebe43e122993cc1d2e5db11258c0",
+        "ledger": 6292225,
+        "oldestConfirmed": 1797484739
       }
     },
     {
@@ -212,45 +212,45 @@
       "votes": [
         {
           "source": "index",
-          "tx": "aaca2e341160477f694b0af09d15a982903af170b2833ecd093be7e26612e626",
+          "tx": "847d73f7e3b41d193e98ff3b8fc07efb32cc1d66b3b1a6970a29d867f26542a8",
           "confirmed": false,
-          "observedAt": 1797360033,
-          "ledger": 6267277,
+          "observedAt": 1797484819,
+          "ledger": 6292234,
           "signer": 0
         },
         {
           "source": "index",
-          "tx": "50afec4c558b77056e6ea3617d221302da4a58e8554ce89234cf3481fbbce865",
+          "tx": "47dce68ff4084e9e844d93720ffa50292bea763e04cd64a2265c7ef7743ef584",
           "confirmed": true,
-          "observedAt": 1797360038,
-          "ledger": 6267279,
+          "observedAt": 1797484824,
+          "ledger": 6292236,
           "signer": 1
         },
         {
           "source": "check",
-          "tx": "594e86dc253b861714ccae13dd623ee4b63fd749658d36ab458792124c320194",
+          "tx": "ee6db66c12aef60a869ce2d4c37cf9d3eb3fa76f858eac4a9ca047eee2250f0d",
           "confirmed": false,
-          "observedAt": 1797360048,
-          "ledger": 6267280,
+          "observedAt": 1797484834,
+          "ledger": 6292238,
           "signer": 0
         },
         {
           "source": "check",
-          "tx": "eeb7122a320fc498567dce745a2f32fe1ca2af5f4f756cd16f49e38dde4b7210",
+          "tx": "03fe88e5a810a27aac3e2b02c61fcd3b9ab5965b2c0f9dc0c78469af86972471",
           "confirmed": true,
-          "observedAt": 1797360058,
-          "ledger": 6267282,
+          "observedAt": 1797484844,
+          "ledger": 6292239,
           "signer": 1
         }
       ],
       "feeds": {
         "index": {
           "participants": 3,
-          "confirmedAt": 1797360033,
+          "confirmedAt": 1797484819,
           "lastSeen": [
-            1797360033,
-            1797360038,
-            1797359963
+            1797484819,
+            1797484824,
+            1797484749
           ],
           "observedMinutes": 3,
           "confirmedMinutes": 2,
@@ -263,119 +263,119 @@
           "quotes": [
             {
               "symbol": "AAPL",
-              "round": "36893488147419103955",
-              "price": "32912773462",
-              "sourceTime": 1797359385
+              "round": "36893488147419103967",
+              "price": "32849430482",
+              "sourceTime": 1797473659
             },
             {
               "symbol": "MSFT",
-              "round": "36893488147419104291",
-              "price": "42271858451",
-              "sourceTime": 1797359545
+              "round": "36893488147419104307",
+              "price": "42666602357",
+              "sourceTime": 1797473535
             },
             {
               "symbol": "NVDA",
-              "round": "36893488147419105803",
-              "price": "12132022786",
-              "sourceTime": 1797358460
+              "round": "36893488147419105863",
+              "price": "12606350933",
+              "sourceTime": 1797482632
             },
             {
               "symbol": "AMZN",
-              "round": "36893488147419104454",
-              "price": "25376552500",
-              "sourceTime": 1797358880
+              "round": "36893488147419104475",
+              "price": "25170937598",
+              "sourceTime": 1797473593
             },
             {
               "symbol": "META",
-              "round": "36893488147419105095",
-              "price": "66642055203",
-              "sourceTime": 1797360017
+              "round": "36893488147419105130",
+              "price": "68494440433",
+              "sourceTime": 1797476453
             },
             {
               "symbol": "TSLA",
-              "round": "36893488147419105301",
-              "price": "36648550000",
-              "sourceTime": 1797359372
+              "round": "36893488147419105334",
+              "price": "36965353504",
+              "sourceTime": 1797475496
             },
             {
               "symbol": "GOOGL",
-              "round": "36893488147419104456",
-              "price": "26515263450",
-              "sourceTime": 1797355981
+              "round": "36893488147419104477",
+              "price": "26933266972",
+              "sourceTime": 1797475508
             }
           ]
         },
         "check": {
           "participants": 3,
-          "confirmedAt": 1797360048,
+          "confirmedAt": 1797484834,
           "lastSeen": [
-            1797360048,
-            1797360058,
-            1797359983
+            1797484834,
+            1797484844,
+            1797484769
           ],
-          "observedMinutes": 4,
+          "observedMinutes": 3,
           "confirmedMinutes": 2,
           "participationPct": [
-            50,
-            50,
-            25
+            66.67,
+            66.67,
+            33.33
           ],
-          "confirmationPct": 50,
+          "confirmationPct": 66.67,
           "quotes": [
             {
               "symbol": "AAPL",
-              "round": "36893488147419104566",
-              "price": "32845500000",
-              "sourceTime": 1797359704
+              "round": "36893488147419104577",
+              "price": "32674000000",
+              "sourceTime": 1797443471
             },
             {
               "symbol": "MSFT",
-              "round": "36893488147419104974",
-              "price": "42350000000",
-              "sourceTime": 1797355360
+              "round": "36893488147419104986",
+              "price": "42331000000",
+              "sourceTime": 1797454585
             },
             {
               "symbol": "NVDA",
-              "round": "36893488147419106105",
-              "price": "12112000000",
-              "sourceTime": 1797358690
+              "round": "36893488147419106136",
+              "price": "12320000000",
+              "sourceTime": 1797454810
             },
             {
               "symbol": "AMZN",
-              "round": "36893488147419105011",
-              "price": "25426999999",
-              "sourceTime": 1797352904
+              "round": "36893488147419105032",
+              "price": "25063000000",
+              "sourceTime": 1797454497
             },
             {
               "symbol": "META",
-              "round": "36893488147419105435",
-              "price": "66628000000",
-              "sourceTime": 1797359377
+              "round": "36893488147419105454",
+              "price": "67767000000",
+              "sourceTime": 1797448236
             },
             {
               "symbol": "TSLA",
-              "round": "36893488147419106286",
-              "price": "36620000000",
-              "sourceTime": 1797359709
+              "round": "36893488147419106308",
+              "price": "36555000000",
+              "sourceTime": 1797458056
             },
             {
               "symbol": "GOOGL",
-              "round": "36893488147419105051",
-              "price": "26515999999",
-              "sourceTime": 1797355392
+              "round": "36893488147419105064",
+              "price": "26639000000",
+              "sourceTime": 1797448221
             }
           ]
         }
       },
       "verdict": {
         "reason": 0,
-        "maxGapBps": 20,
-        "tx": "0043d153951c670df677b4b1cb52af1f406ea177a99682e67ba0625203444742",
-        "ledger": 6267283,
-        "oldestConfirmed": 1797360033
+        "maxGapBps": 232,
+        "tx": "70e73ef72ea36a952777f3c092fb5a18ec1e13e7a6e6d0ae34039652781bb28a",
+        "ledger": 6292240,
+        "oldestConfirmed": 1797484819
       }
     }
   ],
   "workersStopped": true,
-  "stoppedAt": "2026-12-15T18:41:09.756Z"
+  "stoppedAt": "2026-12-17T05:20:56.179Z"
 }

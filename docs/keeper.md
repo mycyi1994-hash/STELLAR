@@ -20,9 +20,9 @@ The example uses a new, disposable testnet account to seed a separate 60% Apple,
 
 | Operation | Observed result |
 | --- | --- |
-| [Registry entry](https://stellar.expert/explorer/testnet/tx/bc43b5484f08113965e5ff16f359c06d9fb0f855839e5c0b1329b6bf2b82ecd3) | New sTICK index, one-day rebalance interval |
-| [Buy order](https://stellar.expert/explorer/testnet/tx/aab60827ed800623156d2a710e83e5317bad8014bc2a51f1fb85177bfc35d9ff) | 25 test USDC committed. The first cycle waited for a fresh quote. |
-| [Keeper settlement](https://stellar.expert/explorer/testnet/tx/7ca4e69eaf890509cc5eb44e17ecbbff41155a5e88e64111d9931ba4e864f7b6) | Ledger 6267242. One fill, 0.2495 sTICK credited and 0.05 test USDC in trading fees. |
+| [Registry entry](https://stellar.expert/explorer/testnet/tx/1c6dd920816cc16e3ebad03951764b948e991e87f1d14fba290ec7751babbea2) | New sTICK index, one-day rebalance interval |
+| [Buy order](https://stellar.expert/explorer/testnet/tx/6dfdb3a4ca5afbf8b320d90a1397124b9dd08a77189518b4394459b104892560) | 25 test USDC committed. The first cycle waited for a fresh quote. |
+| [Keeper settlement](https://stellar.expert/explorer/testnet/tx/72939aeb54aa9bb12061c86a3821b9eccb330c7d3c974e3fd8de5e67bd1ab3a9) | Ledger 6292168. One fill, 0.2495 sTICK credited and 0.05 test USDC in trading fees. |
 | Follow-up | The keeper reconciled its pending hash and found no remaining orders. |
 
 To create another isolated vault and replace the recording, use `node tools/keeper-proof.mjs --send` during a live market session. This uses new testnet accounts, discards the keys and cannot recover the test balances. It makes no changes to any other vault.

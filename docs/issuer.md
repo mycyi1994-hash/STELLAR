@@ -1,16 +1,16 @@
 # External asset pilot on Stellar testnet
 
-One whole receipt in [this basket](https://stellar.expert/explorer/testnet/contract/CC2Z4X2NRA26KZNPCTY67LEUPM3NL3A7AHJR2HCP7G4IAHNYQTFNHOBZ) redeems for **0.25 test USDC and 0.125 test XLM**. The holder receives the original assets back in kind. The test uses the [published Circle testnet issuer](https://developers.circle.com/stablecoins/usdc-contract-addresses) and Stellar's native test asset. No equity issuer, stock transfer, or claim on an off-chain security is involved.
+One whole receipt in [this basket](https://stellar.expert/explorer/testnet/contract/CANGSPUJ2DYNSEXFLYVFWZSDDT3AWMOCWK443RC3UBOJKPJWUYITC4BI) redeems for **0.25 test USDC and 0.125 test XLM**. The holder receives the original assets back in kind. The test uses the [published Circle testnet issuer](https://developers.circle.com/stablecoins/usdc-contract-addresses) and Stellar's native test asset. No equity issuer, stock transfer, or claim on an off-chain security is involved.
 
 ## Recorded trial
 
-A fresh account used Friendbot XLM to [obtain 5 test USDC](https://stellar.expert/explorer/testnet/tx/7b8636e79377d3ab6770561c50addf9a321a3f3cf5b55395166cace1a8fd81ad) on Stellar's DEX. It [deployed the basket](https://stellar.expert/explorer/testnet/tx/5a2c565c4d57c09e10d8cb88979f2db72bf599f83eaaf4064114d8b5e291fd31) with the same optimized code as the prior [mock asset experiment](backing.md).
+A fresh account used Friendbot XLM to [obtain 5 test USDC](https://stellar.expert/explorer/testnet/tx/238c93d28ab0f5ec84a9632d13f7d589364246e01e1c2d071d50033a84bb2213) on Stellar's DEX. It [deployed the basket](https://stellar.expert/explorer/testnet/tx/3e660490daa7c90ddff4a2e8afb914e6337e2c7b6106641a4908c7bccec3f7bf) with the same optimized code as the prior [mock asset experiment](backing.md).
 
 | Confirmed operation | Ledger | Lots outstanding | Basket USDC | Basket XLM | Holder USDC |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| [Issue 8](https://stellar.expert/explorer/testnet/tx/0a07ceb98e29e5b68266b0172d43bc7bc43e38a74a8f508697f7ecba8aef8338) | 6265904 | 8 | 2 | 1 | 3 |
-| [Redeem 3](https://stellar.expert/explorer/testnet/tx/aaee01aa7e47f78d9c3b56315e191023797232cf99ef9ecc70610e0b5fd4a34d) | 6265914 | 5 | 1.25 | 0.625 | 3.75 |
-| [Redeem 5](https://stellar.expert/explorer/testnet/tx/cae413152c30076b3b434829e3eb342ee372528bcb3fa35b4eb568d1c7a90ff7) | 6265920 | 0 | 0 | 0 | 5 |
+| [Issue 8](https://stellar.expert/explorer/testnet/tx/89474578866d163faf0551fac333d1854e4cb71d2b27a55ae491b3ba5bee332c) | 6292106 | 8 | 2 | 1 | 3 |
+| [Redeem 3](https://stellar.expert/explorer/testnet/tx/7a6cb96073c61c1c09c777d2c3281282275dc2309784e3cb93e9e1404f532317) | 6292107 | 5 | 1.25 | 0.625 | 3.75 |
+| [Redeem 5](https://stellar.expert/explorer/testnet/tx/65f40eef8ec3981e0f15edf2db3f0d8d9b146fd32c1960d2c1b354433fb46811) | 6292108 | 0 | 0 | 0 | 5 |
 
 The [record](../deployments/issuer-testnet.json) contains snapshots taken immediately after each transaction. Later activity may change current reserves. XLM transfers in the table exclude the transaction fees paid separately by the account.
 
@@ -30,7 +30,7 @@ The RPC checker compares the contract code and ingredient list, validates the me
 Simulate a fresh deposit for a public testnet address with an authorized USDC trustline. The preview never signs or broadcasts. This example uses the public address from the recorded run.
 
 ```sh
-node tools/issuer-preview.mjs issue 1 GBD47YGHSZJFJEHOWQPVXXVP4MQHWTRD7ZQYKOOHXZVJYPOBSTE7RKNO
+node tools/issuer-preview.mjs issue 1 GAO2XARR6R75JBRGNSEPVU3LD73WISU2RQLJUOOB54HSPYCPIEKITPQ2
 ```
 
 A new trial needs the pinned Rust toolchain, Stellar CLI 30.0.1 with its optimizer, Friendbot, the testnet DEX, Horizon and RPC. This signs testnet transactions with a new disposable key held only in memory. The script writes a fresh file under `target/`. The deployed contract referenced by Studio is unchanged.

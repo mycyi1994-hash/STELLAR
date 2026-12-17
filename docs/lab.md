@@ -41,7 +41,7 @@ node --experimental-strip-types tools/lab.mjs early 780 --submit
 
 ## Recorded early close
 
-[This transaction](https://stellar.expert/explorer/testnet/tx/83b8a64614a22c961eaffbe38f3c897dc8bbb8acf0c5ce1496af0194a3c13c25) replays the start of the 13:00 New York early close on Dec 24, 2026. Both feeds agree. MarketClock reports state 3, so PriceGuard returns reason 4 (closed). The guard and fixture addresses are recorded in [lab-testnet.json](../deployments/lab-testnet.json).
+[This transaction](https://stellar.expert/explorer/testnet/tx/be0c004906ba5444bad32eaff7f01bfbb1ca57b17e099e1ff9efe09148437e63) replays the start of the 13:00 New York early close on Dec 24, 2026. Both feeds agree. MarketClock reports state 3, so PriceGuard returns reason 4 (closed). The guard and fixture addresses are recorded in [lab-testnet.json](../deployments/lab-testnet.json).
 
 Run `node tools/lab-verify.mjs` to compare the deployed code against the local fixture and the app’s guard, inspect the isolated configuration and repeat the verdict through read-only calls. The script also checks the original transaction while available in the RPC history.
 

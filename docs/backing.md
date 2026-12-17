@@ -13,11 +13,11 @@ Each bTEST lot represents 0.25 O7MOCKA and 0.125 O7MOCKB. After each transaction
 
 | Transaction | Lots outstanding | O7MOCKA held | O7MOCKB held |
 | --- | ---: | ---: | ---: |
-| [Issue 8](https://stellar.expert/explorer/testnet/tx/3ac94b378979ce7eff610637c754a93d29f405c7adecabfb60383977ceb3a00a) | 8 | 2 | 1 |
-| [Redeem 3](https://stellar.expert/explorer/testnet/tx/e80a681eb1823d5bcbe5fcde4fc39d4d1a89f79132d405034432f79c6449620e) | 5 | 1.25 | 0.625 |
-| [Redeem 5](https://stellar.expert/explorer/testnet/tx/fccba697ed60428f944dcb7695ccf0bdb0e6e5a439188f8ce56eaea92b1914e5) | 0 | 0 | 0 |
+| [Issue 8](https://stellar.expert/explorer/testnet/tx/8f79ce64507c0533380b5899fc48f4e065b00bef76a7ee318a97b9f0d7fe54ff) | 8 | 2 | 1 |
+| [Redeem 3](https://stellar.expert/explorer/testnet/tx/41093ab44578878063f01aa99e667f919e5d49921d3250ed58997f487eb9eb8a) | 5 | 1.25 | 0.625 |
+| [Redeem 5](https://stellar.expert/explorer/testnet/tx/1d4ea0d4d78ff5fe3911c769c15acc8c3a890d71b2e672f7b184fbde629c4735) | 0 | 0 | 0 |
 
-A [second testnet run](../deployments/backing-hybrid-testnet.json) designated O7MOCKS as a simulated synthetic component. It followed the same sequence of [8 lots issued](https://stellar.expert/explorer/testnet/tx/fd7495d25ee0aa8720b259a9eb1ae7f759625b253903f9ca6ea1cc2772b1901b), [3 redeemed](https://stellar.expert/explorer/testnet/tx/ccb9e8fe244cb6f8722f723f6d0665901cc346c88c3a74e14c5b0550e73baa47) and [5 redeemed](https://stellar.expert/explorer/testnet/tx/58468485317d3742a4b1b8204d3f5e4011439201299b7231fa9b87b64bd6b63c).
+A [second testnet run](../deployments/backing-hybrid-testnet.json) designated O7MOCKS as a simulated synthetic component. It followed the same sequence of [8 lots issued](https://stellar.expert/explorer/testnet/tx/13fabb8e20316d0af71823546d57bca01c26a8c57a20d7c6e4b486c53f155c5a), [3 redeemed](https://stellar.expert/explorer/testnet/tx/c5efe44bd773c3dfb25d5dee7e30add327329aebc773c92cb1a1fee16a164113) and [5 redeemed](https://stellar.expert/explorer/testnet/tx/4795f9ff286b7b1f629e1ae0dc676235947e49b691090c63b0dd1a1f1b394b55).
 
 ## Reproduce
 

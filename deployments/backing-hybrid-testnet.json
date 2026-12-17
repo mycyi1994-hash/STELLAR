@@ -2,20 +2,20 @@
   "network": "testnet",
   "mockAssets": true,
   "hybrid": true,
-  "completedAt": "2026-12-15T16:11:01.311Z",
-  "contract": "CAUDAZFZQNO5HKYEUO4HKPW4XDWYPJ4QSJLR2T7VJPNHLFRBQTVCYQDA",
-  "wasmHash": "4f0e4191947d617ff72b3936a2e14166b30d930baee88a14e3cc8180a0e1be84",
-  "holder": "GBXO2WYKATHI32PFD6EEEFQZMJDVFL2XXELC3PVQDJEG3PUGPY3DO3NX",
-  "issuer": "GBMAQB7KHO4FFVUM3SM3KHA4VFLKH2OQIWA6UJ6RGZCV2QC5FKY4HFTE",
+  "completedAt": "2026-12-17T05:09:21.739Z",
+  "contract": "CAIHMY6ZVHYT3WLGVZTW3TJXN25YNXO7PVDUSSYQRIZCKTRZ46F3GPGE",
+  "wasmHash": "3f1d53b015cc875ecaef38f0d0542674f84bf509d87323fba33c4ce66c8c676f",
+  "holder": "GA5AR72DJP3BYDOXV7DEJMOETW7NSJPR6KG2GYIKMNVHPBWBYKNQ46UM",
+  "issuer": "GDOS6C7NOD6PCTU2OYREUSZ6BVCLRLUVY6CAUFZCB3PEVL6TIOPYL2DW",
   "assets": [
     {
-      "token": "CAMN5KABZRW2ZNTKLWOAR72ELNQV53ODYR476LLLH6RQ3EVTYQJAENCM",
+      "token": "CAXOX37M5J7DMC35RZ4CTDCAMLRHEBXD6YFREW5JOXGYETJF45AWPYHY",
       "units": "2500000",
       "synthetic": false,
       "code": "O7MOCKA"
     },
     {
-      "token": "CA5EZ6DEDWAN6JBDWAK4LN6S57V4XRTUAG6Q3LEUW7OCUDXBL6FH7O7K",
+      "token": "CCIBHLDBA6Z3F67EBDYVTTYEOKSDO2JITK3XQQBPAGBPQZIAK4PGFJEC",
       "units": "1250000",
       "synthetic": true,
       "code": "O7MOCKS"
@@ -24,35 +24,35 @@
   "transactions": [
     {
       "step": "Issue mock assets",
-      "hash": "01b9b99539275457b62b56c961a1a0d220f27d246e801e2d95f310450a6223bb"
+      "hash": "1dd195ea3dfe815f4837df2e3362b6f889aad9120b19c321327ebc9430400add"
     },
     {
       "step": "O7MOCKA",
-      "hash": "a36fc1cb727d810e568c5956fa4ca1da9adb69f32953a576b98a3f07885918d5"
+      "hash": "c57d3ea91a2ac39ac73133652ab6f8d2b7ba3d12492fbfe757b7738972413e72"
     },
     {
       "step": "O7MOCKS",
-      "hash": "a502c2a1c4e73ae871be0549d1f7ff28897c0105883301472d9aa0ef25029258"
+      "hash": "243a7d5241f8d539c980fcd21bc9ebcf38ef6f0c2ffb5034dbfd6eee7838ecec"
     },
     {
       "step": "Upload basket",
-      "hash": "cb823a79d4d1a3c4708120125f0bd754cd7155c06eeba3c996e9db6b85312305"
+      "hash": "67bc0c88c65f9498de6176edb74a0e98092f080ef864cdc46bc0b9c0e095de56"
     },
     {
       "step": "Deploy",
-      "hash": "6adf6eefa45f6f6293d6bf9ed1f1cc13d347416fd6a1f277262425a415d01e46"
+      "hash": "875c3db3401c07bbf26fbaa942c1f4e1858e6919e17175e0ae5c182940fe1c33"
     },
     {
       "step": "issue 8",
-      "hash": "fd7495d25ee0aa8720b259a9eb1ae7f759625b253903f9ca6ea1cc2772b1901b"
+      "hash": "13fabb8e20316d0af71823546d57bca01c26a8c57a20d7c6e4b486c53f155c5a"
     },
     {
       "step": "redeem 3",
-      "hash": "ccb9e8fe244cb6f8722f723f6d0665901cc346c88c3a74e14c5b0550e73baa47"
+      "hash": "c5efe44bd773c3dfb25d5dee7e30add327329aebc773c92cb1a1fee16a164113"
     },
     {
       "step": "redeem 5",
-      "hash": "58468485317d3742a4b1b8204d3f5e4011439201299b7231fa9b87b64bd6b63c"
+      "hash": "4795f9ff286b7b1f629e1ae0dc676235947e49b691090c63b0dd1a1f1b394b55"
     }
   ],
   "checks": [
@@ -63,7 +63,7 @@
           "held": "20000000",
           "leg": {
             "synthetic": false,
-            "token": "CAMN5KABZRW2ZNTKLWOAR72ELNQV53ODYR476LLLH6RQ3EVTYQJAENCM",
+            "token": "CAXOX37M5J7DMC35RZ4CTDCAMLRHEBXD6YFREW5JOXGYETJF45AWPYHY",
             "units": "2500000"
           },
           "required": "20000000"
@@ -72,7 +72,7 @@
           "held": "10000000",
           "leg": {
             "synthetic": true,
-            "token": "CA5EZ6DEDWAN6JBDWAK4LN6S57V4XRTUAG6Q3LEUW7OCUDXBL6FH7O7K",
+            "token": "CCIBHLDBA6Z3F67EBDYVTTYEOKSDO2JITK3XQQBPAGBPQZIAK4PGFJEC",
             "units": "1250000"
           },
           "required": "10000000"
@@ -86,7 +86,7 @@
           "held": "12500000",
           "leg": {
             "synthetic": false,
-            "token": "CAMN5KABZRW2ZNTKLWOAR72ELNQV53ODYR476LLLH6RQ3EVTYQJAENCM",
+            "token": "CAXOX37M5J7DMC35RZ4CTDCAMLRHEBXD6YFREW5JOXGYETJF45AWPYHY",
             "units": "2500000"
           },
           "required": "12500000"
@@ -95,7 +95,7 @@
           "held": "6250000",
           "leg": {
             "synthetic": true,
-            "token": "CA5EZ6DEDWAN6JBDWAK4LN6S57V4XRTUAG6Q3LEUW7OCUDXBL6FH7O7K",
+            "token": "CCIBHLDBA6Z3F67EBDYVTTYEOKSDO2JITK3XQQBPAGBPQZIAK4PGFJEC",
             "units": "1250000"
           },
           "required": "6250000"
@@ -109,7 +109,7 @@
           "held": "0",
           "leg": {
             "synthetic": false,
-            "token": "CAMN5KABZRW2ZNTKLWOAR72ELNQV53ODYR476LLLH6RQ3EVTYQJAENCM",
+            "token": "CAXOX37M5J7DMC35RZ4CTDCAMLRHEBXD6YFREW5JOXGYETJF45AWPYHY",
             "units": "2500000"
           },
           "required": "0"
@@ -118,7 +118,7 @@
           "held": "0",
           "leg": {
             "synthetic": true,
-            "token": "CA5EZ6DEDWAN6JBDWAK4LN6S57V4XRTUAG6Q3LEUW7OCUDXBL6FH7O7K",
+            "token": "CCIBHLDBA6Z3F67EBDYVTTYEOKSDO2JITK3XQQBPAGBPQZIAK4PGFJEC",
             "units": "1250000"
           },
           "required": "0"

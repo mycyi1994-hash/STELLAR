@@ -15,9 +15,9 @@ Add `-- --live` to run read-only testnet checks from the clean install. This che
 
 ```sh
 npm --prefix sdk run release:check -- --live
-(cd sdk/dist-release && sha256sum -c orbit7-sdk-0.3.0.tgz.sha256)
+(cd sdk/dist-release && sha256sum -c orbit7-sdk-0.3.1.tgz.sha256)
 npm run build
-cmp sdk/dist-release/orbit7-sdk-0.3.0.tgz web/dist/orbit7-sdk-0.3.0.tgz
+cmp sdk/dist-release/orbit7-sdk-0.3.1.tgz web/dist/orbit7-sdk-0.3.1.tgz
 ```
 
 The install may fetch public dependencies from the npm registry. Only the publish simulation is forced offline. Generated tarballs stay out of Git. Use the same source revision, Node, npm and TypeScript versions when comparing builds. The web artifact and verified tarball should be compared on the same machine. The SDK pins its direct dependency. This check makes no claim that future installations will resolve identical transitive dependencies.

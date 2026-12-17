@@ -1,6 +1,6 @@
 {
   "network": "testnet",
-  "basketWasmHash": "4f0e4191947d617ff72b3936a2e14166b30d930baee88a14e3cc8180a0e1be84",
+  "basketWasmHash": "3f1d53b015cc875ecaef38f0d0542674f84bf509d87323fba33c4ce66c8c676f",
   "maxLots": 100,
   "assets": [
     {
