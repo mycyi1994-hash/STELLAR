@@ -18,7 +18,11 @@ fuzz_target!(|x: (i128, i128)| {
         .and_then(|d| d.checked_mul(10_000))
         .is_none()
     {
-        assert_eq!(gap_bps(price, check), u32::MAX, "price {price} check {check}");
+        assert_eq!(
+            gap_bps(price, check),
+            u32::MAX,
+            "price {price} check {check}"
+        );
         return;
     }
     let g = gap_bps(price, check);
