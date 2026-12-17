@@ -107,7 +107,7 @@
  "setup": {
   "usdc_purchases": 100
  },
- "confirmed_total": 20204,
+ "confirmed_total": 20382,
  "runs": [
   {
    "note": "One run, simulated resources padded (instructions x1.3, reads and writes x1.2 + 1000 bytes, fee x1.5); the app and relayer pad instructions x1.25.",
@@ -230,8 +230,8 @@
   }
  ],
  "unwind": {
-  "confirmed": 29,
-  "failed": 0
+  "confirmed": 207,
+  "failed": 2
  },
  "vault_before": {
   "at": "2026-12-17T05:20:20.795Z",
@@ -262,7 +262,35 @@
   },
   "total_supply": "19940000"
  },
- "vault_after": null,
+ "vault_after": {
+  "at": "2026-12-17T15:03:06.045Z",
+  "pool": {
+   "assets": "151538715722",
+   "exposure_bps": "136",
+   "last_rebalance": "1797483524",
+   "liability": "2046541005",
+   "lp_equity": "149492174717",
+   "lp_supply": "150000000000",
+   "open_orders": 0,
+   "paused": false,
+   "pending_usd": "0",
+   "supply": "19940000"
+  },
+  "nav": {
+   "blocked_by": 0,
+   "closes_at": "1797642000",
+   "live": true,
+   "max_gap_bps": 32,
+   "nav": "10263495514",
+   "next_open": "0",
+   "oldest_check": "1797519764",
+   "oldest_source_time": "1797517712",
+   "state": 0,
+   "stretch_open": "1797210000",
+   "tradable": true
+  },
+  "total_supply": "19940000"
+ },
  "previous": [
   {
    "vault": "CBM2AETWALFGHGAH6PUICDVCCCO2CSZF3ILBKDPGHOMC725LISKWT5EP",

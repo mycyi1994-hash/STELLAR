@@ -46,6 +46,8 @@ export async function studioScenes(page, scene, enter = async () => {}) {
   await pause(3000);
 
   scene("Every Studio result links to a testnet transaction");
+  const records = page.locator("details.proof-history");
+  if (!(await records.evaluate((d) => d.open))) await records.locator(":scope > summary").click();
   await page.getByRole("button", { name: "Hybrid", exact: true }).scrollIntoViewIfNeeded();
   await pause(800);
   await page.getByRole("button", { name: "Hybrid", exact: true }).click();
