@@ -1,4 +1,5 @@
 import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
+import { Boundary } from "./Boundary";
 import { Activity, Blocks, FileCheck2, Code2, FlaskConical, Scale, LoaderCircle } from "lucide-react";
 import type { Market } from "./chain";
 import type { Account } from "./account";
@@ -44,6 +45,7 @@ export default function Studio(props: StudioProps) {
           </a>
         ))}
       </nav>
+      <Boundary key={page} area={page}>
       <Suspense
         fallback={
           <div className="center-pad" role="status">
@@ -58,6 +60,7 @@ export default function Studio(props: StudioProps) {
         {page === "ops" && <Operations {...props} />}
         {page === "proof" && <Proof market={props.market} />}
       </Suspense>
+      </Boundary>
     </main>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
-import { scValToNative } from "@stellar/stellar-sdk";
+import { scValToNative, type rpc } from "@stellar/stellar-sdk";
 import { BLEND, C, DEPLOY, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
 import { age } from "./lib";
 import type { audit } from "./roundAudit";
@@ -115,27 +115,47 @@ function AuditRounds() {
     </section>
   );
 }
+// The RPC returns events oldest first, so read the newest ledgers first and step back: the latest
+// event of each kind wins even when scripted traffic fills thousands of vault events per window.
+// The quiet contracts (relays, Blend pool) are read apart from the busy vault so it cannot crowd them out.
+type Row = { name: string; tx: string; ledger: number };
+async function latest(sequence: number, contractIds: string[], kinds: string[]) {
+  const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds }];
+  const found = new Map<string, Row>();
+  let end = sequence + 1;
+  let limited = false;
+  for (const span of [10, 50, 200]) {
+    const start = Math.max(1, sequence - span + 1);
+    const batch: rpc.Api.EventResponse[] = [];
+    let page = await server.getEvents({ startLedger: start, endLedger: end, limit: 200, filters });
+    for (let n = 1; ; n++) {
+      batch.push(...page.events.filter((e) => e.ledger < end));
+      const last = page.events.at(-1);
+      if (page.events.length < 200 || !last || last.ledger >= end) break;
+      if (n === 5) {
+        limited = true;
+        break;
+      }
+      page = await server.getEvents({ cursor: page.cursor, limit: 200, filters });
+    }
+    for (const e of batch.reverse()) {
+      if (!e.topic.length) continue;
+      const name = String(scValToNative(e.topic[0]));
+      if (kinds.includes(name) && !found.has(name)) found.set(name, { name, tx: e.txHash, ledger: e.ledger });
+    }
+    end = start;
+    if (start === 1 || found.size === kinds.length) break;
+  }
+  return { rows: [...found.values()], limited };
+}
 async function activity() {
   const { sequence } = await server.getLatestLedger();
-  const startLedger = Math.max(1, sequence - 199);
-  const { events } = await server.getEvents({
-    startLedger,
-    endLedger: sequence + 1,
-    limit: 200,
-    filters: [{ type: "contract", contractIds: [C.indexRelay, C.checkRelay, C.vault, BLEND.pool] }],
-  });
-  const seen = new Set<string>();
-  const rows = events
-    .slice()
-    .reverse()
-    .flatMap((e) => {
-      if (!e.topic.length) return [];
-      const name = String(scValToNative(e.topic[0]));
-      if (!["price", "order", "fill", "borrow", "repay", "held"].includes(name) || seen.has(name)) return [];
-      seen.add(name);
-      return [{ name, tx: e.txHash, ledger: e.ledger }];
-    });
-  return { sequence, rows, limited: events.length === 200 };
+  const [quiet, busy] = await Promise.all([
+    latest(sequence, [C.indexRelay, C.checkRelay, BLEND.pool], ["price", "borrow", "repay"]),
+    latest(sequence, [C.vault], ["order", "fill", "held"]),
+  ]);
+  const rows = [...quiet.rows, ...busy.rows].sort((x, y) => y.ledger - x.ledger);
+  return { sequence, rows, limited: quiet.limited || busy.limited };
 }
 async function lending() {
   const [pool, feed] = await Promise.all([reader(BLEND.pool), reader(BLEND.navfeed)]);
@@ -145,6 +165,8 @@ async function lending() {
   ]);
   return { status: Number(cfg.result.status), quote: quote.result?.price as bigint | undefined };
 }
+// Blend v2 PoolStatus: the admin-set and backstop-set variants of each state.
+const POOL_STATUS = ["Active", "Active", "On ice", "On ice", "Frozen", "Frozen", "Setup"];
 type Result = {
   events: Awaited<ReturnType<typeof activity>> | null;
   blend: Awaited<ReturnType<typeof lending>> | null;
@@ -177,9 +199,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
       !snap
         ? "Reading…"
         : snap.blend
-          ? snap.blend.status === 0
-            ? "Active"
-            : "State " + snap.blend.status
+          ? (POOL_STATUS[snap.blend.status] ?? "State " + snap.blend.status)
           : "Unavailable",
     ],
     [
@@ -236,7 +256,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
               ? "Event history unavailable"
               : "200 ledgers through " +
                 snap.events.sequence +
-                (snap.events.limited ? " · partial results" : " · one per type")}
+                (snap.events.limited ? " · partial results" : " · latest per type")}
         </p>
         {snap?.events?.rows.map((row) => (
           <a className="board-line" key={row.name} href={txUrl(row.tx)} target="_blank" rel="noreferrer">

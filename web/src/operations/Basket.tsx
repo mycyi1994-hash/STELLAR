@@ -68,7 +68,7 @@ export default function Basket({ account, onboard }: StudioProps) {
       show({ hash, message: (issue ? "Issued " : "Redeemed ") + amount + " lot" + (amount === 1n ? "" : "s") });
       trigger((n) => n + 1);
     } catch (e) {
-      warn((e instanceof Error ? e.message : String(e)).split("\n")[0].slice(0, 180));
+      warn(explainError(e, "backing"));
     } finally {
       wait("");
       confirm(false);

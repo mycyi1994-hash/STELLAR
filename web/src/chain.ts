@@ -323,12 +323,33 @@ const BLEND_ERRORS: Record<number, string> = {
   1220: "Blend is full for sMAG7.",
 };
 
-export function explainError(e: unknown): string {
+/** Studio contracts number their errors on their own; these apply only where the caller says so. */
+const AREA_ERRORS: Record<"factory" | "backing", Record<number, string>> = {
+  factory: {
+    201: "That basket is not valid.",
+    202: "That ticker or seed is not valid.",
+    203: "That ticker is already taken.",
+    204: "The factory is not set up.",
+    90: "That amount is too large to compute. Try less.",
+  },
+  backing: {
+    1: "That basket is not valid.",
+    2: "Enter a whole number of lots.",
+    3: "That amount is too large to compute. Try less.",
+    4: "The reserve is short for that redemption.",
+    5: "A transfer did not arrive in full.",
+  },
+};
+
+export function explainError(e: unknown, area?: keyof typeof AREA_ERRORS): string {
   const msg = String((e as Error)?.message ?? e);
   const m = msg.match(/Error\(Contract, #(\d+)\)/);
   if (m) {
     const code = Number(m[1]);
     if (msg.includes(C.usd) && code === 10) return "Not enough USDC.";
+    // Stellar asset contract: the account has no trustline for that asset.
+    if (code === 13 && /trustline/i.test(msg)) return "This account cannot hold that asset yet.";
+    if (area) return AREA_ERRORS[area][code] ?? `The contract refused (error #${code}).`;
     if (BLEND_ERRORS[code]) return BLEND_ERRORS[code];
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }

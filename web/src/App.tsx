@@ -3,6 +3,7 @@
 // web/public/history.json, the live point from the vault); balances, orders, fills and your
 // activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Boundary } from "./Boundary";
 import { Play, Code2, Scale, Shapes, Check, CircleDollarSign, ExternalLink, Hourglass, Layers, LoaderCircle, Orbit as OrbitIcon, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
@@ -95,8 +96,10 @@ export function App() {
   mRef.current = m;
   const lastFill = useRef<bigint>(-1n);
   const settling = useRef(false);
+  const meRequest = useRef(0);
   const loadMe = useCallback(async () => {
     if (!me) return;
+    const id = ++meRequest.current;
     let next: Holdings;
     try {
       next = await readHoldings(me.address);
@@ -104,6 +107,8 @@ export function App() {
       console.warn("balance read failed, keeping the last one:", explainError(e));
       return;
     }
+    // A slower, older read must not bring back an order that a newer read saw filled.
+    if (id !== meRequest.current) return;
     const prev = hRef.current;
     hRef.current = next;
     // Anyone may settle: if this order's price has arrived, fill it now instead of waiting for the
@@ -153,11 +158,12 @@ export function App() {
     setLog(null);
     loadLog();
   }, [loadLog]);
+  const hasOrder = !!h?.order;
   useEffect(() => {
     loadMe();
-    const t = setInterval(loadMe, h?.order ? 4_000 : 15_000);
+    const t = setInterval(loadMe, hasOrder ? 4_000 : 15_000);
     return () => clearInterval(t);
-  }, [loadMe, h?.order]);
+  }, [loadMe, hasOrder]);
   useEffect(() => {
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
     return () => clearInterval(t);
@@ -214,7 +220,7 @@ export function App() {
         {me && <AccountChip me={me} onForget={forget} />}
       </header>
 
-      {tab === "studio" && <Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me} onboard={onboard(true, true)} /></Suspense>}
+      {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me} onboard={onboard(true, true)} /></Suspense></Boundary>}
       {tab === "market" && (
         <main className="view grid">
           <section className="main">

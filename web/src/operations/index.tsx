@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Activity, ArrowLeftRight, Clock3, LoaderCircle, ShieldCheck } from "lucide-react";
 import type { StudioProps } from "../Studio";
 import { useSection } from "./shared";
+import { Boundary } from "../Boundary";
 import "./operations.css";
 const Basket = lazy(() => import("./Basket"));
 const Quorum = lazy(() => import("./Quorum"));
@@ -33,6 +34,7 @@ export default function Operations(props: StudioProps) {
           ))}
         </nav>
       </header>
+      <Boundary key={section[0]} area={section[0]}>
       <Suspense
         fallback={
           <div className="center-pad">
@@ -45,6 +47,7 @@ export default function Operations(props: StudioProps) {
         {section[0] === "hedge" && <Hedge />}
         {section[0] === "keeper" && <Keeper />}
       </Suspense>
+      </Boundary>
     </div>
   );
 }

@@ -149,7 +149,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
       setLookup(symbol);
       if (current.current === account.address && location.hash === path) open(account.address, symbol);
     } catch (e) {
-      setError(explainError(e));
+      setError(explainError(e, "factory"));
     } finally {
       setPending(false);
     }

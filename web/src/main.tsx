@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import "@fontsource-variable/manrope/index.css";
 import "./styles.css";
 import "./finish.css";
+import { Boundary } from "./Boundary";
 
 const Walkthrough = lazy(() => import("./Walkthrough"));
 const Dashboard = lazy(() => import("./App").then(({ App }) => ({ default: App })));
@@ -16,6 +17,7 @@ function Root() {
   // Keep the demo independent of account restoration, RPC polling and auto-settlement.
   const practice = useSyncExternalStore(listen, () => location.hash === "#demo");
   return (
+    <Boundary>
     <Suspense
       fallback={
         <div className="center-pad" role="status">
@@ -25,6 +27,7 @@ function Root() {
     >
       {practice ? <Walkthrough /> : <Dashboard />}
     </Suspense>
+    </Boundary>
   );
 }
 createRoot(document.getElementById("root")!).render(
