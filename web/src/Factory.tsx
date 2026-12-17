@@ -271,7 +271,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                         </label>
                       </>
                     ) : (
-                      <span className="o7-unused">Available</span>
+                      <span className="o7-unused" aria-hidden />
                     )}
                     <button
                       className="icon-btn sm"
@@ -285,8 +285,8 @@ export default function Factory({ market, account, onboard }: StudioProps) {
               })}
             </div>
             <div className="o7-split">
-              <small>Adding or removing a stock resets weights equally.</small>
-              <strong className={total === 10000 ? "up" : "down"}>{(total / 100).toFixed(2)}%</strong>
+              <span />
+              <strong className={total === 10000 ? "up" : "down"} title="Adding or removing a stock resets weights equally">{(total / 100).toFixed(2)}%</strong>
             </div>
           </fieldset>
           <fieldset className="card" disabled={pending || review}>
@@ -413,8 +413,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
               <dd>{Number(fee)} bps</dd>
             </dl>
             <p>
-              This synthetic index buys no shares. As the first LP, you can lose the entire deposit if the index
-              rises.{" "}
+              No shares bought · the first LP can lose the whole deposit.{" "}
               <a href="#studio/risk">
                 Stress test <ArrowUpRight size={13} />
               </a>

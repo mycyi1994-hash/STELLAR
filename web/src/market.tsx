@@ -221,10 +221,14 @@ export function Lights({ m, g, now, onOpen }: { m: Market; g: Guard; now: number
     { key: "fresh", state: g.fresh, icon: <Radio size={18} />, value: age(now - Number(m.nav.oldest_check)), tip: "Age of the last confirmed price" },
   ];
   if (g.paused) lights.push({ key: "pause", state: "bad", icon: <Pause size={18} />, value: "Buys", tip: "New buys paused · selling works" });
+  // The overall verdict first, labelled like the others (phones show it in the header pill instead).
+  const verdict = g.paused ? "Paused" : g.tone === "open" ? "Live" : g.tone === "closed" ? "Closed" : "Waiting";
+  const verdictState = g.tone === "open" && !g.paused ? "ok" : g.tone === "closed" ? "off" : "wait";
   return (
     <button className="lights" onClick={onOpen} title="Open price guard">
-      <span className={`shield ${g.tone}`} aria-hidden>
-        <ShieldCheck size={20} />
+      <span className={`light verdict ${verdictState}`}>
+        <span className="light-ico"><ShieldCheck size={18} /></span>
+        <span className="light-val"><small>Guard</small>{verdict}</span>
       </span>
       {lights.map((l) => (
         <span key={l.key} className={`light ${l.state}`} title={l.tip}>

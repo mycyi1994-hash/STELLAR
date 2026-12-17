@@ -143,7 +143,7 @@ export function Chart(p: {
           {launch !== undefined && launch > geo.t0 && launch < geo.t1 && (
             <g className="launch">
               <line x1={geo.x(launch)} x2={geo.x(launch)} y1={0} y2={height} />
-              <text x={geo.x(launch) + 6} y={12}>
+              <text x={geo.x(launch) + (geo.x(launch) > w - 56 ? -6 : 6)} y={12} textAnchor={geo.x(launch) > w - 56 ? "end" : "start"}>
                 launch
               </text>
             </g>

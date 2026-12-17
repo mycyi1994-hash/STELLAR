@@ -869,3 +869,31 @@ body {
     font-size: 9px;
   }
 }
+/* The Guard verdict leads the status bar; on phones the header pill already says it. */
+.light.verdict.wait .light-ico {
+  color: var(--yellow);
+  background: rgba(255, 214, 10, 0.12);
+}
+@media (max-width: 900px) {
+  .grid .light.verdict {
+    display: none;
+  }
+}
+/* Desktop balance: the signed-out Portfolio card sits in the middle of the screen, and on Pool the
+   start card runs the full height of the pool column instead of leaving a hole under it. */
+@media (min-width: 901px) {
+  .view > .solo {
+    min-height: calc(100vh - 220px);
+    display: grid;
+    place-items: center;
+  }
+  .grid:has(.poolcard) > .side {
+    align-self: stretch;
+  }
+  .grid:has(.poolcard) > .side > :only-child {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+}

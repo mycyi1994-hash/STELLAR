@@ -20,7 +20,7 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
         <Calendar hist={hist} now={now} />
         <GapNow m={m} />
       </div>
-      <GapHistory hist={hist} now={now} />
+      <GapHistory hist={hist} now={now} live={m.nav.max_gap_bps / 100} />
       <Proof />
       <Pipeline m={m} now={now} />
     </div>
@@ -176,7 +176,7 @@ function GapNow({ m }: { m: Market }) {
 }
 
 /* ---------- the gap over time ---------- */
-function GapHistory({ hist, now }: { hist: History | null; now: number }) {
+function GapHistory({ hist, now, live }: { hist: History | null; now: number; live: number }) {
   const [range, setRange] = useState<Range>("1W");
   const [hover, setHover] = useState<Pt | null>(null);
   const narrow = useNarrow();
@@ -196,6 +196,15 @@ function GapHistory({ hist, now }: { hist: History | null; now: number }) {
         if (series[i] <= MAX_GAP / 100) under++;
       }
     }
+    // The archive is sampled from Chainlink rounds; end the line on the gap the guard sees now, so
+    // the headline matches the card above.
+    if (pts.length && now > pts.at(-1)!.t) {
+      pts.push({ t: now, v: live });
+      if (inSession(hist.sessions, now)) {
+        open++;
+        if (live <= MAX_GAP / 100) under++;
+      }
+    }
     // Shade what is outside the open stretches.
     const shade: [number, number][] = [];
     let cur = from;
@@ -206,7 +215,7 @@ function GapHistory({ hist, now }: { hist: History | null; now: number }) {
     }
     if (cur < now) shade.push([cur, now]);
     return { pts, shade, pass: open ? under / open : 1 };
-  }, [hist, series, range, now]);
+  }, [hist, series, range, now, live]);
   if (!hist || !hist.checks) return null;
   const r = 26;
   const c = 2 * Math.PI * r;
