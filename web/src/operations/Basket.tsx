@@ -1,5 +1,6 @@
+import { ToolRecord } from "../ToolRecord";
 import { useEffect, useState } from "react";
-import { ArrowDown, CheckCircle2, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowDown, CheckCircle2, Minus, Plus, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import type { StudioProps } from "../Studio";
 import { fmt, explainError } from "../chain";
 import { short } from "../lib";
@@ -89,15 +90,18 @@ export default function Basket({ account, onboard }: StudioProps) {
       wait("");
     }
   }
+  const tokens = assets.map(a => display(amount * BigInt(a.units)) + " " + a.code).join(" + ");
+  const lots = amount + " bTEST";
+  const locked = !!busy || review;
   return (
     <div className="op-layout reserve-layout">
       <div className="op-stack">
-        <section className="card">
+        <section className="card reserve-coverage">
           <div className="op-line">
             <h2>USDC + XLM</h2>
             <AddressLink id={id} />
           </div>
-          <p>No stock exposure · redeems for both tokens · USDC issuer can revoke</p>
+          <p>No stock exposure. Redeem for both tokens. The USDC issuer can revoke access.</p>
           <div className="op-recipe">
             {assets.map((a, i) => (
               <article key={a.token}>
@@ -147,8 +151,8 @@ export default function Basket({ account, onboard }: StudioProps) {
             <p>{loading ? "Verifying on-chain reserves…" : "No verified snapshot available."}</p>
           )}
         </section>
-        <section className="card">
-          <Titled as="h3" title="Recorded issuance">
+        <ToolRecord title="Recorded issuance and browser checks">
+          <Titled as="h3" title="Testnet receipts">
             A disposable wallet minted eight lots with Circle testnet USDC and native test XLM, then redeemed them
             in two transactions. This record is separate from current balances.
           </Titled>
@@ -168,12 +172,12 @@ export default function Basket({ account, onboard }: StudioProps) {
               </div>
             </div>
           ))}
-        </section>
+        </ToolRecord>
       </div>
       <aside className="op-stack">
-        <section className="card op-form">
+        <section className="card op-form reserve-form">
           <div className="op-line">
-            <h2>Receipt quote</h2>
+            <h2>bTEST quote</h2>
             {who && <small>{short(who)}</small>}
           </div>
           <div className="op-toggle">
@@ -191,27 +195,36 @@ export default function Basket({ account, onboard }: StudioProps) {
               </button>
             ))}
           </div>
-          <label>
-            Whole lots
-            <input
-              value={raw}
-              inputMode="numeric"
-              maxLength={3}
-              disabled={!!busy || review}
-              onChange={(e) => set(e.target.value)}
-            />
-          </label>
-          <div className="op-quote">
+          <div className="lot-picker">
+            <label htmlFor="receipt-lots">Whole lots <small>1–{maxLots}</small></label>
+            <div className="lot-controls">
+              <button disabled={locked || amount <= 1n} onClick={() => set(String(amount - 1n))} aria-label="Remove one lot">
+                <Minus size={17} />
+              </button>
+              <input id="receipt-lots" value={raw} inputMode="numeric" maxLength={3} disabled={locked}
+                aria-invalid={!amount} onChange={e => set(e.target.value)} />
+              <button disabled={locked || amount >= maxLots} onClick={() => set(String(amount + 1n))} aria-label="Add one lot">
+                <Plus size={17} />
+              </button>
+            </div>
+          </div>
+          <small className="lot-basis">
+            Per lot · {assets.map(a => display(BigInt(a.units)) + " " + a.code).join(" + ")}
+          </small>
+          <div className="op-quote" role="status">
             <div className="op-line">
-              <span>{issue ? "Deposit" : "Receive"}</span>
-              <strong>{assets.map((a) => display(amount * BigInt(a.units)) + " " + a.code).join(" + ")}</strong>
+              <span>{issue ? "Deposit" : "Burn"}</span>
+              <strong>{!amount ? "—" : issue ? tokens : lots}</strong>
             </div>
             <ArrowDown size={16} />
             <div className="op-line">
-              <span>{issue ? "Mint" : "Burn"}</span>
-              <strong>{String(amount)} bTEST</strong>
+              <span>{issue ? "Mint" : "Receive"}</span>
+              <strong>{!amount ? "—" : issue ? lots : tokens}</strong>
             </div>
           </div>
+          {snapshot && <div className="lot-supply">
+            <ShieldCheck size={16} /> Reserves checked · {Number(snapshot.supply) ? snapshot.supply + " lots" : "No lots issued"}
+          </div>}
           {account && snapshot && (
             <>
               <dl>
@@ -272,7 +285,7 @@ export default function Basket({ account, onboard }: StudioProps) {
             </>
           ) : (
             <>
-              <p>Testnet wallet needed · check amounts before signing</p>
+              <p>Testnet only · no stock exposure</p>
               {onboard}
             </>
           )}

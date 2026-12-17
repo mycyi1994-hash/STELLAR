@@ -232,7 +232,7 @@ console.log(result);`;
         </div>
         {method === "verdict" && show &&
           <CheckResult verdict={archive ? recordedVerdict : data as Verdict} limit={limit} captured={captured} />}
-        {show && <><pre tabIndex={0} aria-label="JSON result">{raw}</pre><p>Big integers appear as strings. Prices use 8 decimals. Times are Unix seconds.</p></>}
+        {show && <details className="sdk-payload" open={!compact}><summary>Raw JSON</summary><pre tabIndex={0} aria-label="JSON result">{raw}</pre><p>Big integers appear as strings. Prices use 8 decimals. Times are Unix seconds.</p></details>}
       </article>
     </div>
     {compact && installPanel}

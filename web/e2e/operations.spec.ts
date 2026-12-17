@@ -24,7 +24,17 @@ for (const width of [320, 390, 1024, 1280]) {
     await page.goto("./#studio/ops/basket");
     const tab = page.getByRole("navigation", { name: "Operation type" });
     await expect(page.getByText("1 USDC + 0.5 XLM")).toBeVisible();
-    await page.getByLabel("Whole lots").fill("101");
+    const lots = page.getByLabel("Whole lots");
+    const quote = page.locator(".op-quote");
+    await page.getByRole("button", { name: "Add one lot" }).click();
+    await expect(lots).toHaveValue("5");
+    await expect(quote.locator("strong")).toHaveText(["1.25 USDC + 0.625 XLM", "5 bTEST"]);
+    await page.getByRole("button", { name: "Remove one lot" }).click();
+    await page.getByRole("button", { name: "Redeem", exact: true }).click();
+    await expect(quote.locator("span")).toHaveText(["Burn", "Receive"]);
+    await expect(quote.locator("strong")).toHaveText(["4 bTEST", "1 USDC + 0.5 XLM"]);
+    await lots.fill("101");
+    await expect(quote.locator("strong")).toHaveText(["—", "—"]);
     await expect(page.getByText("Use 1–100 whole lots.")).toBeVisible();
     await expect(page.getByText("No verified snapshot available.")).toBeVisible();
     await widthOk();

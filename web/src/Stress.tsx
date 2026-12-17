@@ -60,9 +60,15 @@ export default function Stress({ equity, claims, nvda }: { equity: number; claim
           max="100"
           value={exit}
           aria-label="Exit percentage"
+          aria-valuetext={exit + "% · " + money(r.requested, 0)}
           onChange={(e) => change(e.target.valueAsNumber)}
         />
       </label>
+      <div className="risk-headroom" role="status">
+        {halted ? "Withdrawals unavailable" : r.after <= 0 ? "No remaining equity" :
+          r.allowed ? money(r.capacity - r.requested, 2) + " below capacity" :
+            money(r.requested - r.capacity, 2) + " above capacity"}
+      </div>
       <small>Uses the sMAG7 cap for all baskets. Excludes hedges, fees and rounding.</small>
     </section>
   );

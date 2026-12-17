@@ -32,8 +32,8 @@ export default function Keeper() {
     <div className="op-layout">
       <section className="card">
         <div className="tool-status held">
-          <strong>Order settled · worker stopped</strong>
-          <span>Read the vault to check for new orders.</span>
+          <strong>Recorded order settled</strong>
+          <span>The demo worker has stopped. Check the current queue below.</span>
         </div>
           <Query load={scan} title="Read queue and schedule">
             {(s) => (
@@ -65,7 +65,7 @@ export default function Keeper() {
             <b>{fmt(BigInt(run.shares), 7, 7)}</b>
           </article>
         </div>
-        <div className="op-rows">
+        <div className="op-rows keeper-steps">
           {[
             ["Create isolated vault", run.createTx],
             ["Place buy order", run.orderTx],

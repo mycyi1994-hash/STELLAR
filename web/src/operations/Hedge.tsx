@@ -1,3 +1,4 @@
+import { ToolRecord } from "../ToolRecord";
 import { useState } from "react";
 import run from "../../../deployments/hedge-testnet.json";
 import { reader, fmt } from "../chain";
@@ -28,6 +29,9 @@ export default function Hedge() {
     const short = Number(item.supply) / 1e7 * share * Number(leg.units) / 1e12;
     return total + Math.abs(short - Number(leg[phase]) / 1e7) * Number(leg.price) / 1e8;
   }, 0);
+  const before = exposure("before");
+  const after = exposure("after");
+  const peak = Math.max(before, after, Number.EPSILON);
   const onTarget = item.legs.every(leg => leg.target === leg.after);
   return (
     <div className="op-layout">
@@ -47,8 +51,15 @@ export default function Hedge() {
               </button>
             ))}
           </div>
-          <div className="tool-status open" aria-live="polite">
-            <strong>LP exposure · {exposure("before").toFixed(2)} → {exposure("after").toFixed(2)} H7USD</strong>
+          <div className={"tool-status " + (onTarget ? "open" : "held")} aria-live="polite">
+            <strong>LP exposure · H7USD</strong>
+            <div className="exposure-compare">
+              {[before, after].map((value, i) => <div key={i}>
+                <span>{i ? "After" : "Before"}</span>
+                <span className="exposure-track" aria-hidden><i style={{width: (100 * value / peak) + "%"}} /></span>
+                <b>{value.toFixed(2)}</b>
+              </div>)}
+            </div>
             <span>{open ? run.coverageBps/100 + "% hedge target" : "Holder sold · zero target"} · {onTarget ? "Both legs on target" : "Position differs from target"}</span>
             <small>Absolute value at recorded prices, before fees.</small>
           </div>
@@ -75,8 +86,7 @@ export default function Hedge() {
             <Tx id={item.tx} label="Hedge trade" />
           </div>
         </section>
-        <section className="card">
-          <h3>Execution sequence</h3>
+        <ToolRecord title="Execution sequence">
           <div className="op-rows">
             {[
               ["Index bought", run.transactions.buySettle],
@@ -89,12 +99,12 @@ export default function Hedge() {
                 <i>{i + 1}</i>
                 <div className="op-line">
                   <span>{label}</span>
-                  <Tx id={tx} label="Transaction" />
+                  <Tx id={tx} label={["Buy receipt", "Entry receipt", "Sale receipt", "Exit receipt", "Halt receipt"][i]} />
                 </div>
               </div>
             ))}
           </div>
-        </section>
+        </ToolRecord>
       </div>
       <aside className="op-stack">
         <section className="card op-form">

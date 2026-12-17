@@ -37,7 +37,16 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(stock).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(`.legend[aria-label="Two price sources"]`)).toContainText("Arbitrum", { timeout: 30_000 });
 
+  await expect(page.locator(".source-compare b")).toHaveCount(2);
+  await expect(page.locator(".source-spread")).toContainText("% gap");
+  await page.getByRole("button", { name: "Back to sMAG7" }).click();
+  await expect(page.locator(".source-compare")).toHaveCount(0);
+
   await tab(page, "Guard");
+  await page.getByRole("button", { name: "Compare source prices" }).click();
+  await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
+  await page.getByRole("button", { name: "Show gap bars" }).click();
+  await expect(page.locator(".gap-bar")).toHaveCount(7);
   await expect(page.locator(".hero-word")).toBeVisible();
   await expect(page.locator(".cal-grid:not(.skel)")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".proof li")).toHaveCount(9);

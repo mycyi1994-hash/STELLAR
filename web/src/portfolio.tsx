@@ -63,7 +63,7 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
       <div className="account-copy">
         <span className="eyebrow"><Wallet size={16} /> Portfolio</span>
         <h1>Your test portfolio</h1>
-        <p>Track your sMAG7 holdings, borrow on Blend and review every trade in one place.</p>
+        <p>Track your sMAG7, borrow on Blend and review past trades.</p>
         <div className="onboard">
           <div className="starter-funds">
             <CircleDollarSign size={27} />
@@ -74,9 +74,9 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
         <a href="#demo" className="text-link">Try a trade without a wallet <ArrowUpRight size={16} /></a>
       </div>
       <div className="account-art">
+        <small>Select a stock to see its price and source gap</small>
         <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={MAX_GAP} live={m.nav.live}
           center={<><img src="./smag7.svg" width="48" alt="" /><b>sMAG7</b></>} />
-        <small>Explore the seven stocks · Select a ticker</small>
       </div>
     </section>
   );

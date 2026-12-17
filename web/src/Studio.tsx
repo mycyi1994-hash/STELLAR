@@ -5,6 +5,7 @@ import type { Market } from "./chain";
 import type { Account } from "./account";
 import "./studio.css";
 import "./studioPolish.css";
+import "./toolLayout.css";
 
 const Factory = lazy(() => import("./Factory"));
 const Lab = lazy(() => import("./Lab"));
@@ -30,9 +31,19 @@ export default function Studio(props: StudioProps) {
   const [page, select] = useState(current);
   useEffect(() => {
     function onChange() {
-      select(current());
+      if (!location.hash.startsWith("#studio")) return;
+      const id = current();
+      select(id);
+      const [, , sub, symbol] = location.hash.split("/");
+      const tools: Record<string, string> = { basket: "Reserves", quorum: "Price relays", hedge: "LP hedge", keeper: "Keeper" };
+      let title: string = pages.find(([key]) => key === id)![1];
+      if (id === "ops") title = tools[sub] ?? tools.basket;
+      if (id === "factory" && sub === "explore") title = "Vault directory";
+      if (id === "factory" && symbol && /^[a-zA-Z0-9_]{1,32}$/.test(symbol)) title = symbol;
+      document.title = title + " · Studio · Orbit7";
       window.scrollTo(0, 0);
     }
+    onChange();
     window.addEventListener("hashchange", onChange);
     return () => window.removeEventListener("hashchange", onChange);
   }, []);

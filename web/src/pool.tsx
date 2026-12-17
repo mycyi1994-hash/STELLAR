@@ -29,7 +29,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
         <div className="card poolcard">
           <div className="pool-intro">
             <h1>Liquidity pool</h1>
-            <p>Supply test USDC to back sMAG7. When the index rises, the pool owes holders more and your stake can lose value.</p>
+            <p>Supply test USDC to back sMAG7. When the index rises, your stake can lose value.</p>
           </div>
           <div className="exposure-panel">
             <Gauge value={Math.max(0, Math.min(exposure / cap, 1))} tone={tone}>
@@ -37,8 +37,9 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
               <span>{cap}% limit</span>
             </Gauge>
             <div><h2>Exposure to holders</h2>
-              <p>Holder claims divided by liquidity provider (LP) equity.</p>
-              <strong>{usd7(pool.liability, 0)} / {usd7(pool.lp_equity, 0)}</strong>
+              <p>{pool.lp_equity > 0n
+                ? <><strong>${exposure.toFixed(2)}</strong> owed per $100 of liquidity provider (LP) equity.</>
+                : "Exposure is unavailable without positive LP equity."}</p>
             </div>
           </div>
           <div className="backing" aria-label="What backs the pool">
@@ -74,7 +75,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
         <section className="card onboard pool-account">
           <Layers size={28} className="pool-ico" />
           <h2>Provide liquidity</h2>
-          <p>New accounts receive $1,000 in test USDC. Deposits and withdrawals require a live price.</p>
+          <p>Start with $1,000 test USDC. A live price is required to move funds.</p>
           {!m.nav.live && <a href="#guard">Price on hold · View guard →</a>}
           {start}
         </section>
@@ -120,10 +121,10 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
         <b>{usd7(h.lpValue)}</b>
         <span className="muted small">{share === 0 ? "0" : share.toFixed(share < 1 ? 3 : 1)}% · {fmt(h.lp, 7, 2)} LP</span>
       </div>
-      <div className="seg" aria-label="Pool action">
+      <div className="seg" role="group" aria-label="Pool action">
         {["Deposit", "Withdraw"].map((label, i) =>
           <button key={label} disabled={!!busy} aria-pressed={out === !!i} className={out === !!i ? "on" : ""}
-            onClick={() => { setOut(!!i); setAmt(""); }}>{label}</button>)}
+            onClick={() => { if (out !== !!i) { setOut(!!i); setAmt(""); } }}>{label}</button>)}
       </div>
       <div className="pool-available">
         <span>{out ? "Withdrawal limit" : "Cash balance"}</span>
@@ -131,17 +132,26 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
       </div>
       <label className="amount">
         <span>$</span>
-        <input inputMode="decimal" value={amt} placeholder="0" onChange={(e) => setAmt(e.target.value)} aria-label="Dollars" />
+        <input aria-describedby="pool-info" aria-invalid={!!amt && !!error} disabled={!!busy} inputMode="decimal" value={amt} placeholder="0" onChange={(e) => setAmt(e.target.value)} aria-label="Dollars" />
       </label>
       <div className="presets">
         {[25, 50, 100].map(pct => (
-          <button key={pct} disabled={!!block || available === 0n}
+          <button key={pct} disabled={!!busy || !!block || available === 0n}
+            aria-pressed={v > 0n && v === available * BigInt(pct) / 100n}
             onClick={() => setAmt(fmt(available * BigInt(pct) / 100n, 7, 7).replace(/,/g, "").replace(/0+$/, "").replace(/\.$/, ""))}>
             {pct === 100 ? "Max" : pct + "%"}
           </button>
         ))}
       </div>
-      <div className="pool-info" role="status">{error ?? (out ? "Final proceeds depend on the price at execution." : "Your deposit is exposed to index gains.")}</div>
+      <div id="pool-info" className="pool-info" role="status">
+        {error ?? <>
+          <div className="pool-available">
+            <span>{out ? "Remaining limit" : "Cash after deposit"}</span>
+            <b>{usd7(available - v)}</b>
+          </div>
+          {out ? "Estimate only. The limit can change before execution." : "Your deposit can lose value when the index rises."}
+        </>}
+      </div>
       {out ? (
         <button className="cta" disabled={!!busy || !!error} onClick={() => run("out", (w) => w.vault.lp_withdraw({ user: me.address, lp_shares: lpShares }), "Withdrawn")} aria-label="Withdraw from pool">
           {busy ? spin : <><Minus size={20} /> Withdraw</>}

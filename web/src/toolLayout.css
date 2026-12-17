@@ -1,0 +1,69 @@
+/* Secondary evidence can be collapsed independently on smaller screens. */
+.o7-studio .tool-record { display: block; align-self: start; min-width: 0; }
+.o7-studio .tool-record > summary { font-size: 17px; letter-spacing: -.02em; padding: 0; }
+.o7-studio .record-body { display: grid; margin-top: 16px; gap: 14px; min-width: 0; }
+.o7-studio .proof-board .record-body { gap: 0; }
+.o7-studio .audit-cell[aria-pressed] { min-height: 40px; font-family: inherit; cursor: pointer; }
+.o7-studio .audit-cell[aria-pressed=true], .o7-studio .audit-cell[aria-pressed]:hover { border-color: var(--text); }
+.round-info { display: grid; gap: 3px; font-size: 14px; border-radius: 12px; background: var(--bg); padding: 12px; overflow-wrap: anywhere; }
+.round-info span { color: #c5cdd7; }
+.sdk-payload { min-width: 0; }
+.o7-studio .sdk-payload pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 340px; }
+.o7-studio .op-panel .op-form .lot-picker { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.op-panel .op-form .lot-picker label { gap: 2px; font-size: 15px; color: var(--text); }
+.lot-controls { display: grid; grid-template-columns: 44px minmax(48px, 70px) 44px; align-items: center; border: 1px solid var(--line); border-radius: 13px; background: var(--bg); }
+.lot-controls button { display: grid; place-items: center; min-height: 44px; color: var(--yellow); border: 0; background: transparent; }
+.lot-controls button:disabled { color: var(--muted); }
+.op-panel .op-form .lot-controls input { padding: 6px 0; border: 0; text-align: center; font-size: 20px; }
+.lot-basis { color: var(--muted); }
+.lot-supply { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #c4cedc; }
+.lot-supply svg { color: var(--green); }
+.reserve-form .op-quote { gap: 5px; }
+.reserve-form .op-quote strong { font-size: 15px; }
+.reserve-form .op-quote .op-line:last-child strong { color: var(--yellow); }
+.exposure-compare { display: grid; gap: 6px; padding-block: 7px; }
+.exposure-compare > div { display: grid; grid-template-columns: 54px 1fr 48px; align-items: center; gap: 8px; }
+.exposure-compare b { text-align: right; font-variant-numeric: tabular-nums; }
+.exposure-track { height: 8px; background: #ffffff13; border-radius: 4px; }
+.exposure-track i { height: 100%; display: block; border-radius: inherit; background: #aab4c3; }
+.exposure-compare > div:last-child i { background: var(--green); }
+@media (max-width: 930px) {
+  .o7-studio .o7-row input[type=range], .o7-studio .olab-ruler input[type=range] { height: 44px; }
+  .o7-studio .o7-row .o7-field { min-height: 42px; }
+  .o7-studio .op-panel .op-tx { min-height: 40px; }
+  .o7-studio .keeper-steps .op-line { display: grid; justify-items: start; gap: 0; }
+  .o7-studio .keeper-steps .op-line .op-tx { color: var(--muted); }
+  .o7-studio .op-panel .reserve-layout > aside { order: -1; }
+  .o7-studio .op-panel .reserve-form { gap: 13px; }
+  .o7-studio .reserve-form .op-quote { padding: 14px; }
+  .o7-studio .tool-record { padding: 0 17px; }
+  .o7-studio .tool-record > summary { padding: 16px 0; font-size: 16px; }
+  .o7-studio .tool-record .record-body { margin: 0 0 16px; }
+  .o7-studio .op-panel header nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
+  .o7-studio .op-panel header nav a { flex-direction: column; gap: 4px; font-size: 13px; min-height: 56px; padding: 6px 0; }
+  .o7-studio .op-panel header nav a[aria-current] svg { color: var(--yellow); }
+  .o7-studio .op-panel .op-archive { font-size: 13px; }
+}
+@media (max-width: 370px) {
+  .o7-studio .op-panel header nav { grid-template-columns: 1.1fr 1.35fr 1.12fr 1fr; }
+  .o7-studio .op-panel header nav a { font-size: 12px; }
+  .op-panel .op-form .lot-picker label { font-size: 14px; }
+}
+
+.o7-studio .vault-allocation {
+  margin: 14px 0 0; border-collapse: collapse; width: 100%; text-align: right;
+  font-variant-numeric: tabular-nums; font-size: 14px;
+}
+.vault-allocation :is(th, td) { padding: 10px 0; border-block-end: 1px solid var(--hair); }
+.vault-allocation thead th, .vault-allocation td:last-child { color: var(--muted); font-weight: 550; }
+.vault-allocation th:first-child { text-align: left; }
+.vault-allocation th i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
+.filter-result, .scenario-steps { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.filter-result { margin: 8px 0; font-size: 14px; }
+.scenario-steps { margin-top: 14px; }
+.scenario-steps i { flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.scenario-steps .selected { background: var(--yellow); }
+.risk-headroom { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 380px) {
+  .o7-studio .vault-allocation { font-size: 12px; }
+}

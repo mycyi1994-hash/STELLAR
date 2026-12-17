@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { ToolRecord } from "./ToolRecord";
+import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative, type rpc } from "@stellar/stellar-sdk";
 import { BLEND, C, DEPLOY, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
@@ -35,7 +36,13 @@ type Audit = Awaited<ReturnType<typeof audit>>;
 function AuditRounds({market}: {market: Market | null}) {
   const [result, set] = useState<{ rows: (Audit | null)[]; at: number }>();
   const [busy, wait] = useState(false);
+  const [selected, select] = useState<{network: number; ticker: string} | null>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selected) panel.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
   async function run() {
+    select(null);
     wait(true);
     const read = async (key: "index" | "check") => (await import("./roundAudit")).audit(key);
     try {
@@ -48,6 +55,7 @@ function AuditRounds({market}: {market: Market | null}) {
   const rows = result?.rows.flatMap(feed => feed ?? []) ?? [];
   const count = rows.filter(row => row.matches).length;
   const expected = 2 * DEPLOY.config.components.length;
+  const detail = selected && result?.rows[selected.network]?.find(row => row.symbol === selected.ticker);
   const status = market && marketNotice(market, MAX_GAP);
   return (
     <section className="card audit">
@@ -77,11 +85,14 @@ function AuditRounds({market}: {market: Market | null}) {
               {(DEPLOY.config.components as string[]).map((sym) => {
                 const v = feed?.find((x) => x.symbol === sym);
                 const state = busy ? "busy" : !result ? "idle" : !v ? "na" : v.matches ? "ok" : "bad";
-                return (
-                  <span key={sym} className={"audit-cell " + state} title={v ? `${sym} · round ${v.round}` : sym}>
+                const active = selected?.network === i && selected.ticker === sym;
+                return v && !busy ? (
+                  <button key={sym} className={"audit-cell " + state} aria-pressed={active}
+                    aria-label={net + " " + sym + (v.matches ? " match" : " mismatch")}
+                    onClick={() => select(active ? null : { network: i, ticker: sym })}>
                     {sym}
-                  </span>
-                );
+                  </button>
+                ) : <span key={sym} className={"audit-cell " + state}>{sym}</span>;
               })}
             </div>
           );
@@ -90,6 +101,12 @@ function AuditRounds({market}: {market: Market | null}) {
       <div role="status">
         {!busy && result && (
           <>
+            {detail && selected ? <div ref={panel} className="round-info">
+              <strong>{selected.network ? "Arbitrum" : "Base"} · {detail.symbol} · {detail.matches ? "Match" : "Mismatch"}</strong>
+              <span>Round {detail.round}</span>
+              <span>Source {clocks(detail.source)}</span>
+              <span>Confirmed {clocks(detail.confirmed)}</span>
+            </div> : rows.length > 0 && <p className="detail-line">Select a stock to inspect its source round.</p>}
             <p className="detail-line">Checked {clocks(result.at)}</p>
             {result.rows.map((feed, i) => (
               <details key={i}>
@@ -260,8 +277,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
         </button>
       </section>
 
-      <section className="card">
-        <h2>Recent events</h2>
+      <ToolRecord title="Recent events">
         <p className="detail-line">
           {!snap
             ? "Reading…"
@@ -282,9 +298,8 @@ export default function ProofBoard({ market }: { market: Market | null }) {
         <a className="board-line" href="#studio/ops/quorum">
           2-of-3 failover records <ArrowUpRight size={15} />
         </a>
-      </section>
-      <section className="card">
-        <h2>Recorded transactions</h2>
+      </ToolRecord>
+      <ToolRecord title="Recorded transactions">
         {receipts.map(
           ([name, hash]) =>
             hash && (
@@ -303,7 +318,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
           {stress.confirmed_total.toLocaleString("en-US")} confirmed · {stress.wallets.length} scripted wallets{" "}
           <ArrowUpRight size={15} />
         </a>
-      </section>
+      </ToolRecord>
     </div>
   );
 }

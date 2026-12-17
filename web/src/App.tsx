@@ -178,8 +178,11 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast]);
   useEffect(() => {
-    document.title = tab === "studio" ? "Studio · Orbit7" : m ? `$${fmt(m.nav.nav, 8)} · sMAG7 · Orbit7` : "Orbit7";
-  }, [m, tab]);
+    if (tab === "studio") return;
+    const name = TABS.find(t => t.id === tab)?.label;
+    const market = focus || (m ? `$${fmt(m.nav.nav, 8)} · sMAG7` : "Market");
+    document.title = `${tab === "market" ? market : name} · Orbit7`;
+  }, [m, tab, focus]);
 
   const refresh = useCallback(async () => {
     await Promise.all([loadMarket(), loadMe()]);
@@ -274,7 +277,7 @@ export function App() {
         <span>Testnet · Circle test USDC · not shares · prices by Chainlink</span>
         {tab !== "market" && <a href="#studio/proof" aria-label="Proof center">Proof</a>}
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
-          <ExternalLink size={14} />
+          Vault <ExternalLink size={14} />
         </a>
       </footer>
 

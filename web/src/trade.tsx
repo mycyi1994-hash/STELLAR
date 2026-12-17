@@ -95,7 +95,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [amt, setAmt] = useState(p.initial ?? "100");
   const [pct, setPct] = useState(100);
-  const [quote, setQuote] = useState<bigint | null>(null);
+  const [quote, setQuote] = useState<bigint | null | undefined>();
   const [busy, setBusy] = useState<string | null>(null);
 
   const shares = h?.shares ?? 0n;
@@ -104,7 +104,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 
   useEffect(() => {
     let live = true;
-    setQuote(null);
+    setQuote(undefined);
     const t = setTimeout(async () => {
       const q = side === "buy" ? (usdIn > 0n ? await quoteBuy(usdIn).catch(() => null) : null) : sellShares > 0n ? await quoteSell(sellShares).catch(() => null) : null;
       if (live) setQuote(q);
@@ -164,20 +164,25 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
   };
   return (
     <div className="card trade panel">
-      <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> Trade sMAG7</div>
-      <div className="seg" role="tablist">
-        <button role="tab" aria-selected={side === "buy"} className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>
-          Buy
-        </button>
-        <button role="tab" aria-selected={side === "sell"} className={side === "sell" ? "on" : ""} onClick={() => setSide("sell")}>
-          Sell
-        </button>
+      <div className="trade-actions">
+        <div className="trade-context">
+          <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> Trade sMAG7</div>
+          <small>{side === "buy" ? "Cash " + usd7(h.usd) : "Held " + fmt(shares, 7, 4) + " sMAG7"}</small>
+        </div>
+        <div className="seg" role="tablist" aria-label="Order side">
+          <button role="tab" aria-selected={side === "buy"} className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>
+            Buy
+          </button>
+          <button role="tab" aria-selected={side === "sell"} className={side === "sell" ? "on" : ""} onClick={() => setSide("sell")}>
+            Sell
+          </button>
+        </div>
       </div>
 
       <p className="order-explainer">
         {side === "buy" && p.notice?.state === "paused" ? "The vault has paused new buys." :
-          held ? "Orders wait for the next valid price. The estimate may change." :
-          "Orders use the next confirmed price, at least " + FILL_DELAY + "s after submission."}
+          held ? "Queued until prices recover. Estimates can change." :
+          "Next confirmed price · " + FILL_DELAY + "s minimum delay"}
       </p>
       {side === "buy" ? (
         <>
@@ -185,36 +190,31 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
             <span>$</span>
             <input inputMode="decimal" maxLength={13} value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars to spend" style={{ width: `${Math.max(1, amt.length) + 0.2}ch` }} />
           </label>
-          <p className="quote">{quote !== null ? <>≈ {fmt(quote, 7, 4)} sMAG7</> : " "}</p>
+          <p className="quote" role="status">
+            {buyErr || (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : "≈ " + fmt(quote, 7, 4) + " sMAG7")}
+          </p>
           <div className="presets">
             {BUY_PRESETS.map((v) => (
-              <button key={v} className={amt === String(v) ? "on" : ""} onClick={() => setAmt(String(v))}>
+              <button key={v} aria-pressed={usdIn === BigInt(v) * 10000000n} className={amt === String(v) ? "on" : ""} onClick={() => setAmt(String(v))}>
                 ${v}
               </button>
             ))}
           </div>
-          <dl className="panel-kv">
-            <div><dt>Cash</dt><dd>{usd7(h.usd)}</dd></div>
-          </dl>
           <button className="cta" disabled={!!buyErr || !!busy} onClick={() => place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn }))}>
             {busy ? busyIco : (buyErr ?? <>{waitIco}{held ? "Queue buy" : "Buy"} ${fmt(usdIn, 7)}</>)}
           </button>
         </>
       ) : (
         <>
-          <p className="estimate-label">Estimated proceeds</p>
-          <p className="amount big static">{sellShares > 0n ? (quote !== null ? usd7(quote) : "…") : "$0"}</p>
-          <p className="quote">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7</> : " "}</p>
+          <p className="amount big static"><small>Est.</small>{sellShares > 0n ? (quote === undefined ? "…" : quote === null ? "—" : usd7(quote)) : "$0"}</p>
+          <p className="quote" role="status">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7{quote === null && " · Quote unavailable"}</> : "No shares to sell"}</p>
           <div className="presets">
             {SELL_PRESETS.map((v) => (
-              <button key={v} className={pct === v ? "on" : ""} onClick={() => setPct(v)}>
+              <button key={v} aria-pressed={pct === v} className={pct === v ? "on" : ""} onClick={() => setPct(v)}>
                 {v === 100 ? "All" : `${v}%`}
               </button>
             ))}
           </div>
-          <dl className="panel-kv">
-            <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} sMAG7</dd></div>
-          </dl>
           <button className="cta" disabled={!!sellErr || !!busy || sellShares === 0n} onClick={() => place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
             {busy ? busyIco : (sellErr ?? <>{waitIco}{held ? "Queue sell" : "Sell"}</>)}
           </button>
@@ -282,6 +282,12 @@ export function StartPanel({ amt, setAmt, start, nav }: {
         <summary>Order preview <span>sMAG7</span><ChevronDown size={17} /></summary>
         {estimate}
       </details>
+      <div className="compact-estimate" role="status">
+        {error ?? (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : <>
+          <b>{usd7(usdIn, 2)} ≈ {fmt(quote, 7, 4)} sMAG7</b>
+          <span>Incl. {usd7(fee)} fee</span>
+        </>)}
+      </div>
       <div className="onboard">
         <p>Start with <b>$1,000 in test USDC</b></p>
         {start}

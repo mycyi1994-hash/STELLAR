@@ -71,14 +71,32 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
 
 export function AccountChip({ me, onForget }: { me: Account; onForget: () => void }) {
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: Event) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
   return (
-    <div className="acct">
+    <div className="acct" ref={root} onKeyDown={e => {
+      if (open && e.key === "Escape") {
+        setOpen(false);
+        root.current?.querySelector("button")?.focus();
+      }
+    }}>
       <button className="addr" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account" title={me.address}>
         <Avatar addr={me.address} />
         {me.kind === "passkey" ? <FingerprintPattern size={15} /> : me.kind === "wallet" ? <Wallet size={15} /> : <KeyRound size={15} />}
       </button>
       {open && (
-        <div className="menu" onMouseLeave={() => setOpen(false)}>
+        <div className="menu">
           <div className="menu-row mono">
             <Avatar addr={me.address} size={20} /> {short(me.address)}
             <CopyButton text={me.address} label="Copy address" />
