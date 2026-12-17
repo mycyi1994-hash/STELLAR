@@ -28,7 +28,9 @@ import type { Account } from "./account";
 import { Activity, ActivityLog, Holdings, Loan, Market, NAMES, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { Toast, age, pctText, short } from "./lib";
 import { Avatar, CopyButton, Head } from "./ui";
-import { BRAND, Badge, Donut, Qr } from "./viz";
+import { BRAND, Badge, Qr } from "./viz";
+import { Orbit } from "./Orbit";
+import { LAUNCH, MAX_GAP } from "./lib";
 import { Borrow } from "./borrow";
 
 const P8 = 100_000_000n;
@@ -53,6 +55,31 @@ export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint, posted = 
   const value = ((h.shares + pendingSell + posted) * nav) / P8;
   const pl = value + got - spent;
   return { pl, pct: Number((pl * 1_000_000n) / spent) / 10_000, spent };
+}
+
+export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNode }) {
+  return (
+    <section className="welcome-account">
+      <div className="account-copy">
+        <span className="eyebrow"><Wallet size={16} /> Portfolio</span>
+        <h1>Your test portfolio</h1>
+        <p>Track your sMAG7 holdings, borrow on Blend and review every trade in one place.</p>
+        <div className="onboard">
+          <div className="starter-funds">
+            <CircleDollarSign size={27} />
+            <span>Test account funding<b>$1,000 test USDC</b></span>
+          </div>
+          {children}
+        </div>
+        <a href="#demo" className="text-link">Try a trade without a wallet <ArrowUpRight size={16} /></a>
+      </div>
+      <div className="account-art">
+        <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={MAX_GAP} live={m.nav.live}
+          center={<><img src="./smag7.svg" width="48" alt="" /><b>sMAG7</b></>} />
+        <small>Explore the seven stocks · Select a ticker</small>
+      </div>
+    </section>
+  );
 }
 
 export function Portfolio(p: {
@@ -90,14 +117,14 @@ export function Portfolio(p: {
     { key: "blend", v: onBlend, color: "#4fe3a5", icon: <Landmark size={15} />, label: "On Blend, net of the loan" },
   ].filter((x) => x.v > 0n);
   return (
-    <div className="grid">
+    <div className="grid portfolio-grid">
       <section className="main">
         <div className="card worth">
           <div className="worth-top">
             <Avatar addr={me.address} size={44} />
             <div className="worth-num">
               <span className="muted small">
-                <Wallet size={14} /> Total
+                <Wallet size={14} /> {m.nav.live ? "Portfolio value" : "Estimated portfolio value"}
               </span>
               <b>{usd7(total)}</b>
               {r ? (
@@ -110,9 +137,9 @@ export function Portfolio(p: {
                 <span className="muted small">{h.shares > 0n || onBlend > 0n ? "" : "No sMAG7 yet"}</span>
               )}
             </div>
-            <Donut parts={m.components.map((c) => ({ sym: c.symbol, w: c.weight_bps }))} dim={h.shares === 0n} size={72} />
+
           </div>
-          <div className="stack" aria-label="Where your money is">
+          <div className="stack" aria-label="Portfolio allocation">
             {parts.map((x) => (
               <span key={x.key} style={{ flexGrow: Number(x.v), background: x.color }} title={`${x.label} ${usd7(x.v)}`} />
             ))}
@@ -121,7 +148,7 @@ export function Portfolio(p: {
             {parts.map((x) => (
               <span key={x.key}>
                 <i style={{ background: x.color }} />
-                {x.icon}
+                {x.label}
                 <b>{usd7(x.v)}</b>
               </span>
             ))}
@@ -144,8 +171,8 @@ export function Portfolio(p: {
         </div>
       </section>
       <aside className="side">
-        {trade}
         <Borrow me={me} h={h} nav={m.nav.nav} refresh={refresh} toast={toast} onDone={reloadLog} onLoan={setLoan} />
+        {trade}
         <Transfer m={m} me={me} h={h} refresh={refresh} toast={toast} onSent={reloadLog} />
         <Refill me={me} now={now} refresh={refresh} toast={toast} onDone={reloadLog} />
       </aside>
@@ -159,7 +186,7 @@ function Underneath({ m, shares }: { m: Market; shares: bigint }) {
   const max = rows.reduce((a, b) => (b.v > a ? b.v : a), 1n);
   return (
     <div className="card under">
-      <Head icon={<OrbitIcon size={18} />} title="Underneath" />
+      <Head icon={<OrbitIcon size={18} />} title="Your sMAG7 holdings" />
       <div className="bars">
         {rows.map(({ c, v }) => (
           <div className="bar-row" key={c.symbol} title={`${NAMES[c.symbol]}: ${usd7(v)} of your sMAG7`}>

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative, type rpc } from "@stellar/stellar-sdk";
 import { BLEND, C, DEPLOY, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
-import { age } from "./lib";
+import { marketNotice } from "./marketStatus";
+import { age, MAX_GAP } from "./lib";
 import type { audit } from "./roundAudit";
 import blend from "../../deployments/blend-testnet.json";
 import scenarios from "../../deployments/scenarios-testnet.json";
@@ -31,7 +32,7 @@ async function timed<T>(read: Promise<T>) {
 }
 const clocks = (t: number) => new Date(t * 1000).toISOString().slice(5, 19).replace("T", " ") + " UTC";
 type Audit = Awaited<ReturnType<typeof audit>>;
-function AuditRounds() {
+function AuditRounds({market}: {market: Market | null}) {
   const [result, set] = useState<{ rows: (Audit | null)[]; at: number }>();
   const [busy, wait] = useState(false);
   async function run() {
@@ -44,17 +45,29 @@ function AuditRounds() {
       wait(false);
     }
   }
+  const rows = result?.rows.flatMap(feed => feed ?? []) ?? [];
+  const count = rows.filter(row => row.matches).length;
+  const expected = 2 * DEPLOY.config.components.length;
+  const status = market && marketNotice(market, MAX_GAP);
   return (
     <section className="card audit">
       <h2>
         <ShieldCheck size={20} /> Cross-check the relayer
       </h2>
-      <p
-        className="detail-line"
-        title="Compares feed identities, rounds and timestamps through public RPCs. A matching round can still be stale; one operator still posts both feeds."
-      >
-        14 stored prices vs the same Chainlink rounds.
-      </p>
+      <p className="detail-line">One relayer posts both feeds. Matching the original rounds does not guarantee that the two prices agree.</p>
+      <div className="audit-verdict" role="status">
+        <strong className={!busy && rows.length === expected && count === expected ? "up" : ""}>
+          {busy ? "Checking rounds…" : !result ? "Sources not checked" : !rows.length ? "Sources unavailable" :
+            rows.length !== expected ? count + "/" + rows.length + " match · " + (expected - rows.length) + " unavailable" :
+            count + "/" + expected + " source rounds match"}
+        </strong>
+        {status ? <a className={"tool-status "+status.state} href="#guard">
+          <strong>{status.title} <ArrowUpRight size={15}/></strong><span>{status.detail}</span>
+        </a> : <span>Current vault status unavailable</span>}
+      </div>
+      <button className="chip in" onClick={run} disabled={busy}>
+        {busy ? "Reading three networks…" : "Check source rounds"}
+      </button>
       <div className="audit-grid" aria-label="Source rounds">
         {["Base", "Arbitrum"].map((net, i) => {
           const feed = result?.rows[i];
@@ -74,9 +87,6 @@ function AuditRounds() {
           );
         })}
       </div>
-      <button className="chip in" onClick={run} disabled={busy}>
-        {busy ? "Reading three networks…" : "Check source rounds"}
-      </button>
       <div role="status">
         {!busy && result && (
           <>
@@ -218,6 +228,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
   ];
   return (
     <div className="grid2 proof-board">
+      <AuditRounds market={market} />
       <section className="card">
         <h2>Market checks</h2>
         <p className="detail-line">
@@ -248,7 +259,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
           <RefreshCw size={14} /> Refresh snapshot
         </button>
       </section>
-      <AuditRounds />
+
       <section className="card">
         <h2>Recent events</h2>
         <p className="detail-line">

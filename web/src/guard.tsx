@@ -1,3 +1,4 @@
+import { marketNotice } from "./marketStatus";
 // The Guard tab: why an order fills or waits. The three checks now, the market calendar read from
 // the MarketClock contract, each stock's gap between its two Chainlink sources, the gap over time
 // with the hours the vault refuses shaded, the guard refusing on-chain in a scripted run, and the
@@ -16,9 +17,9 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
   return (
     <div className="guard-tab">
       <Hero m={m} g={g} now={now} />
-      <div className="grid2">
-        <Calendar hist={hist} now={now} />
+      <div className="grid2 guard-panels">
         <GapNow m={m} />
+        <Calendar hist={hist} now={now} />
       </div>
       <GapHistory hist={hist} now={now} live={m.nav.max_gap_bps / 100} />
       <Proof />
@@ -30,15 +31,15 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
 /* ---------- the three checks now ---------- */
 function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   const n = m.nav;
-  const word = g.paused ? "Paused" : g.tone === "open" ? "Live" : g.tone === "closed" ? "Closed" : "Waiting";
+  const notice = marketNotice(m, MAX_GAP);
   const sub = g.tone === "closed" ? `Opens in ${until(g.next, now)}` : `Closes in ${until(Number(n.closes_at), now)}`;
   const gap = n.max_gap_bps;
   const fresh = now - Number(n.oldest_check);
   const checks: { k: string; icon: ReactNode; v: string; state: string; meter?: number; tip: string }[] = [
-    { k: "Market", icon: g.open ? <Clock size={22} /> : <Moon size={22} />, v: g.open ? "Open" : "Closed", state: g.open ? "ok" : "off", tip: "US market hours, from the MarketClock contract" },
-    { k: "Gap", icon: <Scale size={22} />, v: `${(gap / 100).toFixed(2)}%`, state: g.gap, meter: Math.min(1, gap / MAX_GAP), tip: `Largest gap between the two Chainlink sources · limit ${MAX_GAP / 100}%` },
-    { k: "Fresh", icon: <Radio size={22} />, v: age(fresh), state: g.fresh, meter: Math.min(1, fresh / MAX_AGE), tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` },
-    { k: "Delay", icon: <Timer size={22} />, v: `+${FILL_DELAY}s`, state: "ok", tip: "An order fills only at a price confirmed after it was placed" },
+    { k: "US market", icon: g.open ? <Clock size={22} /> : <Moon size={22} />, v: g.open ? "Open" : "Closed", state: g.open ? "ok" : "off", tip: "US market hours, from the MarketClock contract" },
+    { k: "Largest gap", icon: <Scale size={22} />, v: `${(gap / 100).toFixed(2)}%`, state: g.gap, meter: Math.min(1, gap / MAX_GAP), tip: `Largest gap between the two Chainlink sources · limit ${MAX_GAP / 100}%` },
+    { k: "Price age", icon: <Radio size={22} />, v: age(fresh), state: g.fresh, meter: Math.min(1, fresh / MAX_AGE), tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` },
+    { k: "Min. fill delay", icon: <Timer size={22} />, v: `+${FILL_DELAY}s`, state: "ok", tip: "An order fills only at a price confirmed after it was placed" },
   ];
   return (
     <div className={`card hero ${g.tone} ${g.paused ? "paused" : ""}`}>
@@ -47,14 +48,17 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
         {g.paused ? <Pause size={40} /> : <ShieldCheck size={44} />}
       </div>
       <div className="hero-word">
-        <b>{word}</b>
-        <span className="muted">{sub}</span>
+        <span className="eyebrow"><ShieldCheck size={16} /> Price guard</span>
+        <b>{notice.title}</b>
+        <span className="guard-reason">{notice.detail}</span>
+        <a className="text-link" href="#studio/proof">Check source rounds <ExternalLink size={14} /></a>
       </div>
       <div className="checks">
         {checks.map((c) => (
           <div key={c.k} className={`check ${c.state}`} title={c.tip}>
             <span className="check-ico">{c.icon}</span>
             <b>{c.v}</b>
+            {c.k === "US market" && <span className="muted small">{sub}</span>}
             <small>{c.k}</small>
             {c.meter !== undefined && (
               <span className="meter">
@@ -150,10 +154,10 @@ function ymdAfter(y: number, m: number, d: number): [number, number, number] {
 
 /* ---------- each stock's two prices now ---------- */
 function GapNow({ m }: { m: Market }) {
-  const scale = MAX_GAP * 1.5;
+  const scale = Math.max(MAX_GAP * 1.5, ...m.components.map(c => c.gap_bps));
   return (
     <div className="card">
-      <Head icon={<Scale size={18} />} title="Base vs Arbitrum" />
+      <Head icon={<Scale size={18} />} title="Base vs Arbitrum" right={<span className="limit-label">{MAX_GAP / 100}% limit</span>} />
       <div className="gaps">
         {m.components.map((c) => {
           const f = Math.min(1, c.gap_bps / scale);
@@ -305,14 +309,12 @@ function Proof() {
         <Head
           icon={<FlaskConical size={18} />}
           title="Tested on-chain"
-          right={
-            <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer" title="A private copy of the guard and vault with scripted prices (npm run scenarios)">
-              {new Date(scenarios.ranAt).toISOString().slice(0, 10)} <ExternalLink size={13} />
-            </a>
-          }
         />
       }
     >
+      <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer">
+        Scripted guard · {new Date(scenarios.ranAt).toISOString().slice(0, 10)} <ExternalLink size={13} />
+      </a>
       <ol className="proof">
         {steps.map((st, i) => {
           const o = outcome(st.got);

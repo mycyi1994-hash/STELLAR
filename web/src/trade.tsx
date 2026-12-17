@@ -1,12 +1,12 @@
 // Getting started, and buying or selling sMAG7: the order card follows an order from placed to
 // filled, and a fill raises a browser notification when the page is in the background.
 import { ReactNode, useEffect, useState } from "react";
-import { ArrowRight, Check, CircleDollarSign, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, CircleDollarSign, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
-import { FILL_DELAY, Guard, LAUNCH, MAX_GAP, Toast, until } from "./lib";
-import { Orbit } from "./Orbit";
+import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
+import type { MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
 
 /* ---------- notifications ---------- */
@@ -32,8 +32,8 @@ export function notifyFill(f: Fill) {
 }
 
 /* ---------- onboarding ---------- */
-/** The sign-up card. `inline` drops the card and the $1,000 gift: one Start button for Studio pages. */
-export function Onboard({ m, g, onDone, toast, compact, inline, embedded }: { m: Market; g: Guard; onDone: (a: Account) => void; toast: (t: Toast) => void; compact?: boolean; inline?: boolean; embedded?: boolean }) {
+/** Account creation is a separate action from placing an order. */
+export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast: (t: Toast) => void }) {
   const [step, setStep] = useState(-1);
   const [kind, setKind] = useState<Kind>("passkey");
   const passkeys = acct.passkeysSupported();
@@ -57,7 +57,7 @@ export function Onboard({ m, g, onDone, toast, compact, inline, embedded }: { m:
     ];
     const labels = ["Fee", kind === "passkey" ? "Passkey" : kind === "wallet" ? "Wallet" : "Key", "$1,000"];
     return (
-      <div className={inline ? "setup-inline" : "card setup"} aria-live="polite">
+      <div className="setup-inline" aria-live="polite">
         <Track steps={icons.map((icon, i) => ({ icon, label: labels[i], state: i < step ? "done" : i === step ? "now" : "todo" }))} />
       </div>
     );
@@ -74,62 +74,15 @@ export function Onboard({ m, g, onDone, toast, compact, inline, embedded }: { m:
       )}
     </div>
   );
-  if (inline)
-    return (
+  return (
       <div className="onboard-inline">
         <button className="cta" onClick={() => go(passkeys ? "passkey" : "key")} title="Get a testnet account with $1,000 of test USDC. Fees are paid for you.">
           {passkeys ? <FingerprintPattern size={20} /> : <KeyRound size={20} />}
-          {passkeys ? "Start" : "Start with a test key"}
+          {passkeys ? "Create test account" : "Create local test account"}
         </button>
         {alt}
       </div>
     );
-  return (
-    <div className={`card onboard ${compact ? "compact" : ""}`}>
-      {!compact && !embedded && (
-        <div className="onboard-orbit">
-          <Orbit
-            nav={m.nav.nav}
-            launch={LAUNCH}
-            components={m.components}
-            maxGap={MAX_GAP}
-            live={g.tone === "open"}
-            center={
-              <>
-                <CircleDollarSign size={22} className="gift-ico" />
-                <div className="core-num">$1,000</div>
-                <div className="core-label">USDC</div>
-              </>
-            }
-          />
-        </div>
-      )}
-      <div className={`gift ${compact ? "show" : ""}`}>
-        <CircleDollarSign size={28} />
-        <b>$1,000</b>
-        <span>USDC</span>
-      </div>
-      <button className="cta" onClick={() => go(passkeys ? "passkey" : "key")}>
-        {passkeys ? <FingerprintPattern size={20} /> : <KeyRound size={20} />}
-        {passkeys ? "Start" : "Start with a test key"}
-      </button>
-      <div className="perks">
-        {passkeys ? (
-          <span title="Sign with Face ID, Touch ID or Windows Hello. No seed phrase.">
-            <FingerprintPattern size={16} /> No seed phrase
-          </span>
-        ) : (
-          <span title="This test account is stored only in this browser.">
-            <KeyRound size={16} /> Local key
-          </span>
-        )}
-        <span title="Fees are paid for you on testnet">
-          <Fuel size={16} /> No fees
-        </span>
-      </div>
-      {alt}
-    </div>
-  );
 }
 
 /* ---------- trade ---------- */
@@ -137,7 +90,7 @@ const BUY_PRESETS = [25, 50, 100, 250];
 const SELL_PRESETS = [25, 50, 100];
 export type Act = (label: string, build: (w: acct.Writers) => Promise<unknown>, ok: string) => Promise<boolean>;
 
-export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; done: Fill | null; clearDone: () => void; initial?: string }) {
+export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; done: Fill | null; clearDone: () => void; initial?: string; notice: MarketNotice | null }) {
   const { m, g, me, h, now, refresh, toast, done, clearDone } = p;
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [amt, setAmt] = useState(p.initial ?? "100");
@@ -179,8 +132,8 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 
   if (!h)
     return (
-      <div className="card center small-card">
-        <LoaderCircle className="spin-ico" size={22} />
+      <div className="card center small-card" role="status">
+        <LoaderCircle className="spin-ico" size={22} /> Reading balances…
       </div>
     );
 
@@ -200,7 +153,8 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 
   if (h.order) return <OrderCard m={m} g={g} me={me} h={h} now={now} busy={busy} act={act} />;
 
-  const buyErr = usdIn === 0n ? "Enter amount" : usdIn > h.usd ? "Not enough $" : usdIn > BigInt(DEPLOY.config.max_trade) ? "Max $1,000" : null;
+  const held = !m.nav.live;
+  const buyErr = p.notice?.state === "paused" ? "Buys paused" : usdIn === 0n ? "Enter amount" : usdIn > h.usd ? "Not enough $" : usdIn > BigInt(DEPLOY.config.max_trade) ? "Max $1,000" : null;
   const sellErr = shares === 0n ? "No sMAG7" : null;
   const waitIco = g.tone === "closed" ? <Moon size={18} /> : g.tone === "wait" ? <Hourglass size={18} /> : null;
   const busyIco = me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
@@ -210,6 +164,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
   };
   return (
     <div className="card trade panel">
+      <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> Trade sMAG7</div>
       <div className="seg" role="tablist">
         <button role="tab" aria-selected={side === "buy"} className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>
           Buy
@@ -219,11 +174,16 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
         </button>
       </div>
 
+      <p className="order-explainer">
+        {side === "buy" && p.notice?.state === "paused" ? "The vault has paused new buys." :
+          held ? "Orders wait for the next valid price. The estimate may change." :
+          "Orders use the next confirmed price, at least " + FILL_DELAY + "s after submission."}
+      </p>
       {side === "buy" ? (
         <>
           <label className="amount big">
             <span>$</span>
-            <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars to spend" style={{ width: `${Math.max(1, amt.length) + 0.2}ch` }} />
+            <input inputMode="decimal" maxLength={13} value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars to spend" style={{ width: `${Math.max(1, amt.length) + 0.2}ch` }} />
           </label>
           <p className="quote">{quote !== null ? <>≈ {fmt(quote, 7, 4)} sMAG7</> : " "}</p>
           <div className="presets">
@@ -237,11 +197,12 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
             <div><dt>Cash</dt><dd>{usd7(h.usd)}</dd></div>
           </dl>
           <button className="cta" disabled={!!buyErr || !!busy} onClick={() => place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn }))}>
-            {busy ? busyIco : (buyErr ?? <>{waitIco}Buy ${fmt(usdIn, 7)}</>)}
+            {busy ? busyIco : (buyErr ?? <>{waitIco}{held ? "Queue buy" : "Buy"} ${fmt(usdIn, 7)}</>)}
           </button>
         </>
       ) : (
         <>
+          <p className="estimate-label">Estimated proceeds</p>
           <p className="amount big static">{sellShares > 0n ? (quote !== null ? usd7(quote) : "…") : "$0"}</p>
           <p className="quote">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7</> : " "}</p>
           <div className="presets">
@@ -255,7 +216,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
             <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} sMAG7</dd></div>
           </dl>
           <button className="cta" disabled={!!sellErr || !!busy || sellShares === 0n} onClick={() => place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
-            {busy ? busyIco : (sellErr ?? <>{waitIco}Sell</>)}
+            {busy ? busyIco : (sellErr ?? <>{waitIco}{held ? "Queue sell" : "Sell"}</>)}
           </button>
         </>
       )}
@@ -263,13 +224,19 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
   );
 }
 
-/** The trade panel before an account exists: pick an amount and see the live quote, then Start. */
-export function StartPanel({ amt, setAmt, start }: { amt: string; setAmt: (a: string) => void; start: ReactNode }) {
-  const [quote, setQuote] = useState<bigint | null>(null);
+/** The trade panel before an account exists: pick an amount and see the live quote, then create or connect a test account. */
+export function StartPanel({ amt, setAmt, start, nav }: {
+  amt: string;
+  setAmt: (a: string) => void;
+  start: ReactNode;
+  nav: bigint;
+}) {
+  const [quote, setQuote] = useState<bigint | null | undefined>();
+  const compact = useNarrow();
   const usdIn = parse7(amt);
   useEffect(() => {
     let live = true;
-    setQuote(null);
+    setQuote(undefined);
     const t = setTimeout(async () => {
       const q = usdIn > 0n ? await quoteBuy(usdIn).catch(() => null) : null;
       if (live) setQuote(q);
@@ -278,28 +245,48 @@ export function StartPanel({ amt, setAmt, start }: { amt: string; setAmt: (a: st
       live = false;
       clearTimeout(t);
     };
-  }, [usdIn]);
-  return (
-    <div className="card panel start">
-      <div className="panel-title">Buy sMAG7</div>
-      <label className="amount big">
-        <span>$</span>
-        <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars to spend" style={{ width: `${Math.max(1, amt.length) + 0.2}ch` }} />
-      </label>
-      <p className="quote">{quote !== null ? <>≈ {fmt(quote, 7, 4)} sMAG7</> : " "}</p>
+  }, [usdIn, nav]);
+  const max = BigInt(DEPLOY.config.max_trade);
+  const error = usdIn <= 0n ? "Enter a positive amount" : usdIn > max ? "Maximum " + usd7(max, 0) : null;
+  const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
+  const estimate = (
+    <div className="preview-body">
+      <div className="preview-field">
+        <label htmlFor="market-usd">You pay</label>
+        <div>
+          <span>$</span>
+          <input id="market-usd" aria-label="You pay in USDC" value={amt} inputMode="decimal"
+            maxLength={13} onChange={e => setAmt(e.target.value)} aria-invalid={!!error} />
+          <b><CircleDollarSign size={21} /> USDC</b>
+        </div>
+      </div>
       <div className="presets">
-        {BUY_PRESETS.map((v) => (
-          <button key={v} className={amt === String(v) ? "on" : ""} onClick={() => setAmt(String(v))}>
+        {BUY_PRESETS.map(v => (
+          <button key={v} aria-pressed={usdIn === BigInt(v) * 10000000n}
+            className={amt === String(v) ? "on" : ""} onClick={() => setAmt(String(v))}>
             ${v}
           </button>
         ))}
       </div>
       <dl className="panel-kv">
-        <div><dt><CircleDollarSign size={15} /> Test USDC to start</dt><dd>$1,000</dd></div>
-        <div><dt><Fuel size={15} /> Network fees</dt><dd>Paid for you</dd></div>
+        <div><dt>Estimated tokens</dt><dd aria-live="polite">
+          {error ?? (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : fmt(quote, 7, 4) + " sMAG7")}
+        </dd></div>
+        <div><dt>Fee included ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{error ? "—" : usd7(fee)}</dd></div>
       </dl>
-      <div className="onboard">{start}</div>
     </div>
+  );
+  return (
+    <section className="card panel preview" aria-label="Order preview">
+      <details open={!compact}>
+        <summary>Order preview <span>sMAG7</span><ChevronDown size={17} /></summary>
+        {estimate}
+      </details>
+      <div className="onboard">
+        <p>Start with <b>$1,000 in test USDC</b></p>
+        {start}
+      </div>
+    </section>
   );
 }
 

@@ -17,7 +17,9 @@ for (const width of [320, 390, 1280]) {
       expect(over).toEqual([]);
     }
     await page.getByRole("button", { name: "Cloud", exact: true }).click();
+    await expect(page.locator(".allocation-track")).toContainText("100% allocated");
     await page.getByLabel("AMZN percent").fill("41");
+    await expect(page.locator(".allocation-track")).toContainText("101.00% of 100%");
     await expect(page.getByText(/Weights must/)).toBeVisible();
     const download = page.getByRole("button", { name: "JSON", exact: true });
     await expect(download).toBeDisabled();
@@ -33,7 +35,15 @@ for (const width of [320, 390, 1280]) {
     await nav.getByText("API").click();
     await expect(page.getByText("Recorded example", { exact: true })).toBeVisible();
     await checkWidth();
+    if (width < 960) {
+      const reads = page.getByRole("combobox", { name: "Contract read" });
+      await reads.selectOption("credit");
+      await expect(page.locator(".sdk-value")).toHaveText("Quotes agree");
+      await expect(page.getByText("Install SDK", { exact: true })).toBeVisible();
+    }
     await nav.getByText("Proof").click();
+    await expect(page.getByText("Sources not checked")).toBeVisible();
+    await page.getByText(/Recorded experiments/).click();
     await page.getByRole("button", { name: "Hybrid", exact: true }).click();
     await page.getByRole("button", { name: /Redeem 5/ }).click();
     await expect(page.getByText("0.000 / 0.000")).toHaveCount(2);

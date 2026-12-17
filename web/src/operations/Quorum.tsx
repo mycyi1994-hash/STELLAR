@@ -26,7 +26,7 @@ export default function Quorum() {
   const [phase, set] = useState(1);
   const s = live.phases[phase];
   return (
-    <div className="op-layout">
+    <div className="op-layout relay-layout">
       <div className="op-stack">
         <section className="card">
           <div className="op-line">
@@ -34,7 +34,7 @@ export default function Quorum() {
               Each price needed two matching observations. Three processes shared one host. Worker C stopped for more
             than a full voting window. Both feeds advanced with A and B alone.
             </Titled>
-            <small>Testnet recording</small>
+            <small>Recorded votes</small>
           </div>
           <div className="op-toggle">
             {live.phases.map((p, i) => (
@@ -81,7 +81,7 @@ export default function Quorum() {
           </div>
           <div className="op-line">
             <span className="op-check">
-              <Radio size={16} /> {s.verdict.reason === 0 ? "Accepted" : "Held"} · ledger {s.verdict.ledger}
+              <Radio size={16} /> {s.verdict.reason === 0 ? "Accepted then" : "Held then"} · ledger {s.verdict.ledger}
             </span>
             <Tx id={s.verdict.tx} label="View verdict" />
           </div>
@@ -111,12 +111,13 @@ export default function Quorum() {
       <aside className="op-stack">
         <section className="card">
           <div className="op-line">
-            <Titled as="h3" inline title="Current guard">
+            <Titled as="h3" inline title="Demo guard today">
               All temporary signers have stopped. A stale reading is expected once the 300-second freshness window
             expires.
             </Titled>
             <AddressLink id={live.contracts.guard} />
           </div>
+          <p>Demo workers stopped. The public sMAG7 vault uses one relayer.</p>
           <Query load={latest} title="Check current feed age">
             {(result) => (
               <div className="op-stack">

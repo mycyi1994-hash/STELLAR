@@ -225,6 +225,18 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                 </button>
               ))}
             </div>
+            <div className="allocation-track">
+              <div role="status" className="o7-split">
+                <span>{plan.components.length} selected</span>
+                <strong className={total === 10000 ? "up" : "down"}>
+                  {total === 10000 ? "100% allocated" : (total / 100).toFixed(2) + "% of 100%"}
+                </strong>
+              </div>
+              <div className="weight-bar" aria-hidden>
+                {plan.components.map((key, i) => <i key={key} style={{background: BRAND[key], width: plan.weights_bps[i]/100+"%"}}/>)}
+              </div>
+            </div>
+            <small>Adding or removing a stock resets the split to equal weights.</small>
             <div className="o7-rows">
               {symbols.map((key) => {
                 const active = Object.hasOwn(weights, key);
@@ -235,7 +247,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                     <button
                       className="o7-name"
                       aria-pressed={active}
-                      aria-label={(active ? "Remove " : "Add ") + key}
+                      title={(active ? "Remove " : "Add ") + key}
                       onClick={() => toggle(key)}
                     >
                       <Badge sym={key} size={32} />
@@ -283,10 +295,6 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                 );
               })}
             </div>
-            <div className="o7-split">
-              <span />
-              <strong className={total === 10000 ? "up" : "down"} title="Adding or removing a stock resets weights equally">{(total / 100).toFixed(2)}%</strong>
-            </div>
           </fieldset>
           <fieldset className="card" disabled={pending || review}>
             <Titled title="Launch settings">
@@ -308,6 +316,23 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                   />
                 </span>
               </label>
+              <label>
+                Initial liquidity
+                <span className="o7-field">
+                  <input
+                    type="number"
+                    min={25}
+                    max={1000000}
+                    value={seed}
+                    onChange={(e) => patch({ seed: e.target.value })}
+                  />
+                  USDC
+                </span>
+              </label>
+            </div>
+            <details className="tool-extra">
+              <summary>Rebalance &amp; fees · {days} days · {fee} bps</summary>
+              <div className="o7-inputs">
               <label>
                 Rebalance every
                 <span className="o7-field">
@@ -334,20 +359,8 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                   bps
                 </span>
               </label>
-              <label>
-                Initial liquidity
-                <span className="o7-field">
-                  <input
-                    type="number"
-                    min={25}
-                    max={1000000}
-                    value={seed}
-                    onChange={(e) => patch({ seed: e.target.value })}
-                  />
-                  USDC
-                </span>
-              </label>
-            </div>
+              </div>
+            </details>
           </fieldset>
         </section>
         <aside className="main">

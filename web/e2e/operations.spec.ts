@@ -42,6 +42,8 @@ for (const width of [320, 390, 1024, 1280]) {
       "href",
       new RegExp(h.close.tx + "$"),
     );
+    await expect(page.locator(".op-table b.up")).toHaveText(["0.0000", "0.0000"]);
+    await page.getByRole("button", {name: "Full precision"}).click();
     await expect(page.locator(".op-table b.up")).toHaveText(["0.0000000", "0.0000000"]);
     await widthOk();
     await tab.getByText("Keeper").click();

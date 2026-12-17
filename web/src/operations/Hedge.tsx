@@ -20,8 +20,15 @@ async function observe() {
 }
 export default function Hedge() {
   const [open, select] = useState(true);
+  const [precise, precision] = useState(false);
   const item = open ? run.open : run.close;
   const share = Number(run.open.lp_balance) / Number(run.open.lp_supply);
+  // Compare exposure at the recorded leg prices, excluding execution fees.
+  const exposure = (phase: "before" | "after") => item.legs.reduce((total, leg) => {
+    const short = Number(item.supply) / 1e7 * share * Number(leg.units) / 1e12;
+    return total + Math.abs(short - Number(leg[phase]) / 1e7) * Number(leg.price) / 1e8;
+  }, 0);
+  const onTarget = item.legs.every(leg => leg.target === leg.after);
   return (
     <div className="op-layout">
       <div className="op-stack">
@@ -40,15 +47,14 @@ export default function Hedge() {
               </button>
             ))}
           </div>
-          <div className="op-stats">
-            <article>
-              <small>{open ? "Spent" : "Received"} · H7USD</small>
-              <b>{fmt(BigInt(item.notionalUsd), 7, 4)}</b>
-            </article>
-            <article>
-              <small>Units outstanding</small>
-              <b>{fmt(BigInt(item.supply), 7, 4)}</b>
-            </article>
+          <div className="tool-status open" aria-live="polite">
+            <strong>LP exposure · {exposure("before").toFixed(2)} → {exposure("after").toFixed(2)} H7USD</strong>
+            <span>{open ? run.coverageBps/100 + "% hedge target" : "Holder sold · zero target"} · {onTarget ? "Both legs on target" : "Position differs from target"}</span>
+            <small>Absolute value at recorded prices, before fees.</small>
+          </div>
+          <div className="op-line">
+            <span>{open ? "Spent" : "Received"} {fmt(BigInt(item.notionalUsd), 7, 4)} H7USD</span>
+            <button className="chip in" aria-pressed={precise} onClick={() => precision(!precise)}>{precise ? "Round values" : "Full precision"}</button>
           </div>
           <div className="op-table">
             <div>
@@ -59,8 +65,8 @@ export default function Hedge() {
             {item.legs.map((l) => (
               <div key={l.symbol}>
                 <span>H7{l.symbol}</span>
-                <span>{fmt(BigInt(l.before), 7, 7)}</span>
-                <b className="up">{fmt(BigInt(l.after), 7, 7)}</b>
+                <span>{fmt(BigInt(l.before), 7, precise ? 7 : 4)}</span>
+                <b className="up">{fmt(BigInt(l.after), 7, precise ? 7 : 4)}</b>
               </div>
             ))}
           </div>

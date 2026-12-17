@@ -108,7 +108,7 @@ export function Borrow(p: {
         </span>
         <div className="borrow-nums">
           <span title="Blend testnet USDC you owe, interest included">
-            <ArrowDownLeft size={14} /> <b>{usd7(loan.debt)}</b>
+            <ArrowDownLeft size={14} /> Debt <b>{usd7(loan.debt)}</b>
           </span>
           <span className="muted small" title="sMAG7 posted on Blend as collateral">
             <Lock size={12} /> {usd7(base)}
@@ -121,7 +121,7 @@ export function Borrow(p: {
       </div>
       {!live && (
         <div className="pill warn" title="PriceGuard refuses the prices now, so NavFeed gives Blend no price and Blend lends nothing against sMAG7">
-          <ShieldOff size={14} /> Paused
+          <ShieldOff size={14} /> No Blend quote · Borrowing paused
         </div>
       )}
       <div className="borrow-acts">
@@ -131,7 +131,7 @@ export function Borrow(p: {
               me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />
             ) : (
               <>
-                <Landmark size={18} /> {canBorrow ? usd7(borrowNow) : "Borrow"}
+                <Landmark size={18} /> {canBorrow ? "Borrow " + usd7(borrowNow) : "Borrow"}
               </>
             )}
           </button>

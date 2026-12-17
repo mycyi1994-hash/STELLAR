@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import { Component, DEPLOY, Holdings, Market, NAMES, fmt, usd7 } from "./chain";
 import { History, MAX_GAP, RANGES, Range, age, money, pctText, slice, useNarrow } from "./lib";
+import { IndexName } from "./MarketIntro";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
 
 const PAST: Record<Range, string> = { "1D": "past day", "1W": "past week", "1M": "past month" };
@@ -12,6 +13,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   const { m, hist, range, setRange, focus, setFocus, me, now } = p;
   const [hover, setHover] = useState<Pt | null>(null);
   const narrow = useNarrow();
+  const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
   const comp = focus ? m.components.find((c) => c.symbol === focus) : undefined;
   const live = comp ? Number(comp.price) / 1e8 : Number(m.nav.nav) / 1e8;
   const minute = now - (now % 60);
@@ -32,6 +34,15 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   const pct = first ? (diff / first) * 100 : 0;
   const up = pts[pts.length - 1].v - first >= 0;
   const checkAt = hover && overlay ? overlay.reduce((a, b) => (Math.abs(b.t - hover.t) < Math.abs(a.t - hover.t) ? b : a)) : null;
+  const ranges = (
+    <div className="mk-ranges" role="tablist" aria-label="Price range">
+          {(Object.keys(RANGES) as Range[]).map((r) => (
+            <button key={r} role="tab" aria-selected={range === r} className={range === r ? "on" : ""} onClick={() => setRange(r)}>
+              {r}
+            </button>
+          ))}
+        </div>
+  );
   return (
     <section className="mk-hero" aria-label="Price">
       {comp && (
@@ -39,26 +50,34 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
           <ArrowLeft size={16} /> sMAG7
         </button>
       )}
-      <div className="mk-id">
-        {comp ? <Badge sym={comp.symbol} size={32} /> : <img src="./logo.svg" alt="" width={32} height={32} />}
-        <span>
-          <b>{comp ? NAMES[comp.symbol] : "sMAG7"}</b>
-          <small>{comp ? comp.symbol : "Magnificent 7 index"}</small>
-        </span>
+      {comp ? (
+        <div className="mk-id asset-detail">
+          <Badge sym={comp.symbol} size={44} />
+          <span><b>{NAMES[comp.symbol]} · {comp.symbol}</b><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7 · Traded only as part of the index</small></span>
+        </div>
+      ) : <IndexName />}
+      <div className="market-readout">
+        <div>
+          <div className="mk-price">{money(shown.v)}
+            {!comp && !m.nav.live && <small>{hover ? "Historical" : "Indicative"}</small>}
+          </div>
+          {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
+            {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+            {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
+            <span>{hover ? "" : PAST[range]}</span>
+          </div>}
+        </div>
+        {ranges}
       </div>
-      <div className="mk-price">{money(shown.v)}</div>
-      <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
-        {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
-        {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
-        <span>{hover ? "" : PAST[range]}</span>
-      </div>
-      {hist ? (
+      {hist && pts.length > 1 ? (
         <Chart
           pts={pts}
           marks={marks}
           overlay={overlay}
           launch={comp ? undefined : hist.launch}
-          height={narrow ? 200 : 280}
+          height={narrow ? (shortScreen ? 118 : 170) : 248}
+          priceAxis
+          color={comp ? undefined : "var(--yellow)"}
           up={up}
           long={range !== "1D"}
           onHover={setHover}
@@ -69,15 +88,9 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
           <span className="muted small">Price history unavailable</span>
         </div>
       )}
-      <TimeScale pts={pts} launch={comp ? undefined : hist?.launch} day={range === "1D"} />
+      {pts.length > 1 && <TimeScale pts={pts} day={range === "1D"} />}
       <div className="mk-chart-foot">
-        <div className="mk-ranges" role="tablist">
-          {(Object.keys(RANGES) as Range[]).map((r) => (
-            <button key={r} role="tab" aria-selected={range === r} className={range === r ? "on" : ""} onClick={() => setRange(r)}>
-              {r}
-            </button>
-          ))}
-        </div>
+        {!comp && hist && pts[0].t < hist.launch && <small>Pre-launch prices reconstructed</small>}
         {comp && overlay ? (
           <div className="legend" aria-label="Two price sources">
             <span title="Chainlink tokenized-stock NAV on Base: prices the index">
@@ -116,7 +129,7 @@ export function Position({ m, h, onOpen }: { m: Market; h: Holdings | null; onOp
   const total = h ? h.usd + value + pending + h.lpValue : 0n;
   return (
     <section className="mk-sec mk-position" aria-label="Your position">
-      <button className="mk-sec-head link-head" onClick={onOpen} aria-label="Open portfolio">
+      <button className="mk-sec-head link-head" onClick={onOpen} aria-label="Your position · Open portfolio">
         <h2>Your position</h2>
         <ChevronRight size={20} />
       </button>
@@ -164,7 +177,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     <section className="mk-sec stocks-wrap" aria-label="Holdings">
       <div className="mk-sec-head">
         <h2>Holdings</h2>
-        <span>Equal weight</span>
+        <span>7 stocks · Equal-weight target</span>
       </div>
       <div className="mk-weights" aria-hidden>
         {m.components.map((c) => (

@@ -1,6 +1,6 @@
 import Stress from "./Stress";
 import { useMemo, useState } from "react";
-import { Download, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Download, RotateCcw, ShieldCheck } from "lucide-react";
 import type { Market } from "./chain";
 import { money, pctText } from "./lib";
 import { Chart } from "./viz";
@@ -184,7 +184,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
           </p>
           <p>
             Planned seed · hypothetical claims · rebalance every {plan.rebalance_interval / 86400}{" "}
-            {plan.rebalance_interval === 86400 ? "day" : "days"} · <a href="#studio/factory">Edit basket ↗</a>
+            {plan.rebalance_interval === 86400 ? "day" : "days"} · <a href="#studio/factory">Edit basket <ArrowUpRight size={14}/></a>
           </p>
         </div>
       )}
@@ -212,6 +212,8 @@ export default function Risk({ snap }: { snap?: Market | null }) {
         </p>
       )}
       <Stress key={source} equity={equity} claims={claims} nvda={plan ? (plan.weights_bps[plan.components.indexOf("NVDA")] ?? 0)/10000 : selected ? (selected.components.find(x=>x.symbol==="NVDA")?.weight_bps ?? 0)/10000 : 1/7}/>
+      <details className="tool-extra">
+        <summary>Historical P&amp;L and hedge assumptions</summary>
       <div className="rk-grid">
         <section className="card rk-chart">
           <div className="rk-line">
@@ -291,7 +293,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
               target="_blank"
               rel="noreferrer"
             >
-              Source rounds on GitHub ↗
+              Source rounds on GitHub <ArrowUpRight size={14}/>
             </a>
           </details>
         </section>
@@ -367,6 +369,9 @@ export default function Risk({ snap }: { snap?: Market | null }) {
           </dl>
         </section>
       </div>
+      </details>
+      <details className="tool-extra">
+        <summary>Stress scenarios and issuance policy</summary>
       <div className="rk-grid">
         <section className="card rk-stress">
           <Titled title="Stress test">
@@ -444,6 +449,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
           </strong>
         </section>
       </div>
+      </details>
     </div>
   );
 }

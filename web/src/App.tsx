@@ -9,12 +9,14 @@ import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
 import { GuardTab } from "./guard";
-import { History, Range, Toast, guard, loadHistory } from "./lib";
+import { History, MAX_GAP, Range, Toast, guard, loadHistory } from "./lib";
+import { marketNotice } from "./marketStatus";
+import { GuardNotice, ProofLink } from "./MarketIntro";
 import { Position, PriceView, Stats, Stocks } from "./market";
-import { Portfolio } from "./portfolio";
+import { Portfolio, PortfolioWelcome } from "./portfolio";
 import { PoolTab } from "./pool";
 import { Onboard, StartPanel, Trade, notifyFill } from "./trade";
-import { AccountChip, Skeleton, StatusPill } from "./ui";
+import { AccountChip, Skeleton } from "./ui";
 
 import { Archive } from "./Archive";
 
@@ -53,7 +55,10 @@ export function App() {
     scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
-    const on = () => setTabState(tabOf(location.hash));
+    const on = () => {
+      setTabState(tabOf(location.hash));
+      window.scrollTo(0, 0);
+    };
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
@@ -196,11 +201,13 @@ export function App() {
     setToast({ kind: "ok", text: "$1,000 ready" });
   };
 
-  const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} /> : null;
-  const onboard = (compact: boolean, inline = false, embedded = false) => (m && g ? <Onboard m={m} g={g} onDone={started} toast={setToast} compact={compact} inline={inline} embedded={embedded} /> : null);
+  const indexView = tab === "market";
+  const notice = m && g ? marketNotice(m, MAX_GAP) : null;
+  const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
+  const onboard = m && g ? <Onboard onDone={started} toast={setToast} /> : null;
 
   return (
-    <div className="app">
+    <div className={indexView ? "app index-view" : "app"}>
       <header className="top">
         <a className="brand" href="./" aria-label="Orbit7">
           <img src="./logo.svg" alt="" width={28} height={28} />
@@ -214,29 +221,31 @@ export function App() {
             </button>
           ))}
         </nav>
-        <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Demo</a>
-        {g && <StatusPill g={g} now={now} onClick={() => setTab("guard")} hidden={tab === "guard"} />}
+        <span className="market-network"><span />{me ? "Testnet" : "Stellar testnet"}</span>
+        <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Try demo</a>
         {me && <AccountChip me={me} onForget={forget} />}
       </header>
 
-      {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me} onboard={onboard(true, true)} /></Suspense></Boundary>}
+      {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me} onboard={onboard} /></Suspense></Boundary>}
       {tab === "market" && (
         <main className="view mk">
           <div className="mk-main">
             {m && g ? <>
-              <PriceView m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
+              <PriceView key={focus ?? "index"} m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
+              {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
               {me && <Position m={m} h={h} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
               <Stats m={m} focus={focus} now={now}/>
             </> : <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>}
           </div>
           <aside className="mk-side">
-            {m && g ? (me ? trade : <StartPanel amt={draft} setAmt={setDraft} start={onboard(true, true)} />) :
+            {m && g ? (me ? trade : <StartPanel nav={m.nav.nav} amt={draft} setAmt={setDraft} start={onboard} />) :
               <div className="card panel start">
-                <div className="panel-title">Buy sMAG7</div>
+                <div className="panel-title">Practice trading sMAG7</div>
                 <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
                 <small className="muted">Simulation · No wallet needed</small>
               </div>}
+            <ProofLink />
           </aside>
         </main>
       )}
@@ -254,16 +263,16 @@ export function App() {
             (me ? (
               <Portfolio m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} refresh={refresh} toast={setToast} trade={trade} />
             ) : (
-              <div className="solo">{onboard(false)}</div>
+              <PortfolioWelcome m={m}>{onboard}</PortfolioWelcome>
             ))}
           {tab === "guard" && <GuardTab m={m} g={g} hist={hist} now={now} />}
-          {tab === "pool" && <PoolTab m={m} me={me} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard(true)} />}
+          {tab === "pool" && <PoolTab m={m} me={me} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard} />}
         </main>
       )}
 
       <footer className="foot">
         <span>Testnet · Circle test USDC · not shares · prices by Chainlink</span>
-        <a href="#studio/proof" aria-label="Proof center">Proof</a>
+        {tab !== "market" && <a href="#studio/proof" aria-label="Proof center">Proof</a>}
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
           <ExternalLink size={14} />
         </a>

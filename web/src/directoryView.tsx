@@ -35,6 +35,8 @@ import { checkEntry, factoryId, launches } from "./directoryTrust";
 import type { StudioProps } from "./Studio";
 import example from "../../deployments/factory-example-testnet.json";
 import "./directory.css";
+import plan from "../../docs/factory-example.json";
+import { CopyButton } from "./ui";
 
 type Entry = VaultKey | Launch;
 const ownerKey = (key: Identity) => key.creator + "/" + key.symbol;
@@ -187,18 +189,23 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
           )}
         </div>
         {notice && <p role="status">{notice}</p>}
+        {entries.length > 0 && <div className="dir-caution">
+          <strong>Tickers can repeat.</strong> Match both addresses. We check the registry and code when you open a vault.
+        </div>}
         {entries.map((k) => (
           <div key={ownerKey(k)} className="dir-row">
-            <a href={vaultRoute(k)} className="dir-open" title={k.vault}>
-              <span>
-                <b>{k.symbol}</b> {k.vault === example.vault && <em>Demo</em>}{" "}
-                {k.creator === wallet && <em>Yours</em>}
-              </span>
-              <small title={k.creator}>Creator {short(k.creator)}</small>
-              <small>Vault {short(k.vault)}</small>
-              <small>
-                {"seed" in k ? "Seed " + usd7(k.seed, 0) : "Open vault"} <ArrowUpRight size={14} />
-              </small>
+            <div className="dir-symbol">
+              <strong>{k.symbol}</strong> {k.vault === example.vault && <em>Demo</em>}{" "}
+              {k.creator === wallet && <em>Yours</em>}
+              <small>{k.vault === example.vault ? plan.components.join(" · ") : "View holdings on open"}</small>
+              {"seed" in k && <small>Initial liquidity {usd7(k.seed, 0)}</small>}
+            </div>
+            <div className="dir-addresses">
+              <span title={k.creator}>Creator {short(k.creator)}<CopyButton text={k.creator} label={"Copy creator of "+k.symbol}/></span>
+              <span title={k.vault}>Vault {short(k.vault)}<CopyButton text={k.vault} label={"Copy vault of "+k.symbol}/></span>
+            </div>
+            <a href={vaultRoute(k)} className="dir-open" aria-label={"Open "+k.symbol+" by "+short(k.creator)}>
+              Open <ArrowUpRight size={15} />
             </a>
             {"tx" in k && (
               <a
@@ -235,7 +242,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
           </p>
         )}
         <p>
-          Tickers can repeat. Check the creator and vault before using an index. For older vaults, use the creator
+          For older vaults, use the creator
           and ticker lookup in <a href={builderRoute}>Factory</a>.
         </p>
       </section>

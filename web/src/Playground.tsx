@@ -1,3 +1,4 @@
+import { useNarrow } from "./lib";
 import { useRef, useState } from "react";
 import { Braces, Check, ChevronRight, CodeXml, Copy, Download, ExternalLink, LoaderCircle, Play, Terminal } from "lucide-react";
 import { Orbit7, collateralCheck, SYMBOLS, formatPrice, jsonReplacer, reasonName, verifyVerdict, type Verdict, type NavInfo, type PriceData, type Symbol as Ticker } from "../../sdk/src";
@@ -154,27 +155,37 @@ console.log(result);`;
       if (id === requestId.current) wait(false);
     }
   }
-  return <section className="sdk-play" aria-label="Developer playground">
-    <header className="sdk-line">
-      <div>
-        <h1>Developer hub</h1>
-        <p>Run read-only examples on Stellar testnet. No wallet needed.</p>
-      </div>
-      <div className="sdk-install">
+  const compact = useNarrow("(max-width: 960px)");
+  const installPanel = (
+      <details className="sdk-install" open={!compact}>
+        <summary>Install SDK</summary>
         <div className="sdk-line">
           <strong>@orbit7/sdk · {pkg.version}</strong>
           {packed && <a href={`./${file}`} download><Download size={14} /> Download SDK</a>}
         </div>
         <div className="sdk-line"><code>{install}</code><CopyText name="install command" text={install} /></div>
+      </details>
+  );
+  return <section className="sdk-play" aria-label="Developer playground">
+    <header className="sdk-line">
+      <div>
+        <h1>Developer hub</h1>
+        <p>Read-only testnet queries · no wallet</p>
       </div>
+      {!compact && installPanel}
     </header>
     <div className="sdk-grid">
-      <nav aria-label="Contract reads" className="card sdk-methods">
+      {compact ? <label className="sdk-select">
+        Contract read
+        <select value={method} onChange={e => { reset(); choose(e.target.value as Method); }}>
+          {(Object.keys(endpoints) as Method[]).map(key => <option key={key} value={key}>{endpoints[key][0]}</option>)}
+        </select>
+      </label> : <nav aria-label="Contract reads" className="card sdk-methods">
         {(Object.keys(endpoints) as Method[]).map(key => <button key={key}
           aria-pressed={key === method} onClick={() => { if (key !== method) { reset(); choose(key); } }}>
           {endpoints[key][0]}<ChevronRight size={15} />
         </button>)}
-      </nav>
+      </nav>}
       <article className="card sdk-work">
         <div className="sdk-line">
           <h3><CodeXml size={17} />{name}</h3>
@@ -191,8 +202,11 @@ console.log(result);`;
           <input type="range" min={1} max={300} step={1} value={limit} aria-label="App gap limit in basis points"
             onChange={event => setLimit(Number(event.target.value))} />
         </label>}
+        <details className="sdk-code" open={!compact}>
+        <summary>Example code</summary>
         <div className="sdk-line sdk-meta"><span><Terminal size={15} /> JavaScript · ESM</span><CopyText text={snippet} name="JavaScript" /></div>
         <pre>{snippet}</pre>
+        </details>
         <button className="cta" disabled={pending} onClick={read}>
           {pending ? <LoaderCircle className="spin-ico" size={18} /> : <Play size={16} fill="currentColor" />}
           {pending ? "Reading testnet…" : "Run on testnet"}
@@ -221,5 +235,6 @@ console.log(result);`;
         {show && <><pre tabIndex={0} aria-label="JSON result">{raw}</pre><p>Big integers appear as strings. Prices use 8 decimals. Times are Unix seconds.</p></>}
       </article>
     </div>
+    {compact && installPanel}
   </section>;
 }

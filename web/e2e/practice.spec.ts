@@ -10,6 +10,7 @@ for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("./#demo");
     const button = (name: RegExp) => page.getByRole("button", { name });
+    await expect(button(/Signer A/)).toHaveCount(0);
     await button(/Place buy/).click();
     const fill = button(/Advance/);
     for (const name of [/Weekend/, /Price gap/, /Stale feed/]) {

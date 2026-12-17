@@ -35,7 +35,7 @@ export function Orbit({ nav, launch, components, maxGap, live, center }: Props) 
             style={{ left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%`, ["--b" as string]: BRAND[c.symbol] }}
             onClick={() => setPick(pick === c.symbol ? null : c.symbol)}
             aria-pressed={pick === c.symbol}
-            aria-label={`${NAMES[c.symbol]}: gap ${(c.gap_bps / 100).toFixed(2)}%`}
+            aria-label={`${c.symbol} ${NAMES[c.symbol]}: gap ${(c.gap_bps / 100).toFixed(2)}%`}
             title={`${NAMES[c.symbol]} · gap ${(c.gap_bps / 100).toFixed(2)}%`}
           >
             <svg viewBox="0 0 100 100" aria-hidden>

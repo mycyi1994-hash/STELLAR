@@ -17,8 +17,9 @@ import {
   txUrl,
   usd7,
 } from "./chain";
-import { short } from "./lib";
-import { Badge } from "./viz";
+import { marketNotice } from "./marketStatus";
+import { MAX_GAP, short } from "./lib";
+import { Badge, BRAND } from "./viz";
 type Snapshot = {
   m: Market;
   h: Holdings | null;
@@ -157,6 +158,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
     snap &&
     (() => {
       const { m, h, weights, risk, symbol, next } = snap;
+      const status = marketNotice(m, MAX_GAP);
       const unit = action === "Sell" ? symbol : action === "Withdraw LP" ? "LP units" : "USDC";
       const available = h && (action === "Sell" ? h.shares : action === "Withdraw LP" ? h.lp : h.usd);
       const allowed =
@@ -172,17 +174,22 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
           <section className="card">
             <div className="o7-heading">
               <div>
-                <small>{symbol} · NAV</small>
-                <h1>${fmt(m.nav.nav, 8)}</h1>
+                <h1>{symbol}</h1>
+                <small>Net asset value</small>
+                <div className="vault-value">${fmt(m.nav.nav, 8)}</div>
               </div>
-              <span className={m.nav.live ? "up" : "down"}>
-                {m.nav.live ? "Guard passing" : "Prices on hold"}
-                {m.pool.paused ? " · Paused" : ""}
-              </span>
+            </div>
+            {toolbar}
+            <div className={"tool-status " + status.state} role="status">
+              <strong>{status.title}</strong>
+              <span>{status.detail}</span>
             </div>
             <a className="o7-proof" href={contractUrl(id)} target="_blank" rel="noreferrer">
               Vault {short(id)} · Created by {short(owner)} <ArrowUpRight size={15} />
             </a>
+            <div className="weight-bar" aria-hidden>
+              {m.components.map(c => <i key={c.symbol} style={{background: BRAND[c.symbol], width: c.weight_bps/100 + "%"}}/>)}
+            </div>
             <dl className="o7-facts">
               {m.components.map((c, i) => (
                 <div key={c.symbol}>
@@ -346,10 +353,9 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
           <RefreshCw size={16} />
         </button>
       </div>
-      {toolbar}
       {tx && (
         <a href={txUrl(tx)} className="up" target="_blank" rel="noreferrer">
-          Transaction confirmed · {short(tx)} ↗
+          Transaction confirmed · {short(tx)} <ArrowUpRight size={14}/>
         </a>
       )}
       {(readErr || error) && (
@@ -357,6 +363,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
           {readErr || error}
         </p>
       )}
+      {!details && toolbar}
       {details ||
         (!readErr && (
           <div className="center-pad">
