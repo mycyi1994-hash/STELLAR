@@ -57,6 +57,8 @@ export default function Factory({ market, account, onboard }: StudioProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState("");
+  const basket = useRef<HTMLFieldSetElement>(null);
+  const allocation = useRef<HTMLDivElement>(null);
   const [path, setPath] = useState(() => location.hash);
   const route = readRoute(path);
   const current = useRef(account?.address);
@@ -201,7 +203,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
       )}
       <div className="o7-layout">
         <section className="main">
-          <fieldset className="card" disabled={pending || review}>
+          <fieldset ref={basket} className="card basket-editor" tabIndex={-1} disabled={pending || review}>
             <div className="o7-split">
               <h2>Choose your basket</h2>
               <button
@@ -228,6 +230,10 @@ export default function Factory({ market, account, onboard }: StudioProps) {
             <div className="allocation-track">
               <div role="status" className="o7-split">
                 <span>{plan.components.length} selected</span>
+                <button type="button" className="jump-plan" onClick={() => {
+                  allocation.current?.focus({ preventScroll: true });
+                  allocation.current?.scrollIntoView({ block: "start" });
+                }}>Summary ↓</button>
                 <strong className={total === 10000 ? "up" : "down"}>
                   {total === 10000 ? "100% allocated" : (total / 100).toFixed(2) + "% of 100%"}
                 </strong>
@@ -364,7 +370,11 @@ export default function Factory({ market, account, onboard }: StudioProps) {
           </fieldset>
         </section>
         <aside className="main">
-          <div className="card o7-summary">
+          <div ref={allocation} tabIndex={-1} className="card o7-summary">
+            {!review && <button type="button" className="jump-plan" onClick={() => {
+              basket.current?.focus({ preventScroll: true });
+              basket.current?.scrollIntoView({ block: "start" });
+            }}>↑ Edit weights</button>}
             <div className="o7-split">
               <Titled inline title={review ? "Review launch" : "Allocation"}>
                 <ShieldCheck size={15} /> The buy fee rises with utilization. 20% of fees go to a reserve while
@@ -474,6 +484,8 @@ export default function Factory({ market, account, onboard }: StudioProps) {
               </a>
             )}
           </div>
+          <details className="tool-extra">
+            <summary>Find a vault by creator and ticker</summary>
           <form
             className="card o7-open"
             onSubmit={(e) => {
@@ -502,6 +514,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
             </button>
             {lookupErr && <span className="down">{lookupErr}</span>}
           </form>
+          </details>
         </aside>
       </div>
     </div>

@@ -35,6 +35,7 @@ import { checkEntry, factoryId, launches } from "./directoryTrust";
 import type { StudioProps } from "./Studio";
 import example from "../../deployments/factory-example-testnet.json";
 import "./directory.css";
+import keeper from "../../deployments/keeper-testnet.json";
 import plan from "../../docs/factory-example.json";
 import { CopyButton } from "./ui";
 
@@ -80,6 +81,36 @@ function useLibrary(wallet?: string) {
     }
   }
   return { library, edit, notice };
+}
+
+// Recorded examples are hints only. Verify the creator, ticker and expected ID
+// together before displaying targets. Opening the route rechecks independently.
+function BasketPreview({ entry }: { entry: Entry }) {
+  const [checked, setChecked] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const recorded = entry.vault === example.vault ? plan.components :
+    entry.vault === keeper.vault ? ["AAPL", "MSFT"] : undefined;
+  async function verify() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { config, weights_bps } = await checkEntry(entry.creator, entry.symbol, entry.vault);
+      setChecked(config.components.map((k, i) => k + " " + weights_bps[i] / 100 + "%").join(" · "));
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="dir-preview" role="status">
+    {checked ? <small><b>Verified targets</b> · {checked}</small> : <>
+      {recorded && <small>{recorded.join(" · ")} · recorded</small>}
+      <button disabled={busy} onClick={verify}>
+        {busy ? "Checking…" : failed ? "Unavailable · retry" : "Verify basket"}
+      </button>
+    </>}
+  </div>;
 }
 
 export function VaultDirectory({ wallet }: { wallet?: string }) {
@@ -190,14 +221,14 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
         </div>
         {notice && <p role="status">{notice}</p>}
         {entries.length > 0 && <div className="dir-caution">
-          <strong>Tickers can repeat.</strong> Match both addresses. We check the registry and code when you open a vault.
+          <strong>Tickers can repeat.</strong> Check both addresses. Opening rechecks the registry and code.
         </div>}
         {entries.map((k) => (
           <div key={ownerKey(k)} className="dir-row">
             <div className="dir-symbol">
               <strong>{k.symbol}</strong> {k.vault === example.vault && <em>Demo</em>}{" "}
               {k.creator === wallet && <em>Yours</em>}
-              <small>{k.vault === example.vault ? plan.components.join(" · ") : "View holdings on open"}</small>
+              <BasketPreview key={k.vault} entry={k} />
               {"seed" in k && <small>Initial liquidity {usd7(k.seed, 0)}</small>}
             </div>
             <div className="dir-addresses">

@@ -244,8 +244,15 @@ function ActivityList({ log, err, now }: { log: ActivityLog | null; err: boolean
         <LoaderCircle className="spin-ico" size={20} />
       </div>
     );
-  if (log.items.length === 0) return <p className="muted small">Nothing yet</p>;
+  if (log.items.length === 0) return <p className="muted small">
+    {log.complete ? "No account activity yet." : "No activity in the available ledger history. Earlier transactions may be missing."}
+  </p>;
   return (
+    <>
+    {(!log.complete || log.items.length > 40 || err) && <p className="muted small" role="status">
+      {err ? "Refresh failed. Showing the last available activity." :
+        log.items.length > 40 ? "Showing the 40 most recent entries." : "Earlier transactions may be missing."}
+    </p>}
     <ul className="acts">
       {log.items.slice(0, 40).map((a) => {
         const d = describe(a);
@@ -267,6 +274,7 @@ function ActivityList({ log, err, now }: { log: ActivityLog | null; err: boolean
         );
       })}
     </ul>
+    </>
   );
 }
 

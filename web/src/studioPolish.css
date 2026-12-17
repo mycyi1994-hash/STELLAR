@@ -123,3 +123,34 @@
   .o7-studio .op-panel .op-recipe article { display: grid; }
   .o7-studio .sdk-play .sdk-work .cta { padding: 10px; }
 }
+
+/* Move between the editable weights and the review without losing the draft. */
+.jump-plan { display: none; }
+.o7-summary, .basket-editor { scroll-margin-top: 92px; }
+.dir-preview { display: flex; align-items: center; gap: 3px 12px; flex-wrap: wrap; }
+.dir-preview small b { color: var(--green); }
+.dir-preview button, .jump-plan {
+  font-size: 13px; font-weight: 650; color: var(--yellow); padding: 0; min-height: 36px;
+  background: transparent; border: none; cursor: pointer;
+}
+.dir-preview button:hover, .jump-plan:hover { text-decoration: underline; }
+@media (max-width: 900px) {
+  .jump-plan { display: inline-flex; align-items: center; }
+  .allocation-track .o7-split { gap: 4px; }
+  .allocation-track strong { order: 1; }
+  .allocation-track button { order: 2; }
+  .allocation-track { padding-top: 4px; }
+  .o7-summary .jump-plan { margin-bottom: 6px; }
+}
+@media (max-width: 760px) {
+  .o7-studio .dir-row { padding-block: 12px; gap: 6px; }
+  .o7-studio .dir-row .dir-symbol { grid-column: 1; grid-row: 1; }
+  .o7-studio .dir-row .dir-open { grid-column: 2; grid-row: 1; }
+  .o7-studio .dir-row .dir-addresses { grid-row: 2; }
+  .o7-studio .dir-row > .icon-btn { grid-row: 1; grid-column: 3; }
+  .o7-studio .dir-row > .dir-star { grid-row: 3; }
+}
+@media (max-width: 370px) {
+  .allocation-track .o7-split { font-size: 12px; }
+  .allocation-track .jump-plan { font-size: 12px; }
+}

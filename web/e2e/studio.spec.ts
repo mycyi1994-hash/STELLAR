@@ -24,6 +24,12 @@ for (const width of [320, 390, 1280]) {
     const download = page.getByRole("button", { name: "JSON", exact: true });
     await expect(download).toBeDisabled();
     await page.getByLabel("AMZN percent").fill("40");
+    if (width < 900) {
+      await page.getByRole("button", {name: "Summary ↓"}).click();
+      await expect(download).toBeInViewport();
+      await page.getByRole("button", {name: "Edit weights"}).click();
+      await expect(page.getByText("Choose your basket")).toBeInViewport();
+    }
     const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
     expect(file.suggestedFilename()).toBe("sCLOUD.json");
     await checkWidth();
