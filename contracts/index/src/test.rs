@@ -758,3 +758,128 @@ fn smag7_is_a_complete_sep41_token() {
     assert_eq!(t.vault.pool().supply, t.vault.total_supply());
     assert_eq!(t.vault.try_burn(&b, &1), token_err(102));
 }
+
+/// Arithmetic that does not fit fails with `Error::Overflow` (a contract error), never wraps or
+/// aborts.
+#[test]
+fn arithmetic_overflow_fails_with_a_contract_error() {
+    let t = T::new();
+    t.lp(1_000 * D);
+    assert_eq!(
+        t.vault.try_quote_buy(&i128::MAX).unwrap_err(),
+        err(Error::Overflow)
+    );
+    assert_eq!(
+        t.vault.try_quote_sell(&i128::MAX).unwrap_err(),
+        err(Error::Overflow)
+    );
+    // In range, the checked quotes round exactly as the plain expressions do.
+    let nav = t.vault.nav_info().nav;
+    let usd = 123 * D + 4_567;
+    let fee = usd * 30 / BPS;
+    assert_eq!(t.vault.quote_buy(&usd), (usd - fee) * PRICE_SCALE / nav);
+    let gross = 3 * D * nav / PRICE_SCALE;
+    assert_eq!(t.vault.quote_sell(&(3 * D)), gross - gross * 30 / BPS);
+}
+
+/// A configured delay or interval so long that `now + delay` does not fit in a u64.
+#[test]
+fn time_overflow_fails_with_a_contract_error() {
+    let t = T::new();
+    let mut cfg = t.vault.config();
+    cfg.fill_delay = u64::MAX;
+    cfg.rebalance_interval = u64::MAX;
+    let v = IndexVaultClient::new(&t.env, &t.env.register(IndexVault, (cfg,)));
+    v.start();
+    let u = t.user(D);
+    v.place_buy(&u, &D);
+    assert_eq!(v.try_order_ready(&u).unwrap_err(), err(Error::Overflow));
+    assert_eq!(v.try_settle(&10).unwrap_err(), err(Error::Overflow));
+    assert_eq!(v.try_rebalance().unwrap_err(), err(Error::Overflow));
+}
+
+#[test]
+fn checked_helpers_match_plain_arithmetic_in_range() {
+    let env = Env::default();
+    assert_eq!(add(&env, 2, 3), 5);
+    assert_eq!(sub(&env, 2, 3), -1);
+    assert_eq!(mul(&env, -4, 3), -12);
+    // Division truncates toward zero, as `/` does.
+    assert_eq!(div(&env, -7, 2), -7 / 2);
+    assert_eq!(mul_div(&env, 7, 3, 2), 7 * 3 / 2);
+    assert_eq!(add_u64(&env, u64::MAX - 1, 1), u64::MAX);
+    let v = vec![&env, 10i128, 20];
+    assert_eq!(nth(&env, &v, 1), 20);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn add_overflows() {
+    add(&Env::default(), i128::MAX, 1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn sub_overflows() {
+    sub(&Env::default(), i128::MIN, 1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn mul_overflows() {
+    mul(&Env::default(), i128::MAX, 2);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn div_by_zero_fails() {
+    div(&Env::default(), 1, 0);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn div_overflows() {
+    div(&Env::default(), i128::MIN, -1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn add_u64_overflows() {
+    add_u64(&Env::default(), u64::MAX, 1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn nth_past_the_end_is_a_bad_price() {
+    let env = Env::default();
+    nth(&env, &vec![&env, 1i128], 1);
+}
+
+#[test]
+fn lp_value_and_quotes_follow_the_pool() {
+    let mut t = T::new();
+    let nobody = t.user(0);
+    // No LP shares yet: nothing to value.
+    assert_eq!(t.vault.lp_value(&nobody), 0);
+    let a = t.lp(250 * D);
+    let b = t.lp(750 * D);
+    let pool = t.vault.pool();
+    assert_eq!(
+        t.vault.lp_value(&a),
+        t.vault.lp_balance(&a) * pool.lp_equity / pool.lp_supply
+    );
+    assert_eq!(t.vault.lp_value(&b), 3 * t.vault.lp_value(&a));
+    assert_eq!(t.vault.lp_value(&nobody), 0);
+    // The index runs far past what the pool can pay: LP shares are worth nothing and a sale is
+    // quoted at a pro-rata share of the pool.
+    let u = t.user(700 * D);
+    let s = t.buy(&u, 700 * D);
+    for _ in 0..5 {
+        t.move_all(20);
+    }
+    let pool = t.vault.pool();
+    assert!(pool.lp_equity < 0);
+    assert_eq!(t.vault.lp_value(&a), 0);
+    let gross = s * pool.assets / pool.supply;
+    assert_eq!(t.vault.quote_sell(&s), gross - gross * 30 / BPS);
+}

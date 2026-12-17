@@ -42,6 +42,8 @@ pub enum Error {
     StalePrice = 5,
     PriceMismatch = 9,
     BadPrice = 14,
+    /// A price gap too large to compute (above about 1.7e26 dollars): refused.
+    Overflow = 90,
 }
 
 /// The record a price relay keeps per stock (see `orbit7-oracle`).
@@ -137,13 +139,28 @@ enum Key {
 }
 
 fn config(env: &Env) -> GuardConfig {
-    env.storage().instance().get(&Key::Config).unwrap()
+    env.storage()
+        .instance()
+        .get(&Key::Config)
+        .unwrap_or_else(|| panic_with_error!(env, Error::InvalidConfig))
 }
 
-/// Gap between a price and its check, in basis points of the check (saturating).
+/// Gap between a price and its check, in basis points of the check (saturating), or `None` when
+/// `|price - check| * 10_000` does not fit in an i128 or the check is zero.
+fn checked_gap_bps(price: i128, check: i128) -> Option<u32> {
+    let g = price
+        .checked_sub(check)?
+        .checked_abs()?
+        .checked_mul(BPS)?
+        .checked_div(check)?;
+    Some(g.min(u32::MAX as i128) as u32)
+}
+
+/// Gap between a price and its check, in basis points of the check (saturating). A gap too large
+/// to compute is `u32::MAX` as well, so any limit refuses it; the guard itself fails such a price
+/// with `Error::Overflow`.
 pub fn gap_bps(price: i128, check: i128) -> u32 {
-    let g = (price - check).abs() * BPS / check;
-    g.min(u32::MAX as i128) as u32
+    checked_gap_bps(price, check).unwrap_or(u32::MAX)
 }
 
 fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> Verdict {
@@ -163,13 +180,16 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> Verdict {
         check_oldest_source: u64::MAX,
         market,
     };
-    for i in 0..main.len() {
-        let q = main.get(i).unwrap();
-        let c = chk.get(i).unwrap();
+    for (i, q) in main.iter().enumerate() {
+        let c = chk
+            .get(i as u32)
+            .unwrap_or_else(|| panic_with_error!(env, Error::BadPrice));
         if q.price <= 0 || c.price <= 0 {
             panic_with_error!(env, Error::BadPrice);
         }
-        let gap = gap_bps(q.price, c.price);
+        // Fail closed: a gap too large to compute refuses the price.
+        let gap = checked_gap_bps(q.price, c.price)
+            .unwrap_or_else(|| panic_with_error!(env, Error::Overflow));
         v.prices.push_back(q.price);
         v.checks.push_back(c.price);
         v.gaps.push_back(gap);
@@ -221,7 +241,8 @@ impl PriceGuard {
     }
 
     /// Everything the guard sees for `assets`, with `reason` 0 if every price may be used. Never
-    /// refuses (except for a non-positive price, which no relay stores).
+    /// refuses (except for a non-positive price, which no relay stores, and with `Overflow` for a
+    /// gap too large to compute).
     pub fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict {
         judge(&env, &config(&env), &assets)
     }
@@ -253,8 +274,14 @@ impl PriceGuard {
             return None;
         }
         Some(PriceData {
-            price: v.prices.get(0).unwrap(),
-            timestamp: v.source_times.get(0).unwrap(),
+            price: v
+                .prices
+                .get(0)
+                .unwrap_or_else(|| panic_with_error!(&env, Error::BadPrice)),
+            timestamp: v
+                .source_times
+                .get(0)
+                .unwrap_or_else(|| panic_with_error!(&env, Error::BadPrice)),
         })
     }
 

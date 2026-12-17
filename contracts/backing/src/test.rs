@@ -113,6 +113,19 @@ fn invalid_amounts_and_unauthorized_redemptions_do_not_move_assets() {
 }
 
 #[test]
+fn negation_is_exact() {
+    let env = Env::default();
+    assert_eq!(neg(&env, 107), -107);
+    assert_eq!(neg(&env, -107), 107);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #3)")]
+fn negating_the_smallest_amount_fails_with_overflow() {
+    neg(&Env::default(), i128::MIN);
+}
+
+#[test]
 #[should_panic(expected = "Error(Contract, #1)")]
 fn rejects_duplicate_tokens() {
     let env = Env::default();

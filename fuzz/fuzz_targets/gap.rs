@@ -1,9 +1,10 @@
 //! PriceGuard's gap between a price and its check, exact against wide arithmetic.
 //!
 //! Found by this target: when |price - check| * 10_000 overflows i128 (a price gap above about
-//! 1.7e26 dollars) `gap_bps` panics on the overflow check instead of saturating. A panic in the
-//! guard refuses the fill, so this fails closed; the guard's tests pin it
-//! (`a_gap_too_large_to_compute_panics_and_refuses`) and inputs past that bound are skipped here.
+//! 1.7e26 dollars) `gap_bps` used to panic on the overflow check. It now saturates to `u32::MAX`,
+//! which every limit refuses, and the guard contract fails such a price with `Error::Overflow`
+//! (`a_gap_too_large_to_compute_panics_and_refuses`). Past that bound this target checks the
+//! saturation; below it, the exact value.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use orbit7_guard::gap_bps;
@@ -17,6 +18,7 @@ fuzz_target!(|x: (i128, i128)| {
         .and_then(|d| d.checked_mul(10_000))
         .is_none()
     {
+        assert_eq!(gap_bps(price, check), u32::MAX, "price {price} check {check}");
         return;
     }
     let g = gap_bps(price, check);

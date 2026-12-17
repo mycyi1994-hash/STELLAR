@@ -31,6 +31,7 @@ pub enum Error {
     MoveTooLarge = 7,
     NotReady = 8,
     UnknownAsset = 9,
+    Overflow = 90,
 }
 
 #[contracttype]
@@ -101,8 +102,39 @@ pub struct Confirmed {
     pub quotes: Vec<Quote>,
 }
 
+/// A signer's vote was recorded without confirming a snapshot (a confirmation emits `Confirmed`).
+#[contractevent(topics = ["vote"], data_format = "vec")]
+pub struct Voted {
+    #[topic]
+    pub signer: Address,
+    pub observed_at: u64,
+}
+
 fn config(env: &Env) -> Config {
-    env.storage().instance().get(&Key::Config).unwrap()
+    env.storage()
+        .instance()
+        .get(&Key::Config)
+        .unwrap_or_else(|| panic_with_error!(env, Error::BadConfig))
+}
+
+fn add_u64(env: &Env, a: u64, b: u64) -> u64 {
+    a.checked_add(b)
+        .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
+fn sub(env: &Env, a: i128, b: i128) -> i128 {
+    a.checked_sub(b)
+        .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
+fn mul(env: &Env, a: i128, b: i128) -> i128 {
+    a.checked_mul(b)
+        .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
+/// The participation bit of signer `i` (below `N`).
+fn bit(i: u32) -> u32 {
+    1 << i
 }
 
 /// Checks a snapshot and returns whether any price moved more than `MAX_MOVE_BPS` from the
@@ -115,7 +147,11 @@ fn validate(env: &Env, cfg: &Config, posts: &Vec<Post>, previous: Option<&Vec<Qu
     }
     let now = env.ledger().timestamp();
     for (i, p) in posts.iter().enumerate() {
-        if p.asset != cfg.symbols.get(i as u32).unwrap()
+        let symbol = cfg
+            .symbols
+            .get(i as u32)
+            .unwrap_or_else(|| panic_with_error!(env, Error::BadSnapshot));
+        if p.asset != symbol
             || !(1..=MAX_PRICE).contains(&p.price)
             || p.round == 0
             || p.source_time == 0
@@ -124,14 +160,17 @@ fn validate(env: &Env, cfg: &Config, posts: &Vec<Post>, previous: Option<&Vec<Qu
             panic_with_error!(env, Error::BadSnapshot);
         }
         if let Some(prices) = previous {
-            let q = prices.get(i as u32).unwrap();
+            let q = prices
+                .get(i as u32)
+                .unwrap_or_else(|| panic_with_error!(env, Error::BadSnapshot));
             if p.round == q.round && p.price == q.price && p.source_time == q.source_time {
                 continue;
             }
             if p.source_time <= q.source_time || p.round <= q.round {
                 panic_with_error!(env, Error::InvalidRound);
             }
-            if (p.price - q.price).abs() * 10_000 > q.price * MAX_MOVE_BPS {
+            let moved = sub(env, p.price, q.price).abs();
+            if mul(env, moved, 10_000) > mul(env, q.price, MAX_MOVE_BPS) {
                 large = true;
             }
         }
@@ -181,7 +220,7 @@ impl Quorum {
     }
 
     /// Returns true only when the confirmed snapshot advances. A successful false
-    /// result still records the authenticated observation, waiting for another vote.
+    /// result still records the authenticated observation (event `Voted`), waiting for another vote.
     pub fn post(env: Env, signer: Address, observed_at: u64, posts: Vec<Post>) -> bool {
         let s = env.storage().instance();
         let cfg = config(&env);
@@ -198,17 +237,24 @@ impl Quorum {
         {
             panic_with_error!(&env, Error::Expired);
         }
-        let last = h.last_seen.get(index).unwrap();
+        let last = h
+            .last_seen
+            .get(index)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::UnknownSigner));
         if observed_at <= last {
             panic_with_error!(&env, Error::Replay);
         }
         let previous = s.get::<_, Vec<Quote>>(&Key::Quotes);
         let large = validate(&env, &cfg, &posts, previous.as_ref());
-        let count = h.active_minutes.get(index).unwrap() + new_minute(last, observed_at);
+        let active = h
+            .active_minutes
+            .get(index)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::UnknownSigner));
+        let count = add_u64(&env, active, new_minute(last, observed_at));
         h.last_seen.set(index, observed_at);
         h.active_minutes.set(index, count);
         let mut peer = 0;
-        let mut mask = 1 << index;
+        let mut mask = bit(index);
         for i in 0..N {
             if i == index {
                 continue;
@@ -216,7 +262,7 @@ impl Quorum {
             if let Some(v) = s.get::<_, Vote>(&Key::Vote(i)) {
                 if now.saturating_sub(v.at) <= WINDOW && v.posts == posts {
                     peer = peer.max(v.at);
-                    mask |= 1 << i;
+                    mask |= bit(i);
                 }
             }
         }
@@ -236,15 +282,23 @@ impl Quorum {
                 });
             }
             s.set(&Key::Quotes, &quotes);
-            h.confirmed_minutes += new_minute(h.confirmed_at, checked_at);
+            h.confirmed_minutes = add_u64(
+                &env,
+                h.confirmed_minutes,
+                new_minute(h.confirmed_at, checked_at),
+            );
             h.confirmed_at = checked_at;
             h.participants = mask;
-            Confirmed {
+            env.events().publish_event(&Confirmed {
                 checked_at,
                 participants: mask,
                 quotes,
-            }
-            .publish(&env);
+            });
+        } else {
+            env.events().publish_event(&Voted {
+                signer: signer.clone(),
+                observed_at,
+            });
         }
         s.set(
             &Key::Vote(index),
@@ -267,7 +321,11 @@ impl Quorum {
     }
 
     pub fn health(env: Env) -> Health {
-        let mut h: Health = env.storage().instance().get(&Key::Health).unwrap();
+        let mut h: Health = env
+            .storage()
+            .instance()
+            .get(&Key::Health)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::BadConfig));
         h.as_of = env.ledger().timestamp();
         h
     }
@@ -300,7 +358,10 @@ impl Quorum {
             let Some(i) = cfg.symbols.first_index_of(&a) else {
                 panic_with_error!(&env, Error::UnknownAsset);
             };
-            out.push_back(stored.get(i).unwrap());
+            let q = stored
+                .get(i)
+                .unwrap_or_else(|| panic_with_error!(&env, Error::NotReady));
+            out.push_back(q);
         }
         out
     }

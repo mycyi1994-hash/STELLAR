@@ -39,7 +39,9 @@ pub(crate) fn valid(env: &Env, ticker: &String, names: &Vec<Symbol>, weights: &V
         {
             return false;
         }
-        total += weight;
+        // At most seven weights of at most 10,000 each: this never saturates, and a saturated
+        // total could not equal 10,000.
+        total = total.saturating_add(weight);
     }
     total == 10_000
 }

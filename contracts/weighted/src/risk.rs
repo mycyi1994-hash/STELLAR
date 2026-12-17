@@ -1,6 +1,6 @@
 //! Immutable policy for weighted launches. A reserve is part of vault assets that LPs
 //! cannot redeem while claims are outstanding. Holder redemptions can draw on all assets.
-use super::{Config, BPS};
+use super::{add, add_u32, mul_div, sub, Config, BPS};
 use soroban_sdk::{contracttype, symbol_short, Env};
 
 const RESERVE_BPS: u32 = 2_000;
@@ -27,12 +27,12 @@ fn locked(env: &Env) -> Option<i128> {
 // A price shock can consume the reserve, but cannot make LP equity negative
 // unless the total claims already exceed the assets.
 pub fn equity(env: &Env, assets: i128, claims: i128) -> i128 {
-    let gross = assets - claims;
+    let gross = sub(env, assets, claims);
     // SEP-41 burns can also extinguish the final claim outside settlement.
     if claims == 0 {
         return gross;
     }
-    gross - locked(env).unwrap_or(0).min(gross.max(0))
+    sub(env, gross, locked(env).unwrap_or(0).min(gross.max(0)))
 }
 
 /// The part of the reserve locked now. Nothing is locked once claims are gone.
@@ -40,14 +40,20 @@ pub fn locked_now(env: &Env, assets: i128, claims: i128) -> i128 {
     if claims == 0 {
         return 0;
     }
-    locked(env).unwrap_or(0).min((assets - claims).max(0))
+    locked(env)
+        .unwrap_or(0)
+        .min(sub(env, assets, claims).max(0))
 }
 
 /// An LP who leaves takes their pro-rata part of the reserve, so the reserve behind each
 /// remaining LP share is unchanged. Deposits and withdrawals both use gross equity.
 pub fn shrink(env: &Env, keep: i128, total: i128) {
     if let Some(r) = locked(env) {
-        let after = if total == 0 { 0 } else { r * keep / total };
+        let after = if total == 0 {
+            0
+        } else {
+            mul_div(env, r, keep, total)
+        };
         env.storage().instance().set(&symbol_short!("rsv"), &after);
     }
 }
@@ -65,31 +71,36 @@ pub fn info(env: &Env, cfg: &Config, assets: i128, claims: i128, gap: u32) -> Ri
     if let Some(amount) = reserve {
         // At 300 bps disagreement or worse, halve the issuance limit. PriceGuard
         // independently blocks all fills above its own limit. Never block a sale here.
-        out.issue_cap_bps = cfg.cap_bps * (600 - gap.min(300)) / 600;
+        // At most `cap_bps`, so the result always fits back in a u32.
+        let keep = sub(env, 600, gap.min(300) as i128);
+        out.issue_cap_bps = mul_div(env, cfg.cap_bps as i128, keep, 600) as u32;
         out.reserve_cut_bps = RESERVE_BPS;
+        let gross = sub(env, assets, claims);
         out.reserve_usd = if claims == 0 {
             0
         } else {
-            amount.min((assets - claims).max(0))
+            amount.min(gross.max(0))
         };
-        let equity = assets - claims - out.reserve_usd;
-        let capacity = equity * out.issue_cap_bps as i128 / BPS;
+        let equity = sub(env, gross, out.reserve_usd);
+        let capacity = mul_div(env, equity, out.issue_cap_bps as i128, BPS);
         let utilization = if claims == 0 {
             0
         } else if claims >= capacity {
             BPS
         } else {
-            claims * BPS / capacity
+            mul_div(env, claims, BPS, capacity)
         };
         // Up to 100 extra bps on entries only, based on pre-fill utilization.
-        out.buy_fee_bps += (utilization * utilization / 1_000_000) as u32;
+        let surcharge = mul_div(env, utilization, utilization, 1_000_000) as u32;
+        out.buy_fee_bps = add_u32(env, out.buy_fee_bps, surcharge);
     }
     out
 }
 
 impl RiskInfo {
-    pub fn retained(&self, fee: i128) -> i128 {
-        self.reserve_usd + fee * self.reserve_cut_bps as i128 / BPS
+    pub fn retained(&self, env: &Env, fee: i128) -> i128 {
+        let cut = mul_div(env, fee, self.reserve_cut_bps as i128, BPS);
+        add(env, self.reserve_usd, cut)
     }
 
     // A partial exit consumes any drawn reserve. When the last claim
@@ -99,7 +110,7 @@ impl RiskInfo {
             let amount = if supply_after == 0 {
                 0
             } else {
-                self.retained(fee).min(gross_after.max(0))
+                self.retained(env, fee).min(gross_after.max(0))
             };
             env.storage().instance().set(&symbol_short!("rsv"), &amount);
         }
@@ -145,6 +156,13 @@ mod tests {
             assert_eq!(equity(&e, 200, 100), 95);
             test(500, 300, 0).settle(&e, 50, 250, 0);
             assert_eq!(equity(&e, 200, 100), 100);
+            // LPs leaving take their part of the reserve; with no LP shares none is left.
+            test(1400, 400, 0).settle(&e, 50, 1000, 400);
+            assert_eq!(locked_now(&e, 1400, 400), 10);
+            shrink(&e, 1, 2);
+            assert_eq!(locked_now(&e, 1400, 400), 5);
+            shrink(&e, 0, 0);
+            assert_eq!(locked_now(&e, 1400, 400), 0);
         });
     }
 }

@@ -14,7 +14,8 @@
 #![no_std]
 
 use soroban_sdk::{
-    contract, contractclient, contractimpl, contracttype, Address, Env, Symbol, Vec,
+    contract, contractclient, contracterror, contractimpl, contracttype, panic_with_error, Address,
+    Env, Symbol, Vec,
 };
 
 /// Prices have the vault's scale: 8 decimals.
@@ -63,6 +64,15 @@ pub struct PriceData {
 enum Key {
     Vault,
     Dollars,
+}
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum Error {
+    /// A setting the constructor writes is missing.
+    InvalidConfig = 1,
+    Overflow = 90,
 }
 
 #[contract]
@@ -124,11 +134,17 @@ impl NavFeed {
     }
 
     pub fn vault(env: Env) -> Address {
-        env.storage().instance().get(&Key::Vault).unwrap()
+        env.storage()
+            .instance()
+            .get(&Key::Vault)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::InvalidConfig))
     }
 
     pub fn dollars(env: Env) -> Vec<Address> {
-        env.storage().instance().get(&Key::Dollars).unwrap()
+        env.storage()
+            .instance()
+            .get(&Key::Dollars)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::InvalidConfig))
     }
 }
 

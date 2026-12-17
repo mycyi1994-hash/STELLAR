@@ -472,13 +472,14 @@ fn a_buy_past_the_exposure_cap_is_refunded() {
 #[test]
 fn a_short_pool_refunds_buys_and_pays_sellers_pro_rata() {
     let mut t = T::new();
-    t.lp(1_000 * D);
+    let lp = t.lp(1_000 * D);
     let u = t.user(700 * D);
     let s = t.buy(&u, 700 * D);
     for _ in 0..5 {
         t.move_all(20);
     }
     assert!(t.vault.pool().lp_equity < 0);
+    assert_eq!(t.vault.lp_value(&lp), 0);
     // New buys are refunded.
     let b = t.user(10 * D);
     t.vault.place_buy(&b, &(10 * D));
@@ -491,9 +492,11 @@ fn a_short_pool_refunds_buys_and_pays_sellers_pro_rata() {
     let assets = t.vault.pool().assets;
     let supply = t.vault.total_supply();
     let nav = t.vault.nav_info().nav;
+    let quoted = t.vault.quote_sell(&half);
     let out = t.sell(&u, half);
     let gross = half * assets / supply;
     assert_eq!(out, gross - gross * 30 / 10_000);
+    assert_eq!(out, quoted);
     assert!(out < half * nav / P);
     // A first LP cannot walk into the deficit.
     let late_lp = t.user(10 * D);
@@ -820,4 +823,120 @@ fn weighted_launch_needs_live_guard() {
     assert_eq!(idx.target_weights(), None);
     t.heartbeat();
     idx.start_weighted(&ticker, &weights);
+}
+
+#[test]
+fn arithmetic_overflow_reverts_with_its_own_code() {
+    let t = T::new();
+    let mut cfg = t.vault.config();
+    cfg.fill_delay = u64::MAX;
+    cfg.rebalance_interval = u64::MAX;
+    let v = IndexVaultClient::new(&t.env, &t.env.register(IndexVault, (cfg,)));
+    v.start();
+    let lp = t.user(10 * D);
+    v.lp_deposit(&lp, &(10 * D));
+    let u = t.user(D);
+    v.place_buy(&u, &D);
+    // Times: an order's fill time and the next rebalance pass u64::MAX.
+    assert_eq!(v.try_order_ready(&u).unwrap_err(), err(Error::Overflow));
+    assert_eq!(v.try_cancel(&u).unwrap_err(), err(Error::Overflow));
+    assert_eq!(v.try_settle(&10).unwrap_err(), err(Error::Overflow));
+    assert_eq!(v.try_rebalance().unwrap_err(), err(Error::Overflow));
+    // Amounts: far past any balance, they overflow before a token moves.
+    assert_eq!(
+        v.try_quote_buy(&i128::MAX).unwrap_err(),
+        err(Error::Overflow)
+    );
+    assert_eq!(
+        v.try_quote_sell(&i128::MAX).unwrap_err(),
+        err(Error::Overflow)
+    );
+    assert_eq!(
+        v.try_place_sell(&lp, &i128::MAX).unwrap_err(),
+        err(Error::Overflow)
+    );
+    assert_eq!(
+        v.try_lp_deposit(&lp, &i128::MAX).unwrap_err(),
+        err(Error::Overflow)
+    );
+    assert_eq!(t.usd.balance(&lp), 0);
+    assert_eq!(v.pool().lp_supply, 10 * D);
+}
+
+#[test]
+fn checked_helpers_match_plain_arithmetic_in_range() {
+    let env = Env::default();
+    assert_eq!(add(&env, 2, 3), 5);
+    assert_eq!(sub(&env, 2, 3), -1);
+    assert_eq!(mul(&env, -4, 3), -12);
+    // Division truncates toward zero, as `/` does.
+    assert_eq!(div(&env, -7, 2), -7 / 2);
+    assert_eq!(mul_div(&env, 7, 3, 2), 7 * 3 / 2);
+    assert_eq!(mul_div(&env, -7, 3, 2), -7 * 3 / 2);
+    assert_eq!(add_u64(&env, u64::MAX - 1, 1), u64::MAX);
+    assert_eq!(add_u32(&env, u32::MAX - 1, 1), u32::MAX);
+    let v = vec![&env, 10i128, 20];
+    assert_eq!(at(&env, &v, 1, Error::BadPrice), 20);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn add_overflows() {
+    add(&Env::default(), i128::MAX, 1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn sub_overflows() {
+    sub(&Env::default(), i128::MIN, 1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn mul_overflows() {
+    mul(&Env::default(), i128::MAX, 2);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn div_by_zero_fails() {
+    div(&Env::default(), 1, 0);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn div_overflows() {
+    div(&Env::default(), i128::MIN, -1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn add_u64_overflows() {
+    add_u64(&Env::default(), u64::MAX, 1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #90)")]
+fn add_u32_overflows() {
+    add_u32(&Env::default(), u32::MAX, 1);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #14)")]
+fn a_missing_entry_fails_with_the_given_error() {
+    let env = Env::default();
+    at(&env, &vec![&env, 1i128], 1, Error::BadPrice);
+}
+
+#[test]
+fn edge_states_read_cleanly() {
+    let t = T::new();
+    // Before `start`: no claims, and anything that needs the units refuses.
+    let idx = IndexVaultClient::new(&t.env, &t.env.register(IndexVault, (t.vault.config(),)));
+    assert_eq!(idx.pool().liability, 0);
+    assert_eq!(idx.try_settle(&1).unwrap_err(), err(Error::NotStarted));
+    // No LP shares yet, and no order.
+    let u = t.user(0);
+    assert_eq!(t.vault.lp_value(&u), 0);
+    assert!(!t.vault.order_ready(&u));
 }

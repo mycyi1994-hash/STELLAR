@@ -1,8 +1,8 @@
 use super::*;
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Ledger},
-    vec,
+    testutils::{Address as _, Events as _, Ledger},
+    vec, Event as _,
 };
 
 #[contract]
@@ -288,4 +288,107 @@ fn only_owner_can_change_the_halt_switch_or_submit() {
     t.e.set_auths(&[]);
     assert!(t.h.try_set_halted(&true).is_err());
     assert!(t.h.try_execute(&q).is_err());
+}
+
+/// Runs `f`, which must abort with contract error `code`.
+fn aborts(code: u32, f: impl FnOnce()) {
+    extern crate std;
+    let p = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_err();
+    let msg = p.downcast_ref::<std::string::String>().unwrap();
+    let want = std::format!("HostError: Error(Contract, #{code})");
+    assert!(msg.starts_with(&want), "{msg}");
+}
+
+#[test]
+fn checked_arithmetic_is_exact_and_fails_with_a_contract_error() {
+    let e = Env::default();
+    assert_eq!(add(&e, -7, 3), -4);
+    assert_eq!(sub(&e, -7, 3), -10);
+    assert_eq!(neg(&e, -7), 7);
+    assert_eq!(mul(&e, -7, 3), -21);
+    assert_eq!(add_u64(&e, 7, 3), 10);
+    assert_eq!((day(DAY - 1), day(DAY)), (0, 1));
+    let overflow = Error::Overflow as u32;
+    aborts(overflow, || {
+        add(&e, i128::MAX, 1);
+    });
+    aborts(overflow, || {
+        sub(&e, i128::MIN, 1);
+    });
+    aborts(overflow, || {
+        neg(&e, i128::MIN);
+    });
+    aborts(overflow, || {
+        add_u64(&e, u64::MAX, 1);
+    });
+    aborts(Error::Arithmetic as u32, || {
+        mul(&e, i128::MAX, 2);
+    });
+}
+
+#[test]
+fn halt_switch_and_trades_emit_events() {
+    let t = T::new(500 * ONE);
+    t.h.set_halted(&false);
+    let halt = HaltSet {
+        owner: t.cfg.owner.clone(),
+        halted: false,
+        nonce: 1,
+    };
+    assert_eq!(
+        t.e.events().all().filter_by_contract(&t.h.address),
+        [halt.to_xdr(&t.e, &t.h.address)]
+    );
+    let q = t.h.preview();
+    t.h.execute(&q);
+    let hedged = Hedged {
+        owner: t.cfg.owner.clone(),
+        nonce: 1,
+        gross: q.turnover,
+        cash: q.cash,
+    };
+    assert_eq!(
+        t.e.events().all().filter_by_contract(&t.h.address),
+        [hedged.to_xdr(&t.e, &t.h.address)]
+    );
+    t.h.set_halted(&true);
+    assert_eq!(t.h.state().nonce, 3);
+}
+
+fn lone_market(e: &Env) -> Config {
+    Config {
+        owner: Address::generate(e),
+        lp: Address::generate(e),
+        vault: Address::generate(e),
+        quote: Address::generate(e),
+        markets: vec![
+            e,
+            Market {
+                symbol: symbol_short!("NVDA"),
+                asset: Address::generate(e),
+            },
+        ],
+        coverage_bps: 5000,
+        max_order: 60 * ONE,
+        max_day: 100 * ONE,
+    }
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #401)")]
+fn testnet_only() {
+    let e = Env::default();
+    e.register(Hedge, (lone_market(&e),));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #402)")]
+fn needs_two_to_seven_markets() {
+    let e = Env::default();
+    let n = e
+        .crypto()
+        .sha256(&Bytes::from_slice(&e, b"Test SDF Network ; September 2015"))
+        .to_array();
+    e.ledger().set_network_id(n);
+    e.register(Hedge, (lone_market(&e),));
 }

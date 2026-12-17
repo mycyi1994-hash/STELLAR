@@ -1,7 +1,7 @@
 //! The vault under any sequence of orders, cancels, transfers, settles, price moves, source
 //! splits, waits across closures and LP moves. After every step: no dollar is created or lost,
 //! escrowed dollars and sMAG7 equal the open orders exactly, the supply adds up, and no call dies
-//! on anything but a contract error (no overflow, no unwrap of nothing).
+//! on anything but a contract error other than Overflow (no overflow, no unwrap of nothing).
 #![no_main]
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
@@ -108,9 +108,19 @@ impl W {
 }
 
 /// A call may fail only with an error a contract raised on purpose.
+// The vault's own error or the host's view of it, Error(Contract, #90).
+fn is_overflow(debug: &str) -> bool {
+    debug == "Overflow" || debug.contains("Contract, #90)")
+}
+
 fn ok_or_refused<T, E: core::fmt::Debug, C>(r: Result<T, Result<E, InvokeError>>, _c: C) {
-    if let Err(Err(InvokeError::Abort)) = r {
-        panic!("a call aborted instead of failing with a contract error");
+    match r {
+        Err(Err(InvokeError::Abort)) => {
+            panic!("a call aborted instead of failing with a contract error")
+        }
+        // Error::Overflow is a clean revert, but no reachable input should hit it.
+        Err(Ok(e)) if is_overflow(&std::format!("{e:?}")) => panic!("a call overflowed: {e:?}"),
+        _ => {}
     }
 }
 

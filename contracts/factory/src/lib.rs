@@ -77,10 +77,14 @@ pub enum Error {
     BadSeed = 202,
     Duplicate = 203,
     InvalidTemplate = 204,
+    Overflow = 90,
 }
 
 fn config(env: &Env) -> FactoryConfig {
-    env.storage().instance().get(&Key::Config).unwrap()
+    env.storage()
+        .instance()
+        .get(&Key::Config)
+        .unwrap_or_else(|| panic_with_error!(env, Error::InvalidTemplate))
 }
 
 #[contract]
@@ -152,13 +156,12 @@ impl IndexFactory {
             .persistent()
             .extend_ttl(&entry, 100_000, 500_000);
         env.storage().instance().extend_ttl(100_000, 500_000);
-        Created {
+        env.events().publish_event(&Created {
             creator,
             vault: id.clone(),
             symbol: spec.symbol,
             seed,
-        }
-        .publish(&env);
+        });
         id
     }
 }

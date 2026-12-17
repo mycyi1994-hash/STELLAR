@@ -2,8 +2,8 @@ extern crate std;
 use super::*;
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Ledger},
-    vec, Env,
+    testutils::{Address as _, Events as _, Ledger},
+    vec, Env, Event as _,
 };
 
 fn setup() -> (Env, PriceRelayClient<'static>, Address) {
@@ -53,8 +53,27 @@ fn posts_and_reads_sep40() {
         1_000_000
     );
     assert!(c.lastprice(&Asset::Other(symbol_short!("AAPL"))).is_none());
+    assert!(c
+        .lastprice(&Asset::Stellar(Address::generate(&env)))
+        .is_none());
     assert_eq!(c.decimals(), 8);
+    assert_eq!(c.resolution(), 300);
+    assert_eq!(c.base(), Asset::Other(Symbol::new(&env, "USD")));
     assert_eq!(c.assets().len(), 2);
+    assert_eq!(
+        c.try_quotes(&vec![&env, symbol_short!("NVDA"), symbol_short!("AAPL")]),
+        Err(Ok(Error::UnknownAsset.into()))
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #8)")]
+fn refuses_a_zero_move_limit() {
+    let env = Env::default();
+    let admin = Address::generate(&env);
+    let assets = vec![&env, symbol_short!("NVDA")];
+    let source = String::from_str(&env, "test feeds");
+    env.register(PriceRelay, (admin.clone(), admin, source, assets, 0u32));
 }
 
 #[test]
@@ -145,4 +164,70 @@ fn only_relayer_posts_and_admin_rotates() {
     c.set_relayer(&next);
     assert_eq!(env.auths()[0].0, admin);
     assert_eq!(c.relayer(), next);
+    assert_eq!(c.admin(), admin);
+}
+
+/// Runs `f`, which must abort with contract error `code`.
+fn aborts(code: u32, f: impl FnOnce()) {
+    let p = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_err();
+    let msg = p.downcast_ref::<std::string::String>().unwrap();
+    let want = std::format!("HostError: Error(Contract, #{code})");
+    assert!(msg.starts_with(&want), "{msg}");
+}
+
+#[test]
+fn checked_arithmetic_is_exact_and_fails_with_overflow() {
+    let e = Env::default();
+    assert_eq!(sub(&e, -7, 3), -10);
+    assert_eq!(mul(&e, -7, 3), -21);
+    let overflow = Error::Overflow as u32;
+    aborts(overflow, || {
+        sub(&e, i128::MIN, 1);
+    });
+    aborts(overflow, || {
+        mul(&e, i128::MAX, 2);
+    });
+}
+
+#[test]
+fn a_move_too_large_to_compute_fails_with_overflow() {
+    let (env, c, _) = setup();
+    c.post(&post(&env, symbol_short!("NVDA"), 1, 999_000, 1));
+    let absurd = post(&env, symbol_short!("NVDA"), i128::MAX, 999_100, 2);
+    assert_eq!(c.try_post(&absurd), Err(Ok(Error::Overflow.into())));
+    assert_eq!(c.quote(&symbol_short!("NVDA")).unwrap().price, 1);
+}
+
+#[test]
+fn every_change_emits_an_event_and_a_heartbeat_none() {
+    let (env, c, _) = setup();
+    let nvda = symbol_short!("NVDA");
+    c.post(&post(&env, nvda.clone(), 150_00000000, 999_000, 1));
+    let posted = PricePosted {
+        asset: nvda.clone(),
+        price: 150_00000000,
+        source_time: 999_000,
+        round: 1,
+    };
+    assert_eq!(
+        env.events().all().filter_by_contract(&c.address),
+        [posted.to_xdr(&env, &c.address)]
+    );
+    c.post(&post(&env, nvda, 150_00000000, 999_000, 1));
+    assert_eq!(env.events().all().filter_by_contract(&c.address), []);
+    c.set_max_move_bps(&3_000);
+    let max_move = MaxMoveSet {
+        max_move_bps: 3_000,
+    };
+    assert_eq!(
+        env.events().all().filter_by_contract(&c.address),
+        [max_move.to_xdr(&env, &c.address)]
+    );
+    let next = Address::generate(&env);
+    c.set_relayer(&next);
+    let relayer = RelayerSet { relayer: next };
+    assert_eq!(
+        env.events().all().filter_by_contract(&c.address),
+        [relayer.to_xdr(&env, &c.address)]
+    );
 }

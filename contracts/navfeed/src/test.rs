@@ -110,6 +110,7 @@ fn dollars_are_one_and_everything_else_is_unknown() {
 fn describes_itself() {
     let t = setup(info(true, 100 * ONE, 0));
     assert_eq!(t.feed.decimals(), 8);
+    assert_eq!(t.feed.resolution(), 30);
     assert_eq!(t.feed.base(), Asset::Other(Symbol::new(&t.env, "USD")));
     assert_eq!(
         t.feed.assets(),

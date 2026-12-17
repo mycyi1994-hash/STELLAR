@@ -58,6 +58,12 @@ fn units(env: &Env, per_lot: i128, lots: i128) -> i128 {
         .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
 }
 
+fn neg(env: &Env, amount: i128) -> i128 {
+    amount
+        .checked_neg()
+        .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
 fn exchange(env: &Env, holder: Address, lots: i128, issue: bool) {
     holder.require_auth();
     let me = env.current_contract_address();
@@ -87,7 +93,7 @@ fn exchange(env: &Env, holder: Address, lots: i128, issue: bool) {
         let amount = units(env, leg.units, lots);
         let before = token.balance(&holder);
         token.transfer(from, to, &amount);
-        let change = if issue { amount } else { -amount };
+        let change = if issue { amount } else { neg(env, amount) };
         // Abort the entire invocation, including all earlier legs, on a transfer fee.
         if held.checked_add(change) != Some(token.balance(&me))
             || before.checked_sub(change) != Some(token.balance(&holder))
@@ -149,7 +155,9 @@ impl Basket {
     pub fn legs(env: Env) -> Vec<Leg> {
         let storage = env.storage().instance();
         storage.extend_ttl(100_000, 500_000);
-        storage.get(&Key::Legs).unwrap()
+        storage
+            .get(&Key::Legs)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::InvalidBasket))
     }
 
     pub fn total_supply(env: Env) -> i128 {

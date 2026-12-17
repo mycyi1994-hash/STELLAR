@@ -132,6 +132,8 @@ fn passes_live_agreeing_prices() {
     );
     assert_eq!(t.guard.decimals(), 8);
     assert_eq!(t.guard.resolution(), 300);
+    assert_eq!(t.guard.config().max_gap_bps, 300);
+    assert_eq!(t.guard.base(), Asset::Other(Symbol::new(&t.env, "USD")));
     assert_eq!(t.guard.assets().len(), 2);
 }
 
@@ -259,11 +261,43 @@ fn a_zero_gap_limit_is_refused() {
     env.register(PriceGuard, (c,));
 }
 
-/// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128 panics on the
-/// overflow check (the contracts build with `overflow-checks = true`), which refuses the fill.
+/// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128. The guard
+/// fails such a price with `Error::Overflow`, which refuses the fill; `gap_bps` saturates.
 #[test]
-#[should_panic(expected = "overflow")]
 fn a_gap_too_large_to_compute_panics_and_refuses() {
     assert_eq!(crate::gap_bps(103 * 100_000_000, 100 * 100_000_000), 300);
-    crate::gap_bps(i128::MAX / 2, 1);
+    assert_eq!(crate::gap_bps(i128::MAX / 2, 1), u32::MAX);
+    assert_eq!(crate::gap_bps(1, 0), u32::MAX);
+    assert_eq!(checked_gap_bps(i128::MAX / 2, 1), None);
+    assert_eq!(checked_gap_bps(i128::MIN, 1), None);
+    let mut t = T::new();
+    t.post([i128::MAX / 2, 150 * P], [1, 150 * P]);
+    assert_eq!(
+        t.guard.try_verdict(&t.syms).unwrap_err(),
+        err(Error::Overflow)
+    );
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::Overflow)
+    );
+    let aapl = Asset::Other(symbol_short!("AAPL"));
+    assert_eq!(
+        t.guard.try_lastprice(&aapl).unwrap_err(),
+        err(Error::Overflow)
+    );
+    // The other stock is unaffected.
+    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
+}
+
+/// A gap that fits in i128 but not in u32 saturates and is refused as a mismatch.
+#[test]
+fn a_huge_but_computable_gap_saturates_and_refuses() {
+    let mut t = T::new();
+    t.post([100_000_000_000_000 * P, 150 * P], [1, 150 * P]);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!((v.reason, v.max_gap_bps), (9, u32::MAX));
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::PriceMismatch)
+    );
 }

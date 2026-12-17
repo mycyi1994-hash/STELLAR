@@ -33,7 +33,7 @@ pub use risk::RiskInfo;
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, token, Address, Env, String, Symbol, Vec,
+    panic_with_error, token, Address, Env, IntoVal, String, Symbol, TryFromVal, Val, Vec,
 };
 
 /// NAV and prices use 8 decimals; the index token and dollars (USDC) use 7.
@@ -74,6 +74,8 @@ pub enum Error {
     NoOrder = 16,
     OrderReady = 17,
     QueueFull = 18,
+    /// An arithmetic result does not fit its integer type (or a division by zero).
+    Overflow = 90,
 }
 
 /// `MarketClock::status`, as `PriceGuard` reports it. `state` 0 is open.
@@ -311,8 +313,65 @@ impl Priced {
     }
 }
 
+// ---- checked arithmetic ---------------------------------------------------------------------
+// Every integer operation on amounts, prices and times goes through these, so an overflow
+// reverts with `Error::Overflow` rather than a bare trap. Results equal the plain operators
+// whenever those do not overflow (`checked_div` truncates toward zero, as `/` does).
+
+fn overflow(env: &Env) -> ! {
+    panic_with_error!(env, Error::Overflow)
+}
+
+pub(crate) fn add(env: &Env, a: i128, b: i128) -> i128 {
+    a.checked_add(b).unwrap_or_else(|| overflow(env))
+}
+
+pub(crate) fn sub(env: &Env, a: i128, b: i128) -> i128 {
+    a.checked_sub(b).unwrap_or_else(|| overflow(env))
+}
+
+pub(crate) fn mul(env: &Env, a: i128, b: i128) -> i128 {
+    a.checked_mul(b).unwrap_or_else(|| overflow(env))
+}
+
+/// `a / b`. Every divisor here is non-zero by an earlier check or by construction; a zero one
+/// reverts with `Error::Overflow` too.
+pub(crate) fn div(env: &Env, a: i128, b: i128) -> i128 {
+    a.checked_div(b).unwrap_or_else(|| overflow(env))
+}
+
+/// `a * b / c`, multiplied first as before.
+pub(crate) fn mul_div(env: &Env, a: i128, b: i128, c: i128) -> i128 {
+    div(env, mul(env, a, b), c)
+}
+
+/// The fee on `amount` at `fee_bps`, and what is left after it: `(fee, amount - fee)`.
+fn take_fee(env: &Env, amount: i128, fee_bps: u32) -> (i128, i128) {
+    let fee = mul_div(env, amount, fee_bps as i128, BPS);
+    (fee, sub(env, amount, fee))
+}
+
+pub(crate) fn add_u64(env: &Env, a: u64, b: u64) -> u64 {
+    a.checked_add(b).unwrap_or_else(|| overflow(env))
+}
+
+pub(crate) fn add_u32(env: &Env, a: u32, b: u32) -> u32 {
+    a.checked_add(b).unwrap_or_else(|| overflow(env))
+}
+
+/// Entry `i` of a vector whose length the caller already matched, or `e` if it is missing.
+fn at<T>(env: &Env, v: &Vec<T>, i: u32, e: Error) -> T
+where
+    T: IntoVal<Env, Val> + TryFromVal<Env, Val>,
+{
+    v.get(i).unwrap_or_else(|| panic_with_error!(env, e))
+}
+
 fn config(env: &Env) -> Config {
-    env.storage().instance().get(&Key::Config).unwrap()
+    env.storage()
+        .instance()
+        .get(&Key::Config)
+        .unwrap_or_else(|| panic_with_error!(env, Error::NotStarted))
 }
 
 fn bump(env: &Env) {
@@ -332,7 +391,7 @@ fn price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Priced {
     let v = GuardClient::new(env, &cfg.guard).verdict(&cfg.components);
     let mut nav = 0;
     for (u, p) in units.iter().zip(v.prices.iter()) {
-        nav += u * p / UNIT_SCALE;
+        nav = add(env, nav, mul_div(env, u, p, UNIT_SCALE));
     }
     Priced { nav, v }
 }
@@ -356,11 +415,12 @@ fn set_pending_usd(env: &Env, v: i128) {
 
 /// Pool dollars: the vault's balance less dollars held for open buy orders.
 fn pool_assets(env: &Env, cfg: &Config) -> i128 {
-    token::Client::new(env, &cfg.usd).balance(&env.current_contract_address()) - pending_usd(env)
+    let held = token::Client::new(env, &cfg.usd).balance(&env.current_contract_address());
+    sub(env, held, pending_usd(env))
 }
 
-fn liability(supply: i128, nav: i128) -> i128 {
-    supply * nav / PRICE_SCALE
+fn liability(env: &Env, supply: i128, nav: i128) -> i128 {
+    mul_div(env, supply, nav, PRICE_SCALE)
 }
 
 fn lp_supply(env: &Env) -> i128 {
@@ -387,8 +447,8 @@ fn is_paused(env: &Env) -> bool {
 }
 
 /// Whether holder claims stay within `cap_bps` of LP equity.
-fn within_cap(cap_bps: u32, equity: i128, liab: i128) -> bool {
-    equity > 0 && liab * BPS <= equity * cap_bps as i128
+fn within_cap(env: &Env, cap_bps: u32, equity: i128, liab: i128) -> bool {
+    equity > 0 && mul(env, liab, BPS) <= mul(env, equity, cap_bps as i128)
 }
 
 mod basket;
@@ -403,14 +463,18 @@ fn target_units(env: &Env, n: u32, nav: i128, prices: &Vec<i128>) -> Vec<i128> {
         if p <= 0 {
             panic_with_error!(env, Error::BadPrice);
         }
+        let scaled = mul(env, nav, UNIT_SCALE);
         let allocation = match &weights {
-            Some(w) => nav * UNIT_SCALE * (w.get(i as u32).unwrap() as i128) / BPS,
-            None => nav * UNIT_SCALE / (n as i128),
+            Some(w) => {
+                let weight = at(env, w, i as u32, Error::InvalidConfig);
+                mul_div(env, scaled, weight as i128, BPS)
+            }
+            None => div(env, scaled, n as i128),
         };
         if allocation < p {
             panic_with_error!(env, Error::BadPrice);
         }
-        out.push_back(allocation / p);
+        out.push_back(div(env, allocation, p));
     }
     out
 }
@@ -444,12 +508,11 @@ fn open_order(env: &Env, user: &Address, o: &Order) {
     env.storage()
         .persistent()
         .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
-    OrderPlaced {
+    env.events().publish_event(&OrderPlaced {
         user: user.clone(),
         buy: o.buy,
         amount: o.amount,
-    }
-    .publish(env);
+    });
 }
 
 fn close_order(env: &Env, user: &Address) {
@@ -465,7 +528,7 @@ fn close_order(env: &Env, user: &Address) {
 fn give_back(env: &Env, cfg: &Config, user: &Address, o: &Order) {
     let me = env.current_contract_address();
     if o.buy {
-        set_pending_usd(env, pending_usd(env) - o.amount);
+        set_pending_usd(env, sub(env, pending_usd(env), o.amount));
         token::Client::new(env, &cfg.usd).transfer(&me, user, &o.amount);
     } else {
         orbit7_sep41::transfer(env, &me, user, None, o.amount);
@@ -475,25 +538,23 @@ fn give_back(env: &Env, cfg: &Config, user: &Address, o: &Order) {
 fn refund(env: &Env, cfg: &Config, user: &Address, o: &Order, reason: Error) {
     close_order(env, user);
     give_back(env, cfg, user, o);
-    Refunded {
+    env.events().publish_event(&Refunded {
         user: user.clone(),
         buy: o.buy,
         amount: o.amount,
         reason: reason as u32,
-    }
-    .publish(env);
+    });
 }
 
 fn record(env: &Env, f: Fill, fee: i128) {
-    Filled {
+    env.events().publish_event(&Filled {
         user: f.user.clone(),
         buy: f.buy,
         usd: f.usd,
         shares: f.shares,
         fee,
         nav: f.nav,
-    }
-    .publish(env);
+    });
     let mut fills: Vec<Fill> = env
         .storage()
         .instance()
@@ -512,32 +573,35 @@ fn fill(env: &Env, cfg: &Config, user: &Address, o: &Order, nav: i128, gap: u32)
     let now = env.ledger().timestamp();
     let assets = pool_assets(env, cfg);
     let supply = orbit7_sep41::total_supply(env);
-    let policy = risk::info(env, cfg, assets, liability(supply, nav), gap);
+    let claims = liability(env, supply, nav);
+    let policy = risk::info(env, cfg, assets, claims, gap);
     if o.buy {
         if is_paused(env) {
             return refund(env, cfg, user, o, Error::Paused);
         }
-        if assets - liability(supply, nav) - policy.reserve_usd <= 0 {
+        if sub(env, sub(env, assets, claims), policy.reserve_usd) <= 0 {
             return refund(env, cfg, user, o, Error::Insolvent);
         }
-        let fee = o.amount * policy.buy_fee_bps as i128 / BPS;
-        let shares = (o.amount - fee) * PRICE_SCALE / nav;
+        let (fee, net) = take_fee(env, o.amount, policy.buy_fee_bps);
+        let shares = mul_div(env, net, PRICE_SCALE, nav);
         if shares <= 0 {
             return refund(env, cfg, user, o, Error::ZeroAmount);
         }
-        let claims_after = liability(supply + shares, nav);
-        let gross_after = assets + o.amount - claims_after;
+        let supply_after = add(env, supply, shares);
+        let claims_after = liability(env, supply_after, nav);
+        let gross_after = sub(env, add(env, assets, o.amount), claims_after);
         if !within_cap(
+            env,
             policy.issue_cap_bps,
-            gross_after - policy.retained(fee),
+            sub(env, gross_after, policy.retained(env, fee)),
             claims_after,
         ) {
             return refund(env, cfg, user, o, Error::ExposureCap);
         }
         close_order(env, user);
-        set_pending_usd(env, pending_usd(env) - o.amount);
+        set_pending_usd(env, sub(env, pending_usd(env), o.amount));
         orbit7_sep41::mint(env, user, shares);
-        policy.settle(env, fee, gross_after, supply + shares);
+        policy.settle(env, fee, gross_after, supply_after);
         let f = Fill {
             user: user.clone(),
             buy: true,
@@ -548,23 +612,23 @@ fn fill(env: &Env, cfg: &Config, user: &Address, o: &Order, nav: i128, gap: u32)
         };
         record(env, f, fee);
     } else {
-        let mut gross = o.amount * nav / PRICE_SCALE;
-        if assets - liability(supply, nav) < 0 {
-            gross = o.amount * assets / supply;
+        let mut gross = mul_div(env, o.amount, nav, PRICE_SCALE);
+        if sub(env, assets, claims) < 0 {
+            gross = mul_div(env, o.amount, assets, supply);
         }
         if gross > cfg.max_trade {
             return refund(env, cfg, user, o, Error::TradeTooLarge);
         }
-        let fee = gross * cfg.fee_bps as i128 / BPS;
-        let usd_out = gross - fee;
+        let (fee, usd_out) = take_fee(env, gross, cfg.fee_bps);
         close_order(env, user);
         orbit7_sep41::burn_unchecked(env, &me, o.amount);
         token::Client::new(env, &cfg.usd).transfer(&me, user, &usd_out);
-        let remaining = supply - o.amount;
+        let remaining = sub(env, supply, o.amount);
+        let left = sub(env, assets, usd_out);
         policy.settle(
             env,
             fee,
-            assets - usd_out - liability(remaining, nav),
+            sub(env, left, liability(env, remaining, nav)),
             remaining,
         );
         let f = Fill {
@@ -579,14 +643,14 @@ fn fill(env: &Env, cfg: &Config, user: &Address, o: &Order, nav: i128, gap: u32)
     }
 }
 
-fn is_ready(cfg: &Config, o: &Order, p: &Priced) -> bool {
-    p.v.primary_confirmed >= o.placed_at + cfg.fill_delay
+fn is_ready(env: &Env, cfg: &Config, o: &Order, p: &Priced) -> bool {
+    p.v.primary_confirmed >= add_u64(env, o.placed_at, cfg.fill_delay)
 }
 
 fn launch(env: &Env, cfg: &Config, weighted: bool) {
     let n = cfg.components.len();
     let mut zeros = Vec::new(env);
-    for _ in 0..n {
+    for _ in cfg.components.iter() {
         zeros.push_back(0i128);
     }
     let p = price_all(env, cfg, &zeros);
@@ -595,7 +659,7 @@ fn launch(env: &Env, cfg: &Config, weighted: bool) {
             panic_with_error!(env, reason);
         }
     }
-    if env.ledger().timestamp() > p.v.oldest_source + LAUNCH_MAX_AGE {
+    if env.ledger().timestamp() > add_u64(env, p.v.oldest_source, LAUNCH_MAX_AGE) {
         panic_with_error!(env, Error::StalePrice);
     }
     let u = target_units(env, n, cfg.launch_nav, &p.v.prices);
@@ -603,11 +667,10 @@ fn launch(env: &Env, cfg: &Config, weighted: bool) {
     env.storage()
         .instance()
         .set(&Key::LastRebalance, &env.ledger().timestamp());
-    Rebalanced {
+    env.events().publish_event(&Rebalanced {
         nav: cfg.launch_nav,
         units: u,
-    }
-    .publish(env);
+    });
     bump(env);
 }
 
@@ -694,7 +757,7 @@ impl IndexVault {
         }
         let me = env.current_contract_address();
         token::Client::new(&env, &cfg.usd).transfer(&user, &me, &usd_in);
-        set_pending_usd(&env, pending_usd(&env) + usd_in);
+        set_pending_usd(&env, add(&env, pending_usd(&env), usd_in));
         let o = Order {
             buy: true,
             amount: usd_in,
@@ -715,7 +778,7 @@ impl IndexVault {
             panic_with_error!(&env, Error::OrderOpen);
         }
         let nav = price_all(&env, &cfg, &units(&env)).nav;
-        if shares * nav / PRICE_SCALE > cfg.max_trade {
+        if mul_div(&env, shares, nav, PRICE_SCALE) > cfg.max_trade {
             panic_with_error!(&env, Error::TradeTooLarge);
         }
         orbit7_sep41::transfer(&env, &user, &env.current_contract_address(), None, shares);
@@ -738,17 +801,16 @@ impl IndexVault {
             None => panic_with_error!(&env, Error::NoOrder),
         };
         let p = price_all(&env, &cfg, &units(&env));
-        if is_ready(&cfg, &o, &p) && p.blocked().is_none() {
+        if is_ready(&env, &cfg, &o, &p) && p.blocked().is_none() {
             panic_with_error!(&env, Error::OrderReady);
         }
         close_order(&env, &user);
         give_back(&env, &cfg, &user, &o);
-        Cancelled {
+        env.events().publish_event(&Cancelled {
             user,
             buy: o.buy,
             amount: o.amount,
-        }
-        .publish(&env);
+        });
         bump(&env);
     }
 
@@ -767,12 +829,11 @@ impl IndexVault {
         if let Some(e) = p.blocked() {
             let waiting = q.len();
             if waiting > 0 {
-                Held {
+                env.events().publish_event(&Held {
                     reason: e as u32,
                     waiting,
                     max_gap_bps: p.v.max_gap_bps,
-                }
-                .publish(&env);
+                });
             }
             return 0;
         }
@@ -782,10 +843,11 @@ impl IndexVault {
             if done >= limit {
                 break;
             }
-            let o = order(&env, &user).unwrap();
-            if is_ready(&cfg, &o, &p) {
+            // The queue holds exactly the accounts with an open order.
+            let o = order(&env, &user).unwrap_or_else(|| panic_with_error!(&env, Error::NoOrder));
+            if is_ready(&env, &cfg, &o, &p) {
                 fill(&env, &cfg, &user, &o, p.nav, p.v.max_gap_bps);
-                done += 1;
+                done = add_u32(&env, done, 1);
             }
         }
         if done > 0 {
@@ -808,7 +870,8 @@ impl IndexVault {
         // LP shares are priced on gross equity (assets less claims), the same basis as
         // `lp_withdraw`. The fee reserve belongs to the LPs who earned it: pricing on equity
         // net of the reserve would sell new shares at a discount to it.
-        let gross = pool_assets(&env, &cfg) - liability(orbit7_sep41::total_supply(&env), p.nav);
+        let claims = liability(&env, orbit7_sep41::total_supply(&env), p.nav);
+        let gross = sub(&env, pool_assets(&env, &cfg), claims);
         let total = lp_supply(&env);
         let minted = if total == 0 {
             // A first LP may not walk into an existing deficit.
@@ -820,23 +883,22 @@ impl IndexVault {
             if gross <= 0 {
                 panic_with_error!(&env, Error::Insolvent);
             }
-            usd_in * total / gross
+            mul_div(&env, usd_in, total, gross)
         };
         if minted <= 0 {
             panic_with_error!(&env, Error::ZeroAmount);
         }
         let me = env.current_contract_address();
         token::Client::new(&env, &cfg.usd).transfer(&user, &me, &usd_in);
-        set_lp_balance(&env, &user, lp_balance(&env, &user) + minted);
+        set_lp_balance(&env, &user, add(&env, lp_balance(&env, &user), minted));
         env.storage()
             .instance()
-            .set(&Key::LpSupply, &(total + minted));
-        LpAdded {
+            .set(&Key::LpSupply, &add(&env, total, minted));
+        env.events().publish_event(&LpAdded {
             user,
             usd_in,
             lp_shares: minted,
-        }
-        .publish(&env);
+        });
         bump(&env);
         minted
     }
@@ -855,35 +917,37 @@ impl IndexVault {
         }
         let p = live_prices(&env, &cfg);
         let assets = pool_assets(&env, &cfg);
-        let liab = liability(orbit7_sep41::total_supply(&env), p.nav);
-        let gross = assets - liab;
+        let liab = liability(&env, orbit7_sep41::total_supply(&env), p.nav);
+        let gross = sub(&env, assets, liab);
         if gross <= 0 {
             panic_with_error!(&env, Error::Insolvent);
         }
         let total = lp_supply(&env);
-        let usd_out = lp_shares * gross / total;
+        let owed = mul(&env, lp_shares, gross);
+        let usd_out = div(&env, owed, total);
         // The leaver takes their part of the reserve. What stays must still cover the claims
         // within the cap without counting the remaining reserve.
-        let reserve_after = risk::locked_now(&env, assets, liab) * (total - lp_shares) / total;
-        if liab > 0 && !within_cap(cfg.cap_bps, gross - usd_out - reserve_after, liab) {
-            panic_with_error!(&env, Error::ExposureCap);
+        let keep = sub(&env, total, lp_shares);
+        let reserve_after = mul_div(&env, risk::locked_now(&env, assets, liab), keep, total);
+        if liab > 0 {
+            let left = sub(&env, sub(&env, gross, usd_out), reserve_after);
+            if !within_cap(&env, cfg.cap_bps, left, liab) {
+                panic_with_error!(&env, Error::ExposureCap);
+            }
         }
-        risk::shrink(&env, total - lp_shares, total);
-        set_lp_balance(&env, &user, mine - lp_shares);
-        env.storage()
-            .instance()
-            .set(&Key::LpSupply, &(total - lp_shares));
+        risk::shrink(&env, keep, total);
+        set_lp_balance(&env, &user, sub(&env, mine, lp_shares));
+        env.storage().instance().set(&Key::LpSupply, &keep);
         token::Client::new(&env, &cfg.usd).transfer(
             &env.current_contract_address(),
             &user,
             &usd_out,
         );
-        LpRemoved {
+        env.events().publish_event(&LpRemoved {
             user,
             lp_shares,
             usd_out,
-        }
-        .publish(&env);
+        });
         bump(&env);
         usd_out
     }
@@ -898,7 +962,7 @@ impl IndexVault {
             .get(&Key::LastRebalance)
             .unwrap_or(0);
         let now = env.ledger().timestamp();
-        if now < last + cfg.rebalance_interval {
+        if now < add_u64(&env, last, cfg.rebalance_interval) {
             panic_with_error!(&env, Error::RebalanceTooSoon);
         }
         let p = live_prices(&env, &cfg);
@@ -906,7 +970,7 @@ impl IndexVault {
         env.storage().instance().set(&Key::Units, &u);
         env.storage().instance().set(&Key::LastRebalance, &now);
         let nav = price_all(&env, &cfg, &u).nav;
-        Rebalanced { nav, units: u }.publish(&env);
+        env.events().publish_event(&Rebalanced { nav, units: u });
         bump(&env);
         nav
     }
@@ -916,7 +980,7 @@ impl IndexVault {
     pub fn set_paused(env: Env, paused: bool) {
         config(&env).admin.require_auth();
         env.storage().instance().set(&Key::Paused, &paused);
-        PausedSet { paused }.publish(&env);
+        env.events().publish_event(&PausedSet { paused });
     }
 
     // ---- views ------------------------------------------------------------------------------
@@ -954,24 +1018,25 @@ impl IndexVault {
         let u = units(&env);
         let p = price_all(&env, &cfg, &u);
         let mut out = Vec::new(&env);
-        for i in 0..u.len() {
-            let units = u.get(i).unwrap();
-            let price = p.v.prices.get(i).unwrap();
-            let check = p.v.checks.get(i).unwrap();
-            let value = units * price / UNIT_SCALE;
+        for (i, units) in u.iter().enumerate() {
+            // The verdict and the components have one entry per unit.
+            let i = i as u32;
+            let price = at(&env, &p.v.prices, i, Error::BadPrice);
+            let check = at(&env, &p.v.checks, i, Error::BadPrice);
+            let value = mul_div(&env, units, price, UNIT_SCALE);
             out.push_back(Component {
-                symbol: cfg.components.get(i).unwrap(),
+                symbol: at(&env, &cfg.components, i, Error::InvalidConfig),
                 units,
                 price,
                 check_price: check,
-                gap_bps: p.v.gaps.get(i).unwrap(),
+                gap_bps: at(&env, &p.v.gaps, i, Error::BadPrice),
                 value,
                 weight_bps: if p.nav > 0 {
-                    (value * BPS / p.nav) as u32
+                    mul_div(&env, value, BPS, p.nav) as u32
                 } else {
                     0
                 },
-                source_time: p.v.source_times.get(i).unwrap(),
+                source_time: at(&env, &p.v.source_times, i, Error::BadPrice),
             });
         }
         out
@@ -982,7 +1047,7 @@ impl IndexVault {
         let assets = pool_assets(&env, &cfg);
         let supply = orbit7_sep41::total_supply(&env);
         let liab = match env.storage().instance().has(&Key::Units) {
-            true => liability(supply, price_all(&env, &cfg, &units(&env)).nav),
+            true => liability(&env, supply, price_all(&env, &cfg, &units(&env)).nav),
             false => 0,
         };
         // LP shares redeem against gross equity. The exposure uses equity net of the locked
@@ -991,10 +1056,14 @@ impl IndexVault {
         Pool {
             assets,
             liability: liab,
-            lp_equity: assets - liab,
+            lp_equity: sub(&env, assets, liab),
             supply,
             lp_supply: lp_supply(&env),
-            exposure_bps: if equity > 0 { liab * BPS / equity } else { -1 },
+            exposure_bps: if equity > 0 {
+                mul_div(&env, liab, BPS, equity)
+            } else {
+                -1
+            },
             pending_usd: pending_usd(&env),
             open_orders: queue(&env).len(),
             paused: is_paused(&env),
@@ -1018,7 +1087,7 @@ impl IndexVault {
             None => false,
             Some(o) => {
                 let p = price_all(&env, &cfg, &units(&env));
-                is_ready(&cfg, &o, &p) && p.blocked().is_none()
+                is_ready(&env, &cfg, &o, &p) && p.blocked().is_none()
             }
         }
     }
@@ -1044,7 +1113,7 @@ impl IndexVault {
             &env,
             &cfg,
             pool_assets(&env, &cfg),
-            liability(orbit7_sep41::total_supply(&env), p.nav),
+            liability(&env, orbit7_sep41::total_supply(&env), p.nav),
             p.v.max_gap_bps,
         )
     }
@@ -1058,11 +1127,11 @@ impl IndexVault {
             &env,
             &cfg,
             pool_assets(&env, &cfg),
-            liability(orbit7_sep41::total_supply(&env), nav),
+            liability(&env, orbit7_sep41::total_supply(&env), nav),
             p.v.max_gap_bps,
         );
-        let fee = usd_in * policy.buy_fee_bps as i128 / BPS;
-        (usd_in - fee) * PRICE_SCALE / nav
+        let (_, net) = take_fee(&env, usd_in, policy.buy_fee_bps);
+        mul_div(&env, net, PRICE_SCALE, nav)
     }
 
     /// Dollars a sale of `shares` would get at the current NAV (an estimate: orders fill later).
@@ -1071,11 +1140,11 @@ impl IndexVault {
         let nav = price_all(&env, &cfg, &units(&env)).nav;
         let assets = pool_assets(&env, &cfg);
         let supply = orbit7_sep41::total_supply(&env);
-        let mut gross = shares * nav / PRICE_SCALE;
-        if supply > 0 && assets - liability(supply, nav) < 0 {
-            gross = shares * assets / supply;
+        let mut gross = mul_div(&env, shares, nav, PRICE_SCALE);
+        if supply > 0 && sub(&env, assets, liability(&env, supply, nav)) < 0 {
+            gross = mul_div(&env, shares, assets, supply);
         }
-        gross - gross * cfg.fee_bps as i128 / BPS
+        take_fee(&env, gross, cfg.fee_bps).1
     }
 
     pub fn lp_balance(env: Env, who: Address) -> i128 {
@@ -1092,7 +1161,7 @@ impl IndexVault {
         if pool.lp_equity <= 0 {
             return 0;
         }
-        lp_balance(&env, &who) * pool.lp_equity / total
+        mul_div(&env, lp_balance(&env, &who), pool.lp_equity, total)
     }
 }
 

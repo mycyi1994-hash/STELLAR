@@ -35,6 +35,7 @@ pub enum Error {
     Cooldown = 411,
     Expired = 412,
     Liquidity = 413,
+    Overflow = 90,
 }
 
 // Wire shapes of contracts/weighted. Only reads are available through this client.
@@ -153,12 +154,42 @@ pub struct Hedged {
     pub cash: i128,
 }
 
+/// The owner switched the venue on or off. `nonce` is the new nonce, which voids older quotes.
+#[contractevent(topics=["halt"],data_format="vec")]
+pub struct HaltSet {
+    #[topic]
+    pub owner: Address,
+    pub halted: bool,
+    pub nonce: u64,
+}
+
 #[contract]
 pub struct Hedge;
 
+// Checked arithmetic. `mul` keeps its original `Arithmetic` code; the rest fail with `Overflow`.
 fn mul(e: &Env, a: i128, b: i128) -> i128 {
     a.checked_mul(b)
         .unwrap_or_else(|| panic_with_error!(e, Error::Arithmetic))
+}
+fn add(e: &Env, a: i128, b: i128) -> i128 {
+    a.checked_add(b)
+        .unwrap_or_else(|| panic_with_error!(e, Error::Overflow))
+}
+fn sub(e: &Env, a: i128, b: i128) -> i128 {
+    a.checked_sub(b)
+        .unwrap_or_else(|| panic_with_error!(e, Error::Overflow))
+}
+fn neg(e: &Env, a: i128) -> i128 {
+    a.checked_neg()
+        .unwrap_or_else(|| panic_with_error!(e, Error::Overflow))
+}
+fn add_u64(e: &Env, a: u64, b: u64) -> u64 {
+    a.checked_add(b)
+        .unwrap_or_else(|| panic_with_error!(e, Error::Overflow))
+}
+/// UTC day number of a ledger time.
+fn day(t: u64) -> u64 {
+    t / DAY
 }
 fn save(e: &Env, s: &State) {
     e.storage().instance().set(&Key::State, s);
@@ -214,7 +245,9 @@ fn exposure(e: &Env, cfg: &Config, state: &State) -> Plan {
         legs: Vec::new(e),
     };
     for (i, market) in cfg.markets.iter().enumerate() {
-        let c = components.get(i as u32).unwrap();
+        let c = components
+            .get(i as u32)
+            .unwrap_or_else(|| panic_with_error!(e, Error::Exposure));
         if c.symbol != market.symbol || c.units <= 0 || c.price <= 0 || c.price > 1_000_000 * PRICE
         {
             panic_with_error!(e, Error::Exposure);
@@ -225,23 +258,23 @@ fn exposure(e: &Env, cfg: &Config, state: &State) -> Plan {
         if before < 0 {
             panic_with_error!(e, Error::Exposure);
         }
-        let delta = target - before;
+        let delta = sub(e, target, before);
         let raw = mul(e, delta.abs(), c.price);
         // Charge the venue's spread on both sides. Round toward the venue.
         let pay = if delta > 0 {
-            let nominal = (raw - 1) / PRICE + 1;
-            (mul(e, nominal, BPS + SPREAD) - 1) / BPS + 1
+            let nominal = add(e, sub(e, raw, 1) / PRICE, 1);
+            add(e, sub(e, mul(e, nominal, BPS + SPREAD), 1) / BPS, 1)
         } else {
-            -(mul(e, raw / PRICE, BPS - SPREAD) / BPS)
+            neg(e, mul(e, raw / PRICE, BPS - SPREAD) / BPS)
         };
         if delta != 0 && pay == 0 {
             panic_with_error!(e, Error::Liquidity);
         }
-        if pay.abs() > cfg.max_order - plan.turnover {
+        if pay.abs() > sub(e, cfg.max_order, plan.turnover) {
             panic_with_error!(e, Error::Limit);
         }
-        plan.turnover += pay.abs();
-        plan.cash += pay;
+        plan.turnover = add(e, plan.turnover, pay.abs());
+        plan.cash = add(e, plan.cash, pay);
         plan.legs.push_back(Leg {
             symbol: c.symbol,
             asset: market.asset,
@@ -252,12 +285,12 @@ fn exposure(e: &Env, cfg: &Config, state: &State) -> Plan {
             pay,
         });
     }
-    let prior = if now / DAY == state.last / DAY {
+    let prior = if day(now) == day(state.last) {
         state.turnover
     } else {
         0
     };
-    if prior + plan.turnover > cfg.max_day {
+    if add(e, prior, plan.turnover) > cfg.max_day {
         panic_with_error!(e, Error::Limit);
     }
     plan
@@ -303,17 +336,29 @@ impl Hedge {
         );
     }
     pub fn config(env: Env) -> Config {
-        env.storage().instance().get(&Key::Config).unwrap()
+        env.storage()
+            .instance()
+            .get(&Key::Config)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::Config))
     }
     pub fn state(env: Env) -> State {
-        env.storage().instance().get(&Key::State).unwrap()
+        env.storage()
+            .instance()
+            .get(&Key::State)
+            .unwrap_or_else(|| panic_with_error!(&env, Error::Config))
     }
     pub fn set_halted(env: Env, halted: bool) {
-        Self::config(env.clone()).owner.require_auth();
+        let owner = Self::config(env.clone()).owner;
+        owner.require_auth();
         let mut st = Self::state(env.clone());
         st.halted = halted;
-        st.nonce += 1;
+        st.nonce = add_u64(&env, st.nonce, 1);
         save(&env, &st);
+        env.events().publish_event(&HaltSet {
+            owner,
+            halted,
+            nonce: st.nonce,
+        });
     }
     pub fn preview(env: Env) -> Plan {
         exposure(&env, &Self::config(env.clone()), &Self::state(env.clone()))
@@ -329,7 +374,7 @@ impl Hedge {
         if quote.at > now || now - quote.at > 90 {
             panic_with_error!(&env, Error::Expired);
         }
-        if st.last != 0 && now < st.last + INTERVAL {
+        if st.last != 0 && now < add_u64(&env, st.last, INTERVAL) {
             panic_with_error!(&env, Error::Cooldown);
         }
         let plan = exposure(&env, &cfg, &st);
@@ -342,7 +387,10 @@ impl Hedge {
         let me = env.current_contract_address();
         let owner = &cfg.owner;
         for (i, leg) in plan.legs.iter().enumerate() {
-            let old = quote.legs.get(i as u32).unwrap();
+            let old = quote
+                .legs
+                .get(i as u32)
+                .unwrap_or_else(|| panic_with_error!(&env, Error::Requote));
             if old.target != leg.target
                 || old.before != leg.before
                 || old.asset != leg.asset
@@ -353,12 +401,12 @@ impl Hedge {
                 panic_with_error!(&env, Error::Requote);
             }
         }
-        if now / DAY != st.last / DAY {
+        if day(now) != day(st.last) {
             st.turnover = 0;
         }
         st.last = now;
-        st.nonce += 1;
-        st.turnover += plan.turnover;
+        st.nonce = add_u64(&env, st.nonce, 1);
+        st.turnover = add(&env, st.turnover, plan.turnover);
         save(&env, &st);
         let usd = token::Client::new(&env, &cfg.quote);
         if plan.cash > 0 {
@@ -367,25 +415,24 @@ impl Hedge {
         for leg in plan.legs.iter() {
             let stock = token::Client::new(&env, &leg.asset);
             if leg.target > leg.before {
-                stock.transfer(&me, owner, &(leg.target - leg.before));
+                stock.transfer(&me, owner, &sub(&env, leg.target, leg.before));
             }
             if leg.target < leg.before {
-                stock.transfer(owner, &me, &(leg.before - leg.target));
+                stock.transfer(owner, &me, &sub(&env, leg.before, leg.target));
             }
             if stock.balance(owner) != leg.target {
                 panic_with_error!(&env, Error::Liquidity);
             }
         }
         if plan.cash < 0 {
-            usd.transfer(&me, owner, &(-plan.cash));
+            usd.transfer(&me, owner, &neg(&env, plan.cash));
         }
-        Hedged {
+        env.events().publish_event(&Hedged {
             owner: owner.clone(),
             nonce: plan.nonce,
             gross: plan.turnover,
             cash: plan.cash,
-        }
-        .publish(&env);
+        });
         plan
     }
 }

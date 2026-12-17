@@ -4,9 +4,14 @@
 // Writes deployments/testnet.json.
 //
 //   node deploy.mjs [--admin <identity>] [--relayer <identity>] [--lp <USDC>] [--keep-feeds]
+//                   [--hand-over <G... address>]
 //
 // --keep-feeds reuses the clock and both relays of the current deployments/testnet.json, so the
 // running relayer carries on, and deploys a new guard and vault on top of them.
+//
+// --hand-over rotates both new relays to another relayer address once the first prices are posted,
+// so a relayer whose key lives elsewhere (the GitHub Actions secret) takes over without its secret
+// ever coming here.
 //
 // Identities are stellar CLI keys; missing ones are generated and funded by Friendbot. Their
 // secrets stay in the CLI's keystore and are handed to scripts through the environment only.
@@ -24,6 +29,9 @@ const ADMIN = arg("admin", "orbit7-admin");
 const RELAYER = arg("relayer", "orbit7-relayer");
 const LP = Number(arg("lp", "20000"));
 const KEEP = process.argv.includes("--keep-feeds");
+const HAND_OVER = arg("hand-over");
+if (HAND_OVER && !/^G[A-Z2-7]{55}$/.test(HAND_OVER)) throw new Error("--hand-over takes a G... address");
+if (HAND_OVER && KEEP) throw new Error("--hand-over rotates new relays; it does not combine with --keep-feeds");
 const NET = ["--network", "testnet"];
 const root = new URL("..", import.meta.url).pathname;
 const out = new URL("../deployments/testnet.json", import.meta.url);
@@ -135,7 +143,24 @@ if (!KEEP) {
 
 console.log("starting the index");
 invoke(vault, ADMIN, "start");
-console.log(`buying ${LP} USDC on the Stellar DEX and seeding the pool`);
-await buyUsdc(d, Keypair.fromSecret(stellar(["keys", "secret", ADMIN])), LP);
+// USDC the admin already holds (for example withdrawn from a retired vault) seeds the pool first;
+// only the rest is bought on the Stellar DEX.
+const held = Number(
+  ((await (await fetch(`https://horizon-testnet.stellar.org/accounts/${admin}`)).json()).balances ?? []).find(
+    (b) => b.asset_code === USDC.code && b.asset_issuer === USDC.issuer,
+  )?.balance ?? 0,
+);
+const short = Math.ceil(LP - held);
+if (short > 0) {
+  console.log(`buying ${short} USDC on the Stellar DEX`);
+  await buyUsdc(d, Keypair.fromSecret(stellar(["keys", "secret", ADMIN])), short);
+}
+console.log(`seeding the pool with ${LP} USDC`);
 invoke(vault, ADMIN, "lp_deposit", ["--user", admin, "--usd_in", String(BigInt(LP) * 10_000_000n)]);
+if (HAND_OVER) {
+  console.log(`handing both relays over to ${HAND_OVER}`);
+  for (const id of [indexRelay, checkRelay]) invoke(id, ADMIN, "set_relayer", ["--relayer", HAND_OVER]);
+  d.relayer = HAND_OVER;
+  writeFileSync(out, JSON.stringify(d, null, 2) + "\n");
+}
 console.log(`done: ${out.pathname}`);

@@ -20,7 +20,7 @@
 
 use soroban_sdk::{
     contract, contracterror, contractevent, contractimpl, contracttype, panic_with_error, Address,
-    Env, String, Symbol, Vec,
+    Env, String, Symbol, TryFromVal, Val, Vec,
 };
 
 pub const DECIMALS: u32 = 8;
@@ -39,6 +39,7 @@ pub enum Error {
     MoveTooLarge = 6,
     LengthMismatch = 7,
     InvalidConfig = 8,
+    Overflow = 90,
 }
 
 /// SEP-40 asset identifier. Only `Other` (a ticker) is used here.
@@ -104,6 +105,29 @@ pub struct RelayerSet {
     pub relayer: Address,
 }
 
+#[contractevent(topics = ["max_move"], data_format = "single-value")]
+pub struct MaxMoveSet {
+    pub max_move_bps: u32,
+}
+
+/// A setting the constructor writes.
+fn setting<V: TryFromVal<Env, Val>>(env: &Env, key: &Key) -> V {
+    env.storage()
+        .instance()
+        .get(key)
+        .unwrap_or_else(|| panic_with_error!(env, Error::InvalidConfig))
+}
+
+fn sub(env: &Env, a: i128, b: i128) -> i128 {
+    a.checked_sub(b)
+        .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
+fn mul(env: &Env, a: i128, b: i128) -> i128 {
+    a.checked_mul(b)
+        .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
 #[contract]
 pub struct PriceRelay;
 
@@ -135,10 +159,10 @@ impl PriceRelay {
     /// `max_move_bps` from the stored price. A post that repeats the stored round only refreshes
     /// `checked_at`.
     pub fn post(env: Env, posts: Vec<Post>) {
-        let relayer: Address = env.storage().instance().get(&Key::Relayer).unwrap();
+        let relayer: Address = setting(&env, &Key::Relayer);
         relayer.require_auth();
-        let assets: Vec<Symbol> = env.storage().instance().get(&Key::Assets).unwrap();
-        let max_move: u32 = env.storage().instance().get(&Key::MaxMoveBps).unwrap();
+        let assets: Vec<Symbol> = setting(&env, &Key::Assets);
+        let max_move: u32 = setting(&env, &Key::MaxMoveBps);
         let now = env.ledger().timestamp();
         for p in posts.iter() {
             if !assets.contains(&p.asset) {
@@ -170,8 +194,8 @@ impl PriceRelay {
                 if p.source_time <= last.source_time {
                     panic_with_error!(&env, Error::SourceTimeNotIncreasing);
                 }
-                let diff = (p.price - last.price).abs();
-                if diff * 10_000 > last.price * max_move as i128 {
+                let diff = sub(&env, p.price, last.price).abs();
+                if mul(&env, diff, 10_000) > mul(&env, last.price, max_move as i128) {
                     panic_with_error!(&env, Error::MoveTooLarge);
                 }
             }
@@ -185,13 +209,12 @@ impl PriceRelay {
             env.storage()
                 .persistent()
                 .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
-            PricePosted {
+            env.events().publish_event(&PricePosted {
                 asset: p.asset.clone(),
                 price: p.price,
                 source_time: p.source_time,
                 round: p.round,
-            }
-            .publish(&env);
+            });
         }
         env.storage()
             .instance()
@@ -200,17 +223,17 @@ impl PriceRelay {
 
     /// Rotate the relayer key. Admin only.
     pub fn set_relayer(env: Env, relayer: Address) {
-        let admin: Address = env.storage().instance().get(&Key::Admin).unwrap();
+        let admin: Address = setting(&env, &Key::Admin);
         admin.require_auth();
         env.storage().instance().set(&Key::Relayer, &relayer);
-        RelayerSet { relayer }.publish(&env);
+        env.events().publish_event(&RelayerSet { relayer });
     }
 
     /// Change the largest move one post may make. Admin only. If a stock really moves further than
     /// the limit between two source rounds, the relay refuses that round and the vault stops
     /// filling; the admin raises the limit for one post and lowers it again.
     pub fn set_max_move_bps(env: Env, max_move_bps: u32) {
-        let admin: Address = env.storage().instance().get(&Key::Admin).unwrap();
+        let admin: Address = setting(&env, &Key::Admin);
         admin.require_auth();
         if max_move_bps == 0 || max_move_bps > 10_000 {
             panic_with_error!(&env, Error::InvalidConfig);
@@ -218,6 +241,7 @@ impl PriceRelay {
         env.storage()
             .instance()
             .set(&Key::MaxMoveBps, &max_move_bps);
+        env.events().publish_event(&MaxMoveSet { max_move_bps });
     }
 
     /// Full last record of an asset, or None if never posted.
@@ -238,20 +262,20 @@ impl PriceRelay {
     }
 
     pub fn relayer(env: Env) -> Address {
-        env.storage().instance().get(&Key::Relayer).unwrap()
+        setting(&env, &Key::Relayer)
     }
 
     pub fn admin(env: Env) -> Address {
-        env.storage().instance().get(&Key::Admin).unwrap()
+        setting(&env, &Key::Admin)
     }
 
     /// Which feeds this relay carries.
     pub fn source(env: Env) -> String {
-        env.storage().instance().get(&Key::Source).unwrap()
+        setting(&env, &Key::Source)
     }
 
     pub fn max_move_bps(env: Env) -> u32 {
-        env.storage().instance().get(&Key::MaxMoveBps).unwrap()
+        setting(&env, &Key::MaxMoveBps)
     }
 
     // ---- SEP-40 ---------------------------------------------------------------------------
@@ -261,7 +285,7 @@ impl PriceRelay {
     }
 
     pub fn assets(env: Env) -> Vec<Asset> {
-        let list: Vec<Symbol> = env.storage().instance().get(&Key::Assets).unwrap();
+        let list: Vec<Symbol> = setting(&env, &Key::Assets);
         let mut out = Vec::new(&env);
         for s in list.iter() {
             out.push_back(Asset::Other(s));

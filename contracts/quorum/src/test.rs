@@ -4,8 +4,8 @@ use orbit7_clock::MarketClock;
 use orbit7_guard::{GuardConfig, PriceGuard, PriceGuardClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Ledger},
-    vec,
+    testutils::{Address as _, Events as _, Ledger},
+    vec, Event as _,
 };
 
 const TS: u64 = 1_797_346_800; // Tue, Dec 15, 2026 during NYSE hours.
@@ -234,4 +234,55 @@ fn requires_three_signers() {
     let mut c = cfg(&e);
     c.signers.pop_back();
     e.register(Quorum, (c,));
+}
+
+/// Runs `f`, which must abort with contract error `code`.
+fn aborts(code: u32, f: impl FnOnce()) {
+    let p = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_err();
+    let msg = p.downcast_ref::<std::string::String>().unwrap();
+    let want = std::format!("HostError: Error(Contract, #{code})");
+    assert!(msg.starts_with(&want), "{msg}");
+}
+
+#[test]
+fn checked_arithmetic_is_exact_and_fails_with_overflow() {
+    let e = Env::default();
+    assert_eq!(add_u64(&e, 7, 3), 10);
+    assert_eq!(sub(&e, -7, 3), -10);
+    assert_eq!(mul(&e, -7, 3), -21);
+    assert_eq!((bit(0), bit(2)), (1, 4));
+    let overflow = Error::Overflow as u32;
+    aborts(overflow, || {
+        add_u64(&e, u64::MAX, 1);
+    });
+    aborts(overflow, || {
+        sub(&e, i128::MIN, 1);
+    });
+    aborts(overflow, || {
+        mul(&e, i128::MAX, 2);
+    });
+}
+
+#[test]
+fn a_vote_that_does_not_confirm_emits_voted_and_a_confirmation_only_confirmed() {
+    let (env, q, a) = setup();
+    let p = batch(&env, 100, 1);
+    let first = a.get(0).unwrap();
+    assert!(!q.post(&first, &(TS - 1), &p));
+    let voted = Voted {
+        signer: first,
+        observed_at: TS - 1,
+    };
+    assert_eq!(
+        env.events().all().filter_by_contract(&q.address),
+        [voted.to_xdr(&env, &q.address)]
+    );
+    assert!(q.post(&a.get(1).unwrap(), &TS, &p));
+    let emitted = env.events().all().filter_by_contract(&q.address);
+    let confirmed = Confirmed {
+        checked_at: TS - 1,
+        participants: 0b011,
+        quotes: q.quotes(&q.config().symbols),
+    };
+    assert_eq!(emitted, [confirmed.to_xdr(&env, &q.address)]);
 }

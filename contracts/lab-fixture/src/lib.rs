@@ -3,7 +3,20 @@
 //! the session. Relative ages are translated to the testnet ledger time for PriceGuard.
 #![no_std]
 
-use soroban_sdk::{contract, contractimpl, contracttype, symbol_short, Env, Symbol, Vec};
+use soroban_sdk::{
+    contract, contracterror, contractimpl, contracttype, panic_with_error, symbol_short, Env,
+    Symbol, Vec,
+};
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum Error {
+    /// A price outside (0, 10^12], a confirmation older than its source, a source older than a week,
+    /// or no scene stored.
+    InvalidScene = 1,
+    Overflow = 90,
+}
 
 #[contracttype]
 #[derive(Clone)]
@@ -37,14 +50,18 @@ fn scene(env: &Env) -> Scene {
     env.storage()
         .instance()
         .get(&symbol_short!("Scene"))
-        .unwrap()
+        .unwrap_or_else(|| panic_with_error!(env, Error::InvalidScene))
 }
 
 #[contractimpl]
 impl LabFixture {
     pub fn __constructor(env: Env, input: Scene) {
-        assert!(input.marked_price > 0 && input.marked_price <= 1_000_000_000_000);
-        assert!(input.confirm_age <= input.source_age && input.source_age <= 604_800);
+        if !(1..=1_000_000_000_000).contains(&input.marked_price)
+            || input.confirm_age > input.source_age
+            || input.source_age > 604_800
+        {
+            panic_with_error!(&env, Error::InvalidScene);
+        }
         env.storage()
             .instance()
             .set(&symbol_short!("Scene"), &input);
@@ -126,6 +143,31 @@ mod test {
         PriceGuardClient::new(&e, &id)
             .verdict(&vec![&e, symbol_short!("AAPL"), symbol_short!("NVDA")])
             .reason
+    }
+
+    #[test]
+    fn refuses_an_impossible_scene() {
+        extern crate std;
+        let scene = |marked_price, confirm_age, source_age| Scene {
+            instant: 1_797_346_800,
+            marked_price,
+            confirm_age,
+            source_age,
+        };
+        for bad in [
+            scene(0, 0, 0),
+            scene(1_000_000_000_001, 0, 0),
+            scene(1, 2, 1),
+            scene(1, 0, 604_801),
+        ] {
+            let p = std::panic::catch_unwind(|| {
+                Env::default().register(LabFixture, (bad,));
+            })
+            .unwrap_err();
+            let msg = p.downcast_ref::<std::string::String>().unwrap();
+            assert!(msg.contains("Error(Contract, #1)"), "{msg}");
+        }
+        Env::default().register(LabFixture, (scene(1_000_000_000_000, 604_800, 604_800),));
     }
 
     #[test]
