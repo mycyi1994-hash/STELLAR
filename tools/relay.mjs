@@ -31,6 +31,7 @@ const INTERVAL = Number(process.env.INTERVAL_SECONDS || 30);
 const d = deployment();
 const sources = ["index", "check"].map((key) => ({ key, ...SOURCES[key], evm: clientFor(SOURCES[key]) }));
 for (const s of sources) await checkFeeds(s.evm, s.feeds);
+console.log(`deployment ${d.deployedAt}: vault ${d.contracts.vault}, relays ${d.contracts.indexRelay} ${d.contracts.checkRelay}`);
 
 const now = () => Math.floor(Date.now() / 1000);
 const fmt = (reads) => reads.map((r) => `${r.symbol} ${(Number(r.price) / 1e8).toFixed(2)}`).join(" ");
