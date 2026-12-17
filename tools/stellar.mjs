@@ -91,8 +91,23 @@ export async function buyUsdc(d, kp, dollars, maxXlm = dollars * 2.5) {
   const tx = b.setTimeout(60).build();
   tx.sign(kp);
   const sent = await server.sendTransaction(tx);
-  if (sent.status === "ERROR") throw new Error(`USDC purchase refused: ${sent.errorResult?.result().switch().name ?? "error"}`);
+  if (sent.status === "ERROR") {
+    throw new Error(`USDC purchase refused: ${xdrResultName(sent.errorResult) || "error"}`);
+  }
   const r = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (r.status !== "SUCCESS") throw new Error(`USDC purchase failed: ${r.status} (is the testnet XLM/USDC pool still there?)`);
   return sent.hash;
+}
+
+/** The code of a transaction result: `tx_bad_seq`, `tx_failed`… under SDK 17's decoded XDR, or the
+ *  enum name under the accessor-method form. Empty when there is none. */
+export function xdrResultName(r) {
+  if (!r) return "";
+  try {
+    const res = typeof r.result === "function" ? r.result() : r.result;
+    if (typeof res?.switch === "function") return res.switch().name;
+    return Object.keys(JSON.parse(JSON.stringify(res, (_, v) => (typeof v === "bigint" ? String(v) : v))) ?? {})[0] ?? "";
+  } catch {
+    return "";
+  }
 }

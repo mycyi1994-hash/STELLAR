@@ -11,6 +11,7 @@
 //
 //   node stress.mjs --wallets 100 --tx 20000 [--rate 5]   run (resumes from tools/.stress/)
 //   node stress.mjs --unwind                               sell every share, withdraw every LP share
+//   node stress.mjs --cancel                               cancel every waiting stress order
 //   node stress.mjs --report                               write deployments/stress-testnet.json
 //
 // Keys live in tools/.stress/keys.json (gitignored, testnet only); every attempt is appended to
@@ -26,7 +27,7 @@ import {
   rpc,
   scValToNative,
 } from "@stellar/stellar-sdk";
-import { buyUsdc, deployment, friendbot } from "./stellar.mjs";
+import { buyUsdc, deployment, friendbot, xdrResultName } from "./stellar.mjs";
 
 const argv = process.argv.slice(2);
 const opt = (name, dflt) => {
@@ -56,6 +57,12 @@ const pick = (xs) => xs[Math.floor(Math.random() * xs.length)];
 const addr = (a) => nativeToScVal(Address.fromString(a), { type: "address" });
 const i128 = (n) => nativeToScVal(BigInt(n), { type: "i128" });
 const u32 = (n) => nativeToScVal(n, { type: "u32" });
+
+// The rejection code of a send (e.g. txBadSeq). SDK 17 decodes XDR results to plain fields
+// ({ result: { tx_bad_seq: ... } }); older ones had accessor methods.
+function resultName(sent) {
+  return xdrResultName(sent.errorResult);
+}
 
 // ---- bookkeeping ------------------------------------------------------------------------------
 
@@ -132,7 +139,7 @@ async function call(w, kind, op) {
     hash = sent.hash;
     if (sent.status !== "PENDING") {
       w.account = null;
-      throw new Error(`send ${sent.status}${sent.errorResult ? " " + sent.errorResult.result().switch().name : ""}`);
+      throw new Error(`send ${sent.status} ${resultName(sent)}`.trim());
     }
     for (let i = 0; i < 60; i++) {
       await sleep(1000);
@@ -340,6 +347,18 @@ async function run() {
   console.log(`done: ${okCount} confirmed`);
 }
 
+// Cancel every stress order still waiting, e.g. while the two price sources disagree and nothing
+// fills, so the queue is free for real users until a full --unwind can sell.
+async function cancelAll() {
+  let n = 0;
+  for (const w of loadWallets().filter((x) => x.key.funded)) {
+    if (!(await read(vault.call("order", addr(w.pk))).catch(() => null))) continue;
+    await call(w, "unwind_cancel", vault.call("cancel", addr(w.pk))).catch(() => {});
+    n++;
+  }
+  console.log(`cancelled ${n} open orders`);
+}
+
 async function unwind() {
   // Give the vault back: cancel or settle every open order, sell every share in waves that leave
   // room in the 50-order queue for real users, then take the LP money out.
@@ -439,19 +458,39 @@ function report() {
   const cut = log.find((r) => r.total_ms !== undefined)?.t ?? "9999";
   const run1 = calls.filter((r) => r.t < cut);
   const run2 = calls.filter((r) => r.t >= cut);
+  const padded = "simulated resources padded (instructions x1.3, reads and writes x1.2 + 1000 bytes, fee x1.5); the app and relayer pad instructions x1.25.";
+  // A report for an earlier vault is kept as a one-line summary when the test is run again on a new one.
+  const old = existsSync(reportFile) ? JSON.parse(readFileSync(reportFile, "utf8")) : null;
+  const previous = old && (old.vault ?? null) !== d.contracts.vault
+    ? [
+        ...(old.previous ?? []),
+        {
+          vault: old.vault ?? "CBM2AETWALFGHGAH6PUICDVCCCO2CSZF3ILBKDPGHOMC725LISKWT5EP",
+          from: old.runs[0]?.from,
+          to: old.runs.at(-1)?.to,
+          wallets: old.wallets.length,
+          confirmed_total: old.confirmed_total,
+          confirmed_calls: old.runs.reduce((n, r) => n + r.confirmed, 0),
+        },
+      ]
+    : (old?.previous ?? []);
   const out = {
     what: "Scripted stress test of the live testnet vault. These wallets are not users.",
     script: "tools/stress.mjs",
+    vault: d.contracts.vault,
     wallets: ws.filter((w) => w.key.funded).map((w) => w.pk),
     setup: { usdc_purchases: setup.filter((r) => r.ok).length },
     confirmed_total: log.filter((r) => r.ok).length,
-    runs: [
-      summarize(run1, "Run 1: each transaction sized exactly to its simulation. Under load the order queue changed between simulation and inclusion and transactions ran out of their resource budget on chain (INVOKE_HOST_FUNCTION_RESOURCE_LIMIT_EXCEEDED); a script bug also stopped some before sending. Stopped and fixed."),
-      summarize(run2, "Run 2: simulated resources padded (instructions x1.3, reads and writes x1.2 + 1000 bytes, fee x1.5), the same margin the app and relayer now use."),
-    ],
+    runs: run1.length
+      ? [
+          summarize(run1, "Run 1: each transaction sized exactly to its simulation. Under load the order queue changed between simulation and inclusion and transactions ran out of their resource budget on chain (INVOKE_HOST_FUNCTION_RESOURCE_LIMIT_EXCEEDED); a script bug also stopped some before sending. Stopped and fixed."),
+          summarize(run2, "Run 2: " + padded),
+        ]
+      : [summarize(run2, "One run, " + padded)],
     unwind: { confirmed: unwound.filter((r) => r.ok).length, failed: unwound.filter((r) => !r.ok).length },
     vault_before: m.before ?? null,
     vault_after: m.after ?? null,
+    previous,
   };
   writeFileSync(reportFile, JSON.stringify(out, null, 1) + "\n");
   const brief = (r) => ({ ...r, by_kind: undefined, samples: undefined, note: undefined });
@@ -465,4 +504,5 @@ process.on("SIGINT", () => {
 
 if (argv.includes("--report")) report();
 else if (argv.includes("--unwind")) await unwind();
+else if (argv.includes("--cancel")) await cancelAll();
 else await run();

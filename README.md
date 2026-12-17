@@ -134,21 +134,22 @@ Use the [pinned Rust toolchain](rust-toolchain.toml) and the Stellar CLI 30.0.1 
 
 ## Stress test (scripted, not users)
 
-`npm run stress` ran on 15 Dec 2026 against the live vault: 100 new testnet wallets (Friendbot XLM, $300 of USDC each from the DEX) placed and cancelled orders, settled, sent sMAG7 and USDC to each other, and moved LP dollars in and out at 5 transactions a second, keeping at most 30 of the 50 order slots busy so people could still trade. Then `npm run stress -- --unwind` sold every share and withdrew every LP dollar. **These wallets are not users.** Every transaction is in [`deployments/stress-testnet.json`](deployments/stress-testnet.json); samples: [place sell](https://stellar.expert/explorer/testnet/tx/9b76e66f50fb236ed027aa91ddfa0a3b033211623d0c4367e778c0ef3fd693c9), [usdc transfer](https://stellar.expert/explorer/testnet/tx/fc98319d2b0669681929443c302187411eb6f136dee5830e202ca09d369d9d09), [place buy](https://stellar.expert/explorer/testnet/tx/b6c82d819d6cb6eba732b8db366dc99e42473b5a0463ce96132c1e46d2a2fd16), [settle](https://stellar.expert/explorer/testnet/tx/5c8bb8df058b47c83a7f7f1f8c7888aa38f25b3feedd7326901b23fcf48ee904), [share transfer](https://stellar.expert/explorer/testnet/tx/722bc7df98cdb66157fb939537595d4012c8905f1a74b1439ff700d8ffb46130), [lp deposit](https://stellar.expert/explorer/testnet/tx/2c99833b2737635c9faef11f04ed47d49626515629043a2df4e9f3dee67ea73c), [lp withdraw](https://stellar.expert/explorer/testnet/tx/e13a1142a79f70f055d9c37da5c31be781f09dac1d79f7cf1687aea930606028).
+`npm run stress` ran on 17 Dec 2026, 05:20–06:31 UTC, against the redeployed vault: 100 new testnet wallets (Friendbot XLM, $300 of USDC each from the DEX) placed and cancelled orders, settled, sent sMAG7 and USDC to each other, and moved LP dollars in and out at 5 transactions a second, keeping at most 30 of the 50 order slots busy so people could still trade. **These wallets are not users.** Every wallet and the per-call results are in [`deployments/stress-testnet.json`](deployments/stress-testnet.json); samples: [place buy](https://stellar.expert/explorer/testnet/tx/7d18049c522abecfb6b962cef6e175cf0de8669d7d88877ce3c40a18ed0ff42f), [place sell](https://stellar.expert/explorer/testnet/tx/247489371925cd9104c9ac05f845c3375f9e577d9d24d842e64dcda8a56365e5), [cancel](https://stellar.expert/explorer/testnet/tx/ad97963b97a63fec6b3555f4c0cf937893ef609926629300aa329e70458e71b7), [settle](https://stellar.expert/explorer/testnet/tx/754c846e5b66e4fd77e394ec69fa42325503d8594a6c21690b6deb7f31637b2f), [share transfer](https://stellar.expert/explorer/testnet/tx/423eca5b3a75e2ddc9f8b3cd4fb92c421e573b275c5250e25a68bfb0c93c37d4), [USDC transfer](https://stellar.expert/explorer/testnet/tx/38a668b66bd0272e1914f8a76eeb273a340c94d3b68e092df3531eab9eda7673), [LP deposit](https://stellar.expert/explorer/testnet/tx/621536fbcaafbe7ec27bf911c1cc3499220f2fe42ab131cdcf4dcad2bf6777fa), [LP withdraw](https://stellar.expert/explorer/testnet/tx/333ebec4b52af6c325f642b045f4bc959bf371a5ad1a22e60116642b58a717bb).
 
-| | Run 1, 11:27–11:44 UTC | Run 2, 11:44–12:44 UTC |
-| --- | --- | --- |
-| Confirmed | 2,245 | 17,844 |
-| Failed on chain | 921 | 30 (all `settle`, below) |
-| Refused by the contract on purpose | 3 | 3 |
-| Sent to confirmed, median / 95th percentile | — | 4.2 s / 6.4 s |
-| Rate | | 4.96 a second for an hour, up to 28 in one ledger |
+| | 17 Dec 2026, one run |
+| --- | --- |
+| Confirmed | 20,075 of 21,074 attempts |
+| Refused by the contract on purpose | 952 (950 LP moves while the sources disagreed, below) |
+| Failed on chain | 23 (all `settle`, below) |
+| Sent to confirmed, median / 95th percentile | 4.2 s / 6.4 s |
+| Rate | 4.76 a second for 70 minutes, up to 29 in one ledger |
 
-In all, 20,371 transactions confirmed, including the 100 USDC purchases and 182 to unwind. What it found:
+In all, 20,204 transactions confirmed, including the 100 USDC purchases and the 29 cancels at the end. What it found:
 
-- **A transaction sized exactly to its simulation fails under load.** Between simulation and inclusion other orders change the vault's queue, so a call needs a little more CPU or I/O than simulated and the network rejects it (`INVOKE_HOST_FUNCTION_RESOURCE_LIMIT_EXCEEDED`): 921 failures in run 1, which was stopped. Since then the stress script, the tools and the app (passkey, wallet and key accounts) add a margin to the simulated resources (instructions ×1.25, reads and writes ×1.2 plus 1 KB, resource fee ×1.5): none of the 17,877 calls in run 2 failed this way. Run 1 also lost 297 calls to a bug in the script before sending, and timed from before its own rate limiter, so its latency is not shown.
-- **`settle` can miss an order that became ready after its simulation.** It then reads storage outside the transaction's footprint and the host traps (`trying to access contract data key outside of the footprint`): 30 of 123 settles in run 2. Nothing changes, the fee is spent, and the next settle fills the order. The relayer and the app simulate again each time, so this costs one ledger.
-- **No accounting drift.** After the unwind the stress wallets hold no sMAG7 and no LP shares, and the vault's open orders and escrow are zero.
+- **The guard held everything when the sources split, and the queue stayed usable.** From 06:14 UTC the Base NAV feeds moved before the US open while the Arbitrum price feeds still showed the previous close; the largest gap passed 3% and the guard refused. The vault then refused 950 LP deposits and withdrawals (`PriceMismatch`, #9), because LP shares are priced at a NAV it will not accept, and orders waited instead of filling. When the run ended, `npm run stress -- --cancel` cancelled the 29 orders still waiting, leaving the queue empty for people; the shares and LP money are sold and withdrawn with `--unwind` once the sources agree again.
+- **`settle` can miss an order that became ready after its simulation.** It then reads storage outside the transaction's footprint and the host traps: 23 of 97 settles. Nothing changes, the fee is spent, and the next settle fills the order. The relayer and the app simulate again each time, so this costs one ledger.
+- **No resource failures.** Every call adds a margin to the simulated resources (instructions ×1.3, reads and writes ×1.2 plus 1 KB, resource fee ×1.5; the app and relayer use ×1.25 for instructions); none of the 21,074 calls ran out of budget. The first run, on the previous vault on 15 Dec (20,371 confirmed), used exact simulated resources and lost 921 calls this way before the margin was added.
+- **A script bug, not a contract one.** 12 sends the RPC rejected were logged as a script error instead of their code: Stellar SDK 17 decodes XDR results to plain fields where earlier versions had accessor methods. The logging is fixed.
 
 ## On testnet
 
