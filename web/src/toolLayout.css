@@ -28,6 +28,11 @@
 .exposure-track i { height: 100%; display: block; border-radius: inherit; background: #aab4c3; }
 .exposure-compare > div:last-child i { background: var(--green); }
 @media (max-width: 930px) {
+  .o7-studio .o7-row input[type=range], .o7-studio .olab-ruler input[type=range] { height: 44px; }
+  .o7-studio .o7-row .o7-field { min-height: 42px; }
+  .o7-studio .op-panel .op-tx { min-height: 40px; }
+  .o7-studio .keeper-steps .op-line { display: grid; justify-items: start; gap: 0; }
+  .o7-studio .keeper-steps .op-line .op-tx { color: var(--muted); }
   .o7-studio .op-panel .reserve-layout > aside { order: -1; }
   .o7-studio .op-panel .reserve-form { gap: 13px; }
   .o7-studio .reserve-form .op-quote { padding: 14px; }

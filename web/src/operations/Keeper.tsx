@@ -65,7 +65,7 @@ export default function Keeper() {
             <b>{fmt(BigInt(run.shares), 7, 7)}</b>
           </article>
         </div>
-        <div className="op-rows">
+        <div className="op-rows keeper-steps">
           {[
             ["Create isolated vault", run.createTx],
             ["Place buy order", run.orderTx],

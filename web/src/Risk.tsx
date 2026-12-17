@@ -68,7 +68,7 @@ function Slider({
         value={value}
         aria-label={name}
         aria-valuetext={label}
-        style={{ background: `linear-gradient(to right, var(--yellow) ${(value / max) * 100}%, #373746 0)` }}
+        style={{ backgroundImage: `linear-gradient(to right, var(--yellow) ${(value / max) * 100}%, #373746 0)` }}
         onChange={(e) => set(e.target.valueAsNumber)}
       />
     </label>

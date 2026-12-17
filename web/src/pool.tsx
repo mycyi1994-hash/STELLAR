@@ -38,7 +38,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
             </Gauge>
             <div><h2>Exposure to holders</h2>
               <p>{pool.lp_equity > 0n
-                ? <>The pool owes holders <strong>${exposure.toFixed(2)}</strong> per $100 of liquidity provider (LP) equity.</>
+                ? <><strong>${exposure.toFixed(2)}</strong> owed per $100 of liquidity provider (LP) equity.</>
                 : "Exposure is unavailable without positive LP equity."}</p>
             </div>
           </div>
@@ -75,7 +75,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
         <section className="card onboard pool-account">
           <Layers size={28} className="pool-ico" />
           <h2>Provide liquidity</h2>
-          <p>New accounts receive $1,000 in test USDC. Deposits and withdrawals require a live price.</p>
+          <p>Start with $1,000 test USDC. A live price is required to move funds.</p>
           {!m.nav.live && <a href="#guard">Price on hold · View guard →</a>}
           {start}
         </section>

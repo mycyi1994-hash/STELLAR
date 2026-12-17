@@ -277,7 +277,7 @@ export function App() {
         <span>Testnet · Circle test USDC · not shares · prices by Chainlink</span>
         {tab !== "market" && <a href="#studio/proof" aria-label="Proof center">Proof</a>}
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
-          <ExternalLink size={14} />
+          Vault <ExternalLink size={14} />
         </a>
       </footer>
 

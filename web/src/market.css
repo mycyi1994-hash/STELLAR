@@ -483,14 +483,26 @@
   .exposure-panel { gap: 15px; padding: 16px; }
   .pool-grid .exposure-panel .gauge { flex: 0 0 130px; }
   .pool-grid .gauge-in b { font-size: 21px; }
-  .pool-grid .gauge-in span { font-size: 11px; }
+  .pool-grid .gauge-in span { font-size: 12px; }
   .pool-grid .exposure-panel p { font-size: 13px; }
   .pool-grid .exposure-panel strong { font-size: 13px; }
   .pool-grid h2 { font-size: 16px; }
 }
 @media (max-width: 360px) {
-  .exposure-panel { flex-direction: column; text-align: center; gap: 10px; }
-  .pool-grid .exposure-panel .gauge { flex-basis: auto; width: 164px; }
+  .app .pool-grid { gap: 14px; }
+  .pool-grid .poolcard { gap: 18px; }
+  .pool-grid .pool-intro h1 { margin-bottom: 6px; }
+  .pool-grid .backing { gap: 10px; }
+  .pool-grid .backing .stack-legend { gap: 4px 12px; }
+  .pool-grid .exposure-panel { gap: 8px; padding: 12px 9px; }
+  .pool-grid .exposure-panel .gauge { flex-basis: 112px; }
+  .pool-grid .gauge-in { bottom: 0; }
+  .pool-grid .gauge-in b { font-size: 18px; }
+  .pool-grid .exposure-panel p { margin-block: 4px 0; line-height: 1.45; }
+  .pool-grid .exposure-panel h2 { font-size: 15px; }
+  .app .pool-grid .pool-account { padding: 16px; gap: 10px; }
+  .pool-account .pool-ico { display: none; }
+  .pool-grid .pool-account p { font-size: 14px; line-height: 1.5; }
   .guard-tab .guard-panels > .card { padding: 12px; }
 }
 
@@ -580,9 +592,12 @@ html { scroll-padding: 96px 0 24px; }
   .app .pool-grid .share { gap: 10px; }
   .app .pool-grid .share .pool-available { margin: 6px 0; }
   .app .pool-grid .share .seg { margin: 0; }
-  .pool-grid .gauge-in span { font-size: 12px; }
+  .app .pool-risk, .app .guard-tab .src { min-height: 40px; }
+  .app .guard-tab .ranges button { min-width: 40px; min-height: 40px; }
   .app .tabbar button { font-size: 12px; }
-  .app .foot { font-size: 13px; line-height: 1.55; }
+  .app .foot { font-size: 13px; line-height: 1.55; flex-wrap: wrap; gap: 0 12px; }
+  .app .foot span { text-align: center; width: 100%; }
+  .app .foot a { display: inline-flex; align-items: center; gap: 5px; min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 435px) {
   .trial .journey li { font-size: 12px; padding-top: 7px; }
