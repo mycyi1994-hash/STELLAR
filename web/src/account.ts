@@ -1,7 +1,7 @@
 // The user's account. Three kinds, same flow:
 //   passkey: a smart-account contract controlled by a passkey (Face ID, Touch ID, Windows Hello),
 //            made with Stellar's Smart Account Kit. No seed phrase.
-//   wallet:  the user's own Stellar wallet (Freighter, LOBSTR, xBull, Albedo, Hana, ...) through
+//   wallet:  the user's own Stellar wallet (Varial, formerly Freighter; LOBSTR, xBull, MetaMask, ...) through
 //            Stellar Wallets Kit. It signs every transaction and pays its own (testnet) fees.
 //   key:     a plain testnet key kept in this browser, for devices without passkeys.
 // A throwaway testnet fee account in this browser, funded by Friendbot, pays the network fees for

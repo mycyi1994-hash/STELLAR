@@ -64,7 +64,7 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
   }
   const alt = (
     <div className="alt-accounts">
-      <button className="link" onClick={() => go("wallet")} title="Freighter, LOBSTR, xBull, Albedo, Hana and more">
+      <button className="link" onClick={() => go("wallet")} title="Varial (formerly Freighter), LOBSTR, xBull, MetaMask and more">
         <Wallet size={15} /> Wallet
       </button>
       {passkeys && (

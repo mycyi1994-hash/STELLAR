@@ -1,10 +1,23 @@
 # Running Orbit7
 
-Requirements: Node 22.12+. For contracts: Rust (see `rust-toolchain.toml`) and the `stellar` CLI 30.0.1.
+## The demo: one command
+
+Node 22.12+. No environment variables, no keys.
 
 ```bash
-npm install          # tools and web
-npm run demo         # new testnet account: USDC from the DEX, buy $100, wait for the fill, sell; prints tx links
+npm ci && npm run demo
+```
+
+It makes a new testnet account, gets $1,000 of testnet USDC on the Stellar DEX, buys $100 of sMAG7, waits for the fill, sells it back and prints a link for every transaction, in about two minutes. When the market is closed or the guard holds the price, it says why, cancels the order and gets the dollars back.
+
+Nothing to install: https://mycyi1994-hash.github.io/STELLAR/ (add `#demo` for a simulation with no wallet, at any hour).
+
+## Everything else
+
+For contracts: Rust (see `rust-toolchain.toml`) and the `stellar` CLI 30.0.1.
+
+```bash
+npm ci               # tools and web
 npm run scenarios    # the guard refusing on-chain: private copy, scripted prices (needs the market in session)
 npm run e2e          # the app in Chromium on the live contracts (Playwright; npx playwright install chromium first)
 npm run build:deployed && npm run verify   # deployed wasm = this repo's build; every stored price = its Chainlink round
