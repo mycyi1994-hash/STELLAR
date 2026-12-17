@@ -231,7 +231,7 @@ A first version existed before the window opened: a session calendar library, on
 | 01:31 | [First testnet purchase of sMAG7](https://stellar.expert/explorer/testnet/tx/b42434649c41b57aa332c5006cb715a938364d031e869409a0662e265951f9c6) |
 | 01:33 | [First Git commit, `de11a0a`](https://github.com/mycyi1994-hash/STELLAR/commit/de11a0a) |
 
-Everything after `de11a0a` was written during the submission window: MarketClock, the second price source and PriceGuard, next-price orders, the relayer and verifier, the deployment above, and the passkey app. Run `git diff de11a0a` to see it. Studio followed after `80b6ebb`. Its weighted vault reuses the sMAG7 vault's source, so the two share some code.
+Everything after `de11a0a` was written during the submission window: MarketClock, the second price source and PriceGuard, next-price orders, the relayer and verifier, the deployment above (redeployed on 17 December with the Scout fixes), and the passkey app. Run `git diff de11a0a` to see it. Studio followed after `80b6ebb`. Its weighted vault reuses the sMAG7 vault's source, so the two share some code.
 
 ## Repository
 
