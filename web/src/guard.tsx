@@ -310,11 +310,16 @@ function Fold({ head, label, children }: { head: ReactNode; label: string; child
 
 /* ---------- the guard refusing, on-chain (npm run scenarios) ---------- */
 // What each scripted step did to the price, in a few words; the outcome is the icon.
-const STEP_LABEL = ["Old price", "Agree", "Gap 4.8%", "guard.prices()", "Gap 2%", "Silent 65s", "Confirmed", "Over cap", "Over $200"];
+const STEP_LABEL = [
+  "Old session", "All agree", "Coinbase off", "All apart", "guard.prices()", "Back within 3%", "Silent 65s",
+  "Coinbase down", "Over cap", "Over $200", "USDC $0.96", "guard.prices()", "USDC $1", "Arbitrum rotated",
+  "Binance rotated", "Relayers back",
+];
 
 function outcome(got: string): { icon: ReactNode; tone: string; word: string } {
   if (got.startsWith("held")) return { icon: <Hourglass size={18} />, tone: "o", word: "Held" };
   if (got.startsWith("filled")) return { icon: <Check size={18} />, tone: "g", word: "Filled" };
+  if (got.startsWith("skipped")) return { icon: <Hourglass size={18} />, tone: "o", word: "Skipped" };
   if (got.startsWith("refunded")) return { icon: <Undo2 size={18} />, tone: "o", word: "Refunded" };
   return { icon: <Ban size={18} />, tone: "r", word: "Refused" };
 }

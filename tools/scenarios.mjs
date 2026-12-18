@@ -64,16 +64,14 @@ if (st.state !== 0) {
 }
 
 // Step 1 launches the copy at prices from before this session opened, and a vault launches only at
-// prices under four days old (LAUNCH_MAX_AGE): late in the week the session is older than that.
-if (Date.now() / 1000 - Number(st.stretch_open) > 4 * 86_400 - 3600) {
-  console.log("This session opened more than four days ago, so step 1 cannot launch the copy. Run it Monday to Thursday.");
-  process.exit(0);
-}
+// prices under four days old (LAUNCH_MAX_AGE): late in the week (Friday) the session is older than
+// that, so step 1 is skipped and the copy launches on fresh prices.
+const OLD_SESSION = Date.now() / 1000 - Number(st.stretch_open) > 4 * 86_400 - 3600;
 
 console.log(`account ${me}`);
 await friendbot(me);
-await buyUsdc(d, kp, 700);
-console.log("funded: 10,000 test XLM (Friendbot), 700 USDC bought on the Stellar DEX\n");
+await buyUsdc(d, kp, 950);
+console.log("funded: 10,000 test XLM (Friendbot), 950 USDC bought on the Stellar DEX\n");
 
 // The live deployment's code, by hash.
 const hashOf = async (id) => createHash("sha256").update(await server.getContractWasmByContractId(id)).digest("hex");
@@ -214,16 +212,25 @@ const all = async (prices, t) => {
 
 // 1. Prices from before this session opened: Friday's close, confirmed now. USDC is at $1.
 await setDollar(100_000_000n);
-const before = Number(st.stretch_open) - 3600;
-await all(live, before);
-await send(await (await client(d, ids.vault, kp.secret())).start());
-await place(50);
-let r = await settle();
-record("1. a price from before the session opened", "held: stale price", r.got, r.hash);
+let r;
+if (OLD_SESSION) {
+  await all(live);
+  await send(await (await client(d, ids.vault, kp.secret())).start());
+  const skip = "skipped: this session opened over 4 days ago, past the vault's launch limit (unit test: weekend_orders_wait_for_a_price_from_after_the_reopening)";
+  record("1. a price from before the session opened", skip, skip);
+} else {
+  const before = Number(st.stretch_open) - 3600;
+  await all(live, before);
+  await send(await (await client(d, ids.vault, kp.secret())).start());
+  await place(50);
+  r = await settle();
+  record("1. a price from before the session opened", "held: stale price", r.got, r.hash);
+}
 
 // 2. Fresh prices that agree. An LP funds the pool first.
 await all(live);
-await send(await buyer.lp_deposit({ user: me, usd_in: 300n * D }));
+await send(await buyer.lp_deposit({ user: me, usd_in: 450n * D }));
+if (OLD_SESSION) await place(50);
 r = await settle();
 record("2. fresh prices, all three agree", "filled", r.got, r.hash);
 
@@ -267,7 +274,7 @@ if (!reg7) {
 }
 
 // 8. Holders would own more than 80% of the LPs' equity.
-await place(150);
+await place(200);
 r = await settle();
 record("8. a buy past the exposure cap", "refunded: exposure cap", r.got, r.hash);
 

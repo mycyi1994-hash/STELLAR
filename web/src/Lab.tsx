@@ -18,11 +18,11 @@ const testnet = "https://stellar.expert/explorer/testnet/";
 function run(n: number) { return runs.steps.find((s) => s.step.startsWith(n + "."))?.tx ?? null; }
 function step(what: RegExp) { return blend.demo.steps.find((s) => what.test(s.what)); }
 const archive: Record<string, [string, string | null][]> = {
-  fill: [["$50 filled", run(2)], ["Cap refund", run(7)]],
-  gap: [["4.76% gap held", run(3)], ["Filled after recovery", run(4)]],
+  fill: [["Order filled", run(2)], ["Cap refund", run(8)]],
+  gap: [["Coinbase outvoted", run(3)], ["Sources apart, held", run(4)], ["Filled after recovery", run(5)]],
   early: [["13:00 ET · guard #4", recorded.tx]],
-  stale: [["Pre-open price held", run(1)], ["Fresh prices filled", run(2)]],
-  offline: [["65s silence held", run(5)], ["Confirmed again", run(6)]],
+  stale: [["Fresh prices filled", run(2)]],
+  offline: [["65s silence held", run(6)], ["Filled on Binance + Arbitrum", run(7)]],
   borrow: [
     [`$${/borrow ([\d.,]+) USDC/.exec(step(/borrow/)?.what ?? "")?.[1] ?? ""} borrowed`, step(/borrow/)?.tx ?? null],
     [`$${/repay ([\d.,]+) USDC/.exec(step(/^repay/)?.what ?? "")?.[1] ?? ""} repaid`, step(/^repay/)?.tx ?? null],

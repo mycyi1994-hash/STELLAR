@@ -19,8 +19,8 @@ const receipts = [
   ["Buy order", demo(/^order/)?.tx],
   [`Borrow ${/borrow ([\d.,]+) USDC/.exec(borrowed?.what ?? "")?.[1] ?? ""} USDC`, borrowed?.tx],
   [`Repay ${/repay ([\d.,]+) USDC/.exec(repaid?.what ?? "")?.[1] ?? ""} USDC`, repaid?.tx],
-  ["Price mismatch · isolated guard", scenarios.steps[2].tx],
-  ["Settlement · isolated vault", scenarios.steps.find((s) => s.step.startsWith("4."))!.tx],
+  ["Price mismatch · isolated guard", scenarios.steps.find((s) => s.step.startsWith("4."))?.tx],
+  ["Settlement · isolated vault", scenarios.steps.find((s) => s.step.startsWith("5."))?.tx],
 ].filter((r): r is [string, string] => !!r[1]);
 async function timed<T>(read: Promise<T>) {
   let timer: number | undefined;
