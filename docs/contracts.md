@@ -1,0 +1,89 @@
+# Contracts
+
+Six contracts run the sMAG7 market. Each one is in Stellar Registry under its name, and its wasm is published there at version 1.0.0 ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)). `npm run verify` checks that each name resolves to the contract below and that the code matches this repository's build.
+
+You can reuse MarketClock, PriceGuard and NavFeed without the vault. MarketClock and NavFeed have no admin. PriceGuard has no admin and fixes its limits at deployment.
+
+| Contract | Registry name | Source | Admin |
+| --- | --- | --- | --- |
+| MarketClock | `unverified/orbit7-market-clock` | [`contracts/clock`](../contracts/clock/src/lib.rs), calendar rules in [`contracts/session`](../contracts/session/src/lib.rs) | none |
+| PriceRelay (two instances) | `unverified/orbit7-index-relay`, `unverified/orbit7-check-relay` | [`contracts/oracle`](../contracts/oracle/src/lib.rs) | yes: rotates the relayer, sets the move limit |
+| PriceGuard | `unverified/orbit7-price-guard` | [`contracts/guard`](../contracts/guard/src/lib.rs) | none |
+| Vault and sMAG7 token | `unverified/orbit7-smag7` | [`contracts/index`](../contracts/index/src/lib.rs), SEP-41 in [`contracts/sep41`](../contracts/sep41/src/lib.rs) | yes: pauses buys and LP deposits |
+| NavFeed | `unverified/orbit7-navfeed` | [`contracts/navfeed`](../contracts/navfeed/src/lib.rs) | none |
+
+Prices have 8 decimals. Times are Unix seconds. Dollar and share amounts have 7 decimals, as USDC does.
+
+## MarketClock
+
+The NYSE calendar as a contract: 24/5 sessions (Sunday 20:00 to Friday 20:00 New York), holidays and early closes for 2026–2035. It is tested day by day against `exchange_calendars`.
+
+| Function | Returns |
+| --- | --- |
+| `is_open()` | whether the US equity feeds are live now |
+| `status()` | `{ state, stretch_open, closes_at, next_open }` now. `state`: 0 open, 1 weekend, 2 holiday, 3 early close, 4 outside 2026–2035 |
+| `status_at(t)` | the same at any time `t` |
+| `is_trading_day(year, month, day)` | whether that date has a regular session |
+
+## PriceRelay
+
+It stores one relayer's copies of a set of feeds. Each post carries the source's own round id and `updatedAt`. A source time only moves forward, and one post can move a price at most `max_move_bps`.
+
+| Function | Who | What |
+| --- | --- | --- |
+| `post(posts)` | relayer | stores `{ asset, price, source_time, round }` for each stock and stamps `checked_at` |
+| `quote(asset)`, `quotes(assets)` | anyone | the stored `Quote { price, source_time, round, checked_at }` |
+| `lastprice(Other(symbol))`, `assets()`, `base()`, `decimals()`, `resolution()` | anyone | SEP-40 reads |
+| `relayer()`, `admin()`, `source()`, `max_move_bps()` | anyone | configuration |
+| `set_relayer(relayer)`, `set_max_move_bps(bps)` | admin | rotation. The live guard pins both values and stops every price if either changes |
+
+## PriceGuard
+
+It answers "may this stock price be used now?" for any list of tickers. A price passes only when all of these hold:
+
+1. The market is in session, and every price was set after the session opened.
+2. Both relays confirmed their prices within `max_age` (300 s), and the check source's round is under `check_max_age` (48 h) old.
+3. Each stock's two sources are within `max_gap_bps` (3%).
+4. Optional: both relays still have the pinned relayer and move limit (`pins`).
+5. Optional: USDC is within `max_depeg_bps` (2%) of $1 on a SEP-40 dollar oracle (Reflector), quoted in the last `max_age` (1 h) (`dollar`).
+
+| Function | Returns |
+| --- | --- |
+| `prices(assets)` | the primary prices, or the reason as a contract error |
+| `verdict(assets)` | never refuses: `reason` (0 if usable), prices, check prices, gaps, ages, market status |
+| `lastprice(Other(symbol))` | SEP-40: a price only while that stock passes, otherwise `None` |
+| `dollar()` | the dollar oracle's quote now: `{ price, time, depeg_bps }`, or `None` without a dollar check |
+| `config()`, `assets()`, `base()`, `decimals()`, `resolution()` | configuration and SEP-40 reads |
+
+Refusal codes are shared with the vault: `4` market closed, `5` stale price, `9` sources disagree, `19` USDC off its peg, `20` a relay changed hands.
+
+```rust
+let guard = PriceGuardClient::new(&env, &guard_id);
+let prices = guard.prices(&assets);             // or the reason as a contract error
+let p = guard.lastprice(&Asset::Other(symbol)); // SEP-40: None unless this stock passes
+```
+
+## Vault and sMAG7
+
+It issues sMAG7, a SEP-41 token whose NAV is the equal-weight basket at the guard's prices. Liquidity providers fund a dollar pool that takes the other side of every trade.
+
+| Function | Who | What |
+| --- | --- | --- |
+| `place_buy(user, usd_in)`, `place_sell(user, shares)` | user | queues an order. It fills at a price confirmed at least `fill_delay` (20 s) after it was placed |
+| `cancel(user)` | user | until the order's price has arrived |
+| `settle(max)` | anyone | fills ready orders. While the guard refuses, it emits `held` with the reason |
+| `lp_deposit(user, usd_in)`, `lp_withdraw(user, lp_shares)` | LP | at the pool's equity per share; needs live prices |
+| `rebalance()` | anyone | resets equal weights, at most every 30 days |
+| `nav_info()`, `components()`, `pool()`, `order(user)`, `order_ready(user)`, `queue()`, `recent_fills()`, `quote_buy(usd)`, `quote_sell(shares)`, `lp_balance(who)`, `lp_value(who)` | anyone | reads |
+| `set_paused(bool)` | admin | pauses buys and LP deposits only. Sells, cancels and withdrawals cannot be paused |
+| SEP-41 `transfer`, `approve`, `balance`, ... | holder | the token |
+
+Limits: $1,000 per order, buys refunded if holders' claims would pass 80% of LP equity, 0.30% fee each way.
+
+## NavFeed
+
+A SEP-40 oracle for lending pools. `lastprice(Stellar(vault))` returns the vault's NAV only while PriceGuard accepts every price, and `None` otherwise. The dollars given at deployment are priced at exactly $1. Blend's "Orbit7 sMAG7" pool uses it ([Blend](blend.md)).
+
+## TypeScript
+
+[`sdk`](../sdk/README.md) reads all of the above with simulations only, and rechecks a guard verdict against your own limits.

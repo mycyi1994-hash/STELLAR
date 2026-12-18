@@ -6,9 +6,9 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet US
 
 | Role | Can | Cannot |
 | --- | --- | --- |
-| Admin (`deployments/testnet.json` → `admin`) | Start the index once; pause and resume new buys and LP deposits; rotate a relay's relayer key; change a relay's per-post move limit | Move anyone's dollars or sMAG7; pause sells, cancels or LP withdrawals; set a price |
+| Admin (`deployments/testnet.json` → `admin`) | Start the index once; pause and resume new buys and LP deposits; rotate a relay's relayer key or change its per-post move limit, which stops every price, because PriceGuard pins both (`#20 RelayChanged`) | Move anyone's dollars or sMAG7; pause sells, cancels or LP withdrawals; set a price; hand the relays to a new price source while the guard keeps using them |
 | Relayer (`relayer`) | Post prices to both relays | Back-date a price, post one dated in the future, or move a price more than the limit (30%) in one post |
-| PriceGuard | Nothing: no admin, no upgrade; its limits are fixed at deployment (`deployments/testnet.json` → `guard`) | |
+| PriceGuard | Nothing: no admin, no upgrade; its limits, the pinned relayer and its dollar oracle (Reflector) are fixed at deployment (`deployments/testnet.json` → `guard`) | |
 | NavFeed | Nothing: no admin, no upgrade; it reads the vault and PriceGuard | Give a price while PriceGuard refuses one |
 | Blend pool admin (`deployments/blend-testnet.json` → `admin`) | Freeze the pool; change its reserves after Blend's one-week timelock | Move anyone's collateral; set a price |
 | Studio factory (`deployments/factory-testnet.json`) | Nothing: no admin, no upgrade; it deploys one weighted vault per creator and ticker from the code hash fixed at deployment | Pick another guard, dollar or vault code for a launch |
@@ -30,9 +30,11 @@ Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet US
 
 **A price frozen over a weekend or holiday.** MarketClock says when the market is open, and every index price must be dated after the current session stretch began. Orders wait and fill at the first new price. After 2035 the clock reports out of range, which counts as closed. Tests: `refuses_while_the_market_is_closed_and_prices_from_before_the_reopening`, `weekend_orders_wait_for_a_price_from_after_the_reopening`, the clock and session tests.
 
-**A compromised relayer key.** It posts to both relays, so it could move both prices together, up to 30% per post, and trade against the pool. `npm run verify` compares every stored price with its Chainlink round, so this is detectable. The admin can pause buys and rotate the key. Removing this trust needs signed price reports verified on-chain.
+**A compromised relayer key.** It posts to both relays, so it could move both prices together, up to 30% per post, and trade against the pool. `npm run verify` compares every stored price with its Chainlink round, so this is detectable. The admin can pause buys at once. Rotating the key stops every price, because the guard pins the relayer; replacing it takes a new guard and vault. Removing this trust needs signed price reports verified on-chain.
 
-**A real move larger than the per-post limit.** A relay refuses a round that moves more than 30%, and then the vault stops filling (stale prices). The admin raises the limit with `set_max_move_bps`, the round posts, and the limit goes back. Test: `rejects_bad_posts`.
+**USDC loses its peg.** Prices are in dollars and buyers pay in USDC. PriceGuard reads USDC/USD from Reflector's SEP-40 oracle and refuses every price when it is more than 2% from $1 (`#19 DollarOffPeg`) or older than an hour (`#5`). If Reflector's testnet oracle stops, orders wait. Tests: `refuses_when_usdc_leaves_its_peg`, `refuses_without_a_recent_dollar_price`.
+
+**A real move larger than the per-post limit.** A relay refuses a round that moves more than 30%, and then the vault stops filling (stale prices). Raising the limit with `set_max_move_bps` would stop every price too (the guard pins the limit), so a real move above 30% in one post needs a new guard. Test: `rejects_bad_posts`.
 
 **LPs acting on a move before it lands.** LP deposits and withdrawals are immediate at the stored prices, not orders. An LP who sees the index rising on Base can withdraw before the price reaches Stellar and leave the loss to the other LPs. The edge is bounded by the relayer's latency. Making LP moves orders too is the fix.
 
