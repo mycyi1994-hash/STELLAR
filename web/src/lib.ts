@@ -5,7 +5,22 @@ import type { Pt } from "./viz";
 
 export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
 export const FILL_DELAY = DEPLOY.config.fill_delay;
+/** The guard's gap limit in regular NYSE hours. */
 export const MAX_GAP = DEPLOY.guard.max_gap_bps;
+/** The wider limit in pre-market, after-hours and overnight, when the Arbitrum check feed holds the
+ * last regular-hours price while the Base feed keeps trading. */
+export const OFF_HOURS_GAP: number = DEPLOY.guard.off_hours_gap_bps ?? MAX_GAP;
+/** Whether `t` is in regular NYSE hours (09:30 to 16:00 New York, Monday to Friday). Holidays and
+ * early closes need no check here: the guard only asks while the market clock says open, and an
+ * early close ends the whole session at 13:00. */
+export function regularHours(t: number) {
+  const p = nyParts(t);
+  const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+  const min = p.h * 60 + p.min;
+  return wd >= 1 && wd <= 5 && min >= 570 && min < 960;
+}
+/** The gap limit the guard applies at `t`. */
+export const gapLimit = (t: number = Date.now() / 1000) => (regularHours(t) ? MAX_GAP : OFF_HOURS_GAP);
 export const CAP_BPS = DEPLOY.config.cap_bps;
 
 export type Toast = { kind: "ok" | "err"; text: string; href?: string } | null;
@@ -105,7 +120,7 @@ export function guard(m: Market): Guard {
   return {
     open,
     next: Number(n.next_open),
-    gap: !open ? "off" : n.max_gap_bps <= MAX_GAP ? "ok" : "bad",
+    gap: !open ? "off" : n.max_gap_bps <= gapLimit() ? "ok" : "bad",
     fresh: !open ? "off" : n.blocked_by === 5 ? "bad" : "ok",
     // tradable = open, live and not paused, so only a live, open market that is not tradable is paused.
     paused: open && n.live && !n.tradable,

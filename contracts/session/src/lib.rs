@@ -203,6 +203,23 @@ pub fn instant(day: u64, minute: u64) -> u64 {
 
 // ---- sessions -------------------------------------------------------------------------------
 
+/// Regular NYSE hours start at this minute of a trading day.
+pub const REGULAR_START: u64 = 9 * 60 + 30;
+/// Regular NYSE hours normally end at this minute.
+pub const REGULAR_END: u64 = 16 * 60;
+
+/// Whether `t` falls in regular NYSE hours (09:30 to 16:00 New York, 13:00 on an early close,
+/// trading days only). Pre-market, after-hours and overnight are outside.
+pub fn is_regular(t: u64) -> bool {
+    let (day, minute) = new_york(t);
+    let end = if is_early_close(day) {
+        EARLY_END
+    } else {
+        REGULAR_END
+    };
+    is_trading_day(day) && (REGULAR_START..end).contains(&minute)
+}
+
 pub fn is_open(t: u64) -> bool {
     status(t).state == State::Open
 }
@@ -400,6 +417,27 @@ mod test {
             (s.state, s.next_open),
             (State::EarlyClose, utc(2026, 11, 30, 1, 0))
         );
+    }
+
+    #[test]
+    fn regular_hours_exclude_pre_market_after_hours_and_overnight() {
+        // Thursday 17 Dec 2026, EST: 09:30 New York is 14:30 UTC, 16:00 is 21:00 UTC.
+        assert!(!is_regular(utc(2026, 12, 17, 14, 29)));
+        assert!(is_regular(utc(2026, 12, 17, 14, 30)));
+        assert!(is_regular(utc(2026, 12, 17, 20, 59)));
+        assert!(!is_regular(utc(2026, 12, 17, 21, 0)));
+        // Overnight and pre-market are in the 24/5 session but not regular hours.
+        assert!(is_open(utc(2026, 12, 18, 3, 0)) && !is_regular(utc(2026, 12, 18, 3, 0)));
+        assert!(is_open(utc(2026, 12, 18, 10, 0)) && !is_regular(utc(2026, 12, 18, 10, 0)));
+        // Summer time: 09:30 New York is 13:30 UTC.
+        assert!(is_regular(utc(2026, 7, 1, 13, 30)));
+        // Early close on Friday 27 Nov 2026 ends regular hours at 13:00 (18:00 UTC).
+        assert!(is_regular(utc(2026, 11, 27, 17, 59)));
+        assert!(!is_regular(utc(2026, 11, 27, 18, 0)));
+        // Weekends and holidays have none.
+        assert!(!is_regular(utc(2026, 12, 19, 15, 0)));
+        assert!(!is_regular(utc(2026, 11, 26, 15, 0)));
+        assert!(!is_regular(utc(2036, 1, 8, 15, 0)));
     }
 
     #[test]

@@ -7,7 +7,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2 } from "lucide-react";
 import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
-import { FILL_DELAY, Guard, History, MAX_GAP, RANGES, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
+import { FILL_DELAY, Guard, History, MAX_GAP, RANGES, gapLimit, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
 import { Head } from "./ui";
 import { Badge, Chart, Pt } from "./viz";
 
@@ -19,7 +19,7 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
     <div className="guard-tab">
       <Hero m={m} g={g} now={now} />
       <div className="grid2 guard-panels">
-        <GapNow m={m} />
+        <GapNow m={m} now={now} />
         <Calendar hist={hist} now={now} />
       </div>
       <GapHistory hist={hist} now={now} live={m.nav.max_gap_bps / 100} />
@@ -32,13 +32,14 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
 /* ---------- the three checks now ---------- */
 function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   const n = m.nav;
-  const notice = marketNotice(m, MAX_GAP);
+  const limit = gapLimit(now);
+  const notice = marketNotice(m, limit);
   const sub = g.tone === "closed" ? `Opens in ${until(g.next, now)}` : `Closes in ${until(Number(n.closes_at), now)}`;
   const gap = n.max_gap_bps;
   const fresh = now - Number(n.oldest_check);
   const checks: { k: string; icon: ReactNode; v: string; state: string; meter?: number; tip: string }[] = [
     { k: "US market", icon: g.open ? <Clock size={22} /> : <Moon size={22} />, v: g.open ? "Open" : "Closed", state: g.open ? "ok" : "off", tip: "US market hours, from the MarketClock contract" },
-    { k: "Largest gap", icon: <Scale size={22} />, v: `${(gap / 100).toFixed(2)}%`, state: g.gap, meter: Math.min(1, gap / MAX_GAP), tip: `Largest gap between the two Chainlink sources · limit ${MAX_GAP / 100}%` },
+    { k: "Largest gap", icon: <Scale size={22} />, v: `${(gap / 100).toFixed(2)}%`, state: g.gap, meter: Math.min(1, gap / limit), tip: `Largest gap between the two Chainlink sources · limit ${limit / 100}%${limit > MAX_GAP ? " outside regular hours" : ""}` },
     { k: "Price age", icon: <Radio size={22} />, v: age(fresh), state: g.fresh, meter: Math.min(1, fresh / MAX_AGE), tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` },
     { k: "Min. fill delay", icon: <Timer size={22} />, v: `+${FILL_DELAY}s`, state: "ok", tip: "An order fills only at a price confirmed after it was placed" },
   ];
@@ -159,12 +160,13 @@ function ymdAfter(y: number, m: number, d: number): [number, number, number] {
 }
 
 /* ---------- each stock's two prices now ---------- */
-function GapNow({ m }: { m: Market }) {
+function GapNow({ m, now }: { m: Market; now: number }) {
   const [prices, setPrices] = useState(false);
-  const scale = Math.max(MAX_GAP * 1.5, ...m.components.map(c => c.gap_bps));
+  const limit = gapLimit(now);
+  const scale = Math.max(limit * 1.5, ...m.components.map(c => c.gap_bps));
   return (
     <div className="card">
-      <Head icon={<Scale size={18} />} title="Base vs Arbitrum" right={<span className="limit-label">{MAX_GAP / 100}% limit</span>} />
+      <Head icon={<Scale size={18} />} title="Base vs Arbitrum" right={<span className="limit-label">{limit / 100}% limit</span>} />
       <button className="gap-switch" aria-pressed={prices} onClick={() => setPrices(!prices)}>
         {prices ? "Show gap bars" : "Compare source prices"}
       </button>
@@ -172,7 +174,7 @@ function GapNow({ m }: { m: Market }) {
       <div className={"gaps" + (prices ? " prices" : "")}>
         {m.components.map((c) => {
           const f = Math.min(1, c.gap_bps / scale);
-          const tone = c.gap_bps > MAX_GAP ? "bad" : c.gap_bps > MAX_GAP / 2 ? "warm" : "ok";
+          const tone = c.gap_bps > limit ? "bad" : c.gap_bps > limit / 2 ? "warm" : "ok";
           return (
             <div key={c.symbol} className="gap-row" title={`${NAMES[c.symbol]}: Base $${fmt(c.price, 8)} · Arbitrum $${fmt(c.check_price, 8)}`}>
               {!prices && <Badge sym={c.symbol} size={26} />}
@@ -182,7 +184,7 @@ function GapNow({ m }: { m: Market }) {
                 <span>${fmt(c.check_price, 8, 2)}</span>
               </> : <span className="gap-bar">
                 <span className={tone} style={{ width: `${Math.max(2, f * 100)}%` }} />
-                <i style={{ left: `${(MAX_GAP / scale) * 100}%` }} />
+                <i style={{ left: `${(limit / scale) * 100}%` }} />
               </span>}
               <b className={`gap-val ${tone}`}>{(c.gap_bps / 100).toFixed(2)}%</b>
             </div>
@@ -211,7 +213,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
       pts.push({ t, v: series[i] });
       if (inSession(hist.sessions, t)) {
         open++;
-        if (series[i] <= MAX_GAP / 100) under++;
+        if (series[i] <= gapLimit(t) / 100) under++;
       }
     }
     // The archive is sampled from Chainlink rounds; end the line on the gap the guard sees now, so
@@ -220,7 +222,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
       pts.push({ t: now, v: live });
       if (inSession(hist.sessions, now)) {
         open++;
-        if (live <= MAX_GAP / 100) under++;
+        if (live <= gapLimit(now) / 100) under++;
       }
     }
     // Shade what is outside the open stretches.
@@ -268,7 +270,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
               while open
             </small>
             <div className="gaphist-now">
-              <b className={(hover?.v ?? data.pts.at(-1)!.v) > MAX_GAP / 100 ? "down" : "up"}>{(hover?.v ?? data.pts.at(-1)!.v).toFixed(2)}%</b>
+              <b className={(hover?.v ?? data.pts.at(-1)!.v) > gapLimit(now) / 100 ? "down" : "up"}>{(hover?.v ?? data.pts.at(-1)!.v).toFixed(2)}%</b>
               <div className="legend">
                 <span>
                   <i className="sw y" /> Gap
@@ -282,7 +284,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
               </div>
             </div>
           </div>
-          <Chart key={range} unit="percent" pts={data.pts} shade={data.shade} hline={MAX_GAP / 100} floor color="var(--yellow)" height={narrow ? 150 : 190} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two price sources over time" />
+          <Chart key={range} unit="percent" pts={data.pts} shade={data.shade} hline={gapLimit(now) / 100} floor color="var(--yellow)" height={narrow ? 150 : 190} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two price sources over time" />
         </>
       )}
     </div>
@@ -394,9 +396,9 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
             <Clock size={22} />
             <small>Open</small>
           </span>
-          <span title={`Gap under ${MAX_GAP / 100}%`}>
+          <span title={`Gap under ${gapLimit(now) / 100}%`}>
             <Scale size={22} />
-            <small>&lt; {MAX_GAP / 100}%</small>
+            <small>&lt; {gapLimit(now) / 100}%</small>
           </span>
           <span title={`Price confirmed ${FILL_DELAY}s after the order`}>
             <Timer size={22} />

@@ -108,6 +108,9 @@ const guardCfg = {
   primary: indexRelay,
   check: checkRelay,
   max_gap_bps: 300,
+  // Outside regular hours the Arbitrum feed holds the 16:00 price while Base keeps trading. Over
+  // 30 Nov to 12 Dec, an 8% limit would have held 0.52% of those minutes (3% held 10.5%).
+  off_hours_gap_bps: 800,
   max_age: 300,
   check_max_age: 172800,
   pins: { Pinned: { relayer, max_move_bps: 3000 } },

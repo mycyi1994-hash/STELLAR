@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import { Component, DEPLOY, Holdings, Market, NAMES, fmt, usd7 } from "./chain";
-import { History, MAX_GAP, RANGES, Range, age, money, pctText, slice, useNarrow } from "./lib";
+import { History, gapLimit, RANGES, Range, age, money, pctText, slice, useNarrow } from "./lib";
 import { IndexName } from "./MarketIntro";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
 
@@ -242,7 +242,7 @@ function stockRows(c: Component, now: number): [string, string, string?][] {
     ["Per sMAG7", usd7(c.value / 10n, 2), "Value of this stock inside one sMAG7"],
     ["Base price", `$${fmt(c.price, 8)}`, "Chainlink tokenized-stock NAV on Base: prices the index"],
     ["Arbitrum price", `$${fmt(c.check_price, 8)}`, "Chainlink US stock price on Arbitrum: checks every price"],
-    ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait above ${MAX_GAP / 100}%`],
+    ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait above ${gapLimit() / 100}%`],
     ["Updated", `${age(now - Number(c.source_time))} ago`, "Age of the Chainlink round"],
   ];
 }

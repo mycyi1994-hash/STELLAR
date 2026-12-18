@@ -1278,6 +1278,7 @@ version = "0.1.0"
 dependencies = [
  "orbit7-clock",
  "orbit7-oracle",
+ "orbit7-session",
  "soroban-sdk",
 ]
 

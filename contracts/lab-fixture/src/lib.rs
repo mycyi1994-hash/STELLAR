@@ -136,6 +136,7 @@ mod test {
                 primary,
                 check: fixture(price),
                 max_gap_bps: 300,
+                off_hours_gap_bps: 300,
                 max_age: 300,
                 check_max_age: 172800,
                 pins: RelayPins::Unpinned,

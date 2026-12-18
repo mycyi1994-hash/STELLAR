@@ -9,7 +9,7 @@ import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
 import { GuardTab } from "./guard";
-import { History, MAX_GAP, Range, Toast, guard, loadHistory } from "./lib";
+import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { GuardNotice, ProofLink } from "./MarketIntro";
 import { Position, PriceView, Stats, Stocks } from "./market";
@@ -205,7 +205,7 @@ export function App() {
   };
 
   const indexView = tab === "market";
-  const notice = m && g ? marketNotice(m, MAX_GAP) : null;
+  const notice = m && g ? marketNotice(m, gapLimit()) : null;
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
   const onboard = m && g ? <Onboard onDone={started} toast={setToast} /> : null;
 

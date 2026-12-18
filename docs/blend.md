@@ -10,11 +10,11 @@ That makes NavFeed a safe oracle for sMAG7. It answers with the vault's NAV only
 
 | Step | Transaction |
 | --- | --- |
-| BLND and USDC from Blend's testnet faucet, joined into Blend's BLND:USDC pool for 23,000 LP tokens | [join](https://stellar.expert/explorer/testnet/tx/da5d31cb6edc278ce07716ec386e7e5967250f963655cc9ca71fe84f393a4760) |
-| Pool "Orbit7 sMAG7" deployed by Blend's pool factory, oracle NavFeed | [deploy](https://stellar.expert/explorer/testnet/tx/ce7c880808e6a77bb0ccbcbe6395eb0a420544b9a7513d31a7fa71b4af901a76) |
+| BLND and USDC from Blend's testnet faucet, joined into Blend's BLND:USDC pool for 23,000 LP tokens | [join](https://stellar.expert/explorer/testnet/tx/8c54d902c06d068919c05a0f748f243fe85438c16c0df8df80c059b2d8256bd4) |
+| Pool "Orbit7 sMAG7" deployed by Blend's pool factory, oracle NavFeed | [deploy](https://stellar.expert/explorer/testnet/tx/614b57af7e9a873e3006eea85126da89a0b5d4adff7a365df9e7e539ac8d64b7) |
 | Reserves: sMAG7 as collateral only (counts at 50%), Blend's testnet USDC to borrow (debt counts at 1/0.95) | in the JSON |
-| LP tokens deposited in Blend's backstop for this pool: 162% of Blend's threshold | [deposit](https://stellar.expert/explorer/testnet/tx/97c8f3b0c48bf763d7feb56e2f312beca461cb3176bc532fc2b7bbc6f4bc80ff) |
-| Pool switched on; $20,000 USDC supplied for borrowers | [supply](https://stellar.expert/explorer/testnet/tx/ec356ef1016401c13a765eca58e8171a481716f747e5faf7cc8c9ba6c1fca72d) |
+| LP tokens deposited in Blend's backstop for this pool: 162% of Blend's threshold | [deposit](https://stellar.expert/explorer/testnet/tx/a1e248db10bf0c86d68064e36bb12dc5b8f81bee0c7ab3142f5707acfd9b65b7) |
+| Pool switched on; $20,000 USDC supplied for borrowers | [supply](https://stellar.expert/explorer/testnet/tx/95b30bfc0e66df2b3d2dd099350a96b327737b0060847ede8602ce80c9f372aa) |
 
 ## A recorded loan
 
@@ -22,10 +22,10 @@ That makes NavFeed a safe oracle for sMAG7. It answers with the vault's NAV only
 
 | Step | Transaction |
 | --- | --- |
-| Buys $200 of sMAG7, filled at the next confirmed price | [order](https://stellar.expert/explorer/testnet/tx/fbf2ea1df01aa537f7238185f7cb038c797eaad46b9862a5bb597e238fedb097), [fill](https://stellar.expert/explorer/testnet/tx/7be3bf442307f5398f49276892eee808a958da68fb8431a7460a9a365e8b69b5) |
-| Posts 1.99 sMAG7 ($199.40) and borrows 79.76 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/8a68d414579775815ebd60c875be21b616564227368ce56fd1edc00f3d05794f) |
+| Buys $200 of sMAG7, filled at the next confirmed price (05:54 New York, pre-market, under the 8% off-hours limit) | [order](https://stellar.expert/explorer/testnet/tx/c9b8bc4033bd17667810ffa1381a1c71b922225a813ff60cb1357cdf66866a35), [fill](https://stellar.expert/explorer/testnet/tx/b82fad2a317c55a2514309947d08a5450ec9de6d4fdb7302e9304d9e84f91e37) |
+| Posts 1.99 sMAG7 ($199.40) and borrows 79.76 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/b3219542efadfd06b257a6625458360899bccadba6123148da237eb8eff5c8a2) |
 | Asks for 20% more: Blend refuses (`#1205`, health factor) | — |
-| Repays 39.88 USDC | [repay](https://stellar.expert/explorer/testnet/tx/2db05b352492afd63c600ccaebdda79f382eef8d7f4eb76638d5a9d463a9ac53) |
+| Repays 39.88 USDC | [repay](https://stellar.expert/explorer/testnet/tx/0e97190a6cb85fc3ad12eaaac1c0aecbd2327462bc9ca438eac9380853797d87) |
 
 In the app, the Portfolio tab has a Borrow card. One tap posts your sMAG7 and borrows 40% of its value (Blend allows 47.5%). One tap repays and takes the sMAG7 back. The end-to-end test does both on every scheduled CI run while the market is open.
 

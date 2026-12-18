@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { contract } from "@stellar/stellar-sdk";
-import { Orbit7, SYMBOLS, TESTNET, verifyVerdict, jsonReplacer, formatPrice } from "@orbit7/sdk";
+import { Orbit7, SYMBOLS, TESTNET, verifyVerdict, regularHours, jsonReplacer, formatPrice } from "@orbit7/sdk";
 
 const json = (file, reviver) => JSON.parse(readFileSync(new URL(file, import.meta.url), "utf8"), reviver);
 const recording = json("./recording.json", (_, v) => typeof v === "string" && /^-?\d+$/.test(v) ? BigInt(v) : v);
@@ -54,6 +54,18 @@ test("a stricter consumer can stop quotes but cannot override a refusal", () => 
   for (const reason of [4, 5, 9, 14, 999]) {
     assert.equal(verifyVerdict({ ...verdict, reason }, config, time).accepted, false);
   }
+});
+
+test("outside regular hours the wider off-hours limit applies", () => {
+  assert.equal(regularHours(1_797_346_800n), true); // Tuesday 15 Dec 2026, 10:00 New York
+  assert.equal(regularHours(1_797_346_800n - 4n * 3600n), false); // 06:00, pre-market
+  assert.equal(regularHours(1_797_346_800n + 7n * 3600n), false); // 17:00, after-hours
+  assert.equal(regularHours(1_797_692_400n), false); // Saturday
+  const g = verdict.max_gap_bps;
+  const policy = { ...config, max_gap_bps: Math.max(1, g - 1), off_hours_gap_bps: Math.max(1, g) };
+  const expected = regularHours(time) && g > 1 ? "Price mismatch" : "Accepted";
+  assert.equal(verifyVerdict(verdict, policy, time).reason, expected);
+  assert.equal(verifyVerdict(verdict, { ...config, off_hours_gap_bps: config.max_gap_bps - 1 }, time).reason, "Invalid policy");
 });
 
 test("incomplete, inconsistent or future data fails closed", () => {

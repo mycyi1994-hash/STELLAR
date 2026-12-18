@@ -11,7 +11,9 @@
 //!    and the check source's own round may be at most `check_max_age` old.
 //! 3. **Does an independent source agree?** The `primary` relay prices; the `check` relay carries a
 //!    different feed of the same stocks. If any asked-for stock differs by more than `max_gap_bps`,
-//!    the price is refused.
+//!    the price is refused. The check feed only moves in regular NYSE hours, so in pre-market,
+//!    after-hours and overnight it holds the last regular price, and the wider
+//!    `off_hours_gap_bps` applies (`MarketClock`'s calendar decides which hours are regular).
 //! 4. **Is the dollar still a dollar?** Prices are in US dollars, but buyers pay in USDC. A third,
 //!    separate oracle (Reflector's SEP-40 feed on Stellar) must show USDC within `max_depeg_bps` of
 //!    $1, confirmed within `dollar_max_age`.
@@ -104,8 +106,11 @@ pub struct GuardConfig {
     pub primary: Address,
     /// An independent feed of the same stocks, used only to check `primary`.
     pub check: Address,
-    /// Largest gap allowed between the two sources for any stock.
+    /// Largest gap allowed between the two sources for any stock during regular NYSE hours.
     pub max_gap_bps: u32,
+    /// Largest gap allowed in pre-market, after-hours and overnight, when the check feed holds the
+    /// last regular-hours price while the primary keeps trading. At least `max_gap_bps`.
+    pub off_hours_gap_bps: u32,
     /// Both relays must have confirmed their prices within this many seconds.
     pub max_age: u64,
     /// The check source's own round may be at most this old (it may pause outside exchange hours).
@@ -327,6 +332,15 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> Verdict {
     v
 }
 
+/// The gap allowed at `now`: `max_gap_bps` in regular hours, `off_hours_gap_bps` otherwise.
+fn gap_limit(cfg: &GuardConfig, now: u64) -> u32 {
+    if orbit7_session::is_regular(now) {
+        cfg.max_gap_bps
+    } else {
+        cfg.off_hours_gap_bps
+    }
+}
+
 /// Why the prices in `v` cannot be used at `now`, or None if they can.
 fn blocked(cfg: &GuardConfig, v: &Verdict, now: u64) -> Option<Error> {
     let m = &v.market;
@@ -339,7 +353,7 @@ fn blocked(cfg: &GuardConfig, v: &Verdict, now: u64) -> Option<Error> {
     {
         return Some(Error::StalePrice);
     }
-    if v.max_gap_bps > cfg.max_gap_bps {
+    if v.max_gap_bps > gap_limit(cfg, now) {
         return Some(Error::PriceMismatch);
     }
     None
@@ -353,6 +367,8 @@ impl PriceGuard {
     pub fn __constructor(env: Env, cfg: GuardConfig) {
         if cfg.max_gap_bps == 0
             || cfg.max_gap_bps as i128 > BPS
+            || cfg.off_hours_gap_bps < cfg.max_gap_bps
+            || cfg.off_hours_gap_bps as i128 > BPS
             || cfg.max_age == 0
             || cfg.check_max_age == 0
             || cfg.primary == cfg.check
@@ -384,6 +400,11 @@ impl PriceGuard {
 
     pub fn config(env: Env) -> GuardConfig {
         config(&env)
+    }
+
+    /// The largest gap between the two sources allowed now (regular hours or not).
+    pub fn gap_limit(env: Env) -> u32 {
+        gap_limit(&config(&env), env.ledger().timestamp())
     }
 
     /// The dollar oracle's quote now, or None if this guard has no dollar check.

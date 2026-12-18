@@ -167,6 +167,7 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
             primary: relay_id.clone(),
             check: check_id.clone(),
             max_gap_bps: 300,
+            off_hours_gap_bps: 300,
             max_age: 300,
             check_max_age: 2 * 86_400,
             pins: RelayPins::Unpinned,

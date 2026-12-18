@@ -43,7 +43,7 @@ It answers "may this stock price be used now?" for any list of tickers. A price 
 
 1. The market is in session, and every price was set after the session opened.
 2. Both relays confirmed their prices within `max_age` (300 s), and the check source's round is under `check_max_age` (48 h) old.
-3. Each stock's two sources are within `max_gap_bps` (3%).
+3. Each stock's two sources are within `max_gap_bps` (3%) in regular NYSE hours, or `off_hours_gap_bps` (8%) in pre-market, after-hours and overnight (`gap_limit()` returns the one in force).
 4. Optional: both relays still have the pinned relayer and move limit (`pins`).
 5. Optional: USDC is within `max_depeg_bps` (2%) of $1 on a SEP-40 dollar oracle (Reflector), quoted in the last `max_age` (1 h) (`dollar`).
 
@@ -53,6 +53,7 @@ It answers "may this stock price be used now?" for any list of tickers. A price 
 | `verdict(assets)` | never refuses: `reason` (0 if usable), prices, check prices, gaps, ages, market status |
 | `lastprice(Other(symbol))` | SEP-40: a price only while that stock passes, otherwise `None` |
 | `dollar()` | the dollar oracle's quote now: `{ price, time, depeg_bps }`, or `None` without a dollar check |
+| `gap_limit()` | the gap limit in force now, in basis points: `max_gap_bps` in regular NYSE hours, `off_hours_gap_bps` otherwise |
 | `config()`, `assets()`, `base()`, `decimals()`, `resolution()` | configuration and SEP-40 reads |
 
 Refusal codes are shared with the vault: `4` market closed, `5` stale price, `9` sources disagree, `19` USDC off its peg, `20` a relay changed hands.

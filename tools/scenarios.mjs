@@ -90,6 +90,7 @@ const guard = await deploy(d.contracts.guard, {
     primary: primary.options.contractId,
     check: check.options.contractId,
     max_gap_bps: 300,
+    off_hours_gap_bps: 800,
     max_age: MAX_AGE,
     check_max_age: 3600,
     pins: { tag: "Pinned", values: [{ relayer: me, max_move_bps: 3000 }] },
@@ -207,15 +208,16 @@ await send(await buyer.lp_deposit({ user: me, usd_in: 300n * D }));
 r = await settle();
 record("2. fresh prices, both sources agree", "filled", r.got, r.hash);
 
-// 3. The second source puts NVDA 5% higher.
+// 3. The second source puts NVDA 10% higher: past both the regular-hours 3% and the off-hours 8%.
 const nvda = SYMBOLS.indexOf("NVDA");
-const apart = live.map((p, i) => (i === nvda ? (p * 105n) / 100n : p));
+const apart = live.map((p, i) => (i === nvda ? (p * 110n) / 100n : p));
 await post("check", apart);
 await place(50);
 r = await settle();
 const v = (await guard.verdict({ assets: SYMBOLS })).result;
-record("3. second source 5% away on NVDA", "held: sources disagree", r.got, r.hash);
-console.log(`    guard: gap ${(v.max_gap_bps / 100).toFixed(2)}% > 3.00%`);
+record("3. second source 10% away on NVDA", "held: sources disagree", r.got, r.hash);
+const lim = Number((await guard.gap_limit()).result);
+console.log(`    guard: gap ${(v.max_gap_bps / 100).toFixed(2)}% > ${(lim / 100).toFixed(2)}% (${lim > 300 ? "outside" : "in"} regular hours)`);
 let refused = await attempt(guard.prices({ assets: SYMBOLS }));
 record("   guard.prices(), as any app would call it", "refused: #9 PriceMismatch", refused);
 

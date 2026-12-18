@@ -40,6 +40,7 @@ fn cfg(
         primary: primary.clone(),
         check: check.clone(),
         max_gap_bps: 300,
+        off_hours_gap_bps: 800,
         max_age: 300,
         check_max_age: 3_600,
         pins: RelayPins::Pinned(Pins {
@@ -266,6 +267,51 @@ fn a_gap_exactly_at_the_limit_passes() {
     t.wait(1);
     t.post([358 * P, 103_01000000], [358 * P, 100 * P]);
     assert_eq!(t.reason(), 9);
+}
+
+#[test]
+fn outside_regular_hours_the_wider_off_hours_limit_applies() {
+    let mut t = T::new();
+    assert_eq!(t.guard.gap_limit(), 300);
+    // Tuesday 19:00 New York: after-hours. The check feed holds the 16:00 price while the primary
+    // keeps trading, so a 5% gap passes and a 9% gap does not.
+    t.wait(9 * 3600);
+    t.set_dollar(P);
+    assert_eq!(t.guard.gap_limit(), 800);
+    t.post([358 * P, 105 * P], [358 * P, 100 * P]);
+    assert_eq!(t.reason(), 0);
+    t.wait(1);
+    t.post([358 * P, 108 * P], [358 * P, 100 * P]);
+    assert_eq!(t.reason(), 0); // 8% exactly
+    t.wait(1);
+    t.post([358 * P, 109 * P], [358 * P, 100 * P]);
+    assert_eq!(t.reason(), 9);
+    // Wednesday 04:00 New York: pre-market, same limit.
+    t.wait(9 * 3600 - 2);
+    t.set_dollar(P);
+    t.post([358 * P, 105 * P], [358 * P, 100 * P]);
+    assert_eq!((t.guard.gap_limit(), t.reason()), (800, 0));
+    // Wednesday 09:30 New York: regular hours, back to 3%.
+    t.wait(5 * 3600 + 1800);
+    t.set_dollar(P);
+    t.post([358 * P, 105 * P], [358 * P, 100 * P]);
+    assert_eq!((t.guard.gap_limit(), t.reason()), (300, 9));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn an_off_hours_limit_below_the_regular_limit_is_refused() {
+    let env = Env::default();
+    let a = Address::generate(&env);
+    let mut c = cfg(
+        &env,
+        &Address::generate(&env),
+        &Address::generate(&env),
+        &a,
+        &a,
+    );
+    c.off_hours_gap_bps = 299;
+    env.register(PriceGuard, (c,));
 }
 
 #[test]

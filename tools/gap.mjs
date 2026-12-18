@@ -35,7 +35,7 @@ for (const f of src.feeds) {
   console.log(f.symbol, f.description, check[f.symbol].filter((r) => r.updatedAt >= FROM).length, "rounds in window");
 }
 
-const limits = [100, 200, 300, 500];
+const limits = [100, 200, 300, 500, 800];
 const rows = { regular: [], extended: [] };
 let maxCheckAge = 0;
 for (let t = FROM; t < TO; t += 60) {

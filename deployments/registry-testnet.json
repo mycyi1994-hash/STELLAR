@@ -1,23 +1,80 @@
 {
-  "note": "Names in Stellar Registry (testnet). Wasms are published by hash at version 1.0.0 and each live contract is registered under the unverified/ prefix, which any author can use on testnet without a governance vote. npm run verify resolves every name and checks it against deployments/testnet.json and the local build.",
+  "note": "Names in Stellar Registry (testnet). Wasms are published by hash (1.0.0; the price guard 1.1.0 adds the off-hours gap limit) and each live contract is registered under the unverified/ prefix, which any author can use on testnet without a governance vote. npm run verify resolves every name and checks it against deployments/testnet.json and the local build.",
   "registry": "CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S",
   "rootRegistry": "CAAXJETKPYAATU4HVVQUTE2FFBULNFGZNEOC3MS635U5K3GZLAY2HI4M",
   "author": "GAUVNQXUE4XHVBEVMVMM4PKS7IFPWJOIV6PCTAQ3GDOKVHHVIDZSX2RQ",
   "cli": "stellar-registry-cli 0.3.3",
   "registeredAt": "2026-12-18",
   "wasms": {
-    "unverified/orbit7-market-clock": { "version": "1.0.0", "hash": "88f764fb6e2814aeb7564ba70b88b20d426731f4da2d9b7b4abdb5272a95389f", "local": "orbit7_clock", "tx": "170250d798e945ba3b1ce760edffbdf1c42b304b6a369ae352fa0a004fae53c3" },
-    "unverified/orbit7-price-relay": { "version": "1.0.0", "hash": "d841c5e2a665c7cf8cf26dce9591a4b1c0c7f5b446ff4519a64235234e477523", "local": "orbit7_oracle", "tx": "653f3031ee72998e1ce56b13496e285648b33b809a2c85e61c24321104e9efb5" },
-    "unverified/orbit7-price-guard": { "version": "1.0.0", "hash": "87a6d297bf1302e1ea9ec25ccfc39b55e0a00cefa19365093732b7fca395bd18", "local": "orbit7_guard", "tx": "59fcffc142653fe6132d5ace018f889c724fa7b49841ab680d414dee05843193" },
-    "unverified/orbit7-smag7-vault": { "version": "1.0.0", "hash": "285ce54c9da79d40f7faaaee844e13651bf2c98bfc1aaa0444dc57afd21a6538", "local": "orbit7_index", "tx": "083daebc0da5d2b685e2a10d0fc1a0ec594ce4b1bdca367b436abd8155f03b2b" },
-    "unverified/orbit7-navfeed": { "version": "1.0.0", "hash": "11237fcdf6f8312ac7020577e8ee470ab52e5dcf49c4052ebf6acf15ae81fafe", "local": "orbit7_navfeed", "tx": "b8e2aa1a3934a5c0823e060d36ee44fd1059d8e82294ef719e2ac3eccd83074b" }
+    "unverified/orbit7-market-clock": {
+      "version": "1.0.0",
+      "hash": "88f764fb6e2814aeb7564ba70b88b20d426731f4da2d9b7b4abdb5272a95389f",
+      "local": "orbit7_clock",
+      "tx": "170250d798e945ba3b1ce760edffbdf1c42b304b6a369ae352fa0a004fae53c3"
+    },
+    "unverified/orbit7-price-relay": {
+      "version": "1.0.0",
+      "hash": "d841c5e2a665c7cf8cf26dce9591a4b1c0c7f5b446ff4519a64235234e477523",
+      "local": "orbit7_oracle",
+      "tx": "653f3031ee72998e1ce56b13496e285648b33b809a2c85e61c24321104e9efb5"
+    },
+    "unverified/orbit7-price-guard": {
+      "version": "1.1.0",
+      "hash": "86892b04d4bcc8269da16ca9b3178a8bf166a4b8f88f00d61e87faaa000537a9",
+      "local": "orbit7_guard",
+      "tx": "5c3c47d5c783b35d851a92e82734d563a913654de002c8694c2a0bfde5c9e296",
+      "previous": {
+        "version": "1.0.0",
+        "hash": "87a6d297bf1302e1ea9ec25ccfc39b55e0a00cefa19365093732b7fca395bd18",
+        "tx": "59fcffc142653fe6132d5ace018f889c724fa7b49841ab680d414dee05843193"
+      }
+    },
+    "unverified/orbit7-smag7-vault": {
+      "version": "1.0.0",
+      "hash": "285ce54c9da79d40f7faaaee844e13651bf2c98bfc1aaa0444dc57afd21a6538",
+      "local": "orbit7_index",
+      "tx": "083daebc0da5d2b685e2a10d0fc1a0ec594ce4b1bdca367b436abd8155f03b2b"
+    },
+    "unverified/orbit7-navfeed": {
+      "version": "1.0.0",
+      "hash": "11237fcdf6f8312ac7020577e8ee470ab52e5dcf49c4052ebf6acf15ae81fafe",
+      "local": "orbit7_navfeed",
+      "tx": "b8e2aa1a3934a5c0823e060d36ee44fd1059d8e82294ef719e2ac3eccd83074b"
+    }
   },
   "contracts": {
-    "unverified/orbit7-market-clock": { "deployment": "clock", "wasm": "unverified/orbit7-market-clock", "tx": "6bbef79afa8ed5f04d7b815c9e4e3f20037db2ed86ab3ef146061f9cb224379f" },
-    "unverified/orbit7-index-relay": { "deployment": "indexRelay", "wasm": "unverified/orbit7-price-relay", "tx": "48bdd44e803e705c6de62ef0792ff65d50f1841aabaeb5761c83bc2c8a170d1c" },
-    "unverified/orbit7-check-relay": { "deployment": "checkRelay", "wasm": "unverified/orbit7-price-relay", "tx": "b916d56169d76c82abc7304617c7956ac56e14b2cdb476406db9dfbcc2adb247" },
-    "unverified/orbit7-price-guard": { "deployment": "guard", "wasm": "unverified/orbit7-price-guard", "tx": "7e345d3e584c077f8a8db4eefa5b1b817612088d9d87025c4c29c90687fc1482" },
-    "unverified/orbit7-smag7": { "deployment": "vault", "wasm": "unverified/orbit7-smag7-vault", "tx": "c7c9adeeccf3ca1e78beaac773ca4c44b6ab5f884e5e10b23112bf35a4bb4fc5" },
-    "unverified/orbit7-navfeed": { "deployment": "navfeed", "wasm": "unverified/orbit7-navfeed", "tx": "73a74bb15d2f5c28c7d5a427981f8614ac124554b7ebabe93f1777d74fa71146" }
+    "unverified/orbit7-market-clock": {
+      "deployment": "clock",
+      "wasm": "unverified/orbit7-market-clock",
+      "tx": "6bbef79afa8ed5f04d7b815c9e4e3f20037db2ed86ab3ef146061f9cb224379f"
+    },
+    "unverified/orbit7-index-relay": {
+      "deployment": "indexRelay",
+      "wasm": "unverified/orbit7-price-relay",
+      "tx": "48bdd44e803e705c6de62ef0792ff65d50f1841aabaeb5761c83bc2c8a170d1c"
+    },
+    "unverified/orbit7-check-relay": {
+      "deployment": "checkRelay",
+      "wasm": "unverified/orbit7-price-relay",
+      "tx": "b916d56169d76c82abc7304617c7956ac56e14b2cdb476406db9dfbcc2adb247"
+    },
+    "unverified/orbit7-price-guard": {
+      "deployment": "guard",
+      "wasm": "unverified/orbit7-price-guard",
+      "tx": "7e345d3e584c077f8a8db4eefa5b1b817612088d9d87025c4c29c90687fc1482",
+      "updateAddressTx": "54806ca52b10919ed17114eec74da0b08b965e268a271cbe7432975f9832ab38"
+    },
+    "unverified/orbit7-smag7": {
+      "deployment": "vault",
+      "wasm": "unverified/orbit7-smag7-vault",
+      "tx": "c7c9adeeccf3ca1e78beaac773ca4c44b6ab5f884e5e10b23112bf35a4bb4fc5",
+      "updateAddressTx": "33f3b67f7e211dfa2c72d8c67fad1d390dd6efd234b8be86e341be0b36b92632"
+    },
+    "unverified/orbit7-navfeed": {
+      "deployment": "navfeed",
+      "wasm": "unverified/orbit7-navfeed",
+      "tx": "73a74bb15d2f5c28c7d5a427981f8614ac124554b7ebabe93f1777d74fa71146",
+      "updateAddressTx": "cce7bdd6f557c06dc6f823c7a65cfb6f1267742f3af858a9efadbbe086795be1"
+    }
   }
 }

@@ -30,7 +30,7 @@ import { Toast, age, pctText, short } from "./lib";
 import { Avatar, CopyButton, Head } from "./ui";
 import { BRAND, Badge, Qr } from "./viz";
 import { Orbit } from "./Orbit";
-import { LAUNCH, MAX_GAP } from "./lib";
+import { LAUNCH, gapLimit } from "./lib";
 import { Borrow } from "./borrow";
 
 const P8 = 100_000_000n;
@@ -75,7 +75,7 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
       </div>
       <div className="account-art">
         <small>Select a stock to see its price and source gap</small>
-        <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={MAX_GAP} live={m.nav.live}
+        <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
           center={<><img src="./smag7.svg" width="48" alt="" /><b>sMAG7</b></>} />
       </div>
     </section>

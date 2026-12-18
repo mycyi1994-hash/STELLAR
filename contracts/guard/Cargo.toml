@@ -12,6 +12,7 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
+orbit7-session = { path = "../session" }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }

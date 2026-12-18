@@ -15,9 +15,9 @@ export const TESTNET = Object.freeze({
   passphrase: "Test SDF Network ; September 2015",
   contracts: Object.freeze({
     clock: "CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7",
-    guard: "CCECKYAJRQF3LDOSDNEBY3K4QTK6TTWJZHKFOR7Q3MX7FS6QLF3L5N5U",
-    vault: "CAZISZ6LHAMCWVC2XMFPY3CJDKVJM5HLT5S72JZ7B7LGCKQ7I24AQIA2",
-    navfeed: "CCS42GW47SW7XMV2AZU5Y3CSB3IGOYZ6TA2IBJO33BF5IFDNOLGOWHHT",
+    guard: "CBUNXTILKJCDJXE4MWVQGHIFZMI2TMK4FGEYXPZYC5EQSTZVPVRZJ64G",
+    vault: "CBDIQLNLVA2GMZD5TSSZZX2TT2ELXHNNYSFQACKSOUQB5HX3522L7I2M",
+    navfeed: "CC4DMS7G36CBXOPQYBZSRGXZ7LLG5WYTZZ6NPGIW5CR75Y4A3NSQR2J4",
   }),
 });
 
@@ -43,7 +43,10 @@ export interface GuardConfig {
   clock: string;
   primary: string;
   check: string;
+  /** Gap limit in regular NYSE hours. */
   max_gap_bps: number;
+  /** Gap limit in pre-market, after-hours and overnight (the check feed holds the 16:00 price). */
+  off_hours_gap_bps?: number;
   max_age: bigint;
   check_max_age: bigint;
   /** The relayer and move limit both relays must keep; a change stops every price (reason 20). */
@@ -140,14 +143,24 @@ function quote(value: PriceData | undefined): PriceData | null {
   return value;
 }
 
+const NY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+/** Whether `t` (unix seconds) is in regular NYSE hours, 09:30 to 16:00 New York on a weekday. The
+ * guard's own calendar also drops holidays; a verdict outside the session is refused anyway. */
+export function regularHours(t: bigint): boolean {
+  const p = Object.fromEntries(NY.formatToParts(new Date(Number(t) * 1000)).map(x => [x.type, x.value]));
+  const min = Number(p.hour) * 60 + Number(p.minute);
+  return !["Sat", "Sun"].includes(p.weekday) && min >= 570 && min < 960;
+}
+
 /**
  * Recheck a diagnostic response against a consumer's limits and current time.
+ * With `off_hours_gap_bps`, that limit applies outside regular hours, as in the deployed guard.
  * This can reject a malformed or expired observation, never override the guard.
  * It does not authenticate an RPC server or a relayer.
  */
 export function verifyVerdict(
   verdict: Verdict,
-  config: Pick<GuardConfig, "max_gap_bps" | "max_age" | "check_max_age">,
+  config: Pick<GuardConfig, "max_gap_bps" | "off_hours_gap_bps" | "max_age" | "check_max_age">,
   now: bigint = BigInt(Math.floor(Date.now() / 1000)),
 ): { accepted: boolean; reason: string } {
   const reject = (reason: string) => ({ accepted: false, reason });
@@ -155,8 +168,11 @@ export function verifyVerdict(
   if (v.reason !== 0) return reject(reasonName(v.reason));
   if (!Number.isInteger(config.max_gap_bps) || config.max_gap_bps <= 0 || config.max_gap_bps > 10_000 ||
       typeof config.max_age !== "bigint" || config.max_age <= 0n ||
-      typeof config.check_max_age !== "bigint" || config.check_max_age <= 0n || typeof now !== "bigint")
+      typeof config.check_max_age !== "bigint" || config.check_max_age <= 0n || typeof now !== "bigint" ||
+      (config.off_hours_gap_bps !== undefined && (!Number.isInteger(config.off_hours_gap_bps) ||
+        config.off_hours_gap_bps < config.max_gap_bps || config.off_hours_gap_bps > 10_000)))
     return reject("Invalid policy");
+  const limit = BigInt(regularHours(now) ? config.max_gap_bps : config.off_hours_gap_bps ?? config.max_gap_bps);
   const m = v.market;
   if (!m || m.state !== 0 || typeof m.stretch_open !== "bigint" || m.stretch_open <= 0n ||
       typeof m.closes_at !== "bigint" || now < m.stretch_open || now >= m.closes_at)
@@ -176,7 +192,7 @@ export function verifyVerdict(
     if (typeof p !== "bigint" || typeof c !== "bigint" || p <= 0n || c <= 0n) return reject("Invalid price");
     // Match the Soroban contract's integer truncation.
     const gap = (p > c ? p - c : c - p) * 10_000n / c;
-    if (gap > BigInt(config.max_gap_bps)) return reject("Price mismatch");
+    if (gap > limit) return reject("Price mismatch");
     if (!Number.isSafeInteger(gaps[i]) || gap !== BigInt(gaps[i])) return reject("Inconsistent gap");
   }
   if (v.max_gap_bps !== Math.max(...gaps)) return reject("Inconsistent gap");
@@ -187,7 +203,7 @@ export function verifyVerdict(
  * snapshot even when both individual reads succeeded. No authentication of RPC providers. */
 export function collateralCheck(v: Verdict, nav: NavInfo, quote: PriceData | null, now = BigInt(Math.floor(Date.now()/1000))) {
   const reject = (reason:string) => ({ accepted:false as const, reason, price:null });
-  const guard = verifyVerdict(v, {max_age:300n,check_max_age:172800n,max_gap_bps:300}, now);
+  const guard = verifyVerdict(v, {max_age:300n,check_max_age:172800n,max_gap_bps:300,off_hours_gap_bps:800}, now);
   if (!guard.accepted) return reject(guard.reason);
   if (v.prices.length !== SYMBOLS.length) return reject("Incomplete basket");
   if (!nav.live || nav.blocked_by !== 0 || nav.state !== 0 || !quote) return reject("Quote withheld");

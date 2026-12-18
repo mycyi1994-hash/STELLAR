@@ -176,6 +176,7 @@ fn real_guard_stops_on_outage_and_only_recovers_after_both_sources_reconfirm() {
             primary: q.address.clone(),
             check,
             max_gap_bps: 300,
+            off_hours_gap_bps: 300,
             max_age: 300,
             check_max_age: 3600,
             pins: RelayPins::Unpinned,

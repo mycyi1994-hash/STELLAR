@@ -95,7 +95,7 @@ for (const [key, relayId] of [["index", d.contracts.indexRelay], ["check", d.con
 const guard = await client(d, d.contracts.guard);
 const g = (await guard.config()).result;
 console.log(`\nguard ${d.contracts.guard}`);
-console.log(`  limits: gap ${(g.max_gap_bps / 100).toFixed(2)}%, confirmed within ${g.max_age}s, check round within ${Number(g.check_max_age) / 3600}h`);
+console.log(`  limits: gap ${(g.max_gap_bps / 100).toFixed(2)}% in regular hours, ${(g.off_hours_gap_bps / 100).toFixed(2)}% outside (applies now: ${(Number((await guard.gap_limit()).result) / 100).toFixed(2)}%), confirmed within ${g.max_age}s, check round within ${Number(g.check_max_age) / 3600}h`);
 if (g.pins?.tag === "Pinned") {
   const pin = g.pins.values[0];
   const relays = await Promise.all([d.contracts.indexRelay, d.contracts.checkRelay].map((id) => client(d, id)));
