@@ -2,10 +2,10 @@
 // original transaction arguments, signed identity, ledger outputs and zero inventory.
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { Address, Asset, scValToNative, TransactionBuilder, Keypair } from "@stellar/stellar-sdk";
 import { client } from "./stellar.mjs";
-import { digest, inspect, json, open, server, test, wasm } from "./hedge-core.mjs";
+import { inspect, json, open, server, test } from "./hedge-core.mjs";
 
 export function verify(record) {
   const { config: cfg, open: a, close: b } = record;
@@ -42,8 +42,8 @@ export function verify(record) {
   assert.equal(record.transactions.open, a.tx);
   assert.equal(record.transactions.close, b.tx);
   assert.notEqual(a.tx, b.tx);
-  if (existsSync(new URL("../target/wasm32v1-none/release/orbit7_hedge.wasm", import.meta.url)))
-    assert.equal(digest(wasm()), record.wasmHash);
+  // The deployed binary is not compared here: it was built from the Studio commit, and a build of
+  // this checkout is newer. `npm run build:deployed` rebuilds that commit and compares the hash.
 }
 
 export async function verifyRpc(record) {

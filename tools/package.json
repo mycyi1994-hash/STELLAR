@@ -8,6 +8,7 @@
     "relay:once": "node relay.mjs",
     "relay:dry": "node relay.mjs --dry",
     "verify": "node verify.mjs",
+    "watchdog": "node watchdog.mjs",
     "demo": "node demo.mjs",
     "scenarios": "node scenarios.mjs",
     "blend": "node blend.mjs",

@@ -12,7 +12,7 @@ import { buyUsdc, client, deployment, explorer, friendbot, send } from "./stella
 
 const d = deployment();
 const D = 10_000_000; // 7 decimals
-const BLOCKED = { 4: "the market is closed", 5: "a price is stale (is the relayer running?)", 9: "the two price sources disagree" };
+const BLOCKED = { 4: "the market is closed", 5: "a price is stale (is the relayer running?)", 9: "no two price sources agree" };
 const STATE = ["open", "weekend", "holiday", "early close", "outside 2026-2035"];
 const usd = (x) => `$${(Number(x) / D).toFixed(2)}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,7 +33,7 @@ console.log(`  balance ${usd((await dollars.balance({ id: me })).result)} USDC`)
 
 const n = (await vault.nav_info()).result;
 step(`index now: $${(Number(n.nav) / 1e8).toFixed(2)} per sMAG7, market ${STATE[n.state] ?? n.state}`);
-console.log(`  largest gap between the two price sources: ${(n.max_gap_bps / 100).toFixed(2)}%`);
+console.log(`  largest gap between a stock's two agreeing sources: ${(n.max_gap_bps / 100).toFixed(2)}%`);
 console.log(`  ${n.tradable ? "orders fill at the next confirmed price" : `orders wait: ${n.live ? "the vault is paused" : BLOCKED[n.blocked_by]}`}`);
 
 const myLastFill = async () => (await vault.recent_fills()).result.find((f) => f.user === me); // newest first

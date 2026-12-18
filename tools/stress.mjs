@@ -347,7 +347,7 @@ async function run() {
   console.log(`done: ${okCount} confirmed`);
 }
 
-// Cancel every stress order still waiting, e.g. while the two price sources disagree and nothing
+// Cancel every stress order still waiting, e.g. while no two price sources agree and nothing
 // fills, so the queue is free for real users until a full --unwind can sell.
 async function cancelAll() {
   let n = 0;

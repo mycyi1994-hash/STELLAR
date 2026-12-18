@@ -1,6 +1,6 @@
 # @orbit7/sdk
 
-Use Stellar testnet to read US equity feed hours, two-source stock quotes and the
+Use Stellar testnet to read US equity feed hours, stock quotes that two of three sources agree on, and the
 sMAG7 index from a Node.js or browser app. The SDK simulates Soroban reads and verifies deployed WASM.
 It requires no signing key or wallet. Its TypeScript declarations ship in the tarball.
 

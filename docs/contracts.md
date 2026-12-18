@@ -1,13 +1,13 @@
 # Contracts
 
-Six contracts run the sMAG7 market. Each one is in Stellar Registry under its name, and its wasm is published there at version 1.0.0 ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)). `npm run verify` checks that each name resolves to the contract below and that the code matches this repository's build.
+Seven contracts run the sMAG7 market: three price relays from one wasm, and four others. Each one is in Stellar Registry under its name, and each wasm is published there (PriceGuard at version 1.2.0, the others at 1.0.0) ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)). `npm run verify` checks that each name resolves to the contract below and that the code matches this repository's build.
 
 You can reuse MarketClock, PriceGuard and NavFeed without the vault. MarketClock and NavFeed have no admin. PriceGuard has no admin and fixes its limits at deployment.
 
 | Contract | Registry name | Source | Admin |
 | --- | --- | --- | --- |
 | MarketClock | `unverified/orbit7-market-clock` | [`contracts/clock`](../contracts/clock/src/lib.rs), calendar rules in [`contracts/session`](../contracts/session/src/lib.rs) | none |
-| PriceRelay (two instances) | `unverified/orbit7-index-relay`, `unverified/orbit7-check-relay` | [`contracts/oracle`](../contracts/oracle/src/lib.rs) | yes: rotates the relayer, sets the move limit |
+| PriceRelay (three instances) | `unverified/orbit7-index-relay`, `unverified/orbit7-binance-relay`, `unverified/orbit7-check-relay` | [`contracts/oracle`](../contracts/oracle/src/lib.rs) | yes: rotates the relayer, sets the move limit |
 | PriceGuard | `unverified/orbit7-price-guard` | [`contracts/guard`](../contracts/guard/src/lib.rs) | none |
 | Vault and sMAG7 token | `unverified/orbit7-smag7` | [`contracts/index`](../contracts/index/src/lib.rs), SEP-41 in [`contracts/sep41`](../contracts/sep41/src/lib.rs) | yes: pauses buys and LP deposits |
 | NavFeed | `unverified/orbit7-navfeed` | [`contracts/navfeed`](../contracts/navfeed/src/lib.rs) | none |
@@ -27,7 +27,7 @@ The NYSE calendar as a contract: 24/5 sessions (Sunday 20:00 to Friday 20:00 New
 
 ## PriceRelay
 
-It stores one relayer's copies of a set of feeds. Each post carries the source's own round id and `updatedAt`. A source time only moves forward, and one post can move a price at most `max_move_bps`.
+It stores one relayer's copies of a set of feeds. Each post carries the source's own round id and time: a Chainlink round and its `updatedAt`, or a Binance one-minute candle's open and close. A source time only moves forward, and one post can move a price at most `max_move_bps`.
 
 | Function | Who | What |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ It answers "may this stock price be used now?" for any list of tickers. A price 
 
 | Function | Returns |
 | --- | --- |
-| `prices(assets)` | the primary prices, or the reason as a contract error |
+| `prices(assets)` | the prices in use (the primary's, or the backup's when the primary is out or outvoted), or the reason as a contract error |
 | `verdict(assets)` | never refuses: `reason` (0 if usable), the prices used, the agreeing prices, gaps, ages, market status |
 | `sources(assets)` | per stock: the source that priced it, the one that agreed (0 primary, 1 backup, 2 check, 3 none) and a bit per voting source |
 | `lastprice(Other(symbol))` | SEP-40: a price only while that stock passes, otherwise `None` |

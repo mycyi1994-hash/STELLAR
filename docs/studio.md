@@ -1,6 +1,6 @@
 # Studio: build your own index
 
-Studio is the same parts as the sMAG7 market, as a kit. It is optional: the sMAG7 vault, its guard and the Blend pool do not depend on it. Studio contracts were deployed from commit `d31a8bc` and still read the previous guard (`CCMCGKCG…MJ2C`, deployed 17 Dec 2026), which has no USDC or relayer checks; `npm run build:deployed` rebuilds them from that commit.
+Studio is the same parts as the sMAG7 market, as a kit. It is optional: the sMAG7 vault, its guard and the Blend pool do not depend on it. Studio contracts were deployed from commit `d31a8bc` and still read the previous guard (`CCMCGKCG…MJ2C`, deployed 17 Dec 2026), which compares two Chainlink sources and has no Binance source, USDC check or relayer pin; `npm run build:deployed` rebuilds them from that commit.
 
 What it offers: launch your own weighted index (two to seven of the seven stocks) from an immutable factory, see what it means for the pool before you seed it, and check every recorded run against testnet. Open it on the [live site](https://mycyi1994-hash.github.io/STELLAR/#studio/factory) or run `npm run web` (Node 22.12+) for a local copy.
 

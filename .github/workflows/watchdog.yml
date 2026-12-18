@@ -1,0 +1,71 @@
+# Watches the relayer from outside it. Every 15 minutes it reads, with no key, when each price
+# relay was last confirmed on-chain (tools/watchdog.mjs). If no relay was confirmed in 15 minutes
+# the relayer is down: it stops the running relayer run, starts a new one and reads again five
+# minutes later. If a relay is still unconfirmed, it opens an issue labelled relayer-alert (one at
+# a time) and this run fails; a later run that finds every relay confirmed closes the issue.
+# GitHub can start scheduled runs late, so this is a check, not a guarantee.
+name: watchdog
+on:
+  schedule:
+    - cron: "9,24,39,54 * * * *"
+  workflow_dispatch:
+concurrency:
+  group: watchdog
+permissions:
+  contents: read
+  actions: write
+  issues: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts -w tools
+      - name: Read the relays
+        id: first
+        run: |
+          set +e
+          node tools/watchdog.mjs --report report.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      # Exit code 1: no relay was confirmed. A partly confirmed set (2) is a source outage, which
+      # a new relayer run would not fix.
+      - name: Replace the relayer and read again
+        id: second
+        if: steps.first.outputs.code == '1'
+        run: |
+          for id in $(gh run list --workflow relayer.yml --status in_progress --json databaseId --jq '.[].databaseId'); do
+            gh run cancel "$id" || true
+          done
+          gh workflow run relayer.yml --ref "${{ github.ref_name }}"
+          sleep 300
+          set +e
+          node tools/watchdog.mjs --report report.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - name: Open or close the alert
+        run: |
+          code="${{ steps.second.outputs.code || steps.first.outputs.code }}"
+          cat report.md >> "$GITHUB_STEP_SUMMARY"
+          open=$(gh issue list --label relayer-alert --state open --json number --jq '.[0].number // empty')
+          case "$code" in
+            0)
+              if [ -n "$open" ]; then gh issue close "$open" --comment "$(cat report.md)"; fi
+              ;;
+            1 | 2)
+              if [ -z "$open" ]; then
+                gh label create relayer-alert --color B60205 --description "Opened by the watchdog workflow" --force
+                gh issue create --title "Relayer alert: a price relay is not being confirmed" --label relayer-alert --body-file report.md
+              fi
+              exit 1
+              ;;
+            *)
+              echo "::warning::The watchdog could not read the chain; nothing was changed."
+              ;;
+          esac

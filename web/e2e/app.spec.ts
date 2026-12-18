@@ -1,6 +1,6 @@
 // The app on the live testnet contracts, as a judge would use it: every tab renders from the chain,
 // and a brand-new passkey account gets $1,000 of testnet USDC and buys sMAG7. While the market is
-// closed (or the two price sources disagree) the order cannot fill, so the test places it and
+// closed (or no two price sources agree) the order cannot fill, so the test places it and
 // cancels it instead, and checks the dollars come back. Stale prices during market hours fail the
 // test: that means the relayer is down. The two trading tests put real orders on the shared testnet
 // vault, so CI runs them on the weekday schedule and by hand only (E2E_TRADE=0 skips them).

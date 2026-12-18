@@ -6,7 +6,7 @@
 
 ## New for Stellar
 
-Stellar has tokenized funds that track US stocks (JQQQ follows the Nasdaq-100), but they sit behind whitelists and $100,000 minimums. We found no contract on Stellar that can tell whether the US market is open, and no free Stellar oracle with these stock prices. Orbit7 builds those pieces as contracts any app can call, and runs a small index on them that anyone can try with testnet USDC.
+Stellar has a tokenized fund that tracks US stocks: JQQQ follows the Nasdaq-100 and launched ["exclusively on the Stellar network"](https://www.janushenderson.com/corporate/press-releases/janus-henderson-and-centrifuge-launch-blockchain-native-fund-tracking-the-nasdaq-100-index-jqqq/) in October 2026. It is open only to eligible investors outside the US, and [its rwa.xyz listing](https://app.rwa.xyz/assets/JQQQ) gave a 100,000 USDC minimum on 14 Dec 2026. We found no contract on Stellar that can tell whether the US market is open, and no free Stellar oracle with these stock prices. Orbit7 builds those pieces as contracts any app can call, and runs a small index on them that anyone can try with testnet USDC.
 
 | Piece | What it does | Check it |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ npm ci && npm run demo
 
 It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX with Friendbot XLM, buys $100 of sMAG7, waits for the fill at the next confirmed price, sells it back and prints a link for every transaction. It takes about two minutes. When the market is closed or the guard holds the price, it says why, cancels the order and returns the dollars.
 
-**Nothing to install:** open **https://mycyi1994-hash.github.io/STELLAR/** and sign up with a passkey or your Stellar wallet; you get $1,000 of testnet USDC. **No wallet, any hour:** [practice mode](https://mycyi1994-hash.github.io/STELLAR/#demo) runs the same flow as a simulation. **[Demo video, 113 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**, recorded in one take on 18 Dec 2026 from the live app, on the current vault.
+**Nothing to install:** open **https://mycyi1994-hash.github.io/STELLAR/** and sign up with a passkey or your Stellar wallet; you get $1,000 of testnet USDC. **No wallet, any hour:** [practice mode](https://mycyi1994-hash.github.io/STELLAR/#demo) runs the same flow as a simulation. **[Demo video, 113 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**, recorded in one take from the live app early on 18 Dec 2026 (UTC). It is older than the two-of-three guard: it shows that morning's vault and two price sources, where the app now shows three.
 
 <details><summary>More commands</summary>
 
@@ -39,8 +39,10 @@ It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX w
 | `npm run e2e` | The app in a browser on the live contracts: every tab; a new passkey account gets USDC, buys, borrows on Blend and repays (or cancels while the market is closed); a Varial (formerly Freighter) wallet connects through Stellar Wallets Kit and trades (a stand-in answers the extension's page messages, the `@stellar/freighter-api` protocol the kit's Varial module uses, and signs; the kit and the app are real). CI places these orders on the weekday schedule and by hand only; on push, `E2E_TRADE=0` checks the pages without trading |
 | `npm run blend -- --demo` | A new account buys sMAG7, posts it on the Blend pool, borrows USDC, is refused more, and repays part |
 | `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build (`npm run build:deployed` first, Stellar CLI 30.0.1), and every stored price equals its Chainlink round on Base or Arbitrum or its Binance candle |
-| `cargo test` | 134 native contract tests, including a 10-year day-by-day calendar check, a 300-step random money-conservation test and every checked-arithmetic overflow path; CI fails under 90% line coverage (`cargo llvm-cov`) |
+| `npm run watchdog` | Is the relayer alive? Reads, with no key, how long ago each of the three relays was confirmed, the market state, the guard's verdict and the relayer's XLM |
+| `cargo test` | 143 native contract tests, including a 10-year day-by-day calendar check, a 300-step random money-conservation test and every checked-arithmetic overflow path; CI fails under 90% line coverage (`cargo llvm-cov`) |
 | `cd fuzz && cargo +nightly fuzz run vault` | Fuzzing (`cargo-fuzz`, also in CI): the vault's books under any sequence of orders, transfers, price moves, source splits and closures; the guard's gap arithmetic; the market calendar at any time |
+| `npm run test:js` | 97 JavaScript unit tests, also in CI: the SDK, the app's math, and the relayer, watchdog, keeper and hedge tools. No keys |
 | `cargo scout-audit` | CoinFabrik's Scout static analysis, also in CI; every finding class, Studio crates included, explained in [`audits/SCOUT.md`](audits/SCOUT.md) |
 | `npm run stress` | Scripted load test: 100 testnet wallets, 20,000 transactions on the live vault (below) |
 | `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
@@ -59,7 +61,20 @@ It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX w
 ## Who it is for
 
 - **People who hold dollars on Stellar and want the biggest US companies.** Many of them cannot open a US brokerage account. sMAG7 is seven stocks in one token, bought with USDC they already hold, with a passkey and no XLM to manage.
-- **Builders of anything priced in stocks on Soroban.** A lending market that takes tokenized stocks as collateral should not liquidate at Friday's frozen price on a Saturday, or at one bad feed. It can call MarketClock and PriceGuard, or read NavFeed as the Blend pool does. [Contract reference](docs/contracts.md).
+- **Builders of anything priced in stocks on Soroban.** A lending market that takes tokenized stocks as collateral should not liquidate at Friday's frozen price on a Saturday, or at one bad feed. It can call MarketClock and PriceGuard, or read NavFeed as the Blend pool does. [Contract reference](docs/contracts.md); [a standalone reader](examples/integrator) built on the SDK shows the checks an integrator makes before it shows a quote.
+
+**Why the problem is real**
+
+- **One bad price has already cost money on Stellar.** On 22 February 2026 an attacker pushed one asset's oracle price from about $1.06 to $107 and borrowed over $10M of USDC and XLM against it ([RedStone Research, October 2026](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)); the Blend, DeFindex and other teams returned the lost funds ([SDF](https://stellar.org/blog/ecosystem/what-the-defi-is-happening-on-stellar)). This hackathon's [Resources tab](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/resources) says: "Never trust a single price feed for anything that moves money." PriceGuard needs two of three sources within 3%.
+- **Stocks add a second problem: the market closes.** The same RedStone report names "clear rules for pricing equities and Treasuries overnight and on weekends" as the next step for real-world assets on Stellar. MarketClock and the guard's freshness rules are such rules, written as contracts.
+- **Stock assets are coming to Stellar.** JQQQ launched in October 2026. DTCC expects ["DTC-tokenized assets to be available on the Stellar network in the first half of 2027"](https://www.dtcc.com/news/2026/may/27/tokenization-service-to-connect-with-stellar-public-blockchain-as-dtc-advances-multi-chain-strategy) and is evaluating Russell 1000 constituents for it; all seven stocks here are in the Russell 1000.
+
+**From testnet to real use**
+
+- **The clock and the guard can go first.** They hold no money and sell nothing: a lender can call them for any collateral priced in stocks. Before mainnet they need an audit, and a price source that does not rest on our relayer.
+- **The index needs real shares behind it.** Today the LPs carry the whole risk. With tokenized shares on Stellar, LPs could hedge with them, or a basket could hold them and redeem in kind; Studio runs both with mock tokens ([LP hedge](docs/hedge.md), [asset backing](docs/backing.md)).
+- **It needs a licensed operator.** A synthetic stock exposure is a regulated product in most countries.
+- **Nobody outside the team uses it yet.** The only integration is our own Blend pool, and the stress-test wallets are scripted.
 
 ## The guard refusing, on-chain
 
@@ -75,7 +90,7 @@ It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX w
 | 6 | No relayer confirmation for 65 s (limit 60 s here) | Order waits: `held`, stale | [settle](https://stellar.expert/explorer/testnet/tx/9f3bfd133c0a26e1d4c94ff71df7eec36bfab89649b711a9ea842c0ce2397b43) |
 | 7 | Coinbase silent; Binance and Arbitrum confirmed (regular hours) | Filled on Binance and Arbitrum | [settle](https://stellar.expert/explorer/testnet/tx/5aa30de7042f13abd3d251cb273a58439b5c60e624991dca41a8804b6e88d3f4) |
 | 8 | A buy that would push holders' claims past 80% of LP equity | Refunded: `refund`, exposure cap | [settle](https://stellar.expert/explorer/testnet/tx/13edfe0c8fb6c553e94ffb153563908821c29d44aae337a57989d6ad383522b6) |
-| 9 | A $250 order above the $200 limit | Refused before sending: `#8 TradeTooLarge` | — |
+| 9 | A $250 order above this copy's $200 limit (the live vault's is $1,000) | Refused before sending: `#8 TradeTooLarge` | — |
 | 10 | USDC at $0.96 on a stand-in dollar oracle | Order waits: `held`, USDC off peg; `guard.prices()` refuses with `#19 DollarOffPeg` | [settle](https://stellar.expert/explorer/testnet/tx/337d12552dd5c32541365c3d3a3ac4501aaa21334836eef8aa11301d18bb9e0b) |
 | 11 | USDC back at $1 | Filled | [settle](https://stellar.expert/explorer/testnet/tx/7eed8622168808cd5fc82a49543da12d1643d5ac7cb9b323dc18c0c800993848) |
 | 12 | The Arbitrum relay's admin rotates its relayer | Filled: that relay lost its vote, two remain | [settle](https://stellar.expert/explorer/testnet/tx/bb56a54a354c676bf075ec89dae0ad5a51e1407ec28233de536b0d6a86555f0a) |
@@ -139,10 +154,10 @@ All IDs and configurations are in [`deployments/testnet.json`](deployments/testn
 - **Our relayer** (`GAEE…XR6U`) copies prices and must stay online. The relays stop it from back-dating a price or moving one more than 30% in a post, and a bad price would have to be faked on two relays to pass. It posts all three, so it could. `npm run verify` audits every stored price against its Chainlink round or Binance candle. Removing this trust needs signed reports verified on-chain (Chainlink Data Streams or Pyth Pro); both need paid access.
 - **The relay admin cannot swap the relayer.** The guard pins the relayer and the move limit. A rotated relay loses its vote; with two rotated, every price stops (`#20`), so the admin can halt prices but not replace their source. Changing the relayer for real means deploying a new guard and vault.
 - **Outside regular hours only two sources vote.** From 16:00 to 09:30 New York, Arbitrum's feed is closed, so Coinbase and Binance must both be live and agree. If either is down then, orders wait until it is back or until the regular open. Binance quotes in USDT, not dollars; the 3% band absorbs USDT's normal drift, and a thin Binance market (MSFT and AMZN trade about $0.2M a day there) counts only for an hour after its last trade.
-- **If the relayer stops, orders wait.** It runs in this repository's GitHub Actions: each 55-minute run queues the next, with a five-minute schedule as a fallback. Orders placed while it is down fill when it is back (the app and `npm run demo` call `settle` themselves), or can be cancelled.
+- **If the relayer stops, orders wait.** It runs in this repository's GitHub Actions: each 55-minute run queues the next, with a five-minute schedule as a fallback. A separate [watchdog workflow](.github/workflows/watchdog.yml) reads the relays every 15 minutes: if none was confirmed in that time it replaces the relayer run, and if a relay is still unconfirmed it opens an issue here. GitHub starts scheduled runs late under load, so this shortens an outage; it does not rule one out. Orders placed while it is down fill when it is back (the app and `npm run demo` call `settle` themselves), or can be cancelled.
 - **The liquidity pool is the other side of every trade.** LPs gain when the index falls and pay when it rises. Buys stop past 80% exposure. Real LPs would hedge with real tokenized shares; nobody does here.
 - **This is not legal to offer as is.** A synthetic stock exposure is a regulated product in most countries. A real launch needs a licensed operator.
-- **Unaudited.** The contracts, the Smart Account Kit and the Blend pool setup have had Scout static analysis, fuzzing and 134 tests, not an audit. The vault admin can pause buys and LP deposits; sells, cancels and withdrawals cannot be paused.
+- **Unaudited.** The contracts, the Smart Account Kit and the Blend pool setup have had Scout static analysis, fuzzing and 143 tests, not an audit. The vault admin can pause buys and LP deposits; sells, cancels and withdrawals cannot be paused.
 - **Testnet USDC comes from the testnet DEX** pool, which we do not control.
 
 [SECURITY.md](SECURITY.md) has the threat model.
@@ -151,9 +166,9 @@ All IDs and configurations are in [`deployments/testnet.json`](deployments/testn
 
 The four original market tabs share an account with Studio. Create an account with a passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. A throwaway fee account in the browser, funded by Friendbot, pays testnet fees and buys your testnet USDC on the Stellar DEX (`pathPaymentStrictReceive` against the XLM/USDC pool, about 20 refills of $1,000 per Friendbot grant); it cannot move your money. When your order's price has arrived, the app calls `settle` itself rather than wait for the relayer. Or connect your own Stellar wallet (Varial, formerly Freighter; LOBSTR, xBull, Albedo, Hana, MetaMask and others) through [Stellar Wallets Kit](https://stellarwalletskit.dev): it signs every transaction and pays its own testnet fees, the app adds the USDC trustline in one signature, and Friendbot funds a new testnet address. Devices without passkeys can also use a test key kept in the browser. Each tab has its own link (`#portfolio`, `#guard`, `#pool`).
 
-- **Market.** sMAG7's price over a day, a week or a month, from every Chainlink round of the seven NAV feeds on Base, priced with the vault's units. The last point is the vault's live NAV; green and red dots are real fills, a yellow ring marks yours, a dashed line marks the launch. The seven stocks show as a list (sparkline, price, a ring that fills as the stock's two sources drift apart against the 3% limit) or a heatmap. Tap a stock to chart both of its prices, Base solid and Arbitrum dashed, with its weight, gap, value per sMAG7 and round age. Pick $25–$250 and press Buy: three dots follow the order from placed, to price confirmed (a 20-second ring), to filled, and a browser notification arrives if the tab is in the background.
+- **Market.** sMAG7's price over a day, a week or a month, from every Chainlink round of the seven NAV feeds on Base, priced with the vault's units. The last point is the vault's live NAV; green and red dots are real fills, a yellow ring marks yours, a dashed line marks the launch. The seven stocks show as a list (sparkline, price, a ring that fills as the two sources that agree on the stock drift apart against the 3% limit) or a heatmap. Tap a stock to chart its two Chainlink prices, Base solid and Arbitrum dashed, and to see which source prices it now, which one agreed, its weight, gap, value per sMAG7 and round age. Pick $25–$250 and press Buy: three dots follow the order from placed, to price confirmed (a 20-second ring), to filled, and a browser notification arrives if the tab is in the background.
 - **Portfolio.** Your total, split into sMAG7, cash, pool and open order; profit and loss on sMAG7 (fees included) worked out from your own fills; the dollars you hold in each of the seven stocks through your sMAG7; a Borrow card for the Blend pool (a ring for how much of your limit you use, one tap to borrow, one to repay); every action you took, read back from the contracts' events with a link to each transaction; sending and receiving sMAG7 (SEP-41 `transfer`, with a QR code of your address); and another $1,000 of testnet USDC, with a ring for how many refills the fee account's XLM still pays for.
-- **Guard.** The vault's checks now (market open, largest gap, age of the last confirmed price, the 20-second fill delay); the next two weeks of market hours read live from the MarketClock contract (`status_at`), with the Christmas holiday and the 24 December early close; each stock's gap between Base and Arbitrum against the limit; the largest gap over the last day, week or month with the closed hours shaded and the share of open hours it stayed under 3%; the scripted on-chain run above, each step linked to its transaction; and a diagram of the pipeline with links to every contract.
+- **Guard.** The vault's checks now (market open, largest gap, age of the last confirmed price, the 20-second fill delay, USDC on Reflector); the next two weeks of market hours read live from the MarketClock contract (`status_at`), with the Christmas holiday and the 24 December early close; for each stock, the source that prices it, the source that agreed and their gap against the limit; the largest gap between the two Chainlink sources over the last day, week or month with the closed hours shaded and the share of open hours it stayed under 3%; the scripted on-chain run above, each step linked to its transaction; and a diagram of the pipeline with links to every contract.
 - **Pool.** How much of the pool holders can claim against the 80% cap, what backs it, LP equity and the price of a pool share, open orders, the next rebalance, and adding or withdrawing your own dollars.
 
 The charts come from `web/public/history.json`, which `npm run chart` builds from Chainlink on Base and Arbitrum and the MarketClock contract; the Pages workflow rebuilds it on every push and on an hourly schedule (GitHub starts scheduled runs late or skips them under load, so it can be a few hours old). Activity is read with the RPC's `getEvents`, which keeps about seven days on testnet: profit and loss shows only while every fill since launch is still there, and only for sMAG7 that was not sent or received.
@@ -178,20 +193,20 @@ A first version existed before the window opened: a session calendar library, on
 | 01:31 | [First testnet purchase of sMAG7](https://stellar.expert/explorer/testnet/tx/b42434649c41b57aa332c5006cb715a938364d031e869409a0662e265951f9c6) |
 | 01:33 | [First Git commit, `de11a0a`](https://github.com/mycyi1994-hash/STELLAR/commit/de11a0a) |
 
-Everything after `de11a0a` was written during the submission window: MarketClock, the second price source and PriceGuard, next-price orders, the relayer and verifier, the deployment above (redeployed on 17 December with the Scout fixes, and on 18 December with the USDC and relayer checks, then with the off-hours limit), and the passkey app. Run `git diff de11a0a` to see it. Studio followed after `80b6ebb`. Its weighted vault reuses the sMAG7 vault's source, so the two share some code.
+Everything after `de11a0a` was written during the submission window: MarketClock, the second and third price sources and PriceGuard, next-price orders, the relayer and verifier, the deployment above (redeployed on 17 December with the Scout fixes, and three times on 18 December: with the USDC and relayer checks, with a wider off-hours limit that was removed the same day, and with the two-of-three guard), and the passkey app. Run `git diff de11a0a` to see it. Studio followed after `80b6ebb`. Its weighted vault reuses the sMAG7 vault's source, so the two share some code.
 
 ## Repository
 
 | Path | |
 | --- | --- |
 | `contracts/session`, `contracts/clock` | NYSE calendar rules and the MarketClock contract |
-| `contracts/oracle` | PriceRelay (two instances) |
+| `contracts/oracle` | PriceRelay (three instances) |
 | `contracts/guard` | PriceGuard |
 | `contracts/index`, `contracts/sep41` | Vault and the sMAG7 SEP-41 token |
 | `contracts/navfeed` | NavFeed |
 | `contracts/factory`, `weighted`, `quorum`, `backing`, `hedge`, `lab-fixture` | Studio (optional) |
 | `fuzz`, `audits` | `cargo-fuzz` targets; the Scout report and its triage |
-| `tools` | Relayer, demo, verify, scenarios, Blend pool, deploy, stress |
+| `tools` | Relayer and its watchdog, demo, verify, scenarios, Blend pool, deploy, stress |
 | `web` | The app (React, Vite) and its Playwright tests |
 | `sdk` | Read-only TypeScript client |
 | `deployments` | Everything deployed, and every recorded run |

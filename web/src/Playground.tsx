@@ -15,7 +15,7 @@ const endpoints = {
   credit: ["Collateral check", "navfeed", "lastprice", "Check seven feed pairs, vault NAV and the lending quote together. A mismatch or stale read blocks the result. This does not grant a loan."],
   price: ["PriceGuard", "guard", "lastprice", "Read one stock in USD. A blank quote (null) means you should wait."],
   verdict: ["Basket check", "guard", "verdict", "Inspect all seven feed pairs. Use the prices only if reason is zero."],
-  config: ["Guard limits", "guard", "config", "Discover the clock, both sources and the freshness and gap limits."],
+  config: ["Guard limits", "guard", "config", "Discover the clock, the three sources and the freshness and gap limits."],
   status: ["MarketClock", "clock", "status", "Read the feed session at ledger time. State 0 means open."],
   nav: ["Index NAV", "vault", "nav_info", "Check live before using NAV and tradable before placing a new buy."],
   sep: ["NavFeed", "navfeed", "lastprice", "Read the SEP-40 sMAG7 quote used by Blend. A null result blocks new loans."],

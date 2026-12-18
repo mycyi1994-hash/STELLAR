@@ -1,0 +1,111 @@
+// Orbit7 watchdog: is the relayer still confirming prices on-chain?
+//
+// Reads, with no key, when each price relay was last confirmed, the MarketClock, the guard's
+// verdict and the relayer account's XLM. The relayer confirms every 30 s while the market is open
+// and every 5 minutes while it is closed, so a relay that has gone STALE_AFTER seconds without a
+// confirmation means that source, or the whole relayer, has stopped.
+//
+//   node watchdog.mjs [--report file.md]
+//
+// Exit code: 0 ok · 1 down (no relay confirmed) · 2 degraded (some relay not confirmed, or the
+// relayer is low on XLM) · 3 the chain could not be read. .github/workflows/watchdog.yml runs it
+// every 15 minutes, replaces the relayer when it is down and opens an issue if that does not help.
+import { writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { SOURCES } from "./feeds.mjs";
+import { client, deployment } from "./stellar.mjs";
+
+/** Seconds without a confirmation before a relay counts as stopped (three closed-market heartbeats). */
+export const STALE_AFTER = 900;
+/** Warn when the relayer holds less than this; it spends about 11 XLM a day on fees. */
+export const MIN_XLM = 500;
+
+const NAME = { index: "Coinbase", backup: "Binance", check: "Arbitrum" };
+const REASON = { 0: "prices pass", 4: "market closed", 5: "stale price", 9: "no two sources agree", 19: "USDC off its peg", 20: "a relay changed hands" };
+
+/**
+ * The verdict from what was read. `ages`: seconds since each relay's newest confirmation, or null
+ * when the relay has no quote. `xlm`: the relayer's balance, or null when it could not be read.
+ */
+export function assess({ ages, xlm = null }) {
+  const keys = Object.keys(ages);
+  const stale = keys.filter((k) => ages[k] == null || ages[k] > STALE_AFTER);
+  const problems = stale.map((k) =>
+    ages[k] == null ? `${NAME[k] ?? k} relay never confirmed` : `${NAME[k] ?? k} relay not confirmed for ${Math.floor(ages[k] / 60)} min`,
+  );
+  if (xlm != null && xlm < MIN_XLM) problems.push(`relayer holds ${Math.floor(xlm)} XLM, under ${MIN_XLM}`);
+  const status = stale.length === keys.length ? "down" : problems.length ? "degraded" : "ok";
+  return { status, problems };
+}
+
+export const EXIT = { ok: 0, down: 1, degraded: 2, unknown: 3 };
+
+async function retry(fn, tries = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i >= tries) throw e;
+      await new Promise((r) => setTimeout(r, 5000));
+    }
+  }
+}
+
+async function read() {
+  const d = deployment();
+  const symbols = SOURCES.index.feeds.map((f) => f.symbol);
+  const relays = { index: d.contracts.indexRelay, backup: d.contracts.backupRelay, check: d.contracts.checkRelay };
+  const now = Math.floor(Date.now() / 1000);
+  const ages = {};
+  for (const [key, id] of Object.entries(relays)) {
+    // A read that cannot reach the RPC throws here and ends as "unknown", never as a stopped relay.
+    const relay = await retry(() => client(d, id));
+    const call = await retry(() => relay.quotes({ assets: symbols }));
+    // A relay with no quote yet refuses the call: that is "never confirmed", not a failed read.
+    let quotes = null;
+    try {
+      if (Array.isArray(call.result) && call.result.length > 0) quotes = call.result;
+    } catch {}
+    ages[key] = quotes ? now - Math.max(...quotes.map((q) => Number(q.checked_at))) : null;
+  }
+  const clock = await client(d, d.contracts.clock);
+  const guard = await client(d, d.contracts.guard);
+  const state = Number((await retry(() => clock.status())).result.state);
+  const reason = Number((await retry(() => guard.verdict({ assets: symbols }))).result.reason);
+  const xlm = await fetch(`https://horizon-testnet.stellar.org/accounts/${d.relayer}`)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((a) => Number(a?.balances?.find((b) => b.asset_type === "native")?.balance ?? NaN))
+    .then((n) => (Number.isFinite(n) ? n : null), () => null);
+  return { d, ages, state, reason, xlm };
+}
+
+function report({ d, ages, state, reason, xlm }, verdict) {
+  const lines = [
+    `**Relayer ${verdict.status}** at ${new Date().toISOString()} (guard \`${d.contracts.guard}\`)`,
+    "",
+    ...Object.entries(ages).map(([k, age]) => `- ${NAME[k]} relay: confirmed ${age == null ? "never" : `${age} s ago`}`),
+    `- market ${state === 0 ? "open" : "closed"}; guard: ${REASON[reason] ?? `reason ${reason}`}`,
+    `- relayer \`${d.relayer.slice(0, 4)}…${d.relayer.slice(-4)}\`: ${xlm == null ? "balance not read" : `${Math.floor(xlm)} XLM`}`,
+  ];
+  if (verdict.problems.length) lines.push("", ...verdict.problems.map((p) => `**${p}.**`));
+  return lines.join("\n") + "\n";
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const at = process.argv.indexOf("--report");
+  const file = at > 0 ? process.argv[at + 1] : null;
+  let text;
+  let status;
+  try {
+    const seen = await read();
+    const verdict = assess(seen);
+    status = verdict.status;
+    text = report(seen, verdict);
+  } catch (e) {
+    status = "unknown";
+    text = `**Relayer state unknown** at ${new Date().toISOString()}: the chain could not be read (${String(e?.message ?? e).split("\n")[0].slice(0, 160)}).\n`;
+  }
+  if (file) writeFileSync(file, text);
+  console.log(text.replace(/\*\*|`/g, ""));
+  process.exit(EXIT[status]);
+}
