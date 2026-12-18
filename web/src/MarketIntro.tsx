@@ -16,11 +16,14 @@ export function IndexName() {
 export function GuardNotice({ notice, onOpen }: { notice: MarketNotice; onOpen: () => void }) {
   const Icon = notice.state === "open" ? ShieldCheck : notice.state === "closed" ? Moon : ShieldAlert;
   return (
-    <button className={"market-check " + notice.state} onClick={onOpen}>
-      <Icon size={21} />
-      <span aria-live="polite"><b>{notice.title}</b><span>{notice.detail}</span></span>
-      <strong>View guard</strong><ChevronRight size={17} />
-    </button>
+    <>
+      <button className={"market-check " + notice.state} onClick={onOpen}>
+        <Icon size={21} />
+        <span aria-live="polite"><b>{notice.title}</b><span>{notice.detail}</span></span>
+        <strong>View guard</strong><ChevronRight size={17} />
+      </button>
+      {notice.state === "closed" && <a className="text-link market-practice" href="#demo">Practice a trade now, no wallet <ArrowUpRight size={16} /></a>}
+    </>
   );
 }
 

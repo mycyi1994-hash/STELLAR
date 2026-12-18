@@ -110,7 +110,7 @@ impl LabFixture {
 #[cfg(test)]
 mod test {
     use super::*;
-    use orbit7_guard::{GuardConfig, PriceGuard, PriceGuardClient};
+    use orbit7_guard::{DollarRule, GuardConfig, PriceGuard, PriceGuardClient, RelayPins};
     use soroban_sdk::{testutils::Ledger, vec};
 
     fn check(instant: u64, price: i128, confirm_age: u64, source_age: u64) -> u32 {
@@ -138,6 +138,8 @@ mod test {
                 max_gap_bps: 300,
                 max_age: 300,
                 check_max_age: 172800,
+                pins: RelayPins::Unpinned,
+                dollar: DollarRule::Unchecked,
             },),
         );
         PriceGuardClient::new(&e, &id)

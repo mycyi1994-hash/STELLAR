@@ -12,6 +12,13 @@
 //   6. confirmed again                         -> it fills
 //   7. a buy that would push holder claims past 80% of the LPs' equity -> refunded (cap)
 //   8. a buy above the per-order limit         -> refused before it is sent
+//   9. USDC at $0.96 on the dollar oracle      -> the next order waits (held: USDC off peg)
+//  10. back at $1                              -> it fills
+//  11. the relay admin rotates a relayer       -> the next order waits (held: relay changed)
+//  12. the relayer is put back                 -> it fills
+//
+// The live guard reads USDC from Reflector's oracle; here a third scripted relay stands in for it, so
+// the dollar can be moved on purpose.
 //
 // The prices are scripted: they are real Chainlink prices copied from the live relay, then changed
 // on purpose. Nothing here touches the live deployment, whose relays take prices only from its
@@ -31,7 +38,7 @@ const D = 10_000_000n;
 const FILL_DELAY = 5;
 const MAX_AGE = 60;
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
-const REASON = { 4: "market closed", 5: "stale price", 8: "order too large", 9: "sources disagree", 10: "exposure cap" };
+const REASON = { 4: "market closed", 5: "stale price", 8: "order too large", 9: "sources disagree", 10: "exposure cap", 19: "USDC off peg", 20: "relay changed" };
 
 const kp = Keypair.random();
 const me = kp.publicKey();
@@ -48,6 +55,13 @@ const st = (await clock.status()).result;
 if (st.state !== 0) {
   console.log(`The US equity feeds are not in session now (next open ${new Date(Number(st.next_open) * 1000).toISOString()}).`);
   console.log("Every order would wait for the market, so there is nothing to show. Run this between Sunday 20:00 and Friday 20:00 New York.");
+  process.exit(0);
+}
+
+// Step 1 launches the copy at prices from before this session opened, and a vault launches only at
+// prices under four days old (LAUNCH_MAX_AGE): late in the week the session is older than that.
+if (Date.now() / 1000 - Number(st.stretch_open) > 4 * 86_400 - 3600) {
+  console.log("This session opened more than four days ago, so step 1 cannot launch the copy. Run it Monday to Thursday.");
   process.exit(0);
 }
 
@@ -69,6 +83,7 @@ async function deploy(fromId, args) {
 const relayArgs = (source) => ({ admin: me, relayer: me, source, assets: SYMBOLS, max_move_bps: 3000 });
 const primary = await deploy(d.contracts.indexRelay, relayArgs("scenario: scripted copy of the index prices"));
 const check = await deploy(d.contracts.checkRelay, relayArgs("scenario: scripted check prices"));
+const dollar = await deploy(d.contracts.indexRelay, { ...relayArgs("scenario: scripted USDC/USD, standing in for Reflector"), assets: ["USDC"] });
 const guard = await deploy(d.contracts.guard, {
   cfg: {
     clock: d.contracts.clock,
@@ -77,6 +92,8 @@ const guard = await deploy(d.contracts.guard, {
     max_gap_bps: 300,
     max_age: MAX_AGE,
     check_max_age: 3600,
+    pins: { tag: "Pinned", values: [{ relayer: me, max_move_bps: 3000 }] },
+    dollar: { tag: "Checked", values: [{ oracle: dollar.options.contractId, asset: "USDC", max_depeg_bps: 200, max_age: 3600 }] },
   },
 });
 const vault = await deploy(d.contracts.vault, {
@@ -96,6 +113,7 @@ const vault = await deploy(d.contracts.vault, {
 const ids = {
   primary: primary.options.contractId,
   check: check.options.contractId,
+  dollar: dollar.options.contractId,
   guard: guard.options.contractId,
   vault: vault.options.contractId,
 };
@@ -115,6 +133,13 @@ async function post(which, prices, sourceTime) {
   const posts = SYMBOLS.map((asset, i) => ({ asset, price: prices[i], source_time: t, round }));
   return send(await c.post({ posts }));
 }
+/** USDC/USD on the scripted dollar oracle, 8 decimals, as of now. */
+let dollarTime = 0;
+async function setDollar(price) {
+  dollarTime = Math.max(dollarTime + 1, Math.floor(Date.now() / 1000) - 5);
+  round += 1n;
+  return send(await dollar.post({ posts: [{ asset: "USDC", price, source_time: dollarTime, round }] }));
+}
 /** The relayer's heartbeat: the same rounds, confirmed now. */
 async function heartbeat() {
   for (const which of ["primary", "check"]) {
@@ -133,7 +158,7 @@ async function events(hash, id) {
 
 const buyer = await client(d, ids.vault, kp.secret());
 /** "accepted" if a call simulates cleanly, else the contract error it is refused with. */
-const ERRORS = { 4: "MarketClosed", 5: "StalePrice", 8: "TradeTooLarge", 9: "PriceMismatch" };
+const ERRORS = { 4: "MarketClosed", 5: "StalePrice", 8: "TradeTooLarge", 9: "PriceMismatch", 19: "DollarOffPeg", 20: "RelayChanged" };
 async function attempt(call) {
   try {
     const err = (await call).simulation?.error;
@@ -165,7 +190,8 @@ async function settle({ confirm = true, wait = FILL_DELAY + 3 } = {}) {
   return { hash, got: "nothing" };
 }
 
-// 1. Prices from before this session opened: Friday's close, confirmed now.
+// 1. Prices from before this session opened: Friday's close, confirmed now. USDC is at $1.
+await setDollar(100_000_000n);
 const before = Number(st.stretch_open) - 3600;
 await post("primary", live, before);
 await post("check", live, before);
@@ -215,6 +241,31 @@ record("7. a buy past the exposure cap", "refunded: exposure cap", r.got, r.hash
 // 8. Above the per-order limit ($200 here): refused before anything is sent.
 refused = await attempt(buyer.place_buy({ user: me, usd_in: 250n * D }));
 record("8. a $250 order above the $200 limit", "refused: #8 TradeTooLarge", refused);
+
+// 9. USDC slips to $0.96 on the dollar oracle: prices are in dollars, buyers pay in USDC.
+await setDollar(96_000_000n);
+await place(50);
+r = await settle();
+record("9. USDC at $0.96 on the dollar oracle", "held: USDC off peg", r.got, r.hash);
+refused = await attempt(guard.prices({ assets: SYMBOLS }));
+record("   guard.prices(), as any app would call it", "refused: #19 DollarOffPeg", refused);
+
+// 10. Back at $1.
+await setDollar(99_950_000n);
+r = await settle();
+record("10. USDC back at $1", "filled", r.got, r.hash);
+
+// 11. The check relay's admin hands it to another relayer: the guard stops every price.
+const relayAdmin = await client(d, ids.check, kp.secret());
+await place(25);
+const rotated = await send(await relayAdmin.set_relayer({ relayer: Keypair.random().publicKey() }));
+r = await settle({ confirm: false });
+record("11. the relay admin rotates the check relayer", "held: relay changed", r.got, r.hash ?? rotated);
+
+// 12. Put back: the same relayer the guard was deployed with.
+await send(await relayAdmin.set_relayer({ relayer: me }));
+r = await settle();
+record("12. the relayer is put back", "filled", r.got, r.hash);
 
 const out = new URL("../deployments/scenarios-testnet.json", import.meta.url);
 writeFileSync(

@@ -1,7 +1,7 @@
 extern crate std;
 use super::*;
 use orbit7_clock::MarketClock;
-use orbit7_guard::{GuardConfig, PriceGuard};
+use orbit7_guard::{DollarCheck, DollarRule, GuardConfig, Pins, PriceGuard, RelayPins};
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
     symbol_short,
@@ -69,6 +69,8 @@ fn guard_config(env: &Env, relay: &Address, check: &Address) -> GuardConfig {
         max_gap_bps: 300,
         max_age: 300,
         check_max_age: 2 * 86_400,
+        pins: RelayPins::Unpinned,
+        dollar: DollarRule::Unchecked,
     }
 }
 
@@ -89,10 +91,10 @@ fn base_config(admin: &Address, usd: &Address, guard: &Address, syms: &Vec<Symbo
 
 impl T {
     fn new() -> T {
-        T::with(|_| {})
+        T::with(|_, _, _| {})
     }
 
-    fn with(tweak: impl FnOnce(&mut GuardConfig)) -> T {
+    fn with(tweak: impl FnOnce(&Env, &Address, &mut GuardConfig)) -> T {
         let env = Env::default();
         env.mock_all_auths();
         env.cost_estimate().budget().reset_unlimited();
@@ -115,7 +117,7 @@ impl T {
         let relay_id = relay(&env, &admin, "index feeds", &syms);
         let check_id = relay(&env, &admin, "check feeds", &syms);
         let mut g = guard_config(&env, &relay_id, &check_id);
-        tweak(&mut g);
+        tweak(&env, &admin, &mut g);
         let guard_id = env.register(PriceGuard, (g,));
         let cfg = base_config(&admin, &usd_id, &guard_id, &syms);
         let vault_id = env.register(IndexVault, (cfg,));
@@ -421,7 +423,7 @@ fn the_price_guard_stops_fills_when_the_feeds_disagree_or_go_quiet() {
 
 #[test]
 fn an_old_check_round_blocks_fills() {
-    let mut t = T::with(|c| c.check_max_age = 3_600);
+    let mut t = T::with(|_, _, c| c.check_max_age = 3_600);
     t.lp(10_000 * D);
     // Two hours later the check feed is still on its old round (only heartbeats).
     t.wait(7_200);
@@ -882,4 +884,57 @@ fn lp_value_and_quotes_follow_the_pool() {
     assert_eq!(t.vault.lp_value(&a), 0);
     let gross = s * pool.assets / pool.supply;
     assert_eq!(t.vault.quote_sell(&s), gross - gross * 30 / BPS);
+}
+
+#[test]
+fn orders_wait_while_usdc_is_off_its_peg_or_a_relay_was_rotated() {
+    let usdc = symbol_short!("USDC");
+    let mut dollar = None;
+    let mut t = T::with(|env, admin, c| {
+        let id = relay(env, admin, "dollar", &vec![env, usdc.clone()]);
+        c.pins = RelayPins::Pinned(Pins {
+            relayer: admin.clone(),
+            max_move_bps: 2_000,
+        });
+        c.dollar = DollarRule::Checked(DollarCheck {
+            oracle: id.clone(),
+            asset: usdc.clone(),
+            max_depeg_bps: 200,
+            max_age: 3_600,
+        });
+        dollar = Some(PriceRelayClient::new(env, &id));
+    });
+    let dollar = dollar.unwrap();
+    let quote = |t: &T, price: i128| {
+        let time = t.env.ledger().timestamp();
+        dollar.post(&vec![
+            &t.env,
+            Post {
+                asset: usdc.clone(),
+                price,
+                source_time: time,
+                round: time as u128,
+            },
+        ]);
+    };
+    quote(&t, P);
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    // USDC at $0.96 on the dollar oracle: the order waits, and the vault says why.
+    t.wait(25);
+    quote(&t, 96_000_000);
+    t.push();
+    assert_eq!(t.vault.nav_info().blocked_by, 19);
+    assert_eq!(t.vault.settle(&10), 0);
+    // Back on its peg: filled.
+    t.wait(1);
+    quote(&t, 99_900_000);
+    assert!(t.vault.nav_info().live);
+    assert_eq!(t.vault.settle(&10), 1);
+    // The relay admin rotates the relayer: every price stops until it is put back.
+    t.relay.set_relayer(&Address::generate(&t.env));
+    assert_eq!(t.vault.nav_info().blocked_by, 20);
+    t.relay.set_relayer(&t.admin);
+    assert!(t.vault.nav_info().live);
 }

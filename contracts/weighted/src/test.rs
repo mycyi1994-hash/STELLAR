@@ -1,7 +1,7 @@
 extern crate std;
 use super::*;
 use orbit7_clock::MarketClock;
-use orbit7_guard::{GuardConfig, PriceGuard};
+use orbit7_guard::{DollarRule, GuardConfig, PriceGuard, RelayPins};
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
     symbol_short,
@@ -69,6 +69,8 @@ fn guard_config(env: &Env, relay: &Address, check: &Address) -> GuardConfig {
         max_gap_bps: 300,
         max_age: 300,
         check_max_age: 2 * 86_400,
+        pins: RelayPins::Unpinned,
+        dollar: DollarRule::Unchecked,
     }
 }
 

@@ -32,6 +32,8 @@ const KEEP = process.argv.includes("--keep-feeds");
 const HAND_OVER = arg("hand-over");
 if (HAND_OVER && !/^G[A-Z2-7]{55}$/.test(HAND_OVER)) throw new Error("--hand-over takes a G... address");
 if (HAND_OVER && KEEP) throw new Error("--hand-over rotates new relays; it does not combine with --keep-feeds");
+// The guard pins the relayer it is deployed with, so a hand-over after this point would stop every
+// price. To hand new relays over, deploy them with --hand-over, then run again with --keep-feeds.
 const NET = ["--network", "testnet"];
 const root = new URL("..", import.meta.url).pathname;
 const out = new URL("../deployments/testnet.json", import.meta.url);
@@ -96,6 +98,11 @@ console.log(`admin   ${admin}\nrelayer ${relayer}`);
 // The guard's limits come from data/gap-history.json (npm run gap): over two weeks the two sources
 // differed by at most 0.59% in 99% of regular-hours minutes and the check price was never more than
 // 23 hours old during feed hours.
+//
+// The guard also pins the relayer and the relays' 30% move limit (a relay admin who rotates either
+// stops every price instead of swapping the source), and checks that USDC is within 2% of $1 on
+// Reflector's SEP-40 oracle (external exchanges, testnet), which updates every 5 minutes.
+const REFLECTOR = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 const guardCfg = {
   clock,
   primary: indexRelay,
@@ -103,6 +110,8 @@ const guardCfg = {
   max_gap_bps: 300,
   max_age: 300,
   check_max_age: 172800,
+  pins: { Pinned: { relayer, max_move_bps: 3000 } },
+  dollar: { Checked: { oracle: REFLECTOR, asset: "USDC", max_depeg_bps: 200, max_age: 3600 } },
 };
 const guard = deploy("orbit7_guard", ["--cfg", JSON.stringify(guardCfg)]);
 

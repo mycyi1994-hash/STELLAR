@@ -33,6 +33,28 @@ test("a live reading at the threshold can pass, unknown blockers never do", () =
   assert.equal(marketNotice(snapshot({ ...ok, blocked_by: 17 }), 300).state, "held");
 });
 
+test("a closed market names the reopening and points to practice; holidays and early closes say so", () => {
+  const now = 1_797_692_400; // Saturday 19 Dec 2026 15:00 UTC
+  const sunday = 1_797_814_800; // Sunday 20 Dec 2026 20:00 New York
+  const t = Date.now;
+  Date.now = () => now * 1000;
+  try {
+    const n = marketNotice(snapshot({ state: 1, blocked_by: 4, next_open: BigInt(sunday) }), 300);
+    assert.equal(n.title, "US market closed");
+    assert.match(n.detail, /Opens Sun 20:00 New York \(in 34h\)\. .*Practice any hour/);
+    assert.equal(marketNotice(snapshot({ state: 2, blocked_by: 4, next_open: BigInt(sunday) }), 300).title, "US market holiday");
+    assert.equal(marketNotice(snapshot({ state: 3, blocked_by: 4 }), 300).title, "US market closed early");
+    assert.doesNotMatch(marketNotice(snapshot({ state: 1, next_open: 0n }), 300).detail, /Opens/);
+  } finally {
+    Date.now = t;
+  }
+});
+
+test("a rotated relay and an off-peg dollar each explain the hold", () => {
+  assert.equal(marketNotice(snapshot({ blocked_by: 20 }), 300).title, "Prices stopped");
+  assert.match(marketNotice(snapshot({ blocked_by: 19 }), 300).detail, /USDC.*Reflector/);
+});
+
 test("pool exit estimates round required equity up, respect the cap and never exceed the position", () => {
   const limit = (lp_equity, liability, lpValue = 100n) => exitLimit({ lp_equity, liability }, { lpValue }, 8000);
   assert.equal(limit(100n, 80n), 0n);

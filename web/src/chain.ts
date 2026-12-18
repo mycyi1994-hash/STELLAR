@@ -44,7 +44,9 @@ export type Pool = {
 };
 export type Order = { buy: boolean; amount: bigint; placed_at: bigint };
 export type Fill = { user: string; buy: boolean; usd: bigint; shares: bigint; nav: bigint; at: bigint };
-export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number };
+/** USDC on the guard's dollar oracle (Reflector): 8-decimal price, its time, distance from $1. */
+export type Dollar = { price: bigint; time: number; depeg_bps: number };
+export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null };
 export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; order: Order | null; ready: boolean };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -71,7 +73,18 @@ export async function readMarket(vault = C.vault): Promise<Market> {
     res<Pool>(v.pool()),
     res<Fill[]>(v.recent_fills()),
   ]);
-  return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000) };
+  // The vault already enforces the dollar check; this read only shows it, so a failure hides it.
+  const dollar = vault === C.vault ? await readDollar() : null;
+  return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000), dollar };
+}
+
+async function readDollar(): Promise<Dollar | null> {
+  try {
+    const d = await res<{ price: bigint; time: bigint; depeg_bps: number } | undefined>((await reader(C.guard)).dollar());
+    return d ? { price: BigInt(d.price), time: Number(d.time), depeg_bps: Number(d.depeg_bps) } : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function readHoldings(addr: string, vault = C.vault): Promise<Holdings> {
@@ -311,6 +324,8 @@ const VAULT_ERRORS: Record<number, string> = {
   16: "There is no order to cancel.",
   17: "Too late to cancel: your price has arrived and it fills in a moment.",
   18: "Too many orders are waiting. Try again in a minute.",
+  19: "USDC is more than 2% off $1 on Reflector, so orders wait.",
+  20: "A price relay changed hands, so every price is stopped.",
   90: "That amount is too large to compute. Try less.",
   102: "Not enough balance.",
 };

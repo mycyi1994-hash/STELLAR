@@ -5,7 +5,10 @@
 //     deployed binary and leaves the market ones in target/.
 //  2. Prices: for every price stored in the two PriceRelay contracts, it reads the same Chainlink
 //     round on Base or Arbitrum and confirms the price and time are identical.
-//  3. Guard: what the price guard sees right now. (USDC is Circle's contract, not ours: not compared.)
+//  3. Guard: what the price guard sees right now, including USDC on Reflector's oracle. (USDC is
+//     Circle's contract, not ours: not compared.)
+//  4. Names: every name in deployments/registry-testnet.json resolves in Stellar Registry to the
+//     contract in deployments/testnet.json, and every published wasm hash equals the on-chain code.
 //
 //   node verify.mjs
 import { createHash } from "node:crypto";
@@ -33,7 +36,34 @@ for (const [name, id] of Object.entries(d.contracts).filter(([n]) => WASM[n])) {
   console.log(`  ${tag}${name.padEnd(11)} ${id}  wasm ${onChain.slice(0, 16)}…${local === null ? "  (no local build to compare)" : local === onChain ? "  = local build" : `  local build is ${local.slice(0, 16)}…`}`);
 }
 const STATE = ["open", "weekend", "holiday", "early close", "outside 2026-2035"];
-const BLOCKED = { 4: "the market is closed", 5: "a price is stale", 9: "the two sources disagree" };
+const BLOCKED = { 4: "the market is closed", 5: "a price is stale", 9: "the two sources disagree", 19: "USDC is off its peg", 20: "a relay changed hands" };
+
+// Stellar Registry: names resolve to the deployed contracts, published hashes to the deployed code.
+const regFile = new URL("../deployments/registry-testnet.json", import.meta.url);
+if (existsSync(regFile)) {
+  const reg = JSON.parse(readFileSync(regFile, "utf8"));
+  const registry = await client(d, reg.registry);
+  console.log(`
+Stellar Registry ${reg.registry}`);
+  const wasmHash = {};
+  for (const [name, w] of Object.entries(reg.wasms)) {
+    const h = Buffer.from((await registry.fetch_hash({ wasm_name: name.replace(/^unverified\//, ""), version: w.version })).result.unwrap()).toString("hex");
+    wasmHash[name] = h;
+    const file = new URL(`../target/wasm32v1-none/release/${w.local}.wasm`, import.meta.url);
+    const local = existsSync(file) ? sha(readFileSync(file)) : null;
+    const ok = h === w.hash && (local === null || local === h);
+    if (!ok) codeBad++;
+    console.log(`  ${ok ? "ok  " : "BAD "}wasm ${name}@${w.version}  ${h.slice(0, 16)}…${local === null ? "" : local === h ? "  = local build" : "  local build differs"}`);
+  }
+  for (const [name, c] of Object.entries(reg.contracts)) {
+    const id = (await registry.fetch_contract_id({ contract_name: name.replace(/^unverified\//, "") })).result.unwrap();
+    const want = d.contracts[c.deployment];
+    const code = sha(await server.getContractWasmByContractId(id));
+    const ok = id === want && code === wasmHash[c.wasm];
+    if (!ok) codeBad++;
+    console.log(`  ${ok ? "ok  " : "BAD "}${name.padEnd(30)} ${id}${id === want ? "" : `  deployment says ${want}`}${code === wasmHash[c.wasm] ? `  runs ${c.wasm}` : "  runs other code"}`);
+  }
+}
 let bad = 0;
 
 for (const [key, relayId] of [["index", d.contracts.indexRelay], ["check", d.contracts.checkRelay]]) {
@@ -66,6 +96,18 @@ const guard = await client(d, d.contracts.guard);
 const g = (await guard.config()).result;
 console.log(`\nguard ${d.contracts.guard}`);
 console.log(`  limits: gap ${(g.max_gap_bps / 100).toFixed(2)}%, confirmed within ${g.max_age}s, check round within ${Number(g.check_max_age) / 3600}h`);
+if (g.pins?.tag === "Pinned") {
+  const pin = g.pins.values[0];
+  const relays = await Promise.all([d.contracts.indexRelay, d.contracts.checkRelay].map((id) => client(d, id)));
+  const now = await Promise.all(relays.map(async (r) => [(await r.relayer()).result, (await r.max_move_bps()).result]));
+  const same = now.every(([who, mv]) => who === pin.relayer && mv === pin.max_move_bps);
+  console.log(`  pinned: relayer ${pin.relayer.slice(0, 4)}…${pin.relayer.slice(-4)}, move limit ${pin.max_move_bps / 100}%; both relays ${same ? "still match" : "CHANGED: every price is stopped"}`);
+}
+if (g.dollar?.tag === "Checked") {
+  const rule = g.dollar.values[0];
+  const q = (await guard.dollar()).result;
+  console.log(`  dollar: ${rule.asset} on ${rule.oracle} (Reflector) $${(Number(q.price) / 1e8).toFixed(4)}, ${(q.depeg_bps / 100).toFixed(2)}% from $1 (limit ${rule.max_depeg_bps / 100}%), ${Math.round(Date.now() / 1000 - Number(q.time))}s old (limit ${rule.max_age}s)`);
+}
 const vault = await client(d, d.contracts.vault);
 const n = (await vault.nav_info()).result;
 console.log(`\nvault ${d.contracts.vault}`);

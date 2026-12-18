@@ -71,6 +71,10 @@ pub enum Error {
     NoOrder = 16,
     OrderReady = 17,
     QueueFull = 18,
+    /// USDC is off its $1 peg on the guard's dollar oracle.
+    DollarOffPeg = 19,
+    /// A price relay's relayer or move limit changed since the guard was deployed.
+    RelayChanged = 20,
     /// An arithmetic result does not fit its integer type (or a division by zero).
     Overflow = 90,
 }
@@ -303,6 +307,8 @@ impl Priced {
             0 => None,
             4 => Some(Error::MarketClosed),
             5 => Some(Error::StalePrice),
+            19 => Some(Error::DollarOffPeg),
+            20 => Some(Error::RelayChanged),
             _ => Some(Error::PriceMismatch),
         }
     }

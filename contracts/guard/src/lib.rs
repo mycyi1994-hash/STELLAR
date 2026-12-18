@@ -12,6 +12,12 @@
 //! 3. **Does an independent source agree?** The `primary` relay prices; the `check` relay carries a
 //!    different feed of the same stocks. If any asked-for stock differs by more than `max_gap_bps`,
 //!    the price is refused.
+//! 4. **Is the dollar still a dollar?** Prices are in US dollars, but buyers pay in USDC. A third,
+//!    separate oracle (Reflector's SEP-40 feed on Stellar) must show USDC within `max_depeg_bps` of
+//!    $1, confirmed within `dollar_max_age`.
+//! 5. **Is the relay still run by the same key?** Each relay's admin can rotate its relayer or raise
+//!    its per-post move limit. The guard pins both at deployment and refuses every price once either
+//!    changes, so a relay admin can stop prices but never swap in a new price source.
 //!
 //! The limits are fixed when the guard is deployed. It has no admin, no storage beyond that
 //! configuration and no upgrade path, so a consumer can check once what it trusts.
@@ -42,6 +48,10 @@ pub enum Error {
     StalePrice = 5,
     PriceMismatch = 9,
     BadPrice = 14,
+    /// USDC is more than `max_depeg_bps` away from $1 on the dollar oracle.
+    DollarOffPeg = 19,
+    /// A relay's relayer or move limit is no longer the one this guard was deployed with.
+    RelayChanged = 20,
     /// A price gap too large to compute (above about 1.7e26 dollars): refused.
     Overflow = 90,
 }
@@ -60,6 +70,15 @@ pub struct Quote {
 pub trait Relay {
     fn quotes(env: Env, assets: Vec<Symbol>) -> Vec<Quote>;
     fn assets(env: Env) -> Vec<Asset>;
+    fn relayer(env: Env) -> Address;
+    fn max_move_bps(env: Env) -> u32;
+}
+
+/// Any SEP-40 oracle (Reflector's, for USDC/USD).
+#[contractclient(name = "Sep40Client")]
+pub trait Sep40 {
+    fn lastprice(env: Env, asset: Asset) -> Option<PriceData>;
+    fn decimals(env: Env) -> u32;
 }
 
 /// `MarketClock::status`. `state` 0 is open.
@@ -91,6 +110,53 @@ pub struct GuardConfig {
     pub max_age: u64,
     /// The check source's own round may be at most this old (it may pause outside exchange hours).
     pub check_max_age: u64,
+    /// The relayer and move limit both relays must keep, if pinned.
+    pub pins: RelayPins,
+    /// The check that buyers' dollars are still worth $1, if set.
+    pub dollar: DollarRule,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum RelayPins {
+    Unpinned,
+    Pinned(Pins),
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DollarRule {
+    Unchecked,
+    Checked(DollarCheck),
+}
+
+/// What both relays must still have: a rotated relayer or a raised move limit stops every price.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Pins {
+    pub relayer: Address,
+    pub max_move_bps: u32,
+}
+
+/// A SEP-40 oracle (Reflector's on Stellar) quoting `asset` in US dollars. Its price must be within
+/// `max_depeg_bps` of $1 and at most `max_age` seconds old.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DollarCheck {
+    pub oracle: Address,
+    pub asset: Symbol,
+    pub max_depeg_bps: u32,
+    pub max_age: u64,
+}
+
+/// What the dollar oracle says now: the price with `DECIMALS` (0 if it has none), its time, and its
+/// distance from $1 in basis points.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DollarQuote {
+    pub price: i128,
+    pub time: u64,
+    pub depeg_bps: u32,
 }
 
 /// What the guard sees for a set of stocks. Lists follow the order of the assets asked for.
@@ -163,6 +229,60 @@ pub fn gap_bps(price: i128, check: i128) -> u32 {
     checked_gap_bps(price, check).unwrap_or(u32::MAX)
 }
 
+fn dollar_quote(env: &Env, check: &DollarCheck) -> DollarQuote {
+    let oracle = Sep40Client::new(env, &check.oracle);
+    let Some(p) = oracle.lastprice(&Asset::Other(check.asset.clone())) else {
+        return DollarQuote {
+            price: 0,
+            time: 0,
+            depeg_bps: u32::MAX,
+        };
+    };
+    let d = oracle.decimals();
+    let price = if d >= DECIMALS {
+        10i128
+            .checked_pow(d - DECIMALS)
+            .and_then(|f| p.price.checked_div(f))
+    } else {
+        10i128
+            .checked_pow(DECIMALS - d)
+            .and_then(|f| p.price.checked_mul(f))
+    }
+    .unwrap_or_else(|| panic_with_error!(env, Error::Overflow));
+    let depeg_bps = if price > 0 {
+        gap_bps(price, 10i128.pow(DECIMALS))
+    } else {
+        u32::MAX
+    };
+    DollarQuote {
+        price,
+        time: p.timestamp,
+        depeg_bps,
+    }
+}
+
+/// Why the relays or the dollar stop every price at `now`, or None.
+fn outside_checks(env: &Env, cfg: &GuardConfig, now: u64) -> Option<Error> {
+    if let RelayPins::Pinned(pins) = &cfg.pins {
+        for relay in [&cfg.primary, &cfg.check] {
+            let r = RelayClient::new(env, relay);
+            if r.relayer() != pins.relayer || r.max_move_bps() != pins.max_move_bps {
+                return Some(Error::RelayChanged);
+            }
+        }
+    }
+    if let DollarRule::Checked(check) = &cfg.dollar {
+        let q = dollar_quote(env, check);
+        if q.price <= 0 || now > q.time.saturating_add(check.max_age) {
+            return Some(Error::StalePrice);
+        }
+        if q.depeg_bps > check.max_depeg_bps {
+            return Some(Error::DollarOffPeg);
+        }
+    }
+    None
+}
+
 fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> Verdict {
     let main = RelayClient::new(env, &cfg.primary).quotes(assets);
     let chk = RelayClient::new(env, &cfg.check).quotes(assets);
@@ -200,7 +320,10 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> Verdict {
         v.oldest_confirmed = v.oldest_confirmed.min(q.checked_at).min(c.checked_at);
         v.check_oldest_source = v.check_oldest_source.min(c.source_time);
     }
-    v.reason = blocked(cfg, &v, env.ledger().timestamp()).map_or(0, |e| e as u32);
+    let now = env.ledger().timestamp();
+    v.reason = blocked(cfg, &v, now)
+        .or_else(|| outside_checks(env, cfg, now))
+        .map_or(0, |e| e as u32);
     v
 }
 
@@ -233,6 +356,8 @@ impl PriceGuard {
             || cfg.max_age == 0
             || cfg.check_max_age == 0
             || cfg.primary == cfg.check
+            || matches!(&cfg.dollar, DollarRule::Checked(d)
+                if d.max_depeg_bps == 0 || d.max_depeg_bps as i128 > BPS || d.max_age == 0)
         {
             panic_with_error!(&env, Error::InvalidConfig);
         }
@@ -248,7 +373,7 @@ impl PriceGuard {
     }
 
     /// The primary prices of `assets` (8 decimals), or the reason they cannot be used as a contract
-    /// error: `MarketClosed`, `StalePrice` or `PriceMismatch`.
+    /// error: `RelayChanged`, `MarketClosed`, `StalePrice`, `PriceMismatch` or `DollarOffPeg`.
     pub fn prices(env: Env, assets: Vec<Symbol>) -> Vec<i128> {
         let v = judge(&env, &config(&env), &assets);
         if v.reason != 0 {
@@ -259,6 +384,14 @@ impl PriceGuard {
 
     pub fn config(env: Env) -> GuardConfig {
         config(&env)
+    }
+
+    /// The dollar oracle's quote now, or None if this guard has no dollar check.
+    pub fn dollar(env: Env) -> Option<DollarQuote> {
+        match config(&env).dollar {
+            DollarRule::Checked(d) => Some(dollar_quote(&env, &d)),
+            DollarRule::Unchecked => None,
+        }
     }
 
     // ---- SEP-40 -----------------------------------------------------------------------------
@@ -308,6 +441,8 @@ fn reason_error(code: u32) -> Error {
     match code {
         4 => Error::MarketClosed,
         5 => Error::StalePrice,
+        19 => Error::DollarOffPeg,
+        20 => Error::RelayChanged,
         _ => Error::PriceMismatch,
     }
 }

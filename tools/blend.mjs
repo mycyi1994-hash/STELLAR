@@ -11,7 +11,7 @@
 // and deposits the LP tokens in Blend's backstop. Keys: the CLI identity `orbit7-blend` (admin);
 // helper and demo keys in tools/.blend/ (gitignored, testnet only).
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { Asset, Keypair, Networks, Operation, Transaction, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
 import { buyUsdc, client, deployment, explorer, friendbot, pad } from "./stellar.mjs";
 
@@ -116,7 +116,8 @@ async function collect(admin) {
     save();
   }
   const need = (LP_TARGET * 81n) / 10n; // 8.1 BLND per LP token, with a margin
-  state.helpers ??= 0;
+  // The faucet serves an account once: new helpers continue after those an earlier pool used.
+  state.helpers ??= readdirSync(dir).filter((f) => f.startsWith("helper-")).length;
   // One at a time: the faucet signs with one account, so parallel requests share a sequence number.
   for (let tries = 0; tries < 80; tries++) {
     const blnd = await balance(BLEND.BLND, admin.publicKey());

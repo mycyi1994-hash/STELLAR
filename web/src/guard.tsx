@@ -12,6 +12,7 @@ import { Head } from "./ui";
 import { Badge, Chart, Pt } from "./viz";
 
 const MAX_AGE = DEPLOY.guard.max_age;
+const DOLLAR_LIMIT = DEPLOY.guard.dollar.Checked.max_depeg_bps;
 
 export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: History | null; now: number }) {
   return (
@@ -41,6 +42,11 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
     { k: "Price age", icon: <Radio size={22} />, v: age(fresh), state: g.fresh, meter: Math.min(1, fresh / MAX_AGE), tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` },
     { k: "Min. fill delay", icon: <Timer size={22} />, v: `+${FILL_DELAY}s`, state: "ok", tip: "An order fills only at a price confirmed after it was placed" },
   ];
+  const d = m.dollar;
+  if (d) {
+    const off = d.depeg_bps / 100;
+    checks.push({ k: "USDC · Reflector", icon: <CircleDollarSign size={22} />, v: `$${(Number(d.price) / 1e8).toFixed(4)}`, state: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: Math.min(1, d.depeg_bps / DOLLAR_LIMIT), tip: `USDC on Reflector's oracle, ${off.toFixed(2)}% from $1 · limit ${DOLLAR_LIMIT / 100}%` });
+  }
   return (
     <div className={`card hero ${g.tone} ${g.paused ? "paused" : ""}`}>
       <div className="hero-shield">

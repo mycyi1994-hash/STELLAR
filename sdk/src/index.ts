@@ -15,9 +15,9 @@ export const TESTNET = Object.freeze({
   passphrase: "Test SDF Network ; September 2015",
   contracts: Object.freeze({
     clock: "CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7",
-    guard: "CCMCGKCG2TJ27XZM7PQXMWKANVMJHB2TZRUEEVCLM2QB2QMZQZVOMJ2C",
-    vault: "CDF7JZ4WUGCWDERBSWPYC6HY7IRB4DHBO7IOHZ7TD7MBAVROEO2LSOYZ",
-    navfeed: "CBBGDASFZPPJLDXBB3KZZZXXSDKUFSXBT63MODJMPXVAXE3PBLEXBMNP",
+    guard: "CCECKYAJRQF3LDOSDNEBY3K4QTK6TTWJZHKFOR7Q3MX7FS6QLF3L5N5U",
+    vault: "CAZISZ6LHAMCWVC2XMFPY3CJDKVJM5HLT5S72JZ7B7LGCKQ7I24AQIA2",
+    navfeed: "CCS42GW47SW7XMV2AZU5Y3CSB3IGOYZ6TA2IBJO33BF5IFDNOLGOWHHT",
   }),
 });
 
@@ -46,6 +46,16 @@ export interface GuardConfig {
   max_gap_bps: number;
   max_age: bigint;
   check_max_age: bigint;
+  /** The relayer and move limit both relays must keep; a change stops every price (reason 20). */
+  pins?: { tag: "Pinned"; values: [{ relayer: string; max_move_bps: number }] } | { tag: "Unpinned"; values?: void };
+  /** A SEP-40 oracle (Reflector) that must show the dollar within max_depeg_bps of $1 (reason 19). */
+  dollar?: { tag: "Checked"; values: [{ oracle: string; asset: string; max_depeg_bps: number; max_age: bigint }] } | { tag: "Unchecked"; values?: void };
+}
+/** The guard's dollar oracle now: USD at 8 decimals, its time, and its distance from $1. */
+export interface DollarQuote {
+  price: bigint;
+  time: bigint;
+  depeg_bps: number;
 }
 export interface PriceData {
   /** USD at 8 decimals. */
@@ -98,7 +108,8 @@ export interface Pool {
   last_rebalance: bigint;
 }
 
-const reasons = new Map([[0, "Accepted"], [4, "Market closed"], [5, "Stale price"], [9, "Price mismatch"], [14, "Invalid price"]]);
+const reasons = new Map([[0, "Accepted"], [4, "Market closed"], [5, "Stale price"], [9, "Price mismatch"], [14, "Invalid price"],
+  [19, "Dollar off peg"], [20, "Relay changed"]]);
 export function reasonName(code: number): string {
   return reasons.get(code) ?? `Unknown reason #${code}`;
 }
@@ -303,6 +314,8 @@ export class Orbit7 {
 
   readonly guard = {
     config: () => this.read<GuardConfig>(this.contracts.guard, "config"),
+    /** USDC on the guard's dollar oracle (Reflector), or null if the guard has no dollar check. */
+    dollar: async () => (await this.read<DollarQuote | undefined>(this.contracts.guard, "dollar")) ?? null,
     /** Returns null if the guard withholds this SEP-40 price. */
     price: async (symbol: Symbol) => {
       const asset = { tag: "Other", values: basket([symbol]) };

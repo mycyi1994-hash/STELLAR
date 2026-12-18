@@ -22,11 +22,19 @@ struct T {
     primary: PriceRelayClient<'static>,
     check: PriceRelayClient<'static>,
     guard: PriceGuardClient<'static>,
+    dollar: PriceRelayClient<'static>,
+    admin: Address,
     syms: Vec<Symbol>,
     round: u128,
 }
 
-fn cfg(env: &Env, primary: &Address, check: &Address) -> GuardConfig {
+fn cfg(
+    env: &Env,
+    primary: &Address,
+    check: &Address,
+    relayer: &Address,
+    dollar: &Address,
+) -> GuardConfig {
     GuardConfig {
         clock: env.register(MarketClock, ()),
         primary: primary.clone(),
@@ -34,6 +42,16 @@ fn cfg(env: &Env, primary: &Address, check: &Address) -> GuardConfig {
         max_gap_bps: 300,
         max_age: 300,
         check_max_age: 3_600,
+        pins: RelayPins::Pinned(Pins {
+            relayer: relayer.clone(),
+            max_move_bps: 2_000,
+        }),
+        dollar: DollarRule::Checked(DollarCheck {
+            oracle: dollar.clone(),
+            asset: symbol_short!("USDC"),
+            max_depeg_bps: 200,
+            max_age: 3_600,
+        }),
     }
 }
 
@@ -45,28 +63,47 @@ impl T {
         env.ledger().set_timestamp(OPEN_TS);
         let admin = Address::generate(&env);
         let syms = vec![&env, symbol_short!("AAPL"), symbol_short!("NVDA")];
-        let relay = |name: &str| {
+        let relay = |name: &str, assets: &Vec<Symbol>| {
             env.register(
                 PriceRelay,
                 (
                     admin.clone(),
                     admin.clone(),
                     String::from_str(&env, name),
-                    syms.clone(),
+                    assets.clone(),
                     2_000u32,
                 ),
             )
         };
-        let (p, c) = (relay("primary"), relay("check"));
-        let guard = env.register(PriceGuard, (cfg(&env, &p, &c),));
-        T {
+        let (p, c) = (relay("primary", &syms), relay("check", &syms));
+        let d = relay("dollar", &vec![&env, symbol_short!("USDC")]);
+        let guard = env.register(PriceGuard, (cfg(&env, &p, &c, &admin, &d),));
+        let t = T {
             primary: PriceRelayClient::new(&env, &p),
             check: PriceRelayClient::new(&env, &c),
             guard: PriceGuardClient::new(&env, &guard),
+            dollar: PriceRelayClient::new(&env, &d),
+            admin,
             env,
             syms,
             round: 0,
-        }
+        };
+        t.set_dollar(P);
+        t
+    }
+
+    /// USDC/USD on the dollar oracle (8 decimals), as of now.
+    fn set_dollar(&self, price: i128) {
+        let time = self.now();
+        self.dollar.post(&vec![
+            &self.env,
+            Post {
+                asset: symbol_short!("USDC"),
+                price,
+                source_time: time,
+                round: time as u128,
+            },
+        ]);
     }
 
     fn now(&self) -> u64 {
@@ -135,6 +172,65 @@ fn passes_live_agreeing_prices() {
     assert_eq!(t.guard.config().max_gap_bps, 300);
     assert_eq!(t.guard.base(), Asset::Other(Symbol::new(&t.env, "USD")));
     assert_eq!(t.guard.assets().len(), 2);
+    let d = t.guard.dollar().unwrap();
+    assert_eq!((d.price, d.depeg_bps), (P, 0));
+}
+
+#[test]
+fn refuses_when_usdc_leaves_its_peg() {
+    let mut t = T::new();
+    t.post([358 * P, 150 * P], [358 * P, 150 * P]);
+    // 2% exactly passes; $0.97 is refused.
+    t.wait(1);
+    t.set_dollar(98_000_000);
+    assert_eq!(t.reason(), 0);
+    t.wait(1);
+    t.set_dollar(97_000_000);
+    assert_eq!(t.reason(), 19);
+    assert_eq!(t.guard.dollar().unwrap().depeg_bps, 300);
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::DollarOffPeg)
+    );
+    assert_eq!(t.guard.lastprice(&nvda()), None);
+    // Above the peg counts the same way.
+    t.wait(1);
+    t.set_dollar(103_000_000);
+    assert_eq!(t.reason(), 19);
+    t.wait(1);
+    t.set_dollar(100_100_000);
+    assert_eq!(t.reason(), 0);
+}
+
+#[test]
+fn refuses_without_a_recent_dollar_price() {
+    let mut t = T::new();
+    // An hour later the stock prices are fresh, but the dollar price is from the start.
+    t.wait(3_601);
+    t.post([358 * P, 150 * P], [358 * P, 150 * P]);
+    assert_eq!(t.reason(), 5);
+    t.set_dollar(P);
+    assert_eq!(t.reason(), 0);
+}
+
+#[test]
+fn refuses_once_a_relay_admin_rotates_the_relayer_or_its_move_limit() {
+    let mut t = T::new();
+    t.post([358 * P, 150 * P], [358 * P, 150 * P]);
+    assert_eq!(t.reason(), 0);
+    let other = Address::generate(&t.env);
+    t.check.set_relayer(&other);
+    assert_eq!(t.reason(), 20);
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::RelayChanged)
+    );
+    // Putting the relayer back is not enough while a move limit differs.
+    t.check.set_relayer(&t.admin);
+    t.primary.set_max_move_bps(&3_000);
+    assert_eq!(t.reason(), 20);
+    t.primary.set_max_move_bps(&2_000);
+    assert_eq!(t.reason(), 0);
 }
 
 #[test]
@@ -231,9 +327,26 @@ fn refuses_while_the_market_is_closed_and_prices_from_before_the_reopening() {
     t.check
         .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
     assert_eq!(t.reason(), 5);
-    // The first round of the new session passes.
+    // The first round of the new session passes, with a dollar price from this session too.
+    t.set_dollar(P);
     t.post([359 * P, 151 * P], [359 * P, 151 * P]);
     assert_eq!(t.reason(), 0);
+}
+
+#[test]
+fn a_guard_without_pins_or_dollar_check_ignores_both() {
+    let mut t = T::new();
+    t.post([358 * P, 150 * P], [358 * P, 150 * P]);
+    let mut c = t.guard.config();
+    c.pins = RelayPins::Unpinned;
+    c.dollar = DollarRule::Unchecked;
+    let plain = PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)));
+    t.check.set_relayer(&Address::generate(&t.env));
+    t.wait(1);
+    t.set_dollar(85_000_000);
+    assert_eq!(t.reason(), 20);
+    assert_eq!(plain.verdict(&t.syms).reason, 0);
+    assert_eq!(plain.dollar(), None);
 }
 
 #[test]
@@ -249,15 +362,41 @@ fn only_tickers_are_priced() {
 fn one_relay_cannot_check_itself() {
     let env = Env::default();
     let relay = Address::generate(&env);
-    env.register(PriceGuard, (cfg(&env, &relay, &relay),));
+    let a = Address::generate(&env);
+    env.register(PriceGuard, (cfg(&env, &relay, &relay, &a, &a),));
 }
 
 #[test]
 #[should_panic(expected = "Error(Contract, #1)")]
 fn a_zero_gap_limit_is_refused() {
     let env = Env::default();
-    let mut c = cfg(&env, &Address::generate(&env), &Address::generate(&env));
+    let a = Address::generate(&env);
+    let mut c = cfg(
+        &env,
+        &Address::generate(&env),
+        &Address::generate(&env),
+        &a,
+        &a,
+    );
     c.max_gap_bps = 0;
+    env.register(PriceGuard, (c,));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_zero_depeg_limit_is_refused() {
+    let env = Env::default();
+    let a = Address::generate(&env);
+    let mut c = cfg(
+        &env,
+        &Address::generate(&env),
+        &Address::generate(&env),
+        &a,
+        &a,
+    );
+    if let DollarRule::Checked(d) = &mut c.dollar {
+        d.max_depeg_bps = 0;
+    }
     env.register(PriceGuard, (c,));
 }
 
