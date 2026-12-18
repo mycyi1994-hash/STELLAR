@@ -9,6 +9,12 @@ on:
   schedule:
     - cron: "9,24,39,54 * * * *"
   workflow_dispatch:
+  # A change to the watchdog is checked at once, not at the next scheduled run.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/watchdog.yml
+      - tools/watchdog.mjs
 concurrency:
   group: watchdog
 permissions:

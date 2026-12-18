@@ -1,5 +1,5 @@
-# Keeps the testnet relayer running from GitHub Actions. Each run relays for about 55 minutes and,
-# once it is set up, queues the next run with workflow_dispatch; the concurrency group holds that run
+# Keeps the testnet relayer running from GitHub Actions. Each run relays for about 55 minutes and
+# first queues the next run with workflow_dispatch; the concurrency group holds that run
 # until this one ends, so the relayer hands over with only a short gap. The schedule is a fallback
 # in case a hand-over fails (GitHub can start scheduled runs late; orders wait until prices are
 # back). Needs the secret RELAYER_SECRET: the key of the relayer address in
@@ -38,9 +38,31 @@ jobs:
           RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
         run: |
           if [ -z "$RELAYER_SECRET" ]; then echo "RELAYER_SECRET is not set; nothing to do."; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+      # Queued before anything that can fail, and it needs no checkout: if set-up fails, the next
+      # run still starts. On 18 Dec 2026 a push replaced the running relayer and the new run then
+      # failed to fetch the repository from GitHub, which left no relayer until the schedule.
+      - if: steps.key.outputs.ok
+        name: Queue the next run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in 1 2 3 4 5; do
+            gh workflow run relayer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" && exit 0
+            sleep $((i * 10))
+          done
+          echo "could not queue; the schedule will"
       # The branch head, not the commit this run was queued on: a run queued before a redeploy
       # still relays for the deployment in deployments/testnet.json now.
       - if: steps.key.outputs.ok
+        id: checkout
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: ${{ github.ref_name }}
+      - if: steps.key.outputs.ok && steps.checkout.outcome == 'failure'
+        name: Wait, then fetch the repository again
+        run: sleep 30
+      - if: steps.key.outputs.ok && steps.checkout.outcome == 'failure'
         uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
@@ -52,18 +74,13 @@ jobs:
       - if: steps.key.outputs.ok
         run: npm ci --ignore-scripts -w tools
       - if: steps.key.outputs.ok
-        name: Queue the next run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in 1 2 3 4 5; do
-            gh workflow run relayer.yml --repo "${{ github.repository }}" --ref "${{ github.ref_name }}" && exit 0
-            sleep $((i * 10))
-          done
-          echo "could not queue; the schedule will"
-      - if: steps.key.outputs.ok
+        id: relay
         name: Relay for about 55 minutes
         # The loop survives tick errors; if it exits early anyway, wait before the queued run starts.
         env:
           RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
         run: timeout 3300 npm run relay || [ $? -eq 124 ] || { sleep 300; exit 1; }
+      # Set-up failed: the queued run starts when this one ends, so do not let it start at once.
+      - if: failure() && steps.key.outputs.ok && steps.relay.conclusion == 'skipped'
+        name: Wait before the queued run retries
+        run: sleep 120
