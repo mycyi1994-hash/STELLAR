@@ -28,7 +28,7 @@ npm ci && npm run demo
 
 It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX with Friendbot XLM, buys $100 of sMAG7, waits for the fill at the next confirmed price, sells it back and prints a link for every transaction. It takes about two minutes. When the market is closed or the guard holds the price, it says why, cancels the order and returns the dollars.
 
-**Nothing to install:** open **https://mycyi1994-hash.github.io/STELLAR/** and sign up with a passkey or your Stellar wallet; you get $1,000 of testnet USDC. **No wallet, any hour:** [practice mode](https://mycyi1994-hash.github.io/STELLAR/#demo) runs the same flow as a simulation. **[Demo video, 113 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**, recorded in one take on 17 Dec 2026 from the live app, on the previous vault.
+**Nothing to install:** open **https://mycyi1994-hash.github.io/STELLAR/** and sign up with a passkey or your Stellar wallet; you get $1,000 of testnet USDC. **No wallet, any hour:** [practice mode](https://mycyi1994-hash.github.io/STELLAR/#demo) runs the same flow as a simulation. **[Demo video, 113 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**, recorded in one take on 18 Dec 2026 from the live app, on the current vault.
 
 <details><summary>More commands</summary>
 
