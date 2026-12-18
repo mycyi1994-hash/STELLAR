@@ -61,14 +61,15 @@ fn relay(env: &Env, admin: &Address, name: &str, syms: &Vec<Symbol>) -> Address 
     )
 }
 
-fn guard_config(env: &Env, relay: &Address, check: &Address) -> GuardConfig {
+fn guard_config(env: &Env, relay: &Address, backup: &Address, check: &Address) -> GuardConfig {
     GuardConfig {
         clock: env.register(MarketClock, ()),
         primary: relay.clone(),
+        backup: backup.clone(),
         check: check.clone(),
         max_gap_bps: 300,
-        off_hours_gap_bps: 300,
         max_age: 300,
+        backup_max_age: 3_600,
         check_max_age: 2 * 86_400,
         pins: RelayPins::Unpinned,
         dollar: DollarRule::Unchecked,
@@ -117,7 +118,9 @@ impl T {
             .address();
         let relay_id = relay(&env, &admin, "index feeds", &syms);
         let check_id = relay(&env, &admin, "check feeds", &syms);
-        let mut g = guard_config(&env, &relay_id, &check_id);
+        // A backup relay that never posts: these tests vote with primary and check only.
+        let backup_id = relay(&env, &admin, "backup feeds", &syms);
+        let mut g = guard_config(&env, &relay_id, &backup_id, &check_id);
         tweak(&mut g);
         let guard_id = env.register(PriceGuard, (g,));
         let cfg = base_config(&admin, &usd_id, &guard_id, &syms);
@@ -189,6 +192,19 @@ impl T {
         self.check_round = self.check_round.max(self.now() - 1) + 1;
         let posts = self.posts(&self.checks, self.check_round - 1, self.check_round);
         self.check.post(&posts);
+    }
+
+    /// The backup relay posts the primary's current round.
+    fn push_backup(&self) {
+        let guard = self.vault.config().guard;
+        let backup = orbit7_guard::PriceGuardClient::new(&self.env, &guard)
+            .config()
+            .backup;
+        PriceRelayClient::new(&self.env, &backup).post(&self.posts(
+            &self.prices,
+            self.round - 1,
+            self.round,
+        ));
     }
 
     /// The relayer's heartbeat on both relays: same rounds, confirmed now.
@@ -373,8 +389,10 @@ fn weekend_orders_wait_for_a_price_from_after_the_reopening() {
     t.heartbeat();
     assert_eq!(t.vault.nav_info().blocked_by, 5);
     assert_eq!(t.vault.settle(&10), 0);
-    // The first new round after the reopening fills the order at that price.
+    // The first new round after the reopening fills the order at that price. Sunday evening is
+    // outside regular hours, so the backup market must confirm it.
     t.move_all(-5);
+    t.push_backup();
     assert_eq!(t.vault.settle(&10), 1);
     let f = t.vault.recent_fills().get(0).unwrap();
     assert!((f.nav - 95 * P).abs() < 100);

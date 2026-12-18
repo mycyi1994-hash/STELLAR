@@ -35,25 +35,24 @@ It stores one relayer's copies of a set of feeds. Each post carries the source's
 | `quote(asset)`, `quotes(assets)` | anyone | the stored `Quote { price, source_time, round, checked_at }` |
 | `lastprice(Other(symbol))`, `assets()`, `base()`, `decimals()`, `resolution()` | anyone | SEP-40 reads |
 | `relayer()`, `admin()`, `source()`, `max_move_bps()` | anyone | configuration |
-| `set_relayer(relayer)`, `set_max_move_bps(bps)` | admin | rotation. The live guard pins both values and stops every price if either changes |
+| `set_relayer(relayer)`, `set_max_move_bps(bps)` | admin | rotation. The live guard pins both values; a relay that changes either loses its vote |
 
 ## PriceGuard
 
 It answers "may this stock price be used now?" for any list of tickers. A price passes only when all of these hold:
 
-1. The market is in session, and every price was set after the session opened.
-2. Both relays confirmed their prices within `max_age` (300 s), and the check source's round is under `check_max_age` (48 h) old.
-3. Each stock's two sources are within `max_gap_bps` (3%) in regular NYSE hours, or `off_hours_gap_bps` (8%) in pre-market, after-hours and overnight (`gap_limit()` returns the one in force).
-4. Optional: both relays still have the pinned relayer and move limit (`pins`).
-5. Optional: USDC is within `max_depeg_bps` (2%) of $1 on a SEP-40 dollar oracle (Reflector), quoted in the last `max_age` (1 h) (`dollar`).
+1. The market is in session, and the price was set after the session opened.
+2. Two of three sources vote and agree within `max_gap_bps` (3%). The relays are `primary` (Coinbase NAV), `backup` (Binance bStocks) and `check` (Chainlink on Arbitrum). A source votes when its relay confirmed it within `max_age` (300 s) and it is current: the backup's last trade within `backup_max_age` (1 h); the check only in regular NYSE hours, round under `check_max_age` (48 h). Pairs are tried primary+backup, primary+check, backup+check; the price is the first source of the first agreeing pair (`sources()` says which).
+3. Optional: a relay votes only while it has the pinned relayer and move limit (`pins`); if that leaves too few votes, the reason is `#20 RelayChanged`.
+4. Optional: USDC is within `max_depeg_bps` (2%) of $1 on a SEP-40 dollar oracle (Reflector), quoted in the last `max_age` (1 h) (`dollar`).
 
 | Function | Returns |
 | --- | --- |
 | `prices(assets)` | the primary prices, or the reason as a contract error |
-| `verdict(assets)` | never refuses: `reason` (0 if usable), prices, check prices, gaps, ages, market status |
+| `verdict(assets)` | never refuses: `reason` (0 if usable), the prices used, the agreeing prices, gaps, ages, market status |
+| `sources(assets)` | per stock: the source that priced it, the one that agreed (0 primary, 1 backup, 2 check, 3 none) and a bit per voting source |
 | `lastprice(Other(symbol))` | SEP-40: a price only while that stock passes, otherwise `None` |
 | `dollar()` | the dollar oracle's quote now: `{ price, time, depeg_bps }`, or `None` without a dollar check |
-| `gap_limit()` | the gap limit in force now, in basis points: `max_gap_bps` in regular NYSE hours, `off_hours_gap_bps` otherwise |
 | `config()`, `assets()`, `base()`, `decimals()`, `resolution()` | configuration and SEP-40 reads |
 
 Refusal codes are shared with the vault: `4` market closed, `5` stale price, `9` sources disagree, `19` USDC off its peg, `20` a relay changed hands.

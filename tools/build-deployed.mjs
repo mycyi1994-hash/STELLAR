@@ -56,7 +56,7 @@ for (const name of ["clock", "guard"])
 execFileSync("git", ["worktree", "remove", "--force", tree]);
 const market = {
   clock: "88f764fb6e2814aeb7564ba70b88b20d426731f4da2d9b7b4abdb5272a95389f",
-  guard: "86892b04d4bcc8269da16ca9b3178a8bf166a4b8f88f00d61e87faaa000537a9",
+  guard: "0f9c0a46e6655dc84de29a62fede8a94eb459ec10daeaa16dec2f54c8ca7127d",
   navfeed: "11237fcdf6f8312ac7020577e8ee470ab52e5dcf49c4052ebf6acf15ae81fafe",
   index: "285ce54c9da79d40f7faaaee844e13651bf2c98bfc1aaa0444dc57afd21a6538",
   oracle: "d841c5e2a665c7cf8cf26dce9591a4b1c0c7f5b446ff4519a64235234e477523",

@@ -1,0 +1,87 @@
+{
+ "summary": {
+  "window": {
+   "from": "2026-11-30T01:00:00.000Z",
+   "to": "2026-12-12T01:00:00.000Z"
+  },
+  "note": "backup = Binance bStocks <SYM>BUSDT, last traded 1m close; gap = largest |Coinbase NAV / Binance - 1| across the seven stocks, per minute of feed hours",
+  "coinbaseVsBinanceGapBps": {
+   "regularHours": {
+    "p50": 37,
+    "p90": 51,
+    "p99": 66,
+    "max": 107
+   },
+   "outsideRegularHours": {
+    "p50": 38,
+    "p90": 52,
+    "p99": 64,
+    "max": 778
+   }
+  },
+  "oldestBinanceTradeMinutes": {
+   "regularHours": {
+    "p50": 2,
+    "p90": 8,
+    "p99": 20,
+    "max": 34
+   },
+   "outsideRegularHours": {
+    "p50": 3,
+    "p90": 10,
+    "p99": 22,
+    "max": 40
+   }
+  },
+  "twoOfThreeAt3Percent": {
+   "backup_max_age 10 min": {
+    "regularHours": {
+     "minutes": 3900,
+     "blocked": "0.00%",
+     "fewerThanTwoFresh": "0.00%"
+    },
+    "outsideRegularHours": {
+     "minutes": 10500,
+     "blocked": "11.68%",
+     "fewerThanTwoFresh": "11.67%"
+    }
+   },
+   "backup_max_age 30 min": {
+    "regularHours": {
+     "minutes": 3900,
+     "blocked": "0.00%",
+     "fewerThanTwoFresh": "0.00%"
+    },
+    "outsideRegularHours": {
+     "minutes": 10500,
+     "blocked": "0.26%",
+     "fewerThanTwoFresh": "0.25%"
+    }
+   },
+   "backup_max_age 60 min": {
+    "regularHours": {
+     "minutes": 3900,
+     "blocked": "0.00%",
+     "fewerThanTwoFresh": "0.00%"
+    },
+    "outsideRegularHours": {
+     "minutes": 10500,
+     "blocked": "0.01%",
+     "fewerThanTwoFresh": "0.00%"
+    }
+   },
+   "backup_max_age 120 min": {
+    "regularHours": {
+     "minutes": 3900,
+     "blocked": "0.00%",
+     "fewerThanTwoFresh": "0.00%"
+    },
+    "outsideRegularHours": {
+     "minutes": 10500,
+     "blocked": "0.01%",
+     "fewerThanTwoFresh": "0.00%"
+    }
+   }
+  }
+ }
+}

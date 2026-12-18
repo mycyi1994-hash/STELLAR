@@ -56,16 +56,15 @@ test("a stricter consumer can stop quotes but cannot override a refusal", () => 
   }
 });
 
-test("outside regular hours the wider off-hours limit applies", () => {
+test("one gap limit at every hour; regular hours are still known", () => {
   assert.equal(regularHours(1_797_346_800n), true); // Tuesday 15 Dec 2026, 10:00 New York
   assert.equal(regularHours(1_797_346_800n - 4n * 3600n), false); // 06:00, pre-market
   assert.equal(regularHours(1_797_346_800n + 7n * 3600n), false); // 17:00, after-hours
   assert.equal(regularHours(1_797_692_400n), false); // Saturday
   const g = verdict.max_gap_bps;
-  const policy = { ...config, max_gap_bps: Math.max(1, g - 1), off_hours_gap_bps: Math.max(1, g) };
-  const expected = regularHours(time) && g > 1 ? "Price mismatch" : "Accepted";
-  assert.equal(verifyVerdict(verdict, policy, time).reason, expected);
-  assert.equal(verifyVerdict(verdict, { ...config, off_hours_gap_bps: config.max_gap_bps - 1 }, time).reason, "Invalid policy");
+  const tight = { ...config, max_gap_bps: Math.max(1, g - 1) };
+  assert.equal(verifyVerdict(verdict, tight, time).reason, g > 1 ? "Price mismatch" : "Accepted");
+  assert.equal(verifyVerdict(verdict, { ...config, max_gap_bps: 0 }, time).reason, "Invalid policy");
 });
 
 test("incomplete, inconsistent or future data fails closed", () => {

@@ -1,4 +1,5 @@
-// The two independent price sources Orbit7 relays to Stellar, all Chainlink AggregatorV3 with
+// The two Chainlink price sources Orbit7 relays to Stellar (the third, Binance bStocks, is in
+// binance.mjs), both AggregatorV3 with
 // 8 decimals. The relayer and the scripts check each feed's on-chain description() before using it.
 //
 // index: the Coinbase tokenized-stock NAV feeds on Base mainnet, live 24/5. They price the index.

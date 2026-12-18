@@ -15,9 +15,9 @@ export const TESTNET = Object.freeze({
   passphrase: "Test SDF Network ; September 2015",
   contracts: Object.freeze({
     clock: "CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7",
-    guard: "CBUNXTILKJCDJXE4MWVQGHIFZMI2TMK4FGEYXPZYC5EQSTZVPVRZJ64G",
-    vault: "CBDIQLNLVA2GMZD5TSSZZX2TT2ELXHNNYSFQACKSOUQB5HX3522L7I2M",
-    navfeed: "CC4DMS7G36CBXOPQYBZSRGXZ7LLG5WYTZZ6NPGIW5CR75Y4A3NSQR2J4",
+    guard: "CCOOHQG7WGRIT3R7NAII3MEJDSSNJCSMX5GL2UYLTGWT5I66OCKQVQ2U",
+    vault: "CCUA4A44JW2IZTAON7TMGDIP2LQBUNQMJ3BGZ45ZIRNMDFLKM6KYBDHS",
+    navfeed: "CBS54VK2PEZBCGLPJ7RSX5Y4SLEXJBUEAZV3GPFUJVNV5PELND62PBHB",
   }),
 });
 
@@ -41,15 +41,19 @@ export interface MarketStatus {
 }
 export interface GuardConfig {
   clock: string;
+  /** Coinbase NAV (Base): the price used when it agrees with another source. */
   primary: string;
+  /** Binance bStocks: confirms the primary at any hour, prices when it cannot. */
+  backup: string;
+  /** Chainlink (Arbitrum): a third vote in regular NYSE hours. */
   check: string;
-  /** Gap limit in regular NYSE hours. */
+  /** Largest gap allowed between the two sources that price a stock. */
   max_gap_bps: number;
-  /** Gap limit in pre-market, after-hours and overnight (the check feed holds the 16:00 price). */
-  off_hours_gap_bps?: number;
   max_age: bigint;
+  /** The backup's last trade may be at most this old to vote. */
+  backup_max_age: bigint;
   check_max_age: bigint;
-  /** The relayer and move limit both relays must keep; a change stops every price (reason 20). */
+  /** The relayer and move limit a relay must keep to vote; too few votes left is reason 20. */
   pins?: { tag: "Pinned"; values: [{ relayer: string; max_move_bps: number }] } | { tag: "Unpinned"; values?: void };
   /** A SEP-40 oracle (Reflector) that must show the dollar within max_depeg_bps of $1 (reason 19). */
   dollar?: { tag: "Checked"; values: [{ oracle: string; asset: string; max_depeg_bps: number; max_age: bigint }] } | { tag: "Unchecked"; values?: void };
@@ -152,15 +156,25 @@ export function regularHours(t: bigint): boolean {
   return !["Sat", "Sun"].includes(p.weekday) && min >= 570 && min < 960;
 }
 
+/** Per stock: which source priced it and which agreed (0 Coinbase, 1 Binance, 2 Arbitrum, 3 none),
+ * and a bit `1 << source` for each source that was live. */
+export interface SourcePick {
+  price: number;
+  check: number;
+  fresh: number;
+}
+export const SOURCE_NAMES = ["Coinbase", "Binance", "Arbitrum", "none"] as const;
+
 /**
- * Recheck a diagnostic response against a consumer's limits and current time.
- * With `off_hours_gap_bps`, that limit applies outside regular hours, as in the deployed guard.
+ * Recheck a diagnostic response against a consumer's limits and current time: each price and the
+ * source that agreed with it are within `max_gap_bps`, confirmed within `max_age`, and the agreeing
+ * round is at most `check_max_age` old (the longest any source may be).
  * This can reject a malformed or expired observation, never override the guard.
  * It does not authenticate an RPC server or a relayer.
  */
 export function verifyVerdict(
   verdict: Verdict,
-  config: Pick<GuardConfig, "max_gap_bps" | "off_hours_gap_bps" | "max_age" | "check_max_age">,
+  config: Pick<GuardConfig, "max_gap_bps" | "max_age" | "check_max_age">,
   now: bigint = BigInt(Math.floor(Date.now() / 1000)),
 ): { accepted: boolean; reason: string } {
   const reject = (reason: string) => ({ accepted: false, reason });
@@ -168,11 +182,9 @@ export function verifyVerdict(
   if (v.reason !== 0) return reject(reasonName(v.reason));
   if (!Number.isInteger(config.max_gap_bps) || config.max_gap_bps <= 0 || config.max_gap_bps > 10_000 ||
       typeof config.max_age !== "bigint" || config.max_age <= 0n ||
-      typeof config.check_max_age !== "bigint" || config.check_max_age <= 0n || typeof now !== "bigint" ||
-      (config.off_hours_gap_bps !== undefined && (!Number.isInteger(config.off_hours_gap_bps) ||
-        config.off_hours_gap_bps < config.max_gap_bps || config.off_hours_gap_bps > 10_000)))
+      typeof config.check_max_age !== "bigint" || config.check_max_age <= 0n || typeof now !== "bigint")
     return reject("Invalid policy");
-  const limit = BigInt(regularHours(now) ? config.max_gap_bps : config.off_hours_gap_bps ?? config.max_gap_bps);
+  const limit = BigInt(config.max_gap_bps);
   const m = v.market;
   if (!m || m.state !== 0 || typeof m.stretch_open !== "bigint" || m.stretch_open <= 0n ||
       typeof m.closes_at !== "bigint" || now < m.stretch_open || now >= m.closes_at)
@@ -203,7 +215,7 @@ export function verifyVerdict(
  * snapshot even when both individual reads succeeded. No authentication of RPC providers. */
 export function collateralCheck(v: Verdict, nav: NavInfo, quote: PriceData | null, now = BigInt(Math.floor(Date.now()/1000))) {
   const reject = (reason:string) => ({ accepted:false as const, reason, price:null });
-  const guard = verifyVerdict(v, {max_age:300n,check_max_age:172800n,max_gap_bps:300,off_hours_gap_bps:800}, now);
+  const guard = verifyVerdict(v, {max_age:300n,check_max_age:172800n,max_gap_bps:300}, now);
   if (!guard.accepted) return reject(guard.reason);
   if (v.prices.length !== SYMBOLS.length) return reject("Incomplete basket");
   if (!nav.live || nav.blocked_by !== 0 || nav.state !== 0 || !quote) return reject("Quote withheld");
@@ -330,6 +342,9 @@ export class Orbit7 {
 
   readonly guard = {
     config: () => this.read<GuardConfig>(this.contracts.guard, "config"),
+    /** Per stock: which source priced it, which agreed, and which were live. */
+    sources: (symbols: readonly Symbol[] = SYMBOLS) =>
+      this.read<SourcePick[]>(this.contracts.guard, "sources", { assets: basket(symbols) }),
     /** USDC on the guard's dollar oracle (Reflector), or null if the guard has no dollar check. */
     dollar: async () => (await this.read<DollarQuote | undefined>(this.contracts.guard, "dollar")) ?? null,
     /** Returns null if the guard withholds this SEP-40 price. */

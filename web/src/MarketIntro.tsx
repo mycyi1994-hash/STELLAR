@@ -31,7 +31,7 @@ export function ProofLink() {
   return (
     <a href="#studio/proof" className="market-proof">
       <span><b>Proof center <ArrowUpRight size={16} /></b>
-        <span>Verify all 14 Chainlink prices on Base and Arbitrum.</span>
+        <span>Verify all 21 stored prices against Chainlink and Binance.</span>
       </span>
       <svg aria-hidden="true" viewBox="0 0 180 126" fill="none">
         <defs>

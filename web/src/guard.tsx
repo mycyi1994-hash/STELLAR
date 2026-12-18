@@ -7,7 +7,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2 } from "lucide-react";
 import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
-import { FILL_DELAY, Guard, History, MAX_GAP, RANGES, gapLimit, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
+import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
 import { Head } from "./ui";
 import { Badge, Chart, Pt } from "./viz";
 
@@ -39,7 +39,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   const fresh = now - Number(n.oldest_check);
   const checks: { k: string; icon: ReactNode; v: string; state: string; meter?: number; tip: string }[] = [
     { k: "US market", icon: g.open ? <Clock size={22} /> : <Moon size={22} />, v: g.open ? "Open" : "Closed", state: g.open ? "ok" : "off", tip: "US market hours, from the MarketClock contract" },
-    { k: "Largest gap", icon: <Scale size={22} />, v: `${(gap / 100).toFixed(2)}%`, state: g.gap, meter: Math.min(1, gap / limit), tip: `Largest gap between the two Chainlink sources · limit ${limit / 100}%${limit > MAX_GAP ? " outside regular hours" : ""}` },
+    { k: "Largest gap", icon: <Scale size={22} />, v: `${(gap / 100).toFixed(2)}%`, state: g.gap, meter: Math.min(1, gap / limit), tip: `Largest gap between the two sources that price a stock · limit ${limit / 100}%` },
     { k: "Price age", icon: <Radio size={22} />, v: age(fresh), state: g.fresh, meter: Math.min(1, fresh / MAX_AGE), tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` },
     { k: "Min. fill delay", icon: <Timer size={22} />, v: `+${FILL_DELAY}s`, state: "ok", tip: "An order fills only at a price confirmed after it was placed" },
   ];
@@ -159,26 +159,29 @@ function ymdAfter(y: number, m: number, d: number): [number, number, number] {
   return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()];
 }
 
-/* ---------- each stock's two prices now ---------- */
+/* ---------- each stock's agreeing prices now ---------- */
 function GapNow({ m, now }: { m: Market; now: number }) {
+  const pick = (i: number) => m.sources?.[i];
   const [prices, setPrices] = useState(false);
   const limit = gapLimit(now);
   const scale = Math.max(limit * 1.5, ...m.components.map(c => c.gap_bps));
   return (
     <div className="card">
-      <Head icon={<Scale size={18} />} title="Base vs Arbitrum" right={<span className="limit-label">{limit / 100}% limit</span>} />
+      <Head icon={<Scale size={18} />} title="Two of three agree" right={<span className="limit-label">{limit / 100}% limit</span>} />
       <button className="gap-switch" aria-pressed={prices} onClick={() => setPrices(!prices)}>
         {prices ? "Show gap bars" : "Compare source prices"}
       </button>
-      {prices && <div className="gap-labels"><span>Stock</span><span>Base</span><span>Arbitrum</span><span>Gap</span></div>}
+      {prices && <div className="gap-labels"><span>Stock</span><span>Price</span><span>Agreed</span><span>Gap</span></div>}
       <div className={"gaps" + (prices ? " prices" : "")}>
-        {m.components.map((c) => {
+        {m.components.map((c, i) => {
+          const p = pick(i);
+          const by = p ? `${SOURCE[p.price]} · ${SOURCE[p.check]}` : "";
           const f = Math.min(1, c.gap_bps / scale);
           const tone = c.gap_bps > limit ? "bad" : c.gap_bps > limit / 2 ? "warm" : "ok";
           return (
-            <div key={c.symbol} className="gap-row" title={`${NAMES[c.symbol]}: Base $${fmt(c.price, 8)} · Arbitrum $${fmt(c.check_price, 8)}`}>
+            <div key={c.symbol} className="gap-row" title={`${NAMES[c.symbol]}: ${p ? SOURCE[p.price] : "price"} $${fmt(c.price, 8)} · ${p ? SOURCE[p.check] : "agreed"} $${fmt(c.check_price, 8)}`}>
               {!prices && <Badge sym={c.symbol} size={26} />}
-              <b className="gap-sym">{c.symbol}</b>
+              <b className="gap-sym" title={by}>{c.symbol}</b>
               {prices ? <>
                 <span>${fmt(c.price, 8, 2)}</span>
                 <span>${fmt(c.check_price, 8, 2)}</span>
@@ -362,19 +365,24 @@ function Proof() {
 function Pipeline({ m, now }: { m: Market; now: number }) {
   const rows: [ReactNode, string, string][] = [
     [<Clock size={16} />, "Market clock", C.clock],
-    [<Radio size={16} />, "Index prices", C.indexRelay],
-    [<Scale size={16} />, "Check prices", C.checkRelay],
+    [<Radio size={16} />, "Coinbase prices", C.indexRelay],
+    [<Radio size={16} />, "Binance prices", C.backupRelay],
+    [<Scale size={16} />, "Arbitrum prices", C.checkRelay],
     [<ShieldCheck size={16} />, "Price guard", C.guard],
     [<OrbitIcon size={16} />, "Vault · sMAG7", C.vault],
     [<CircleDollarSign size={16} />, "USDC · Circle", C.usd],
   ];
   return (
     <Fold label="How it works" head={<Head icon={<Server size={18} />} title="How it works" />}>
-      <div className="pipe" aria-label="Two Chainlink prices, copied by a relayer, pass the checks before an order fills">
+      <div className="pipe" aria-label="Three price sources, copied by a relayer; two must agree before an order fills">
         <div className="pipe-src">
           <div className="node src">
             <b>Chainlink</b>
             <span>Base</span>
+          </div>
+          <div className="node src">
+            <b>Binance</b>
+            <span>bStocks</span>
           </div>
           <div className="node src">
             <b>Chainlink</b>
@@ -396,9 +404,9 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
             <Clock size={22} />
             <small>Open</small>
           </span>
-          <span title={`Gap under ${gapLimit(now) / 100}%`}>
+          <span title={`Two of three sources within ${gapLimit(now) / 100}%`}>
             <Scale size={22} />
-            <small>&lt; {gapLimit(now) / 100}%</small>
+            <small>2 of 3</small>
           </span>
           <span title={`Price confirmed ${FILL_DELAY}s after the order`}>
             <Timer size={22} />

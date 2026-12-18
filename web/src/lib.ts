@@ -5,11 +5,10 @@ import type { Pt } from "./viz";
 
 export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
 export const FILL_DELAY = DEPLOY.config.fill_delay;
-/** The guard's gap limit in regular NYSE hours. */
+/** The guard's gap limit: the two sources that price a stock must be this close, at every hour. */
 export const MAX_GAP = DEPLOY.guard.max_gap_bps;
-/** The wider limit in pre-market, after-hours and overnight, when the Arbitrum check feed holds the
- * last regular-hours price while the Base feed keeps trading. */
-export const OFF_HOURS_GAP: number = DEPLOY.guard.off_hours_gap_bps ?? MAX_GAP;
+/** Source names in the guard's order: 0 primary, 1 backup, 2 check, 3 none. */
+export const SOURCE = ["Coinbase", "Binance", "Arbitrum", "—"] as const;
 /** Whether `t` is in regular NYSE hours (09:30 to 16:00 New York, Monday to Friday). Holidays and
  * early closes need no check here: the guard only asks while the market clock says open, and an
  * early close ends the whole session at 13:00. */
@@ -19,8 +18,8 @@ export function regularHours(t: number) {
   const min = p.h * 60 + p.min;
   return wd >= 1 && wd <= 5 && min >= 570 && min < 960;
 }
-/** The gap limit the guard applies at `t`. */
-export const gapLimit = (t: number = Date.now() / 1000) => (regularHours(t) ? MAX_GAP : OFF_HOURS_GAP);
+/** The gap limit the guard applies (the same at every hour; `t` is kept for callers). */
+export const gapLimit = (_t?: number) => MAX_GAP;
 export const CAP_BPS = DEPLOY.config.cap_bps;
 
 export type Toast = { kind: "ok" | "err"; text: string; href?: string } | null;

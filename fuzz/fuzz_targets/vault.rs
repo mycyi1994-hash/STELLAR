@@ -159,16 +159,17 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
             ),
         )
     };
-    let (relay_id, check_id) = (relay("index"), relay("check"));
+    let (relay_id, backup_id, check_id) = (relay("index"), relay("backup"), relay("check"));
     let guard = env.register(
         PriceGuard,
         (GuardConfig {
             clock: env.register(MarketClock, ()),
             primary: relay_id.clone(),
+            backup: backup_id,
             check: check_id.clone(),
             max_gap_bps: 300,
-            off_hours_gap_bps: 300,
             max_age: 300,
+            backup_max_age: 3_600,
             check_max_age: 2 * 86_400,
             pins: RelayPins::Unpinned,
             dollar: DollarRule::Unchecked,

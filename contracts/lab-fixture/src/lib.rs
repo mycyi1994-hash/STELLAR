@@ -134,10 +134,11 @@ mod test {
             (GuardConfig {
                 clock: primary.clone(),
                 primary,
+                backup: fixture(price),
                 check: fixture(price),
                 max_gap_bps: 300,
-                off_hours_gap_bps: 300,
                 max_age: 300,
+                backup_max_age: 172800,
                 check_max_age: 172800,
                 pins: RelayPins::Unpinned,
                 dollar: DollarRule::Unchecked,

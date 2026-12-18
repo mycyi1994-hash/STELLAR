@@ -1,21 +1,26 @@
 // The price guard refusing, on-chain, with a transaction for every step.
 //
-// Deploys a private copy of the guard and the vault on two price relays that this script controls,
-// from the code already on testnet (the same wasm as the live deployment; no Rust needed), and plays
-// scripted prices through it:
+// Deploys a private copy of the guard and the vault on three price relays that this script controls
+// (standing in for Coinbase, Binance and Arbitrum), from the code already on testnet (the same wasm
+// as the live deployment; no Rust needed), and plays scripted prices through it:
 //
 //   1. a price from before the session opened  -> the order waits (held: stale)
-//   2. fresh prices that agree                 -> it fills
-//   3. the second source 5% away on one stock  -> the next order waits (held: sources disagree)
-//   4. the sources back within 3%              -> it fills
-//   5. no relayer confirmation for 60 s        -> the next order waits (held: stale)
-//   6. confirmed again                         -> it fills
-//   7. a buy that would push holder claims past 80% of the LPs' equity -> refunded (cap)
-//   8. a buy above the per-order limit         -> refused before it is sent
-//   9. USDC at $0.96 on the dollar oracle      -> the next order waits (held: USDC off peg)
-//  10. back at $1                              -> it fills
-//  11. the relay admin rotates a relayer       -> the next order waits (held: relay changed)
-//  12. the relayer is put back                 -> it fills
+//   2. fresh prices, all three agree           -> it fills
+//   3. Coinbase 10% away on NVDA               -> in regular hours Binance and Arbitrum outvote it and
+//                                                 the order fills at Binance's price; outside them
+//                                                 only two vote, so it waits (held: disagree)
+//   4. all three apart on NVDA                 -> the next order waits (held: sources disagree)
+//   5. back within 3%                          -> it fills
+//   6. no relayer confirmation for 60 s        -> the next order waits (held: stale)
+//   7. Coinbase silent, the others confirmed   -> in regular hours it fills on Binance and
+//                                                 Arbitrum; outside them it waits (held: stale)
+//   8. a buy that would push holder claims past 80% of the LPs' equity -> refunded (cap)
+//   9. a buy above the per-order limit         -> refused before it is sent
+//  10. USDC at $0.96 on the dollar oracle      -> the next order waits (held: USDC off peg)
+//  11. back at $1                              -> it fills
+//  12. one relay's admin rotates its relayer   -> that relay loses its vote; the order still fills
+//  13. a second relay is rotated               -> the next order waits (held: relay changed)
+//  14. both relayers are put back              -> it fills
 //
 // The live guard reads USDC from Reflector's oracle; here a third scripted relay stands in for it, so
 // the dollar can be moved on purpose.
@@ -82,16 +87,19 @@ async function deploy(fromId, args) {
 
 const relayArgs = (source) => ({ admin: me, relayer: me, source, assets: SYMBOLS, max_move_bps: 3000 });
 const primary = await deploy(d.contracts.indexRelay, relayArgs("scenario: scripted copy of the index prices"));
+const backup = await deploy(d.contracts.indexRelay, relayArgs("scenario: scripted backup prices"));
 const check = await deploy(d.contracts.checkRelay, relayArgs("scenario: scripted check prices"));
+const RELAYS = { primary, backup, check };
 const dollar = await deploy(d.contracts.indexRelay, { ...relayArgs("scenario: scripted USDC/USD, standing in for Reflector"), assets: ["USDC"] });
 const guard = await deploy(d.contracts.guard, {
   cfg: {
     clock: d.contracts.clock,
     primary: primary.options.contractId,
+    backup: backup.options.contractId,
     check: check.options.contractId,
     max_gap_bps: 300,
-    off_hours_gap_bps: 800,
     max_age: MAX_AGE,
+    backup_max_age: 3600,
     check_max_age: 3600,
     pins: { tag: "Pinned", values: [{ relayer: me, max_move_bps: 3000 }] },
     dollar: { tag: "Checked", values: [{ oracle: dollar.options.contractId, asset: "USDC", max_depeg_bps: 200, max_age: 3600 }] },
@@ -113,6 +121,7 @@ const vault = await deploy(d.contracts.vault, {
 });
 const ids = {
   primary: primary.options.contractId,
+  backup: backup.options.contractId,
   check: check.options.contractId,
   dollar: dollar.options.contractId,
   guard: guard.options.contractId,
@@ -124,9 +133,9 @@ console.log(`private copy: guard ${ids.guard}, vault ${ids.vault}\n`);
 const live = (await (await client(d, d.contracts.indexRelay)).quotes({ assets: SYMBOLS })).result.map((q) => BigInt(q.price));
 let round = 0n;
 let lastTime = 0;
-const last = { primary: null, check: null };
+const last = { primary: null, backup: null, check: null };
 async function post(which, prices, sourceTime) {
-  const c = which === "primary" ? primary : check;
+  const c = RELAYS[which];
   const t = sourceTime ?? Math.max(lastTime + 1, Math.floor(Date.now() / 1000) - 15);
   if (!sourceTime) lastTime = t;
   round += 1n;
@@ -141,11 +150,11 @@ async function setDollar(price) {
   round += 1n;
   return send(await dollar.post({ posts: [{ asset: "USDC", price, source_time: dollarTime, round }] }));
 }
-/** The relayer's heartbeat: the same rounds, confirmed now. */
-async function heartbeat() {
-  for (const which of ["primary", "check"]) {
+/** The relayer's heartbeat: the same rounds, confirmed now (on the relays named). */
+async function heartbeat(which3 = ["primary", "backup", "check"]) {
+  for (const which of which3) {
     const l = last[which];
-    const c = which === "primary" ? primary : check;
+    const c = RELAYS[which];
     await send(await c.post({ posts: SYMBOLS.map((asset, i) => ({ asset, price: l.prices[i], source_time: l.t, round: l.round })) }));
   }
 }
@@ -174,9 +183,9 @@ async function place(dollars) {
   return send(await buyer.place_buy({ user: me, usd_in: BigInt(dollars) * D }));
 }
 /** Wait out the fill delay, confirm prices (unless told not to), settle; describe what happened. */
-async function settle({ confirm = true, wait = FILL_DELAY + 3 } = {}) {
+async function settle({ confirm = true, wait = FILL_DELAY + 3, relays } = {}) {
   await sleep(wait);
-  if (confirm) await heartbeat();
+  if (confirm) await heartbeat(relays);
   // A settle that only records why orders wait writes no state, so the SDK takes it for a read call;
   // send it anyway so the reason is on-chain.
   const tx = await buyer.settle({ max: 10 });
@@ -191,83 +200,113 @@ async function settle({ confirm = true, wait = FILL_DELAY + 3 } = {}) {
   return { hash, got: "nothing" };
 }
 
+// Whether the Arbitrum feed votes now (regular NYSE hours; the guard's own calendar decides).
+const NY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+const regular = () => {
+  const p = Object.fromEntries(NY.formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const m = Number(p.hour) * 60 + Number(p.minute);
+  return !["Sat", "Sun"].includes(p.weekday) && m >= 570 && m < 960;
+};
+const NAMES = ["Coinbase", "Binance", "Arbitrum", "none"];
+const all = async (prices, t) => {
+  for (const w of ["primary", "backup", "check"]) await post(w, prices, t);
+};
+
 // 1. Prices from before this session opened: Friday's close, confirmed now. USDC is at $1.
 await setDollar(100_000_000n);
 const before = Number(st.stretch_open) - 3600;
-await post("primary", live, before);
-await post("check", live, before);
+await all(live, before);
 await send(await (await client(d, ids.vault, kp.secret())).start());
 await place(50);
 let r = await settle();
 record("1. a price from before the session opened", "held: stale price", r.got, r.hash);
 
 // 2. Fresh prices that agree. An LP funds the pool first.
-await post("primary", live);
-await post("check", live);
+await all(live);
 await send(await buyer.lp_deposit({ user: me, usd_in: 300n * D }));
 r = await settle();
-record("2. fresh prices, both sources agree", "filled", r.got, r.hash);
+record("2. fresh prices, all three agree", "filled", r.got, r.hash);
 
-// 3. The second source puts NVDA 10% higher: past both the regular-hours 3% and the off-hours 8%.
+// 3. Coinbase puts NVDA 10% higher; Binance and Arbitrum do not.
 const nvda = SYMBOLS.indexOf("NVDA");
-const apart = live.map((p, i) => (i === nvda ? (p * 110n) / 100n : p));
-await post("check", apart);
+const scale = (pct) => live.map((p, i) => (i === nvda ? (p * BigInt(100 + pct)) / 100n : p));
+const reg = regular();
+await post("primary", scale(10));
 await place(50);
 r = await settle();
-const v = (await guard.verdict({ assets: SYMBOLS })).result;
-record("3. second source 10% away on NVDA", "held: sources disagree", r.got, r.hash);
-const lim = Number((await guard.gap_limit()).result);
-console.log(`    guard: gap ${(v.max_gap_bps / 100).toFixed(2)}% > ${(lim / 100).toFixed(2)}% (${lim > 300 ? "outside" : "in"} regular hours)`);
+record(`3. Coinbase 10% away on NVDA (${reg ? "regular hours" : "outside regular hours"})`, reg ? "filled" : "held: sources disagree", r.got, r.hash);
+const pick = (await guard.sources({ assets: SYMBOLS })).result[nvda];
+console.log(`    guard: NVDA priced by ${NAMES[pick.price]}, agreed by ${NAMES[pick.check]}`);
+
+// 4. All three apart on NVDA: no pair within 3%.
+await post("backup", scale(5));
+await post("check", scale(-5));
+await place(50);
+r = await settle();
+record("4. all three sources apart on NVDA", "held: sources disagree", r.got, r.hash);
 let refused = await attempt(guard.prices({ assets: SYMBOLS }));
 record("   guard.prices(), as any app would call it", "refused: #9 PriceMismatch", refused);
 
-// 4. Back within 3%.
-await post("check", live.map((p, i) => (i === nvda ? (p * 102n) / 100n : p)));
+// 5. Back within 3%.
+await all(scale(1));
 r = await settle();
-record("4. second source back within 3%", "filled", r.got, r.hash);
+record("5. sources back within 3%", "filled", r.got, r.hash);
 
-// 5. The relayer goes quiet for longer than the guard allows.
+// 6. The relayer goes quiet for longer than the guard allows.
 await place(50);
 r = await settle({ confirm: false, wait: MAX_AGE + 5 });
-record(`5. no confirmation for ${MAX_AGE + 5}s`, "held: stale price", r.got, r.hash);
+record(`6. no confirmation for ${MAX_AGE + 5}s`, "held: stale price", r.got, r.hash);
 
-// 6. Confirmed again.
-r = await settle();
-record("6. confirmed again", "filled", r.got, r.hash);
+// 7. Coinbase stays silent; Binance and Arbitrum are confirmed.
+const reg7 = regular();
+r = await settle({ relays: ["backup", "check"] });
+record(`7. Coinbase silent, the others confirmed (${reg7 ? "regular hours" : "outside regular hours"})`, reg7 ? "filled" : "held: stale price", r.got, r.hash);
+if (!reg7) {
+  r = await settle();
+  record("   Coinbase confirmed again", "filled", r.got, r.hash);
+}
 
-// 7. Holders would own more than 80% of the LPs' equity.
+// 8. Holders would own more than 80% of the LPs' equity.
 await place(150);
 r = await settle();
-record("7. a buy past the exposure cap", "refunded: exposure cap", r.got, r.hash);
+record("8. a buy past the exposure cap", "refunded: exposure cap", r.got, r.hash);
 
-// 8. Above the per-order limit ($200 here): refused before anything is sent.
+// 9. Above the per-order limit ($200 here): refused before anything is sent.
 refused = await attempt(buyer.place_buy({ user: me, usd_in: 250n * D }));
-record("8. a $250 order above the $200 limit", "refused: #8 TradeTooLarge", refused);
+record("9. a $250 order above the $200 limit", "refused: #8 TradeTooLarge", refused);
 
-// 9. USDC slips to $0.96 on the dollar oracle: prices are in dollars, buyers pay in USDC.
+// 10. USDC slips to $0.96 on the dollar oracle: prices are in dollars, buyers pay in USDC.
 await setDollar(96_000_000n);
 await place(50);
 r = await settle();
-record("9. USDC at $0.96 on the dollar oracle", "held: USDC off peg", r.got, r.hash);
+record("10. USDC at $0.96 on the dollar oracle", "held: USDC off peg", r.got, r.hash);
 refused = await attempt(guard.prices({ assets: SYMBOLS }));
 record("   guard.prices(), as any app would call it", "refused: #19 DollarOffPeg", refused);
 
-// 10. Back at $1.
+// 11. Back at $1.
 await setDollar(99_950_000n);
 r = await settle();
-record("10. USDC back at $1", "filled", r.got, r.hash);
+record("11. USDC back at $1", "filled", r.got, r.hash);
 
-// 11. The check relay's admin hands it to another relayer: the guard stops every price.
-const relayAdmin = await client(d, ids.check, kp.secret());
+// 12. The check relay's admin hands it to another relayer: it loses its vote, two remain.
+const checkAdmin = await client(d, ids.check, kp.secret());
+const backupAdmin = await client(d, ids.backup, kp.secret());
 await place(25);
-const rotated = await send(await relayAdmin.set_relayer({ relayer: Keypair.random().publicKey() }));
-r = await settle({ confirm: false });
-record("11. the relay admin rotates the check relayer", "held: relay changed", r.got, r.hash ?? rotated);
+await send(await checkAdmin.set_relayer({ relayer: Keypair.random().publicKey() }));
+r = await settle({ relays: ["primary", "backup"] });
+record("12. the Arbitrum relay is rotated: it loses its vote", "filled", r.got, r.hash);
 
-// 12. Put back: the same relayer the guard was deployed with.
-await send(await relayAdmin.set_relayer({ relayer: me }));
+// 13. The backup relay is rotated too: one vote left, so every price stops.
+await place(25);
+const rotated = await send(await backupAdmin.set_relayer({ relayer: Keypair.random().publicKey() }));
+r = await settle({ relays: ["primary"] });
+record("13. the Binance relay is rotated too", "held: relay changed", r.got, r.hash ?? rotated);
+
+// 14. Put back: the relayer the guard was deployed with.
+await send(await checkAdmin.set_relayer({ relayer: me }));
+await send(await backupAdmin.set_relayer({ relayer: me }));
 r = await settle();
-record("12. the relayer is put back", "filled", r.got, r.hash);
+record("14. both relayers are put back", "filled", r.got, r.hash);
 
 const out = new URL("../deployments/scenarios-testnet.json", import.meta.url);
 writeFileSync(

@@ -2,8 +2,8 @@
 // what the index holds, and its key numbers. Tap a stock to chart both of its Chainlink prices.
 import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
-import { Component, DEPLOY, Holdings, Market, NAMES, fmt, usd7 } from "./chain";
-import { History, gapLimit, RANGES, Range, age, money, pctText, slice, useNarrow } from "./lib";
+import { Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
+import { History, gapLimit, RANGES, Range, SOURCE, age, money, pctText, slice, useNarrow } from "./lib";
 import { IndexName } from "./MarketIntro";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
 
@@ -210,7 +210,7 @@ export function Stats({ m, focus, now }: { m: Market; focus: string | null; now:
   const cap = (m.pool.supply * m.nav.nav) / 100_000_000n;
   const day = (t: bigint) => (t > 0n ? new Date(Number(t) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—");
   const rows: [string, string, string?][] = c
-    ? stockRows(c, now)
+    ? stockRows(c, now, m.sources?.[m.components.indexOf(c)])
     : [
         ["Market cap", usd7(cap, 0), "sMAG7 supply × price"],
         ["Supply", fmt(m.pool.supply, 7, 2), "sMAG7 in circulation"],
@@ -236,13 +236,15 @@ export function Stats({ m, focus, now }: { m: Market; focus: string | null; now:
   );
 }
 
-function stockRows(c: Component, now: number): [string, string, string?][] {
+function stockRows(c: Component, now: number, p?: Pick): [string, string, string?][] {
+  const by = p ? SOURCE[p.price] : "Coinbase";
+  const ok = p ? SOURCE[p.check] : "second source";
   return [
     ["Weight", `${(c.weight_bps / 100).toFixed(1)}%`, "Share of the index"],
     ["Per sMAG7", usd7(c.value / 10n, 2), "Value of this stock inside one sMAG7"],
-    ["Base price", `$${fmt(c.price, 8)}`, "Chainlink tokenized-stock NAV on Base: prices the index"],
-    ["Arbitrum price", `$${fmt(c.check_price, 8)}`, "Chainlink US stock price on Arbitrum: checks every price"],
-    ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait above ${gapLimit() / 100}%`],
+    [`Price · ${by}`, `$${fmt(c.price, 8)}`, "The price in use: Coinbase's NAV on Base, or Binance's if Coinbase is down or outvoted"],
+    [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "A second source must agree: Binance at any hour, Chainlink on Arbitrum in regular hours"],
+    ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait unless two sources are within ${gapLimit() / 100}%`],
     ["Updated", `${age(now - Number(c.source_time))} ago`, "Age of the Chainlink round"],
   ];
 }

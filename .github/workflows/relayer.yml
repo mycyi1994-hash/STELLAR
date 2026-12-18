@@ -19,6 +19,7 @@ on:
       - tools/stellar.mjs
       - tools/feeds.mjs
       - tools/chainlink.mjs
+      - tools/binance.mjs
 concurrency:
   group: relayer
   cancel-in-progress: ${{ github.event_name == 'push' }}

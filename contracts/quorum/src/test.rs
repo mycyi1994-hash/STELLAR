@@ -174,10 +174,11 @@ fn real_guard_stops_on_outage_and_only_recovers_after_both_sources_reconfirm() {
         (GuardConfig {
             clock,
             primary: q.address.clone(),
+            backup: env.register(Quorum, (q.config(),)),
             check,
             max_gap_bps: 300,
-            off_hours_gap_bps: 300,
             max_age: 300,
+            backup_max_age: 3600,
             check_max_age: 3600,
             pins: RelayPins::Unpinned,
             dollar: DollarRule::Unchecked,

@@ -1,25 +1,27 @@
 //! PriceGuard: a US stock price only when it can be trusted, as a contract any Soroban protocol can
 //! call.
 //!
-//! A lending market, a vault or an exchange that prices tokenized stocks has to ask three questions
+//! A lending market, a vault or an exchange that prices tokenized stocks has to ask four questions
 //! before it uses a price, and this contract answers them in one call for any set of tickers:
 //!
 //! 1. **Is the market in session?** `MarketClock` says whether the US equity feeds are live, and
 //!    every price must have been set during the current session: never a price frozen across a
 //!    weekend, a holiday or an early close.
-//! 2. **Is the price fresh?** Both relays must have confirmed their prices within `max_age` seconds,
-//!    and the check source's own round may be at most `check_max_age` old.
-//! 3. **Does an independent source agree?** The `primary` relay prices; the `check` relay carries a
-//!    different feed of the same stocks. If any asked-for stock differs by more than `max_gap_bps`,
-//!    the price is refused. The check feed only moves in regular NYSE hours, so in pre-market,
-//!    after-hours and overnight it holds the last regular price, and the wider
-//!    `off_hours_gap_bps` applies (`MarketClock`'s calendar decides which hours are regular).
-//! 4. **Is the dollar still a dollar?** Prices are in US dollars, but buyers pay in USDC. A third,
+//! 2. **Do two fresh sources agree?** Three relays carry the same stocks: `primary` (the price
+//!    used), `backup` (a second market, trading around the clock) and `check` (a feed that only
+//!    moves in regular NYSE hours, so it votes only then). A source votes when its relayer has
+//!    confirmed it within `max_age` seconds and its own round is recent (`backup_max_age`,
+//!    `check_max_age`). A stock is priced when two voting sources are within `max_gap_bps`: primary
+//!    and backup first, then primary and check, then backup and check, and the price is the first
+//!    source of the pair. One source that is down, late or wrong cannot stop or move a price alone.
+//!    Outside regular hours only primary and backup vote, so both must be live and agree.
+//! 3. **Is the dollar still a dollar?** Prices are in US dollars, but buyers pay in USDC. A
 //!    separate oracle (Reflector's SEP-40 feed on Stellar) must show USDC within `max_depeg_bps` of
 //!    $1, confirmed within `dollar_max_age`.
-//! 5. **Is the relay still run by the same key?** Each relay's admin can rotate its relayer or raise
-//!    its per-post move limit. The guard pins both at deployment and refuses every price once either
-//!    changes, so a relay admin can stop prices but never swap in a new price source.
+//! 4. **Is each relay still run by the same key?** A relay's admin can rotate its relayer or raise
+//!    its per-post move limit. The guard pins both at deployment, and a relay that differs loses its
+//!    vote, so a relay admin can never swap in a new price source. If too few votes remain, the
+//!    refusal is `RelayChanged`.
 //!
 //! The limits are fixed when the guard is deployed. It has no admin, no storage beyond that
 //! configuration and no upgrade path, so a consumer can check once what it trusts.
@@ -102,20 +104,21 @@ pub trait Clock {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GuardConfig {
     pub clock: Address,
-    /// The relay whose prices are used.
+    /// The relay whose prices are used when it agrees with another source.
     pub primary: Address,
-    /// An independent feed of the same stocks, used only to check `primary`.
+    /// A second market for the same stocks: confirms `primary`, and prices when `primary` cannot.
+    pub backup: Address,
+    /// A feed that moves in regular NYSE hours only: a third vote then.
     pub check: Address,
-    /// Largest gap allowed between the two sources for any stock during regular NYSE hours.
+    /// Largest gap allowed between the two sources that price a stock.
     pub max_gap_bps: u32,
-    /// Largest gap allowed in pre-market, after-hours and overnight, when the check feed holds the
-    /// last regular-hours price while the primary keeps trading. At least `max_gap_bps`.
-    pub off_hours_gap_bps: u32,
-    /// Both relays must have confirmed their prices within this many seconds.
+    /// A source votes only if its relayer confirmed it within this many seconds.
     pub max_age: u64,
-    /// The check source's own round may be at most this old (it may pause outside exchange hours).
+    /// The backup's own round may be at most this old (a thin market may not trade every minute).
+    pub backup_max_age: u64,
+    /// The check source's own round may be at most this old.
     pub check_max_age: u64,
-    /// The relayer and move limit both relays must keep, if pinned.
+    /// The relayer and move limit every relay must keep to vote, if pinned.
     pub pins: RelayPins,
     /// The check that buyers' dollars are still worth $1, if set.
     pub dollar: DollarRule,
@@ -135,7 +138,7 @@ pub enum DollarRule {
     Checked(DollarCheck),
 }
 
-/// What both relays must still have: a rotated relayer or a raised move limit stops every price.
+/// What a relay must still have to vote: a rotated relayer or a raised move limit drops it.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Pins {
@@ -170,20 +173,22 @@ pub struct DollarQuote {
 pub struct Verdict {
     /// 0 when every price may be used; else the `Error` code that stops them.
     pub reason: u32,
+    /// The price of each stock, from the source that priced it (see `sources`).
     pub prices: Vec<i128>,
+    /// The price of the source that agreed with it.
     pub checks: Vec<i128>,
-    /// Gap between the two sources per stock, in basis points of the check price.
+    /// Gap between the two per stock, in basis points of the agreeing price.
     pub gaps: Vec<u32>,
-    /// Source (`updatedAt`) time of each primary price.
+    /// Source (`updatedAt`) time of each price used.
     pub source_times: Vec<u64>,
     pub max_gap_bps: u32,
-    /// Oldest source time among the primary prices.
+    /// Oldest source time among the prices used.
     pub oldest_source: u64,
-    /// Oldest relayer confirmation of the primary prices.
+    /// Oldest relayer confirmation of the prices used.
     pub primary_confirmed: u64,
-    /// Oldest relayer confirmation across both relays.
+    /// Oldest relayer confirmation across the prices used and the agreeing ones.
     pub oldest_confirmed: u64,
-    /// Oldest source time among the check prices.
+    /// Oldest source time among the agreeing prices.
     pub check_oldest_source: u64,
     pub market: MarketStatus,
 }
@@ -266,16 +271,8 @@ fn dollar_quote(env: &Env, check: &DollarCheck) -> DollarQuote {
     }
 }
 
-/// Why the relays or the dollar stop every price at `now`, or None.
-fn outside_checks(env: &Env, cfg: &GuardConfig, now: u64) -> Option<Error> {
-    if let RelayPins::Pinned(pins) = &cfg.pins {
-        for relay in [&cfg.primary, &cfg.check] {
-            let r = RelayClient::new(env, relay);
-            if r.relayer() != pins.relayer || r.max_move_bps() != pins.max_move_bps {
-                return Some(Error::RelayChanged);
-            }
-        }
-    }
+/// Why the dollar stops every price at `now`, or None.
+fn dollar_check(env: &Env, cfg: &GuardConfig, now: u64) -> Option<Error> {
     if let DollarRule::Checked(check) = &cfg.dollar {
         let q = dollar_quote(env, check);
         if q.price <= 0 || now > q.time.saturating_add(check.max_age) {
@@ -288,10 +285,84 @@ fn outside_checks(env: &Env, cfg: &GuardConfig, now: u64) -> Option<Error> {
     None
 }
 
-fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> Verdict {
-    let main = RelayClient::new(env, &cfg.primary).quotes(assets);
-    let chk = RelayClient::new(env, &cfg.check).quotes(assets);
+/// A source the guard reads: 0 primary, 1 backup, 2 check. `NONE` marks a missing one.
+pub const PRIMARY: u32 = 0;
+pub const BACKUP: u32 = 1;
+pub const CHECK: u32 = 2;
+pub const NONE: u32 = 3;
+
+/// Which sources priced and confirmed one stock, and which were fresh (bit `1 << source`).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Pick {
+    /// The source whose price is used (`NONE` if no source has a quote).
+    pub price: u32,
+    /// The source that agreed with it (`NONE` if none could).
+    pub check: u32,
+    /// Bit `1 << source` for each source that is fresh and trusted now.
+    pub fresh: u32,
+}
+
+/// Whether `relay` still has the pinned relayer and move limit. A relay that cannot answer is not
+/// trusted either.
+fn trusted(env: &Env, cfg: &GuardConfig, relay: &Address) -> bool {
+    let RelayPins::Pinned(pins) = &cfg.pins else {
+        return true;
+    };
+    let r = RelayClient::new(env, relay);
+    matches!(r.try_relayer(), Ok(Ok(a)) if a == pins.relayer)
+        && matches!(r.try_max_move_bps(), Ok(Ok(m)) if m == pins.max_move_bps)
+}
+
+/// The relay's quotes for `assets`, or None if it cannot give one for each (a stock it never
+/// posted, a relay that fails).
+fn read(env: &Env, relay: &Address, assets: &Vec<Symbol>) -> Option<Vec<Quote>> {
+    match RelayClient::new(env, relay).try_quotes(assets) {
+        Ok(Ok(q)) if q.len() == assets.len() => Some(q),
+        _ => None,
+    }
+}
+
+/// Gap in basis points, failing closed with `Overflow` when it cannot be computed.
+fn gap(env: &Env, price: i128, check: i128) -> u32 {
+    checked_gap_bps(price, check).unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+}
+
+/// Whether source `s`'s quote `q` may vote at `now`.
+fn fresh(cfg: &GuardConfig, s: u32, q: &Quote, stretch_open: u64, now: u64) -> bool {
+    if q.price <= 0 || now > q.checked_at.saturating_add(cfg.max_age) {
+        return false;
+    }
+    match s {
+        PRIMARY => q.source_time >= stretch_open,
+        BACKUP => {
+            q.source_time >= stretch_open && now <= q.source_time.saturating_add(cfg.backup_max_age)
+        }
+        _ => {
+            orbit7_session::is_regular(now)
+                && now <= q.source_time.saturating_add(cfg.check_max_age)
+        }
+    }
+}
+
+/// The two-of-three vote: pairs are tried in the order (primary, backup), (primary, check),
+/// (backup, check), and the first pair of fresh sources within `max_gap_bps` prices the stock with
+/// its first source.
+const PAIRS: [(u32, u32); 3] = [(PRIMARY, BACKUP), (PRIMARY, CHECK), (BACKUP, CHECK)];
+
+fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pick>) {
     let market = ClockClient::new(env, &cfg.clock).status();
+    let now = env.ledger().timestamp();
+    let relays = [&cfg.primary, &cfg.backup, &cfg.check];
+    let mut changed = false;
+    let mut quotes: [Option<Vec<Quote>>; 3] = [None, None, None];
+    let mut usable = [false; 3];
+    for (s, relay) in relays.iter().enumerate() {
+        quotes[s] = read(env, relay, assets);
+        let ok = trusted(env, cfg, relay);
+        changed |= !ok;
+        usable[s] = ok && quotes[s].is_some();
+    }
     let mut v = Verdict {
         reason: 0,
         prices: Vec::new(env),
@@ -305,58 +376,100 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> Verdict {
         check_oldest_source: u64::MAX,
         market,
     };
-    for (i, q) in main.iter().enumerate() {
-        let c = chk
-            .get(i as u32)
-            .unwrap_or_else(|| panic_with_error!(env, Error::BadPrice));
-        if q.price <= 0 || c.price <= 0 {
-            panic_with_error!(env, Error::BadPrice);
+    let mut picks = Vec::new(env);
+    let (mut stale, mut mismatch) = (false, false);
+    for i in 0..assets.len() {
+        let q: [Option<Quote>; 3] = [0, 1, 2].map(|s| quotes[s].as_ref().and_then(|l| l.get(i)));
+        let mut mask = 0u32;
+        for s in 0..3u32 {
+            if let (true, Some(x)) = (usable[s as usize], &q[s as usize]) {
+                if fresh(cfg, s, x, v.market.stretch_open, now) {
+                    mask |= 1 << s;
+                }
+            }
         }
-        // Fail closed: a gap too large to compute refuses the price.
-        let gap = checked_gap_bps(q.price, c.price)
-            .unwrap_or_else(|| panic_with_error!(env, Error::Overflow));
-        v.prices.push_back(q.price);
-        v.checks.push_back(c.price);
-        v.gaps.push_back(gap);
-        v.source_times.push_back(q.source_time);
-        v.max_gap_bps = v.max_gap_bps.max(gap);
-        v.oldest_source = v.oldest_source.min(q.source_time);
-        v.primary_confirmed = v.primary_confirmed.min(q.checked_at);
-        v.oldest_confirmed = v.oldest_confirmed.min(q.checked_at).min(c.checked_at);
-        v.check_oldest_source = v.check_oldest_source.min(c.source_time);
+        let mut chosen = None;
+        for (a, b) in PAIRS {
+            if mask & (1 << a) == 0 || mask & (1 << b) == 0 {
+                continue;
+            }
+            let (Some(x), Some(y)) = (&q[a as usize], &q[b as usize]) else {
+                continue;
+            };
+            let g = gap(env, x.price, y.price);
+            if chosen.is_none() && g <= cfg.max_gap_bps {
+                chosen = Some((a, b, g));
+            }
+        }
+        let (a, b, g) = match chosen {
+            Some(c) => c,
+            None => {
+                if mask.count_ones() < 2 {
+                    stale = true;
+                } else {
+                    mismatch = true;
+                }
+                // Show the first pair of fresh sources, else the first two that answered.
+                let order: Vec<u32> = {
+                    let mut o = Vec::new(env);
+                    for s in 0..3u32 {
+                        if mask & (1 << s) != 0 {
+                            o.push_back(s);
+                        }
+                    }
+                    for s in 0..3u32 {
+                        if mask & (1 << s) == 0 && q[s as usize].is_some() {
+                            o.push_back(s);
+                        }
+                    }
+                    o
+                };
+                let a = order.get(0).unwrap_or(NONE);
+                let b = order.get(1).unwrap_or(NONE);
+                let g = match (
+                    q.get(a as usize).cloned().flatten(),
+                    q.get(b as usize).cloned().flatten(),
+                ) {
+                    (Some(x), Some(y)) => gap_bps(x.price, y.price),
+                    _ => u32::MAX,
+                };
+                (a, b, g)
+            }
+        };
+        picks.push_back(Pick {
+            price: a,
+            check: b,
+            fresh: mask,
+        });
+        let x = q.get(a as usize).cloned().flatten();
+        let y = q.get(b as usize).cloned().flatten();
+        v.prices.push_back(x.as_ref().map_or(0, |x| x.price));
+        v.checks.push_back(y.as_ref().map_or(0, |y| y.price));
+        v.gaps.push_back(g);
+        v.source_times
+            .push_back(x.as_ref().map_or(0, |x| x.source_time));
+        v.max_gap_bps = v.max_gap_bps.max(g);
+        let (xs, xc) = x.as_ref().map_or((0, 0), |x| (x.source_time, x.checked_at));
+        let (ys, yc) = y.as_ref().map_or((0, 0), |y| (y.source_time, y.checked_at));
+        v.oldest_source = v.oldest_source.min(xs);
+        v.primary_confirmed = v.primary_confirmed.min(xc);
+        v.oldest_confirmed = v.oldest_confirmed.min(xc).min(yc);
+        v.check_oldest_source = v.check_oldest_source.min(ys);
     }
-    let now = env.ledger().timestamp();
-    v.reason = blocked(cfg, &v, now)
-        .or_else(|| outside_checks(env, cfg, now))
-        .map_or(0, |e| e as u32);
-    v
-}
-
-/// The gap allowed at `now`: `max_gap_bps` in regular hours, `off_hours_gap_bps` otherwise.
-fn gap_limit(cfg: &GuardConfig, now: u64) -> u32 {
-    if orbit7_session::is_regular(now) {
-        cfg.max_gap_bps
-    } else {
-        cfg.off_hours_gap_bps
-    }
-}
-
-/// Why the prices in `v` cannot be used at `now`, or None if they can.
-fn blocked(cfg: &GuardConfig, v: &Verdict, now: u64) -> Option<Error> {
     let m = &v.market;
-    if m.state != 0 || m.stretch_open == 0 {
-        return Some(Error::MarketClosed);
-    }
-    if v.oldest_source < m.stretch_open
-        || now > v.oldest_confirmed.saturating_add(cfg.max_age)
-        || now > v.check_oldest_source.saturating_add(cfg.check_max_age)
-    {
-        return Some(Error::StalePrice);
-    }
-    if v.max_gap_bps > gap_limit(cfg, now) {
-        return Some(Error::PriceMismatch);
-    }
-    None
+    let reason = if m.state != 0 || m.stretch_open == 0 {
+        Some(Error::MarketClosed)
+    } else if stale && changed {
+        Some(Error::RelayChanged)
+    } else if stale {
+        Some(Error::StalePrice)
+    } else if mismatch {
+        Some(Error::PriceMismatch)
+    } else {
+        dollar_check(env, cfg, now)
+    };
+    v.reason = reason.map_or(0, |e| e as u32);
+    (v, picks)
 }
 
 #[contract]
@@ -367,11 +480,12 @@ impl PriceGuard {
     pub fn __constructor(env: Env, cfg: GuardConfig) {
         if cfg.max_gap_bps == 0
             || cfg.max_gap_bps as i128 > BPS
-            || cfg.off_hours_gap_bps < cfg.max_gap_bps
-            || cfg.off_hours_gap_bps as i128 > BPS
             || cfg.max_age == 0
+            || cfg.backup_max_age == 0
             || cfg.check_max_age == 0
+            || cfg.primary == cfg.backup
             || cfg.primary == cfg.check
+            || cfg.backup == cfg.check
             || matches!(&cfg.dollar, DollarRule::Checked(d)
                 if d.max_depeg_bps == 0 || d.max_depeg_bps as i128 > BPS || d.max_age == 0)
         {
@@ -382,16 +496,20 @@ impl PriceGuard {
     }
 
     /// Everything the guard sees for `assets`, with `reason` 0 if every price may be used. Never
-    /// refuses (except for a non-positive price, which no relay stores, and with `Overflow` for a
-    /// gap too large to compute).
+    /// refuses, except with `Overflow` for a gap between two voting sources too large to compute.
     pub fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict {
-        judge(&env, &config(&env), &assets)
+        judge(&env, &config(&env), &assets).0
     }
 
-    /// The primary prices of `assets` (8 decimals), or the reason they cannot be used as a contract
-    /// error: `RelayChanged`, `MarketClosed`, `StalePrice`, `PriceMismatch` or `DollarOffPeg`.
+    /// Per stock: which source priced it, which agreed, and which were fresh.
+    pub fn sources(env: Env, assets: Vec<Symbol>) -> Vec<Pick> {
+        judge(&env, &config(&env), &assets).1
+    }
+
+    /// The agreed prices of `assets` (8 decimals), or the reason they cannot be used as a contract
+    /// error: `MarketClosed`, `RelayChanged`, `StalePrice`, `PriceMismatch` or `DollarOffPeg`.
     pub fn prices(env: Env, assets: Vec<Symbol>) -> Vec<i128> {
-        let v = judge(&env, &config(&env), &assets);
+        let v = judge(&env, &config(&env), &assets).0;
         if v.reason != 0 {
             panic_with_error!(&env, reason_error(v.reason));
         }
@@ -400,11 +518,6 @@ impl PriceGuard {
 
     pub fn config(env: Env) -> GuardConfig {
         config(&env)
-    }
-
-    /// The largest gap between the two sources allowed now (regular hours or not).
-    pub fn gap_limit(env: Env) -> u32 {
-        gap_limit(&config(&env), env.ledger().timestamp())
     }
 
     /// The dollar oracle's quote now, or None if this guard has no dollar check.
@@ -423,7 +536,7 @@ impl PriceGuard {
             Asset::Other(s) => s,
             Asset::Stellar(_) => return None,
         };
-        let v = judge(&env, &config(&env), &vec![&env, sym]);
+        let v = judge(&env, &config(&env), &vec![&env, sym]).0;
         if v.reason != 0 {
             return None;
         }
@@ -452,7 +565,7 @@ impl PriceGuard {
         DECIMALS
     }
 
-    /// Seconds within which both relays must confirm a price.
+    /// Seconds within which a relay must confirm a price to vote.
     pub fn resolution(env: Env) -> u32 {
         config(&env).max_age.min(u32::MAX as u64) as u32
     }

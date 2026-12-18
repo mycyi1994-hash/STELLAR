@@ -15,6 +15,7 @@ export function deployment() {
       ...d.contracts,
       indexRelay: process.env.INDEX_RELAY_ID || d.contracts.indexRelay,
       checkRelay: process.env.CHECK_RELAY_ID || d.contracts.checkRelay,
+      backupRelay: process.env.BACKUP_RELAY_ID || d.contracts.backupRelay,
       vault: process.env.VAULT_ID || d.contracts.vault,
       guard: process.env.GUARD_ID || d.contracts.guard,
       clock: process.env.CLOCK_ID || d.contracts.clock,

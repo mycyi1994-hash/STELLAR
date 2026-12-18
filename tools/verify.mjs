@@ -3,8 +3,9 @@
 //     has one; otherwise it prints the on-chain hashes). The market contracts are deployed
 //     unoptimized: run `npm run build:deployed` first (Stellar CLI 30.0.1), which reproduces every
 //     deployed binary and leaves the market ones in target/.
-//  2. Prices: for every price stored in the two PriceRelay contracts, it reads the same Chainlink
-//     round on Base or Arbitrum and confirms the price and time are identical.
+//  2. Prices: for every price stored in the Chainlink relays, it reads the same round on Base or
+//     Arbitrum and confirms the price and time are identical; for the Binance relay, it reads the
+//     same one-minute candle from Binance's public klines and confirms its close and close time.
 //  3. Guard: what the price guard sees right now, including USDC on Reflector's oracle. (USDC is
 //     Circle's contract, not ours: not compared.)
 //  4. Names: every name in deployments/registry-testnet.json resolves in Stellar Registry to the
@@ -16,11 +17,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { rpc } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { AGG_ABI, checkFeeds, clientFor } from "./chainlink.mjs";
+import { candleAt, pair, toUnits } from "./binance.mjs";
 import { client, deployment } from "./stellar.mjs";
 
 const d = deployment();
 const sha = (b) => createHash("sha256").update(b).digest("hex");
-const WASM = { clock: "orbit7_clock", indexRelay: "orbit7_oracle", checkRelay: "orbit7_oracle", guard: "orbit7_guard", vault: "orbit7_index", navfeed: "orbit7_navfeed" };
+const WASM = { clock: "orbit7_clock", indexRelay: "orbit7_oracle", backupRelay: "orbit7_oracle", checkRelay: "orbit7_oracle", guard: "orbit7_guard", vault: "orbit7_index", navfeed: "orbit7_navfeed" };
 const blendFile = new URL("../deployments/blend-testnet.json", import.meta.url);
 const blend = existsSync(blendFile) ? JSON.parse(readFileSync(blendFile, "utf8")) : null;
 if (blend) d.contracts = { ...d.contracts, navfeed: blend.navfeed };
@@ -36,7 +38,7 @@ for (const [name, id] of Object.entries(d.contracts).filter(([n]) => WASM[n])) {
   console.log(`  ${tag}${name.padEnd(11)} ${id}  wasm ${onChain.slice(0, 16)}…${local === null ? "  (no local build to compare)" : local === onChain ? "  = local build" : `  local build is ${local.slice(0, 16)}…`}`);
 }
 const STATE = ["open", "weekend", "holiday", "early close", "outside 2026-2035"];
-const BLOCKED = { 4: "the market is closed", 5: "a price is stale", 9: "the two sources disagree", 19: "USDC is off its peg", 20: "a relay changed hands" };
+const BLOCKED = { 4: "the market is closed", 5: "fewer than two sources are live", 9: "no two sources agree", 19: "USDC is off its peg", 20: "a relay changed hands" };
 
 // Stellar Registry: names resolve to the deployed contracts, published hashes to the deployed code.
 const regFile = new URL("../deployments/registry-testnet.json", import.meta.url);
@@ -65,6 +67,24 @@ Stellar Registry ${reg.registry}`);
   }
 }
 let bad = 0;
+const line = (ok, symbol, q, extra = "") =>
+  `  ${ok ? "ok  " : "BAD "}${symbol.padEnd(6)}${(Number(q.price) / 1e8).toFixed(2).padStart(9)}  round ${q.round}` +
+  `  source ${new Date(Number(q.source_time) * 1000).toISOString().slice(0, 16)}Z  confirmed ${Math.round(Date.now() / 1000 - Number(q.checked_at))}s ago${extra}`;
+
+if (d.contracts.backupRelay) {
+  const relay = await client(d, d.contracts.backupRelay);
+  console.log(`
+backup relay ${d.contracts.backupRelay}
+  "${(await relay.source()).result}"`);
+  const quotes = (await relay.quotes({ assets: SYMBOLS })).result;
+  for (let i = 0; i < SYMBOLS.length; i++) {
+    const q = quotes[i];
+    const k = await candleAt(SYMBOLS[i], q.round);
+    const ok = !!k && toUnits(k[4]) === BigInt(q.price) && BigInt(Math.floor(Number(k[6]) / 1000)) === BigInt(q.source_time) && Number(k[8]) > 0;
+    if (!ok) bad++;
+    console.log(line(ok, SYMBOLS[i], q, ok ? "" : k ? `  ${pair(SYMBOLS[i])} closed ${k[4]}` : "  no such candle"));
+  }
+}
 
 for (const [key, relayId] of [["index", d.contracts.indexRelay], ["check", d.contracts.checkRelay]]) {
   const src = SOURCES[key];
@@ -83,25 +103,26 @@ for (const [key, relayId] of [["index", d.contracts.indexRelay], ["check", d.con
     const [, answer, , updatedAt] = rounds[i];
     const ok = BigInt(q.price) === answer && BigInt(q.source_time) === updatedAt;
     if (!ok) bad++;
-    const age = Math.round(Date.now() / 1000 - Number(q.checked_at));
-    console.log(
-      `  ${ok ? "ok  " : "BAD "}${f.symbol.padEnd(6)}${(Number(q.price) / 1e8).toFixed(2).padStart(9)}  round ${q.round}` +
-        `  source ${new Date(Number(q.source_time) * 1000).toISOString().slice(0, 16)}Z  confirmed ${age}s ago` +
-        (ok ? "" : `  chain says ${(Number(answer) / 1e8).toFixed(2)} @ ${updatedAt}`),
-    );
+    console.log(line(ok, f.symbol, q, ok ? "" : `  chain says ${(Number(answer) / 1e8).toFixed(2)} @ ${updatedAt}`));
   });
 }
 
 const guard = await client(d, d.contracts.guard);
 const g = (await guard.config()).result;
 console.log(`\nguard ${d.contracts.guard}`);
-console.log(`  limits: gap ${(g.max_gap_bps / 100).toFixed(2)}% in regular hours, ${(g.off_hours_gap_bps / 100).toFixed(2)}% outside (applies now: ${(Number((await guard.gap_limit()).result) / 100).toFixed(2)}%), confirmed within ${g.max_age}s, check round within ${Number(g.check_max_age) / 3600}h`);
+console.log(`  rule: two of three sources within ${(g.max_gap_bps / 100).toFixed(2)}%, each confirmed within ${g.max_age}s; Binance's last trade within ${Number(g.backup_max_age) / 60} min; Arbitrum votes in regular hours, round within ${Number(g.check_max_age) / 3600}h`);
+const NAMES = ["Coinbase", "Binance", "Arbitrum", "none"];
+const picks = (await guard.sources({ assets: SYMBOLS })).result;
+picks.forEach((p, i) => {
+  const fresh = [0, 1, 2].filter((s) => p.fresh & (1 << s)).map((s) => NAMES[s]).join("+") || "none";
+  console.log(`  ${SYMBOLS[i].padEnd(6)} priced by ${NAMES[p.price]}, agreed by ${NAMES[p.check]}   live: ${fresh}`);
+});
 if (g.pins?.tag === "Pinned") {
   const pin = g.pins.values[0];
-  const relays = await Promise.all([d.contracts.indexRelay, d.contracts.checkRelay].map((id) => client(d, id)));
+  const relays = await Promise.all([g.primary, g.backup, g.check].map((id) => client(d, id)));
   const now = await Promise.all(relays.map(async (r) => [(await r.relayer()).result, (await r.max_move_bps()).result]));
-  const same = now.every(([who, mv]) => who === pin.relayer && mv === pin.max_move_bps);
-  console.log(`  pinned: relayer ${pin.relayer.slice(0, 4)}…${pin.relayer.slice(-4)}, move limit ${pin.max_move_bps / 100}%; both relays ${same ? "still match" : "CHANGED: every price is stopped"}`);
+  const changed = now.filter(([who, mv]) => who !== pin.relayer || mv !== pin.max_move_bps).length;
+  console.log(`  pinned: relayer ${pin.relayer.slice(0, 4)}…${pin.relayer.slice(-4)}, move limit ${pin.max_move_bps / 100}%; ${changed ? `${changed} relay(s) CHANGED and lost their vote` : "all three relays still match"}`);
 }
 if (g.dollar?.tag === "Checked") {
   const rule = g.dollar.values[0];
@@ -125,6 +146,6 @@ if (blend) {
   console.log(`  sMAG7 price for Blend: ${p ? `$${(Number(p.price) / 1e8).toFixed(4)} (= the vault's NAV while the guard accepts it)` : "none: the guard refuses, so Blend lends nothing against sMAG7"}`);
   console.log(`  USDC lent out now: $${lent.toFixed(2)}`);
 }
-console.log(bad ? `\n${bad} price(s) do not match their source round` : "\nevery stored price matches its Chainlink round");
+console.log(bad ? `\n${bad} price(s) do not match their source` : "\nevery stored price matches its source round or candle");
 if (codeBad) console.log(`${codeBad} contract(s) differ from the local build (build with \`npm run build:deployed\` and Stellar CLI 30.0.1)`);
 process.exit(bad || codeBad ? 1 : 0);

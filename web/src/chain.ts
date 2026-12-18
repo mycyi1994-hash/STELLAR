@@ -46,7 +46,10 @@ export type Order = { buy: boolean; amount: bigint; placed_at: bigint };
 export type Fill = { user: string; buy: boolean; usd: bigint; shares: bigint; nav: bigint; at: bigint };
 /** USDC on the guard's dollar oracle (Reflector): 8-decimal price, its time, distance from $1. */
 export type Dollar = { price: bigint; time: number; depeg_bps: number };
-export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null };
+/** Per stock, from the guard: the source that priced it, the one that agreed (0 Coinbase, 1 Binance,
+ * 2 Arbitrum, 3 none), and a bit per source that was live. */
+export type Pick = { price: number; check: number; fresh: number };
+export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null; sources?: Pick[] };
 export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; order: Order | null; ready: boolean };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -65,6 +68,14 @@ export function reader(id: string): Promise<Any> {
 
 const res = async <T,>(p: Promise<{ result: T }>): Promise<T> => (await p).result;
 
+async function readSources(assets: string[]): Promise<Pick[] | undefined> {
+  try {
+    return await res<Pick[]>((await reader(C.guard)).sources({ assets }));
+  } catch {
+    return undefined;
+  }
+}
+
 export async function readMarket(vault = C.vault): Promise<Market> {
   const v = await reader(vault);
   const [nav, components, pool, fills] = await Promise.all([
@@ -75,7 +86,9 @@ export async function readMarket(vault = C.vault): Promise<Market> {
   ]);
   // The vault already enforces the dollar check; this read only shows it, so a failure hides it.
   const dollar = vault === C.vault ? await readDollar() : null;
-  return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000), dollar };
+  // Which source priced each stock: shown only, so a failed read hides it.
+  const sources = vault === C.vault ? await readSources(components.map((c) => c.symbol)) : undefined;
+  return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000), dollar, sources };
 }
 
 async function readDollar(): Promise<Dollar | null> {

@@ -1,13 +1,15 @@
-// Builds the contracts and deploys Orbit7 to Stellar testnet with the stellar CLI: market clock, two
-// price relays, the price guard and the vault, priced in Circle's testnet USDC. It then posts the
+// Builds the contracts and deploys Orbit7 to Stellar testnet with the stellar CLI: market clock, three
+// price relays (Coinbase NAV, Binance bStocks, Arbitrum), the price guard and the vault, priced in Circle's testnet USDC. It then posts the
 // first prices, starts the index at 100 and seeds the LP pool with USDC bought on the Stellar DEX.
 // Writes deployments/testnet.json.
 //
 //   node deploy.mjs [--admin <identity>] [--relayer <identity>] [--lp <USDC>] [--keep-feeds]
 //                   [--hand-over <G... address>]
 //
-// --keep-feeds reuses the clock and both relays of the current deployments/testnet.json, so the
-// running relayer carries on, and deploys a new guard and vault on top of them.
+// --keep-feeds reuses the clock and the relays of the current deployments/testnet.json, so the
+// running relayer carries on, and deploys a new guard and vault on top of them. A relay the record
+// lacks (the Binance backup, added later) is deployed with --relayer, given its first prices, and
+// handed to the running relayer before the guard pins it.
 //
 // --hand-over rotates both new relays to another relayer address once the first prices are posted,
 // so a relayer whose key lives elsewhere (the GitHub Actions secret) takes over without its secret
@@ -19,7 +21,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
-import { buyUsdc } from "./stellar.mjs";
+import { buyUsdc, client, send } from "./stellar.mjs";
+import { BINANCE_NAME, readBinance } from "./binance.mjs";
 
 const arg = (name, d) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -77,41 +80,51 @@ const invoke = (id, source, fn, args = []) => stellar(["contract", "invoke", "--
 console.log("building contracts");
 stellar(["contract", "build"], { stdio: ["ignore", "ignore", "inherit"] });
 const admin = identity(ADMIN);
-let clock, indexRelay, checkRelay, relayer;
+let clock, indexRelay, backupRelay, checkRelay, relayer;
+const relay = (source, by) =>
+  deploy("orbit7_oracle", ["--admin", admin, "--relayer", by, "--source", source, "--assets", JSON.stringify(SYMBOLS), "--max_move_bps", "3000"]);
 if (KEEP) {
   if (!existsSync(out)) throw new Error("--keep-feeds needs an existing deployments/testnet.json");
   const old = JSON.parse(readFileSync(out, "utf8"));
-  ({ clock, indexRelay, checkRelay } = old.contracts);
+  ({ clock, indexRelay, backupRelay, checkRelay } = old.contracts);
   relayer = old.relayer;
-  console.log(`keeping clock ${clock}, relays ${indexRelay} ${checkRelay}`);
+  if (!backupRelay) {
+    const local = identity(RELAYER);
+    backupRelay = relay(BINANCE_NAME, local);
+    const secret = stellar(["keys", "secret", RELAYER]);
+    const c = await client(old, backupRelay, secret);
+    const posts = (await readBinance(SYMBOLS)).map((r) => ({ asset: r.symbol, price: r.price, source_time: r.sourceTime, round: r.round }));
+    console.log(`first Binance prices ${await send(await c.post({ posts }))}`);
+    if (relayer !== local) invoke(backupRelay, ADMIN, "set_relayer", ["--relayer", relayer]);
+  }
+  console.log(`keeping clock ${clock}, relays ${indexRelay} ${backupRelay} ${checkRelay}`);
 } else {
   relayer = identity(RELAYER);
-  const assets = JSON.stringify(SYMBOLS);
   clock = deploy("orbit7_clock");
-  const relay = (source) =>
-    deploy("orbit7_oracle", ["--admin", admin, "--relayer", relayer, "--source", source, "--assets", assets, "--max_move_bps", "3000"]);
-  indexRelay = relay(SOURCES.index.name);
-  checkRelay = relay(SOURCES.check.name);
+  indexRelay = relay(SOURCES.index.name, relayer);
+  backupRelay = relay(BINANCE_NAME, relayer);
+  checkRelay = relay(SOURCES.check.name, relayer);
 }
 console.log(`admin   ${admin}\nrelayer ${relayer}`);
 
-// The guard's limits come from data/gap-history.json (npm run gap): over two weeks the two sources
-// differed by at most 0.59% in 99% of regular-hours minutes and the check price was never more than
-// 23 hours old during feed hours.
+// Two of three sources must agree within 3%. Over 30 Nov to 12 Dec (data/gap-history.json and
+// data/backup-history.json), Coinbase and Binance differed by at most 0.66% in 99% of regular-hours
+// minutes and 0.64% outside them, and the oldest last Binance trade across the seven stocks was
+// 40 minutes. With backup_max_age an hour, the rule would have held 0% of regular-hours minutes and
+// 0.01% of the rest (one minute).
 //
-// The guard also pins the relayer and the relays' 30% move limit (a relay admin who rotates either
-// stops every price instead of swapping the source), and checks that USDC is within 2% of $1 on
+// The guard also pins the relayer and the relays' 30% move limit (a relay whose admin rotates either
+// loses its vote, so the source can never be swapped), and checks that USDC is within 2% of $1 on
 // Reflector's SEP-40 oracle (external exchanges, testnet), which updates every 5 minutes.
 const REFLECTOR = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 const guardCfg = {
   clock,
   primary: indexRelay,
+  backup: backupRelay,
   check: checkRelay,
   max_gap_bps: 300,
-  // Outside regular hours the Arbitrum feed holds the 16:00 price while Base keeps trading. Over
-  // 30 Nov to 12 Dec, an 8% limit would have held 0.52% of those minutes (3% held 10.5%).
-  off_hours_gap_bps: 800,
   max_age: 300,
+  backup_max_age: 3600,
   check_max_age: 172800,
   pins: { Pinned: { relayer, max_move_bps: 3000 } },
   dollar: { Checked: { oracle: REFLECTOR, asset: "USDC", max_depeg_bps: 200, max_age: 3600 } },
@@ -141,7 +154,7 @@ const d = {
   admin,
   relayer,
   usdc: { code: USDC.code, issuer: USDC.issuer },
-  contracts: { usd: USDC.contract, clock, indexRelay, checkRelay, guard, vault },
+  contracts: { usd: USDC.contract, clock, indexRelay, backupRelay, checkRelay, guard, vault },
   guard: guardCfg,
   config: cfg,
 };
@@ -170,8 +183,8 @@ if (short > 0) {
 console.log(`seeding the pool with ${LP} USDC`);
 invoke(vault, ADMIN, "lp_deposit", ["--user", admin, "--usd_in", String(BigInt(LP) * 10_000_000n)]);
 if (HAND_OVER) {
-  console.log(`handing both relays over to ${HAND_OVER}`);
-  for (const id of [indexRelay, checkRelay]) invoke(id, ADMIN, "set_relayer", ["--relayer", HAND_OVER]);
+  console.log(`handing the relays over to ${HAND_OVER}`);
+  for (const id of [indexRelay, backupRelay, checkRelay]) invoke(id, ADMIN, "set_relayer", ["--relayer", HAND_OVER]);
   d.relayer = HAND_OVER;
   writeFileSync(out, JSON.stringify(d, null, 2) + "\n");
 }
