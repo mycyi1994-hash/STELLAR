@@ -36,6 +36,17 @@ function compare(name, expected, base = ".") {
 const version = execFileSync("stellar", ["version"], { encoding: "utf8" });
 if (!/^stellar 30\.0\.1\b/m.test(version))
   throw Error("Use Stellar CLI 30.0.1 with additional-libs");
+const market = {
+  clock: "88f764fb6e2814aeb7564ba70b88b20d426731f4da2d9b7b4abdb5272a95389f",
+  guard: "0f9c0a46e6655dc84de29a62fede8a94eb459ec10daeaa16dec2f54c8ca7127d",
+  navfeed: "bdb3a95f67c125678868e9548303dc497d0235666a6e423c299558730276c0a6",
+  index: "bf10d0d9eef781cda6b1f2f39e4b49b82359aa99083a21095730ea35a5faec2e",
+  oracle: "d841c5e2a665c7cf8cf26dce9591a4b1c0c7f5b446ff4519a64235234e477523",
+};
+for (const [name, expected] of Object.entries(market)) {
+  build(root, "--package", "orbit7-" + name, "--optimize=false");
+  compare(name, expected);
+}
 const tree = "target/studio-" + STUDIO_COMMIT.slice(0, 7);
 rmSync(tree, { recursive: true, force: true });
 execFileSync("git", ["worktree", "prune"]);
@@ -49,19 +60,13 @@ const studio = {
   ...quorum.wasm,
   lab_fixture: digest("web/public/lab-fixture.wasm"),
 };
-for (const [name, expected] of Object.entries(studio)) compare(name, expected, tree);
+try {
+  for (const [name, expected] of Object.entries(studio)) compare(name, expected, tree);
+} catch (e) {
+  // Studio's binaries are optimized, which a stellar-cli installed without `additional-libs` skips.
+  throw Error(e.message + "\nThe market contracts above match. Studio's are optimized builds: install the CLI with `cargo install --locked stellar-cli@30.0.1 --features additional-libs`.");
+}
 mkdirSync(dir + "/quorum", { recursive: true });
 for (const name of ["clock", "guard"])
   copyFileSync(wasm(name, tree), dir + "/quorum/orbit7_" + name + ".wasm");
 execFileSync("git", ["worktree", "remove", "--force", tree]);
-const market = {
-  clock: "88f764fb6e2814aeb7564ba70b88b20d426731f4da2d9b7b4abdb5272a95389f",
-  guard: "0f9c0a46e6655dc84de29a62fede8a94eb459ec10daeaa16dec2f54c8ca7127d",
-  navfeed: "11237fcdf6f8312ac7020577e8ee470ab52e5dcf49c4052ebf6acf15ae81fafe",
-  index: "285ce54c9da79d40f7faaaee844e13651bf2c98bfc1aaa0444dc57afd21a6538",
-  oracle: "d841c5e2a665c7cf8cf26dce9591a4b1c0c7f5b446ff4519a64235234e477523",
-};
-for (const [name, expected] of Object.entries(market)) {
-  build(root, "--package", "orbit7-" + name, "--optimize=false");
-  compare(name, expected);
-}

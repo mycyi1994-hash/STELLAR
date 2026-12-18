@@ -1,0 +1,87 @@
+{
+ "summary": {
+  "window": {
+   "from": "2026-11-30T01:00:00.000Z",
+   "to": "2026-12-12T01:00:00.000Z"
+  },
+  "note": "index = equal weight at the first minute; gap = Binance bStocks index over Coinbase NAV index, per minute of feed hours with Binance traded in the last hour; fee 30 bps each way; cap 80%",
+  "fillPriceVsSecondMarket": {
+   "regularHours": {
+    "minutes": 3900,
+    "absGapBps": {
+     "mean": 11.1,
+     "p50": 10.2,
+     "p90": 21.1,
+     "p99": 32.2,
+     "max": 45.4
+    },
+    "overOneFee": "1.77%",
+    "overRoundTripFees": "0.00%",
+    "edgeOverFeeBpsWhenOver": 3.4
+   },
+   "outsideRegularHours": {
+    "minutes": 10500,
+    "absGapBps": {
+     "mean": 11.3,
+     "p50": 10.2,
+     "p90": 22.6,
+     "p99": 32.7,
+     "max": 110.5
+    },
+    "overOneFee": "2.03%",
+    "overRoundTripFees": "0.03%",
+    "edgeOverFeeBpsWhenOver": 4.7
+   },
+   "all": {
+    "minutes": 14400,
+    "absGapBps": {
+     "mean": 11.3,
+     "p50": 10.2,
+     "p90": 22,
+     "p99": 32.6,
+     "max": 110.5
+    },
+    "overOneFee": "1.96%",
+    "overRoundTripFees": "0.02%",
+    "edgeOverFeeBpsWhenOver": 4.4
+   },
+   "coinbaseRoundAgeMinutesP50": {
+    "AAPL": 206,
+    "MSFT": 111,
+    "NVDA": 25,
+    "AMZN": 98,
+    "META": 69,
+    "TSLA": 54,
+    "GOOGL": 73
+   }
+  },
+  "lpSteppingOutAndIn": {
+   "assumption": "holders' claims at 80% of LP equity; the Coinbase NAV moves to the Binance index; the best threshold in hindsight; totalBps is of the LP's stake over the window",
+   "withoutFee": {
+    "thresholdBps": 7,
+    "cycles": 169,
+    "totalBps": 3180.8
+   },
+   "withFeeOnExposureMoved": {
+    "thresholdBps": 35,
+    "cycles": 7,
+    "totalBps": 188.4
+   }
+  },
+  "cancelOption": {
+   "oneMinuteMoveBpsRegularHours": 6.2,
+   "valueBps": {
+    "20s": 1.4,
+    "50s": 2.3,
+    "1h": 19.4
+   },
+   "feeBps": 30
+  },
+  "carryingTheIndex": {
+   "indexMovePercent": -5.21,
+   "lpGainOrLossPercentOfEquityAtCap": 4.17,
+   "feesToMatchPercentOfClaims": 5.21,
+   "roundTripsOfClaimsToMatch": 8.7
+  }
+ }
+}

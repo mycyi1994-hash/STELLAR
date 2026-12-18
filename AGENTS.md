@@ -24,6 +24,7 @@ npm run build:deployed && npm run verify   # deployed wasm = this repo's build; 
 npm run watchdog     # is the relayer alive? age of each relay's last confirmation, no key (exit 0 ok, 1 down, 2 degraded, 3 unreadable)
 npm run blend -- --demo   # new account: buy sMAG7, post it on the Blend pool, borrow USDC, get refused more, repay
 npm run stress       # scripted load test: 100 testnet wallets, 20,000 transactions (--unwind, --report)
+npm run economics    # the pool's rules measured on 12 days of recorded prices (tools/data/economics.json, docs/economics.md)
 npm run chart        # 30-day history for the charts: both Chainlink sources and the open hours (web/public/history.json)
 npm run web          # app on http://localhost:5173
 cargo test           # contract tests (cargo llvm-cov for coverage)
@@ -39,6 +40,7 @@ Your own deployment:
 ```bash
 npm run deploy                                   # stellar CLI identities orbit7-admin / orbit7-relayer, created if missing
 npm run deploy -- --keep-feeds                   # only a new guard and vault, on the current clock and relays
+npm run deploy -- --keep-feeds --keep-guard      # only a new vault, on the current guard
 RELAYER_SECRET="$(stellar keys secret orbit7-relayer)" npm run relay
 npm run blend                                    # NavFeed + a Blend pool for sMAG7 (identity orbit7-blend; resumes from deployments/blend-testnet.json)
 ```

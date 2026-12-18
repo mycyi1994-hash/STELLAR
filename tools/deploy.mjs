@@ -4,12 +4,15 @@
 // Writes deployments/testnet.json.
 //
 //   node deploy.mjs [--admin <identity>] [--relayer <identity>] [--lp <USDC>] [--keep-feeds]
-//                   [--hand-over <G... address>]
+//                   [--keep-guard] [--hand-over <G... address>]
 //
 // --keep-feeds reuses the clock and the relays of the current deployments/testnet.json, so the
 // running relayer carries on, and deploys a new guard and vault on top of them. A relay the record
 // lacks (the Binance backup, added later) is deployed with --relayer, given its first prices, and
 // handed to the running relayer before the guard pins it.
+//
+// --keep-guard (with --keep-feeds) also keeps the guard of the record: only the vault is new. For a
+// vault change that leaves the price rules alone.
 //
 // --hand-over rotates both new relays to another relayer address once the first prices are posted,
 // so a relayer whose key lives elsewhere (the GitHub Actions secret) takes over without its secret
@@ -32,6 +35,8 @@ const ADMIN = arg("admin", "orbit7-admin");
 const RELAYER = arg("relayer", "orbit7-relayer");
 const LP = Number(arg("lp", "20000"));
 const KEEP = process.argv.includes("--keep-feeds");
+const KEEP_GUARD = process.argv.includes("--keep-guard");
+if (KEEP_GUARD && !KEEP) throw new Error("--keep-guard goes with --keep-feeds");
 const HAND_OVER = arg("hand-over");
 if (HAND_OVER && !/^G[A-Z2-7]{55}$/.test(HAND_OVER)) throw new Error("--hand-over takes a G... address");
 if (HAND_OVER && KEEP) throw new Error("--hand-over rotates new relays; it does not combine with --keep-feeds");
@@ -80,7 +85,7 @@ const invoke = (id, source, fn, args = []) => stellar(["contract", "invoke", "--
 console.log("building contracts");
 stellar(["contract", "build"], { stdio: ["ignore", "ignore", "inherit"] });
 const admin = identity(ADMIN);
-let clock, indexRelay, backupRelay, checkRelay, relayer;
+let clock, indexRelay, backupRelay, checkRelay, relayer, kept;
 const relay = (source, by) =>
   deploy("orbit7_oracle", ["--admin", admin, "--relayer", by, "--source", source, "--assets", JSON.stringify(SYMBOLS), "--max_move_bps", "3000"]);
 if (KEEP) {
@@ -88,6 +93,7 @@ if (KEEP) {
   const old = JSON.parse(readFileSync(out, "utf8"));
   ({ clock, indexRelay, backupRelay, checkRelay } = old.contracts);
   relayer = old.relayer;
+  if (KEEP_GUARD) kept = { id: old.contracts.guard, cfg: old.guard };
   if (!backupRelay) {
     const local = identity(RELAYER);
     backupRelay = relay(BINANCE_NAME, local);
@@ -117,7 +123,7 @@ console.log(`admin   ${admin}\nrelayer ${relayer}`);
 // loses its vote, so the source can never be swapped), and checks that USDC is within 2% of $1 on
 // Reflector's SEP-40 oracle (external exchanges, testnet), which updates every 5 minutes.
 const REFLECTOR = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
-const guardCfg = {
+const guardCfg = kept?.cfg ?? {
   clock,
   primary: indexRelay,
   backup: backupRelay,
@@ -129,7 +135,8 @@ const guardCfg = {
   pins: { Pinned: { relayer, max_move_bps: 3000 } },
   dollar: { Checked: { oracle: REFLECTOR, asset: "USDC", max_depeg_bps: 200, max_age: 3600 } },
 };
-const guard = deploy("orbit7_guard", ["--cfg", JSON.stringify(guardCfg)]);
+const guard = kept?.id ?? deploy("orbit7_guard", ["--cfg", JSON.stringify(guardCfg)]);
+if (kept) console.log(`keeping guard ${guard}`);
 
 const cfg = {
   admin,

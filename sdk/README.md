@@ -45,7 +45,7 @@ for every call.
 | `index.info()` | Read raw NAV, liveness, refusal code and buy availability. |
 | `index.components()` | Read per-share amounts, paired prices, weights and feed gap diagnostics. |
 | `index.pool()` | Read total assets, outstanding liability, LP equity and open orders. |
-| `navfeed.price()` | Request the SEP-40 quote used for sMAG7 collateral. The timestamp represents the oldest confirmation. Pass a token ID for another supported reserve. |
+| `navfeed.price()` | Request the SEP-40 quote used for sMAG7 collateral: what the vault pays for one sMAG7 now (NAV less its fee, or less if the pool is short). The timestamp represents the oldest confirmation. Pass a token ID for another supported reserve. |
 
 `index.info`, `index.components` and `index.pool` also accept a vault contract
 ID for another Orbit7-compatible index. The default NavFeed is tied to the
@@ -139,6 +139,7 @@ examples and repeatable tests. It has no authority as a current quote.
 ### Collateral check
 
 `await new Orbit7().collateral()` reads all seven pairs, sMAG7 NAV and the NavFeed quote.
+`price` is the NavFeed quote, the dollars the vault pays for one sMAG7, which is never above NAV.
 Use the bigint `price` (eight decimal places) only when `accepted` is true. Otherwise inspect
 `reason`. Catch RPC failures separately. The reads may straddle updates and disagree,
 in which case refresh all three. The check applies the public deployment's time and gap

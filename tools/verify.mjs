@@ -143,7 +143,7 @@ if (blend) {
   const lent = (Number(usdc.data.d_supply) * Number(usdc.data.d_rate)) / 1e12 / 1e7;
   console.log(`\nBlend pool ${blend.pool} (Blend's factory and backstop)`);
   console.log(`  status ${cfg.status === 0 ? "active" : cfg.status}   oracle NavFeed ${blend.navfeed}`);
-  console.log(`  sMAG7 price for Blend: ${p ? `$${(Number(p.price) / 1e8).toFixed(4)} (= the vault's NAV while the guard accepts it)` : "none: the guard refuses, so Blend lends nothing against sMAG7"}`);
+  console.log(`  sMAG7 price for Blend: ${p ? `$${(Number(p.price) / 1e8).toFixed(4)} (what the vault pays for one sMAG7: NAV less its 0.30% fee, while the guard accepts it)` : "none: the guard refuses, so Blend lends nothing against sMAG7"}`);
   console.log(`  USDC lent out now: $${lent.toFixed(2)}`);
 }
 console.log(bad ? `\n${bad} price(s) do not match their source` : "\nevery stored price matches its source round or candle");

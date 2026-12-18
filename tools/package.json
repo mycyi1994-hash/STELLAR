@@ -17,6 +17,7 @@
     "history": "node history.mjs",
     "gap": "node gap.mjs",
     "backup-history": "node backup-history.mjs",
+    "economics": "node economics.mjs",
     "chart": "node chart.mjs"
   },
   "dependencies": {

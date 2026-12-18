@@ -6,7 +6,7 @@ import type { Account } from "./account";
 import { DEPLOY, Holdings, Market, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { CAP_BPS, Toast, age, until } from "./lib";
 import { Head } from "./ui";
-import { exitLimit } from "./poolLimits";
+import { exitLimit, lpFee } from "./poolLimits";
 import { Gauge } from "./viz";
 
 export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void; start: ReactNode }) {
@@ -91,6 +91,10 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
   const v = parse7(amt);
   const lpShares = h.lpValue > 0n ? (h.lp * v) / h.lpValue : 0n;
   const available = out ? exitLimit(m.pool, h, CAP_BPS) : h.usd;
+  // The trade fee on the holders' claims this move takes over or hands back, paid to the other LPs.
+  const moveFee = m.pool.lp_supply === 0n ? 0n : out
+    ? lpFee(m.pool.liability, lpShares, m.pool.lp_supply, DEPLOY.config.fee_bps)
+    : lpFee(m.pool.liability, v, m.pool.lp_equity + v, DEPLOY.config.fee_bps);
   const block = !m.nav.live ? "Waiting for a confirmed price." :
     !out && m.pool.paused ? "Deposits are paused." :
     out && h.lp === 0n ? "You have no LP shares to withdraw." :
@@ -149,6 +153,12 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
             <span>{out ? "Remaining limit" : "Cash after deposit"}</span>
             <b>{usd7(available - v)}</b>
           </div>
+          {moveFee > 0n && (
+            <div className="pool-available" title={`${(DEPLOY.config.fee_bps / 100).toFixed(2)}% of the holders' claims you ${out ? "hand back" : "take over"}, paid to the other LPs`}>
+              <span>Fee to other LPs</span>
+              <b>{moveFee < 100_000n ? "under $0.01" : usd7(moveFee)}</b>
+            </div>
+          )}
           {out ? "Estimate only. The limit can change before execution." : "Your deposit can lose value when the index rises."}
         </>}
       </div>

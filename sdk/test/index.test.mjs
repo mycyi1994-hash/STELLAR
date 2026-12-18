@@ -159,8 +159,12 @@ test("the primary source must be from this session even if just confirmed", () =
 test("collateral snapshot rejects stale, partial, withheld and inconsistent reads", async () => {
   const {collateralCheck} = await import("@orbit7/sdk");
   const {nav,sep}=recording;
-  assert.equal(collateralCheck(verdict,nav,sep,time).price,nav.nav);
-  for(const quote of [null,{...sep,price:sep.price+1n},{...sep,timestamp:sep.timestamp-1n}]){
+  assert.equal(collateralCheck(verdict,nav,sep,time).price,sep.price);
+  assert.ok(sep.price > 0n && sep.price <= nav.nav);
+  // The lender's quote is what the vault pays for one sMAG7: at most NAV, never above it.
+  const paid = nav.nav - (nav.nav * 30n) / 10000n;
+  assert.equal(collateralCheck(verdict,nav,{...sep,price:paid},time).price,paid);
+  for(const quote of [null,{...sep,price:nav.nav+1n},{...sep,price:0n},{...sep,timestamp:sep.timestamp-1n}]){
     assert.equal(collateralCheck(verdict,nav,quote,time).accepted,false);
   }
   assert.equal(collateralCheck(verdict,nav,sep,time+301n).accepted,false);

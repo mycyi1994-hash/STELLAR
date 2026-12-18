@@ -222,9 +222,9 @@ function describe(a: Activity): { icon: ReactNode; tone: string; title: string; 
     case "refund":
       return { icon: <Undo2 size={18} />, tone: "o", title: "Refunded", amount: a.buy ? usd7(a.usd!) : sm(a.shares), sub: explainError(`Error(Contract, #${a.reason})`) };
     case "lp_add":
-      return { icon: <Layers size={18} />, tone: "p", title: "Pool deposit", amount: `−${usd7(a.usd!)}` };
+      return { icon: <Layers size={18} />, tone: "p", title: "Pool deposit", amount: `−${usd7(a.usd!)}`, ...(a.fee ? { sub: `Fee ${a.fee < 100_000n ? "under $0.01" : usd7(a.fee)}` } : {}) };
     case "lp_remove":
-      return { icon: <Layers size={18} />, tone: "p", title: "Pool withdrawal", amount: `+${usd7(a.usd!)}` };
+      return { icon: <Layers size={18} />, tone: "p", title: "Pool withdrawal", amount: `+${usd7(a.usd!)}`, ...(a.fee ? { sub: `Fee ${a.fee < 100_000n ? "under $0.01" : usd7(a.fee)}` } : {}) };
     case "send":
       return { icon: <ArrowUpRight size={18} />, tone: "n", title: `To ${short(a.other!)}`, amount: `−${sm(a.shares)}` };
     case "receive":

@@ -23,6 +23,12 @@
 //!   `cap_bps` of the LPs' equity; a buy that would pass it is refunded.
 //! - **If the pool runs short** (the index rose more than LPs can pay), buys are refunded and every
 //!   seller gets a pro-rata share of the pool instead of NAV.
+//! - **An LP move pays the trade fee on the index exposure it shifts.** A deposit takes over a
+//!   share of what holders are owed, and a withdrawal hands one back; `fee_bps` of that share goes
+//!   to the other LPs. A pool that owes holders nothing charges nothing. LP moves are instant and
+//!   priced at the current NAV, so without it an LP could step out and back in around a known
+//!   price change, or in and out around a known fill, at the others' expense and for free, where a
+//!   trader moving the same exposure pays the fee.
 //! - The admin can pause new buys and LP deposits. Sells, cancels and LP withdrawals cannot be paused.
 //! - `rebalance` (anyone, at most every `rebalance_interval`) resets the units to equal weight at the
 //!   current NAV. It does not change NAV.
@@ -268,6 +274,8 @@ pub struct LpAdded {
     pub user: Address,
     pub usd_in: i128,
     pub lp_shares: i128,
+    /// The fee on the exposure taken over, left in the pool.
+    pub fee: i128,
 }
 
 #[contractevent(topics = ["lp_remove"], data_format = "vec")]
@@ -275,7 +283,10 @@ pub struct LpRemoved {
     #[topic]
     pub user: Address,
     pub lp_shares: i128,
+    /// Dollars paid out, after the fee.
     pub usd_out: i128,
+    /// The fee on the exposure handed back, left in the pool for the LPs who stay.
+    pub fee: i128,
 }
 
 #[contractevent(topics = ["rebalance"], data_format = "vec")]
@@ -410,6 +421,20 @@ fn pool_assets(env: &Env, cfg: &Config) -> i128 {
 
 fn liability(env: &Env, supply: i128, nav: i128) -> i128 {
     mul_div(env, supply, nav, PRICE_SCALE)
+}
+
+/// The fee on an LP move: `fee_bps` of the holders' claims that change hands, `part` of `whole`
+/// of `liab`. Nothing when holders are owed nothing.
+fn lp_fee(env: &Env, cfg: &Config, liab: i128, part: i128, whole: i128) -> i128 {
+    if liab <= 0 || whole <= 0 {
+        return 0;
+    }
+    mul_div(
+        env,
+        mul_div(env, liab, part, whole),
+        cfg.fee_bps as i128,
+        BPS,
+    )
 }
 
 fn lp_supply(env: &Env) -> i128 {
@@ -762,7 +787,9 @@ impl IndexVault {
         done
     }
 
-    /// Add dollars to the LP pool, receive LP shares at the pool's equity per share.
+    /// Add dollars to the LP pool, receive LP shares at the pool's equity per share. The deposit
+    /// takes over `usd_in / (equity + usd_in)` of what holders are owed and pays `fee_bps` of that
+    /// to the pool, as a trader taking the same exposure would.
     pub fn lp_deposit(env: Env, user: Address, usd_in: i128) -> i128 {
         user.require_auth();
         let cfg = config(&env);
@@ -777,17 +804,20 @@ impl IndexVault {
         let liab = liability(&env, orbit7_sep41::total_supply(&env), p.nav);
         let equity = sub(&env, assets, liab);
         let total = lp_supply(&env);
-        let minted = if total == 0 {
-            // A first LP may not walk into an existing deficit.
+        let (minted, fee) = if total == 0 {
+            // A first LP may not walk into an existing deficit. It has no other LP to pay.
             if equity < 0 {
                 panic_with_error!(&env, Error::Insolvent);
             }
-            usd_in
+            (usd_in, 0)
         } else {
             if equity <= 0 {
                 panic_with_error!(&env, Error::Insolvent);
             }
-            mul_div(&env, usd_in, total, equity)
+            let fee = lp_fee(&env, &cfg, liab, usd_in, add(&env, equity, usd_in)).min(usd_in);
+            // The fee is the other LPs': it joins their equity before the newcomer buys in.
+            let shares = mul_div(&env, sub(&env, usd_in, fee), total, add(&env, equity, fee));
+            (shares, fee)
         };
         if minted <= 0 {
             panic_with_error!(&env, Error::ZeroAmount);
@@ -802,13 +832,16 @@ impl IndexVault {
             user,
             usd_in,
             lp_shares: minted,
+            fee,
         });
         bump(&env);
         minted
     }
 
-    /// Burn LP shares for their part of the pool's equity. Reverts if holder claims would pass the
-    /// cap.
+    /// Burn LP shares for their part of the pool's equity, less the fee: the shares hand back
+    /// `lp_shares / lp_supply` of what holders are owed, and `fee_bps` of that stays in the pool
+    /// for the LPs who remain. Returns the dollars paid out. Reverts if holder claims would pass
+    /// the cap.
     pub fn lp_withdraw(env: Env, user: Address, lp_shares: i128) -> i128 {
         user.require_auth();
         let cfg = config(&env);
@@ -827,8 +860,9 @@ impl IndexVault {
             panic_with_error!(&env, Error::Insolvent);
         }
         let total = lp_supply(&env);
-        let owed = mul(&env, lp_shares, equity);
-        let usd_out = div(&env, owed, total);
+        let owed = div(&env, mul(&env, lp_shares, equity), total);
+        let fee = lp_fee(&env, &cfg, liab, lp_shares, total).min(owed);
+        let usd_out = sub(&env, owed, fee);
         if liab > 0 && !within_cap(&env, &cfg, sub(&env, assets, usd_out), liab) {
             panic_with_error!(&env, Error::ExposureCap);
         }
@@ -845,6 +879,7 @@ impl IndexVault {
             user,
             lp_shares,
             usd_out,
+            fee,
         });
         bump(&env);
         usd_out

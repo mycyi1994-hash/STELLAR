@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-17T06:02:42.649Z",
+  "capturedAt": "2026-12-18T20:03:58.475Z",
   "status": {
     "closes_at": "1797642000",
     "next_open": "0",
@@ -7,28 +7,28 @@
     "stretch_open": "1797210000"
   },
   "price": {
-    "price": "32849430482",
-    "timestamp": "1797473659"
+    "price": "33795652524",
+    "timestamp": "1797611304"
   },
   "verdict": {
-    "check_oldest_source": "1797443471",
+    "check_oldest_source": "1797624059",
     "checks": [
-      "32674000000",
-      "42331000000",
-      "12320000000",
-      "25063000000",
-      "67767000000",
-      "36555000000",
-      "26639000000"
+      "33812000000",
+      "45364000000",
+      "14021000000",
+      "26624000000",
+      "71453000000",
+      "38921000000",
+      "28321000000"
     ],
     "gaps": [
-      53,
-      79,
-      284,
-      43,
-      107,
-      112,
-      161
+      4,
+      5,
+      29,
+      21,
+      15,
+      8,
+      22
     ],
     "market": {
       "closes_at": "1797642000",
@@ -36,137 +36,159 @@
       "state": 0,
       "stretch_open": "1797210000"
     },
-    "max_gap_bps": 284,
-    "oldest_confirmed": "1797487319",
-    "oldest_source": "1797473535",
+    "max_gap_bps": 29,
+    "oldest_confirmed": "1797624225",
+    "oldest_source": "1797610169",
     "prices": [
-      "32849430482",
-      "42666602357",
-      "12670184123",
-      "25170937598",
-      "68494440433",
-      "36965353504",
-      "27068185400"
+      "33795652524",
+      "45341064912",
+      "13979816253",
+      "26568000000",
+      "71561448386",
+      "38955749999",
+      "28258367032"
     ],
-    "primary_confirmed": "1797487319",
+    "primary_confirmed": "1797624225",
     "reason": 0,
     "source_times": [
-      "1797473659",
-      "1797473535",
-      "1797487225",
-      "1797473593",
-      "1797476453",
-      "1797475496",
-      "1797487275"
+      "1797611304",
+      "1797623547",
+      "1797623925",
+      "1797610169",
+      "1797614711",
+      "1797618016",
+      "1797610316"
     ]
   },
   "config": {
+    "backup": "CAD4SQCFSOLV4LL3CEP4HKURZ6U22OEOMN27DWXJJMHE5YJXKKECQGZG",
+    "backup_max_age": "3600",
     "check": "CCEGMZ5FDSKCNWMFTEZVN6W6ZKK2XMDO6DE4YY54NFCOWSFC3UWUWCDE",
     "check_max_age": "172800",
     "clock": "CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7",
+    "dollar": {
+      "tag": "Checked",
+      "values": [
+        {
+          "asset": "USDC",
+          "max_age": "3600",
+          "max_depeg_bps": 200,
+          "oracle": "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63"
+        }
+      ]
+    },
     "max_age": "300",
     "max_gap_bps": 300,
+    "pins": {
+      "tag": "Pinned",
+      "values": [
+        {
+          "max_move_bps": 3000,
+          "relayer": "GAEEJR2KCZQXVJFU2XBA7GDR2ZAPEIUYE23VS6SOSS56D7USOWB5XR6U"
+        }
+      ]
+    },
     "primary": "CANBACWNDI3GIWZ6BGT7RO6S55HWBYZURVG34NTHCC7TOBEO3VS3SVSL"
   },
   "nav": {
     "blocked_by": 0,
     "closes_at": "1797642000",
     "live": true,
-    "max_gap_bps": 284,
-    "nav": "10014389902",
+    "max_gap_bps": 29,
+    "nav": "10015912250",
     "next_open": "0",
-    "oldest_check": "1797487319",
-    "oldest_source_time": "1797473535",
+    "oldest_check": "1797624225",
+    "oldest_source_time": "1797610169",
     "state": 0,
     "stretch_open": "1797210000",
     "tradable": true
   },
   "sep": {
-    "price": "10014389902",
-    "timestamp": "1797487319"
+    "price": "9985864520",
+    "timestamp": "1797624225"
   },
   "assets": [
     {
-      "check_price": "32674000000",
-      "gap_bps": 53,
-      "price": "32849430482",
-      "source_time": "1797473659",
+      "check_price": "33812000000",
+      "gap_bps": 4,
+      "price": "33795652524",
+      "source_time": "1797611304",
       "symbol": "AAPL",
-      "units": "43488468676",
+      "units": "42270863909",
       "value": "1428571428",
       "weight_bps": 1426
     },
     {
-      "check_price": "42331000000",
-      "gap_bps": 79,
-      "price": "42666602357",
-      "source_time": "1797473535",
+      "check_price": "45364000000",
+      "gap_bps": 5,
+      "price": "45341064912",
+      "source_time": "1797623547",
       "symbol": "MSFT",
-      "units": "33482193323",
-      "value": "1428571428",
-      "weight_bps": 1426
+      "units": "31695889172",
+      "value": "1437125368",
+      "weight_bps": 1434
     },
     {
-      "check_price": "12320000000",
-      "gap_bps": 284,
-      "price": "12670184123",
-      "source_time": "1797487225",
+      "check_price": "14021000000",
+      "gap_bps": 29,
+      "price": "13979816253",
+      "source_time": "1797623925",
       "symbol": "NVDA",
-      "units": "113321565944",
-      "value": "1435805105",
+      "units": "102714493277",
+      "value": "1435929742",
       "weight_bps": 1433
     },
     {
-      "check_price": "25063000000",
-      "gap_bps": 43,
-      "price": "25170937598",
-      "source_time": "1797473593",
+      "check_price": "26624000000",
+      "gap_bps": 21,
+      "price": "26568000000",
+      "source_time": "1797610169",
       "symbol": "AMZN",
-      "units": "56754796002",
+      "units": "53770378973",
       "value": "1428571428",
       "weight_bps": 1426
     },
     {
-      "check_price": "67767000000",
-      "gap_bps": 107,
-      "price": "68494440433",
-      "source_time": "1797476453",
+      "check_price": "71453000000",
+      "gap_bps": 15,
+      "price": "71561448386",
+      "source_time": "1797614711",
       "symbol": "META",
-      "units": "20856750117",
+      "units": "19962863536",
       "value": "1428571428",
       "weight_bps": 1426
     },
     {
-      "check_price": "36555000000",
-      "gap_bps": 112,
-      "price": "36965353504",
-      "source_time": "1797475496",
+      "check_price": "38921000000",
+      "gap_bps": 8,
+      "price": "38955749999",
+      "source_time": "1797618016",
       "symbol": "TSLA",
-      "units": "38646226619",
+      "units": "36671644843",
       "value": "1428571428",
       "weight_bps": 1426
     },
     {
-      "check_price": "26639000000",
-      "gap_bps": 161,
-      "price": "27068185400",
-      "source_time": "1797487275",
+      "check_price": "28321000000",
+      "gap_bps": 22,
+      "price": "28258367032",
+      "source_time": "1797610316",
       "symbol": "GOOGL",
-      "units": "53041149076",
-      "value": "1435727657",
-      "weight_bps": 1433
+      "units": "50553927159",
+      "value": "1428571428",
+      "weight_bps": 1426
     }
   ],
   "pool": {
-    "assets": "226035745451",
-    "exposure_bps": "3794",
-    "last_rebalance": "1797483524",
-    "liability": "62176783417",
-    "lp_equity": "163858962034",
-    "lp_supply": "163185602170",
-    "open_orders": 26,
+    "assets": "119505991000",
+    "exposure_bps": "213",
+    "last_rebalance": "1797622825",
+    "liability": "2496039250",
+    "lp_equity": "117009951750",
+    "lp_supply": "117000000000",
+    "open_orders": 0,
     "paused": false,
-    "pending_usd": "5190000000",
-    "supply": "620874402"
+    "pending_usd": "0",
+    "supply": "24920738"
   }
 }

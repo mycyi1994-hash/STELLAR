@@ -16,8 +16,8 @@ export const TESTNET = Object.freeze({
   contracts: Object.freeze({
     clock: "CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7",
     guard: "CCOOHQG7WGRIT3R7NAII3MEJDSSNJCSMX5GL2UYLTGWT5I66OCKQVQ2U",
-    vault: "CCUA4A44JW2IZTAON7TMGDIP2LQBUNQMJ3BGZ45ZIRNMDFLKM6KYBDHS",
-    navfeed: "CBS54VK2PEZBCGLPJ7RSX5Y4SLEXJBUEAZV3GPFUJVNV5PELND62PBHB",
+    vault: "CCQOOWDVIDRA4SRN7CGD2ZUCWGX262KK7AOK5FMFU6MMVA2MYLNUNV2Z",
+    navfeed: "CC5SNXIPDFOD74KKID2LLDLVDA7R6RZ6TPZ3PVEESXWIQNRPBZPY4A52",
   }),
 });
 
@@ -212,18 +212,21 @@ export function verifyVerdict(
 }
 
 /** Compare separate reads of the public basket and lending quote. Reject a mixed
- * snapshot even when both individual reads succeeded. No authentication of RPC providers. */
+ * snapshot even when both individual reads succeeded. No authentication of RPC providers.
+ * The lending quote is what the vault pays for one sMAG7 (NAV less its fee, or less if the
+ * pool is short), so it is never above NAV; `price` is that quote. */
 export function collateralCheck(v: Verdict, nav: NavInfo, quote: PriceData | null, now = BigInt(Math.floor(Date.now()/1000))) {
   const reject = (reason:string) => ({ accepted:false as const, reason, price:null });
   const guard = verifyVerdict(v, {max_age:300n,check_max_age:172800n,max_gap_bps:300}, now);
   if (!guard.accepted) return reject(guard.reason);
   if (v.prices.length !== SYMBOLS.length) return reject("Incomplete basket");
   if (!nav.live || nav.blocked_by !== 0 || nav.state !== 0 || !quote) return reject("Quote withheld");
-  if (typeof nav.nav !== "bigint" || nav.nav <= 0n || nav.nav !== quote.price ||
+  if (typeof nav.nav !== "bigint" || nav.nav <= 0n || typeof quote.price !== "bigint" ||
+      quote.price <= 0n || quote.price > nav.nav ||
       nav.oldest_check !== quote.timestamp || nav.oldest_check !== v.oldest_confirmed ||
       nav.max_gap_bps !== v.max_gap_bps || nav.oldest_source_time !== v.oldest_source)
     return reject("Inconsistent reads");
-  return {accepted:true as const, reason:"Quotes agree", price:nav.nav};
+  return {accepted:true as const, reason:"Quotes agree", price:quote.price};
 }
 
 /** Read-only Soroban simulations. Contract clients are shared, prices never are. */

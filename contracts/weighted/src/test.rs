@@ -713,9 +713,12 @@ fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
     );
     let feed = NavFeedClient::new(&t.env, &feed_id);
     let smag7 = FeedAsset::Stellar(t.vault.address.clone());
+    // A lender's price is what the vault pays for one share: NAV less the sell fee.
     let live = feed.lastprice(&smag7).unwrap();
     let n = t.vault.nav_info();
-    assert_eq!((live.price, live.timestamp), (n.nav, n.oldest_check));
+    assert_eq!(live.price, t.vault.quote_sell(&D) * 10);
+    assert!(live.price < n.nav && live.price > n.nav - n.nav * 31 / BPS);
+    assert_eq!(live.timestamp, n.oldest_check);
     assert_eq!(
         feed.lastprice(&FeedAsset::Stellar(t.usd.token.address.clone()))
             .unwrap()

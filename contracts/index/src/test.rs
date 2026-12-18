@@ -562,6 +562,109 @@ fn lps_cannot_take_dollars_held_for_open_orders() {
     assert_eq!(t.usd.balance(&t.vault.address), 0);
 }
 
+/// An LP who joins takes over part of what holders are owed, and one who leaves hands it back.
+/// Each pays the 0.30% trade fee on that part, to the other LPs. With no holders it is free.
+#[test]
+fn an_lp_move_pays_the_trade_fee_on_the_exposure_it_shifts() {
+    let t = T::new();
+    let a = t.lp(1_000 * D);
+    // Nobody holds sMAG7 yet: in and out at par.
+    let b = t.lp(1_000 * D);
+    assert_eq!(t.vault.lp_withdraw(&b, &(1_000 * D)), 1_000 * D);
+    // A holder buys $500: the pool now owes about $498.50.
+    let u = t.user(500 * D);
+    t.buy(&u, 500 * D);
+    let before = t.vault.lp_value(&a);
+    let pool = t.vault.pool();
+    let (l, e, total) = (pool.liability, pool.lp_equity, pool.lp_supply);
+    // b's $1,000 will be about half the pool, so it takes over about $249 of the claims.
+    let fee_in = l * (1_000 * D) / (e + 1_000 * D) * 30 / BPS;
+    let minted = t.vault.lp_deposit(&b, &(1_000 * D));
+    assert_eq!(
+        t.env.events().all().filter_by_contract(&t.vault.address),
+        [LpAdded {
+            user: b.clone(),
+            usd_in: 1_000 * D,
+            lp_shares: minted,
+            fee: fee_in,
+        }
+        .to_xdr(&t.env, &t.vault.address)]
+    );
+    // The fee joins the others' equity first, so b's shares are worth its dollars less the fee.
+    assert_eq!(minted, (1_000 * D - fee_in) * total / (e + fee_in));
+    assert!((t.vault.lp_value(&b) - (1_000 * D - fee_in)).abs() <= 1);
+    assert!(fee_in > 74 * D / 100 && fee_in < 75 * D / 100);
+    // Leaving hands the same share back, for the same fee.
+    let pool = t.vault.pool();
+    let owed = minted * pool.lp_equity / pool.lp_supply;
+    let fee_out = pool.liability * minted / pool.lp_supply * 30 / BPS;
+    let out = t.vault.lp_withdraw(&b, &minted);
+    assert_eq!(
+        t.env.events().all().filter_by_contract(&t.vault.address),
+        [LpRemoved {
+            user: b.clone(),
+            lp_shares: minted,
+            usd_out: owed - fee_out,
+            fee: fee_out,
+        }
+        .to_xdr(&t.env, &t.vault.address)]
+    );
+    assert_eq!(out, owed - fee_out);
+    // The round trip cost b what a trader pays to buy and sell that $249: about $1.50. It went to
+    // the LP who stayed.
+    let cost = 1_000 * D - out;
+    assert!(cost > 14 * D / 10 && cost < 16 * D / 10);
+    assert!((t.vault.lp_value(&a) - before - cost).abs() <= 2);
+}
+
+/// LP moves are instant, and orders wait in public. Without the fee an LP could deposit just
+/// before a fill and withdraw just after, taking most of its fee from the LPs who carry the risk.
+#[test]
+fn an_lp_cannot_step_in_for_one_fill_and_out_again_for_the_fee() {
+    let t = T::new();
+    let a = t.lp(1_000 * D);
+    let u = t.user(300 * D);
+    t.vault.place_buy(&u, &(300 * D));
+    // The order is visible and fills in 20 seconds: a passer-by brings ten times the pool.
+    let j = t.lp(10_000 * D);
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 1);
+    let out = t.vault.lp_withdraw(&j, &t.vault.lp_balance(&j));
+    // It was credited ten elevenths of the $0.90 trade fee, and paid the fee on the ten elevenths
+    // of the new claims it handed back: under a cent is left of the $0.82.
+    assert!(out - 10_000 * D < D / 100);
+    // The LP who stayed keeps the trade fee.
+    assert!(t.vault.lp_value(&a) > 1_000 * D + 89 * D / 100);
+}
+
+/// The price the vault uses can lag the market by a few tenths of a percent. An LP who sees the
+/// index is about to be marked up could leave before and return after, skipping its share of the
+/// loss. With the fee that pays only if the move beats the two fees, as for a trader.
+#[test]
+fn an_lp_cannot_sidestep_a_known_price_change_for_free() {
+    let mut t = T::new();
+    let a = t.lp(1_000 * D);
+    let b = t.lp(1_000 * D);
+    let u = t.user(700 * D);
+    t.buy(&u, 700 * D);
+    let pool = t.vault.pool();
+    // b leaves, the index is marked up 0.5%, b comes back with everything it took out.
+    let out = t.vault.lp_withdraw(&b, &t.vault.lp_balance(&b));
+    for p in t.prices.iter_mut() {
+        *p = *p * 1_005 / 1_000;
+    }
+    t.checks = t.prices.clone();
+    t.wait(1);
+    t.push();
+    t.push_check();
+    t.vault.lp_deposit(&b, &out);
+    // Had it stayed, b would own half of what is left after the mark-up.
+    let stayed = (pool.assets - pool.supply * t.vault.nav_info().nav / P) / 2;
+    assert!(t.vault.lp_value(&b) < stayed);
+    assert!(t.vault.lp_value(&a) > stayed);
+}
+
 #[test]
 fn lp_withdrawal_respects_the_cap() {
     let t = T::new();
@@ -710,9 +813,12 @@ fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
     );
     let feed = NavFeedClient::new(&t.env, &feed_id);
     let smag7 = FeedAsset::Stellar(t.vault.address.clone());
+    // A lender's price is what the vault pays for one sMAG7: NAV less the 0.30% fee.
     let live = feed.lastprice(&smag7).unwrap();
     let n = t.vault.nav_info();
-    assert_eq!((live.price, live.timestamp), (n.nav, n.oldest_check));
+    assert_eq!(live.price, t.vault.quote_sell(&D) * 10);
+    assert!(live.price < n.nav && live.price > n.nav - n.nav * 31 / BPS);
+    assert_eq!(live.timestamp, n.oldest_check);
     assert_eq!(
         feed.lastprice(&FeedAsset::Stellar(t.usd.token.address.clone()))
             .unwrap()
@@ -728,6 +834,39 @@ fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
     // Weekend: closed, so no price either.
     t.at(SAT_TS);
     assert_eq!(feed.lastprice(&smag7), None);
+}
+
+/// If the index ever outruns the pool, sellers are paid pro rata, below NAV. A lender must value
+/// sMAG7 at what it can be redeemed for, not at a NAV the pool cannot pay.
+#[test]
+fn navfeed_values_smag7_at_what_the_pool_can_pay() {
+    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient};
+    let mut t = T::new();
+    let feed_id = t.env.register(
+        NavFeed,
+        (
+            t.vault.address.clone(),
+            vec![&t.env, t.usd.token.address.clone()],
+        ),
+    );
+    let feed = NavFeedClient::new(&t.env, &feed_id);
+    let smag7 = FeedAsset::Stellar(t.vault.address.clone());
+    t.lp(1_000 * D);
+    let u = t.user(700 * D);
+    let s = t.buy(&u, 700 * D);
+    for _ in 0..5 {
+        t.move_all(20);
+    }
+    let (n, pool) = (t.vault.nav_info(), t.vault.pool());
+    assert!(n.live && pool.lp_equity < 0);
+    // NAV is about 247, but the pool holds 1,700 dollars for 6.98 sMAG7: about 243.6 each.
+    let pays = D * pool.assets / pool.supply;
+    let price = feed.lastprice(&smag7).unwrap().price;
+    assert_eq!(price, (pays - pays * 30 / BPS) * 10);
+    assert!(price < n.nav - n.nav / 100);
+    // A sale fetches that price (to rounding), not NAV.
+    assert!(s > 2 * D);
+    assert!((t.sell(&u, 2 * D) - 2 * D * price / P).abs() <= 10);
 }
 
 #[test]

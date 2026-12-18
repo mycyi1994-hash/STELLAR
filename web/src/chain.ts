@@ -294,10 +294,10 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
         items.push({ ...base, kind, buy: v[0], ...(v[0] ? { usd: BigInt(v[1]) } : { shares: BigInt(v[1]) }), reason: Number(v[2]) });
         break;
       case "lp_add":
-        items.push({ ...base, kind, usd: BigInt(v[0]), shares: BigInt(v[1]) });
+        items.push({ ...base, kind, usd: BigInt(v[0]), shares: BigInt(v[1]), fee: BigInt(v[2] ?? 0) });
         break;
       case "lp_remove":
-        items.push({ ...base, kind, shares: BigInt(v[0]), usd: BigInt(v[1]) });
+        items.push({ ...base, kind, shares: BigInt(v[0]), usd: BigInt(v[1]), fee: BigInt(v[2] ?? 0) });
         break;
       case "transfer": {
         // Moves to and from the vault are the sell orders themselves; only transfers between people count.

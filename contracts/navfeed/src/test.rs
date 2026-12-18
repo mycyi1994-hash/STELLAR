@@ -15,6 +15,19 @@ impl FakeVault {
     pub fn nav_info(env: Env) -> NavInfo {
         env.storage().instance().get(&0u32).unwrap()
     }
+    pub fn set_pays(env: Env, usd_per_share: i128) {
+        env.storage().instance().set(&1u32, &usd_per_share);
+    }
+    /// Dollars for one sMAG7 (all NavFeed asks for): NAV less a 0.30% fee, unless the test set
+    /// what the pool pays.
+    pub fn quote_sell(env: Env, shares: i128) -> i128 {
+        assert_eq!(shares, ONE_SHARE);
+        let nav: NavInfo = env.storage().instance().get(&0u32).unwrap();
+        env.storage()
+            .instance()
+            .get(&1u32)
+            .unwrap_or(nav.nav / 10 - nav.nav / 10 * 30 / 10_000)
+    }
 }
 
 fn info(live: bool, nav: i128, blocked_by: u32) -> NavInfo {
@@ -57,15 +70,31 @@ fn setup(i: NavInfo) -> T {
 }
 
 #[test]
-fn prices_smag7_at_the_live_nav_with_the_oldest_confirmation() {
+fn prices_smag7_at_what_the_vault_pays_with_the_oldest_confirmation() {
+    // NAV 101.25, fee 0.30%: one sMAG7 fetches $100.94625.
     let t = setup(info(true, 10_125_000_000, 0));
     assert_eq!(
         t.feed.lastprice(&Asset::Stellar(t.vault.clone())),
         Some(PriceData {
-            price: 10_125_000_000,
+            price: 10_094_625_000,
             timestamp: 1_010
         })
     );
+}
+
+#[test]
+fn a_short_pool_is_valued_at_what_it_pays_not_at_nav() {
+    let t = setup(info(true, 100 * ONE, 0));
+    FakeVaultClient::new(&t.env, &t.vault).set_pays(&(80 * ONE_SHARE));
+    assert_eq!(
+        t.feed
+            .lastprice(&Asset::Stellar(t.vault.clone()))
+            .map(|p| p.price),
+        Some(80 * ONE)
+    );
+    // A pool with nothing left gives no price.
+    FakeVaultClient::new(&t.env, &t.vault).set_pays(&0);
+    assert_eq!(t.feed.lastprice(&Asset::Stellar(t.vault.clone())), None);
 }
 
 #[test]
@@ -84,6 +113,18 @@ fn no_price_while_the_guard_refuses() {
 fn no_price_for_a_non_positive_nav() {
     let t = setup(info(true, 0, 0));
     assert_eq!(t.feed.lastprice(&Asset::Stellar(t.vault.clone())), None);
+}
+
+#[test]
+fn a_price_too_large_to_scale_fails_with_a_contract_error() {
+    let t = setup(info(true, 100 * ONE, 0));
+    FakeVaultClient::new(&t.env, &t.vault).set_pays(&i128::MAX);
+    assert_eq!(
+        t.feed
+            .try_lastprice(&Asset::Stellar(t.vault.clone()))
+            .unwrap_err(),
+        Ok(Error::Overflow.into())
+    );
 }
 
 #[test]

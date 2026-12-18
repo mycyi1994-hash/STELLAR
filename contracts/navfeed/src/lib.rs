@@ -3,11 +3,13 @@
 //! A lending pool such as Blend asks its oracle `lastprice(Stellar(token))` for every reserve. This
 //! contract answers for two kinds of token:
 //!
-//! - **sMAG7** (the vault): the vault's NAV, but only while PriceGuard accepts its prices: the market
-//!   is in session, every price is fresh and the second source agrees. Otherwise it answers `None`,
-//!   and a pool that needs the price (to borrow, or to withdraw collateral) refuses the action
-//!   instead of lending against a stale or disputed price. The timestamp is the oldest confirmation
-//!   among the seven prices.
+//! - **sMAG7** (the vault): the dollars the vault pays for one sMAG7 now (`quote_sell`): NAV less
+//!   the vault's fee, or a pro-rata share of the pool if the pool is ever short. A lender values
+//!   collateral at what it can be redeemed for, never at a NAV the pool cannot pay. Only while
+//!   PriceGuard accepts the prices: the market is in session, every price is fresh and a second
+//!   source agrees. Otherwise it answers `None`, and a pool that needs the price (to borrow, or to
+//!   withdraw collateral) refuses the action instead of lending against a stale or disputed price.
+//!   The timestamp is the oldest confirmation among the seven prices.
 //! - **dollars**: the stablecoins given at deployment, at exactly $1.
 //!
 //! Anything else is `None`. There is no admin: the vault and the dollar list are fixed.
@@ -21,6 +23,8 @@ use soroban_sdk::{
 /// Prices have the vault's scale: 8 decimals.
 pub const DECIMALS: u32 = 8;
 pub const ONE: i128 = 100_000_000;
+/// One sMAG7. The vault's token and its dollars both have 7 decimals.
+pub const ONE_SHARE: i128 = 10_000_000;
 
 /// The vault's `nav_info`, field for field.
 #[contracttype]
@@ -42,6 +46,8 @@ pub struct NavInfo {
 #[contractclient(name = "VaultClient")]
 pub trait Vault {
     fn nav_info(env: Env) -> NavInfo;
+    /// Dollars (7 decimals) a sale of `shares` (7 decimals) is paid now, after the vault's fee.
+    fn quote_sell(env: Env, shares: i128) -> i128;
 }
 
 /// SEP-40 asset.
@@ -93,12 +99,21 @@ impl NavFeed {
         };
         let vault = Self::vault(env.clone());
         if token == vault {
-            let info = VaultClient::new(&env, &vault).nav_info();
-            if !info.live || info.nav <= 0 {
+            let v = VaultClient::new(&env, &vault);
+            let info = v.nav_info();
+            if !info.live {
+                return None;
+            }
+            // Dollars for one sMAG7 (7 decimals), as a price (8 decimals).
+            let price = v
+                .quote_sell(&ONE_SHARE)
+                .checked_mul(ONE / ONE_SHARE)
+                .unwrap_or_else(|| panic_with_error!(&env, Error::Overflow));
+            if price <= 0 {
                 return None;
             }
             return Some(PriceData {
-                price: info.nav,
+                price,
                 timestamp: info.oldest_check,
             });
         }

@@ -1,6 +1,6 @@
 # Contracts
 
-Seven contracts run the sMAG7 market: three price relays from one wasm, and four others. Each one is in Stellar Registry under its name, and each wasm is published there (PriceGuard at version 1.2.0, the others at 1.0.0) ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)). `npm run verify` checks that each name resolves to the contract below and that the code matches this repository's build.
+Seven contracts run the sMAG7 market: three price relays from one wasm, and four others. Each one is in Stellar Registry under its name, and each wasm is published there (PriceGuard at version 1.2.0, the vault and NavFeed at 1.1.0, the others at 1.0.0) ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)). `npm run verify` checks that each name resolves to the contract below and that the code matches this repository's build.
 
 You can reuse MarketClock, PriceGuard and NavFeed without the vault. MarketClock and NavFeed have no admin. PriceGuard has no admin and fixes its limits at deployment.
 
@@ -72,17 +72,17 @@ It issues sMAG7, a SEP-41 token whose NAV is the equal-weight basket at the guar
 | `place_buy(user, usd_in)`, `place_sell(user, shares)` | user | queues an order. It fills at a price confirmed at least `fill_delay` (20 s) after it was placed |
 | `cancel(user)` | user | until the order's price has arrived |
 | `settle(max)` | anyone | fills ready orders. While the guard refuses, it emits `held` with the reason |
-| `lp_deposit(user, usd_in)`, `lp_withdraw(user, lp_shares)` | LP | at the pool's equity per share; needs live prices |
+| `lp_deposit(user, usd_in)`, `lp_withdraw(user, lp_shares)` | LP | at the pool's equity per share, less the 0.30% fee on the share of holders' claims the move takes over or hands back, paid to the other LPs (nothing when holders are owed nothing); needs live prices. [Why](economics.md#2-lps-stepping-out-and-back-in-the-gap-this-review-found) |
 | `rebalance()` | anyone | resets equal weights, at most every 30 days |
 | `nav_info()`, `components()`, `pool()`, `order(user)`, `order_ready(user)`, `queue()`, `recent_fills()`, `quote_buy(usd)`, `quote_sell(shares)`, `lp_balance(who)`, `lp_value(who)` | anyone | reads |
 | `set_paused(bool)` | admin | pauses buys and LP deposits only. Sells, cancels and withdrawals cannot be paused |
 | SEP-41 `transfer`, `approve`, `balance`, ... | holder | the token |
 
-Limits: $1,000 per order, buys refunded if holders' claims would pass 80% of LP equity, 0.30% fee each way.
+Limits: $1,000 per order, buys refunded if holders' claims would pass 80% of LP equity, 0.30% fee each way. `lp_add` and `lp_remove` events carry the fee the move paid.
 
 ## NavFeed
 
-A SEP-40 oracle for lending pools. `lastprice(Stellar(vault))` returns the vault's NAV only while PriceGuard accepts every price, and `None` otherwise. The dollars given at deployment are priced at exactly $1. Blend's "Orbit7 sMAG7" pool uses it ([Blend](blend.md)).
+A SEP-40 oracle for lending pools. `lastprice(Stellar(vault))` returns what the vault pays for one sMAG7 now (its `quote_sell`: NAV less the 0.30% fee, or the pro-rata amount if the pool is short), only while PriceGuard accepts every price, and `None` otherwise. The dollars given at deployment are priced at exactly $1. Blend's "Orbit7 sMAG7" pool uses it ([Blend](blend.md)).
 
 ## TypeScript
 

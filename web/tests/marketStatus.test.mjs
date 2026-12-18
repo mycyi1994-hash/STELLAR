@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exitLimit } from "../src/poolLimits.ts";
+import { exitLimit, lpFee } from "../src/poolLimits.ts";
 import { marketNotice } from "../src/marketStatus.ts";
 
 const snapshot = (nav, paused = false) => ({
@@ -63,4 +63,15 @@ test("pool exit estimates round required equity up, respect the cap and never ex
   assert.equal(limit(100n, 20n, 5n), 5n);
   assert.equal(limit(100n, 0n), 100n);
   assert.equal(limit(100n, 91n), 0n);
+});
+
+test("an LP move pays the trade fee on the claims it shifts, and nothing when holders are owed nothing", () => {
+  const D = 10_000_000n;
+  // The contract's own case: claims 498.5, a 1,000 deposit into 1,001.5 of equity takes over about 249.
+  assert.equal(lpFee(4985n * D / 10n, 1000n * D, 20015n * D / 10n, 30), ((4985n * D / 10n) * (1000n * D)) / (20015n * D / 10n) * 30n / 10000n);
+  // Half the LP shares hand back half the claims: 0.30% of 400.
+  assert.equal(lpFee(800n * D, 1n, 2n, 30), 12n * D / 10n);
+  assert.equal(lpFee(0n, 1n, 2n, 30), 0n);
+  assert.equal(lpFee(800n * D, 0n, 2n, 30), 0n);
+  assert.equal(lpFee(800n * D, 1n, 0n, 30), 0n);
 });
