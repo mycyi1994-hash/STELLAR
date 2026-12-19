@@ -152,15 +152,20 @@ export function App() {
   const lastFill = useRef<bigint>(-1n);
   const settling = useRef(false);
   const meRequest = useRef(0);
+  // A slow balance read can outlast the poll: the poll skips while one runs, so it is never thrown away.
+  const meBusy = useRef(false);
   const loadMe = useCallback(async () => {
     if (!me) return;
     const id = ++meRequest.current;
     let next: Holdings;
+    meBusy.current = true;
     try {
       next = await readHoldings(me.address);
     } catch (e) {
       console.warn("balance read failed, keeping the last one:", explainError(e));
       return;
+    } finally {
+      if (id === meRequest.current) meBusy.current = false;
     }
     // A slower, older read must not bring back an order that a newer read saw filled.
     if (id !== meRequest.current) return;
@@ -217,7 +222,7 @@ export function App() {
   const hasOrder = !!h?.order;
   useEffect(() => {
     loadMe();
-    const t = setInterval(loadMe, hasOrder ? 4_000 : 15_000);
+    const t = setInterval(() => { if (!meBusy.current) loadMe(); }, hasOrder ? 4_000 : 15_000);
     return () => clearInterval(t);
   }, [loadMe, hasOrder]);
   useEffect(() => {

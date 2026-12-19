@@ -350,7 +350,7 @@
   .app[data-tab="portfolio"] .under .bar-row:nth-child(2) { border-top: 1px solid var(--hair); }
   .app[data-tab="portfolio"] .act-row { grid-template-columns: 36px minmax(0, 1fr) auto 14px; column-gap: 10px; }
   .app[data-tab="portfolio"] .act-ico { width: 36px; height: 36px; }
-  .app[data-tab="portfolio"] .act-amt small { max-width: 8em; }
+  .app[data-tab="portfolio"] .act-amt small { max-width: 10em; }
   .app[data-tab="portfolio"] .act-main b { white-space: normal; overflow: visible; }
   .app[data-tab="portfolio"] .acts-wait { min-height: max(110px, calc(var(--days, 1) * 39px + var(--rows, 2) * 65px - 10px)); }
   .app[data-tab="portfolio"] .card.center.error { grid-template-columns: minmax(0, 1fr); margin-top: 40px; padding: 30px 20px 22px; }
@@ -403,3 +403,14 @@
 
 /* the live order card's estimate is body text, and its time never splits */
 .app[data-tab="portfolio"] .order-est { font-size: 14px; font-weight: 500; text-wrap: balance; }
+
+/* tablets and small laptops: the actions share one row, however many there are */
+@media (min-width: 601px) and (max-width: 1080px) {
+  .app[data-tab="portfolio"] .pf-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+}
+/* phones: no card-head icon on Borrow, as on the other cards */
+@media (max-width: 600px) {
+  .app[data-tab="portfolio"] .borrow-ico { display: none; }
+}
+/* Borrow is a secondary action until a loan exists: neutral, not a second yellow button */
+.app[data-tab="portfolio"] .borrow:not(.has-debt) .borrow-go { background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: none; }

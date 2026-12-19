@@ -189,7 +189,7 @@ export function Portfolio(p: {
     });
   }, [me.address, total, shapeKey, h, loan, log, rowsCount, daysCount]);
 
-  if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} />;
+  if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} />;
 
   return (
     <div className="grid portfolio-grid">
@@ -603,7 +603,7 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
 }
 
 /* ---------- reading balances: the page's own cards, in the shape this account had last time ---------- */
-function Loading({ shape, acts, known = true }: { shape: Shape; acts?: [number, number]; known?: boolean }) {
+function Loading({ shape, acts, known = true, last = null }: { shape: Shape; acts?: [number, number]; known?: boolean; last?: Saved | null }) {
   const sk = (c: string) => <span className={`sk ${c}`} />;
   // A slow read is never silent: after 8 s one line says it is still going.
   const [slow, setSlow] = useState(false);
@@ -614,8 +614,14 @@ function Loading({ shape, acts, known = true }: { shape: Shape; acts?: [number, 
       <section className="main">
         <div className="card worth">
           <div className="worth-num">
-            <span className="worth-label">{slow ? "Still reading Stellar testnet…" : "Account value"}</span>
-            {sk("sk-big")}
+            <span className="worth-label">{slow && !last ? "Still reading Stellar testnet…" : "Account value"}</span>
+            {/* a slow read: the total saved on this device stands in, with its time */}
+            {slow && last ? (
+              <>
+                <b>{money(usd7(BigInt(last.total)))}</b>
+                <span className="pf-stale-at"><CloudOff size={14} /> Last read {nyTime(last.at)} · reading…</span>
+              </>
+            ) : sk("sk-big")}
           </div>
           <div className="pf-actions" aria-hidden>
             {[...Array(shape.first ? 2 : shape.under ? 4 : 3)].map((_, i) => (
