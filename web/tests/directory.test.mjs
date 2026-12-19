@@ -94,3 +94,25 @@ test("timed out reads fail closed", async () => {
   assert.equal(await within(Promise.resolve(42), 50), 42);
   await assert.rejects(within(new Promise(() => {}), 2), /too long/);
 });
+
+test("fitWeights scales any split to exactly 100% and keeps its proportions", async () => {
+  const { fitWeights } = await import("../src/directory.ts");
+  assert.deepEqual(fitWeights({ AMZN: 4100, MSFT: 3500, GOOGL: 2500 }), { AMZN: 4060, MSFT: 3465, GOOGL: 2475 });
+  assert.deepEqual(fitWeights({ NVDA: 4500, MSFT: 3000, GOOGL: 2000, AAPL: 2000 }), { NVDA: 3913, MSFT: 2609, GOOGL: 1739, AAPL: 1739 });
+  for (const w of [{ A: 1, B: 1, C: 1 }, { A: 9000, B: 9000 }, { A: 1, B: 9999, C: 333 }]) {
+    const out = fitWeights(w);
+    assert.equal(Object.values(out).reduce((a, b) => a + b, 0), 10000);
+  }
+  assert.deepEqual(fitWeights({ A: 0, B: 0 }), { A: 0, B: 0 });
+  assert.deepEqual(fitWeights({ A: 5000, B: 5000 }), { A: 5000, B: 5000 });
+});
+
+test("parseLookup reads an address and a ticker typed together, nothing else", async () => {
+  const { parseLookup } = await import("../src/directory.ts");
+  const { creator } = example;
+  assert.deepEqual(parseLookup(creator + " sAI"), { creator, symbol: "sAI" });
+  assert.deepEqual(parseLookup("  " + creator + "   ai "), { creator, symbol: "sAI" });
+  assert.deepEqual(parseLookup(creator.toLowerCase() + " SAI"), { creator, symbol: "sAI" });
+  for (const bad of ["", "sAI", creator, creator + " sAI extra", "GABC sAI", creator + " MAG7", creator + " s"])
+    assert.equal(parseLookup(bad), null, bad);
+});

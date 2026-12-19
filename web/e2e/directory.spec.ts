@@ -52,7 +52,7 @@ for (const width of [320, 1160]) {
     await page.getByRole("button", { name: "Saved", exact: true }).click();
     await expect(page.locator(".dir-open")).toHaveAttribute("href", route);
     await page.getByRole("button", {name: "Verify basket"}).click();
-    await expect(page.getByRole("button", {name: "Unavailable · retry"})).toBeVisible();
+    await expect(page.getByRole("button", {name: "Can't verify · Retry"})).toBeVisible();
     await assertWidth();
     await page.locator(".dir-open").click();
     await expect(page.getByRole("alert")).toContainText("Unable to verify", { timeout: 30000 });

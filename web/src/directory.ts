@@ -108,3 +108,33 @@ export async function within<T>(work: Promise<T>, ms = 25_000): Promise<T> {
     clearTimeout(timer);
   }
 }
+
+/** Read "<creator address> <ticker>" typed into the directory filter: the lookup for vaults that are
+ * no longer in the recent-launch window. The ticker may omit its "s" prefix. Anything else is null. */
+export function parseLookup(text: string): Identity | null {
+  const [creator, ticker, ...rest] = text.trim().split(/\s+/);
+  if (!creator || !ticker || rest.length) return null;
+  const upper = ticker.toUpperCase();
+  const symbol = upper.startsWith("S") && /^S[A-Z0-9]{2,9}$/.test(upper) ? "s" + upper.slice(1) : "s" + upper;
+  try {
+    return identity(creator.toUpperCase(), symbol);
+  } catch {
+    return null;
+  }
+}
+
+/** Scale basis-point weights to add up to exactly 10,000, keeping their proportions. Rounding
+ * leftovers go to the largest remainders (then the larger weight), so the result is deterministic.
+ * All-zero input stays as is. */
+export function fitWeights(weights: Record<string, number>): Record<string, number> {
+  const keys = Object.keys(weights);
+  const total = keys.reduce((sum, k) => sum + Math.max(0, weights[k]), 0);
+  if (!total) return { ...weights };
+  const exact = keys.map((k) => (Math.max(0, weights[k]) * 10000) / total);
+  const out = exact.map(Math.floor);
+  let left = 10000 - out.reduce((a, b) => a + b, 0);
+  const rest = (i: number) => exact[i] - out[i];
+  const order = keys.map((_, i) => i).sort((a, b) => rest(b) - rest(a) || exact[b] - exact[a] || a - b);
+  for (let n = 0; left > 0; n++, left--) out[order[n % order.length]]++;
+  return Object.fromEntries(keys.map((k, i) => [k, out[i]]));
+}

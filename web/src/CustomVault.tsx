@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { StudioHead, plainError } from "./ToolRecord";
-import { ArrowLeft, ArrowUpRight, LoaderCircle, RefreshCw } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, RefreshCw } from "lucide-react";
 import { checkEntry } from "./directoryTrust";
 import { within } from "./directory";
 import type { StudioProps } from "./Studio";
@@ -70,9 +70,8 @@ type Props = Pick<StudioProps, "account" | "onboard"> & {
   ticker: string;
   toolbar: ReactNode;
   launchTx?: string;
-  back: () => void;
 };
-export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onboard, back }: Props) {
+export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onboard }: Props) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [action, choose] = useState<(typeof actions)[number]>("Buy");
   const [qty, edit] = useState("");
@@ -347,9 +346,6 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
   return (
     <div className="o7-factory">
       <StudioHead title={snap?.symbol ?? ticker} sub="Index vault on testnet">
-        <button className="chip in" disabled={busy} onClick={back}>
-          <ArrowLeft size={14} /> Build
-        </button>
         <button className="icon-btn sm" onClick={() => bump((x) => x + 1)} aria-label="Refresh vault">
           <RefreshCw size={16} />
         </button>
