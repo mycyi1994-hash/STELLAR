@@ -1,9 +1,14 @@
-// Fixed $100 NAV. Dollar balances in seven-decimal units, positions valued at NAV. Demo only.
+// Fixed $100 NAV. Dollar balances in seven-decimal units, positions valued at NAV. Practice only.
+// Buys and sells both queue first and fill at the next price, as on the real vault; the guard can
+// hold either fill.
 export type Fault = "none" | "gap" | "closed" | "stale";
 export type State = {
   repaid: boolean;
   cash: number;
+  /** Dollars reserved by a queued buy. */
   escrow: number;
+  /** sMAG7 (dollar units at $100 NAV) reserved by a queued sell. */
+  escrowShares: number;
   position: number;
   debt: number;
   fees: number;
@@ -23,6 +28,7 @@ export const initial: State = {
   repaid: false,
   cash: 1000 * unit,
   escrow: 0,
+  escrowShares: 0,
   position: 0,
   debt: 0,
   fees: 0,
@@ -36,14 +42,15 @@ export const dollars = (n: number) =>
 export const fee = (amount: number) => Math.floor((amount * 30) / 10000);
 export const loan = (s: State) => Math.floor((s.position * 40) / 100);
 export function hold(s: State) {
-  if (s.fault === "closed") return "Session closed. Wait for the next open.";
-  if (s.fault === "stale") return "Last confirmation 360s ago. Limit 300s.";
+  if (s.fault === "closed") return "US market closed.";
+  if (s.fault === "stale") return "Last confirmation 360 s ago. Limit 300 s.";
   if (s.online.filter(Boolean).length < 2) return "No fresh quorum. Bring a second signer online.";
   if (s.fault === "gap") return "NVDA gap 4.76% exceeds the 3% limit.";
   return "";
 }
 export function advance(s: State, a: Action): State {
   const record = (text: string, change: Partial<State>) => ({ ...s, ...change, history: [text, ...s.history] });
+  const pending = s.escrow || s.escrowShares;
   switch (a.type) {
     case "fault":
       return { ...s, fault: a.value };
@@ -52,46 +59,53 @@ export function advance(s: State, a: Action): State {
     case "buy":
       if (
         s.position ||
-        s.escrow ||
+        pending ||
         !Number.isInteger(a.amount) ||
         a.amount < 25 * unit ||
         a.amount % unit !== 0 ||
         a.amount > s.cash
       )
         return s;
-      return record(dollars(a.amount) + " reserved for purchase", {
+      return record("Buy order queued · " + dollars(a.amount), {
         cash: s.cash - a.amount,
         escrow: a.amount,
         completed: false,
         repaid: false,
       });
     case "cancel":
-      if (!s.escrow) return s;
-      return record("Order cancelled · full refund", { cash: s.cash + s.escrow, escrow: 0 });
+      if (s.escrow) return record("Order cancelled · full refund", { cash: s.cash + s.escrow, escrow: 0 });
+      if (s.escrowShares) return record("Order cancelled · sMAG7 kept", { position: s.escrowShares, escrowShares: 0 });
+      return s;
     case "settle": {
-      if (!s.escrow || hold(s)) return s;
-      const cost = fee(s.escrow);
+      if (!pending || hold(s)) return s;
+      if (s.escrow) {
+        const cost = fee(s.escrow);
+        return record("Order filled · " + dollars(cost) + " fee", {
+          position: s.escrow - cost,
+          fees: s.fees + cost,
+          escrow: 0,
+        });
+      }
+      const cost = fee(s.escrowShares);
       return record("Order filled · " + dollars(cost) + " fee", {
-        position: s.escrow - cost,
-        fees: s.fees + cost,
-        escrow: 0,
-      });
-    }
-    case "borrow":
-      if (!s.position || s.debt || s.repaid || hold(s)) return s;
-      return record(dollars(loan(s)) + " borrowed on Blend", { cash: s.cash + loan(s), debt: loan(s) });
-    case "repay":
-      if (!s.debt) return s;
-      return record("Debt repaid · collateral released", { cash: s.cash - s.debt, debt: 0, repaid: true });
-    case "sell": {
-      if (!s.position || s.debt || hold(s)) return s;
-      const cost = fee(s.position);
-      return record("Sold at next quote · " + dollars(cost) + " fee", {
-        cash: s.cash + s.position - cost,
-        position: 0,
+        cash: s.cash + s.escrowShares - cost,
+        escrowShares: 0,
         fees: s.fees + cost,
         completed: true,
       });
     }
+    case "borrow":
+      if (!s.position || s.debt || s.repaid || hold(s)) return s;
+      return record(dollars(loan(s)) + " borrowed", { cash: s.cash + loan(s), debt: loan(s) });
+    case "repay":
+      if (!s.debt) return s;
+      return record("Debt repaid · sMAG7 unlocked", { cash: s.cash - s.debt, debt: 0, repaid: true });
+    case "sell":
+      // Placing a sell is never held: like a buy, it waits in the queue for a price the guard accepts.
+      if (!s.position || s.debt || pending) return s;
+      return record("Sell order queued · " + (s.position / (100 * unit)).toFixed(4) + " sMAG7", {
+        escrowShares: s.position,
+        position: 0,
+      });
   }
 }

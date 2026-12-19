@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advance, initial, unit, hold } from "../src/walkthrough.ts";
+import { advance, dollars, initial, unit, hold } from "../src/walkthrough.ts";
+
+const run = (s, types, amount = 200 * unit) => types.reduce((x, type) => advance(x, { type, amount }), s);
+const total = (s) => s.cash + s.position + s.escrow + s.escrowShares + s.fees - s.debt;
 
 test("escrow can always be recovered and signers cannot override a hold", () => {
   const pending = advance(initial, { type: "buy", amount: 200 * unit });
@@ -16,9 +19,9 @@ test("escrow can always be recovered and signers cannot override a hold", () => 
 });
 test("cash, escrow, shares and fees reconcile through a loan at $100 NAV", () => {
   let s = initial;
-  for (const type of ["buy", "settle", "borrow", "repay", "sell"]) {
+  for (const type of ["buy", "settle", "borrow", "repay", "sell", "settle"]) {
     s = advance(s, { type, amount: 200 * unit });
-    assert.equal(s.cash + s.position + s.escrow + s.fees - s.debt, initial.cash);
+    assert.equal(total(s), initial.cash);
     if (type === "borrow") {
       assert.equal(s.debt, 797600000);
       assert.equal(advance(s, { type: "sell" }), s);
@@ -26,4 +29,42 @@ test("cash, escrow, shares and fees reconcile through a loan at $100 NAV", () =>
   }
   assert.equal(s.completed, true);
   assert.equal(s.cash, 9988018000);
+});
+test("a sell queues like a buy, the guard can hold its fill, and cancel keeps the shares", () => {
+  const owned = run(initial, ["buy", "settle", "borrow", "repay"]);
+  const queued = advance(owned, { type: "sell" });
+  assert.equal(queued.position, 0);
+  assert.equal(queued.escrowShares, owned.position);
+  assert.equal(queued.cash, owned.cash);
+  assert.equal(queued.completed, false);
+  assert.match(queued.history[0], /^Sell order queued/);
+  // placing is never held; only the fill is
+  const placedHeld = advance(advance(owned, { type: "fault", value: "gap" }), { type: "sell" });
+  assert.equal(placedHeld.escrowShares, owned.position);
+  for (const fault of ["gap", "stale", "closed"]) {
+    const held = advance(queued, { type: "fault", value: fault });
+    assert.equal(advance(held, { type: "settle" }), held);
+  }
+  const quorumLost = advance(advance(queued, { type: "switch", index: 0 }), { type: "switch", index: 1 });
+  assert.equal(advance(quorumLost, { type: "settle" }), quorumLost);
+  const kept = advance(queued, { type: "cancel" });
+  assert.equal(kept.position, owned.position);
+  assert.equal(kept.escrowShares, 0);
+  const filled = advance(queued, { type: "settle" });
+  assert.match(filled.history[0], /^Order filled/);
+  assert.equal(filled.completed, true);
+  // no second order while one is queued
+  assert.equal(advance(queued, { type: "buy", amount: 100 * unit }), queued);
+  assert.equal(advance(queued, { type: "sell" }), queued);
+});
+test("the default $100 round trip ends at $999.40 after two 0.3% fees", () => {
+  const s = run(initial, ["buy", "settle", "borrow", "repay", "sell", "settle"], 100 * unit);
+  assert.equal(s.cash, 9994009000);
+  assert.equal(s.fees, 5991000);
+  assert.equal(dollars(s.cash), "$999.40");
+  assert.equal(dollars(s.fees), "$0.60");
+  assert.equal(total(s), initial.cash);
+});
+test("hold reasons use one duration style", () => {
+  for (const fault of ["gap", "stale", "closed"]) assert.doesNotMatch(hold({ ...initial, fault }), /\d+s\b/);
 });

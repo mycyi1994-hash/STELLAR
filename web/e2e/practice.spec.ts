@@ -12,12 +12,14 @@ for (const width of [320, 390, 768, 1280]) {
     const button = (name: RegExp) => page.getByRole("button", { name });
     await expect(button(/Signer A/)).toHaveCount(0);
     await button(/Place buy/).click();
-    const fill = button(/Advance/);
+    const fill = button(/Fill order/);
     for (const name of [/Weekend/, /Price gap/, /Stale feed/]) {
       await button(name).click();
       await expect(fill).toBeDisabled();
     }
     await button(/Normal/).click();
+    // Phones: signers and checks sit in a disclosure under the lesson.
+    if (width < 720) await button(/Signers & checks/).click();
     await button(/Signer C/).click();
     await expect(fill).toBeEnabled();
     await button(/Signer B/).click();
@@ -27,6 +29,11 @@ for (const width of [320, 390, 768, 1280]) {
     await button(/Borrow \$39.88/).click();
     await button(/Repay \$39.88/).click();
     await button(/Sell all/).click();
+    // A sell queues like a buy; the guard can hold its fill.
+    await button(/Price gap/).click();
+    await expect(fill).toBeDisabled();
+    await button(/Normal/).click();
+    await fill.click();
     await expect(page.getByText("Round trip complete")).toBeVisible();
     await expect(page.locator(".demo-totals")).toContainText("$999.40");
     expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);

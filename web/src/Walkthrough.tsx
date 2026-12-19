@@ -1,8 +1,9 @@
-import { useEffect, useReducer, useRef, useState } from "react";
+import { type ReactNode, useEffect, useReducer, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   Clock,
   Lock,
   RotateCcw,
@@ -11,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { advance, dollars, fee, hold, initial, loan, unit, type Fault } from "./walkthrough";
+import { createLabel, markPracticed, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
 
 const conditions: [Fault, string][] = [
@@ -19,36 +21,89 @@ const conditions: [Fault, string][] = [
   ["closed", "Weekend"],
   ["stale", "Stale feed"],
 ];
-const steps = ["Buy", "Fill", "Borrow", "Repay", "Sell", "Review"];
+const steps = ["Buy", "Fill", "Borrow", "Repay", "Sell", "Done"];
 // The simulated NVDA quotes: Coinbase stays at $100, Arbitrum moves to $105 in the "Price gap" scenario.
 const gapPct = (((105 - 100) / 105) * 100).toFixed(2);
+const shares = (n: number) => (n / (100 * unit)).toFixed(4);
 
-/** A number that briefly highlights when its value changes. */
-function Figure({ value }: { value: string }) {
+function useNarrow(q: string) {
+  const [narrow, setNarrow] = useState(() => matchMedia(q).matches);
+  useEffect(() => {
+    const mq = matchMedia(q);
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [q]);
+  return narrow;
+}
+
+/** A number that briefly highlights when its value changes. A lock marks sMAG7 held by an order or a loan. */
+function Figure({ value, lock }: { value: string; lock?: string }) {
   return (
     <b key={value} className="tr-fig">
       {value}
+      {lock && (
+        <span className="tr-lock" title={lock}>
+          <Lock size={13} strokeWidth={2.5} aria-hidden />
+          <span className="tr-sr">{lock}</span>
+        </span>
+      )}
     </b>
   );
 }
 
-function Trial({ reset }: { reset: () => void }) {
+function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) {
   const [s, send] = useReducer(advance, initial);
   const [amount, setAmount] = useState(100 * unit);
-  const [tested, setTested] = useState(false);
-  const lab = useRef<HTMLElement>(null);
   const blocked = hold(s);
-  useEffect(() => {
-    if (s.escrow && blocked) setTested(true);
-  }, [s.escrow, blocked]);
-  const votes = s.online.filter(Boolean).length;
+  const queued = !!(s.escrow || s.escrowShares);
   const step = s.completed ? 5 : s.debt ? 3 : s.repaid ? 4 : s.position ? 2 : s.escrow ? 1 : 0;
+  // Every action is recorded and scenario or signer changes are not, so the history length names the
+  // current beat of the lesson: a new beat re-keys the lesson body and takes the focus.
+  const beat = s.history.length;
+  const started = beat > 0;
+  const narrow = useNarrow("(max-width: 720px)");
+  const [labOpen, setLabOpen] = useState(false);
+  // Queued orders the guard held, by beat.
+  const [held, setHeld] = useState<number[]>([]);
+  useEffect(() => {
+    if (queued && blocked) setHeld((h) => (h.includes(beat) ? h : [...h, beat]));
+  }, [queued, blocked, beat]);
+  useEffect(() => {
+    if (s.completed) markPracticed();
+  }, [s.completed]);
+
+  // Focus follows the lesson: after each action (and after Restart) the new step's heading.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(restarted ? -1 : beat);
+  useEffect(() => {
+    if (shown.current === beat) return;
+    shown.current = beat;
+    heading.current?.focus({ preventScroll: true });
+  }, [beat]);
+
+  const votes = s.online.filter(Boolean).length;
   const ready = (label: string, onClick: () => void, disabled = false) => (
     <button className="cta" onClick={onClick} disabled={disabled}>
       {label}
-      <ArrowRight size={17} />
+      <ArrowRight size={16} aria-hidden />
     </button>
   );
+  const h2 = (text: ReactNode, className?: string) => (
+    <h2 ref={heading} tabIndex={-1} aria-describedby="tr-kicker" className={className}>
+      {text}
+    </h2>
+  );
+  // The guard's answer, where the lesson's one line would be.
+  const why = (line: string, icon = false) =>
+    blocked ? (
+      <p className="tr-why">
+        {icon && <ShieldAlert size={16} aria-hidden />}
+        {blocked}
+      </p>
+    ) : (
+      <p>{line}</p>
+    );
   const checks: { name: string; value: string; sub?: string; ok: boolean }[] = [
     { name: "Market", value: s.fault === "closed" ? "Closed" : "Open", ok: s.fault !== "closed" },
     { name: "Feed", value: s.fault === "stale" ? "360 s old" : "Fresh", sub: "Limit 300 s", ok: s.fault !== "stale" },
@@ -69,12 +124,38 @@ function Trial({ reset }: { reset: () => void }) {
       return false;
     }
   });
+  // Restoring removes its own button: the focus goes back to the lesson, whose button now works.
+  const restore = () => {
+    send({ type: "fault", value: "none" });
+    s.online.forEach((v, index) => {
+      if (!v) send({ type: "switch", index });
+    });
+    heading.current?.focus();
+  };
+  const pill = live ? (
+    <span className={blocked ? "tr-pill stop" : "tr-pill ok"}>
+      <i /> {blocked ? "Held" : "Accepted"}
+    </span>
+  ) : (
+    <span className="tr-pill">
+      <Lock size={12} aria-hidden /> After you buy
+    </span>
+  );
+  const labTitle = (
+    <span className="tr-lab-title">
+      <ShieldCheck size={20} aria-hidden /> Signers &amp; checks
+    </span>
+  );
+  const sellQueued = !!s.escrowShares;
+  const holds = held.length;
+  const locked = s.debt ? "Pledged for the loan" : queued ? "Reserved by your order" : undefined;
+
   return (
     <main className="trial view">
       <div className="tr-bg" aria-hidden />
       <header className="trial-top">
         <a className="tr-back" href="#market">
-          <ArrowLeft size={16} /> Market
+          <ArrowLeft size={16} aria-hidden /> Market
         </a>
         <span className="tr-brand">
           <img src="./logo.svg" alt="" width={24} height={24} />
@@ -83,14 +164,14 @@ function Trial({ reset }: { reset: () => void }) {
         <div className="tr-tools">
           <ThemeToggle />
           <button className="tr-restart" onClick={reset}>
-            <RotateCcw size={15} /> Restart
+            <RotateCcw size={16} aria-hidden /> Restart
           </button>
         </div>
       </header>
 
-      <section className="tr-hero">
+      <section className={started ? "tr-hero tr-sr" : "tr-hero"}>
         <h1>Trade the seven</h1>
-        <p>$1,000 practice · no wallet · nothing leaves this tab</p>
+        {!started && <p>$1,000 practice · no wallet · nothing leaves this tab</p>}
       </section>
 
       <ol className="tr-steps" aria-label="Progress">
@@ -100,13 +181,13 @@ function Trial({ reset }: { reset: () => void }) {
             className={i < step ? "done" : i === step ? "now" : ""}
             aria-current={i === step ? "step" : undefined}
           >
-            <i>{i < step ? <Check size={15} strokeWidth={3} /> : i + 1}</i>
+            <i>{i < step ? <Check size={16} strokeWidth={3} /> : i + 1}</i>
             <span>{v}</span>
           </li>
         ))}
       </ol>
 
-      <div className="tr-stage">
+      <div className={step === 5 ? "tr-stage end" : "tr-stage"}>
         <section className="tr-lesson">
           <div className="demo-totals">
             <span>
@@ -114,21 +195,29 @@ function Trial({ reset }: { reset: () => void }) {
               <Figure value={dollars(s.cash)} />
             </span>
             <span>
-              {s.escrow ? "Reserved" : s.debt ? "Pledged" : "sMAG7"}
-              <Figure value={s.escrow ? dollars(s.escrow) : (s.position / (100 * unit)).toFixed(4)} />
+              sMAG7
+              <Figure
+                value={s.escrow ? shares(s.escrow - fee(s.escrow)) : shares(s.position + s.escrowShares)}
+                lock={locked}
+              />
             </span>
             <span>
               Debt
               <Figure value={dollars(s.debt)} />
             </span>
           </div>
-          <div className="tr-body" aria-live="polite" key={step}>
-            <small className="tr-kicker">
-              Step {step + 1} of 6 · {steps[step]}
+          {/* A new step moves the focus to its heading, which reads "Step N of 6" as its description.
+              Guard changes keep the focus on the scenario button, so this one stable line speaks them. */}
+          <p className="tr-sr" role="status">
+            {queued || step === 2 ? (blocked ? "Held. " + blocked : "Guard accepts the quotes.") : ""}
+          </p>
+          <div className="tr-body" key={beat}>
+            <small className="tr-kicker" id="tr-kicker">
+              Step {step + 1} of 6
             </small>
             {step === 0 && (
               <>
-                <h2>Buy sMAG7</h2>
+                {h2("Buy sMAG7")}
                 <div className="tr-amounts" role="group" aria-label="Amount">
                   {[25, 50, 100, 250]
                     .map((v) => v * unit)
@@ -141,78 +230,85 @@ function Trial({ reset }: { reset: () => void }) {
                 <div className="tr-quote">
                   <small>You get</small>
                   <b>
-                    {((amount - fee(amount)) / (100 * unit)).toFixed(4)} <em>sMAG7</em>
+                    {shares(amount - fee(amount))} <em>sMAG7</em>
                   </b>
-                  <span>at $100 · fee {dollars(fee(amount))}</span>
+                  <span>At $100 · fee {dollars(fee(amount))}</span>
                 </div>
                 {ready("Place buy order", () => send({ type: "buy", amount }))}
               </>
             )}
-            {step === 1 && (
+            {queued && (
               <>
-                <h2 className={blocked ? "tr-state stop" : "tr-state"}>
-                  {blocked ? <ShieldAlert size={22} /> : <Clock size={22} />}
-                  {blocked ? "Order held" : "Order queued"}
-                </h2>
-                <p>{blocked ? "The guard is holding your fill." : "Fills at the next price, 20 s later."}</p>
-                {!tested && !blocked && (
-                  <button
-                    className="tr-hint"
-                    onClick={() => lab.current?.scrollIntoView({
-                        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-                        block: "center",
-                      })}
-                  >
-                    <ShieldCheck size={15} /> First, try to break the guard
-                  </button>
+                {h2(
+                  <>
+                    {blocked ? <ShieldAlert size={24} aria-hidden /> : <Clock size={24} aria-hidden />}
+                    {blocked ? "Order held" : sellQueued ? "Sell order queued" : "Buy order queued"}
+                  </>,
+                  blocked ? "tr-state stop" : "tr-state",
                 )}
-                {ready(
-                  "Advance 20 s & fill",
-                  () => send({ type: "settle" }),
-                  !!blocked,
-                )}
+                {why("Fills at the next price. Practice skips the 20 s wait.")}
+                <div className="tr-field">
+                  <small id="tr-break">Test the guard</small>
+                  <div className="tr-seg" role="group" aria-labelledby="tr-break">
+                    {conditions.map(([id, title]) => (
+                      <button
+                        key={id}
+                        aria-pressed={s.fault === id}
+                        onClick={() => send({ type: "fault", value: id })}
+                      >
+                        {title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {ready("Fill order", () => send({ type: "settle" }), !!blocked)}
                 <button className="tr-link" onClick={() => send({ type: "cancel" })}>
-                  Cancel &amp; refund {dollars(s.escrow)}
+                  {sellQueued ? "Cancel & keep sMAG7" : "Cancel & refund " + dollars(s.escrow)}
                 </button>
               </>
             )}
             {step === 2 && (
               <>
-                <h2>Borrow against your basket</h2>
-                <div className="tr-ltv" aria-hidden>
-                  <i style={{ width: (40 / 47.5) * 100 + "%" }} />
+                {h2("Borrow against your basket")}
+                {why("Cash now. Your sMAG7 stays yours.", true)}
+                <div className="tr-ltv">
+                  <span className="tr-ltv-limit">Limit 47.5%</span>
+                  <div
+                    className="tr-ltv-bar"
+                    role="img"
+                    aria-label={"Borrowing 40% of " + dollars(s.position) + ". Limit 47.5%."}
+                  >
+                    <i />
+                  </div>
+                  <span className="tr-ltv-now">40% of {dollars(s.position)}</span>
                 </div>
-                <p className="tr-ltv-legend">
-                  <span>40% of {dollars(s.position)}</span>
-                  <span>Limit 47.5%</span>
-                </p>
                 {ready("Borrow " + dollars(loan(s)), () => send({ type: "borrow" }), !!blocked)}
               </>
             )}
             {step === 3 && (
               <>
-                <h2>Repay the loan</h2>
-                <p>Releases your sMAG7</p>
+                {h2("Repay the loan")}
+                <p>Pay back {dollars(s.debt)} to unlock.</p>
                 {ready("Repay " + dollars(s.debt), () => send({ type: "repay" }))}
               </>
             )}
-            {step === 4 && (
+            {step === 4 && !queued && (
               <>
-                <h2>Sell the basket</h2>
+                {h2("Sell the basket")}
                 <div className="tr-quote">
                   <small>You get</small>
                   <b>{dollars(s.position - fee(s.position))}</b>
-                  <span>Next quote $100 · fee {dollars(fee(s.position))}</span>
+                  <span>At the next price · fee {dollars(fee(s.position))}</span>
                 </div>
-                {ready("Sell all sMAG7", () => send({ type: "sell" }), !!blocked)}
+                {ready("Sell all sMAG7", () => send({ type: "sell" }))}
               </>
             )}
             {step === 5 && (
               <>
                 <div className="tr-done-mark" aria-hidden>
-                  <Check size={30} strokeWidth={3} />
+                  <Check size={32} strokeWidth={3} />
                 </div>
-                <h2>Round trip complete</h2>
+                {h2("Round trip complete")}
                 <div className="tr-sum">
                   <span>
                     <small>Start</small>
@@ -228,11 +324,17 @@ function Trial({ reset }: { reset: () => void }) {
                     <b>{dollars(s.fees)}</b>
                   </span>
                 </div>
-                <a className="cta" href="#market">
-                  {signedIn ? "Trade sMAG7" : "Create your test account"} <ArrowRight size={17} />
+                {holds > 0 && (
+                  <p className="tr-held">
+                    <ShieldCheck size={16} aria-hidden /> Guard held {holds} {holds > 1 ? "orders" : "order"}
+                  </p>
+                )}
+                <a className="cta" href="#market" onClick={() => saveIntent(!signedIn, amount / unit)}>
+                  {signedIn ? "Trade sMAG7" : createLabel()}
+                  <ArrowRight size={16} aria-hidden />
                 </a>
                 <p className="tr-next">
-                  {!signedIn && "Starts with $1,000 test USDC. "}
+                  {!signedIn && <span>Starts with $1,000 test USDC.</span>}
                   <a href="#studio/proof">See recorded trades</a>
                 </p>
               </>
@@ -240,105 +342,89 @@ function Trial({ reset }: { reset: () => void }) {
           </div>
         </section>
 
-        <section className={"tr-lab" + (step === 1 && !tested ? " invite" : "")} ref={lab}>
-          <header className="tr-lab-head">
-            <h2>
-              <ShieldCheck size={20} /> Test the guard
-            </h2>
-            {live ? (
-              <span className={blocked ? "tr-pill stop" : "tr-pill ok"}>
-                <i /> {blocked ? "Held" : "Accepted"}
-              </span>
-            ) : step === 0 ? (
-              <span className="tr-pill">
-                <Lock size={12} /> After you buy
-              </span>
-            ) : (
-              <span className={tested ? "tr-pill ok" : "tr-pill"}>{tested ? "Hold tested" : "No hold tested"}</span>
-            )}
-          </header>
+        {step < 5 && (
+          <section className={narrow && !labOpen ? "tr-lab shut" : "tr-lab"} aria-label="Signers and checks">
+            <header className="tr-lab-head">
+              {narrow ? (
+                <h2>
+                  <button
+                    className="tr-lab-sum"
+                    aria-expanded={labOpen}
+                    aria-controls="tr-lab-body"
+                    onClick={() => setLabOpen((o) => !o)}
+                  >
+                    {labTitle}
+                    {pill}
+                    <ChevronDown size={20} aria-hidden className="tr-chev" />
+                  </button>
+                </h2>
+              ) : (
+                <>
+                  <h2>{labTitle}</h2>
+                  {pill}
+                </>
+              )}
+            </header>
 
-          {live ? (
-            <>
-              <div className="tr-field">
-                <small>Scenario</small>
-                <div className="tr-seg">
-                  {conditions.map(([id, title]) => (
-                    <button key={id} aria-pressed={s.fault === id} onClick={() => send({ type: "fault", value: id })}>
-                      {title}
-                    </button>
-                  ))}
-                </div>
+            {(!narrow || labOpen) && (
+              <div className="tr-lab-body" id="tr-lab-body">
+                {live ? (
+                  <>
+                    <div className="tr-field">
+                      <small>Price signers</small>
+                      <div className="tr-signers">
+                        {s.online.map((v, i) => (
+                          <button
+                            aria-pressed={v}
+                            key={i}
+                            className={v ? "on" : "off"}
+                            onClick={() => send({ type: "switch", index: i })}
+                          >
+                            <i />
+                            Signer {"ABC"[i]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <ul className="tr-checks" aria-label="Guard checks">
+                      {checks.map((c) => (
+                        <li key={c.name} className={c.ok ? "ok" : "bad"}>
+                          <i>{c.ok ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}</i>
+                          <span>
+                            {c.name}
+                            {c.sub && <small>{c.sub}</small>}
+                          </span>
+                          <b>{c.value}</b>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className={blocked ? "tr-verdict stop" : "tr-verdict"}>
+                      {blocked ? <ShieldAlert size={16} aria-hidden /> : <ShieldCheck size={16} aria-hidden />}
+                      <span>{blocked || "Quotes accepted"}</span>
+                    </div>
+                    {blocked && (
+                      <button className="tr-link" onClick={restore}>
+                        Restore normal prices &amp; signers
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <ul className="tr-checks ghost" aria-hidden>
+                      {checks.map((c) => (
+                        <li key={c.name}>
+                          <i />
+                          <span>{c.name}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p>After you buy, break a price or a signer and watch the guard hold your order.</p>
+                  </>
+                )}
               </div>
-              <div className="tr-field">
-                <small>Price signers · 2 of 3 must confirm</small>
-                <div className="tr-signers">
-                  {s.online.map((v, i) => (
-                    <button
-                      aria-pressed={v}
-                      key={i}
-                      className={v ? "on" : "off"}
-                      onClick={() => send({ type: "switch", index: i })}
-                    >
-                      <i />
-                      Signer {"ABC"[i]} · {v ? "On" : "Off"}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <ul className="tr-checks" aria-label="Guard checks">
-                {checks.map((c) => (
-                  <li key={c.name} className={c.ok ? "ok" : "bad"}>
-                    <i>{c.ok ? <Check size={13} strokeWidth={3} /> : <X size={13} strokeWidth={3} />}</i>
-                    <span>
-                      {c.name}
-                      {c.sub && <small>{c.sub}</small>}
-                    </span>
-                    <b>{c.value}</b>
-                  </li>
-                ))}
-              </ul>
-              <div className={blocked ? "tr-verdict stop" : "tr-verdict"} role="status">
-                {blocked ? <ShieldAlert size={18} /> : <ShieldCheck size={18} />}
-                <span>{blocked || "Quotes accepted"}</span>
-              </div>
-              {blocked && (
-                <button
-                  className="tr-link"
-                  onClick={() => {
-                    send({ type: "fault", value: "none" });
-                    s.online.forEach((v, index) => {
-                      if (!v) send({ type: "switch", index });
-                    });
-                  }}
-                >
-                  Restore normal prices &amp; signers
-                </button>
-              )}
-            </>
-          ) : (
-            <div className="tr-lab-idle">
-              {step === 0 && (
-                <ul className="tr-checks ghost" aria-hidden>
-                  {checks.map((c) => (
-                    <li key={c.name}>
-                      <i />
-                      <span>{c.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p>
-                {step === 0
-                  ? "Orders wait for the next quote. Break a price or a signer and watch the guard hold the fill."
-                  : tested
-                    ? "You saw the guard hold an order. Restart to try another scenario."
-                    : "Restart and try a price gap before the fill."}
-              </p>
-            </div>
-          )}
-          <p className="tr-foot">Practice · the public vault uses one relayer.</p>
-        </section>
+            )}
+          </section>
+        )}
       </div>
 
       {s.history.length > 0 && (
@@ -356,7 +442,10 @@ function Trial({ reset }: { reset: () => void }) {
       )}
       <details className="tr-assume">
         <summary>Model assumptions</summary>
-        <p>Expired prior votes, flat prices, ample liquidity and no interest. Balances show rounded cents.</p>
+        <p>
+          Expired prior votes, flat prices, ample liquidity and no interest. The public vault uses one relayer.
+          Balances show rounded cents.
+        </p>
       </details>
     </main>
   );
@@ -370,6 +459,7 @@ export default function Walkthrough() {
   return (
     <Trial
       key={id}
+      restarted={id > 0}
       reset={() => {
         set((i) => i + 1);
         window.scrollTo(0, 0);
