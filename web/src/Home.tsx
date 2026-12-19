@@ -251,7 +251,7 @@ function FanWait({ off }: { off: boolean }) {
 const STEPS = [
   { n: "01", title: "Pay with USDC", text: "Sign in with your face or fingerprint. Pick an amount and confirm once." },
   { n: "02", title: "The guard checks", text: `Your order waits at least ${FILL_DELAY} s for the next price. It fills only while the market is open and two of three sources agree.` },
-  { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow USDC against it." },
+  { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow cash against it." },
 ];
 const STEP_MS = 5000;
 
@@ -406,7 +406,7 @@ const FAQ: [string, string][] = [
   ["When can I buy?", "While the US market is open 24/5: Sun 20:00 to Fri 20:00 New York, NYSE holidays off. When it is closed, practice trades work at any hour."],
   ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee. You can cancel until it fills.`],
   ["What if one price source is wrong?", `Coinbase, Binance and Arbitrum prices; two of three must agree within ${gapLimit() / 100}%. One bad or missing source cannot move or stop the price alone.`],
-  ["Who is on the other side?", "A pool of test USDC. Its liquidity providers gain when the index falls and lose when it rises."],
+  ["Who is on the other side?", "A pool of test cash. The people who fund it gain when the index falls and lose when it rises."],
 ];
 
 function Faq() {

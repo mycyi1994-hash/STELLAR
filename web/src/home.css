@@ -208,7 +208,7 @@
 /* touch: every control is at least 44 px tall */
 @media (pointer: coarse) {
   .home-foot nav { gap: 0 18px; } .home-foot a { min-height: 44px; }
-  .home-top .home-ghost.sm, .home-cta.sm, .home-top .brand { min-height: 44px; }
+  .home-top .home-ghost.sm, .home-cta.sm, .home-top .brand, .home-top nav button, .home-top nav a { min-height: 44px; }
   .home-top .brand { min-width: 44px; justify-content: center; }
 }
 
