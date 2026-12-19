@@ -44,8 +44,9 @@ export const loan = (s: State) => Math.floor((s.position * 40) / 100);
 export function hold(s: State) {
   if (s.fault === "closed") return "US market closed.";
   if (s.fault === "stale") return "Last confirmation 360 s ago. Limit 300 s.";
-  if (s.online.filter(Boolean).length < 2) return "No fresh quorum. Bring a second signer online.";
-  if (s.fault === "gap") return "NVDA gap 4.76% exceeds the 3% limit.";
+  const on = s.online.filter(Boolean).length;
+  if (on < 2) return `Only ${on} of 3 signers on. Need 2.`;
+  if (s.fault === "gap") return "No two NVDA prices within 3%.";
   return "";
 }
 export function advance(s: State, a: Action): State {

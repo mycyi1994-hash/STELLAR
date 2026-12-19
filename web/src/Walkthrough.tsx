@@ -15,15 +15,17 @@ import { advance, dollars, fee, hold, initial, loan, unit, type Fault } from "./
 import { createLabel, markPracticed, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
 
-const conditions: [Fault, string][] = [
-  ["none", "Normal"],
-  ["gap", "Price gap"],
-  ["closed", "Weekend"],
-  ["stale", "Stale feed"],
+// [id, full name (the button's accessible name), short visible label for narrow phones]
+const conditions: [Fault, string, string][] = [
+  ["none", "Normal", "Normal"],
+  ["gap", "Price gap", "Gap"],
+  ["closed", "Weekend", "Weekend"],
+  ["stale", "Stale feed", "Stale"],
 ];
 const steps = ["Buy", "Fill", "Borrow", "Repay", "Sell", "Done"];
-// The simulated NVDA quotes: Coinbase stays at $100, Arbitrum moves to $105 in the "Price gap" scenario.
-const gapPct = (((105 - 100) / 105) * 100).toFixed(2);
+// The simulated NVDA quotes (Coinbase, Binance, Arbitrum). In "Price gap" no two of the three are
+// within 3% of each other, so the 2-of-3 rule holds the order, as the real guard would.
+const nvda = (gap: boolean) => (gap ? [100, 104, 108] : [100, 100, 100]);
 const shares = (n: number) => (n / (100 * unit)).toFixed(4);
 
 function useNarrow(q: string) {
@@ -109,9 +111,9 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
     { name: "Feed", value: s.fault === "stale" ? "360 s old" : "Fresh", sub: "Limit 300 s", ok: s.fault !== "stale" },
     { name: "Signers", value: votes + " of 3", sub: "Need 2", ok: votes >= 2 },
     {
-      name: "NVDA gap",
-      value: s.fault === "gap" ? gapPct + "%" : "0.00%",
-      sub: "Coinbase $100 · Arbitrum $" + (s.fault === "gap" ? 105 : 100),
+      name: "NVDA prices",
+      value: s.fault === "gap" ? "Apart" : "Agree",
+      sub: (([c, b, a]) => `Coinbase $${c} · Binance $${b} · Arbitrum $${a}`)(nvda(s.fault === "gap")),
       ok: s.fault !== "gap",
     },
   ];
@@ -171,7 +173,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
 
       <section className={started ? "tr-hero tr-sr" : "tr-hero"}>
         <h1>Trade the seven</h1>
-        {!started && <p>$1,000 practice · no wallet · nothing leaves this tab</p>}
+        {!started && <p>Seven US tech stocks, one token · $1,000 practice · nothing leaves this tab</p>}
       </section>
 
       <ol className="tr-steps" aria-label="Progress">
@@ -250,13 +252,14 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                 <div className="tr-field">
                   <small id="tr-break">Test the guard</small>
                   <div className="tr-seg" role="group" aria-labelledby="tr-break">
-                    {conditions.map(([id, title]) => (
+                    {conditions.map(([id, title, short]) => (
                       <button
                         key={id}
+                        aria-label={title}
                         aria-pressed={s.fault === id}
                         onClick={() => send({ type: "fault", value: id })}
                       >
-                        {title}
+                        <span className="tr-long">{title}</span><span className="tr-short" aria-hidden>{short}</span>
                       </button>
                     ))}
                   </div>
@@ -269,7 +272,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
             )}
             {step === 2 && (
               <>
-                {h2("Borrow against your basket")}
+                {h2("Borrow against your sMAG7")}
                 {why("Cash now. Your sMAG7 stays yours.", true)}
                 <div className="tr-ltv">
                   <span className="tr-ltv-limit">Limit 47.5%</span>
@@ -294,7 +297,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
             )}
             {step === 4 && !queued && (
               <>
-                {h2("Sell the basket")}
+                {h2("Sell your sMAG7")}
                 <div className="tr-quote">
                   <small>You get</small>
                   <b>{dollars(s.position - fee(s.position))}</b>
@@ -371,7 +374,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                 {live ? (
                   <>
                     <div className="tr-field">
-                      <small>Price signers</small>
+                      <small>Price signers · practice</small>
                       <div className="tr-signers">
                         {s.online.map((v, i) => (
                           <button
@@ -398,10 +401,13 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                         </li>
                       ))}
                     </ul>
-                    <div className={blocked ? "tr-verdict stop" : "tr-verdict"}>
-                      {blocked ? <ShieldAlert size={16} aria-hidden /> : <ShieldCheck size={16} aria-hidden />}
-                      <span>{blocked || "Quotes accepted"}</span>
-                    </div>
+                    {/* desktop: the lesson beside it already says the verdict, so it shows on phones only */}
+                    {narrow && (
+                      <div className={blocked ? "tr-verdict stop" : "tr-verdict"}>
+                        {blocked ? <ShieldAlert size={16} aria-hidden /> : <ShieldCheck size={16} aria-hidden />}
+                        <span>{blocked || "Quotes accepted"}</span>
+                      </div>
+                    )}
                     {blocked && (
                       <button className="tr-link" onClick={restore}>
                         Restore normal prices &amp; signers
