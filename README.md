@@ -6,7 +6,7 @@
 
 ## New for Stellar
 
-Stellar has a tokenized fund that tracks US stocks: JQQQ follows the Nasdaq-100 and launched ["exclusively on the Stellar network"](https://www.janushenderson.com/corporate/press-releases/janus-henderson-and-centrifuge-launch-blockchain-native-fund-tracking-the-nasdaq-100-index-jqqq/) in October 2026. It is open only to eligible investors outside the US, and [its rwa.xyz listing](https://app.rwa.xyz/assets/JQQQ) gave a 100,000 USDC minimum on 14 Dec 2026. We found no contract on Stellar that can tell whether the US market is open, and Chainlink's Stellar feeds (checked 19 Dec 2026) list none of these seven stocks. Orbit7 builds those pieces as contracts any app can call, and runs a small index on them that anyone can try with testnet USDC.
+Stellar has a tokenized fund that tracks US stocks: JQQQ follows the Nasdaq-100 and launched in October 2026; Janus Henderson's release says ["exclusively on the Stellar network"](https://www.janushenderson.com/corporate/press-releases/janus-henderson-and-centrifuge-launch-blockchain-native-fund-tracking-the-nasdaq-100-index-jqqq/), and rwa.xyz lists Ethereum too. It is open only to eligible investors outside the US, and [its rwa.xyz listing](https://app.rwa.xyz/assets/JQQQ) gave a 100,000 USDC minimum on 14 Dec 2026. We found no contract on Stellar that can tell whether the US market is open, and Chainlink's Stellar feeds (checked 19 Dec 2026) list none of these seven stocks. Orbit7 builds those pieces as contracts any app can call, and runs a small index on them that anyone can try with testnet USDC.
 
 | Piece | What it does | Check it |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX w
 
 ## Who it is for
 
-**First: people outside the US who hold USDC on Stellar and want the biggest US companies.**
+**First: people outside the US who hold USDC on Stellar and want the biggest US companies.** For example, a MoneyGram app user in Colombia who keeps savings as USDC on Stellar and wants Apple and NVIDIA without a US brokerage account. They would reach sMAG7 inside a wallet they already use: the vault's `buy` is a public contract call any Stellar wallet can add, and the [SDK](sdk/README.md) reads its prices and market state. No wallet offers it yet.
 
 - **They hold dollars on Stellar.** USDC on Stellar was about $360M on 7 Aug 2026, up 35% in 30 days ([Crypto Briefing](https://cryptobriefing.com/usdc-stellar-market-cap-growth/)). Stablecoin transfers reached $11.4B in Q2 2026, and active accounts passed 10.7 million ([SDF, Q2 2026](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived)). MoneyGram's app keeps a USDC balance on Stellar in Colombia and El Salvador ([SDF](https://stellar.org/press/moneygram-and-stellar-extend-partnership-to-scale-real-world-stablecoin-utility-globally)).
 - **They already buy stock tokens on other chains.** rwa.xyz counted 5.21M tokenized-stock holders on 19 Dec 2026, against 1.31M on 15 Aug 2026 ([rwa.xyz](https://app.rwa.xyz/stocks), [Cointelegraph](https://www.cointelegraph.com/news/tokenized-stock-holders-double-to-13m-as-activity-grows)). In a Robinhood survey of 6,811 EU investors, 48% had been unable to trade a stock because its exchange was closed, and 55% were interested in stock tokens ([Robinhood, Jun 2026](https://robinhood.com/us/en/newsroom/europe-investment-gap-why-investors-are-turning-to-new-technologies-to-access-markets/)).
@@ -76,7 +76,7 @@ We found no survey of how many of these people cannot open a US brokerage accoun
 ### Why the problem is real
 
 - **One bad price has already cost money on Stellar.** On 22 Feb 2026 an attacker pushed one asset's oracle price from about $1.06 to $107 and borrowed over $10M of USDC and XLM against it ([RedStone Research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)). SDF says the ecosystem "returned 100% of lost funds" ([SDF](https://stellar.org/blog/ecosystem/what-the-defi-is-happening-on-stellar)). This hackathon's [Resources tab](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/resources): "Never trust a single price feed for anything that moves money. Check freshness and the liquidity behind it." PriceGuard needs two of three fresh sources within 3%, and counts the thin Binance market only for an hour after its last trade.
-- **Weekend stock-token prices barely predict Monday's.** Over 13 weekends from July to October 2026, tokens had covered about 10% of Monday's opening move by Sunday 18:00 New York, and got its direction right 56% of the time ([Bitquery](https://bitquery.io/investigations/tokenized-stocks-weekend-trading)). On Aave V4's market for these seven stocks on Base, the price stays frozen over the weekend while borrowing stays open; its risk model assumes liquidation within five minutes of the next regular open ([The Block](https://theblock.co/news/defi/2026-09-25-aave-v4-on-base-adds-coinbase-tokenized-stocks-as-collateral-for-usdc-loans-416372), [Coinalertnews, summarising CryptoSlate](https://coinalertnews.com/news/2026/09/28/aave-tokenized-stock-loans-risk)).
+- **Weekend stock-token prices barely predict Monday's.** Over 13 weekends from July to October 2026, tokens had covered about 10% of Monday's opening move by Sunday 18:00 New York, and got its direction right 56% of the time; with four more weekends, 54%, against 55% for guessing that every stock opens higher ([Bitquery, updated 3 Nov 2026](https://bitquery.io/investigations/tokenized-stocks-weekend-trading)). Aave V4 lends USDC against these seven stocks on Base ([The Block](https://theblock.co/news/defi/2026-09-25-aave-v4-on-base-adds-coinbase-tokenized-stocks-as-collateral-for-usdc-loans-416372)). Their price stays frozen over the weekend while the market stays open, and its risk model assumes liquidation within five minutes of the next regular open ([Coinalertnews, summarising CryptoSlate](https://coinalertnews.com/news/2026/09/28/aave-tokenized-stock-loans-risk)).
 - **One off-hours print can liquidate.** On 28 Jul 2026 a single pre-market SK Hynix print reached a Hyperliquid perp's oracle as it switched sessions, and more than $50M of longs were liquidated ([Galaxy Research](https://www.galaxy.com/insights/research/hyperliquid-tradexyz-oracle-liquidations)). That was a Korean stock on a perp, not a US stock token, but it is the failure a session clock and a two-of-three check stop.
 - **RedStone names the gap for Stellar:** "clear rules for pricing equities and Treasuries overnight and on weekends" ([RedStone Research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)). MarketClock and the guard's freshness rules are such rules, written as contracts.
 
@@ -87,8 +87,8 @@ We found no recorded weekend liquidation cascade on a US stock token, and do not
 | | Where | Minimum | Backed by shares | When the market is closed | Cost |
 | --- | --- | --- | --- | --- | --- |
 | **sMAG7** | Stellar, **testnet only** | $25, passkey | **No.** LPs take the other side | Orders wait for a price from after the reopening; NavFeed withholds the price, so the Blend pool stops lending | 0.30% to buy, 0.30% to sell, nothing a year |
-| [JQQQ](https://app.rwa.xyz/assets/JQQQ) (Nasdaq-100 fund) | Stellar | 100,000 USDC, non-US professional investors | A fund that tracks the index | Redeems on business days at NAV | 0.10% a year |
-| [Coinbase stock tokens on Aave V4](https://theblock.co/news/defi/2026-09-25-aave-v4-on-base-adds-coinbase-tokenized-stocks-as-collateral-for-usdc-loans-416372) | Base | Non-US users | Yes | Price frozen at Friday's; borrowing stays open | Aave rates |
+| [JQQQ](https://app.rwa.xyz/assets/JQQQ) (Nasdaq-100 fund) | Stellar (rwa.xyz also lists Ethereum) | 100,000 USDC, non-US professional investors | A fund that tracks the index | Redeems on business days at NAV | 0.10% a year |
+| [Coinbase stock tokens on Aave V4](https://coinalertnews.com/news/2026/09/28/aave-tokenized-stock-loans-risk) | Base | Non-US users | Yes | Price frozen at Friday's; borrowing stays open | Aave rates |
 | xStocks, bStocks, Robinhood stock tokens | Solana, BNB Chain, Robinhood Chain and others | $1–$5, non-US users | Yes, or debt securities (Robinhood) | Trade 24/7. TSLA tokens' weekend median was about −0.5% against Friday's close ([Binance Square](https://www.binance.com/en/square/post/390150185808311)) | Exchange fees |
 | [Roundhill MAGS ETF](https://www.roundhillinvestments.com/etf/MAGS) | US exchange | 1 share, through a broker | Yes, shares and swaps | Closed | 0.30% a year |
 
@@ -105,7 +105,7 @@ We found no recorded weekend liquidation cascade on a US stock token, and do not
 | **Lender on Blend** | — | A collateral price that stops when the guard refuses |
 | **Us** | The relayer's testnet fees | Nothing: the vault takes no fee today |
 
-Fees are paid per trade, but an LP's risk runs per day. If the index rises 10% a year, a holder who keeps sMAG7 longer than about 22 days costs an unhedged LP more than the 0.60% round trip ([measured](docs/economics.md)). So the pool works for short holders only until LPs can hedge. A real operator would also need its own income, such as a share of the fee; none is built.
+Fees are paid per trade, but an LP's risk runs per day. If the index rises 10% a year, a holder who keeps sMAG7 longer than about 22 days costs an unhedged LP more than the 0.60% round trip ([measured](docs/economics.md)). So today sMAG7 is built for holds of days to weeks: for years, MAGS is cheaper for whoever can buy it, and the pool would need LPs who hedge (stage 2 below), after which the holding period no longer matters to them. A real operator would also need its own income, such as a share of the fee; none is built.
 
 ### From testnet to real use
 
@@ -113,7 +113,7 @@ Fees are paid per trade, but an LP's risk runs per day. If the index rises 10% a
 | --- | --- | --- |
 | 1 | MarketClock and PriceGuard for any lender. They hold no money and sell nothing | An audit, and prices that do not rest on our relayer. Chainlink's Stellar feeds (checked 19 Dec 2026) list BTC, ETH, EURC, FLHY, LINK, USDC and USDT; none of these seven stocks |
 | 2 | The index with hedged LPs | Tokenized shares on Stellar to hedge with or hold, such as the DTC assets due in 2027. Studio runs both with mock tokens ([LP hedge](docs/hedge.md), [asset backing](docs/backing.md)) |
-| 3 | sMAG7 for retail outside the US | A licensed operator. A synthetic stock exposure is a regulated product in most countries |
+| 3 | sMAG7 for retail outside the US | A licensed operator. A synthetic stock exposure is a regulated product in most countries. Routes others took: an EU derivatives licence under MiFID II ([Robinhood's EU stock tokens](https://robinhood.com/eu/en/invest/)), a prospectus in Abu Dhabi's ADGM (bStocks), a Jersey issuer (xStocks, Robinhood's new tokens) |
 
 **Nobody outside the team uses it yet.** The only integration is our own Blend pool, and the stress-test wallets are scripted.
 
