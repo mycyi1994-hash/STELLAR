@@ -201,7 +201,7 @@ console.log(result);`;
             {keys.map(key => <option key={key} value={key}>{endpoints[key][0]}</option>)}
           </optgroup>)}
         </select>
-      </label> : <nav aria-label="Contract reads" className="card sdk-methods">
+      </label> : <nav aria-label="Contract reads" className="card sdk-methods st-list">
         {groups.map(([group, keys]) => <div key={group} role="group" aria-label={group}>
           <small>{group}</small>
           {keys.map(key => <button key={key} aria-pressed={key === method} onClick={() => switchTo(key)}>{endpoints[key][0]}</button>)}

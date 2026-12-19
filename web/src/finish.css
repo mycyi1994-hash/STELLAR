@@ -274,15 +274,12 @@ body {
   letter-spacing: -0.055em;
   margin: 40px 0 0;
 }
-.trial p,
-.card .detail-line {
+.trial p {
   line-height: 1.65;
   color: var(--muted);
   font-size: 14px;
 }
-.trial h2,
-.proof-board h2,
-.stress h2 {
+.trial h2 {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -306,26 +303,6 @@ body {
   color: var(--text);
   font-size: clamp(14px, 3vw, 20px);
   margin-top: 5px;
-}
-.choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-  margin: 16px 0;
-}
-.choices button {
-  flex: auto;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  padding: 10px 8px;
-  font-size: 13px;
-  border-radius: 10px;
-  font-weight: 700;
-}
-.choices [aria-pressed="true"] {
-  color: var(--text);
-  background: #ffffff0a;
-  border-color: var(--text);
 }
 .stop {
   color: var(--red);
@@ -424,59 +401,6 @@ body {
     padding: 16px;
   }
 }
-.board-line {
-  display: flex;
-  align-items: center;
-  font-size: 14px;
-  gap: 9px;
-  padding: 13px 0;
-  text-decoration: none;
-  border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
-}
-.board-line b,
-.board-line svg:last-child:not(b + svg) {
-  margin-left: auto;
-}
-.board-line b {
-  text-align: right;
-}
-.board-line svg,
-.proof-board h2 svg {
-  color: var(--muted);
-}
-.board-line:hover,
-.board-line:hover svg {
-  color: var(--text);
-}
-.audit summary {
-  cursor: pointer;
-  font-weight: 700;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-}
-.proof-board .card {
-  height: 100%;
-  overflow-wrap: anywhere;
-}
-.proof-board .detail-line {
-  font-size: 13px;
-}
-.stress .rk-slider {
-  margin: 18px 0 10px;
-}
-.stress .rk-book {
-  gap: 6px;
-}
-.stress .rk-book b {
-  font-size: clamp(16px, 1.6vw, 22px);
-}
-.stress .rk-book b.down {
-  color: var(--red);
-}
-.stress .rk-book b.up {
-  color: var(--green-ink);
-}
 .time-scale {
   font-weight: 600;
   color: var(--muted);
@@ -532,29 +456,6 @@ body {
 .grid .lights:focus-visible {
   border-color: #515966;
 }
-.o7-studio .proof-board .board-line {
-  color: var(--text);
-  font-weight: 600;
-}
-.o7-studio .proof-board .board-line:hover {
-  color: var(--yellow);
-}
-.o7-studio .proof-board .detail-line {
-  margin: 14px 0 10px;
-}
-.proof-board .chip {
-  min-height: 38px;
-  border-radius: 10px;
-  padding-inline: 15px;
-}
-.audit .chip.in {
-  background: var(--yellow);
-  color: var(--bg);
-  border: 0;
-}
-.proof-board summary {
-  font-size: 14px;
-}
 @media (max-width: 900px) {
   .welcome h1 span {
     white-space: nowrap;
@@ -570,7 +471,6 @@ body {
     padding: 0;
     gap: 5px;
   }
-  .trial .choices button,
   .trial-top > * {
     min-height: 42px;
   }
@@ -725,10 +625,6 @@ body {
 .shortcuts a:hover {
   outline: 1px solid var(--yellow);
 }
-.proof-board .card.audit {
-  height: auto;
-  align-self: start;
-}
 @media (max-width: 900px) {
   .grid .welcome .welcome-gift {
     justify-content: flex-start;
@@ -736,67 +632,7 @@ body {
     margin: 8px 0 14px;
   }
 }
-
-.audit-grid {
-  display: grid;
-  gap: 6px;
-  margin: 4px 0 16px;
-}
-.audit-row {
-  display: grid;
-  grid-template-columns: 62px repeat(7, minmax(0, 1fr));
-  gap: 5px;
-  align-items: center;
-}
-.audit-net {
-  color: var(--muted);
-  font-size: 12px;
-}
-.audit-cell {
-  padding: 9px 0;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--panel-2);
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
-  text-align: center;
-  overflow: hidden;
-}
-.audit-cell.ok {
-  border-color: rgba(79, 227, 165, 0.45);
-  background: rgba(79, 227, 165, 0.1);
-  color: var(--green-ink);
-}
-.audit-cell.bad {
-  border-color: rgba(255, 107, 107, 0.5);
-  background: rgba(255, 107, 107, 0.1);
-  color: var(--red);
-}
-.audit-cell.busy {
-  animation: blink 1.2s ease-in-out infinite;
-}
-@media (max-width: 520px) {
-  .audit-row {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-  .audit-net {
-    grid-column: 1 / -1;
-  }
-  .audit-cell {
-    font-size: 9px;
-  }
-}
 /* The Guard verdict leads the status bar; on phones the header pill already says it. */
-.light.verdict.wait .light-ico {
-  color: var(--yellow);
-  background: rgba(255, 214, 10, 0.12);
-}
-@media (max-width: 900px) {
-  .grid .light.verdict {
-    display: none;
-  }
-}
 /* Desktop balance: the signed-out Portfolio card sits in the middle of the screen. */
 @media (min-width: 901px) {
   .view > .solo {
@@ -821,7 +657,6 @@ body {
 /* Touch screens: small shared controls get a 44 px target. Desktop (fine pointer) is untouched.
    Teams opt other small links in with .tap (inline-flex, 44 px tall). */
 @media (pointer: coarse) {
-  .tap,
   .text-link {
     display: inline-flex;
     align-items: center;

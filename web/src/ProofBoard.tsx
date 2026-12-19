@@ -201,7 +201,8 @@ export function RecordedReceipts() {
 }
 // RPC event windows are counted in ledgers; one testnet ledger closes about every 5 s.
 const WINDOW_MIN = Math.round((200 * 5) / 60);
-type Tone = "up" | "hold" | "down" | "";
+// "held", not "hold": the global .hold rule (styles.css, an old card) would make the dot a reordered flex box
+type Tone = "up" | "held" | "down" | "";
 export default function ProofBoard({ market }: { market: Market | null }) {
   const [snap, set] = useState<Result>();
   const [revision, refresh] = useState(0);
@@ -249,26 +250,26 @@ export default function ProofBoard({ market }: { market: Market | null }) {
   const lost: [string, Tone] = ["Unavailable", "down"];
   const pool = snap?.blend;
   const values: [string, string, [string, Tone], string?][] = [
-    ["MarketClock", C.clock, nav ? (nav.state === 0 ? ["Open", "up"] : ["Closed", "hold"]) : none],
+    ["MarketClock", C.clock, nav ? (nav.state === 0 ? ["Open", "up"] : ["Closed", "held"]) : none],
     [
       "PriceGuard",
       C.guard,
-      nav ? (nav.live ? ["Accepted", "up"] : ["Held", "hold"]) : none,
+      nav ? (nav.live ? ["Accepted", "up"] : ["Held", "held"]) : none,
       nav && market
         ? (nav.live ? "" : "Held: " + (HELD[nav.blocked_by] ?? "code " + nav.blocked_by) + " · ") +
           "last confirmation " + age(market.now - Number(nav.oldest_check)) + " ago"
         : undefined,
     ],
-    ["Vault NAV", C.vault, nav ? ["$" + fmt(nav.nav, 8) + (nav.live ? "" : " indicative"), nav.live ? "up" : "hold"] : none],
+    ["Vault NAV", C.vault, nav ? ["$" + fmt(nav.nav, 8) + (nav.live ? "" : " indicative"), nav.live ? "up" : "held"] : none],
     [
       "Blend pool",
       BLEND.pool,
-      !snap ? ["Reading…", ""] : pool ? [POOL_STATUS[pool.status] ?? "State " + pool.status, pool.status < 2 ? "up" : pool.status < 4 || pool.status === 6 ? "hold" : "down"] : lost,
+      !snap ? ["Reading…", ""] : pool ? [POOL_STATUS[pool.status] ?? "State " + pool.status, pool.status < 2 ? "up" : pool.status < 4 || pool.status === 6 ? "held" : "down"] : lost,
     ],
     [
       "NavFeed",
       BLEND.navfeed,
-      !snap ? ["Reading…", ""] : pool ? (pool.quote ? ["$" + fmt(pool.quote, 8), "up"] : ["Held", "hold"]) : lost,
+      !snap ? ["Reading…", ""] : pool ? (pool.quote ? ["$" + fmt(pool.quote, 8), "up"] : ["Held", "held"]) : lost,
       pool && !pool.quote ? "No price while the guard holds" : undefined,
     ],
   ];

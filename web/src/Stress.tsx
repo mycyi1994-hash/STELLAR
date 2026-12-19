@@ -34,7 +34,7 @@ export default function Stress({ equity, claims, nvda, moves, amount }: {
           </select>
         </label>
       ) : (
-        <div className="choices">
+        <div className="choices st-seg">
           {modes.map((m, i) => (
             <button key={m} disabled={!nvda && i === 0} aria-pressed={mode === i} onClick={() => pick(i)}>
               {m}
@@ -62,7 +62,7 @@ export default function Stress({ equity, claims, nvda, moves, amount }: {
           </tbody>
         </table>
       ) : <>
-      <div className={"tool-status " + (r.allowed ? "open" : "held")} role="status">
+      <div className={"tool-status stress-note " + (r.allowed ? "open" : "held")} role="status">
         <strong>{halted ? "Withdrawals held" : r.allowed ? "Within modeled cap" : "Outside modeled cap"}</strong>
         <span>{halted
           ? (mode === 1 ? "Market closed." : "Feed unavailable.") + " Gains and losses are estimates until prices return."

@@ -216,7 +216,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
         <section className="main">
           <fieldset className="card basket-editor" disabled={pending || review}>
             <h2>Choose your basket</h2>
-            <div className="o7-presets">
+            <div className="o7-presets st-seg">
               <button aria-pressed={equalOn} disabled={plan.components.length < 2} onClick={() => patch({ weights: equal(plan.components) })}>
                 Equal
               </button>

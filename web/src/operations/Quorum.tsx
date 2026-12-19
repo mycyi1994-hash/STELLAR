@@ -40,7 +40,7 @@ export default function Quorum() {
             </Titled>
             <small>Recorded votes</small>
           </div>
-          <div className="op-toggle">
+          <div className="op-toggle st-seg">
             {live.phases.map((p, i) => (
               <button key={p.name} aria-pressed={i === phase} onClick={() => set(i)}>
                 {i ? "Signer C offline" : "All signers"}

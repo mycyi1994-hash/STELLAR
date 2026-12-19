@@ -168,7 +168,7 @@ export default function Basket({ account, onboard }: StudioProps) {
             <h2>Issue or redeem</h2>
             {who && <small>{short(who)}</small>}
           </div>
-          <div className="op-toggle">
+          <div className="op-toggle st-seg">
             {(["issue", "redeem"] as const).map((k) => (
               <button
                 key={k}

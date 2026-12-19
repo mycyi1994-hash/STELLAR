@@ -152,7 +152,7 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
       <StudioHead title="Simulate" nav={switcher} />
       {/* one source row: the input switch, and one line of context for the chosen source */}
       <div className="rk-plan">
-        <div className="rk-source" aria-label="Simulation inputs" role="group">
+        <div className="rk-source st-seg" aria-label="Simulation inputs" role="group">
           <button aria-pressed={source === "example"} onClick={() => setSource("example")}>
             Example
           </button>

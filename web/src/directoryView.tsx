@@ -217,7 +217,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
       <StudioHead title="Vault directory" />
       <section className="card o7-directory">
         <div className="o7-split">
-          <div className="o7-presets">
+          <div className="o7-presets st-seg dir-tabs">
             {(["Latest", "Saved", "Recent", "Mine"] as const)
               .filter((t) => t !== "Mine" || wallet)
               .map((t) => (
@@ -226,7 +226,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
                 </button>
               ))}
           </div>
-          <label className="o7-field">
+          <label className="o7-field dir-search">
             <Search size={16} />
             <input
               type="search"
@@ -338,7 +338,7 @@ function Bookmark({ item, wallet }: { item: VaultKey; wallet?: string }) {
   }
   return (
     <section className="dir-tools">
-      <div className="o7-split">
+      <div className="o7-split dir-tools-row">
         <span>
           <ShieldCheck size={17} /> Registry &amp; code checked
         </span>
@@ -365,7 +365,7 @@ function Bookmark({ item, wallet }: { item: VaultKey; wallet?: string }) {
       </details>
       {manual && (
         <input
-          className="o7-field"
+          className="o7-field dir-field"
           aria-label="Vault link"
           readOnly
           value={url}

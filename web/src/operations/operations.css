@@ -1,41 +1,100 @@
+/* Proof's live records (operations/*.tsx). Every class only this page uses is styled here and in no other file; the shared
+   Studio look (tokens, cards, .st-seg, .st-list) lives in studio.css. Scope: .app[data-tab="studio"] .view
+   (the Studio main) or [data-tab="studio"]. The sections keep cascade order: base layout, light theme,
+   Studio skin, then the page's own rules. */
+/* ---------- light theme: grey text tuned for black, green as ink ---------- */
+[data-theme="light"] :is(.op-check, .op-success) { color: var(--green-ink); }
+[data-theme="light"] .exposure-track i { background: #9aa1ad; }
+/* ---------- Studio skin ---------- */
+.app[data-tab="studio"] .view .card > :is(.titled, .op-line):first-child > :is(h2, h3), .app[data-tab="studio"] .view .card > .op-line:first-child > .titled > :is(h2, h3) { font-size: 19px; font-weight: 750; letter-spacing: -.02em; line-height: 1.3; }
+.app[data-tab="studio"] .op-stats article { margin: 0; padding: 14px 16px; border: 0; border-radius: 0; background: var(--panel); min-width: 0; }
+.app[data-tab="studio"] .op-stats small { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.app[data-tab="studio"] .op-stats b { font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
+.app[data-tab="studio"] .op-table > div:first-child { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.app[data-tab="studio"] .op-table > div { padding: 11px 0; font-size: 14px; border-bottom-color: var(--line); }
+.app[data-tab="studio"] .op-table > div:first-child { padding: 0 0 9px; }
+.app[data-tab="studio"] .op-table { font-variant-numeric: tabular-nums; }
+.app[data-tab="studio"] .op-rows i { width: 26px; height: 26px; font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--green) 14%, var(--panel)); color: var(--st-ok); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 30%, transparent); }
+.app[data-tab="studio"] .op-rows > div { grid-template-columns: 26px minmax(0, 1fr); gap: 12px; }
+.app[data-tab="studio"] .op-rows .op-line > span { font-size: 14px; font-weight: 600; }
+.app[data-tab="studio"] .op-rows b { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+.app[data-tab="studio"] .lot-controls { border-radius: var(--st-r-sm); border-color: var(--line); }
+@media (max-width: 660px) {
+  .app[data-tab="studio"] .op-stats article { padding: 11px 12px; }
+  .app[data-tab="studio"] .op-stats b { font-size: 19px; }
+}
+@media (pointer: coarse) {
+  .app[data-tab="studio"] .view .lot-controls input { min-height: 44px; }
+}
+.app[data-tab="studio"] .view .op-auth { color: var(--text); font-weight: 600; }
+[data-tab="studio"] .op-panel small { font-size: 14px; line-height: 1.45; }
+[data-tab="studio"] .op-panel .op-live button.chip { min-height: 42px; }
+[data-tab="studio"] .op-panel .op-empty { color: var(--muted); font-size: 14px; }
+.op-empty svg { vertical-align: middle; }
+[data-tab="studio"] .op-panel .op-form .lot-picker { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.op-panel .op-form .lot-picker label { gap: 2px; font-size: 16px; color: var(--text); }
+.lot-controls { display: grid; grid-template-columns: 44px minmax(48px, 70px) 44px; align-items: center; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.lot-controls button { display: grid; place-items: center; min-height: 44px; color: var(--yellow); border: 0; background: transparent; }
+.lot-controls button:disabled { color: var(--muted); }
+.op-panel .op-form .lot-controls input { padding: 6px 0; border: 0; text-align: center; font-size: 19px; }
+.lot-basis { color: var(--muted); }
+.reserve-form .op-quote strong { font-size: 16px; }
+.reserve-form .op-quote .op-line:last-child strong { color: var(--st-gold, var(--yellow)); }
+.exposure-compare { display: grid; gap: 6px; padding-block: 7px; }
+.exposure-compare > div { display: grid; grid-template-columns: 54px 1fr 48px; align-items: center; gap: 8px; }
+.exposure-compare b { text-align: right; font-variant-numeric: tabular-nums; }
+.exposure-track { height: 8px; background: #ffffff13; border-radius: 999px; }
+.exposure-track i { height: 100%; display: block; border-radius: inherit; background: #aab4c3; }
+.exposure-compare > div:last-child i { background: var(--green); }
+@media (max-width: 930px) {
+  [data-tab="studio"] .op-panel .reserve-layout > aside { order: -1; }
+  [data-tab="studio"] .op-panel .reserve-form { gap: 13px; }
+}
+@media (max-width: 370px) {
+  .op-panel .op-form .lot-picker label { font-size: 14px; }
+}
+.op-panel p.down { color: var(--red); }
+.op-panel section.card { display: grid; gap: 17px; }
+.op-live .chip.in { height: auto; min-height: 32px; padding: 6px 14px; }
+@media (max-width: 930px) {
+  .op-stack .card { min-width: 0; }
+}
+@media (max-width: 600px) {
+  .op-panel section.card { padding: 17px; gap: 15px; }
+}
+
 /* Studio skin for Proof's operation panels (scoped as .app[data-tab="studio"], like studio.css) */
 .app[data-tab="studio"] .op-panel { gap: 20px; grid-template-columns: minmax(0, 1fr); }
-/* the segmented control, as in studio.css */
-.app[data-tab="studio"] .o7-studio .op-toggle {
-  display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; width: auto; max-width: 100%; min-width: 0;
-  background: var(--st-seg); border: 1px solid var(--line); border-radius: 14px;
-}
-.app[data-tab="studio"] .o7-studio .op-toggle { display: flex; }
+/* the segmented control is .st-seg (studio.css); Proof's spans the card */
+.app[data-tab="studio"] .view .op-toggle { display: flex; }
 /* the stat strip, as in studio.css */
 .app[data-tab="studio"] div.op-stats {
   display: grid; gap: 1px; padding: 0; overflow: hidden;
   background: var(--line); border: 1px solid var(--line); border-radius: var(--st-r-in);
 }
 .app[data-tab="studio"] .op-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.app[data-tab="studio"] .o7-studio .op-tx[title] {
+.app[data-tab="studio"] .view .op-tx[title] {
   font-family: var(--st-mono); font-size: 14px; font-weight: 400; letter-spacing: 0;
 }
 .app[data-tab="studio"] .op-panel { --op-mute: var(--muted); }
 .app[data-tab="studio"] .op-quote { border-radius: var(--st-r-in); }
 .app[data-tab="studio"] .op-live { border-top-color: var(--line); }
 @media (pointer: coarse) {
-  .app[data-tab="studio"] .o7-studio .op-panel .op-tx { display: inline-flex; align-items: center; min-height: 44px; }
+  .app[data-tab="studio"] .view .op-panel .op-tx { display: inline-flex; align-items: center; min-height: 44px; }
 }
 /* receipt links stay neutral text (only status lines such as "Accepted then" are green) */
-.app[data-tab="studio"] .o7-studio .op-tx { color: var(--text); }
-.app[data-tab="studio"] .o7-studio .keeper-steps .op-tx { color: var(--muted); }
+.app[data-tab="studio"] .view .op-tx { color: var(--text); }
+.app[data-tab="studio"] .view .keeper-steps .op-tx { color: var(--muted); }
 @media (pointer: fine) {
-  .app[data-tab="studio"] .o7-studio a.op-tx { display: inline-flex; align-items: center; min-height: 32px; }
+  .app[data-tab="studio"] .view a.op-tx { display: inline-flex; align-items: center; min-height: 32px; }
 }
-.o7-studio .op-panel .op-tx { font-size: 14px; padding-block: 6px; }
-@media (max-width: 930px) {
-}
+[data-tab="studio"] .op-panel .op-tx { font-size: 14px; padding-block: 6px; }
 .reserve-form .op-quote { gap: 5px; }
 @media (max-width: 930px) {
-  .o7-studio .op-panel .op-tx { min-height: 40px; }
-  .o7-studio .keeper-steps .op-line { display: grid; justify-items: start; gap: 0; }
-  .o7-studio .keeper-steps .op-line .op-tx { color: var(--muted); }
-  .o7-studio .reserve-form .op-quote { padding: 14px; }
+  [data-tab="studio"] .op-panel .op-tx { min-height: 40px; }
+  [data-tab="studio"] .keeper-steps .op-line { display: grid; justify-items: start; gap: 0; }
+  [data-tab="studio"] .keeper-steps .op-line .op-tx { color: var(--muted); }
+  [data-tab="studio"] .reserve-form .op-quote { padding: 14px; }
 }
 
 /* ---------- operation panels ---------- */
@@ -323,17 +382,17 @@
 }
 
 /* Reserves: the record first, the form behind "Try it" */
-.app[data-tab="studio"] .o7-studio .reserve-try { justify-self: start; margin-top: 4px; }
-.app[data-tab="studio"] .o7-studio .reserve-try[aria-expanded="true"] svg { transform: rotate(180deg); }
+.app[data-tab="studio"] .view .reserve-try { justify-self: start; margin-top: 4px; }
+.app[data-tab="studio"] .view .reserve-try[aria-expanded="true"] svg { transform: rotate(180deg); }
 /* LP hedge: the venue read as three rows */
-.app[data-tab="studio"] .o7-studio .op-live > dl.op-read { width: 100%; display: grid; gap: 8px; margin: 0; font-size: 14px; }
-.app[data-tab="studio"] .o7-studio .op-read > div { display: flex; justify-content: space-between; gap: 12px; }
-.app[data-tab="studio"] .o7-studio .op-read dt { color: var(--muted); }
-.app[data-tab="studio"] .o7-studio .op-read dd { margin: 0; font-weight: 600; }
+.app[data-tab="studio"] .view .op-live > dl.op-read { width: 100%; display: grid; gap: 8px; margin: 0; font-size: 14px; }
+.app[data-tab="studio"] .view .op-read > div { display: flex; justify-content: space-between; gap: 12px; }
+.app[data-tab="studio"] .view .op-read dt { color: var(--muted); }
+.app[data-tab="studio"] .view .op-read dd { margin: 0; font-weight: 600; }
 /* Keeper: the banner carries its own queue read */
-.app[data-tab="studio"] .o7-studio .keeper-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
-.app[data-tab="studio"] .o7-studio .keeper-banner > span strong { display: inline; margin-right: 8px; }
-.app[data-tab="studio"] .o7-studio .keeper-banner .op-live { border-top: 0; padding-top: 0; }
-.app[data-tab="studio"] .o7-studio .op-form dd .op-tx { padding-block: 0; }
+.app[data-tab="studio"] .view .keeper-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.app[data-tab="studio"] .view .keeper-banner > span strong { display: inline; margin-right: 8px; }
+.app[data-tab="studio"] .view .keeper-banner .op-live { border-top: 0; padding-top: 0; }
+.app[data-tab="studio"] .view .op-form dd .op-tx { padding-block: 0; }
 /* Price relays: the round prices run under both columns */
-.app[data-tab="studio"] .o7-studio .op-layout > .op-span { grid-column: 1 / -1; min-width: 0; display: grid; }
+.app[data-tab="studio"] .view .op-layout > .op-span { grid-column: 1 / -1; min-width: 0; display: grid; }

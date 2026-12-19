@@ -149,7 +149,7 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
       </button>
     </StudioHead>
     <div className="olab-body">
-      <nav aria-label="Lab scenarios">
+      <nav aria-label="Lab scenarios" className="st-list">
         {cases.map(({ id, name }, n) => {
           const Mark = icons[n];
           return <button key={id} aria-pressed={index === n} disabled={busy} onClick={() => jump(n)}>
