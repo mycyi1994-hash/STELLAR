@@ -186,7 +186,8 @@ html { color-scheme: dark; }
 [data-theme="light"] .olab-ok .olab-verdict > span { background: #ddf6ec; }
 [data-theme="light"] .rk-slider input { background-color: #d6d3c9; }
 [data-theme="light"] .exposure-track i { background: #9aa1ad; }
-[data-theme="light"] :is(.o7-factory p, .o7-presets button, .o7-facts dt, .o7-steps > *, .o7-trip, .o7-checks > summary) { color: var(--muted); }
+[data-theme="light"] :is(.o7-presets button, .o7-facts dt, .o7-steps > *, .o7-trip, .o7-checks > summary) { color: var(--muted); }
+[data-theme="light"] .o7-factory p:where(:not(.down)) { color: var(--muted); }
 [data-theme="light"] .o7-row { border-bottom-color: var(--line); }
 [data-theme="light"] .o7-studio .tool-status { background: #ffd43b14; }
 [data-theme="light"] :is(.index-name h1 span, .preview summary span) { color: var(--muted); background: var(--soft); border-color: var(--line); }
