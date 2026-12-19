@@ -199,7 +199,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
       <div className="mk-sec-head">
         <h2>Inside sMAG7</h2>
-        <span>Equal-weight target</span>
+        <span>Equal-weighted</span>
       </div>
       <div className="stocks" aria-label="The seven stocks">
         {rows.map(({ c, pts, chg }) => (
@@ -223,20 +223,20 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
 }
 
 /** Key numbers, label over value, like a quote page's stats block. One stock's when one is open. */
-export function Stats({ m, focus, now }: { m: Market; focus: string | null; now: number }) {
-  const c = focus ? m.components.find((x) => x.symbol === focus) : undefined;
+export function Stats({ m, focus, now }: { m: Market | null; focus: string | null; now: number }) {
+  const c = m && focus ? m.components.find((x) => x.symbol === focus) : undefined;
   const cfg = DEPLOY.config;
-  const cap = (m.pool.supply * m.nav.nav) / 100_000_000n;
+  const cap = m ? (m.pool.supply * m.nav.nav) / 100_000_000n : 0n;
   const day = (t: bigint) => (t > 0n ? new Date(Number(t) * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) : "—");
   const rows: [string, string, string?][] = c
-    ? stockRows(c, now, m.sources?.[m.components.indexOf(c)])
+    ? stockRows(c, now, m!.sources?.[m!.components.indexOf(c)])
     : [
-        ["Market cap", usd7(cap), "sMAG7 supply × price"],
-        ["Supply", `${fmt(m.pool.supply, 7, 4)} sMAG7`, "sMAG7 in circulation"],
-        ["Pool assets", usd7(m.pool.assets), "All USDC in the pool that pays buyers and sellers"],
+        ["Market cap", m ? usd7(cap) : "—", "sMAG7 supply × price"],
+        ["Supply", m ? `${fmt(m.pool.supply, 7, 4)} sMAG7` : "—", "sMAG7 in circulation"],
+        ["Pool assets", m ? usd7(m.pool.assets) : "—", "All USDC in the pool that pays buyers and sellers"],
         ["Fee", `${(Number(cfg.fee_bps) / 100).toFixed(2)}%`, "Per buy or sell, paid to the pool"],
         ["Max order", usd7(BigInt(cfg.max_trade))],
-        ["Rebalanced", day(m.pool.last_rebalance), "Back to equal weight every 30 days"],
+        ["Rebalanced", m ? day(m.pool.last_rebalance) : "—", "Back to equal weight every 30 days"],
       ];
   return (
     <section className="mk-sec" aria-label="Stats">

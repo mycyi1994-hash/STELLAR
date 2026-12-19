@@ -7,7 +7,7 @@ export function IndexName() {
       <img src="./smag7.svg" width="44" height="44" alt="" />
       <div>
         <h1>Magnificent 7 <span>sMAG7</span></h1>
-        <p>Seven US tech stocks in one token</p>
+        <p>Seven US tech stocks, one token</p>
       </div>
     </div>
   );
@@ -35,7 +35,7 @@ export function ProofLink() {
   return (
     <a href="#studio/proof" className="market-proof">
       <span><b>Proof center <ArrowUpRight size={16} /></b>
-        <span>Check all 21 stored prices against Coinbase, Binance and Arbitrum.</span>
+        <span>Check 21 prices against Coinbase, Binance and Arbitrum.</span>
       </span>
       <svg aria-hidden="true" viewBox="0 0 180 126" fill="none">
         <defs>

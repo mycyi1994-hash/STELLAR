@@ -57,7 +57,7 @@ export function Archive({
           <Server size={19} />
         </i>
         <span>
-          <b>{error ? "Stellar testnet unreachable" : "Connecting to testnet"}</b>
+          <b>{error ? "Testnet unreachable" : "Connecting to testnet"}</b>
           <span>Read-only · prices as of {time}</span>
         </span>
         <button onClick={retry}>

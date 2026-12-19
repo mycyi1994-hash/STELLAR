@@ -1,7 +1,7 @@
 // Getting started, and buying or selling sMAG7: the order card follows an order from placed to
 // filled, and a fill raises a browser notification when the page is in the background.
 import { ReactNode, RefObject, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, CircleDollarSign, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet } from "lucide-react";
+import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
@@ -98,7 +98,7 @@ export function orderNote(nav: Market["nav"], notice: MarketNotice | null, side:
   if (nav.live) return "Fills at the next confirmed price, " + FILL_DELAY + " s or more after you order";
   if (!isClosed(nav)) return "Queued until prices recover.";
   const opens = countdown ? reopening(nav.next_open) : Number(nav.next_open) > Date.now() / 1000 ? nyTime(Number(nav.next_open)) : null;
-  return "Queued until the market opens" + (opens ? " " + opens : "") + ".";
+  return opens ? "Fills " + opens + "." : "Fills when the market opens.";
 }
 
 
@@ -163,7 +163,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
   const action = useRef<HTMLDivElement>(null);
   const shown = grouped(amt);
   const cta = wait ? (
-    <button className="cta" disabled><LoaderCircle className="spin-ico" size={20} /> {wait}</button>
+    <button className="cta" disabled>{wait.endsWith("…") ? <LoaderCircle className="spin-ico" size={20} /> : <CloudOff size={20} />} {wait}</button>
   ) : me && place ? (
     <button className="cta" disabled={!!busy || invalid}
       onClick={() => side === "buy" ? place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn })) : place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
@@ -293,7 +293,9 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
     }
   };
 
-  if (!h) return <Ticket m={m} notice={p.notice} amt={amt} setAmt={setAmt} me={me} known={false} wait="Reading balances…" />;
+  useEffect(() => { if (h) noteOrder(!!h.order); }, [h]);
+
+  if (!h) return hadOrder() ? <OrderWait wait="Reading balances…" /> : <Ticket m={m} notice={p.notice} amt={amt} setAmt={setAmt} me={me} known={false} wait="Reading balances…" />;
 
   if (done)
     return (
@@ -325,6 +327,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 /** The signed-in ticket before the market can be read (loading, or the testnet unreachable): the
  * same panel on the stored price, its button saying why it waits. */
 export function WaitPanel(p: { nav: bigint; components: Market["components"]; amt: string; setAmt: (a: string) => void; wait: string }) {
+  if (hadOrder()) return <OrderWait wait={p.wait} />;
   const m = { nav: { nav: p.nav, live: true } as Market["nav"], components: p.components };
   return <Ticket m={m} notice={null} amt={p.amt} setAmt={p.setAmt} known={false} wait={p.wait} />;
 }
@@ -340,6 +343,34 @@ export function StartPanel(p: {
 }) {
   const m = p.m ?? { nav: { nav: p.nav ?? 0n, live: true } as Market["nav"], components: p.components ?? [] };
   return <Ticket m={m} notice={p.notice ?? null} amt={p.amt} setAmt={p.setAmt} start={p.start} known={!!p.m} />;
+}
+
+// Whether this browser's account had an open order last time, so the loading shell is the order
+// card's shape rather than the ticket's (no jump when the order lands). Per-viewer hint only.
+const ORDER_HINT = "orbit7.order-hint";
+function hadOrder() {
+  try { return localStorage.getItem(ORDER_HINT) === "1"; } catch { return false; }
+}
+function noteOrder(open: boolean) {
+  try { if (open) localStorage.setItem(ORDER_HINT, "1"); else localStorage.removeItem(ORDER_HINT); } catch { /* storage off */ }
+}
+
+/** The order card's shell while balances load: same rows, nothing claimed. */
+function OrderWait({ wait }: { wait: string }) {
+  const steps: Step[] = [
+    { icon: <Check size={20} />, label: "Placed", state: "todo" },
+    { icon: <Moon size={20} />, label: "Price", state: "todo" },
+    { icon: <OrbitIcon size={20} />, label: "Filled", state: "todo" },
+  ];
+  return (
+    <div className="card order" aria-busy="true">
+      <span className="order-kind">Your order</span>
+      <div className="order-amt">—</div>
+      <p className="order-est" aria-hidden="true">&nbsp;</p>
+      <Track steps={steps} />
+      <button className="order-btn cancel" disabled>{wait.endsWith("…") ? <LoaderCircle className="spin-ico" size={18} /> : <CloudOff size={18} />} {wait}</button>
+    </div>
+  );
 }
 
 function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: number; busy: string | null; act: Act }) {

@@ -300,7 +300,7 @@ export function App() {
                 <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
                 <small className="muted">Simulation · No wallet needed</small>
               </div>}
-            {m && g && <Stats m={m} focus={focus} now={now}/>}
+            <Stats m={m && g ? m : null} focus={focus} now={now}/>
             <ProofLink />
           </aside>
         </main>
