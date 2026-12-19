@@ -1,6 +1,6 @@
-# Demo lab
+# Guard lab
 
-Open **Studio → Demo lab** or append `#studio/lab` to the app URL. Play the 68-second tour, pick a scene, or move the slider. The colored strip samples the outcome at 60 inputs. The result below it uses the exact selected value. A comparison button crosses the decision boundary and a second click restores the preset.
+Open **Studio → Guard lab** or append `#studio/lab` to the app URL. Play the 68-second tour, pick a scene, or move the slider. The colored strip samples the outcome at 60 inputs. The result below it uses the exact selected value. A comparison button crosses the decision boundary and a second click restores the preset.
 
 The local simulation runs without a wallet, a market session or an RPC response. Each case varies one input. The recorded testnet links are separate historical transactions and stay fixed as you adjust the inputs.
 
