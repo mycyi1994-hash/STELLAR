@@ -79,7 +79,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
             <ArrowLeft size={19} />
           </button>
           <Badge sym={comp.symbol} size={44} />
-          <span><b>{NAMES[comp.symbol]} · {comp.symbol}</b><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7 · Bought only inside it</small></span>
+          <span><b>{NAMES[comp.symbol]} · {comp.symbol}</b><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7</small></span>
         </div>
       ) : <IndexName />}
       <div className="market-readout">
@@ -122,7 +122,6 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
           <div className="legend source-compare" aria-label="Two price sources">
             <span title={SOURCE_TIP[priceName]}><i className={`sw ${up ? "up" : "down"}`} />{priceName} <b>{money(shown.v)}</b></span>
             <span title={SOURCE_TIP[checkName]}><i className="sw dash" />{checkName} <b>{checkPrice ? money(checkPrice) : "—"}</b></span>
-            {!hover && <span className="source-spread">{(comp.gap_bps/100).toFixed(2)}% gap</span>}
           </div>
         ) : (
           hist && kinds && (
@@ -141,7 +140,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
 /** Account value on the Market tab: one total, then where it sits, and your return on sMAG7 when
  * every fill is known. Opens the Portfolio tab. Without a market read (loading, offline) it keeps
  * its place with dashes. */
-export function Position({ m, h, log, onOpen }: { m: Market | null; h: Holdings | null; log: ActivityLog | null; onOpen: () => void }) {
+export function Position({ m, h, log, logDone = true, onOpen }: { m: Market | null; h: Holdings | null; log: ActivityLog | null; logDone?: boolean; onOpen: () => void }) {
   const nav = m?.nav.nav ?? 0n;
   const ok = !!(m && h);
   const value = ok ? (h!.shares * nav) / 100_000_000n : 0n;
@@ -156,7 +155,7 @@ export function Position({ m, h, log, onOpen }: { m: Market | null; h: Holdings 
         <ChevronRight size={20} />
       </button>
       <b className="hold-total mk-total">{ok ? usd7(total) : "—"}</b>
-      <dl className="mk-stats">
+      <dl className="mk-stats" style={{ visibility: ok && !logDone ? "hidden" : undefined }}>
         <div>
           <dt>sMAG7</dt>
           <dd>{ok ? usd7(value) : "—"}</dd>

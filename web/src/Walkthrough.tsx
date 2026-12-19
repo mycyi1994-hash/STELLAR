@@ -107,7 +107,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
       <p>{line}</p>
     );
   const checks: { name: string; value: string; sub?: string; ok: boolean }[] = [
-    { name: "Market", value: s.fault === "closed" ? "Closed" : "Open", ok: s.fault !== "closed" },
+    { name: "Market", value: s.fault === "closed" ? "Closed" : "Open", sub: "Practice", ok: s.fault !== "closed" },
     { name: "Feed", value: s.fault === "stale" ? "360 s old" : "Fresh", sub: "Limit 300 s", ok: s.fault !== "stale" },
     { name: "Signers", value: votes + " of 3", sub: "Need 2", ok: votes >= 2 },
     {

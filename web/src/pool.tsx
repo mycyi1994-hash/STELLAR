@@ -114,7 +114,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
           <b className="pl-bar-cap" style={{ left: `${CAP}%` }} />
         </div>
         <div className="pl-bar-scale" aria-hidden>
-          <span>Owed to holders {ok ? exposure.toFixed(1) + "%" : "—"}</span>
+          <span>Owed {ok ? exposure.toFixed(1) + "%" : "—"}</span>
           <span style={{ left: `${CAP}%` }}>Limit {CAP}%</span>
         </div>
       </section>
@@ -157,14 +157,14 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
 /** Stellar testnet unreachable: the same page with the last reading greyed and its time in the
  * pill ("—" if this browser never read the pool), and the app's offline notice (Practice and
  * retry) in the panel's place. The fee, the limit and the schedule need no network. */
-export function PoolOffline({ children }: { children: ReactNode }) {
+export function PoolOffline({ children, slow = false }: { children: ReactNode; slow?: boolean }) {
   const last = loadSnap();
   const now = Math.floor(Date.now() / 1000);
   return (
     <main className="view">
       <div className="grid pl pl-offline pl-stale">
         <section className="main pl-main">
-          <PoolHead status={{ cls: "off", text: last ? `As of ${nyTime(last.t, { date: now - last.t > 86400 })}` : "Offline" }} />
+          <PoolHead status={{ cls: slow ? "warn" : "off", text: last ? `As of ${nyTime(last.t, { date: now - last.t > 86400 })}` : slow ? "Connecting…" : "Offline" }} />
           <PoolBody s={last?.s ?? null} now={now} stale />
         </section>
         <aside className="side pl-side">{children}</aside>
@@ -288,7 +288,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
           {busy ? spin : block ?? <><Plus size={20} /> Deposit</>}
         </button>
       )}
-      {out && !none && <p className="pl-foot">Estimate only. The limit can change before execution.</p>}
+      {out && !none && <p className="pl-foot">Estimate; the limit can change.</p>}
     </div>
   );
 }

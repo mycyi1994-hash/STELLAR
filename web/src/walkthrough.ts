@@ -45,7 +45,7 @@ export function hold(s: State) {
   if (s.fault === "closed") return "US market closed.";
   if (s.fault === "stale") return "Feed 360 s old. Limit 300 s.";
   const on = s.online.filter(Boolean).length;
-  if (on < 2) return `Only ${on} of 3 signers on. Need 2.`;
+  if (on < 2) return on === 0 ? "No signers on. Need 2." : `Only ${on} of 3 signers on. Need 2.`;
   if (s.fault === "gap") return "No two NVDA prices within 3%.";
   return "";
 }

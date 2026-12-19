@@ -50,7 +50,7 @@ export function App() {
   // For the first seconds a signed-in account's holdings decide which card heads the side column
   // (ticket or open order): what sits under it stays invisible until then, so it never jumps.
   const [sideGate, setSideGate] = useState(true);
-  useEffect(() => { const t = setTimeout(() => setSideGate(false), 4000); return () => clearTimeout(t); }, []);
+  useEffect(() => { const t = setTimeout(() => setSideGate(false), 12_000); return () => clearTimeout(t); }, []);
   const [log, setLog] = useState<ActivityLog | null>(null);
   const [logErr, setLogErr] = useState(false);
   const [hist, setHist] = useState<History | null>(null);
@@ -301,7 +301,7 @@ export function App() {
             {m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
               {notice && <GuardNotice notice={notice} practice={me === null} onOpen={() => setTab("guard")} />}
-              {me && <Position m={m} h={h} log={log} onOpen={() => setTab("portfolio")}/>}
+              {me && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
             </> : <>
               <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>
@@ -317,7 +317,7 @@ export function App() {
                   amt={draft} setAmt={setDraft} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />
               ) :
               <PracticeCard />}
-            <div className="mk-side-rest" style={{ visibility: sideGate && me && !h && !mErr ? "hidden" : undefined }}>
+            <div className="mk-side-rest" style={{ visibility: sideGate && me && !h && !mErr && !mSlow ? "hidden" : undefined }}>
               <Stats m={m && g ? m : null} focus={focus} now={now}/>
               <ProofLink />
             </div>
@@ -335,7 +335,7 @@ export function App() {
             {!mSlow && <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>}
           </div>
         );
-        return tab === "guard" ? <GuardOffline hist={hist} now={now}>{card}</GuardOffline> : tab === "pool" ? <PoolOffline>{card}</PoolOffline> : <PortfolioOffline me={me ?? null}>{card}</PortfolioOffline>;
+        return tab === "guard" ? <GuardOffline hist={hist} now={now}>{card}</GuardOffline> : tab === "pool" ? <PoolOffline slow={mSlow}>{card}</PoolOffline> : <PortfolioOffline me={me ?? null}>{card}</PortfolioOffline>;
       })()}
       {tab !== "studio" && tab !== "market" && m && g && (
         <main key={tab} className="view">

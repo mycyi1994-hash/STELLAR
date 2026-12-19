@@ -104,7 +104,7 @@
 .app[data-tab="pool"] .pl-start .alt-accounts .link { font-size: 13px; font-weight: 600; border-radius: 12px; }
 
 /* loading */
-.app[data-tab="pool"] .pl-loading { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 160px; color: var(--muted); font-size: 15px; }
+.app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 477px; color: var(--muted); font-size: 15px; }
 
 /* signed in: what you have in the pool */
 .app[data-tab="pool"] .pl-pos { display: grid; gap: 2px; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
@@ -188,6 +188,7 @@
 .app[data-tab="pool"] .pl-sk .sk-line { width: 6em; }
 .app[data-tab="pool"] .pl-sk .pl-status-sk { width: 118px; height: 32px; padding: 0; border: 0; }
 .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel { min-height: 315px; align-content: start; }
+.app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel.in { min-height: 477px; }
 .app[data-tab="pool"] .pl-sk .sk-big { width: 60%; height: 52px; border-radius: 12px; }
 .app[data-tab="pool"] .pl-sk .sk-btn { height: 54px; border-radius: 12px; }
 @keyframes pl-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
@@ -217,7 +218,7 @@
   .app[data-tab="pool"] .pl-details { order: 5; }
   /* the panel placeholder at the panel's own height, signed out or in */
   .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel { min-height: 287px; }
-  .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel.in { min-height: 423px; }
+  .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel.in, .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-loading { min-height: 489px; }
 }
 @media (min-width: 601px) and (max-width: 720px) {
   .app[data-tab="pool"] .pl-earn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }

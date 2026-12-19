@@ -42,7 +42,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(`.legend[aria-label="Two price sources"]`)).toContainText(check, { timeout: 30_000 });
 
   await expect(page.locator(".source-compare b")).toHaveCount(2);
-  await expect(page.locator(".source-spread")).toContainText("% gap");
+  await expect(page.locator("dt", { hasText: /^Source gap$/ })).toBeVisible();
   await page.getByRole("button", { name: "Back to sMAG7" }).click();
   await expect(page.locator(".source-compare")).toHaveCount(0);
 

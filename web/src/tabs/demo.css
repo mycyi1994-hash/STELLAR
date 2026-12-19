@@ -205,6 +205,9 @@
   .trial .tr-stage { grid-template-columns: minmax(0, 1fr); }
   .trial .tr-lesson { position: static; }
 }
+@media (max-width: 720px) {
+  .trial .tr-lab { padding-top: 8px; }
+}
 @media (max-width: 640px) {
   .trial { padding: 0 16px 48px; }
   .trial .trial-top { padding: 8px 0; gap: 8px; }
