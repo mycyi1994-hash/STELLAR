@@ -109,10 +109,10 @@ export function App() {
   const marketRequest = useRef(0);
   // A slow testnet read can outlast the 10 s poll: the poll skips while one runs. After 20 s the
   // offline notice shows, but the read keeps going and its late answer still lands.
-  const marketBusy = useRef(false);
+  const marketBusy = useRef(0);
   const loadMarket = useCallback(async () => {
     const id = ++marketRequest.current;
-    marketBusy.current = true;
+    marketBusy.current = Date.now();
     const slow = window.setTimeout(() => {
       if (id === marketRequest.current) { setMErr(explainError(new Error("Market read timed out"))); setMSlow(true); }
     }, 20_000);
@@ -131,7 +131,7 @@ export function App() {
       setMSlow(false);
       return null;
     } finally {
-      if (id === marketRequest.current) marketBusy.current = false;
+      if (id === marketRequest.current) marketBusy.current = 0;
     }
   }, [restoreMe]);
   const loadLog = useCallback(async () => {
@@ -153,19 +153,20 @@ export function App() {
   const settling = useRef(false);
   const meRequest = useRef(0);
   // A slow balance read can outlast the poll: the poll skips while one runs, so it is never thrown away.
-  const meBusy = useRef(false);
+  // It holds the read's start time; a read that never answers frees the poll after 30 s.
+  const meBusy = useRef(0);
   const loadMe = useCallback(async () => {
     if (!me) return;
     const id = ++meRequest.current;
     let next: Holdings;
-    meBusy.current = true;
+    meBusy.current = Date.now();
     try {
       next = await readHoldings(me.address);
     } catch (e) {
       console.warn("balance read failed, keeping the last one:", explainError(e));
       return;
     } finally {
-      if (id === meRequest.current) meBusy.current = false;
+      if (id === meRequest.current) meBusy.current = 0;
     }
     // A slower, older read must not bring back an order that a newer read saw filled.
     if (id !== meRequest.current) return;
@@ -203,7 +204,7 @@ export function App() {
 
   useEffect(() => {
     loadMarket();
-    const t = setInterval(() => { if (!marketBusy.current) loadMarket(); }, 10_000);
+    const t = setInterval(() => { if (Date.now() - marketBusy.current > 30_000) loadMarket(); }, 10_000);
     return () => clearInterval(t);
   }, [loadMarket]);
   useEffect(() => {
@@ -222,7 +223,7 @@ export function App() {
   const hasOrder = !!h?.order;
   useEffect(() => {
     loadMe();
-    const t = setInterval(() => { if (!meBusy.current) loadMe(); }, hasOrder ? 4_000 : 15_000);
+    const t = setInterval(() => { if (Date.now() - meBusy.current > 30_000) loadMe(); }, hasOrder ? 4_000 : 15_000);
     return () => clearInterval(t);
   }, [loadMe, hasOrder]);
   useEffect(() => {

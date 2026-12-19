@@ -407,10 +407,19 @@
 /* tablets and small laptops: the actions share one row, however many there are */
 @media (min-width: 601px) and (max-width: 1080px) {
   .app[data-tab="portfolio"] .pf-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .app[data-tab="portfolio"] .pf-wide, .app[data-tab="portfolio"] .pf-act-sub { display: none; }
+  .app[data-tab="portfolio"] .pf-act, .app[data-tab="portfolio"] .pf-act.cta { justify-content: center; padding: 0 10px; min-width: 0; }
 }
-/* phones: no card-head icon on Borrow, as on the other cards */
-@media (max-width: 600px) {
+/* one-column layouts: no card-head icon on Borrow, as on the other cards */
+@media (max-width: 900px) {
   .app[data-tab="portfolio"] .borrow-ico { display: none; }
 }
 /* Borrow is a secondary action until a loan exists: neutral, not a second yellow button */
 .app[data-tab="portfolio"] .borrow:not(.has-debt) .borrow-go { background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+/* the saved total while a slow read runs: line-height 1 keeps the skeleton's height; muted like the offline card */
+.app[data-tab="portfolio"] .pf-loading .worth-num > b.pf-stale-num { color: var(--muted); }
+.app[data-tab="portfolio"] .pf-loading .worth-label svg { vertical-align: -2px; margin-right: 4px; }
+/* 901-1000px: the account card is at its narrowest beside the side column; the four pills drop their icons */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .app[data-tab="portfolio"] .pf-actions .pf-act-ico { display: none; }
+}

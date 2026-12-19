@@ -510,8 +510,8 @@ function describe(row: Row): Line {
         return { icon: a.buy ? <ArrowDown size={18} /> : <ArrowUp size={18} />, tone: "n", title: `${side} order`, amount: placed };
       case "filled":
         return a.buy
-          ? { icon: <ArrowDown size={18} />, tone: "g", title: "Bought sMAG7", amount: `+${sm(a.shares)}`, detail: `${usd7(a.usd!)} at${NB}$${fmt(a.nav!, 8)}` }
-          : { icon: <ArrowUp size={18} />, tone: "r", title: "Sold sMAG7", amount: `+${usd7(a.usd!)}`, detail: `${sm(a.shares)} at${NB}$${fmt(a.nav!, 8)}` };
+          ? { icon: <ArrowDown size={18} />, tone: "g", title: `Bought${NB}sMAG7`, amount: `+${sm(a.shares)}`, detail: `${usd7(a.usd!)} at${NB}$${fmt(a.nav!, 8)}` }
+          : { icon: <ArrowUp size={18} />, tone: "r", title: `Sold${NB}sMAG7`, amount: `+${usd7(a.usd!)}`, detail: `${sm(a.shares)} at${NB}$${fmt(a.nav!, 8)}` };
       case "cancelled":
         return { icon: <X size={18} />, tone: "n", title: `${side} cancelled`, amount: placed, detail: a.buy ? "Cash returned" : "sMAG7 returned", quiet: true };
       case "refunded":
@@ -614,14 +614,9 @@ function Loading({ shape, acts, known = true, last = null }: { shape: Shape; act
       <section className="main">
         <div className="card worth">
           <div className="worth-num">
-            <span className="worth-label">{slow && !last ? "Still reading Stellar testnet…" : "Account value"}</span>
-            {/* a slow read: the total saved on this device stands in, with its time */}
-            {slow && last ? (
-              <>
-                <b>{money(usd7(BigInt(last.total)))}</b>
-                <span className="pf-stale-at"><CloudOff size={14} /> Last read {nyTime(last.at)} · reading…</span>
-              </>
-            ) : sk("sk-big")}
+            {/* a slow read: the total saved on this device stands in, muted, its time on the label's line */}
+            <span className="worth-label">{slow && last ? <><RefreshCw size={13} className="spin-ico" aria-hidden /> As of {nyTime(last.at)}{NB}·{NB}reading</> : slow ? "Still reading Stellar testnet…" : "Account value"}</span>
+            {slow && last ? <b className="pf-stale-num">{money(usd7(BigInt(last.total)))}</b> : sk("sk-big")}
           </div>
           <div className="pf-actions" aria-hidden>
             {[...Array(shape.first ? 2 : shape.under ? 4 : 3)].map((_, i) => (
@@ -682,7 +677,7 @@ export function PortfolioSkeleton({ signedIn, bare = false }: { signedIn: boolea
     if (addr) void readLoanOnce(addr);
   }, [addr]);
   const saved = recall(addr);
-  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} />;
+  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} last={saved} />;
   if (bare) return body;
   return (
     <main className="view" aria-busy="true" aria-label="Loading">
