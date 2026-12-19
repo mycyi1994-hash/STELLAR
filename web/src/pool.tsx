@@ -232,13 +232,13 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
   const disabled = !!busy || !!block || !!error || v === 0n;
   return (
     <div className="card share pl-panel">
-      <div className="pl-pos">
+      {/* what you have in the pool: its value and your part of it, the share count on hover */}
+      <section className="pl-pos" aria-label="In pool" title={h.lp > 0n ? `${fmt(h.lp, 7, 4)} pool shares` : undefined}>
         {h.lp === 0n ? <p className="pl-pos-none">No pool shares yet</p> : <>
-          <small>In pool</small>
           <b>{usd7(h.lpValue)}</b>
-          <span className="pl-pos-meta">{share < 0.001 ? "under 0.001" : share.toFixed(share < 1 ? 3 : 1)}% of pool · {fmt(h.lp, 7, 4)} shares</span>
+          <span className="pl-pos-meta">{share < 0.001 ? "under 0.001" : share.toFixed(share < 1 ? 3 : 1)}% of pool</span>
         </>}
-      </div>
+      </section>
       <div className="seg" role="group" aria-label="Pool action">
         {["Deposit", "Withdraw"].map((label, i) =>
           <button key={label} disabled={!!busy} aria-pressed={out === !!i} className={out === !!i ? "on" : ""}
