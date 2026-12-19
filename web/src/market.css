@@ -18,7 +18,7 @@
 .pill.closed svg { color: var(--muted); }
 
 /* ---------- stock monograms: neutral, so color means price moves only ---------- */
-.badge { background: #1f242d !important; color: var(--text) !important; font-weight: 750; box-shadow: inset 0 0 0 1px var(--hair); border-radius: 50% !important; }
+.badge { background: color-mix(in srgb, var(--b, #8a8f9c) 17%, #161a21) !important; color: var(--b, var(--text)) !important; font-weight: 750; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b, #8a8f9c) 30%, transparent); border-radius: 50% !important; }
 
 /* ---------- layout ---------- */
 .mk { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 56px; align-items: start; }
@@ -614,3 +614,19 @@ html { scroll-padding: 96px 0 24px; }
   .app .compact-estimate { font-size: 12px; }
   .trial .journey { gap: 3px; }
 }
+
+/* One order fanning out into the seven stocks (order preview and Buy). */
+.fan { margin: 4px 0 14px; padding: 14px 14px 12px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff03; }
+.fan-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.fan-head b { font-weight: 700; }
+.fan-head span { color: var(--muted); }
+.fan svg { display: block; width: 100%; height: 54px; margin: 8px 0 4px; overflow: visible; }
+.fan path { fill: none; stroke: var(--b); stroke-width: 2.2; stroke-linecap: round; opacity: .75; vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: fan-draw .7s ease-out forwards; }
+.fan circle { fill: var(--yellow); }
+.fan ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; text-align: center; }
+.fan li { display: grid; gap: 2px; min-width: 0; }
+.fan li b { font-size: 10.5px; font-weight: 750; color: var(--b); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; }
+.fan li span { font-size: 11.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+@keyframes fan-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .fan path { animation: none; stroke-dashoffset: 0; } }

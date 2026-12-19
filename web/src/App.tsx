@@ -242,7 +242,7 @@ export function App() {
             </> : <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>}
           </div>
           <aside className="mk-side">
-            {m && g ? (me ? trade : <StartPanel nav={m.nav.nav} amt={draft} setAmt={setDraft} start={onboard} />) :
+            {m && g ? (me ? trade : <StartPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} start={onboard} />) :
               <div className="card panel start">
                 <div className="panel-title">Practice trading sMAG7</div>
                 <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>

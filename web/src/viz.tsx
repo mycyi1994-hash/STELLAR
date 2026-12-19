@@ -19,9 +19,40 @@ export const BRAND: Record<string, string> = {
 
 export function Badge({ sym, size = 36 }: { sym: string; size?: number }) {
   return (
-    <span className="badge" style={{ width: size, height: size, background: BRAND[sym] ?? "#555", fontSize: size * 0.42 }} aria-hidden>
+    <span className="badge" style={{ width: size, height: size, ["--b" as string]: BRAND[sym] ?? "#8a8f9c", fontSize: size * 0.42 }} aria-hidden>
       {sym[0]}
     </span>
+  );
+}
+
+/** One order fanning out into the seven stocks: each line ends at the dollars that stock receives,
+ *  the order less the fee times the vault's weight. `usd` and `fee` are 7-decimal USDC; null shows dashes. */
+export function Fan({ components, usd, fee }: { components: { symbol: string; weight_bps: number }[]; usd: bigint | null; fee: bigint }) {
+  const n = components.length;
+  const net = usd !== null && usd > fee ? usd - fee : null;
+  const xs = components.map((_, i) => (320 * (i + 0.5)) / n);
+  const cell = (bps: number) => {
+    const v = Number((net! * BigInt(bps)) / 10_000n) / 1e7;
+    return "$" + v.toFixed(v >= 10 ? 1 : 2);
+  };
+  return (
+    <div className="fan" aria-label={`Your order splits into ${n} stocks`}>
+      <div className="fan-head"><b>{n} stocks</b><span>1 signature</span></div>
+      <svg viewBox="0 0 320 70" preserveAspectRatio="none" aria-hidden>
+        {components.map((c, i) => (
+          <path key={c.symbol} pathLength={1} d={`M160,2 C160,40 ${xs[i]},30 ${xs[i]},68`} style={{ ["--b" as string]: BRAND[c.symbol] ?? "#8a8f9c", animationDelay: `${i * 60}ms` }} />
+        ))}
+        <circle cx="160" cy="3" r="3" />
+      </svg>
+      <ol style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
+        {components.map((c) => (
+          <li key={c.symbol} style={{ ["--b" as string]: BRAND[c.symbol] ?? "#8a8f9c" }}>
+            <b>{c.symbol}</b>
+            <span>{net === null ? "—" : cell(c.weight_bps)}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 

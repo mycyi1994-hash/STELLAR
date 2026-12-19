@@ -8,6 +8,7 @@ import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, qu
 import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
 import type { MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
+import { Fan } from "./viz";
 
 /* ---------- notifications ---------- */
 export function askToNotify() {
@@ -200,6 +201,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
               </button>
             ))}
           </div>
+          <Fan components={m.components} usd={buyErr ? null : usdIn} fee={(usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n} />
           <button className="cta" disabled={!!buyErr || !!busy} onClick={() => place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn }))}>
             {busy ? busyIco : (buyErr ?? <>{waitIco}{held ? "Queue buy" : "Buy"} ${fmt(usdIn, 7)}</>)}
           </button>
@@ -225,7 +227,8 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 }
 
 /** The trade panel before an account exists: pick an amount and see the live quote, then create or connect a test account. */
-export function StartPanel({ amt, setAmt, start, nav }: {
+export function StartPanel({ amt, setAmt, start, nav, components }: {
+  components: { symbol: string; weight_bps: number }[];
   amt: string;
   setAmt: (a: string) => void;
   start: ReactNode;
@@ -268,6 +271,7 @@ export function StartPanel({ amt, setAmt, start, nav }: {
           </button>
         ))}
       </div>
+      <Fan components={components} usd={error ? null : usdIn} fee={fee} />
       <dl className="panel-kv">
         <div><dt>Estimated tokens</dt><dd aria-live="polite">
           {error ?? (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : fmt(quote, 7, 4) + " sMAG7")}
