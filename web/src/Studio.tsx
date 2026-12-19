@@ -27,6 +27,8 @@ const tabOf = (page: Page) => tabs.find((t) => (t[4] as readonly string[]).inclu
 /** Old links keep landing: #studio/ops/<tool> was Operations; its tools are now Proof records. */
 function redirect() {
   const [root, page, sub] = location.hash.split("/");
+  // The Early close record now lives only as its Guard lab scenario.
+  if (root === "#studio" && page === "proof" && sub === "close") return history.replaceState(history.state, "", "#studio/lab");
   if (root !== "#studio" || page !== "ops") return;
   const id = records.some(([key]) => key === sub) ? sub : records[0][0];
   history.replaceState(history.state, "", "#studio/proof/" + id);
@@ -41,13 +43,13 @@ export type StudioProps = { market: Market | null; account: Account | null; onbo
 /** Simulate's two tools, as one segmented control under the page title. */
 function SimSwitch({ page }: { page: Page }) {
   return (
-    <div className="rk-source st-sub" role="group" aria-label="Simulator">
+    <nav className="st-sub" aria-label="Simulator">
       {([["lab", "Guard lab"], ["risk", "LP risk"]] as const).map(([id, name]) => (
         <a key={id} href={"#studio/" + id} aria-current={page === id ? "page" : undefined}>
           {name}
         </a>
       ))}
-    </div>
+    </nav>
   );
 }
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { cases, display, evaluate } from "../src/labModel.ts";
-import { probe } from "../src/labProbe.ts";
+import { probe, STAGES, stepOf } from "../src/labProbe.ts";
 import config from "../../deployments/testnet.json" with { type: "json" };
 
 function run(id, value) {
@@ -24,7 +24,7 @@ test("each scenario has an opposite action and renders its whole range", () => {
 });
 
 test("a new $300 pool charges a trading fee on successful orders and refunds amounts beyond its cap", () => {
-  assert.equal(run("fill").facts[2][1], "0.49850");
+  assert.equal(run("fill").facts[2][1], "0.4985");
   assert.equal(run("fill", 240).decision, "Filled");
   assert.equal(run("fill", 245).decision, "Refunded");
   assert.equal(run("fill", 245).facts[1][1], "$0.00");
@@ -68,4 +68,20 @@ test("probe refuses other networks and missing fixture bytes before an RPC call"
   await assert.rejects(probe({ ...config, network: "public" }, run("fill"), empty, noop), /testnet only/);
   await assert.rejects(probe({ ...config, passphrase: "other" }, run("fill"), empty, noop), /testnet only/);
   await assert.rejects(probe(config, run("fill"), empty, noop), /Build lab-fixture/);
+});
+
+test("every scenario speaks one clock and keeps its detail to one short line", () => {
+  for (const item of cases) {
+    for (let i = item.min; i <= item.max; i += item.step) {
+      const scene = evaluate(item, i, config);
+      const text = [scene.detail, ...scene.facts.flat()].join(" | ");
+      assert.doesNotMatch(text, / ET\b|Local time/, item.id + " at " + i);
+      assert.ok(scene.detail.split(/\s+/).length <= 15, item.id + ": " + scene.detail);
+    }
+  }
+});
+
+test("testnet check stages map to three visible steps", () => {
+  assert.deepEqual(STAGES.map(stepOf), [1, 1, 2, 3]);
+  assert.equal(stepOf("anything else"), 1);
 });

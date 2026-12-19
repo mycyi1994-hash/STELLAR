@@ -1,7 +1,7 @@
 import ProofBoard, { RecordedReceipts } from "./ProofBoard";
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import {
-  Activity, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarClock, ChevronDown, Clock3, Fingerprint, Landmark,
+  Activity, ArrowLeftRight, ArrowRight, ArrowUpRight, ChevronDown, Clock3, Fingerprint, Landmark,
   LoaderCircle, ShieldCheck, Wallet,
 } from "lucide-react";
 import { hash } from "@stellar/stellar-sdk";
@@ -10,8 +10,13 @@ import { short } from "./lib";
 import factory from "../../deployments/factory-testnet.json";
 import trip from "../../deployments/factory-roundtrip-testnet.json";
 import example from "../../deployments/factory-example-testnet.json";
-import early from "../../deployments/lab-testnet.json";
 import plan from "../../docs/factory-example.json";
+import issuer from "../../deployments/issuer-testnet.json";
+import quorum from "../../deployments/quorum-live.json";
+import hedge from "../../deployments/hedge-testnet.json";
+import keeper from "../../deployments/keeper-testnet.json";
+import blend from "../../deployments/blend-testnet.json";
+import stress from "../../deployments/stress-testnet.json";
 import { BRAND } from "./viz";
 import type { StudioProps } from "./Studio";
 import { Boundary } from "./Boundary";
@@ -25,13 +30,16 @@ const Hedge = lazy(() => import("./operations/Hedge"));
 const Keeper = lazy(() => import("./operations/Keeper"));
 // Target weights of the sAI example vault, from the plan the factory created it with.
 const WEIGHTS = plan.components.map((sym, i) => [sym, plan.weights_bps[i] / 100, BRAND[sym] ?? "var(--muted)"] as const);
-function Receipt({ label, tx }: { label: string; tx: string }) {
-  return (
-    <a className="o7-ticket" target="_blank" rel="noreferrer" href={txUrl(tx)}>
-      {label} <ArrowUpRight size={13} />
-    </a>
-  );
-}
+// Each record's date and size, from its own deployment file: "Dec 17 · 5 txs".
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const META: Record<(typeof records)[number][0], string> = {
+  basket: day(issuer.completedAt) + " · " + issuer.transactions.length + " txs",
+  quorum: day(quorum.startedAt) + " · " + quorum.phases[1].workers.length + "/3 signers",
+  hedge: day(hedge.completedAt) + " · open and close",
+  keeper: day(keeper.observedAt) + " · " + keeper.settledCount + " settled",
+  launch: day(factory.deployedAt) + " · 4 txs",
+  receipts: day(blend.demo.at) + " · " + stress.confirmed_total.toLocaleString("en-US") + " load txs",
+};
 function Verify({ id, digest }: { id: string; digest: string }) {
   const [status, set] = useState("Check code");
   async function verify() {
@@ -79,6 +87,12 @@ function Checks({ items, children }: { items: { id: string; digest: string }[]; 
 }
 /** One transaction created the sAI example vault and seeded its pool; a scripted buy and sale followed. */
 function Launch() {
+  // The round trip's buy amount is recorded as `seed`; the pool's own seed is the plan's.
+  const step = (label: string, tx: string) => (
+    <a className="o7-trip-tx" href={txUrl(tx)} target="_blank" rel="noreferrer" title={label + " transaction"}>
+      {label} <ArrowRight size={14} />
+    </a>
+  );
   return (
     <section className="card o7-records">
       <div className="o7-weights" aria-label="Target weights">
@@ -90,30 +104,35 @@ function Launch() {
       </div>
       <div className="o7-trip" aria-label="Scripted round trip">
         <span>
-          <b>{trip.seed}</b> USDC
+          Paid
+          <b>{trip.seed} USDC</b>
         </span>
-        <ArrowRight size={15} />
+        {step("Buy", trip.buySettle)}
         <span>
-          <b>{fmt(BigInt(trip.holding.shares), 7, 5)}</b> {example.symbol}
+          Held
+          <b>{fmt(BigInt(trip.holding.shares), 7, 4)} {example.symbol}</b>
         </span>
-        <ArrowRight size={15} />
+        {step("Sale", trip.sellSettle)}
         <span>
-          <b>{fmt(BigInt(trip.after.cash), 7, 2)}</b> USDC
+          Got back
+          <b>{fmt(BigInt(trip.after.cash), 7, 2)} USDC</b>
         </span>
       </div>
       <dl className="o7-facts">
         <dt>Seed</dt>
-        <dd>100 test USDC</dd>
+        <dd>{plan.seed_usdc} test USDC</dd>
         <dt>Buy fee while held</dt>
         <dd>
           {trip.before.buyFeeBps} → {trip.holding.buyFeeBps} bps
         </dd>
       </dl>
-      <div className="o7-tickets">
-        <Receipt tx={factory.deployTx} label="Factory" />
-        <Receipt tx={example.createTx} label="Launch" />
-        <Receipt tx={trip.buySettle} label="Buy" />
-        <Receipt tx={trip.sellSettle} label="Sale" />
+      <div className="proof-lines">
+        <a className="board-line" href={txUrl(factory.deployTx)} target="_blank" rel="noreferrer">
+          Factory deployed <ArrowUpRight size={15} />
+        </a>
+        <a className="board-line" href={txUrl(example.createTx)} target="_blank" rel="noreferrer">
+          {example.symbol} created and seeded <ArrowUpRight size={15} />
+        </a>
       </div>
       <Checks
         items={[
@@ -124,26 +143,7 @@ function Launch() {
     </section>
   );
 }
-/** With both test feeds in agreement, the isolated guard still refused the 13:00 New York close on Dec 24. */
-function EarlyClose() {
-  return (
-    <section className="card o7-records">
-      <dl className="o7-facts">
-        <dt>Price gap</dt>
-        <dd>{early.gap / 100}%</dd>
-        <dt>Decision</dt>
-        <dd>Closed · {early.reason}</dd>
-      </dl>
-      <div className="o7-tickets">
-        <Receipt tx={early.tx} label="Guard verdict" />
-        <a className="o7-ticket" href="#studio/lab">
-          Try it in Guard lab <ArrowRight size={13} />
-        </a>
-      </div>
-    </section>
-  );
-}
-const ICONS = { basket: ArrowLeftRight, quorum: Activity, hedge: ShieldCheck, keeper: Clock3, launch: Wallet, close: CalendarClock, receipts: Landmark };
+const ICONS = { basket: ArrowLeftRight, quorum: Activity, hedge: ShieldCheck, keeper: Clock3, launch: Wallet, receipts: Landmark };
 function Body({ id, props }: { id: (typeof records)[number][0]; props: StudioProps }) {
   switch (id) {
     case "basket": return <Basket key={props.account?.address ?? "guest"} {...props} />;
@@ -151,7 +151,6 @@ function Body({ id, props }: { id: (typeof records)[number][0]; props: StudioPro
     case "hedge": return <Hedge />;
     case "keeper": return <Keeper />;
     case "launch": return <Launch />;
-    case "close": return <EarlyClose />;
     case "receipts": return <RecordedReceipts />;
   }
 }
@@ -185,8 +184,9 @@ function Records(props: StudioProps) {
               <Icon size={18} aria-hidden />
               <span>
                 <b>{title}</b>
-                {(!active || open) && <small>{line}</small>}
+                <small>{line}</small>
               </span>
+              <em className="proof-meta">{META[id]}</em>
               <ChevronDown size={18} aria-hidden />
             </summary>
             {open && (
@@ -216,7 +216,7 @@ export default function Proof(props: StudioProps) {
   const open = records.some(([id]) => id === section);
   return (
     <div className={"o7-factory proof-page" + (open ? " has-run" : "")}>
-      <StudioHead title="Proof" sub="Testnet reads · no signature needed" />
+      <StudioHead title="Proof" sub={open ? undefined : "Testnet reads · no signature needed"} />
       {/* An open record is the whole page; closing it brings the live checks back. */}
       {!open && <ProofBoard market={props.market} />}
       <Records {...props} />

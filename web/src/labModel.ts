@@ -40,8 +40,8 @@ export function display(item: Episode, v: number) {
   }
 }
 
-const REOPEN = 1_797_814_800; // Sunday, Dec 20 2026 at 20:00 ET
-const EARLY = 1_798_135_200; // Thursday, Dec 24 2026 at 13:00 ET
+const REOPEN = 1_797_814_800; // Sunday, Dec 20 2026 at 20:00 New York
+const EARLY = 1_798_135_200; // Thursday, Dec 24 2026 at 13:00 New York
 const BUY = 5000;
 export function evaluate(item: Episode, value: number, settings: Settings): Result {
   const { id } = item;
@@ -80,36 +80,36 @@ export function evaluate(item: Episode, value: number, settings: Settings): Resu
       ["Collateral", cash(collateral)], ["Debt limit", cash(Math.floor(limit))], ["Health ratio", (limit / debt).toFixed(3) + "×"],
     ];
     if (id === "borrow") return output(ok, ok ? "Within limit" : "Loan refused",
-      "Blend counts 50% of collateral and weights debt at 1 ÷ 0.95. This gives a 47.5% ceiling before interest and rounding.", info);
+      "Blend counts 50% of collateral and weights debt by 1 ÷ 0.95: a 47.5% ceiling.", info);
     const gain = 80000 * value / 100;
     return output(ok, ok ? "Debt covered" : "At risk",
-      "With $79.76 owed, falling prices reduce collateral coverage. A separate unhedged pool with $80,000 of claims gains $" +
-      gain.toLocaleString("en-US") + " in pool value. This stress model excludes fees, interest and actual liquidations.", info);
+      "With $79.76 owed, falling prices shrink coverage; an unhedged $80,000 pool gains $" +
+      gain.toLocaleString("en-US") + ".", info);
   }
 
   const buy = id === "fill" ? value * 100 : BUY;
   const fee = buy * fee_bps / 10000;
   const shares = (buy - fee) / 10000; // $100 NAV
   const capped = (buy - fee) * 10000 > (30000 + fee) * cap_bps;
-  const facts: Result["facts"] = [["Order", cash(buy)], ["Fee", "$" + (fee / 100).toFixed(fee % 1 === 0 ? 2 : 3)], ["sMAG7 minted", capped ? "0" : shares.toFixed(5)]];
-  if (id === "fill" && capped) return output(false, "Refunded", "The order exceeds " + pc(cap_bps) + " of pool value in a new $300 pool. The entire amount returns to the buyer.", [["Order", cash(buy)], ["Fee charged", "$0.00"], ["Refund", cash(buy)]]);
-  const completed = "A confirmation at least " + fill_delay + "s after the order clears the delay. At $100 NAV the vault mints " + shares.toFixed(5) + " sMAG7.";
-  if (id === "fill") return output(true, "Filled", completed + " The pool starts with $300 in pool value.", facts);
+  const facts: Result["facts"] = [["Order", cash(buy)], ["Fee", "$" + (fee / 100).toFixed(fee % 1 === 0 ? 2 : 3)], ["sMAG7 minted", capped ? "0" : shares.toFixed(4)]];
+  if (id === "fill" && capped) return output(false, "Refunded", "Over " + pc(cap_bps) + " of a new $300 pool's value, so the whole order is refunded.", [["Order", cash(buy)], ["Fee charged", "$0.00"], ["Refund", cash(buy)]]);
+  const completed = "A confirmation at least " + fill_delay + "s after the order clears the delay.";
+  if (id === "fill") return output(true, "Filled", completed, facts);
   let why: string;
   if (id === "closed") {
-    why = "The 24/5 feed session reopens at 20:00 New York time on Sunday. The order can wait through the weekend.";
-    facts.splice(1, 2, ["Reopening", "20:00 ET"], ["Local time", display(item, value)]);
+    why = "The feed session reopens Sunday 20:00 New York. The order waits until then.";
+    facts.splice(1, 2, ["Reopens", "20:00 New York"], ["Order time", display(item, value) + " New York"]);
   } else if (id === "early") {
-    why = "On December 24, 2026 the feed session ends at 13:00 New York time. A recent quote cannot override the clock.";
-    facts.splice(1, 2, ["Early close", "13:00 ET"], ["Local time", display(item, value)]);
+    why = "Dec 24 closes at 13:00 New York. A fresh quote cannot reopen it.";
+    facts.splice(1, 2, ["Early close", "13:00 New York"], ["Order time", display(item, value) + " New York"]);
   } else if (id === "stale") {
-    why = "A fresh heartbeat cannot rescue a price set before the session began. The price must come from this session.";
-    facts.splice(1, 2, ["Open", "20:00 ET"], ["Price set", display(cases[1], 1200 + value)]);
+    why = "A fresh heartbeat cannot revive a price set before the session opened.";
+    facts.splice(1, 2, ["Session opens", "20:00 New York"], ["Price set", display(cases[1], 1200 + value) + " New York"]);
   } else if (id === "offline") {
-    why = "Confirmation age exceeds the " + max_age + "s limit. The order waits for the relayer to confirm both feeds.";
+    why = "Confirmation is older than the " + max_age + "s limit. The order waits for the relayer.";
     facts.splice(1, 2, ["Last check", value + "s ago"], ["Limit", max_age + "s"]);
   } else {
-    why = "The NVDA gap is " + pc(gap) + " of its check price. One stock over " + pc(max_gap_bps) + " holds the entire basket.";
+    why = "NVDA is " + pc(gap) + " from its check price. One stock over " + pc(max_gap_bps) + " holds the basket.";
     facts.splice(0, 3, ["NVDA primary", "$100.00"], ["NVDA check", cash(check)], ["Gap limit", pc(max_gap_bps)]);
   }
   return output(!reason, reason ? "Order held" : "Filled", reason ? why : completed, facts);
