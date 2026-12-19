@@ -16,12 +16,14 @@ export function Archive({
   setRange,
   retry,
   error,
+  slow = false,
 }: {
   history: History | null;
   range: Range;
   setRange: (r: Range) => void;
   retry: () => void;
   error: boolean;
+  slow?: boolean;
 }) {
   const [source, set] = useState<History | null>(null);
   const [failed, fail] = useState(false);
@@ -57,12 +59,14 @@ export function Archive({
           <Server size={19} />
         </i>
         <span>
-          <b>{error ? "Testnet unreachable" : "Connecting to testnet"}</b>
+          <b>{slow ? "Testnet slow · still trying" : error ? "Testnet unreachable" : "Connecting to testnet"}</b>
           <span>Read-only · prices as of {time}</span>
         </span>
-        <button onClick={retry}>
-          <RefreshCw size={14} /> Retry
-        </button>
+        {!slow && (
+          <button onClick={retry}>
+            <RefreshCw size={14} /> Retry
+          </button>
+        )}
       </div>
       <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
         <div className="mk-sec-head">
@@ -129,7 +133,7 @@ function ArchivedPrice({
         <b>
           {NAMES[symbol]} · {symbol}
         </b>
-        <small>Bought only inside sMAG7</small>
+        <small>In sMAG7</small>
       </span>
     </div>
   ) : (

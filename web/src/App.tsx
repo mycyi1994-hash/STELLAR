@@ -50,7 +50,7 @@ export function App() {
   // For the first seconds a signed-in account's holdings decide which card heads the side column
   // (ticket or open order): what sits under it stays invisible until then, so it never jumps.
   const [sideGate, setSideGate] = useState(true);
-  useEffect(() => { const t = setTimeout(() => setSideGate(false), 12_000); return () => clearTimeout(t); }, []);
+  useEffect(() => { const t = setTimeout(() => setSideGate(false), 20_000); return () => clearTimeout(t); }, []);
   const [log, setLog] = useState<ActivityLog | null>(null);
   const [logErr, setLogErr] = useState(false);
   const [hist, setHist] = useState<History | null>(null);
@@ -132,6 +132,7 @@ export function App() {
       return x;
     } catch (e) {
       if (id !== marketRequest.current || marketAt.current > started) return null;
+      if (!marketAt.current && Date.now() - started < 20_000) { window.setTimeout(() => void loadMarketRef.current(), 1500); return null; }
       console.warn("market read failed:", explainError(e));
       setMErr(explainError(e));
       setMSlow(false);
@@ -140,6 +141,8 @@ export function App() {
       if (id === marketRequest.current) marketBusy.current = 0;
     }
   }, [restoreMe]);
+  const loadMarketRef = useRef(loadMarket);
+  loadMarketRef.current = loadMarket;
   const loadLog = useCallback(async () => {
     if (!me) return;
     try {
@@ -159,9 +162,13 @@ export function App() {
   const settling = useRef(false);
   const meRequest = useRef(0);
   // A slow balance read can outlast the poll: the poll skips while one runs. It holds the read's start
-  // time; a read that never answers frees the poll after 30 s, and the newest read to land is applied.
+  // time; a read that never answers frees the poll after 45 s, and the newest read to land is applied.
   const meBusy = useRef(0);
   const meApplied = useRef(0);
+  // The account the page shows now, and when its first balance read began (page load for a restored one).
+  const meAddr = useRef<string | undefined>(me?.address);
+  const meSince = useRef(0);
+  if (meAddr.current !== me?.address) { meAddr.current = me?.address; meSince.current = performance.now(); }
   const loadMe = useCallback(async () => {
     if (!me) return;
     const id = ++meRequest.current;
@@ -169,6 +176,7 @@ export function App() {
     meBusy.current = Date.now();
     try {
       next = await readHoldings(me.address);
+      if (meAddr.current !== me.address) return;
     } catch (e) {
       console.warn("balance read failed, keeping the last one:", explainError(e));
       return;
@@ -212,7 +220,7 @@ export function App() {
 
   useEffect(() => {
     loadMarket();
-    const t = setInterval(() => { if (Date.now() - marketBusy.current > 30_000) loadMarket(); }, 10_000);
+    const t = setInterval(() => { if (Date.now() - marketBusy.current >= 25_000) loadMarket(); }, 10_000);
     return () => clearInterval(t);
   }, [loadMarket]);
   useEffect(() => {
@@ -231,7 +239,7 @@ export function App() {
   const hasOrder = !!h?.order;
   useEffect(() => {
     loadMe();
-    const t = setInterval(() => { if (Date.now() - meBusy.current > 30_000) loadMe(); }, hasOrder ? 4_000 : 15_000);
+    const t = setInterval(() => { if (Date.now() - meBusy.current > 45_000) loadMe(); }, hasOrder ? 4_000 : 15_000);
     return () => clearInterval(t);
   }, [loadMe, hasOrder]);
   useEffect(() => {
@@ -259,6 +267,8 @@ export function App() {
   const offline = !m || now - m.now > 45;
   const g = m && !offline ? guard(m) : null;
   const forget = () => {
+    meApplied.current = ++meRequest.current;
+    meBusy.current = 0;
     acct.forget();
     checkMe.current = false;
     setMe(null);
@@ -267,6 +277,8 @@ export function App() {
     setLog(null);
   };
   const started = (a: Account) => {
+    meApplied.current = ++meRequest.current;
+    meBusy.current = 0;
     checkMe.current = false;
     setMe(a);
     setToast({ kind: "ok", text: "$1,000 ready" });
@@ -305,7 +317,7 @@ export function App() {
 
       {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me ?? null} onboard={onboard} /></Suspense></Boundary>}
       {tab === "market" && (
-        <main className="view mk">
+        <main className="view mk" data-gate={sideGate && me && !h && !(mErr && !mSlow) ? "" : undefined}>
           <div className="mk-main">
             {m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
@@ -313,7 +325,7 @@ export function App() {
               {me && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
             </> : <>
-              <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>
+              <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}/>
               {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}
             </>}
           </div>
@@ -326,7 +338,7 @@ export function App() {
                   amt={draft} setAmt={setDraft} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />
               ) :
               <PracticeCard />}
-            <div className="mk-side-rest" style={{ visibility: sideGate && me && !h && !mErr && !mSlow ? "hidden" : undefined }}>
+            <div className="mk-side-rest" style={{ visibility: sideGate && me && !h && !(mErr && !mSlow) ? "hidden" : undefined }}>
               <Stats m={m && g ? m : null} focus={focus} now={now}/>
               <ProofLink />
             </div>
@@ -335,7 +347,7 @@ export function App() {
       )}
       {tab !== "studio" && tab !== "market" && offline && (() => {
         // Loading: each page's own skeleton. Offline: what needs no network, with the notice in it.
-        if (!mErr && !m) return tab === "guard" ? <GuardSkeleton /> : tab === "pool" ? <PoolSkeleton /> : <PortfolioSkeleton signedIn={me !== null} />;
+        if (!mErr && !m) return tab === "guard" ? <GuardSkeleton /> : tab === "pool" ? <PoolSkeleton /> : <PortfolioSkeleton signedIn={me !== null} since={meSince.current} />;
         const card = (
           <div className="card center error">
             <Server size={28} />
@@ -350,10 +362,10 @@ export function App() {
         <main key={tab} className="view">
           {tab === "portfolio" &&
             (me ? (
-              <Portfolio m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} refresh={refresh} toast={setToast}
+              <Portfolio since={meSince.current} m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} refresh={refresh} toast={setToast}
                 order={h?.order || done ? trade : null} onTrade={(v?: string) => { if (v) setDraft(v); setTab("market"); }} />
             ) : me === undefined ? (
-              <PortfolioSkeleton signedIn bare />
+              <PortfolioSkeleton signedIn bare since={meSince.current} />
             ) : (
               <PortfolioWelcome m={m}>{onboard}</PortfolioWelcome>
             ))}

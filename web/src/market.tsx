@@ -155,7 +155,7 @@ export function Position({ m, h, log, logDone = true, onOpen }: { m: Market | nu
         <ChevronRight size={20} />
       </button>
       <b className="hold-total mk-total">{ok ? usd7(total) : "—"}</b>
-      <dl className="mk-stats" style={{ visibility: ok && !logDone ? "hidden" : undefined }}>
+      <dl className="mk-stats" style={{ visibility: ok && logDone ? undefined : "hidden" }}>
         <div>
           <dt>sMAG7</dt>
           <dd>{ok ? usd7(value) : "—"}</dd>

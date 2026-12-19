@@ -187,10 +187,11 @@
 .app[data-tab="pool"] .pl-sk .sk-num, .app[data-tab="pool"] .pl-sk .sk-line { display: inline-block; vertical-align: -.08em; height: .8em; width: 4.6em; border-radius: 999px; }
 .app[data-tab="pool"] .pl-sk .sk-line { width: 6em; }
 .app[data-tab="pool"] .pl-sk .pl-status-sk { width: 118px; height: 32px; padding: 0; border: 0; }
-.app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel { min-height: 315px; align-content: start; }
+.app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel { min-height: 287px; align-content: start; }
 .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel.in { min-height: calc(var(--pl-in-h) + var(--pl-has, 0px)); }
 .app[data-tab="pool"] .pl-side > .has { --pl-has: 41px; }
 .app[data-tab="pool"] { --pl-in-h: 477px; }
+@media (min-width: 601px) and (max-width: 900px) { .app[data-tab="pool"] { --pl-in-h: 485px; } }
 @media (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 501px; } }
 @media (max-width: 600px) { .app[data-tab="pool"] { --pl-in-h: 469px; } }
 @media (max-width: 600px) and (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 489px; } }
@@ -258,4 +259,10 @@
 @media (max-width: 360px) {
   .app[data-tab="pool"] .pl-status { order: 4; }
   .app[data-tab="pool"] .pl-details li > span:nth-child(2) { white-space: normal; }
+}
+/* up to 900px the status pill sits under the title, whatever it says ("Market closed" or "As of 17:23
+   New York"), so the head is one height in every state and nothing moves when live data lands */
+@media (max-width: 900px) {
+  .app[data-tab="pool"] .pl-head { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .app[data-tab="pool"] .pl-head h1 { flex: none; }
 }

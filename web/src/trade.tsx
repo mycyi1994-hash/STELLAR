@@ -386,7 +386,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
   const o = h.order!;
   const waited = now - Number(o.placed_at);
   // What the order roughly gets at today's price, and when a closed market opens (one clock).
-  const [est, setEst] = useState<bigint | null>(null);
+  const [est, setEst] = useState<bigint | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
     (o.buy ? quoteBuy(o.amount) : quoteSell(o.amount)).then((q) => live && setEst(q)).catch(() => live && setEst(null));
@@ -422,8 +422,8 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
         )}
       </div>
       {(est !== null || opens) && (
-        <p className="order-est">
-          {[est !== null && (o.buy ? "≈ " + fmt(est, 7, 4) + " sMAG7" : "≈ " + usd7(est)), opens && "fills " + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
+        <p className="order-est" style={{ visibility: est === undefined ? "hidden" : undefined }}>
+          {[est != null && (o.buy ? "≈ " + fmt(est!, 7, 4) + " sMAG7" : "≈ " + usd7(est!)), opens && "fills " + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
         </p>
       )}
       <Track steps={steps} />

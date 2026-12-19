@@ -147,6 +147,7 @@ function useLoan(addr: string) {
 }
 
 export function Portfolio(p: {
+  since?: number;
   m: Market;
   me: Account;
   h: Holdings | null;
@@ -161,7 +162,7 @@ export function Portfolio(p: {
   /** Open the Market tab's order ticket, with this amount in it when given. */
   onTrade: (amount?: string) => void;
 }) {
-  const { m, me, h, log, logErr, reloadLog, now, refresh, toast, order, onTrade } = p;
+  const { m, me, h, log, logErr, reloadLog, now, refresh, toast, order, onTrade, since = 0 } = p;
   const { known, loan, reload } = useLoan(me.address);
   const nav = m.nav.nav;
   const w = h && known ? worth(h, loan, nav) : null;
@@ -189,7 +190,7 @@ export function Portfolio(p: {
     });
   }, [me.address, total, shapeKey, h, loan, log, rowsCount, daysCount]);
 
-  if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} />;
+  if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} since={since} />;
 
   return (
     <div className="grid portfolio-grid">
@@ -603,11 +604,12 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
 }
 
 /* ---------- reading balances: the page's own cards, in the shape this account had last time ---------- */
-function Loading({ shape, acts, known = true, last = null }: { shape: Shape; acts?: [number, number]; known?: boolean; last?: Saved | null }) {
+function Loading({ shape, acts, known = true, last = null, since = 0 }: { shape: Shape; acts?: [number, number]; known?: boolean; last?: Saved | null; since?: number }) {
   const sk = (c: string) => <span className={`sk ${c}`} />;
   // A slow read is never silent: after 8 s one line says it is still going.
-  const [slow, setSlow] = useState(() => performance.now() > 8000);
-  useEffect(() => { const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, []);
+  // counted from when this account's read began, so a skeleton that remounts keeps its place in time
+  const [slow, setSlow] = useState(() => performance.now() - since > 8000);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), Math.max(0, 8000 - (performance.now() - since))); return () => clearTimeout(t); }, [since]);
   return (
     <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
       <PageHead />
@@ -670,14 +672,14 @@ function Loading({ shape, acts, known = true, last = null }: { shape: Shape; act
 
 /** Before the first read: with an account saved on this device, the balance page's cards; without
  * one, the welcome card. `bare`: already inside the page's main element. */
-export function PortfolioSkeleton({ signedIn, bare = false }: { signedIn: boolean; bare?: boolean }) {
+export function PortfolioSkeleton({ signedIn, bare = false, since = 0 }: { signedIn: boolean; bare?: boolean; since?: number }) {
   const addr = signedIn ? lastAddr() : null;
   useEffect(() => {
     // The market read comes first; start the Blend read now so it does not wait behind it.
     if (addr) void readLoanOnce(addr);
   }, [addr]);
   const saved = recall(addr);
-  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} last={saved} />;
+  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} last={saved} since={since} />;
   if (bare) return body;
   return (
     <main className="view" aria-busy="true" aria-label="Loading">

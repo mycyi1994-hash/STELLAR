@@ -413,7 +413,7 @@
   .app[data-tab="market"] .panel .fan svg { display: none; }
   .app[data-tab="market"] .panel .fan-head { margin-bottom: 8px; }
   .app[data-tab="market"] .panel .fan ol { row-gap: 0; }
-  .app[data-tab="market"] .panel .fan li:nth-child(even) { padding-top: 32px; }
+  .app[data-tab="market"] .panel .fan li:nth-child(even) { padding-top: 38px; }
   .app[data-tab="market"] .panel .fan li:nth-child(even)::before { display: none; }
 }
 /* On those short screens the ticket's button can still sit under the fold: the buy bar (shown only
@@ -435,5 +435,9 @@
 }
 @media (min-width: 720px) and (max-width: 900px) and (max-height: 820px) {
   .app[data-tab="market"] { padding-bottom: 180px; }
-  .app[data-tab="market"] .buy-bar { bottom: calc(77px + env(safe-area-inset-bottom)); width: 320px; right: 16px; }
+  .app[data-tab="market"] .buy-bar { bottom: calc(64px + env(safe-area-inset-bottom)); width: 320px; right: 16px; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+}
+/* phones and tablets: while the account decides which card heads the side column, the cards under it wait */
+@media (max-width: 900px) {
+  .app[data-tab="market"] .mk[data-gate] :is(.mk-status, .mk-position, .stocks-wrap) { visibility: hidden; }
 }

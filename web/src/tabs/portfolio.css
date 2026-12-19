@@ -430,5 +430,6 @@
 @media (min-width: 901px) and (max-width: 1000px) {
   .app[data-tab="portfolio"] .pf-actions .pf-act-ico { display: none; }
   .app[data-tab="portfolio"] .pf-actions .pf-act-ico:has(.spin-ico) { display: grid; }
+  .app[data-tab="portfolio"] .pf-act:has(.spin-ico) .pf-act-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (min-width: 1081px) { .app[data-tab="portfolio"] .act-amt small { max-width: 14em; } }

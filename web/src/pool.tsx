@@ -30,6 +30,13 @@ function PoolHead({ status }: { status: Status | null }) {
   );
 }
 
+/** "As of 17:00 New York" the same New York day, "As of Dec 18" before it. */
+const asOf = (t: number, now: number) => {
+  const day = (x: number) => new Date(x * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+  return day(t) === day(now) ? "As of " + nyTime(t).replace(/^\S+ /, "") : "As of " + day(t);
+};
+/** Down to whole cents (USDC has 7 decimals). */
+const toCents = (x: bigint) => (x / 100_000n) * 100_000n;
 const HAS_LP = "orbit7.lp.has";
 const hasLp = () => { try { return localStorage.getItem(HAS_LP) === "1"; } catch { return false; } };
 
@@ -167,7 +174,7 @@ export function PoolOffline({ children, slow = false }: { children: ReactNode; s
     <main className="view">
       <div className="grid pl pl-offline pl-stale">
         <section className="main pl-main">
-          <PoolHead status={{ cls: slow ? "warn" : "off", text: last ? `As of ${nyTime(last.t, { date: now - last.t > 86400 })}` : slow ? "Connecting…" : "Offline" }} />
+          <PoolHead status={{ cls: slow ? "warn" : "off", text: last ? asOf(last.t, now) : slow ? "Connecting…" : "Offline" }} />
           <PoolBody s={last?.s ?? null} now={now} stale />
         </section>
         <aside className="side pl-side">{children}</aside>
@@ -186,7 +193,7 @@ export function PoolSkeleton() {
     <main className="view" aria-busy="true" aria-label="Loading">
       <div className={`grid pl pl-sk${last ? " pl-stale" : ""}`}>
         <section className="main pl-main">
-          <PoolHead status={last ? { cls: "off", text: `As of ${nyTime(last.t, { date: now - last.t > 86400 })}` } : null} />
+          <PoolHead status={last ? { cls: "off", text: asOf(last.t, now) } : null} />
           <PoolBody s={last?.s ?? null} now={now} loading={!last} stale={!!last} />
         </section>
         <aside className="side pl-side"><div className={`card pl-panel pl-sk-panel${saved() ? " in" : ""}${saved() && hasLp() ? " has" : ""}`}><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
@@ -255,7 +262,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
       <div className="pl-field">
         <div className="pl-field-top">
           <span>Amount</span>
-          {!(out && (h.lp === 0n || limit >= h.lpValue)) && <span>{out ? "Limit" : "Cash"} <b>{usd7(available)}</b></span>}
+          {!out ? <span>Cash <b>{usd7(available)}</b></span> : h.lp > 0n && limit < h.lpValue && <span>Locked <b>{usd7(h.lpValue - limit)}</b></span>}
         </div>
         <label className={`amount${amt.length > 8 ? " long" : ""}`}>
           <span>$</span>
@@ -269,8 +276,8 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
             <button key={d} disabled={!!busy || BigInt(d) * 10_000_000n > h.usd} aria-pressed={amt === String(d)} onClick={() => setAmt(String(d))}>${d}</button>
           )) : [25, 50, 100].map(pct => (
             <button key={pct} disabled={!!busy || available === 0n}
-              aria-pressed={v > 0n && v === available * BigInt(pct) / 100n}
-              onClick={() => setAmt(fmt(available * BigInt(pct) / 100n, 7, 7).replace(/,/g, "").replace(/0+$/, "").replace(/\.$/, ""))}>
+              aria-pressed={v > 0n && v === toCents(available * BigInt(pct) / 100n)}
+              onClick={() => setAmt(fmt(toCents(available * BigInt(pct) / 100n), 7, 2).replace(/,/g, ""))}>
               {pct === 100 ? "Max" : pct + "%"}
             </button>
           ))}
