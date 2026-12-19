@@ -94,7 +94,7 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     // Borrow Blend's USDC against the sMAG7, then repay and take the sMAG7 back.
     await page.click(".borrow .borrow-go");
     await expect(page.locator(".toast")).toContainText("Borrowed", { timeout: 120_000 });
-    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Posted on Blend", { timeout: 60_000 });
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Locked for loan", { timeout: 60_000 });
     await page.click('.borrow button:has-text("Repay")');
     await expect(page.locator(".toast")).toContainText("Repaid", { timeout: 120_000 });
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Back from Blend", { timeout: 60_000 });

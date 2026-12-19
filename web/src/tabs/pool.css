@@ -113,14 +113,14 @@
 .app[data-tab="pool"] .pl-pos-none { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 
 /* deposit / withdraw switch */
-.app[data-tab="pool"] .pl-panel .seg { margin: 0; padding: 4px; border-radius: 18px; background: var(--panel-2); }
-.app[data-tab="pool"] .pl-panel .seg button { padding: 10px; border-radius: 12px; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.app[data-tab="pool"] .pl-panel .seg { margin: 0; padding: 3px; border-radius: 18px; background: var(--panel-2); }
+.app[data-tab="pool"] .pl-panel .seg button { padding: 0 10px; min-height: 30px; border-radius: 12px; font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer; }
 .app[data-tab="pool"] .pl-panel .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f; }
 .app[data-tab="pool"] .pl-panel .seg button:not(.on):hover:enabled { color: var(--text); }
 
 /* amount field: label + balance, big number with the token, percent chips */
 .app[data-tab="pool"] .pl-field { display: grid; gap: 10px; padding: 14px 16px; border-radius: 18px; background: var(--panel-2); border: 1px solid transparent; transition: border-color .15s, box-shadow .15s; }
-.app[data-tab="pool"] .pl-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.app[data-tab="pool"] .pl-field:focus-within { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow); }
 .app[data-tab="pool"] .pl-field-top { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .app[data-tab="pool"] .pl-field-top b { color: var(--text); font-variant-numeric: tabular-nums; font-weight: 600; }
 /* the amount reads like Market's ("$100"): the sign in the number's colour and weight, set close */

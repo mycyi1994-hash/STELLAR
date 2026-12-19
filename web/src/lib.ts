@@ -39,7 +39,11 @@ export function age(s: number) {
   return `${Math.floor(s / 86400)}d`;
 }
 export const money = (v: number, d = 2) => (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-export const pctText = (v: number, d = 2) => `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(d)}%`;
+/** Signed percent; a value that rounds to zero prints unsigned ("0.00%"). */
+export const pctText = (v: number, d = 2) => {
+  const t = Math.abs(v).toFixed(d);
+  return Number(t) === 0 ? `${t}%` : `${v > 0 ? "+" : "−"}${t}%`;
+};
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 
 /** True on phone-width screens (matches the CSS breakpoint). */

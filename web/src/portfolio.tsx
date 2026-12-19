@@ -189,7 +189,7 @@ export function Portfolio(p: {
     });
   }, [me.address, total, shapeKey, h, loan, log, rowsCount, daysCount]);
 
-  if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} />;
+  if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} />;
 
   return (
     <div className="grid portfolio-grid">
@@ -413,7 +413,7 @@ function SendForm(p: { me: Account; h: Holdings; refresh: () => Promise<unknown>
     <div className="send">
       <label className="field">
         <span className="field-ico">{valid ? <Avatar addr={to.trim()} size={22} /> : <Wallet size={18} />}</span>
-        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="G… or C…" aria-label="Address to send to" spellCheck={false} />
+        <input value={to} onChange={(e) => setTo(e.target.value)} placeholder="Stellar address" aria-label="Address to send to" spellCheck={false} />
       </label>
       <label className="amount sm">
         <OrbitIcon size={20} />
@@ -533,7 +533,7 @@ function describe(row: Row): Line {
     case "receive":
       return { icon: <ArrowDownLeft size={18} />, tone: "g", title: "Received", amount: `+${sm(a.shares)}`, detail: `from${NB}${addr(a.other!)}` };
     case "post":
-      return { icon: <Landmark size={18} />, tone: "p", title: "Posted on Blend", amount: sm(a.shares) };
+      return { icon: <Landmark size={18} />, tone: "p", title: "Locked for loan", amount: sm(a.shares) };
     case "unpost":
       return { icon: <Landmark size={18} />, tone: "p", title: "Back from Blend", amount: sm(a.shares) };
     default:
@@ -603,15 +603,18 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
 }
 
 /* ---------- reading balances: the page's own cards, in the shape this account had last time ---------- */
-function Loading({ shape, acts }: { shape: Shape; acts?: [number, number] }) {
+function Loading({ shape, acts, known = true }: { shape: Shape; acts?: [number, number]; known?: boolean }) {
   const sk = (c: string) => <span className={`sk ${c}`} />;
+  // A slow read is never silent: after 8 s one line says it is still going.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, []);
   return (
     <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
       <PageHead />
       <section className="main">
         <div className="card worth">
           <div className="worth-num">
-            <span className="worth-label">Account value</span>
+            <span className="worth-label">{slow ? "Still reading Stellar testnet…" : "Account value"}</span>
             {sk("sk-big")}
           </div>
           <div className="pf-actions" aria-hidden>
@@ -652,9 +655,10 @@ function Loading({ shape, acts }: { shape: Shape; acts?: [number, number] }) {
         {shape.order && <div className="card order pf-sk-order" />}
         {shape.first && (
           <div className="card pf-first">
-            <h2>Buy your first sMAG7</h2>
+            {/* no saved shape on this device: nothing is known yet, so the card says nothing */}
+            {known ? <h2>Buy your first sMAG7</h2> : <h2>{sk("sk-word")}</h2>}
             <div className="pf-presets">{[0, 1, 2, 3].map((i) => <span key={i} className="sk sk-preset" />)}</div>
-            <small>Seven stocks, equal weight.</small>
+            {known ? <small>Seven stocks, equal weight.</small> : <small>{sk("sk-word")}</small>}
           </div>
         )}
         {shape.borrow !== "none" && <div className={`card borrow pf-sk-borrow ${shape.borrow === "loan" ? "has-debt" : ""}`} />}
@@ -672,7 +676,7 @@ export function PortfolioSkeleton({ signedIn, bare = false }: { signedIn: boolea
     if (addr) void readLoanOnce(addr);
   }, [addr]);
   const saved = recall(addr);
-  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} />;
+  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} />;
   if (bare) return body;
   return (
     <main className="view" aria-busy="true" aria-label="Loading">

@@ -6,6 +6,7 @@ import { isClosed, nyTime, until } from "./marketStatus";
 import { ReactNode, useEffect, useState } from "react";
 import { ArrowRight, CalendarClock, CircleDollarSign, Coins, FingerprintPattern, Hourglass, Info, Layers, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
 import { saved, type Account } from "./account";
+import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { CAP_BPS, Toast, age, money, pctText } from "./lib";
 import { equation, exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
@@ -103,7 +104,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
 
       <section className="pl-card pl-limit" aria-label="Withdrawal limit">
         <div className="pl-limit-top">
-          <small>Withdrawable now</small>
+          <small>Pool can pay out now</small>
           <b>{v(ok ? head(exitLimit(pool, { lpValue: pool.lp_equity }, CAP_BPS)) : null, "sk-num")}</b>
         </div>
         {/* `gauge`: the e2e smoke test's handle on this meter */}
@@ -114,7 +115,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
           <b className="pl-bar-cap" style={{ left: `${CAP}%` }} />
         </div>
         <div className="pl-bar-scale" aria-hidden>
-          <span>Owed {ok ? exposure.toFixed(1) + "%" : "—"}</span>
+          <span>Owed to holders {ok ? exposure.toFixed(1) + "%" : "—"}</span>
           <span style={{ left: `${CAP}%` }}>Limit {CAP}%</span>
         </div>
       </section>
@@ -176,12 +177,15 @@ export function PoolOffline({ children }: { children: ReactNode }) {
 /** Before the first read: the page itself with shimmer in place of every number, so nothing moves
  * when the numbers land. */
 export function PoolSkeleton() {
+  // A reading saved earlier stands in, greyed with its time, while the first read is on its way.
+  const last = loadSnap();
+  const now = Math.floor(Date.now() / 1000);
   return (
     <main className="view" aria-busy="true" aria-label="Loading">
-      <div className="grid pl pl-sk">
+      <div className={`grid pl pl-sk${last ? " pl-stale" : ""}`}>
         <section className="main pl-main">
-          <PoolHead status={null} />
-          <PoolBody s={null} now={0} loading />
+          <PoolHead status={last ? { cls: "off", text: `As of ${nyTime(last.t, { date: now - last.t > 86400 })}` } : null} />
+          <PoolBody s={last?.s ?? null} now={now} loading={!last} stale={!!last} />
         </section>
         <aside className="side pl-side"><div className={`card pl-panel pl-sk-panel${saved() ? " in" : ""}`}><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
       </div>
@@ -190,7 +194,7 @@ export function PoolSkeleton() {
 }
 
 function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me: Account; h: Holdings; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void }) {
-  const [amt, setAmt] = useState("");
+  const [amt, setAmt] = useState(String(BUY_DEFAULT));
   const [out, setOut] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const pool = m.pool;
@@ -207,7 +211,8 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
     out && h.lp === 0n ? "No shares to withdraw" :
     pool.lp_supply > 0n && pool.lp_equity <= 0n ? "The pool has no value left" :
     out && limit === 0n ? "Withdrawals would pass the limit" : null;
-  const error = v === 0n ? null : v > available ?
+  const none = out && h.lp === 0n;
+  const error = none ? (v > 0n ? "No shares to withdraw." : null) : v === 0n ? null : v > available ?
     (out ? "Amount exceeds the current withdrawal limit." : "Amount exceeds available cash.") :
     out && lpShares === 0n ? "Amount is below one pool unit." : null;
   const share = pool.lp_supply > 0n ? Number((h.lp * 1_000_000n) / pool.lp_supply) / 10_000 : 0;
@@ -242,7 +247,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
       <div className="seg" role="group" aria-label="Pool action">
         {["Deposit", "Withdraw"].map((label, i) =>
           <button key={label} disabled={!!busy} aria-pressed={out === !!i} className={out === !!i ? "on" : ""}
-            onClick={() => { if (out !== !!i) { setOut(!!i); setAmt(""); } }}>{label}</button>)}
+            onClick={() => { if (out !== !!i) { setOut(!!i); setAmt(i ? "" : String(BUY_DEFAULT)); } }}>{label}</button>)}
       </div>
       <div className="pl-field">
         <div className="pl-field-top">
@@ -252,12 +257,14 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
         <label className={`amount${amt.length > 8 ? " long" : ""}`}>
           <span>$</span>
           {/* digits and one point, up to 7 decimals (USDC's precision): anything else is not typed */}
-          <input aria-describedby="pool-info" aria-invalid={!!error} disabled={!!busy} inputMode="decimal" value={amt} placeholder="0" aria-label="Dollars"
+          <input aria-describedby="pool-info" aria-invalid={!!error} disabled={!!busy || none} inputMode="decimal" value={amt} placeholder="0" aria-label="Dollars"
             onChange={(e) => { const s = e.target.value.replace(/[,\s$]/g, ""); if (/^\d{0,12}(\.\d{0,7})?$/.test(s)) setAmt(s); }} />
           <span className="pl-token"><CircleDollarSign size={18} aria-hidden /> USDC</span>
         </label>
         <div className="presets">
-          {[25, 50, 100].map(pct => (
+          {!out ? BUY_PRESETS.map((d) => (
+            <button key={d} disabled={!!busy || BigInt(d) * 10_000_000n > h.usd} aria-pressed={amt === String(d)} onClick={() => setAmt(String(d))}>${d}</button>
+          )) : [25, 50, 100].map(pct => (
             <button key={pct} disabled={!!busy || available === 0n}
               aria-pressed={v > 0n && v === available * BigInt(pct) / 100n}
               onClick={() => setAmt(fmt(available * BigInt(pct) / 100n, 7, 7).replace(/,/g, "").replace(/0+$/, "").replace(/\.$/, ""))}>
@@ -282,7 +289,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
           {busy ? spin : block ?? <><Plus size={20} /> Deposit</>}
         </button>
       )}
-      <p className="pl-foot">{out ? "Estimate only. The limit can change before execution." : "Your deposit can lose value when the index rises."}</p>
+      {!none && <p className="pl-foot">{out ? "Estimate only. The limit can change before execution." : "Can lose value when the index rises."}</p>}
     </div>
   );
 }

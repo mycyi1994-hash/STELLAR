@@ -423,7 +423,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
       </div>
       {(est !== null || opens) && (
         <p className="order-est">
-          {[est !== null && (o.buy ? "≈ " + fmt(est, 7, 4) + " sMAG7" : "≈ " + usd7(est)), opens && "fills " + nyTime(Number(m.nav.next_open))].filter(Boolean).join(" · ")}
+          {[est !== null && (o.buy ? "≈ " + fmt(est, 7, 4) + " sMAG7" : "≈ " + usd7(est)), opens && "fills " + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
         </p>
       )}
       <Track steps={steps} />

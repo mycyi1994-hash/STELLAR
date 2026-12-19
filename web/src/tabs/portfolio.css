@@ -327,7 +327,7 @@
   .app[data-tab="portfolio"] .worth-num > b small { font-size: 28px; }
   .app[data-tab="portfolio"] .pf-loading .sk-big { height: 44px; }
   /* actions: four round buttons with the label under them, like a banking app's home */
-  .app[data-tab="portfolio"] .pf-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .app[data-tab="portfolio"] .pf-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   .app[data-tab="portfolio"] .pf-act, .app[data-tab="portfolio"] .pf-act.cta { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 0; width: auto; padding: 0;
     border: 0; border-radius: 14px; background: none; box-shadow: none; color: var(--text); font-size: 12px; font-weight: 700; white-space: nowrap; filter: none; }
   .app[data-tab="portfolio"] .pf-act:hover:not(:disabled) { background: none; }
@@ -367,11 +367,11 @@
   .app[data-tab="portfolio"] .act-go { display: none; }
   .app[data-tab="portfolio"] .act-main b, .app[data-tab="portfolio"] .act-amt b { font-size: 14px; }
   .app[data-tab="portfolio"] .act-main b { white-space: normal; overflow: visible; }
-  .app[data-tab="portfolio"] .act-amt small { max-width: 7.5em; }
+  .app[data-tab="portfolio"] .act-amt small { max-width: 9em; overflow-wrap: anywhere; }
   .app[data-tab="portfolio"] .act-row { grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; }
   .app[data-tab="portfolio"] .act-ico { width: 32px; height: 32px; }
   .app[data-tab="portfolio"] .under .head { flex-wrap: wrap; }
-  .app[data-tab="portfolio"] .under .head-right { flex-basis: 100%; margin: -8px 0 0 42px; }
+  .app[data-tab="portfolio"] .under .head-right { flex-basis: 100%; margin: -8px 0 0 0; }
   .app[data-tab="portfolio"] .borrow-ico { display: none; }
   .app[data-tab="portfolio"] .breakdown li { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px; }
   .app[data-tab="portfolio"] .bd-ico { display: none; }
@@ -400,3 +400,6 @@
 .app[data-tab="portfolio"] .welcome-account .starter-funds b { font-size: 20px; }
 .app[data-tab="portfolio"] .welcome-account .onboard .cta { font-size: 16px; }
 .app[data-tab="portfolio"] .welcome-account .moon .tick { font-size: 12px; }
+
+/* the live order card's estimate is body text, and its time never splits */
+.app[data-tab="portfolio"] .order-est { font-size: 14px; font-weight: 500; text-wrap: balance; }

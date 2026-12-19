@@ -87,14 +87,14 @@ export function Borrow(p: {
 
   const spin = (size: number) => (me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={size} /> : <LoaderCircle className="spin-ico" size={size} />);
   const borrowBtn = (h.shares > 0n || canBorrow) && (
-    <button className="borrow-go" disabled={!!busy || !canBorrow} onClick={borrow} aria-label={canBorrow ? `Borrow ${usd7(borrowNow)} USDC against your sMAG7` : "Borrow USDC against your sMAG7"}>
+    <button className="borrow-go" disabled={!!busy || !canBorrow} onClick={borrow} aria-label={canBorrow ? `Borrow ${usd7(borrowNow)} cash against your sMAG7` : "Borrow cash against your sMAG7"}>
       {busy === "borrow" ? spin(20) : <><Landmark size={18} /> {canBorrow ? (topUp ? "Post sMAG7 & borrow " : "Borrow ") + usd7(borrowNow) : "Borrow"}</>}
     </button>
   );
   const head = (
     <div className="borrow-top">
       <span className="borrow-ico" aria-hidden><Landmark size={18} /></span>
-      <h2 className="borrow-title">Borrow USDC</h2>
+      <h2 className="borrow-title">Borrow cash</h2>
       <a className="tag" href={contractUrl(BLEND.pool)} target="_blank" rel="noreferrer" title="Blend pool contract" aria-label="Blend pool contract">
         Blend <ExternalLink size={12} />
       </a>
