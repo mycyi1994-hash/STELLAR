@@ -1,22 +1,23 @@
-// The front page: what sMAG7 is, a live order preview, how an order fills, how to check it, and
-// questions. Every number is read from the contracts (the vault, the guard) or the price history;
-// nothing on this page is sample data.
-import { ReactNode, useEffect, useRef, useState } from "react";
+// The front page: what sMAG7 is, a live order card, how an order fills, how to check it, and
+// questions. Every number is read from the contracts (the vault, the guard) or the recorded price
+// history; nothing on this page is sample data.
+import { CSSProperties, useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, CalendarClock, Check, CircleDollarSign, Clock3, FileCode2,
-  FingerprintPattern, FolderGit2, Landmark, Layers, Minus, Moon, Pause, Play, Plus, Scale, ShieldCheck, TestTubes,
+  ArrowRight, ArrowUpRight, Check, CircleDollarSign, FileCheck2, FileCode2, FingerprintPattern,
+  FolderGit2, Minus, Pause, Play, Plus, Scale, ShieldCheck, TestTubes,
 } from "lucide-react";
+import { restoreNow } from "./account";
+import { BUY_DEFAULT, BUY_PRESETS, saveBuyPreset } from "./buyPreset";
 import { DEPLOY, Market, fmt, quoteBuy, readMarket, usd7 } from "./chain";
-import { FILL_DELAY, History, LAUNCH, RANGES, gapLimit, guard, loadHistory, slice, until } from "./lib";
+import { FILL_DELAY, History, RANGES, gapLimit, guard, loadHistory, nyTime, slice } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { orderNote } from "./trade";
-import { Orbit } from "./Orbit";
 import { ThemeToggle } from "./theme";
 import { BRAND, Fan, Spark } from "./viz";
 
 const REPO = "https://github.com/mycyi1994-hash/STELLAR";
 const APP = "#market";
-const PAY = 100n * 10_000_000n;
+const SYMBOLS = DEPLOY.config.components;
 
 function useMarket() {
   const [m, setM] = useState<Market | null>(null);
@@ -41,6 +42,7 @@ function useNow() {
 }
 
 const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canHover = () => typeof matchMedia === "function" && matchMedia("(hover: hover)").matches;
 const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
 
 /** True while the element is on screen (decorative motion runs only then). */
@@ -57,10 +59,15 @@ function useInView<T extends Element>(threshold = 0) {
   return [ref, seen] as const;
 }
 
+/** A grey bar where a number will be: shimmering while it loads, still when it cannot load. */
+const Sk = ({ w, off }: { w: string; off?: boolean }) => <span className={off ? "sk off" : "sk"} style={{ width: w }} aria-hidden />;
+
 export default function Home() {
   const { m, err } = useMarket();
   const [hist, setHist] = useState<History | null>(null);
   const now = useNow();
+  // An account saved on this device, read from storage before the first paint (no network).
+  const [back] = useState(() => restoreNow() !== null);
   useEffect(() => { loadHistory().then(setHist); }, []);
   useEffect(() => { document.title = "Orbit7: the Magnificent Seven in one token, on Stellar"; }, []);
 
@@ -79,35 +86,22 @@ export default function Home() {
           <a href="#studio">Studio</a>
         </nav>
         <ThemeToggle />
-        <a className="home-ghost sm" href={APP}>Launch app <ArrowRight size={15} /></a>
+        {back
+          ? <a className="home-ghost sm" href="#portfolio">Account value <ArrowRight size={15} /></a>
+          : <a className="home-ghost sm" href={APP}>Launch app <ArrowRight size={15} /></a>}
       </header>
 
       <section className="h-hero">
         <div className="hero-copy">
-          <p className="hero-kicker"><s>A US brokerage account.</s> A passkey.</p>
-          <h1><span className="nowrap">The Magnificent 7.</span><br /><em>In <u>one token</u>.</em></h1>
-          <p className="hero-sub">
-            sMAG7 follows Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla and Alphabet in equal parts. Buy it with
-            USDC on Stellar, 24 hours a day, five days a week.
-          </p>
+          <span className="hero-tag"><i />Stellar testnet · test USDC</span>
+          <h1><span className="nowrap">The Magnificent 7.</span><br />In <u>one token</u>.</h1>
+          <p className="hero-sub">Seven US tech giants in equal parts. <span className="nowrap">Buy and sell 24/5.</span></p>
           <div className="hero-actions">
             <a className="home-cta" href={APP}>Launch app <ArrowRight size={17} /></a>
             <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
           </div>
-          <ul className="hero-logos" aria-label="The seven stocks">
-            {(m?.components.map((c) => c.symbol) ?? DEPLOY.config.components).map((s) => (
-              <li key={s} style={{ ["--b" as string]: BRAND[s] }}>{s}</li>
-            ))}
-          </ul>
         </div>
         <HeroCard m={m} err={err} hist={hist} now={now} />
-      </section>
-
-      <section className="home-strip" aria-label="In short">
-        <Feature icon={<Layers size={19} />} title="Seven stocks, one token">Equal parts, rebalanced every {DEPLOY.config.rebalance_interval / 86400} days.</Feature>
-        <Feature icon={<Scale size={19} />} title="Two of three prices">Coinbase, Binance and Arbitrum prices; two of three must agree within {gapLimit() / 100}%.</Feature>
-        <Feature icon={<CalendarClock size={19} />} title="Open 24/5">Pre-market, regular hours, after-hours and overnight. NYSE holidays off.</Feature>
-        <Feature icon={<Landmark size={19} />} title="Borrow on Blend">Post sMAG7 and borrow USDC against it.</Feature>
       </section>
 
       <Steps m={m} err={err} />
@@ -117,8 +111,8 @@ export default function Home() {
       <section className="home-final">
         <div>
           <span className="home-eyebrow">Testnet</span>
-          <h2>Start with $1,000 in test USDC.</h2>
-          <p>A passkey makes the account. No seed phrase, no XLM.</p>
+          <h2>{back ? "Pick up where you left off." : "Start with $1,000 in test USDC."}</h2>
+          <p>No wallet needed. A passkey makes the account; no seed phrase, no XLM.</p>
         </div>
         <div className="hero-actions">
           <a className="home-cta" href={APP}>Launch app <ArrowRight size={17} /></a>
@@ -134,92 +128,123 @@ export default function Home() {
           <a href={`${REPO}/blob/main/docs/contracts.md`} target="_blank" rel="noreferrer">Contracts</a>
           <a href={`${REPO}/blob/main/SECURITY.md`} target="_blank" rel="noreferrer">Security</a>
         </nav>
+        {/* phones: the theme switch lives here, so the header keeps only the brand and one button */}
+        <ThemeToggle />
       </footer>
     </div>
   );
 }
 
-function Feature({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
-  return (
-    <div className="feature">
-      <span className="feature-ico">{icon}</span>
-      <b>{title}</b>
-      <p>{children}</p>
-    </div>
-  );
-}
-
-/** The live order card: today's price, a week of history and what $100 buys now. Every part keeps
- * its final size while the market loads, so the hero does not move when the numbers arrive. */
-const SEVEN = DEPLOY.config.components.map((symbol) => ({ symbol, weight_bps: 0 }));
+/** The order card: today's price, a week of history, and what the chosen amount buys now. Every
+ * part keeps its final size while the market loads (grey bars, never a dash), so nothing moves or
+ * changes its words when the numbers arrive. */
 function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist: History | null; now: number }) {
-  const [quote, setQuote] = useState<bigint | null | undefined>();
+  const [usd, setUsd] = useState(BUY_DEFAULT);
+  const [quote, setQuote] = useState<{ usd: number; q: bigint | null } | null>(null);
   const nav = m?.nav.nav;
   useEffect(() => {
     if (nav === undefined) return;
     let live = true;
-    quoteBuy(PAY).then((q) => live && setQuote(q)).catch(() => live && setQuote(null));
+    quoteBuy(BigInt(usd) * 10_000_000n).then((q) => live && setQuote({ usd, q })).catch(() => live && setQuote({ usd, q: null }));
     return () => { live = false; };
-  }, [nav]);
+  }, [nav, usd]);
+  const pay = BigInt(usd) * 10_000_000n;
+  const fee = (pay * BigInt(DEPLOY.config.fee_bps)) / 10_000n;
+  // A quote counts only for the amount on screen; until the new one is back it reads "…".
+  const q = quote && quote.usd === usd ? quote.q : undefined;
+  const loading = !m && !err;
   const g = m ? guard(m) : null;
   const notice = m ? marketNotice(m, gapLimit()) : null;
-  const price = nav !== undefined ? Number(nav) / 1e8 : null;
-  const pts = m && hist ? slice(hist, hist.nav, RANGES["1W"], now - (now % 60), price ?? undefined) : [];
+  const live = nav !== undefined ? Number(nav) / 1e8 : null;
+  // Offline: the last price the history recorded, with its time. Never shown as a live price.
+  const lastT = hist && hist.n > 0 ? hist.t0 + (hist.n - 1) * hist.step : null;
+  const last = live === null && err && hist && lastT !== null ? { v: hist.nav[hist.n - 1], t: lastT } : null;
+  const price = live ?? last?.v ?? null;
+  const pts = hist && live !== null ? slice(hist, hist.nav, RANGES["1W"], now - (now % 60), live)
+    : hist && last ? slice(hist, hist.nav, RANGES["1W"], last.t + 1) : [];
   // The change is over the week the sparkline draws, as on the Market tab.
-  const week = pts.length > 1 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null;
-  const fee = (PAY * BigInt(DEPLOY.config.fee_bps)) / 10_000n;
-  const state = !g ? null : g.tone === "open" ? { cls: "ok", text: "Live" } : g.tone === "closed" ? { cls: "off", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
-  const chipTop = !g ? null : g.tone === "open" ? <><Check size={13} /> 2 of 3 prices agree</> : g.tone === "closed" ? <><Moon size={13} /> Opens in {until(g.next, now)}</> : <><Clock3 size={13} /> Waiting for prices to agree</>;
+  const week = live !== null && pts.length > 1 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null;
+  const state = err ? { cls: "off", text: "Testnet unreachable" } : !g ? null : g.tone === "open" ? { cls: "ok", text: "Live" } : g.tone === "closed" ? { cls: "off", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
   // Without a market read, or while buys are paused, no order can be placed: offer the practice run.
   const practice = err || notice?.state === "paused";
   return (
     <div className="hero-card-wrap">
-      {chipTop && <span className="float-chip top">{chipTop}</span>}
-      <article className="hero-card" aria-label="Order preview">
+      <article className="hero-card" aria-label="Order preview" aria-busy={loading}>
         <header>
           <span className="hc-title"><img src="./smag7.svg" alt="" width={22} height={22} /> Order preview</span>
-          {err ? <span className="hc-pill off"><i />Testnet unreachable</span> : state ? <span className={`hc-pill ${state.cls}`}><i />{state.text}</span> : <span className="hc-pill"><i />Loading</span>}
+          {state ? <span className={`hc-pill ${state.cls}`}><i />{state.text}</span> : <Sk w="104px" />}
         </header>
         <div className="hc-price">
           <div>
             <small>sMAG7</small>
-            <b>{price === null ? "—" : "$" + price.toFixed(2)}</b>
-            <span className={week === null ? "" : week >= 0 ? "up" : "down"}>{week === null ? "\u00a0" : `${week >= 0 ? "+" : "−"}${Math.abs(week).toFixed(2)}% past week`}</span>
+            <b>{price === null ? <Sk w="128px" off={err} /> : "$" + price.toFixed(2)}</b>
+            {last ? <span className="hc-stamp">Last price · {nyTime(last.t)}</span>
+              : week !== null ? <span className={week >= 0 ? "up" : "down"}>{`${week >= 0 ? "+" : "−"}${Math.abs(week).toFixed(2)}% past week`}</span>
+              : <Sk w="120px" off={err} />}
           </div>
           {pts.length > 1 && <Spark values={pts.map((p) => p.v)} up={pts[pts.length - 1].v >= pts[0].v} w={150} h={46} />}
         </div>
-        <div className="hc-trade">
-          <div>
-            <small>You pay</small>
-            <b>$100.00 <i><CircleDollarSign size={15} /> USDC</i></b>
-          </div>
-          <ArrowRight size={18} className="hc-arrow" />
-          <div>
-            <small>You get about</small>
-            <b>{quote === undefined ? (err ? "—" : "…") : quote === null ? "—" : fmt(quote, 7, 4)} <i>sMAG7</i></b>
+        <div className="hc-pay">
+          <small id="hc-pay-l">You pay in USDC</small>
+          <div className="hc-presets" role="group" aria-labelledby="hc-pay-l">
+            {BUY_PRESETS.map((v) => (
+              <button key={v} type="button" aria-pressed={usd === v} onClick={() => setUsd(v)}>{`$${v}`}</button>
+            ))}
           </div>
         </div>
-        <Fan components={m?.components ?? SEVEN} usd={m ? PAY : null} fee={fee} />
-        {practice
-          ? <a className="home-ghost block" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
-          : <a className="home-ghost block" href={APP}>{m && !m.nav.live ? "Queue a buy" : "Buy sMAG7"} <ArrowRight size={17} /></a>}
-        <p className="hc-foot">{usd7(fee)} fee{m ? " · " + orderNote(m.nav, notice, "buy", false) : err ? "" : ` · Fills at the next confirmed price, ${FILL_DELAY} s or more after you order`}</p>
+        <div className="hc-get">
+          <small>You get about</small>
+          <b aria-live="polite"><span className="hc-q">{loading || err || q === null ? <Sk w="100%" off={!loading} /> : q === undefined ? "…" : fmt(q, 7, 4)}</span> <i>sMAG7</i></b>
+        </div>
+        {m ? <Fan components={m.components} usd={pay} fee={fee} /> : <FanWait off={err} />}
+        {loading
+          ? <span className="sk sk-btn" aria-hidden />
+          : practice
+            ? <a className="home-ghost block" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
+            : <a className="home-ghost block" href={APP} onClick={() => saveBuyPreset(usd)}>{m && !m.nav.live ? "Queue a buy" : "Buy sMAG7"} <ArrowRight size={17} /></a>}
+        <p className="hc-foot">{usd7(fee)} fee{m ? " · " + keepTogether(orderNote(m.nav, notice, "buy")) : ""}</p>
       </article>
-      {m && <span className="float-chip bottom"><BadgeCheck size={13} /> Prices checked on-chain</span>}
+    </div>
+  );
+}
+
+/** "… Sun 20:00 New York (in 1d 6h)." breaks only before the time, never inside it or its countdown. */
+const keepTogether = (note: string) => note.replace(/(\w{3} \d\d:\d\d New York)( \(in [^)]*\))?/, (t) => t.replace(/ /g, "\u00a0"));
+
+/** The fan's shape before the split is known: same lines and tickers, grey bars for the amounts. */
+function FanWait({ off }: { off: boolean }) {
+  const n = SYMBOLS.length;
+  const xs = SYMBOLS.map((_, i) => (320 * (i + 0.5)) / n);
+  return (
+    <div className="fan fan-wait" aria-hidden>
+      <div className="fan-head"><b>{n} stocks</b><span>One order</span></div>
+      <svg viewBox="0 0 320 70" preserveAspectRatio="none">
+        {SYMBOLS.map((s, i) => <path key={s} d={`M160,2 C160,40 ${xs[i]},30 ${xs[i]},68`} style={{ ["--b" as string]: BRAND[s] ?? "#8a8f9c" }} />)}
+        <circle cx="160" cy="3" r="3" />
+      </svg>
+      <ol style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
+        {SYMBOLS.map((s) => (
+          <li key={s} style={{ ["--b" as string]: BRAND[s] ?? "#8a8f9c" }}>
+            <div className="fan-cell"><b>{s}</b><Sk w="44px" off={off} /></div>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
 
 const STEPS = [
-  { n: "01", title: "Pay with USDC", text: "A passkey makes a test account with $1,000 in test USDC. Pick an amount and sign once." },
+  { n: "01", title: "Pay with USDC", text: "A passkey makes your account. Pick an amount and sign once." },
   { n: "02", title: "The guard checks", text: `Your order waits at least ${FILL_DELAY} s for the next price. It fills only while the market is open and two of three sources agree.` },
   { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow USDC against it on Blend." },
 ];
+const STEP_MS = 5000;
 
 function Steps({ m, err }: { m: Market | null; err: boolean }) {
   const [at, setAt] = useState(0);
   // Auto-advance only without reduced motion, while on screen, and not while the reader points at or
-  // tabs into the section. The play/pause button turns it off for good.
+  // tabs into the section. The play/pause button turns it off for good. The bar under the current
+  // step is the timer: the next step comes when its fill ends, so a pause holds both.
   const [play, setPlay] = useState(() => !reduceMotion());
   const [hover, setHover] = useState(false);
   const [focus, setFocus] = useState(false);
@@ -231,12 +256,8 @@ function Steps({ m, err }: { m: Market | null; err: boolean }) {
     q.addEventListener?.("change", f);
     return () => q.removeEventListener?.("change", f);
   }, []);
-  const running = play && seen && !hover && !focus;
-  useEffect(() => {
-    if (!running) return;
-    const t = setTimeout(() => setAt((x) => (x + 1) % STEPS.length), 5000);
-    return () => clearTimeout(t);
-  }, [running, at]);
+  // Pointing pauses only with a real mouse: a touch screen has no hover to end (a tap would leave it on).
+  const running = play && seen && !(hover && canHover()) && !focus;
   const art = useRef<HTMLDivElement>(null);
   useEffect(() => { art.current?.setAttribute("inert", ""); }, []);
   return (
@@ -258,13 +279,17 @@ function Steps({ m, err }: { m: Market | null; err: boolean }) {
               {i === at && (
                 <div className="step-body">
                   {STEPS.map((x, j) => <p key={x.n} className={j === i ? "on" : undefined} aria-hidden={j === i ? undefined : true}>{x.text}</p>)}
+                  <span className="step-bar" aria-hidden>
+                    {play && <i style={{ animationDuration: `${STEP_MS}ms`, animationPlayState: running ? "running" : "paused" }}
+                      onAnimationEnd={() => setAt((x) => (x + 1) % STEPS.length)} />}
+                  </span>
                 </div>
               )}
             </li>
           ))}
         </ol>
         <div className="steps-foot">
-          <a className="home-cta sm" href={APP}>Open the app <ArrowRight size={15} /></a>
+          <a className="home-cta sm" href={APP}>Launch app <ArrowRight size={15} /></a>
           <button className="steps-play" onClick={() => setPlay(!play)} aria-label={play ? "Pause steps" : "Play steps"} title={play ? "Pause" : "Play"}>
             {play ? <Pause size={15} /> : <Play size={15} />}
           </button>
@@ -272,22 +297,8 @@ function Steps({ m, err }: { m: Market | null; err: boolean }) {
       </div>
       <div className="steps-art" aria-hidden ref={art}>
         <div className={`art-slot ${at === 0 ? "on" : ""}`}><ArtPay /></div>
-        <div className={`art-slot ${at === 1 ? "on" : ""}`}><ArtGuard m={m} /></div>
-        <div className={`art-slot ${at === 2 ? "on" : ""}`}>
-          {m ? (
-            <div className="art-orbit">
-              <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
-                center={<><img src="./smag7.svg" width="44" alt="" /><b>sMAG7</b></>} />
-            </div>
-          ) : (
-            <div className="art-orbit art-empty">
-              <span className="ring" />
-              <img src="./smag7.svg" width="44" alt="" />
-              <b>sMAG7</b>
-              <small>{err ? "Testnet unreachable" : "Loading"}</small>
-            </div>
-          )}
-        </div>
+        <div className={`art-slot ${at === 1 ? "on" : ""}`}><ArtGuard m={m} err={err} /></div>
+        <div className={`art-slot ${at === 2 ? "on" : ""}`}><ArtHold /></div>
       </div>
     </section>
   );
@@ -305,7 +316,7 @@ function ArtPay() {
   );
 }
 
-function ArtGuard({ m }: { m: Market | null }) {
+function ArtGuard({ m, err }: { m: Market | null; err: boolean }) {
   const g = m ? guard(m) : null;
   const gap = m ? Math.max(...m.components.map((c) => c.gap_bps)) / 100 : null;
   return (
@@ -318,20 +329,35 @@ function ArtGuard({ m }: { m: Market | null }) {
       </svg>
       <div className="art-shield"><ShieldCheck size={40} /></div>
       <div className="art-read">
-        <span><small>Largest gap now</small><b>{gap === null ? "—" : gap.toFixed(2) + "%"}</b></span>
+        <span><small>Largest gap now</small><b>{gap === null ? <Sk w="52px" off={err} /> : gap.toFixed(2) + "%"}</b></span>
         <span><small>Limit</small><b>{gapLimit() / 100}%</b></span>
-        <span><small>Market</small><b>{!g ? "—" : g.tone === "closed" ? "Closed" : "Open"}</b></span>
+        <span><small>Market</small><b>{!g ? <Sk w="52px" off={err} /> : g.tone === "closed" ? "Closed" : "Open"}</b></span>
       </div>
     </div>
   );
 }
 
+/** Step 3: one token, seven stocks. A still picture (the live orbit is on the Market tab). */
+function ArtHold() {
+  return (
+    <div className="art art-hold">
+      <span className="hold-ring" />
+      {SYMBOLS.map((s, i) => {
+        const a = (i / SYMBOLS.length) * 2 * Math.PI - Math.PI / 2;
+        const style = { left: `${50 + 40 * Math.cos(a)}%`, top: `${50 + 40 * Math.sin(a)}%`, ["--b" as string]: BRAND[s] } as CSSProperties;
+        return <span key={s} className="hold-chip" style={style}>{s}</span>;
+      })}
+      <span className="hold-core"><img src="./smag7.svg" width={44} height={44} alt="" /><b>sMAG7</b></span>
+    </div>
+  );
+}
+
 function Checks() {
-  const tiles: { icon: ReactNode; title: string; text: string; href: string }[] = [
-    { icon: <FileCode2 size={20} />, title: "Code matches the chain", text: "npm run verify rebuilds every contract and compares it with the deployed wasm.", href: `${REPO}#three-minutes-try-it-and-verify-it` },
-    { icon: <TestTubes size={20} />, title: "Tested and fuzzed", text: "149 contract tests, fuzzing and 90% line coverage in CI.", href: `${REPO}#how-to-run` },
-    { icon: <ShieldCheck size={20} />, title: "Scout static analysis", text: "CoinFabrik's Scout runs in CI. Every finding is explained.", href: `${REPO}/blob/main/audits/SCOUT.md` },
-    { icon: <Scale size={20} />, title: "Refusals on-chain", text: "A scripted run where the guard refuses bad prices, with every transaction.", href: `${REPO}#the-guard-refusing-on-chain` },
+  const rows = [
+    { icon: <FileCheck2 size={20} />, title: "See every price check", href: "#studio/proof" },
+    { icon: <FileCode2 size={20} />, title: "Code matches the chain", href: `${REPO}#three-minutes-try-it-and-verify-it` },
+    { icon: <TestTubes size={20} />, title: "Tested, fuzzed, analysed", href: `${REPO}#how-to-run` },
+    { icon: <Scale size={20} />, title: "Watch the guard refuse", href: `${REPO}#the-guard-refusing-on-chain` },
   ];
   return (
     <section className="home-sec checks-sec" id="check">
@@ -339,46 +365,41 @@ function Checks() {
         <div className="checks-copy">
           <span className="home-eyebrow"><ShieldCheck size={14} /> Security</span>
           <h2>Check it yourself.</h2>
-          <p>Testnet and unaudited. Every price the vault stores can be checked against its Coinbase, Binance or Arbitrum source.</p>
-          <a className="home-link" href="#studio/proof">Open the proof center <ArrowUpRight size={15} /></a>
+          <p>Testnet and unaudited.</p>
         </div>
-        <div className="checks-art" aria-hidden>
-          <span className="ring r1" /><span className="ring r2" />
-          <div className="checks-shield"><img src="./logo.svg" alt="" width={44} height={44} /><Check size={18} /></div>
-          {["MarketClock", "PriceGuard", "Vault", "NavFeed"].map((s, i) => <span key={s} className={`orbit-chip c${i}`}>{s}</span>)}
-        </div>
-        <div className="checks-tiles">
-          {tiles.map((t) => (
-            <a key={t.title} className="check-tile" href={t.href} target="_blank" rel="noreferrer">
-              <span className="feature-ico">{t.icon}</span>
-              <b>{t.title} <ArrowUpRight size={14} /></b>
-              <p>{t.text}</p>
-            </a>
-          ))}
-        </div>
+        <ul className="checks-list">
+          {rows.map((t) => {
+            const ext = t.href.startsWith("http");
+            return (
+              <li key={t.title}>
+                <a className="check-row" href={t.href} {...(ext ? { target: "_blank", rel: "noreferrer" } : {})}>
+                  <span className="check-ico">{t.icon}</span>
+                  <b>{t.title}</b>
+                  {ext ? <ArrowUpRight size={16} /> : <ArrowRight size={16} />}
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );
 }
 
 const FAQ: [string, string][] = [
-  ["What is sMAG7?", "A token on Stellar testnet that follows seven US stocks in equal parts. It is a price exposure, not shares, and nothing here has real value."],
-  ["When can I buy?", "While the US market is open 24/5: Sunday 20:00 to Friday 20:00 New York, NYSE holidays off. When it is closed, practice trades work at any hour."],
-  ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} seconds after your order, less a ${DEPLOY.config.fee_bps / 100}% fee. You can cancel until it fills.`],
-  ["What if one price source is wrong?", `Each stock needs two of three sources within ${gapLimit() / 100}%. One bad or missing source cannot move or stop the price alone.`],
+  ["What is sMAG7?", `A token on Stellar testnet that follows seven US stocks in equal parts, rebalanced every ${DEPLOY.config.rebalance_interval / 86400} days. It is a price exposure, not shares, and nothing here has real value.`],
+  ["When can I buy?", "While the US market is open 24/5: Sun 20:00 to Fri 20:00 New York, NYSE holidays off. When it is closed, practice trades work at any hour."],
+  ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee. You can cancel until it fills.`],
+  ["What if one price source is wrong?", `Coinbase, Binance and Arbitrum prices; two of three must agree within ${gapLimit() / 100}%. One bad or missing source cannot move or stop the price alone.`],
   ["Who is on the other side?", "A pool of test USDC. Its liquidity providers gain when the index falls and lose when it rises."],
-  ["Do I need a wallet?", "No. A passkey makes a test account with $1,000 in test USDC. Stellar wallets such as LOBSTR also work."],
 ];
 
 function Faq() {
   const [open, setOpen] = useState(0);
   return (
     <section className="home-sec faq-sec" id="faq">
-      <div className="faq-copy">
-        <span className="home-eyebrow">FAQ</span>
-        <h2>Questions.</h2>
-        <a className="home-ghost" href={REPO} target="_blank" rel="noreferrer"><FolderGit2 size={15} /> Read the code</a>
-      </div>
+      <span className="home-eyebrow">FAQ</span>
+      <h2>Questions.</h2>
       <div className="faq-list">
         {FAQ.map(([q, a], i) => (
           <div key={q} className={`faq-item ${open === i ? "on" : ""}`}>
@@ -394,7 +415,7 @@ function Faq() {
   );
 }
 
-/** Background: faint grid and orbits with dots that travel along them. */
+/** Background: faint grid and orbits with dots that travel each orbit once, then rest (WCAG 2.2.2). */
 function Orbits() {
   const rings = [
     { rx: 520, ry: 190, rot: -14, dur: 38 },
@@ -407,9 +428,10 @@ function Orbits() {
     if (!svg?.pauseAnimations) return;
     if (seen) svg.unpauseAnimations(); else svg.pauseAnimations();
   }, [seen, ref]);
-  // The dots stay clear of text: they fade out above the feature strip and left of the hero card, where
-  // the headline sits (the hero is centred like the viewBox, so its copy ends near x = 40 at every desktop
-  // width). Below 980 px the copy spans the page, so the dots are hidden there (home.css).
+  // The dots stay clear of text: they fade out below the hero and left of the hero card, where the
+  // headline sits (the hero is centred like the viewBox, so its copy ends near x = 40 at every desktop
+  // width). Below 980 px the copy spans the page, so the orbits are hidden there (home.css).
+  // Each ring's second dot rides the same ellipse turned half a turn, so the two rest apart.
   return (
     <svg ref={ref} viewBox="-900 -450 1800 900" preserveAspectRatio="xMidYMid slice">
       <defs>
@@ -444,12 +466,14 @@ function Orbits() {
       <g mask="url(#orb-mask)"><g mask="url(#orb-mask-side)">
         {rings.map((r, i) => (
           <g key={i} transform={`translate(380,-40) rotate(${r.rot})`}>
-            {[0, 0.5].map((o) => (
-              <circle key={o} r={4} className="orb-dot">
-                <animateMotion dur={`${r.dur}s`} repeatCount="indefinite" begin={`-${o * r.dur}s`}>
-                  <mpath href={`#orb${i}`} />
-                </animateMotion>
-              </circle>
+            {[0, 180].map((turn) => (
+              <g key={turn} transform={`rotate(${turn})`}>
+                <circle r={4} className="orb-dot">
+                  <animateMotion dur={`${r.dur}s`} repeatCount="1" fill="freeze">
+                    <mpath href={`#orb${i}`} />
+                  </animateMotion>
+                </circle>
+              </g>
             ))}
           </g>
         ))}
