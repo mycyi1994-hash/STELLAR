@@ -248,7 +248,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                   </>,
                   blocked ? "tr-state stop" : "tr-state",
                 )}
-                {why("Fills at the next price. Practice skips the 20 s wait.")}
+                {why("Fills at the next price.")}
                 <div className="tr-field">
                   <small id="tr-break">Test the guard</small>
                   <div className="tr-seg" role="group" aria-labelledby="tr-break">
@@ -449,7 +449,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
       <details className="tr-assume">
         <summary>Model assumptions</summary>
         <p>
-          Expired prior votes, flat prices, ample liquidity and no interest. The public vault uses one relayer.
+          Expired prior votes, flat prices, ample liquidity and no interest. The practice market is open any day. The public vault uses one relayer.
           Balances show rounded cents.
         </p>
       </details>

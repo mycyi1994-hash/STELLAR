@@ -40,6 +40,8 @@ html { color-scheme: dark; }
 .demo-link svg { color: var(--yellow); }
 .app .demo-link { color: var(--yellow); border-color: #ffdf5440; background: #ffdf5408; }
 .app .demo-link:hover { background: #ffdf5414; border-color: var(--yellow); }
+.app .demo-link.done { color: var(--text); border-color: var(--line); background: none; }
+.app .demo-link.done svg { color: var(--muted); }
 .market-network { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; margin-right: 8px; }
 .market-network span { width: 7px; height: 7px; border-radius: 50%; background: #ac96ff; box-shadow: 0 0 0 4px #ad95ff13; }
 @media (min-width: 901px) and (max-width: 1080px) { .app .top:has(.acct) .tabs button svg { display: none; } }

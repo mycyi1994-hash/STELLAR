@@ -12,7 +12,7 @@ import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { GuardNotice, PracticeCard, ProofLink } from "./MarketIntro";
-import { intentAmount, peekIntent } from "./handover";
+import { intentAmount, peekIntent, practiced } from "./handover";
 import { readBuyPreset } from "./buyPreset";
 import { Position, PriceView, Stats, Stocks } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
@@ -284,7 +284,7 @@ export function App() {
           {me === null && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
           <span className="market-network"><span />Testnet</span>
           <ThemeToggle />
-          <a className="demo-link" href="#demo" aria-label="Practice" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor" /><span>Practice</span></a>
+          <a className={"demo-link" + (practiced() ? " done" : "")} href="#demo" aria-label="Practice" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor" /><span>Practice</span></a>
           {me ? <AccountChip me={me} onForget={forget} /> : me === undefined && <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>}
         </div>
       </header>

@@ -129,11 +129,11 @@
 .trial .tr-seg .tr-short { display: none; }
 /* phones: one row of four, short labels (the full name stays the button's accessible name) */
 @container (max-width: 380px) {
-  .trial .tr-seg button { padding: 4px 2px; }
+  .trial .tr-seg button { padding: 4px 0; }
   .trial .tr-seg .tr-long { display: none; }
   .trial .tr-seg .tr-short { display: inline; }
 }
-@container (max-width: 300px) { .trial .tr-seg button { font-size: 13px; padding: 0; } }
+@container (max-width: 300px) { .trial .tr-seg button { font-size: 12px; padding: 0; } }
 
 /* signers & checks: the detailed view (a disclosure on phones) */
 .trial .tr-lab { display: grid; gap: 16px; }
