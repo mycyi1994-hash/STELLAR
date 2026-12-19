@@ -98,8 +98,29 @@ export function Portfolio(p: {
   const [loan, setLoan] = useState<Loan | null>(null);
   if (!h)
     return (
-      <div className="card center">
-        <LoaderCircle className="spin-ico" size={24} />
+      <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
+        <section className="main">
+          <div className="card worth">
+            <span className="sk sk-label" />
+            <span className="sk sk-big" />
+            <span className="sk sk-bar" />
+            <span className="sk sk-row" />
+            <span className="sk sk-row" />
+          </div>
+          <div className="card">
+            <span className="sk sk-label" />
+            <span className="sk sk-row" />
+            <span className="sk sk-row" />
+            <span className="sk sk-row" />
+          </div>
+        </section>
+        <aside className="side">
+          <div className="card">
+            <span className="sk sk-label" />
+            <span className="sk sk-big" />
+            <span className="sk sk-btn" />
+          </div>
+        </aside>
       </div>
     );
   const nav = m.nav.nav;
@@ -154,7 +175,7 @@ export function Portfolio(p: {
                   <li key={x.key} className={`k-${x.key}`}>
                     <span className="bd-ico">{x.icon}</span>
                     <span className="bd-label">{x.label}</span>
-                    <span className="bd-pct">{share(x.v).toFixed(share(x.v) < 10 ? 1 : 0)}%</span>
+                    <span className="bd-pct">{share(x.v) < 0.1 ? "<0.1" : share(x.v).toFixed(share(x.v) < 10 ? 1 : 0)}%</span>
                     <b className="bd-val">{usd7(x.v)}</b>
                   </li>
                 ))}
@@ -163,7 +184,7 @@ export function Portfolio(p: {
           )}
         </div>
 
-        {h.shares > 0n ? <Underneath m={m} shares={h.shares} /> : onBlend > 0n ? null : <NoShares m={m} onBuy={trade ? buy : undefined} />}
+        {h.shares > 0n ? <Underneath m={m} shares={h.shares} /> : onBlend > 0n ? null : <NoShares m={m} onBuy={trade && !h.order ? buy : undefined} />}
 
         <div className="card acts-card">
           <Head
@@ -208,7 +229,7 @@ function NoShares({ m, onBuy }: { m: Market; onBuy?: () => void }) {
       </div>
       {onBuy && (
         <button className="empty-buy" onClick={onBuy}>
-          <Plus size={16} /> Buy sMAG7
+          Choose an amount <ArrowDown size={16} />
         </button>
       )}
     </div>

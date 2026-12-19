@@ -180,7 +180,7 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
         <a className="home-cta block" href={APP}>Buy sMAG7 <ArrowRight size={17} /></a>
         <p className="hc-foot">{usd7(fee)} fee · fills at the next confirmed price, {FILL_DELAY} s or more after you order</p>
       </article>
-      <span className="float-chip bottom"><BadgeCheck size={13} /> Prices checked on-chain</span>
+      {m && <span className="float-chip bottom"><BadgeCheck size={13} /> Prices checked on-chain</span>}
     </div>
   );
 }

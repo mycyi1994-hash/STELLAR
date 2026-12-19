@@ -79,10 +79,10 @@ export function advance(s: State, a: Action): State {
     }
     case "borrow":
       if (!s.position || s.debt || s.repaid || hold(s)) return s;
-      return record(dollars(loan(s)) + " borrowed on Blend", { debt: loan(s) });
+      return record(dollars(loan(s)) + " borrowed on Blend", { cash: s.cash + loan(s), debt: loan(s) });
     case "repay":
       if (!s.debt) return s;
-      return record("Debt repaid · collateral released", { debt: 0, repaid: true });
+      return record("Debt repaid · collateral released", { cash: s.cash - s.debt, debt: 0, repaid: true });
     case "sell": {
       if (!s.position || s.debt || hold(s)) return s;
       const cost = fee(s.position);

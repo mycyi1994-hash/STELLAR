@@ -225,7 +225,7 @@ export function App() {
             </button>
           ))}
         </nav>
-        <span className="market-network"><span />{me ? "Testnet" : "Stellar testnet"}</span>
+        <span className="market-network"><span />Testnet</span>
         <ThemeToggle />
         <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Try demo</a>
         {me && <AccountChip me={me} onForget={forget} />}

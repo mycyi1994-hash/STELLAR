@@ -29,10 +29,12 @@ export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M
 /* ---------- time and money ---------- */
 export function until(t: number, now: number) {
   let s = Math.max(0, t - now);
-  const d = Math.floor(s / 86400);
+  let d = Math.floor(s / 86400);
   s -= d * 86400;
-  const h = Math.floor(s / 3600);
-  const m = Math.ceil((s - h * 3600) / 60);
+  let h = Math.floor(s / 3600);
+  let m = Math.ceil((s - h * 3600) / 60);
+  if (m === 60) [h, m] = [h + 1, 0];
+  if (h === 24) [d, h] = [d + 1, 0];
   if (d) return `${d}d ${h}h`;
   if (h) return `${h}h ${m}m`;
   return `${m}m`;

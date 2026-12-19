@@ -31,7 +31,7 @@ export default function Keeper() {
   return (
     <div className="op-layout">
       <section className="card">
-        <div className="tool-status held">
+        <div className="tool-status done">
           <strong>Recorded order settled</strong>
           <span>The demo worker has stopped. Check the current queue below.</span>
         </div>
@@ -81,7 +81,7 @@ export default function Keeper() {
           ))}
         </div>
         <div className="op-line">
-          <span className="muted">Recorded {new Date(run.observedAt).toUTCString()}</span>
+          <small className="muted">Recorded {new Date(run.observedAt).toUTCString()}</small>
           <a className="op-tx" href={"#studio/factory/" + run.creator + "/" + run.symbol}>
             Inspect vault →
           </a>

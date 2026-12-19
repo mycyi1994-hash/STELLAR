@@ -279,25 +279,6 @@ body {
   color: var(--muted);
   font-size: 14px;
 }
-.journey {
-  display: flex;
-  gap: 6px;
-  padding: 0;
-  margin: 28px 0;
-  list-style: none;
-}
-.journey li {
-  flex: 1;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 650;
-  border-top: 3px solid var(--line);
-  padding-top: 10px;
-}
-.journey .active {
-  border-color: var(--yellow);
-  color: var(--text);
-}
 .trial h2,
 .proof-board h2,
 .stress h2 {
@@ -345,58 +326,16 @@ body {
   background: #ffffff0a;
   border-color: var(--text);
 }
-.choices.voters [aria-pressed="true"] {
-  color: var(--green);
-  background: #5ce1b20a;
-  border-color: #5ce1b258;
-}
-.verdict {
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  color: var(--green);
-}
 .stop {
   color: var(--red);
 }
-.text-action,
-.trail-download {
+.text-action {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 15px auto 0;
   font-size: 14px;
   color: var(--yellow);
-}
-.feedback {
-  display: grid;
-  gap: 9px;
-  font-size: 14px;
-  margin-top: 24px;
-}
-.feedback textarea {
-  font: inherit;
-  padding: 12px;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  resize: vertical;
-  width: 100%;
-}
-.journal {
-  margin-top: 24px;
-}
-.journal div {
-  padding: 13px 0;
-  font-size: 14px;
-  border-bottom: 1px solid var(--line);
-}
-.journal span {
-  color: var(--muted);
-  margin-right: 14px;
 }
 @media (max-width: 1080px) {
   .tabs button {
@@ -456,9 +395,6 @@ body {
   }
   .trial {
     padding: 16px;
-  }
-  .journey li {
-    font-size: 11px;
   }
 }
 @media (max-width: 520px) {
@@ -818,9 +754,6 @@ body {
     margin: 8px 0 14px;
   }
 }
-.trial .trial-note {
-  font-size: 12px;
-}
 
 .audit-grid {
   display: grid;
@@ -882,21 +815,11 @@ body {
     display: none;
   }
 }
-/* Desktop balance: the signed-out Portfolio card sits in the middle of the screen, and on Pool the
-   start card runs the full height of the pool column instead of leaving a hole under it. */
+/* Desktop balance: the signed-out Portfolio card sits in the middle of the screen. */
 @media (min-width: 901px) {
   .view > .solo {
     min-height: calc(100vh - 220px);
     display: grid;
     place-items: center;
-  }
-  .grid:has(.poolcard) > .side {
-    align-self: stretch;
-  }
-  .grid:has(.poolcard) > .side > :only-child {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
   }
 }

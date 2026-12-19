@@ -36,6 +36,7 @@
 .app[data-tab="guard"] .gd-hero[data-state="ok"] { --st: var(--gd-ok); --st-ink: var(--gd-ok-ink); }
 .app[data-tab="guard"] .gd-hero[data-state="warn"] { --st: var(--gd-warn); --st-ink: var(--gd-warn-ink); }
 .app[data-tab="guard"] .gd-hero[data-state="off"] { --st: var(--purple); --st-ink: var(--purple); }
+.app[data-tab="guard"] .gd-hero[data-state="bad"] { --st: var(--gd-bad); --st-ink: var(--gd-bad); }
 
 .app[data-tab="guard"] .gd-verdict { display: grid; justify-items: start; min-width: 0; }
 .app[data-tab="guard"] .gd-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase;
@@ -49,6 +50,9 @@
 .app[data-tab="guard"] .gd-mark { flex: none; display: grid; place-content: center; width: 60px; height: 60px; border-radius: 19px;
   color: var(--st-ink); background: color-mix(in srgb, var(--st) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st) 30%, transparent); }
 .app[data-tab="guard"] .gd-hero[data-state="warn"] .gd-mark { background: var(--cta); color: var(--cta-ink); box-shadow: 0 0 0 8px var(--accent-soft); }
+.app[data-tab="guard"] .gd-hero[data-state="ok"] .gd-mark { background: var(--green); color: var(--panel); box-shadow: 0 0 0 8px color-mix(in srgb, var(--green) 14%, transparent); }
+.app[data-tab="guard"] .gd-hero[data-state="bad"] .gd-mark { background: var(--red); color: var(--panel); box-shadow: 0 0 0 8px color-mix(in srgb, var(--red) 14%, transparent); }
+.app[data-tab="guard"] .guard-tab .hero-word > b { text-wrap: balance; }
 .app[data-tab="guard"] .guard-tab .guard-reason { margin: 16px 0 18px; max-width: 470px; color: var(--muted); font-size: 16.5px; line-height: 1.55; }
 .app[data-tab="guard"] .guard-tab .gd-verdict .text-link { position: static; min-height: 0; color: var(--accent-ink); font-size: 14px; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
 .app[data-tab="guard"] .guard-tab .gd-verdict .text-link:hover { text-decoration: none; }
@@ -138,6 +142,8 @@
 .app[data-tab="guard"] .gd-stat b { font-size: 28px; font-weight: 760; letter-spacing: -.035em; line-height: 1.1; }
 .app[data-tab="guard"] .gd-stat b.down { color: var(--red); }
 .app[data-tab="guard"] .gaphist-top .legend { margin-left: auto; padding-bottom: 4px; }
+/* the time axis under the gap chart */
+.app[data-tab="guard"] .gd-hist .time-scale { margin-top: 8px; font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .app[data-tab="guard"] .guard-tab .sw.y { background: var(--yellow); height: 2px; }
 .app[data-tab="guard"] .guard-tab .sw.lim { height: 2px; background: repeating-linear-gradient(90deg, var(--muted) 0 6px, transparent 6px 10px); }
 .app[data-tab="guard"] .guard-tab .sw.hatch { border: 1px solid var(--hair); border-radius: 3px;
@@ -204,6 +210,31 @@
 .app[data-tab="guard"] .guard-tab .contracts a code { color: var(--muted); font-size: 11.5px; }
 
 /* ---------- narrower ---------- */
+/* ---------- offline: a calm notice, the demo as the way forward ---------- */
+.app[data-tab="guard"] > .card.center.error {
+  display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 12px 10px;
+  width: min(440px, calc(100% - 32px)); margin: 72px auto 40px; padding: 36px 28px 30px; text-align: center;
+  background: var(--panel); border: 1px solid var(--hair); border-radius: 24px; box-shadow: 0 1px 2px #0000000a, 0 18px 48px var(--card-shadow); color: var(--text);
+}
+.app[data-tab="guard"] > .card.center.error > svg {
+  grid-column: 1 / -1; justify-self: center; box-sizing: content-box; padding: 14px; border-radius: 18px; color: var(--muted); background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair);
+}
+.app[data-tab="guard"] > .card.center.error > p { grid-column: 1 / -1; margin: 6px 0 10px; font-size: 19px; font-weight: 750; letter-spacing: -.02em; color: var(--text); }
+.app[data-tab="guard"] > .card.center.error > a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 14px; background: var(--cta); color: var(--cta-ink);
+  box-shadow: var(--cta-shadow); font-size: 15px; font-weight: 750; text-decoration: none; white-space: nowrap;
+}
+.app[data-tab="guard"] > .card.center.error > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 14px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.app[data-tab="guard"] > .card.center.error > button::after { content: "Retry"; }
+.app[data-tab="guard"] > .card.center.error > button:hover { border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 600px) {
+  .app[data-tab="guard"] > .card.center.error { grid-template-columns: minmax(0, 1fr); margin-top: 40px; padding: 30px 20px 22px; }
+  .app[data-tab="guard"] > .card.center.error > a { justify-content: center; }
+}
+
 @media (max-width: 980px) {
   .app[data-tab="guard"] .gd-hero { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 30px 28px; }
 }

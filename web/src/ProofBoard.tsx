@@ -76,7 +76,7 @@ function AuditRounds({market}: {market: Market | null}) {
       <button className="chip in" onClick={run} disabled={busy}>
         {busy ? "Reading three networks…" : "Check source rounds"}
       </button>
-      <div className="audit-grid" aria-label="Source rounds">
+      {(busy || result) && <div className="audit-grid" aria-label="Source rounds">
         {["Base", "Arbitrum"].map((net, i) => {
           const feed = result?.rows[i];
           return (
@@ -97,7 +97,7 @@ function AuditRounds({market}: {market: Market | null}) {
             </div>
           );
         })}
-      </div>
+      </div>}
       <div role="status">
         {!busy && result && (
           <>
@@ -283,9 +283,10 @@ export default function ProofBoard({ market }: { market: Market | null }) {
             ? "Reading…"
             : !snap.events
               ? "Event history unavailable"
-              : "200 ledgers through " +
+              : (snap.events.rows.length ? "" : "No matching events · ") +
+                "200 ledgers through " +
                 snap.events.sequence +
-                (snap.events.limited ? " · partial results" : " · latest per type")}
+                (snap.events.limited ? " · partial results" : snap.events.rows.length ? " · latest per type" : "")}
         </p>
         {snap?.events?.rows.map((row) => (
           <a className="board-line" key={row.name} href={txUrl(row.tx)} target="_blank" rel="noreferrer">
@@ -294,7 +295,6 @@ export default function ProofBoard({ market }: { market: Market | null }) {
             <ArrowUpRight size={15} />
           </a>
         ))}
-        {snap?.events?.rows.length === 0 && <p className="detail-line">No matching events in this window.</p>}
         <a className="board-line" href="#studio/ops/quorum">
           2-of-3 failover records <ArrowUpRight size={15} />
         </a>

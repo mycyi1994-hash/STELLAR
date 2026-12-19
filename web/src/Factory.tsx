@@ -388,26 +388,43 @@ export default function Factory({ market, account, onboard }: StudioProps) {
               </button>
             </div>
             <div className="o7-ring">
-              <svg viewBox="0 0 200 200" aria-hidden="true">
-                <circle cx="100" cy="100" r="85" fill="none" stroke="var(--line)" strokeWidth="14" />
+              {/* Ticker labels sit outside the ring so close brand colours (MSFT, GOOGL) stay tellable apart. */}
+              <svg viewBox="-44 -22 288 244" aria-hidden="true">
+                {/* the track marks what is still unallocated; once full, the gaps between segments stay clear */}
+                {total < 10000 && <circle cx="100" cy="100" r="85" fill="none" stroke="var(--line)" strokeWidth="14" />}
                 {plan.components.map((k, i) => {
                   const width = (weights[k] / Math.max(total, 10000)) * 100;
                   const start =
                     (plan.weights_bps.slice(0, i).reduce((a, b) => a + b, 0) / Math.max(total, 10000)) * 100;
+                  const gap = plan.components.length > 1 ? 1.1 : 0;
+                  const angle = ((start + width / 2) / 100) * 2 * Math.PI - Math.PI / 2;
+                  const cos = Math.cos(angle);
                   return (
-                    <circle
-                      key={k}
-                      cx="100"
-                      cy="100"
-                      r="85"
-                      pathLength="100"
-                      fill="none"
-                      stroke={BRAND[k]}
-                      strokeWidth="14"
-                      strokeDasharray={Math.max(0, width - 0.45) + " 100"}
-                      strokeDashoffset={-start}
-                      transform="rotate(-90 100 100)"
-                    />
+                    <g key={k}>
+                      <circle
+                        cx="100"
+                        cy="100"
+                        r="85"
+                        pathLength="100"
+                        fill="none"
+                        stroke={BRAND[k]}
+                        strokeWidth="14"
+                        strokeDasharray={Math.max(0, width - gap) + " 100"}
+                        strokeDashoffset={-start}
+                        transform="rotate(-90 100 100)"
+                      />
+                      {width >= 6 && (
+                        <text
+                          className="o7-ring-label"
+                          x={100 + 104 * cos}
+                          y={100 + 104 * Math.sin(angle)}
+                          textAnchor={cos > 0.35 ? "start" : cos < -0.35 ? "end" : "middle"}
+                          dominantBaseline="middle"
+                        >
+                          {k}
+                        </text>
+                      )}
+                    </g>
                   );
                 })}
               </svg>

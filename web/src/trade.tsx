@@ -6,7 +6,7 @@ import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
 import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
-import type { MarketNotice } from "./marketStatus";
+import { isClosed, reopening, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
 import { Fan } from "./viz";
 
@@ -145,7 +145,8 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
         <span className="big-ico">
           <Check size={34} strokeWidth={3} />
         </span>
-        <span className="filled-line">{done.buy ? <>+{fmt(done.shares, 7, 4)} <OrbitIcon size={20} /></> : <>+{usd7(done.usd)}</>}</span>
+        <span className="filled-kind">{done.buy ? "Bought" : "Sold"}</span>
+        <span className="filled-line">{done.buy ? <>+{fmt(done.shares, 7, 4)} <small>sMAG7</small></> : <>+{usd7(done.usd)}</>}</span>
         <span className="muted">
           {done.buy ? <>−{usd7(done.usd)}</> : <>−{fmt(done.shares, 7, 4)} sMAG7</>} · @ ${fmt(done.nav, 8)}
         </span>
@@ -165,6 +166,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
   };
   const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
   const explainer = side === "buy" && p.notice?.state === "paused" ? "The vault has paused new buys." :
+    held && isClosed(m.nav) ? "Queued until the market opens" + (reopening(m.nav.next_open) ? " " + reopening(m.nav.next_open) : "") + ". Estimates can change." :
     held ? "Queued until prices recover. Estimates can change." :
     "Fills at the next confirmed price, " + FILL_DELAY + " s or more after you order";
   return (
@@ -186,7 +188,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 
       {side === "buy" ? (
         <>
-          <label className="amount big">
+          <label className={`amount big${amt.length > 7 ? " long" : ""}`}>
             <span>$</span>
             <input inputMode="decimal" maxLength={13} value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars to spend" style={{ width: `${Math.max(1, amt.length) + 0.2}ch` }} />
           </label>
@@ -330,6 +332,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
       >
         {busy === "cancel" ? <LoaderCircle className="spin-ico" size={18} /> : <X size={18} />}
       </button>
+      <span className="order-kind">{o.buy ? "Buy order" : "Sell order"}</span>
       <div className="order-amt">
         {o.buy ? (
           <>

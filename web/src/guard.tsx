@@ -9,7 +9,7 @@ import { BLEND, C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl 
 import scenarios from "../../deployments/scenarios-testnet.json";
 import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
 import { Head } from "./ui";
-import { Badge, Chart, Pt } from "./viz";
+import { Badge, Chart, Pt, TimeScale } from "./viz";
 
 const MAX_AGE = DEPLOY.guard.max_age;
 const DOLLAR_LIMIT = DEPLOY.guard.dollar.Checked.max_depeg_bps;
@@ -52,7 +52,9 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   ];
   if (d) checks.push({ k: "USDC off $1", v: `${(d.depeg_bps / 100).toFixed(2)}%`, of: `${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT, tip: `USDC on Reflector's oracle: $${(Number(d.price) / 1e8).toFixed(4)} · limit ${DOLLAR_LIMIT / 100}% from $1` });
   checks.push({ k: "Fill delay", v: `+${FILL_DELAY}s`, note: "after the order", tone: "ok", tip: "An order fills only at a price confirmed after it was placed" });
-  const state: Tone = notice.state === "open" ? "ok" : notice.state === "closed" ? "off" : "warn";
+  // A pause is the vault's own switch, not a price check: name it, so the verdict has a reason in the list.
+  if (notice.state === "paused") checks.unshift({ k: "Vault", v: "Paused", note: "new buys", tone: "bad", tip: "The vault is not accepting new buys" });
+  const state: Tone = notice.state === "open" ? "ok" : notice.state === "closed" ? "off" : notice.state === "paused" ? "bad" : "warn";
   const big = notice.state === "open" ? <ShieldCheck size={30} /> : notice.state === "closed" ? <Moon size={28} /> : notice.state === "paused" ? <Pause size={28} /> : <Hourglass size={28} />;
   return (
     <section className={`card hero gd-hero ${g.tone} ${g.paused ? "paused" : ""}`} data-state={state} aria-label="Price guard status">
@@ -319,17 +321,17 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
             </div>
           </div>
           <Chart key={range} unit="percent" pts={data.pts} shade={data.shade} hline={limit} floor color="var(--yellow)" height={narrow ? 140 : 180} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two sources the guard used, over time" />
+          <TimeScale pts={data.pts} day={range === "1D"} />
         </>
       )}
     </div>
   );
 }
 
-/** A card that starts folded on phones, where the Guard page is long, and open on wider screens. */
+/** A card that starts folded: its header carries the summary, the detail opens on demand. */
 function Fold({ head, label, children }: { head: ReactNode; label: string; children: ReactNode }) {
-  const narrow = useNarrow();
   return (
-    <details className="card fold" open={!narrow}>
+    <details className="card fold">
       <summary aria-label={label}>
         {head}
         <ChevronDown size={18} className="fold-chev" aria-hidden />
@@ -342,8 +344,8 @@ function Fold({ head, label, children }: { head: ReactNode; label: string; child
 /* ---------- the guard refusing, on-chain (npm run scenarios) ---------- */
 // What each scripted step did to the price, in a few words; the outcome is the icon.
 const STEP_LABEL = [
-  "Old session", "All agree", "Coinbase off", "All apart", "guard.prices()", "Back within 3%", "Silent 65s",
-  "Coinbase down", "Over cap", "Over $200", "USDC $0.96", "guard.prices()", "USDC $1", "Arbitrum rotated",
+  "Old session", "All agree", "Coinbase off", "All apart", "Direct price read", "Back within 3%", "Silent 65s",
+  "Coinbase down", "Over cap", "Over $200", "USDC $0.96", "Direct price read", "USDC $1", "Arbitrum rotated",
   "Binance rotated", "Relayers back",
 ];
 

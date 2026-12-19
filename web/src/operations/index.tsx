@@ -9,10 +9,10 @@ const Quorum = lazy(() => import("./Quorum"));
 const Hedge = lazy(() => import("./Hedge"));
 const Keeper = lazy(() => import("./Keeper"));
 const areas = [
-  ["basket", "Reserves", "Issue and redeem", ArrowLeftRight],
-  ["quorum", "Price relays", "Verify price confirmations", Activity],
-  ["hedge", "LP hedge", "Follow a hedge", ShieldCheck],
-  ["keeper", "Keeper", "Track settlement", Clock3],
+  ["basket", "Reserves", ArrowLeftRight],
+  ["quorum", "Price relays", Activity],
+  ["hedge", "LP hedge", ShieldCheck],
+  ["keeper", "Keeper", Clock3],
 ] as const;
 
 export default function Operations(props: StudioProps) {
@@ -22,11 +22,11 @@ export default function Operations(props: StudioProps) {
     <div className="op-panel">
       <header>
         <div>
-          <h1>{section[2]}</h1>
+          <h1>{section[1]}</h1>
           {section[0] !== "basket" && <span className="op-archive">Recorded on a separate testnet deployment</span>}
         </div>
         <nav aria-label="Operation type">
-          {areas.map(([id, name, , Icon]) => (
+          {areas.map(([id, name, Icon]) => (
             <a key={id} href={"#studio/ops/" + id} aria-current={section[0] === id ? "page" : undefined}>
               <Icon size={15} />
               {name}

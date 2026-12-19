@@ -52,9 +52,10 @@ export function Borrow(p: {
   const allValue = ((loan.collateral + h.shares) * price) / P8;
   const borrowNow = (allValue * TARGET_BPS) / 10_000n - loan.debt;
   const canBorrow = live && borrowNow >= D7;
-  // Before anything is posted, show what posting all your sMAG7 would back.
+  // The limit counts every sMAG7 you have, because the borrow button posts what is still in the wallet.
   const base = posted ? postedValue : allValue;
-  const max = (base * BigInt(BLEND.cFactor) * BigInt(BLEND.lFactor)) / 100_000_000_000_000n;
+  const max = (allValue * BigInt(BLEND.cFactor) * BigInt(BLEND.lFactor)) / 100_000_000_000_000n;
+  const topUp = posted && h.shares > 0n;
   const used = max > 0n ? Math.min(1, Number((loan.debt * 1000n) / max) / 1000) : 0;
 
   const run = async (kind: "borrow" | "repay", requests: ReturnType<typeof ask>[], done: string) => {
@@ -109,13 +110,13 @@ export function Borrow(p: {
           <dt>Owed</dt>
           <dd>{usd7(loan.debt)}</dd>
         </div>
-        <div title={posted ? "sMAG7 posted on Blend as collateral" : "What all your sMAG7 could back"}>
-          <dt>{posted ? "Collateral" : "Your sMAG7"}</dt>
-          <dd>{usd7(base)}</dd>
+        <div title={posted && !topUp ? "sMAG7 posted on Blend as collateral" : topUp ? `All your sMAG7 · ${usd7(postedValue)} already posted` : "What all your sMAG7 could back"}>
+          <dt>{posted && !topUp ? "Collateral" : "Your sMAG7"}</dt>
+          <dd>{usd7(topUp ? allValue : base)}</dd>
         </div>
       </dl>
       {max > 0n && (
-        <div className={`borrow-meter ${used > 0.9 ? "hot" : ""}`} title={`${pct}% of what your sMAG7 can back`}>
+        <div className={`borrow-meter ${used > 0.9 ? "hot" : ""}`} title={topUp ? `${pct}% of what all your sMAG7 can back, once the rest is posted` : `${pct}% of what your sMAG7 can back`}>
           <span className="meter-track"><span style={{ width: `${Math.max(used > 0 ? 2 : 0, pct)}%` }} /></span>
           <span className="meter-foot">
             <span>{pct}% used</span>
@@ -135,7 +136,7 @@ export function Borrow(p: {
               me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />
             ) : (
               <>
-                <Landmark size={18} /> {canBorrow ? "Borrow " + usd7(borrowNow) : "Borrow"}
+                <Landmark size={18} /> {canBorrow ? (topUp ? "Post sMAG7 & borrow " : "Borrow ") + usd7(borrowNow) : "Borrow"}
               </>
             )}
           </button>

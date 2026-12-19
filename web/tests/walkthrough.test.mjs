@@ -18,7 +18,7 @@ test("cash, escrow, shares and fees reconcile through a loan at $100 NAV", () =>
   let s = initial;
   for (const type of ["buy", "settle", "borrow", "repay", "sell"]) {
     s = advance(s, { type, amount: 200 * unit });
-    assert.equal(s.cash + s.position + s.escrow + s.fees, initial.cash);
+    assert.equal(s.cash + s.position + s.escrow + s.fees - s.debt, initial.cash);
     if (type === "borrow") {
       assert.equal(s.debt, 797600000);
       assert.equal(advance(s, { type: "sell" }), s);

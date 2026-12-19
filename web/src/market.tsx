@@ -170,9 +170,9 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     scrollTo({ top: 0, behavior: "smooth" });
   };
   return (
-    <section className="mk-sec stocks-wrap" aria-label="Holdings">
+    <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
       <div className="mk-sec-head">
-        <h2>Holdings</h2>
+        <h2>Inside sMAG7</h2>
         <span>Equal-weight target</span>
       </div>
       <div className="stocks" aria-label="The seven stocks">

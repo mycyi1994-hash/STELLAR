@@ -265,7 +265,11 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     }),
   );
   const items: Activity[] = [];
+  const seen = new Set<string>();
   for (const e of pages.flat()) {
+    // Neighbouring ledger windows can both return the event on their boundary.
+    if (seen.has(e.id)) continue;
+    seen.add(e.id);
     const topic = e.topic.map((t) => scValToNative(t));
     const kind = String(topic[0]);
     const v = scValToNative(e.value);
@@ -275,7 +279,8 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
       // Dollars moved by an order, a fill or the pool show as those; the rest is USDC in or out.
       const from = String(topic[1]);
       const to = String(topic[2]);
-      if (kind !== "transfer" || from === C.vault || to === C.vault) continue;
+      // A path payment also emits a self-transfer; it is not money in or out.
+      if (kind !== "transfer" || from === to || from === C.vault || to === C.vault) continue;
       const amount = BigInt((v as { amount?: bigint })?.amount ?? v);
       items.push(to === addr ? { ...base, kind: "cash_in", usd: amount, other: from } : { ...base, kind: "cash_out", usd: amount, other: to });
       continue;

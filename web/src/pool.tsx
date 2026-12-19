@@ -1,5 +1,6 @@
 // The Pool tab: the liquidity pool that takes the other side of every trade. How much of it holders
 // can claim against the cap, what backs it, and adding or withdrawing your own dollars.
+import { isClosed, reopening } from "./marketStatus";
 import { ReactNode, useState } from "react";
 import { ArrowRight, CalendarClock, CircleDollarSign, FingerprintPattern, Hourglass, Info, Layers, LoaderCircle, Minus, Plus, ShieldCheck } from "lucide-react";
 import type { Account } from "./account";
@@ -28,7 +29,6 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
   const lpPrice = pool.lp_supply > 0n ? Number((pool.lp_equity * 10_000_000n) / pool.lp_supply) / 1e7 : 1;
   const nextRebalance = Number(pool.last_rebalance) + DEPLOY.config.rebalance_interval;
   const tone = exposure >= cap ? "var(--red)" : exposure >= cap * 0.75 ? "var(--yellow)" : "var(--green)";
-  const equity = pool.lp_equity > 0n ? pool.lp_equity : 0n;
   const stats: { k: string; v: string; tip: string }[] = [
     { k: "Pool assets", v: usd7(pool.assets, 0), tip: "All test USDC the pool holds" },
     { k: "LP equity", v: usd7(pool.lp_equity, 0), tip: "What is left for liquidity providers" },
@@ -41,7 +41,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
     { icon: <Hourglass size={17} />, k: "Open orders", v: pool.open_orders ? `${pool.open_orders} · ${usd7(pool.pending_usd, 0)}` : "0", tip: `${usd7(pool.pending_usd)} waiting in buy orders` },
     { icon: <CalendarClock size={17} />, k: "Next rebalance", v: nextRebalance > now ? until(nextRebalance, now) : "Due", tip: `Back to equal weight every ${DEPLOY.config.rebalance_interval / 86400} days · last ${age(now - Number(pool.last_rebalance))} ago` },
   ];
-  const status = pool.paused ? { cls: "off", text: "Deposits paused" } : m.nav.live ? { cls: "ok", text: "Price live" } : { cls: "warn", text: "Price on hold" };
+  const status = pool.paused ? { cls: "off", text: "Deposits paused" } : m.nav.live ? { cls: "ok", text: "Price live" } : isClosed(m.nav) ? { cls: "closed", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
   return (
     <div className="grid pl">
       <section className="main pl-main">
@@ -72,13 +72,10 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
             <p>{pool.lp_equity > 0n
               ? <><strong>${exposure.toFixed(2)}</strong> owed per $100 of LP equity.</>
               : "Unavailable without positive LP equity."}</p>
-            <div className="pl-bar" aria-label="What backs the pool">
-              <span className="pl-bar-h" style={{ flexGrow: Number(pool.liability) }} title={`Holders ${usd7(pool.liability)}`} />
-              <span className="pl-bar-lp" style={{ flexGrow: Number(equity) }} title={`LP equity ${usd7(pool.lp_equity)}`} />
-            </div>
-            <div className="pl-legend">
-              <span><i className="pl-bar-h" />Holders <b>{usd7(pool.liability, 0)}</b></span>
-              <span><i className="pl-bar-lp" />LPs <b>{usd7(pool.lp_equity, 0)}</b></span>
+            <div className="pl-legend" aria-label="Owed to holders divided by LP equity">
+              <span title={`Owed to holders ${usd7(pool.liability)}`}>Holders <b>{usd7(pool.liability, 0)}</b></span>
+              <i aria-hidden>÷</i>
+              <span title={`LP equity ${usd7(pool.lp_equity)}`}>LPs <b>{usd7(pool.lp_equity, 0)}</b></span>
             </div>
           </div>
         </section>
@@ -96,7 +93,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
         <section className="card onboard pl-panel pl-start">
           <span className="pl-start-ico"><Layers size={22} /></span>
           <h2>Provide liquidity</h2>
-          <p>Start with $1,000 test USDC. A live price is required to move funds.</p>
+          <p>Start with $1,000 test USDC. Deposits and withdrawals move while the market is open.</p>
           {start}
         </section>
       )}</aside>
@@ -115,7 +112,8 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
   const moveFee = m.pool.lp_supply === 0n ? 0n : out
     ? lpFee(m.pool.liability, lpShares, m.pool.lp_supply, DEPLOY.config.fee_bps)
     : lpFee(m.pool.liability, v, m.pool.lp_equity + v, DEPLOY.config.fee_bps);
-  const block = !m.nav.live ? "Waiting for a confirmed price." :
+  const opens = reopening(m.nav.next_open);
+  const block = !m.nav.live ? (isClosed(m.nav) ? (opens ? "Market closed · opens " + opens + "." : "Market closed.") : "Waiting for a confirmed price.") :
     !out && m.pool.paused ? "Deposits are paused." :
     out && h.lp === 0n ? "You have no LP shares to withdraw." :
     m.pool.lp_supply > 0n && m.pool.lp_equity <= 0n ? "The pool has no remaining equity." :
@@ -160,7 +158,7 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
           <span>Amount</span>
           <span>{out ? "Limit" : "Cash"} <b>{usd7(out && block ? 0n : available)}</b></span>
         </div>
-        <label className="amount">
+        <label className={`amount${amt.length > 8 ? " long" : ""}`}>
           <span>$</span>
           <input aria-describedby="pool-info" aria-invalid={!!amt && !!error} disabled={!!busy} inputMode="decimal" value={amt} placeholder="0" onChange={(e) => setAmt(e.target.value)} aria-label="Dollars" />
           <span className="pl-token"><CircleDollarSign size={18} /> USDC</span>
@@ -175,7 +173,7 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
           ))}
         </div>
       </div>
-      <div id="pool-info" className={`pool-info${error && !hint ? " is-block" : ""}`} role="status">
+      <div id="pool-info" className={`pool-info${error && !hint ? " is-block" : ""}${!m.nav.live && isClosed(m.nav) ? " is-closed" : ""}`} role="status">
         {error ? <p className="pl-note">{!hint && <Info size={15} />}{error}</p> : <>
           <div className="pool-available">
             <span>{out ? "Remaining limit" : "Cash after deposit"}</span>

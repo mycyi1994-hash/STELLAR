@@ -67,10 +67,6 @@
 .mk-stats dd { margin: 0; font-size: var(--fs-body); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* holdings: weight bar, then rows */
-.mk-weights { display: flex; gap: 3px; height: 8px; }
-.mk-weights i { display: block; flex-basis: 0; border-radius: 3px; background: var(--yellow); opacity: 0.85; transition: opacity 0.2s; }
-.mk-weights:has(i.on) i { opacity: 0.25; }
-.mk-weights i.on { opacity: 1 !important; }
 .mk .stocks { display: grid; gap: 0; }
 .mk .stock {
   display: grid;
@@ -173,22 +169,7 @@
 
 /* Guard: the verdict as a heading, the checks as a stats row */
 .hero { grid-template-columns: 1fr; grid-template-areas: "w" "c"; gap: 20px; }
-.hero::before, .hero-shield { display: none; }
 .hero-word b { font-size: 44px; font-weight: 700; letter-spacing: -0.035em; }
-.hero-word .muted { font-size: var(--fs-body); }
-.checks { gap: 0 24px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
-.check { background: none; border: 0; border-top: 1px solid var(--hair); border-radius: 0; padding: 14px 0 0; gap: 4px; }
-.check.bad { border-color: var(--hair); }
-.check-ico { display: none; }
-.check small { order: -1; font-size: var(--fs-sub); font-weight: 550; }
-.check b { font-size: var(--fs-body); font-weight: 650; }
-.check.bad b { color: var(--red); }
-.check .meter { background: #ffffff14; height: 3px; }
-
-/* Pool: the gauge sits on the page, not in a box */
-.poolcard { justify-items: start; }
-.poolcard p { display: none; }
-.backing { width: 100%; }
 
 /* Portfolio: one total, no avatar */
 .worth-top .avatar { display: none; }
@@ -199,16 +180,11 @@
   .view > .grid > .main { gap: 36px; }
   .view > .grid > .side { position: static; }
   .guard-tab, .guard-tab > .grid2 { gap: 36px; }
-  .tiles, .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .checks > .check:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-word b { font-size: 38px; }
   .worth-num b { font-size: 38px; }
 }
 :root { --lp: #6b7280; }
-.poolcard .mk-id { justify-self: stretch; margin-bottom: 12px; }
-.pool-ico { color: var(--yellow); }
-.view > .grid:has(.poolcard) > .side { align-self: start; }
-.view > .grid:has(.poolcard) > .side > :only-child { min-height: 0; display: grid; }
 
 /* Index overview. The asset detail and other tabs keep their own layout. */
 .app .top { margin-bottom: 32px; }
@@ -251,8 +227,6 @@
 .market-check > span span { font-size: 13px; color: #b6bfd0; line-height: 1.45; }
 .market-check strong { margin-left: auto; font-size: 13px; white-space: nowrap; }
 .market-check > svg:last-child { margin-left: -9px; }
-.index-view .mk-weights { height: 5px; gap: 4px; }
-.index-view .mk-weights i { background: #ffde65; opacity: .72; }
 .index-view .mk .stock + .stock { border-top: 1px solid var(--hair); border-radius: 0; }
 .index-view .mk .stock .spark { max-width: 126px; justify-self: center; }
 .index-view .mk .stock .badge { border-radius: 13px !important; }
@@ -404,8 +378,8 @@
 
 /* Portfolio */
 .welcome-account { display: grid; grid-template-columns: 1fr 1fr; align-items: center; margin: 42px auto; max-width: 1000px; gap: 44px; padding: 48px 54px; border-radius: 26px; background: radial-gradient(ellipse at 74% 44%,#ffce3710,transparent 55%),linear-gradient(120deg,#141820,#0d1015); border: 1px solid var(--line); }
-.account-copy h1, .pool-intro h1 { font-size: clamp(32px,3vw,42px); letter-spacing: -.045em; line-height: 1.14; margin: 12px 0; }
-.account-copy p,.pool-account p,.pool-grid .poolcard p { display: block; color: var(--muted); margin: 0; font-size: 16px; line-height: 1.6; }
+.account-copy h1 { font-size: clamp(32px,3vw,42px); letter-spacing: -.045em; line-height: 1.14; margin: 12px 0; }
+.account-copy p { display: block; color: var(--muted); margin: 0; font-size: 16px; line-height: 1.6; }
 .account-copy .onboard { display: grid; gap: 18px; justify-items: stretch; padding: 25px 0 12px; }
 .starter-funds { display: flex; align-items: center; gap: 14px; border-block: 1px solid var(--line); padding: 19px 0; color: var(--yellow); }
 .starter-funds span { display: grid; color: var(--muted); gap: 4px; font-size: 13px; }
@@ -420,39 +394,19 @@
 .portfolio-grid .worth-num .muted { font-size: 15px; }
 .app .portfolio-grid > .side { position: static; }
 
-/* Two denominators, each labelled at its chart. */
-.pool-grid .poolcard { gap: 27px; }
-.pool-intro h1 { margin-top: 0; }
-.pool-grid h2 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
-.exposure-panel { display: flex; align-items: center; width: 100%; gap: 32px; background: var(--panel); padding: 26px; border: 1px solid var(--line); border-radius: var(--radius); }
-.pool-grid .exposure-panel .gauge { flex: 0 0 192px; }
-.pool-grid .exposure-panel p { font-size: 14px; margin: 5px 0 8px; }
-.pool-grid .exposure-panel strong { color: var(--text); }
-.backing h2, .pool-available { display: flex; justify-content: space-between; align-items: center; }
-.pool-grid .backing { gap: 16px; }
-.pool-grid .stack-legend { justify-content: space-between; font-size: 14px; }
-.app .pool-grid > .side { align-self: stretch; }
-.pool-grid .pool-account { justify-items: start; gap: 14px; padding: 24px; min-height: auto; }
-.pool-account p { font-size: 15px; }
-.pool-account a { color: var(--yellow); font-weight: 650; font-size: 14px; text-decoration: none; }
-.pool-grid .share { gap: 16px; }
-.pool-grid .presets { margin-bottom: 0; }
+/* Pool */
+.pool-available { display: flex; justify-content: space-between; align-items: center; }
 .pool-available { font-size: 14px; color: var(--muted); }
 .pool-available b { color: var(--text); }
 .share .presets [aria-pressed=true] { color: var(--text); border-color: var(--text); background: #ffffff0b; }
 .pool-info .pool-available { margin: 0 0 5px; }
 .pool-info { font-size: 14px; line-height: 1.5; color: var(--muted); }
-.pool-risk { order: 5; }
 
 /* Market guard */
 .app .guard-tab { gap: 32px; }
 .guard-tab .hero-word { gap: 10px; position: relative; }
 .guard-tab .hero-word > b { font-size: 36px; }
-.guard-tab .hero-word .text-link { position: absolute; top: 50%; right: 0; }
 .guard-reason { color: #c5cbd6; font-size: 16px; }
-.guard-tab .checks { align-items: start; }
-.guard-tab .check b { line-height: 1.25; }
-.guard-tab .check .meter { margin-top: 4px; }
 .guard-tab .guard-panels { gap: 20px; }
 .guard-tab .guard-panels > .card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); align-self: stretch; }
 .guard-panels .cal-day.open,.guard-panels .cal-day.early { background: #20252d; }
@@ -460,12 +414,10 @@
 .guard-tab .cal-grid { gap: 5px; }
 @media (max-width: 900px) {
   .welcome-account { margin: 16px auto; gap: 16px; padding: 24px; }
-  .app .portfolio-grid > .main,.app .portfolio-grid > .side,.app .pool-grid > .main,.app .pool-grid > .side { display: contents; }
-  .app .portfolio-grid,.app .pool-grid { gap: 22px; }
+  .app .portfolio-grid > .main,.app .portfolio-grid > .side { display: contents; }
+  .app .portfolio-grid { gap: 22px; }
   .app .portfolio-grid .under { order: 2; }
   .app .portfolio-grid .borrow { order: 3; }
-  .app .pool-grid .pool-account, .app .pool-grid .share { order: 1; }
-  .app .pool-grid .pool-risk { order: 4; }
   .guard-tab .guard-panels > .card { padding: 16px; }
   .app .guard-tab { gap: 23px; }
 }
@@ -475,52 +427,22 @@
   .account-art { gap: 14px; }
   .account-art .core img { width: 35px; }
   .account-copy h1 { font-size: 29px; }
-  .account-copy p,.pool-grid .poolcard p { font-size: 14px; }
+  .account-copy p { font-size: 14px; }
   .account-copy .onboard { padding: 14px 0; gap: 14px; }
   .account-art small { font-size: 12px; }
-  .app .guard-tab .hero-word .text-link { position: static; }
   .guard-tab .hero-word > b { font-size: 30px; }
   .guard-reason { font-size: 14px; }
-  .exposure-panel { gap: 15px; padding: 16px; }
-  .pool-grid .exposure-panel .gauge { flex: 0 0 130px; }
-  .pool-grid .gauge-in b { font-size: 21px; }
-  .pool-grid .gauge-in span { font-size: 12px; }
-  .pool-grid .exposure-panel p { font-size: 13px; }
-  .pool-grid .exposure-panel strong { font-size: 13px; }
-  .pool-grid h2 { font-size: 16px; }
 }
 @media (max-width: 360px) {
-  .app .pool-grid { gap: 14px; }
-  .pool-grid .poolcard { gap: 18px; }
-  .pool-grid .pool-intro h1 { margin-bottom: 6px; }
-  .pool-grid .backing { gap: 10px; }
-  .pool-grid .backing .stack-legend { gap: 4px 12px; }
-  .pool-grid .exposure-panel { gap: 8px; padding: 12px 9px; }
-  .pool-grid .exposure-panel .gauge { flex-basis: 112px; }
-  .pool-grid .gauge-in { bottom: 0; }
-  .pool-grid .gauge-in b { font-size: 18px; }
-  .pool-grid .exposure-panel p { margin-block: 4px 0; line-height: 1.45; }
-  .pool-grid .exposure-panel h2 { font-size: 15px; }
-  .app .pool-grid .pool-account { padding: 16px; gap: 10px; }
-  .pool-account .pool-ico { display: none; }
-  .pool-grid .pool-account p { font-size: 14px; line-height: 1.5; }
   .guard-tab .guard-panels > .card { padding: 12px; }
 }
 
-.trial-guide { display: grid; gap: 10px; padding-block: 12px; }
-.trial .trial-guide p { margin: 0; line-height: 1.6; }
-.trial .trial-note { color: #c9bfff; font-size: 14px; }
-.trial-assumptions { border-top: 1px solid var(--line); margin-top: 16px; }
-.trial-assumptions summary { padding: 12px 0; font-weight: 650; font-size: 14px; cursor: pointer; }
-.trial-assumptions summary::marker { color: var(--yellow); }
 .trade-context { display: grid; gap: 5px; margin-bottom: 15px; }
 .trade-context .trade-name { margin: 0; }
 .trade-context small, .trade .amount.static small { font-size: 13px; color: var(--muted); letter-spacing: 0; font-weight: 500; }
 .trade .amount.static small { margin-right: 6px; }
 .app .trade .amount input { max-width: calc(100% - 1.2em); }
 .app .guard-tab .fold > a.src { margin-block: 12px; font-size: 14px; }
-.app .pool-grid .share .pool-available { margin-block: 14px; }
-.guard-tab .hero-word .text-link { min-height: 40px; }
 @media (max-width: 400px) {
   .app .top:has(.acct) .demo-link { padding-inline: 9px; }
   .app .top:has(.acct) .demo-link svg { display: none; }
@@ -558,8 +480,6 @@ html { scroll-padding: 96px 0 24px; }
 .guard-tab .gaps.prices .gap-row { min-height: 26px; }
 .guard-tab .gaps.prices .gap-sym, .guard-tab .gap-labels :first-child { text-align: left; }
 .guard-tab .gap-labels { color: var(--muted); font-size: 13px; margin: 5px 0 10px; }
-.trial .journey li[aria-current] { color: var(--yellow); }
-.trial .journey li { font-size: 14px; }
 @media (max-width: 900px) {
   html { scroll-padding: 75px 0 calc(78px + env(safe-area-inset-bottom)); }
   .app .panel.trade { padding: 16px 18px; }
@@ -590,10 +510,7 @@ html { scroll-padding: 96px 0 24px; }
   .app .starter-funds { padding: 12px 0; }
   .app .account-copy .text-link { min-height: 40px; }
   .app .share .presets button { min-height: 42px; }
-  .app .pool-grid .share { gap: 10px; }
-  .app .pool-grid .share .pool-available { margin: 6px 0; }
-  .app .pool-grid .share .seg { margin: 0; }
-  .app .pool-risk, .app .guard-tab .src { min-height: 40px; }
+  .app .guard-tab .src { min-height: 40px; }
   .app .guard-tab .ranges button { min-width: 40px; min-height: 40px; }
   .app .tabbar button { font-size: 12px; }
   .app .foot { font-size: 13px; line-height: 1.55; flex-wrap: wrap; gap: 0 12px; }
@@ -601,8 +518,6 @@ html { scroll-padding: 96px 0 24px; }
   .app .foot a { display: inline-flex; align-items: center; gap: 5px; min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 435px) {
-  .trial .journey li { font-size: 12px; padding-top: 7px; }
-  .trial .journey { gap: 4px; }
   .app .preview .onboard { gap: 7px; }
 }
 @media (max-width: 370px) {
@@ -612,7 +527,6 @@ html { scroll-padding: 96px 0 24px; }
   .index-view .mk-hero .source-compare > span { gap: 3px; }
   .app .panel.trade .trade-name img { display: none; }
   .app .compact-estimate { font-size: 12px; }
-  .trial .journey { gap: 3px; }
 }
 
 /* One order fanning out into the seven stocks (order preview and Buy). */
