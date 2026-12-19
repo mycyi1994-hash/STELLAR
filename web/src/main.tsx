@@ -12,7 +12,6 @@ import "./tabs/market.css";
 import "./tabs/portfolio.css";
 import "./tabs/guard.css";
 import "./tabs/pool.css";
-import "./tabs/studio.css";
 import "./tabs/demo.css";
 import { applyTheme } from "./theme";
 applyTheme();

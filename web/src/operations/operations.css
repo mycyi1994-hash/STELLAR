@@ -1,3 +1,51 @@
+/* Studio skin for Proof's operation panels (scoped as .app[data-tab="studio"], like studio.css) */
+.app[data-tab="studio"] .op-panel { gap: 20px; grid-template-columns: minmax(0, 1fr); }
+/* the segmented control, as in studio.css */
+.app[data-tab="studio"] .o7-studio .op-toggle {
+  display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; width: auto; max-width: 100%; min-width: 0;
+  background: var(--st-seg); border: 1px solid var(--line); border-radius: 14px;
+}
+.app[data-tab="studio"] .o7-studio .op-toggle { display: flex; }
+/* the stat strip, as in studio.css */
+.app[data-tab="studio"] div:is(.op-stats, .op-recipe) {
+  display: grid; gap: 1px; padding: 0; overflow: hidden;
+  background: var(--line); border: 1px solid var(--line); border-radius: var(--st-r-in);
+}
+.app[data-tab="studio"] :is(.op-stats, .op-recipe) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app[data-tab="studio"] .op-recipe .op-logo { width: 36px; height: 36px; font-size: 19px; }
+.app[data-tab="studio"] .o7-studio .op-tx[title] {
+  font-family: var(--st-mono); font-size: 14px; font-weight: 400; letter-spacing: 0;
+}
+.app[data-tab="studio"] .op-panel { --op-mute: var(--muted); }
+.app[data-tab="studio"] .op-quote { border-radius: var(--st-r-in); }
+.app[data-tab="studio"] .op-live { border-top-color: var(--line); }
+@media (pointer: coarse) {
+  .app[data-tab="studio"] .o7-studio .op-panel .op-tx { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* receipt links stay neutral text (only status lines such as "Accepted then" are green) */
+.app[data-tab="studio"] .o7-studio .op-tx { color: var(--text); }
+.app[data-tab="studio"] .o7-studio .keeper-steps .op-tx { color: var(--muted); }
+@media (pointer: fine) {
+  .app[data-tab="studio"] .o7-studio a.op-tx { display: inline-flex; align-items: center; min-height: 32px; }
+}
+.o7-studio .op-panel .op-tx { font-size: 14px; padding-block: 6px; }
+@media (max-width: 930px) {
+  .reserve-layout > div.op-stack, .relay-layout > aside.op-stack { display: contents; }
+  .reserve-layout > div.op-stack > :last-child, .relay-layout > aside.op-stack > :last-child { order: 2; }
+  .relay-layout > aside.op-stack > :first-child { order: -1; }
+}
+@media (max-width: 720px) {
+  .o7-studio .op-panel .op-recipe .op-logo { flex-shrink: 0; }
+}
+.reserve-form .op-quote { gap: 5px; }
+@media (max-width: 930px) {
+  .o7-studio .op-panel .op-tx { min-height: 40px; }
+  .o7-studio .keeper-steps .op-line { display: grid; justify-items: start; gap: 0; }
+  .o7-studio .keeper-steps .op-line .op-tx { color: var(--muted); }
+  .o7-studio .reserve-form .op-quote { padding: 14px; }
+}
+
+/* ---------- operation panels ---------- */
 .op-panel {
   font-variant-numeric: tabular-nums;
   --op-mute: #acacbf;
@@ -41,9 +89,6 @@
 .op-panel :is(b, strong, dd, p, code, a) {
   overflow-wrap: anywhere;
 }
-.op-panel p.down {
-  color: var(--red);
-}
 .op-toggle {
   display: flex;
   background: var(--panel-2);
@@ -82,10 +127,6 @@
   min-width: 0;
   display: grid;
   gap: 16px;
-}
-.op-panel section.card {
-  display: grid;
-  gap: 17px;
 }
 .op-recipe,
 .op-stats {
@@ -138,11 +179,6 @@
 }
 .op-live > div {
   width: 100%;
-}
-.op-live .chip.in {
-  height: auto;
-  min-height: 32px;
-  padding: 6px 14px;
 }
 .op-check,
 .op-success,
@@ -284,17 +320,10 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .op-stack .card {
-    min-width: 0;
-  }
 }
 @media (max-width: 600px) {
   .op-panel {
     gap: 16px;
-  }
-  .op-panel section.card {
-    padding: 17px;
-    gap: 15px;
   }
   .op-recipe article,
   .op-stats article {
