@@ -124,15 +124,15 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   );
 }
 
-/** Your money on the Market tab: one total, then where it sits. Opens the Portfolio tab. */
+/** Account value on the Market tab: one total, then where it sits. Opens the Portfolio tab. */
 export function Position({ m, h, onOpen }: { m: Market; h: Holdings | null; onOpen: () => void }) {
   const value = h ? (h.shares * m.nav.nav) / 100_000_000n : 0n;
   const pending = h?.order ? (h.order.buy ? h.order.amount : (h.order.amount * m.nav.nav) / 100_000_000n) : 0n;
   const total = h ? h.usd + value + pending + h.lpValue : 0n;
   return (
-    <section className="mk-sec mk-position" aria-label="Your position">
-      <button className="mk-sec-head link-head" onClick={onOpen} aria-label="Your position · Open portfolio">
-        <h2>Your position</h2>
+    <section className="mk-sec mk-position" aria-label="Account value">
+      <button className="mk-sec-head link-head" onClick={onOpen} aria-label="Account value · Open portfolio">
+        <h2>Account value</h2>
         <ChevronRight size={20} />
       </button>
       <b className="hold-total mk-total">{h ? usd7(total) : "—"}</b>
@@ -173,7 +173,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
   });
   const pick = (s: string) => {
     setFocus(focus === s ? null : s);
-    scrollTo({ top: 0, behavior: "smooth" });
+    scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   return (
     <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">

@@ -9,6 +9,8 @@ import { BRAND } from "./viz";
 type Props = { nav: bigint; launch: bigint; components: Component[]; maxGap: number; live: boolean; center?: ReactNode };
 
 const R = 46;
+// Decorative motion (ring spin, comet, bobbing moons) plays twice, then rests (WCAG 2.2.2).
+const TWICE = { animationIterationCount: 2 };
 const CIRC = 2 * Math.PI * R;
 
 export function Orbit({ nav, launch, components, maxGap, live, center }: Props) {
@@ -17,10 +19,10 @@ export function Orbit({ nav, launch, components, maxGap, live, center }: Props) 
   const sel = components.find((c) => c.symbol === pick);
   return (
     <div className={`orbit ${live ? "live" : ""}`} aria-label="The seven stocks in the index">
-      <div className="ring" />
+      <div className="ring" style={TWICE} />
       <div className="ring r2" />
       {live && (
-        <div className="comet" aria-hidden>
+        <div className="comet" aria-hidden style={TWICE}>
           <i />
         </div>
       )}
@@ -32,7 +34,7 @@ export function Orbit({ nav, launch, components, maxGap, live, center }: Props) 
           <button
             key={c.symbol}
             className={`moon ${tone} ${pick === c.symbol ? "on" : ""}`}
-            style={{ left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%`, ["--b" as string]: BRAND[c.symbol] }}
+            style={{ ...TWICE, left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%`, ["--b" as string]: BRAND[c.symbol] }}
             onClick={() => setPick(pick === c.symbol ? null : c.symbol)}
             aria-pressed={pick === c.symbol}
             aria-label={`${c.symbol} ${NAMES[c.symbol]}: gap ${(c.gap_bps / 100).toFixed(2)}%`}

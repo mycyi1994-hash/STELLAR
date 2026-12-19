@@ -136,7 +136,7 @@ export default function Lab() {
 
   return <div className="olab">
     <div className="olab-intro">
-      <div><h1>Demo lab</h1><p>{playing ? "Auto tour · pause to explore each scenario" : paused ? "Tour paused · resume here or choose a scenario" : "Simulated prices · choose a scenario or play all eight"}</p></div>
+      <div><h1>Guard lab</h1><p>{playing ? "Auto tour · pause to explore each scenario" : paused ? "Tour paused · resume here or choose a scenario" : "Simulated prices · choose a scenario or play all eight"}</p></div>
       <button disabled={busy} className="olab-tour" onClick={toggleTour}>
         {playing ? <><Pause size={15}/> Pause</> : <><Play size={15}/> {paused ? "Resume" : "Play tour"}</>}
       </button>

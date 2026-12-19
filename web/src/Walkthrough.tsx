@@ -170,7 +170,7 @@ function Trial({ reset }: { reset: () => void }) {
                   </button>
                 )}
                 {ready(
-                  "Advance 20s & fill",
+                  "Advance 20 s & fill",
                   () => {
                     send({ type: "settle" });
                     setFillTime((performance.now() - start) / 1000);
@@ -359,7 +359,7 @@ function Trial({ reset }: { reset: () => void }) {
               </p>
             </div>
           )}
-          <p className="tr-foot">Simulation · the public vault uses one relayer.</p>
+          <p className="tr-foot">Practice · the public vault uses one relayer.</p>
         </section>
       </div>
 

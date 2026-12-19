@@ -14,6 +14,9 @@
   --st-card-shadow: none;
   --st-hover: color-mix(in srgb, var(--text) 6%, transparent);
   --st-border-strong: color-mix(in srgb, var(--text) 22%, var(--line));
+  /* text colours: green and gold as ink, readable (>= 4.5:1) on white and on tinted panels */
+  --st-ok: var(--green-ink);
+  --st-gold: var(--yellow);
 }
 :root[data-theme="light"] .app[data-tab="studio"] {
   --st-seg: color-mix(in srgb, var(--text) 5%, var(--bg));
@@ -21,6 +24,8 @@
   --st-seg-shadow: 0 1px 2px #2b230b24, 0 0 0 1px #2b230b0f;
   --st-card-shadow: 0 1px 2px #2b230b0a, 0 8px 24px #2b230b08;
   --st-hover: color-mix(in srgb, var(--text) 5%, transparent);
+  --st-ok: color-mix(in srgb, var(--green-ink) 84%, #000);
+  --st-gold: color-mix(in srgb, var(--accent-ink) 86%, #000);
 }
 .app[data-tab="studio"] .o7-studio { --radius: var(--st-r); padding-top: 0; }
 
@@ -44,7 +49,7 @@
 }
 .app[data-tab="studio"] .olab > .olab-intro { margin: 0 0 20px; }
 .app[data-tab="studio"] :is(.o7-heading h1, .rk-title h1, .olab-intro h1, .sdk-play h1, .op-panel h1) {
-  font-size: clamp(24px, 2.4vw, 30px); font-weight: 750; letter-spacing: -.035em; line-height: 1.15; margin: 0;
+  font-size: 34px; font-weight: 800; letter-spacing: -.035em; line-height: 1.15; margin: 0;
 }
 .app[data-tab="studio"] :is(.olab-intro p, .sdk-play > header p, .rk-title p) { margin-top: 6px; font-size: 14px; color: var(--muted); }
 .app[data-tab="studio"] .o7-heading > span { font-size: 13px; color: var(--muted); }
@@ -100,14 +105,14 @@
 .app[data-tab="studio"] .sdk-play .sdk-methods { padding: 6px; gap: 2px; }
 .app[data-tab="studio"] :is(.olab-body nav button, .sdk-play .sdk-methods button) {
   min-height: 40px; padding: 8px 10px; gap: 10px; border: 0; border-radius: 8px; background: transparent;
-  color: var(--muted); font-size: 13.5px; font-weight: 600;
+  color: var(--muted); font-size: 14px; font-weight: 600;
 }
 .app[data-tab="studio"] :is(.olab-body nav button, .sdk-play .sdk-methods button):hover:enabled { background: var(--st-hover); color: var(--text); }
 .app[data-tab="studio"] :is(.olab-body nav button[aria-pressed="true"], .sdk-play .sdk-methods button[aria-pressed="true"]) {
   background: var(--st-seg); color: var(--text); box-shadow: inset 2px 0 0 var(--accent);
 }
 .app[data-tab="studio"] .olab-body nav button[aria-pressed="true"] svg { color: var(--accent-ink); }
-.app[data-tab="studio"] .olab-body nav small { font-family: var(--st-mono); font-size: 11px; color: var(--muted); }
+.app[data-tab="studio"] .olab-body nav small { font-family: var(--st-mono); font-size: 12px; color: var(--muted); }
 
 /* ---------- secondary buttons ---------- */
 .app[data-tab="studio"] .o7-studio :is(.chip.in, .olab-output > button, .olab-verify button) {
@@ -139,55 +144,55 @@
 }
 .app[data-tab="studio"] .rk-book span + span { padding-left: 16px; border: 0; }
 .app[data-tab="studio"] .olab dl > div + div { border: 0; }
-.app[data-tab="studio"] :is(.op-stats small, .op-recipe small, .olab dt, .rk-book span) { font-size: 12.5px; font-weight: 550; color: var(--muted); letter-spacing: 0; }
+.app[data-tab="studio"] :is(.op-stats small, .op-recipe small, .olab dt, .rk-book span) { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
 .app[data-tab="studio"] :is(.op-stats b, .op-recipe b, .olab dd, .rk-book b) {
-  font-size: clamp(19px, 1.9vw, 23px); font-weight: 720; letter-spacing: -.03em; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums;
+  font-size: 23px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums;
 }
-.app[data-tab="studio"] .rk-book b.up { color: var(--green-ink); }
+.app[data-tab="studio"] .rk-book b.up { color: var(--st-ok); }
 .app[data-tab="studio"] .rk-book b.down { color: var(--red); }
 .app[data-tab="studio"] .olab dd { margin-top: 4px; }
-.app[data-tab="studio"] .op-recipe .op-logo { width: 36px; height: 36px; font-size: 20px; }
+.app[data-tab="studio"] .op-recipe .op-logo { width: 36px; height: 36px; font-size: 19px; }
 
 /* ---------- tables and rows ---------- */
 .app[data-tab="studio"] :is(.op-table > div:first-child, .rk thead th, .vault-allocation thead th) {
-  font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+  font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
 }
-.app[data-tab="studio"] .op-table > div { padding: 11px 0; font-size: 13.5px; border-bottom-color: var(--line); }
+.app[data-tab="studio"] .op-table > div { padding: 11px 0; font-size: 14px; border-bottom-color: var(--line); }
 .app[data-tab="studio"] .op-table > div:first-child { padding: 0 0 9px; }
 .app[data-tab="studio"] :is(.op-table, .rk table, .vault-allocation) { font-variant-numeric: tabular-nums; }
 .app[data-tab="studio"] .o7-studio .board-line { border-bottom-color: var(--line); font-size: 14px; }
 .app[data-tab="studio"] .op-rows i {
   width: 26px; height: 26px; font-size: 12px; font-weight: 700;
-  background: color-mix(in srgb, var(--green) 14%, var(--panel)); color: var(--green-ink);
+  background: color-mix(in srgb, var(--green) 14%, var(--panel)); color: var(--st-ok);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--green) 30%, transparent);
 }
 .app[data-tab="studio"] .op-rows > div { grid-template-columns: 26px minmax(0, 1fr); gap: 12px; }
 .app[data-tab="studio"] .op-rows .op-line > span { font-size: 14px; font-weight: 600; }
-.app[data-tab="studio"] .op-rows b { font-size: 14px; font-weight: 650; margin-bottom: 2px; }
+.app[data-tab="studio"] .op-rows b { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
 
 /* ---------- monospace where it helps: addresses, hashes, code ---------- */
 .app[data-tab="studio"] .o7-studio :is(.op-tx[title], .dir-addresses span, .sdk-install code, .dir-identity code, .round-info) {
-  font-family: var(--st-mono); font-size: 12.5px; font-weight: 500; letter-spacing: 0;
+  font-family: var(--st-mono); font-size: 13px; font-weight: 400; letter-spacing: 0;
 }
-.app[data-tab="studio"] .sdk-play pre { border-radius: 12px; font-family: var(--st-mono); font-size: 12.5px; }
+.app[data-tab="studio"] .sdk-play pre { border-radius: 12px; font-family: var(--st-mono); font-size: 13px; }
 
 /* ---------- callouts ---------- */
 .app[data-tab="studio"] .o7-studio .tool-status {
-  gap: 3px; padding: 12px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; color: var(--muted);
+  gap: 3px; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.5; color: var(--muted);
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); border-left: 3px solid var(--accent);
   background: color-mix(in srgb, var(--accent) 7%, var(--panel));
 }
-.app[data-tab="studio"] .o7-studio .tool-status strong { font-size: 14.5px; font-weight: 700; color: var(--accent-ink); }
+.app[data-tab="studio"] .o7-studio .tool-status strong { font-size: 15px; font-weight: 700; color: var(--accent-ink); }
 /* .open: market open · .done: a recorded run that completed */
 .app[data-tab="studio"] .o7-studio .tool-status:is(.open, .done) {
   border-color: color-mix(in srgb, var(--green) 30%, var(--line)); border-left-color: var(--green);
   background: color-mix(in srgb, var(--green) 7%, var(--panel));
 }
-.app[data-tab="studio"] .o7-studio .tool-status:is(.open, .done) strong { color: var(--green-ink); }
+.app[data-tab="studio"] .o7-studio .tool-status:is(.open, .done) strong { color: var(--st-ok); }
 
 /* ---------- fields and sliders ---------- */
 .app[data-tab="studio"] :is(.o7-field, .o7-open input, .lot-controls) { border-radius: var(--st-r-sm); border-color: var(--line); }
-.app[data-tab="studio"] :is(.o7-field:focus-within, .o7-open input:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.app[data-tab="studio"] :is(.o7-field:focus-within, .o7-open input:focus) { border-color: var(--accent); box-shadow: none; outline: 2px solid var(--st-gold); outline-offset: 2px; }
 .app[data-tab="studio"] .o7-row input[type="range"] { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; }
 .app[data-tab="studio"] .o7-row input[type="range"]::-webkit-slider-runnable-track {
   height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--c, var(--accent)) var(--p, 0%), var(--line) 0);
@@ -205,7 +210,7 @@
 /* Factory */
 .app[data-tab="studio"] .o7-factory small { color: var(--muted); }
 .app[data-tab="studio"] .o7-row { min-height: 56px; border-bottom-color: var(--line); }
-.app[data-tab="studio"] .o7-facts { font-size: 13.5px; }
+.app[data-tab="studio"] .o7-facts { font-size: 14px; }
 .app[data-tab="studio"] .o7-facts dt { color: var(--muted); }
 /* Risk */
 .app[data-tab="studio"] .rk-plan { border: 1px solid var(--line); border-radius: var(--st-r-in); padding: 12px 16px; }
@@ -215,21 +220,21 @@
 @media (min-width: 931px) { .app[data-tab="studio"] .olab-body { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; } }
 .app[data-tab="studio"] .olab .olab-console { padding: 22px 24px 20px; }
 .app[data-tab="studio"] .olab-verdict > span { width: 52px; height: 52px; border-radius: 14px; }
-.app[data-tab="studio"] .olab-verdict small { font-size: 11px; letter-spacing: .07em; }
-.app[data-tab="studio"] .olab-verdict strong { font-size: clamp(24px, 2.6vw, 30px); }
+.app[data-tab="studio"] .olab-verdict small { font-size: 12px; letter-spacing: .07em; }
+.app[data-tab="studio"] .olab-verdict strong { font-size: 28px; }
 .app[data-tab="studio"] .olab-evidence section { border-radius: 18px; background: var(--panel); box-shadow: var(--st-card-shadow); padding: 18px 20px; }
 .app[data-tab="studio"] .olab-evidence p { color: var(--muted); }
 /* SDK */
 .app[data-tab="studio"] .sdk-play .sdk-install { border: 1px solid var(--line); border-radius: var(--st-r-in); background: var(--panel); box-shadow: var(--st-card-shadow); }
 .app[data-tab="studio"] .sdk-play .sdk-tickers button { min-height: 32px; padding: 0 10px; border-radius: 7px; border-color: var(--line); font-family: var(--st-mono); font-size: 12px; }
 .app[data-tab="studio"] .sdk-play .sdk-tickers button[aria-pressed="true"] { background: var(--st-seg-on); color: var(--text); border-color: var(--st-border-strong); box-shadow: var(--st-seg-shadow); }
-.app[data-tab="studio"] .sdk-play .sdk-value { font-size: clamp(22px, 2.2vw, 26px); letter-spacing: -.03em; }
+.app[data-tab="studio"] .sdk-play .sdk-value { font-size: 28px; letter-spacing: -.03em; }
 /* Ops */
 .app[data-tab="studio"] .op-panel { --op-mute: var(--muted); }
 .app[data-tab="studio"] .op-quote { border-radius: var(--st-r-in); }
 .app[data-tab="studio"] .op-live { border-top-color: var(--line); }
 /* Proof */
-.app[data-tab="studio"] .o7-studio .audit-cell { border-radius: 7px; font-family: var(--st-mono); font-size: 11px; }
+.app[data-tab="studio"] .o7-studio .audit-cell { border-radius: 7px; font-family: var(--st-mono); font-size: 12px; }
 .app[data-tab="studio"] .round-info { border: 1px solid var(--line); background: var(--panel-2); border-radius: 12px; }
 /* Directory */
 .app[data-tab="studio"] .o7-studio .o7-directory .dir-open { border-radius: var(--st-r-sm); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent-ink); font-size: 13px; min-height: 34px; align-items: center; }
@@ -247,18 +252,20 @@
   .app[data-tab="studio"] .o7-switch a { padding: 0 6px; font-size: 13px; }
   .app[data-tab="studio"] .o7-studio .card { padding: 18px; }
   .app[data-tab="studio"] .o7-studio .op-panel > header nav a svg { display: none; }
-  .app[data-tab="studio"] .o7-studio .op-panel > header nav a { font-size: 12.5px; padding: 6px 2px; }
+  .app[data-tab="studio"] .o7-studio .op-panel > header nav a { font-size: 13px; padding: 6px 2px; }
   .app[data-tab="studio"] .rk-book { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app[data-tab="studio"] :is(.op-stats article, .op-recipe article, .olab dl > div, .rk-book span) { padding: 11px 12px; }
   .app[data-tab="studio"] .rk-book span + span { padding-left: 12px; }
   .app[data-tab="studio"] .olab dl > div { text-align: left; }
+  .app[data-tab="studio"] :is(.op-stats b, .op-recipe b, .olab dd, .rk-book b) { font-size: 19px; }
+  .app[data-tab="studio"] :is(.olab-verdict strong, .sdk-play .sdk-value) { font-size: 23px; }
   .app[data-tab="studio"] .olab .olab-console { padding: 16px; }
   .app[data-tab="studio"] .stress .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .app[data-tab="studio"] .stress .choices button { padding: 6px 4px; }
 }
 @media (max-width: 370px) {
   .app[data-tab="studio"] .o7-switch a { padding: 0 3px; font-size: 12px; }
-  .app[data-tab="studio"] .o7-studio .op-panel > header nav a { font-size: 11.5px; }
+  .app[data-tab="studio"] .o7-studio .op-panel > header nav a { font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .app[data-tab="studio"] .o7-studio * { transition: none !important; }
@@ -270,7 +277,7 @@
 
 /* Factory allocation ring: ticker labels outside the ring, wider gaps between segments */
 .app[data-tab="studio"] .o7-ring { width: min(100%, 288px); margin: 4px auto 6px; }
-.app[data-tab="studio"] .o7-ring-label { font-size: 11px; font-weight: 700; letter-spacing: .02em; fill: var(--muted); }
+.app[data-tab="studio"] .o7-ring-label { font-size: 12px; font-weight: 700; letter-spacing: .02em; fill: var(--muted); }
 .app[data-tab="studio"] .o7-factory .weight-bar { height: 10px; }
 .app[data-tab="studio"] .o7-factory .weight-bar i + i { border-left-width: 3px; }
 
@@ -289,3 +296,25 @@
   .app[data-tab="studio"] :is(.o7-heading h1, .rk-title h1, .olab-intro h1, .sdk-play h1, .op-panel h1) { font-size: 28px; }
   .app[data-tab="studio"] :is(.olab-intro p, .sdk-play > header p, .rk-title p) { font-size: 14px; }
 }
+
+/* ---------- colour and touch fixes ---------- */
+/* green as text uses the ink shade (>= 4.5:1); the plain green stays for fills */
+.app[data-tab="studio"] .o7-studio .up { color: var(--st-ok); }
+/* Factory: a stock that is not in the basket shows an outline monogram instead of a faded one */
+.app[data-tab="studio"] .o7-name .badge { font-size: 13px !important; }
+/* short inline links stay on one line ("Stress test ↗", "Edit basket ↗") */
+.app[data-tab="studio"] .o7-studio :is(.o7-factory p a, .rk-plan a) { white-space: nowrap; }
+/* Touch screens: small links, info toggles and the scenario pager get a 44 px target.
+   Padding grows the hit area and an equal negative margin keeps the layout, so nothing moves. */
+@media (pointer: coarse) {
+  .app[data-tab="studio"] .o7-studio :is(p a, .rk-plan a, .olab-evidence a, .sdk-line > a) { padding-block: 13px; margin-block: -13px; }
+  .app[data-tab="studio"] .o7-studio .o7-proof { padding-block: 13px; margin: 3px 0 -13px; }
+  .app[data-tab="studio"] .o7-studio details.more > summary { position: relative; }
+  .app[data-tab="studio"] .o7-studio details.more > summary::before { content: ""; position: absolute; inset: -10px; border-radius: 50%; }
+  .app[data-tab="studio"] .olab-pager button { width: 44px; height: 44px; }
+}
+/* bold inside 600-weight text: 700, not the browser's "bolder" (900) */
+.app[data-tab="studio"] .o7-studio :is(.board-line b, .rk-slider b) { font-weight: 700; }
+/* receipt links stay neutral text (only status lines such as "Accepted then" are green) */
+.app[data-tab="studio"] .o7-studio .op-tx { color: var(--text); }
+.app[data-tab="studio"] .o7-studio .keeper-steps .op-tx { color: var(--muted); }

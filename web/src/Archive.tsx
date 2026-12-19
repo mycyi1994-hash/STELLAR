@@ -78,7 +78,7 @@ export function Archive({
               aria-pressed={symbol === sym}
               onClick={() => {
                 choose(symbol === sym ? "" : sym);
-                scrollTo({ top: 0, behavior: "smooth" });
+                scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
               }}
             >
               <Badge sym={sym} size={40} />

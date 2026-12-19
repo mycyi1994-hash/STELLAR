@@ -27,18 +27,8 @@ export type Range = "1D" | "1W" | "1M";
 export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M": 30 * 86400 };
 
 /* ---------- time and money ---------- */
-export function until(t: number, now: number) {
-  let s = Math.max(0, t - now);
-  let d = Math.floor(s / 86400);
-  s -= d * 86400;
-  let h = Math.floor(s / 3600);
-  let m = Math.ceil((s - h * 3600) / 60);
-  if (m === 60) [h, m] = [h + 1, 0];
-  if (h === 24) [d, h] = [d + 1, 0];
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${m}m`;
-  return `${m}m`;
-}
+/** One duration style everywhere ("1d 12h", "5h 20m", "45m"); kept in marketStatus.ts so node tests can load it. */
+export { until } from "./marketStatus";
 export function age(s: number) {
   s = Math.max(0, s);
   if (s < 60) return `${s}s`;

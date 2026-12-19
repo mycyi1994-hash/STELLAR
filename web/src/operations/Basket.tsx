@@ -231,7 +231,7 @@ export default function Basket({ account, onboard }: StudioProps) {
                 {assets.map((a, i) => (
                   <div key={a.code}>
                     <dt>Wallet · {a.code}</dt>
-                    <dd>{display(snapshot.available[i])}</dd>
+                    <dd>{fmt(snapshot.available[i], 7, 2)}</dd>
                   </div>
                 ))}
                 <div>

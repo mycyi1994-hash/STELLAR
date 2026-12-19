@@ -2,11 +2,13 @@
 // donut. They only draw what they are given.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
+import { money } from "./lib";
 
 export type Pt = { t: number; v: number };
 export type Mark = { t: number; v: number; buy: boolean; you: boolean };
 
-// Colors to tell the seven stocks apart at a glance (not their logos).
+// Colors to tell the seven stocks apart at a glance (not their logos). AAPL's silver is too pale for
+// text on white, so theme.css swaps it for a darker grey in the light theme (matched on "d4d4dc").
 export const BRAND: Record<string, string> = {
   AAPL: "#d4d4dc",
   MSFT: "#22b5f2",
@@ -32,8 +34,7 @@ export function Fan({ components, usd, fee }: { components: { symbol: string; we
   const net = usd !== null && usd > fee ? usd - fee : null;
   const xs = components.map((_, i) => (320 * (i + 0.5)) / n);
   const cell = (bps: number) => {
-    const v = Number((net! * BigInt(bps)) / 10_000n) / 1e7;
-    return "$" + v.toFixed(v >= 10 ? 1 : 2);
+    return money(Number((net! * BigInt(bps)) / 10_000n) / 1e7);
   };
   return (
     <div className="fan" aria-label={`Your order splits into ${n} stocks`}>
@@ -47,8 +48,11 @@ export function Fan({ components, usd, fee }: { components: { symbol: string; we
       <ol style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
         {components.map((c) => (
           <li key={c.symbol} style={{ ["--b" as string]: BRAND[c.symbol] ?? "#8a8f9c" }}>
-            <b>{c.symbol}</b>
-            <span>{net === null ? "—" : cell(c.weight_bps)}</span>
+            {/* one block per stock, so a stock's name and amount stay together when phones stagger the row */}
+            <div className="fan-cell">
+              <b>{c.symbol}</b>
+              <span>{net === null ? "—" : cell(c.weight_bps)}</span>
+            </div>
           </li>
         ))}
       </ol>
@@ -66,6 +70,24 @@ function useWidth<T extends HTMLElement>() {
     return () => ro.disconnect();
   }, []);
   return [ref, w] as const;
+}
+
+/** Round values inside [lo, hi] for an axis: the 1, 2 or 5 × 10^n step that gives the tick count
+ *  closest to `n` (ties take the larger step). */
+export function niceTicks(lo: number, hi: number, n = 5) {
+  const span = hi - lo || Math.abs(hi) || 1;
+  const mag = 10 ** Math.floor(Math.log10(span / n));
+  const count = (s: number) => Math.floor(hi / s + 1e-9) - Math.ceil(lo / s - 1e-9) + 1;
+  let step = mag;
+  for (const s of [1, 2, 5, 10, 20].map((k) => k * mag)) if (Math.abs(count(s) - n) <= Math.abs(count(step) - n)) step = s;
+  const out: number[] = [];
+  for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + step * 1e-9; i++) out.push(+(i * step).toPrecision(12));
+  return { ticks: out, step };
+}
+/** Axis label with as many decimals as the step needs: "$96", "$96.50", "1.5%". */
+export function axisLabel(v: number, step: number, unit: "USD" | "percent" = "USD") {
+  const dp = step >= 1 ? 0 : Math.ceil(-Math.log10(step) - 1e-9);
+  return unit === "percent" ? v.toFixed(dp) + "%" : money(v, dp && Math.max(2, dp));
 }
 
 const fmtTime = (t: number, long: boolean) =>
@@ -121,8 +143,8 @@ export function Chart(p: {
     const path = (q: Pt[]) => q.filter((r) => r.t >= t0 && r.t <= t1).map((r, i) => `${i ? "L" : "M"}${x(r.t).toFixed(1)},${y(r.v).toFixed(1)}`).join("");
     const line = path(pts);
     const area = `${line}L${w},${height}L0,${height}Z`;
-    const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hiV - lo) * i) / 4);
-    return { x, y, line, area, t0, t1, ticks, over: overlay ? path(overlay) : null };
+    const { ticks, step } = niceTicks(lo, hiV);
+    return { x, y, line, area, t0, t1, ticks, step, over: overlay ? path(overlay) : null };
   }, [pts, w, height, overlay, hline, floor]);
 
   const inspect = (i: number) => {
@@ -192,7 +214,7 @@ export function Chart(p: {
             {geo.ticks.map((v, i) => (
               <g key={i} transform={`translate(0 ${geo.y(v)})`}>
                 <line x2={w} />
-                <text x={w + 12} dy="0.35em">{v.toFixed(2)}</text>
+                <text x={w + 12} dy="0.35em">{axisLabel(v, geo.step, p.unit)}</text>
               </g>
             ))}
           </g>}
@@ -327,13 +349,47 @@ export function Qr({ text, size = 168 }: { text: string; size?: number }) {
   );
 }
 
+/** Calendar-aligned time ticks between two unix times, in the viewer's time zone: whole hours
+ *  (every 1, 2, 3, 4, 6 or 12 h) for a day, midnights (every 1 or 2 days, or Mondays) for longer
+ *  spans. The step is the smallest that keeps at most `max` ticks, so the spacing is always even. */
+export function timeTicks(first: number, last: number, day: boolean, max = 5): number[] {
+  const span = last - first;
+  if (!(span > 0)) return [];
+  const list = (step: number) => {
+    const out: number[] = [];
+    const d = new Date(first * 1000);
+    if (day) {
+      d.setMinutes(0, 0, 0);
+      while (d.getTime() / 1000 < first) d.setHours(d.getHours() + 1);
+      for (; d.getTime() / 1000 <= last; d.setHours(d.getHours() + 1)) if (d.getHours() % step === 0) out.push(d.getTime() / 1000);
+    } else {
+      d.setHours(0, 0, 0, 0);
+      while (d.getTime() / 1000 < first) d.setDate(d.getDate() + 1);
+      for (; d.getTime() / 1000 <= last; d.setDate(d.getDate() + 1)) {
+        const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+        if (step === 7 ? d.getDay() === 1 : n % step === 0) out.push(d.getTime() / 1000);
+      }
+    }
+    return out;
+  };
+  const steps = day ? [1, 2, 3, 4, 6, 12] : [1, 2, 7, 14];
+  for (const s of steps) {
+    const t = list(s);
+    if (t.length <= max) return t;
+  }
+  return list(steps[steps.length - 1]).filter((_, i, a) => i % Math.ceil(a.length / max) === 0);
+}
+
 export function TimeScale({pts,launch,day}:{pts:Pt[];launch?:number;day:boolean}) {
   if(pts.length<2) return <div className="small muted">No history in this range</div>;
   const first=pts[0].t, last=pts[pts.length-1].t;
   const format=new Intl.DateTimeFormat("en-US", day ?
-    {hour:"numeric",minute:"2-digit"} : {month:"short",day:"numeric"});
+    {hour:"numeric"} : {month:"short",day:"numeric"});
   return <div className="time-scale">
-    <div>{[0,1,2,3,4].map(i=><span key={i}>{format.format((first+(last-first)*i/4)*1000)}</span>)}</div>
+    <div className="ticks">{timeTicks(first,last,day).map(t=>{
+      const f=(t-first)/(last-first);
+      return <span key={t} className={f<0.08?"lead":f>0.92?"tail":undefined} style={{left:`${f*100}%`}}>{format.format(t*1000)}</span>;
+    })}</div>
     {launch && first<launch && <small>Before launch · reconstructed from historical prices</small>}
   </div>
 }

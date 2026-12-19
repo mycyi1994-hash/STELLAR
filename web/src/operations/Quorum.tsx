@@ -87,26 +87,6 @@ export default function Quorum() {
             <Tx id={s.verdict.tx} label="View verdict" />
           </div>
         </section>
-        <ToolRecord title="Recorded round prices">
-          <div className="op-table">
-            <div>
-              <span>Stock</span>
-              <span>Base</span>
-              <span>Arbitrum</span>
-            </div>
-            {s.feeds.index.quotes.map((q, i) => (
-              <div key={q.symbol}>
-                <b>{q.symbol}</b>
-                {groups.map((k) => (
-                  <span key={k} title={"Round " + s.feeds[k].quotes[i].round}>
-                    {fmt(BigInt(s.feeds[k].quotes[i].price), 8, 4)}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-          <small>Oldest confirmation {new Date(s.verdict.oldestConfirmed * 1000).toUTCString()} · USD</small>
-        </ToolRecord>
       </div>
       <aside className="op-stack">
         <section className="card">
@@ -117,7 +97,7 @@ export default function Quorum() {
             </Titled>
             <AddressLink id={live.contracts.guard} />
           </div>
-          <p>Demo workers stopped. The public sMAG7 vault uses one relayer.</p>
+          <p>Recorded test: its workers have since been retired. The public sMAG7 vault uses one relayer.</p>
           <Query load={latest} title="Check current feed age">
             {(result) => (
               <div className="op-stack">
@@ -162,6 +142,26 @@ export default function Quorum() {
             <Tx id={vault.createTx} label="Funded launch" />
           </div>
         </section>
+        <ToolRecord title="Recorded round prices">
+          <div className="op-table">
+            <div>
+              <span>Stock</span>
+              <span>Base</span>
+              <span>Arbitrum</span>
+            </div>
+            {s.feeds.index.quotes.map((q, i) => (
+              <div key={q.symbol}>
+                <b>{q.symbol}</b>
+                {groups.map((k) => (
+                  <span key={k} title={"Round " + s.feeds[k].quotes[i].round + " · $" + fmt(BigInt(s.feeds[k].quotes[i].price), 8, 4)}>
+                    {"$" + fmt(BigInt(s.feeds[k].quotes[i].price), 8, 2)}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+          <small>Oldest confirmation {new Date(s.verdict.oldestConfirmed * 1000).toUTCString()}</small>
+        </ToolRecord>
       </aside>
     </div>
   );

@@ -15,7 +15,7 @@ const Proof = lazy(() => import("./Proof"));
 const Operations = lazy(() => import("./operations"));
 const pages = [
   ["factory", "Factory", Blocks],
-  ["lab", "Demo lab", FlaskConical],
+  ["lab", "Guard lab", FlaskConical],
   ["risk", "LP risk", Scale],
   ["sdk", "API", Code2],
   ["ops", "Ops", Activity],

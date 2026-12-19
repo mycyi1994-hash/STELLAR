@@ -3,13 +3,13 @@
 .o7-studio .o7-switch a { min-height: 44px; }
 .o7-studio .o7-heading h1,
 .o7-studio .op-panel h1, .o7-studio .olab h1, .o7-studio .rk h1,
-.o7-studio .sdk-play h1 { font-size: clamp(26px, 3vw, 36px); letter-spacing: -.045em; line-height: 1.16; }
+.o7-studio .sdk-play h1 { font-size: 34px; letter-spacing: -.045em; line-height: 1.16; }
 .o7-studio :is(.op-panel, .o7-factory, .rk, .olab, .sdk-play) small { font-size: 13px; line-height: 1.45; }
 .o7-studio :is(.chip, .op-toggle button, .o7-presets button, .rk-source button, .op-panel header a) { min-height: 40px; }
 .o7-studio .op-panel .op-live button.chip { min-height: 42px; }
 .o7-studio .icon-btn.sm { min-width: 36px; min-height: 36px; }
 .o7-studio summary {
-  font-size: 14px; font-weight: 650; line-height: 1.5; cursor: pointer; color: var(--text);
+  font-size: 14px; font-weight: 600; line-height: 1.5; cursor: pointer; color: var(--text);
   padding: 12px 0; overflow-wrap: anywhere;
 }
 .o7-studio summary::marker { color: var(--yellow); }
@@ -21,7 +21,7 @@
 }
 .tool-status strong { font-size: 16px; color: var(--yellow); line-height: 1.35; }
 .o7-studio .tool-status.open { background: #46ebaa0a; border-color: var(--green); }
-.tool-status.open strong { color: var(--green); }
+.tool-status.open strong { color: var(--st-ok, var(--green-ink)); }
 
 /* Composer and vault directory */
 .allocation-track {
@@ -32,13 +32,14 @@
 .weight-bar i + i { border-left: 2px solid var(--panel); }
 .o7-studio .o7-inputs { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .o7-studio .o7-heading small { font-size: 13px; letter-spacing: normal; }
-.vault-value { font-size: clamp(22px,3vw,32px); font-weight: 700; letter-spacing: -.035em; }
+.vault-value { font-size: 28px; font-weight: 700; letter-spacing: -.035em; }
 .o7-studio .dir-tools { margin: 14px 0; }
+@media (max-width: 600px) { .vault-value { font-size: 23px; } }
 .dir-caution { font-size: 14px; line-height: 1.55; color: #c8ced9; margin-block: 14px; }
 .dir-caution strong { color: var(--yellow); }
 .o7-studio .dir-row { padding: 18px 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(190px,1fr) auto auto auto; }
-.dir-symbol { overflow-wrap: anywhere; font-size: 18px; }
-.dir-symbol em { font-weight: 650; font-style: normal; font-size: 13px; color: var(--yellow); }
+.dir-symbol { overflow-wrap: anywhere; font-size: 19px; }
+.dir-symbol em { font-weight: 600; font-style: normal; font-size: 13px; color: var(--yellow); }
 .dir-symbol small { color: var(--muted); display: block; margin-top: 4px; }
 .dir-addresses span { display: flex; align-items: center; justify-content: space-between; font-size: 14px; max-width: 230px; gap: 8px; color: #c5cddb; }
 .o7-studio .o7-directory .dir-open {
@@ -49,7 +50,7 @@
 
 /* Model inputs, outcomes and contract reads */
 .o7-studio .olab-console :is(.lab-reason,.lab-compare) { font-size: 14px; line-height: 1.5; margin: 10px 0; color: #c6cedc; }
-.o7-studio .olab-console .lab-compare { color: var(--text); font-weight: 650; }
+.o7-studio .olab-console .lab-compare { color: var(--text); font-weight: 600; }
 .o7-studio .olab-verify p { color: var(--muted); line-height: 1.45; font-size: 14px; }
 .o7-studio .stress .tool-status { margin: 16px 0; }
 .o7-studio .stress small { color: var(--muted); display: block; margin-top: 14px; }
@@ -61,7 +62,7 @@
 .sdk-select select { max-width: 60%; }
 .o7-studio .sdk-play .sdk-install { padding-block: 0; max-width: 100%; }
 .sdk-install[open] summary, .sdk-code[open] summary { color: var(--muted); }
-.o7-studio .sdk-play .sdk-stamp b { color: var(--green); font-size: 14px; }
+.o7-studio .sdk-play .sdk-stamp b { color: var(--st-ok, var(--green-ink)); font-size: 14px; }
 .o7-studio .sdk-play .sdk-stamp .sdk-sample { color: var(--yellow); }
 .o7-studio .sdk-play .sdk-response time { font-size: 13px; }
 .o7-studio .sdk-play .sdk-work .cta { margin-top: 8px; }
@@ -128,9 +129,9 @@
 .jump-plan { display: none; }
 .o7-summary, .basket-editor { scroll-margin-top: 92px; }
 .dir-preview { display: flex; align-items: center; gap: 3px 12px; flex-wrap: wrap; }
-.dir-preview small b { color: var(--green); }
+.dir-preview small b { color: var(--st-ok, var(--green-ink)); }
 .dir-preview button, .jump-plan {
-  font-size: 13px; font-weight: 650; color: var(--yellow); padding: 0; min-height: 36px;
+  font-size: 13px; font-weight: 600; color: var(--yellow); padding: 0; min-height: 36px;
   background: transparent; border: none; cursor: pointer;
 }
 .dir-preview button:hover, .jump-plan:hover { text-decoration: underline; }

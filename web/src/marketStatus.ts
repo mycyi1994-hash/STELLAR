@@ -7,13 +7,26 @@ export type MarketNotice = {
   detail: string;
 };
 
-// "Sun 20:00 New York (in 41h)", or null if the clock gave no reopening time.
+/** Time left until `t`, in the app's one duration style: "1d 12h", "5h 20m" or "45m". */
+export function until(t: number, now: number) {
+  let s = Math.max(0, t - now);
+  let d = Math.floor(s / 86400);
+  s -= d * 86400;
+  let h = Math.floor(s / 3600);
+  let m = Math.ceil((s - h * 3600) / 60);
+  if (m === 60) [h, m] = [h + 1, 0];
+  if (h === 24) [d, h] = [d + 1, 0];
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m}m`;
+  return `${m}m`;
+}
+
+// "Sun 20:00 New York (in 1d 12h)", or null if the clock gave no reopening time.
 export function reopening(nextOpen: bigint | number | undefined, now = Date.now() / 1000): string | null {
   const t = Number(nextOpen ?? 0);
   if (!t || t <= now) return null;
   const when = new Date(t * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-  const h = Math.round((t - now) / 3600);
-  return when.replace(",", "") + " New York (in " + (h < 1 ? "under an hour" : h + "h") + ")";
+  return when.replace(",", "") + " New York (in " + until(t, now) + ")";
 }
 
 /** The US market is closed (weekend, night, holiday), as opposed to the guard holding prices. */

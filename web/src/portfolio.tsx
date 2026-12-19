@@ -96,33 +96,7 @@ export function Portfolio(p: {
 }) {
   const { m, me, h, log, logErr, reloadLog, now, refresh, toast, trade } = p;
   const [loan, setLoan] = useState<Loan | null>(null);
-  if (!h)
-    return (
-      <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
-        <section className="main">
-          <div className="card worth">
-            <span className="sk sk-label" />
-            <span className="sk sk-big" />
-            <span className="sk sk-bar" />
-            <span className="sk sk-row" />
-            <span className="sk sk-row" />
-          </div>
-          <div className="card">
-            <span className="sk sk-label" />
-            <span className="sk sk-row" />
-            <span className="sk sk-row" />
-            <span className="sk sk-row" />
-          </div>
-        </section>
-        <aside className="side">
-          <div className="card">
-            <span className="sk sk-label" />
-            <span className="sk sk-big" />
-            <span className="sk sk-btn" />
-          </div>
-        </aside>
-      </div>
-    );
+  if (!h) return <Loading />;
   const nav = m.nav.nav;
   const value = (h.shares * nav) / P8;
   const pending = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * nav) / P8) : 0n;
@@ -153,7 +127,7 @@ export function Portfolio(p: {
         <div className="card worth">
           <div className="worth-top">
             <div className="worth-num">
-              <span className="worth-label">{m.nav.live ? "Portfolio value" : "Estimated value"}</span>
+              <span className="worth-label" title={m.nav.live ? undefined : "At the last confirmed sMAG7 price"}>Account value</span>
               <b>{money(usd7(total))}</b>
               {r && (
                 <span className={`chg ${r.pl >= 0n ? "up" : "down"}`} title="sMAG7 profit and loss, fees included">
@@ -207,6 +181,84 @@ export function Portfolio(p: {
         <Transfer m={m} me={me} h={h} refresh={refresh} toast={toast} onSent={reloadLog} />
       </aside>
     </div>
+  );
+}
+
+/** Reading balances: the signed-in page's own cards, at their final heights, so nothing jumps. */
+function Loading() {
+  return (
+    <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
+      <section className="main">
+        <div className="card worth pf-sk-worth">
+          <span className="sk sk-label" />
+          <span className="sk sk-big" />
+          <span className="sk sk-row" />
+        </div>
+        <div className="card pf-sk-under">
+          <span className="sk sk-label" />
+          <span className="sk sk-row" />
+        </div>
+        <div className="card pf-sk-acts">
+          <span className="sk sk-label" />
+          <span className="sk sk-row" />
+          <span className="sk sk-row" />
+        </div>
+      </section>
+      <aside className="side">
+        <div className="card pf-sk-trade">
+          <span className="sk sk-label" />
+          <span className="sk sk-big" />
+          <span className="sk sk-row" />
+          <span className="sk sk-btn" />
+        </div>
+        <div className="card pf-sk-xfer">
+          <span className="sk sk-row" />
+          <span className="sk sk-big" />
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+/** Before the first read: signed in, the balance page's cards; signed out, the welcome card. */
+export function PortfolioSkeleton({ signedIn }: { signedIn: boolean }) {
+  return (
+    <main className="view" aria-busy="true" aria-label="Loading">
+      {signedIn ? <Loading /> : (
+        <section className="welcome-account pf-sk-welcome pf-loading">
+          <div className="account-copy">
+            <span className="eyebrow"><Wallet size={16} /> Portfolio</span>
+            <h1>Your test portfolio</h1>
+            <p>Track your sMAG7, borrow on Blend and review past trades.</p>
+            <span className="sk sk-row" />
+            <span className="sk sk-btn" />
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
+
+/** Stellar testnet unreachable: the page title, the app's offline notice (`children`: demo link
+ * and retry), and, with an account on this device, its address to receive on. No network needed. */
+export function PortfolioOffline({ me, children }: { me: Account | null; children: ReactNode }) {
+  return (
+    <main className="view">
+      <div className={me ? "grid portfolio-grid pf-offline" : "portfolio-grid pf-offline solo"}>
+        <section className="main">
+          <header className="pf-head">
+            <h1>Your test portfolio</h1>
+            <p>Balances need Stellar testnet. Your account stays on this device.</p>
+          </header>
+          {children}
+        </section>
+        {me && (
+          <aside className="side">
+            <div className="card xfer"><Receive me={me} /></div>
+          </aside>
+        )}
+      </div>
+    </main>
   );
 }
 
@@ -408,16 +460,7 @@ function Transfer(p: { m: Market; me: Account; h: Holdings; refresh: () => Promi
         </button>
       </div>
       {mode === "receive" ? (
-        <div className="receive">
-          <Qr text={me.address} size={112} />
-          <div className="receive-id">
-            <small>Your Stellar address</small>
-            <div className="addr-line">
-              <code title={me.address}>{short(me.address)}</code>
-              <CopyButton text={me.address} label="Copy address" />
-            </div>
-          </div>
-        </div>
+        <Receive me={me} />
       ) : (
         <div className="send">
           <label className="field">
@@ -436,6 +479,22 @@ function Transfer(p: { m: Market; me: Account; h: Holdings; refresh: () => Promi
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Your address as a QR code and text: all local, so it shows offline too. */
+function Receive({ me }: { me: Account }) {
+  return (
+    <div className="receive">
+      <Qr text={me.address} size={112} />
+      <div className="receive-id">
+        <small>Your Stellar address</small>
+        <div className="addr-line">
+          <code title={me.address}>{short(me.address)}</code>
+          <CopyButton text={me.address} label="Copy address" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -461,11 +520,13 @@ function Refill({ me, refresh, toast, onDone }: { me: Account; now: number; refr
     }
   };
   return (
-    <button className="refill-btn" disabled={busy || left === 0} onClick={go} aria-label="Get $1,000 of testnet USDC"
-      title="Circle's testnet USDC, bought on the Stellar DEX with test XLM from Friendbot">
-      {busy ? <LoaderCircle className="spin-ico" size={16} /> : <Plus size={16} />}
-      <span>Add $1,000</span>
-      {left !== null && <small>{left} left</small>}
-    </button>
+    <div className="pf-refill">
+      <button className="refill-btn" disabled={busy || left === 0} onClick={go} aria-describedby="refill-left"
+        title="Circle's testnet USDC, bought on the Stellar DEX with test XLM from Friendbot">
+        {busy ? <LoaderCircle className="spin-ico" size={16} /> : <Plus size={16} />}
+        <span>Add $1,000 test USDC</span>
+      </button>
+      {left !== null && <small id="refill-left" className="refill-left">{left === 1 ? "1 refill left" : `${left} refills left`}</small>}
+    </div>
   );
 }

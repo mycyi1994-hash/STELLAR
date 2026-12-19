@@ -1,13 +1,13 @@
 .sdk-play { display:grid; gap:18px; min-width:0; margin-block:12px; }
 .sdk-play h1, .sdk-play h3, .sdk-play p, .sdk-play pre { margin:0; }
-.sdk-play h1 { font-size:clamp(26px,4vw,34px); letter-spacing:-.04em; }
+.sdk-play h1 { font-size:34px; letter-spacing:-.04em; }
 .sdk-play p { font-size:14px; color:#a9a9ba; line-height:1.55; overflow-wrap:anywhere; }
 .sdk-play header > div:first-child p { margin-top:5px; }
 .sdk-play .sdk-line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
 .sdk-play h3, .sdk-play span, .sdk-play a, .sdk-play .sdk-copy { display:inline-flex; align-items:center; gap:7px; }
-.sdk-play h3 { font-size:17px; }
+.sdk-play h3 { font-size:16px; }
 .sdk-play h3 svg { color:var(--muted); }
-.sdk-play a { text-decoration:none; font-size:13px; color:var(--text); font-weight:650; }
+.sdk-play a { text-decoration:none; font-size:13px; color:var(--text); font-weight:600; }
 .sdk-play a:hover { text-decoration:underline; }
 .sdk-play .sdk-install { font-size:13px; padding:10px 14px; border-radius:16px; background:var(--panel); min-width:0; }
 .sdk-play .sdk-install code { background:none; padding:0; color:#c8c8d8; overflow-wrap:anywhere; }
@@ -15,7 +15,7 @@
 .sdk-play .sdk-copy:hover { color:var(--text); }
 .sdk-play .sdk-grid { display:grid; grid-template-columns:186px minmax(0,1.15fr) minmax(0,1fr); gap:14px; align-items:start; }
 .sdk-play .sdk-methods { display:grid; gap:4px; padding:10px; }
-.sdk-play .sdk-methods button, .sdk-play .sdk-tickers button { border:1px solid transparent; background:none; color:#c2c2d2; border-radius:14px; font-size:14px; font-weight:650; display:flex; align-items:center; justify-content:space-between; padding:12px 10px; }
+.sdk-play .sdk-methods button, .sdk-play .sdk-tickers button { border:1px solid transparent; background:none; color:#c2c2d2; border-radius:14px; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:space-between; padding:12px 10px; }
 .sdk-play .sdk-methods button[aria-pressed=true] { color:var(--text); background:var(--panel-2); border-color:#39394a; }
 .sdk-play .sdk-methods button[aria-pressed=true] svg { color:var(--text); }
 .sdk-play .sdk-methods button:hover, .sdk-play .sdk-tickers button:hover { color:white; background:var(--panel-2); }
@@ -25,7 +25,7 @@
 .sdk-play .sdk-tickers button[aria-pressed=true] { color:var(--text); border-color:currentColor; background:#ffffff0a; }
 .sdk-play .sdk-meta, .sdk-play .sdk-stamp, .sdk-play time { font-size:12px; color:#aaaabc; }
 .sdk-play .sdk-sample { color:var(--muted); }
-.sdk-play .sdk-value { font-size:clamp(20px,2.2vw,24px); font-weight:750; margin-top:7px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.sdk-play .sdk-value { font-size:23px; font-weight:750; margin-top:7px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .sdk-play pre { display:block; background:var(--bg); border-radius:14px; padding:16px; color:#dcdcf3; font:13px/1.7 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:380px; overflow:auto; }
 .sdk-play .sdk-work pre { color:#b5dfca; margin-top:-9px; }
 .sdk-play .sdk-response p { font-size:13px; }

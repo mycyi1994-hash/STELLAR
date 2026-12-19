@@ -285,7 +285,7 @@ export default function Proof({market}:{market:Market|null}) {
           </dl>
           <Receipt tx={early.tx} label="Guard verdict" />
           <a className="o7-ticket" href="#studio/lab">
-            Demo lab <ArrowUpRight size={13} />
+            Guard lab <ArrowUpRight size={13} />
           </a>
         </section>
       </div>

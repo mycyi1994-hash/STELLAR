@@ -1,6 +1,6 @@
 /* Secondary evidence can be collapsed independently on smaller screens. */
 .o7-studio .tool-record { display: block; align-self: start; min-width: 0; }
-.o7-studio .tool-record > summary { font-size: 17px; letter-spacing: -.02em; padding: 0; }
+.o7-studio .tool-record > summary { font-size: 16px; letter-spacing: -.02em; padding: 0; }
 .o7-studio .record-body { display: grid; margin-top: 16px; gap: 14px; min-width: 0; }
 .o7-studio .proof-board .record-body { gap: 0; }
 .o7-studio .audit-cell[aria-pressed] { min-height: 40px; font-family: inherit; cursor: pointer; }
@@ -14,13 +14,13 @@
 .lot-controls { display: grid; grid-template-columns: 44px minmax(48px, 70px) 44px; align-items: center; border: 1px solid var(--line); border-radius: 13px; background: var(--bg); }
 .lot-controls button { display: grid; place-items: center; min-height: 44px; color: var(--yellow); border: 0; background: transparent; }
 .lot-controls button:disabled { color: var(--muted); }
-.op-panel .op-form .lot-controls input { padding: 6px 0; border: 0; text-align: center; font-size: 20px; }
+.op-panel .op-form .lot-controls input { padding: 6px 0; border: 0; text-align: center; font-size: 19px; }
 .lot-basis { color: var(--muted); }
 .lot-supply { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #c4cedc; }
 .lot-supply svg { color: var(--green); }
 .reserve-form .op-quote { gap: 5px; }
 .reserve-form .op-quote strong { font-size: 15px; }
-.reserve-form .op-quote .op-line:last-child strong { color: var(--yellow); }
+.reserve-form .op-quote .op-line:last-child strong { color: var(--st-gold, var(--yellow)); }
 .exposure-compare { display: grid; gap: 6px; padding-block: 7px; }
 .exposure-compare > div { display: grid; grid-template-columns: 54px 1fr 48px; align-items: center; gap: 8px; }
 .exposure-compare b { text-align: right; font-variant-numeric: tabular-nums; }
@@ -55,7 +55,7 @@
   font-variant-numeric: tabular-nums; font-size: 14px;
 }
 .vault-allocation :is(th, td) { padding: 10px 0; border-block-end: 1px solid var(--hair); }
-.vault-allocation thead th, .vault-allocation td:last-child { color: var(--muted); font-weight: 550; }
+.vault-allocation thead th, .vault-allocation td:last-child { color: var(--muted); font-weight: 600; }
 .vault-allocation th:first-child { text-align: left; }
 .vault-allocation th i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; }
 .filter-result, .scenario-steps { display: flex; align-items: center; justify-content: space-between; gap: 5px; }

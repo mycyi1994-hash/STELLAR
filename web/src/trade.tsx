@@ -1,7 +1,7 @@
 // Getting started, and buying or selling sMAG7: the order card follows an order from placed to
 // filled, and a fill raises a browser notification when the page is in the background.
-import { ReactNode, useEffect, useState } from "react";
-import { ArrowRight, Check, ChevronDown, CircleDollarSign, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet, X } from "lucide-react";
+import { ReactNode, useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, ChevronDown, CircleDollarSign, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
@@ -311,27 +311,26 @@ export function StartPanel({ amt, setAmt, start, nav, components }: {
 
 function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: number; busy: string | null; act: Act }) {
   const { m, g, me, h, now, busy, act } = p;
+  const [asking, setAsking] = useState(false);
+  const back = useRef(false);
   const o = h.order!;
   const waited = now - Number(o.placed_at);
   const priceIn = h.ready;
   const closed = g.tone === "closed";
+  const locked = !!busy || (priceIn && !closed);
   const mid: ReactNode = closed ? <Moon size={20} /> : waited < FILL_DELAY ? <Countdown left={FILL_DELAY - waited} total={FILL_DELAY} /> : <Radio size={20} className="pulse-ico" />;
   const steps: Step[] = [
     { icon: <Check size={20} />, label: "Placed", state: "done" },
-    { icon: mid, label: closed ? until(Number(m.nav.next_open), now) : "Price", state: priceIn ? "done" : "now" },
+    { icon: mid, label: closed ? "in " + until(Number(m.nav.next_open), now) : "Price", state: priceIn ? "done" : "now" },
     { icon: <OrbitIcon size={20} />, label: "Filled", state: priceIn ? "now" : "todo" },
   ];
+  // Cancelling takes two taps: the first asks, the second signs. Keep is the default focus.
+  const cancel = async () => {
+    if (await act("cancel", (w) => w.vault.cancel({ user: me.address }), "Cancelled")) return;
+    setAsking(false);
+  };
   return (
     <div className="card order">
-      <button
-        className="icon-btn cancel"
-        disabled={!!busy || (priceIn && !closed)}
-        onClick={() => act("cancel", (w) => w.vault.cancel({ user: me.address }), "Cancelled")}
-        aria-label="Cancel order"
-        title="Cancel order"
-      >
-        {busy === "cancel" ? <LoaderCircle className="spin-ico" size={18} /> : <X size={18} />}
-      </button>
       <span className="order-kind">{o.buy ? "Buy order" : "Sell order"}</span>
       <div className="order-amt">
         {o.buy ? (
@@ -345,6 +344,20 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
         )}
       </div>
       <Track steps={steps} />
+      {asking && !(priceIn && !closed) ? (
+        <div className="order-confirm" role="group" aria-label="Cancel this order?">
+          <span>Cancel this order?</span>
+          <button className="order-btn" autoFocus disabled={!!busy} onClick={() => { back.current = true; setAsking(false); }}>Keep</button>
+          <button className="order-btn danger cancel-yes" disabled={!!busy} onClick={() => void cancel()}>
+            {busy === "cancel" ? <LoaderCircle className="spin-ico" size={18} aria-label="Cancelling" /> : "Yes, cancel"}
+          </button>
+        </div>
+      ) : (
+        <button className="order-btn cancel" disabled={locked} onClick={() => setAsking(true)}
+          ref={(el) => { if (el && back.current) { back.current = false; el.focus(); } }}>
+          Cancel order
+        </button>
+      )}
     </div>
   );
 }

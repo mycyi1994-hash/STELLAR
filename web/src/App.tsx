@@ -8,13 +8,13 @@ import { Play, Shapes, Check, ExternalLink, KeyRound, Layers, RefreshCw, Server,
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
-import { GuardTab } from "./guard";
+import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { GuardNotice, ProofLink } from "./MarketIntro";
 import { Position, PriceView, Stats, Stocks } from "./market";
-import { Portfolio, PortfolioWelcome } from "./portfolio";
-import { PoolTab } from "./pool";
+import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
+import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { Onboard, StartPanel, Trade, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
 import { ThemeToggle } from "./theme";
@@ -231,7 +231,7 @@ export function App() {
           {!me && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
           <span className="market-network"><span />Testnet</span>
           <ThemeToggle />
-          <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Try demo</a>
+          <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Practice</a>
           {me && <AccountChip me={me} onForget={forget} />}
         </div>
       </header>
@@ -245,7 +245,6 @@ export function App() {
               {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
               {me && <Position m={m} h={h} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
-              <Stats m={m} focus={focus} now={now}/>
             </> : <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>}
           </div>
           <aside className="mk-side">
@@ -255,18 +254,24 @@ export function App() {
                 <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
                 <small className="muted">Simulation · No wallet needed</small>
               </div>}
+            {m && g && <Stats m={m} focus={focus} now={now}/>}
             <ProofLink />
           </aside>
         </main>
       )}
-      {tab !== "studio" && tab !== "market" && offline && (!mErr && !m ? <Skeleton/> :
-        <div className="card center error">
-          <Server size={28} />
-          <p>Stellar testnet unreachable</p>
-          <a href="#demo">Open the offline demo</a>
-          <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>
-        </div>
-      )}
+      {tab !== "studio" && tab !== "market" && offline && (() => {
+        // Loading: each page's own skeleton. Offline: what needs no network, with the notice in it.
+        if (!mErr && !m) return tab === "guard" ? <GuardSkeleton /> : tab === "pool" ? <PoolSkeleton /> : <PortfolioSkeleton signedIn={!!me} />;
+        const card = (
+          <div className="card center error">
+            <Server size={28} />
+            <p>Stellar testnet unreachable</p>
+            <a href="#demo">Practice</a>
+            <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>
+          </div>
+        );
+        return tab === "guard" ? <GuardOffline hist={hist} now={now}>{card}</GuardOffline> : tab === "pool" ? <PoolOffline>{card}</PoolOffline> : <PortfolioOffline me={me}>{card}</PortfolioOffline>;
+      })()}
       {tab !== "studio" && tab !== "market" && m && g && (
         <main key={tab} className="view">
           {tab === "portfolio" &&

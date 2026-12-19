@@ -96,6 +96,7 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Back from Blend", { timeout: 60_000 });
   } else {
     await page.click(".order .cancel");
+    await page.click(".order .cancel-yes");
     await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
     await expect(page.locator(".hold-total")).toHaveText("$1,000.00", { timeout: 30_000 });
     await tab(page, "Portfolio");
@@ -166,6 +167,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought", { timeout: 60_000 });
   } else {
     await page.click(".order .cancel");
+    await page.click(".order .cancel-yes");
     await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
   }
   expect(errors).toEqual([]);

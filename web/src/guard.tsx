@@ -14,9 +14,20 @@ import { Badge, Chart, Pt, TimeScale } from "./viz";
 const MAX_AGE = DEPLOY.guard.max_age;
 const DOLLAR_LIMIT = DEPLOY.guard.dollar.Checked.max_depeg_bps;
 
+/** The page title, shared by the live, offline and loading Guard pages. */
+function GuardHead() {
+  return (
+    <header className="gd-head">
+      <h1>Price guard</h1>
+      <p>Checks every price before an order fills.</p>
+    </header>
+  );
+}
+
 export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: History | null; now: number }) {
   return (
     <div className="guard-tab">
+      <GuardHead />
       <Hero m={m} g={g} now={now} />
       <div className="grid2 guard-panels">
         <GapNow m={m} now={now} />
@@ -26,6 +37,45 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
       <Proof />
       <Pipeline m={m} now={now} />
     </div>
+  );
+}
+
+/** Stellar testnet unreachable: what needs no network still shows. The calendar and the gap
+ * archive come from the bundled history file, the scripted run and the contracts are static.
+ * `children` is the app's offline notice (demo link and retry). */
+export function GuardOffline({ hist, now, children }: { hist: History | null; now: number; children: ReactNode }) {
+  return (
+    <main className="view">
+      <div className="guard-tab gd-offline">
+        <GuardHead />
+        <div className={hist?.sessions?.length ? "grid2 guard-panels" : "guard-panels gd-solo"}>
+          {children}
+          {hist?.sessions?.length ? <Calendar hist={hist} now={now} /> : null}
+        </div>
+        <GapHistory hist={hist} now={now} live={null} />
+        <Proof />
+        <Pipeline m={null} now={now} />
+      </div>
+    </main>
+  );
+}
+
+/** Before the first read: the page's own cards, at their final heights, so nothing jumps. */
+export function GuardSkeleton() {
+  return (
+    <main className="view" aria-busy="true" aria-label="Loading">
+      <div className="guard-tab gd-loading">
+        <GuardHead />
+        <div className="card gd-sk gd-sk-hero"><span className="sk sk-label" /><span className="sk sk-big" /><span className="sk sk-row" /></div>
+        <div className="grid2 guard-panels">
+          <div className="card gd-sk gd-sk-panel"><span className="sk sk-label" /><span className="sk sk-row" /><span className="sk sk-row" /><span className="sk sk-row" /></div>
+          <div className="card gd-sk gd-sk-panel"><span className="sk sk-label" /><span className="sk sk-row" /><span className="sk sk-row" /><span className="sk sk-row" /></div>
+        </div>
+        <div className="card gd-sk gd-sk-hist"><span className="sk sk-label" /><span className="sk sk-big" /></div>
+        <div className="card gd-sk gd-sk-fold"><span className="sk sk-label" /></div>
+        <div className="card gd-sk gd-sk-fold"><span className="sk sk-label" /></div>
+      </div>
+    </main>
   );
 }
 
@@ -59,7 +109,6 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   return (
     <section className={`card hero gd-hero ${g.tone} ${g.paused ? "paused" : ""}`} data-state={state} aria-label="Price guard status">
       <div className="gd-verdict">
-        <span className="gd-pill"><i /> Price guard</span>
         <div className="hero-word">
           <span className="gd-mark" aria-hidden>{big}</span>
           <b>{notice.title}</b>
@@ -75,7 +124,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
             <span className="gd-v">
               <b>{c.v}</b>
               {c.of && <small> / {c.of}</small>}
-              {c.note && <small> {c.note}</small>}
+              {c.note && <small className="gd-note"> {c.note}</small>}
             </span>
             {c.meter !== undefined && (
               <span className="gd-meter" aria-hidden>
@@ -90,7 +139,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
 }
 
 /* ---------- three weeks of sessions, from the MarketClock contract ---------- */
-type Day = { t: number; d: number; open: [number, number][]; kind: "open" | "weekend" | "holiday" | "early"; past: boolean; today: boolean };
+type Day = { t: number; d: number; open: [number, number][]; kind: "open" | "weekend" | "holiday" | "early" | "unknown"; past: boolean; today: boolean };
 
 function Calendar({ hist, now }: { hist: History | null; now: number }) {
   const [sessions, setSessions] = useState<[number, number][] | null>(null);
@@ -111,6 +160,9 @@ function Calendar({ hist, now }: { hist: History | null; now: number }) {
   }, [start, hist]);
   const days: Day[] = useMemo(() => {
     if (!sessions) return [];
+    // Read from the bundled archive (not the contract), the calendar only knows the days up to its
+    // last recorded session; later days are shown as unknown, not as closed.
+    const known = live ? Infinity : Math.max(0, ...sessions.map(([, b]) => b));
     const out: Day[] = [];
     for (let i = 0; i < 21; i++) {
       const p = nyParts(start + i * 86400 + 43200);
@@ -122,11 +174,11 @@ function Calendar({ hist, now }: { hist: History | null; now: number }) {
       // A weekday's own session ends at 20:00 New York, or 13:00 on an early close.
       const dayOpen = open.some(([a, b]) => a < 0.5 && b > 0.5);
       const early = open.some(([a, b]) => a < 0.5 && Math.abs(b - 13 / 24) < 0.02);
-      const kind = !weekday ? "weekend" : !dayOpen ? "holiday" : early ? "early" : "open";
+      const kind = t >= known ? "unknown" : !weekday ? "weekend" : !dayOpen ? "holiday" : early ? "early" : "open";
       out.push({ t, d: p.d, open, kind, past: t < todayStart, today: t === todayStart });
     }
     return out;
-  }, [sessions, start, todayStart]);
+  }, [sessions, start, todayStart, live]);
   const nowF = (now - todayStart) / 86400;
   return (
     <div className="card cal">
@@ -149,7 +201,7 @@ function Calendar({ hist, now }: { hist: History | null; now: number }) {
             </span>
           ))}
           {days.map((d) => (
-            <div key={d.t} className={`cal-day ${d.kind}${d.today ? " today" : ""}${d.past ? " past" : ""}`} title={`${new Date(d.t * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" })} · ${d.kind === "holiday" ? "NYSE holiday" : d.kind === "early" ? "Early close 1pm" : d.kind === "weekend" ? "Weekend" : "Open"}`}>
+            <div key={d.t} className={`cal-day ${d.kind}${d.today ? " today" : ""}${d.past ? " past" : ""}`} title={`${new Date(d.t * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" })} · ${d.kind === "holiday" ? "NYSE holiday" : d.kind === "early" ? "Early close 1pm" : d.kind === "weekend" ? "Weekend" : d.kind === "unknown" ? "Not in the archive" : "Open"}`}>
               <b>{d.d}</b>
               <span className="cal-bar">
                 {d.open.map(([a, b], k) => (
@@ -157,7 +209,7 @@ function Calendar({ hist, now }: { hist: History | null; now: number }) {
                 ))}
                 {d.today && nowF >= 0 && nowF <= 1 && <em style={{ left: `${nowF * 100}%` }} />}
               </span>
-              <small>{d.kind === "holiday" ? "Holiday" : d.kind === "early" ? "1pm" : d.today ? "Today" : " "}</small>
+              <small>{d.kind === "holiday" ? <><span className="cal-long">Holiday</span><span className="cal-short">Off</span></> : d.kind === "early" ? "1pm" : d.today ? "Today" : " "}</small>
             </div>
           ))}
         </div>
@@ -176,6 +228,8 @@ function ymdAfter(y: number, m: number, d: number, n: number): [number, number, 
 }
 
 /* ---------- each stock's agreeing prices now ---------- */
+/** Two-letter source tags, so they never read like the one-letter stock monograms beside them. */
+const SOURCE_TAG = ["CB", "BN", "AR"] as const;
 function GapNow({ m, now }: { m: Market; now: number }) {
   const pick = (i: number) => m.sources?.[i];
   const [prices, setPrices] = useState(false);
@@ -216,7 +270,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
               </> : <>
                 {pairs && (
                   <span className="gd-pair" aria-label={by ? `Agreed: ${by}` : "Sources"}>
-                    {[0, 1, 2].map((k) => <i key={k} className={p && (p.price === k || p.check === k) ? "on" : ""}>{SOURCE[k][0]}</i>)}
+                    {[0, 1, 2].map((k) => <i key={k} className={p && (p.price === k || p.check === k) ? "on" : ""} title={SOURCE[k]}>{SOURCE_TAG[k]}</i>)}
                   </span>
                 )}
                 <span className="gap-bar">
@@ -231,7 +285,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
       </div>
       {pairs && !prices && (
         <div className="legend gd-key" aria-label="Price sources">
-          {SOURCE.slice(0, 3).map((s) => <span key={s}><i className="gd-chip">{s[0]}</i> {s}</span>)}
+          {SOURCE.slice(0, 3).map((s, k) => <span key={s}><i className="gd-chip">{SOURCE_TAG[k]}</i> {s}</span>)}
         </div>
       )}
     </div>
@@ -239,14 +293,16 @@ function GapNow({ m, now }: { m: Market; now: number }) {
 }
 
 /* ---------- the gap over time ---------- */
-function GapHistory({ hist, now, live }: { hist: History | null; now: number; live: number }) {
+function GapHistory({ hist, now, live }: { hist: History | null; now: number; live: number | null }) {
   const [range, setRange] = useState<Range>("1W");
   const [hover, setHover] = useState<Pt | null>(null);
   const narrow = useNarrow();
   const series = useMemo(() => (hist ? gapSeries(hist) : []), [hist]);
   const data = useMemo(() => {
     if (!hist || series.length === 0) return null;
-    const from = now - RANGES[range];
+    // Offline, the archive's last sample stands in for now.
+    const ref = live === null ? hist.t0 + (hist.n - 1) * hist.step : now;
+    const from = ref - RANGES[range];
     const pts: Pt[] = [];
     let open = 0;
     let under = 0;
@@ -261,7 +317,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
     }
     // The archive is sampled from Chainlink rounds; end the line on the gap the guard sees now, so
     // the headline matches the card above.
-    if (pts.length && now > pts.at(-1)!.t) {
+    if (live !== null && pts.length && now > pts.at(-1)!.t) {
       pts.push({ t: now, v: live });
       if (inSession(hist.sessions, now)) {
         open++;
@@ -276,7 +332,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
       if (a > cur) shade.push([cur, a]);
       cur = Math.max(cur, b);
     }
-    if (cur < now) shade.push([cur, now]);
+    if (cur < ref) shade.push([cur, ref]);
     return { pts, shade, pass: open ? under / open : 1 };
   }, [hist, series, range, now, live]);
   if (!hist || !hist.checks) return null;
@@ -303,7 +359,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
         <>
           <div className="gaphist-top">
             <div className="gd-stat">
-              <small>{hover ? new Date(hover.t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Now"}</small>
+              <small>{hover || live === null ? new Date(shown.t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Now"}</small>
               <b className={shown.v > limit ? "down" : ""}>{shown.v.toFixed(2)}%</b>
             </div>
             <div className="gd-stat">
@@ -419,7 +475,7 @@ function Proof() {
 }
 
 /* ---------- how it is built ---------- */
-function Pipeline({ m, now }: { m: Market; now: number }) {
+function Pipeline({ m, now }: { m: Market | null; now: number }) {
   const rows: [ReactNode, string, string][] = [
     [<Clock size={16} />, "Market clock", C.clock],
     [<Radio size={16} />, "Coinbase prices", C.indexRelay],
@@ -452,7 +508,7 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
         </div>
         <div className="node relay" title="A relayer copies the prices to Stellar">
           <Server size={18} />
-          <span>Relayer · {age(now - Number(m.nav.oldest_check))}</span>
+          <span>{m ? `Relayer · ${age(now - Number(m.nav.oldest_check))}` : "Relayer"}</span>
         </div>
         <div className="pipe-arrow">
           <i />

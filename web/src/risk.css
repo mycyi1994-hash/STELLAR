@@ -1,7 +1,7 @@
 .rk { display: grid; gap: 18px; font-variant-numeric: tabular-nums; --rk-muted: #aaaabc; }
 .rk h1, .rk h2, .rk p, .rk dl, .rk dd { margin: 0; }
-.rk h1 { font-size: clamp(26px, 4vw, 34px); letter-spacing: -.04em; font-weight: 800; }
-.rk h2 { font-size: 17px; display: flex; align-items: center; gap: 9px; letter-spacing: -.025em; }
+.rk h1 { font-size: 34px; letter-spacing: -.04em; font-weight: 800; }
+.rk h2 { font-size: 16px; display: flex; align-items: center; gap: 9px; letter-spacing: -.025em; }
 .rk h2 svg { color: var(--muted); }
 .rk p { color: var(--rk-muted); font-size: 13px; line-height: 1.55; text-wrap: pretty; }
 .rk-title, .rk-line, .rk-source, .rk dl div, .rk-slider span, .rk-dates { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -15,7 +15,7 @@
 .rk-book { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-block: 1px solid var(--line); padding: 17px 0; }
 .rk-book span { display: grid; gap: 5px; color: var(--rk-muted); font-size: 13px; font-weight: 600; }
 .rk-book span + span { border-left: 1px solid var(--line); padding-left: clamp(14px, 2vw, 26px); }
-.rk-book b { font-size: clamp(20px, 2.5vw, 26px); line-height: 1.15; letter-spacing: -.04em; color: var(--text); overflow-wrap: anywhere; }
+.rk-book b { font-size: 23px; line-height: 1.15; letter-spacing: -.04em; color: var(--text); overflow-wrap: anywhere; }
 .rk-book span:last-child b { color: var(--text); }
 .rk-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(330px,34%); gap: 18px; }
 .rk-controls,.rk-policy,.rk-stress { display: flex; flex-direction: column; gap: 15px; }
@@ -32,23 +32,23 @@
 .rk-policy strong { font-size: 14px; }
 .rk-gains { display: grid; grid-template-columns: 1fr 1fr .8fr; gap: 8px; margin-top: 16px; }
 .rk-gains div { display: grid; gap: 3px; align-content: start; }
-.rk-gains b { font-size: clamp(18px, 3vw, 26px); letter-spacing: -.04em; overflow-wrap: anywhere; }
+.rk-gains b { font-size: 28px; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .rk-gains div:first-child b { color: var(--yellow); }
 .rk-gains span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--rk-muted); }
 .rk-gains i { display: inline-block; height: 3px; width: 15px; background: var(--yellow); border-radius: 2px; }
 .rk-gains div:nth-child(2) i { background: repeating-linear-gradient(90deg,#a7a7bd 0 4px,transparent 4px 6px); }
-.rk .rk-clock,.rk-dates { font-size: 11px; font-weight: 600; color: var(--rk-muted); margin: 10px 0; }
+.rk .rk-clock,.rk-dates { font-size: 12px; font-weight: 600; color: var(--rk-muted); margin: 10px 0; }
 .rk-dates { margin: 0 0 16px; }
 .rk .cross-time { display: none; }
 .rk details:not(.more) { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 13px; font-size: 13px; }
-.rk details:not(.more) > summary { cursor: pointer; font-weight: 650; }
+.rk details:not(.more) > summary { cursor: pointer; font-weight: 600; }
 .rk details:not(.more) p { margin: 9px 0; }
 .rk details a { color: var(--text); }
 .rk table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: right; }
 .rk th,.rk td { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .rk th:first-child { text-align: left; }
 .rk thead th { color: var(--rk-muted); font-size: 12px; font-weight: 600; }
-.rk tbody th { font-weight: 650; }
+.rk tbody th { font-weight: 600; }
 .rk tr:hover td,.rk tr:hover th { background: var(--panel-2); }
 @media (max-width: 860px) {
   .rk-grid { grid-template-columns: minmax(0, 1fr); }
@@ -59,11 +59,11 @@
   .rk, .rk-grid { gap: 14px; }
   .rk-book { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 17px; }
   .rk-book span:nth-child(3) { border: 0; padding: 0; }
-  .rk-gains span { font-size: 11px; gap: 4px; }
-  .rk-gains b { font-size: clamp(14px,4.5vw,20px); }
+  .rk-gains span { font-size: 12px; gap: 4px; }
+  .rk-gains b { font-size: 16px; }
   .rk-gains i { width: 10px; }
   .rk table { font-size: 12px; }
-  .rk-dates { font-size: 10px; gap: 4px; }
+  .rk-dates { font-size: 12px; gap: 4px; }
   .rk-slider { gap: 6px; }
   .rk-slider input::-webkit-slider-thumb { width: 20px; height: 20px; }
 }

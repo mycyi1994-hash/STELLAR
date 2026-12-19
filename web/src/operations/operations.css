@@ -22,7 +22,7 @@
 }
 .op-panel header small {
   font-weight: 750;
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.13em;
   color: var(--muted);
 }
@@ -35,12 +35,12 @@
   margin: 0;
 }
 .op-panel h1 {
-  font-size: clamp(28px, 4vw, 38px);
+  font-size: 34px;
   letter-spacing: -0.045em;
   margin-top: 4px;
 }
 .op-panel h2 {
-  font-size: 20px;
+  font-size: 19px;
   letter-spacing: -0.035em;
 }
 .op-panel h3 {
@@ -78,7 +78,7 @@
   background: none;
   padding: 11px 13px;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   border-radius: 11px;
   color: var(--op-mute);
   text-decoration: none;
@@ -124,7 +124,7 @@
 .op-recipe b,
 .op-stats b {
   display: block;
-  font-size: 25px;
+  font-size: 23px;
   letter-spacing: -0.04em;
 }
 .op-logo {
@@ -133,7 +133,7 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  font-size: 25px;
+  font-size: 23px;
   font-weight: 750;
   background: #2775ca;
   color: #fff;
@@ -171,7 +171,7 @@
   gap: 6px;
   font-weight: 600;
   font-size: 13px;
-  color: var(--green);
+  color: var(--st-ok, var(--green-ink));
 }
 .op-check > span {
   display: flex;
@@ -225,7 +225,7 @@
   width: 100%;
   min-width: 0;
   font: inherit;
-  font-size: 22px;
+  font-size: 23px;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--line);
@@ -249,7 +249,7 @@
   gap: 12px;
 }
 .op-form dd {
-  font-weight: 650;
+  font-weight: 600;
   font-size: 14px;
 }
 .op-meters progress {
@@ -279,7 +279,7 @@
   place-items: center;
   border-radius: 50%;
   background: #223e34;
-  color: var(--green);
+  color: var(--st-ok, var(--green-ink));
   width: 32px;
   height: 32px;
   font-weight: 750;
@@ -333,16 +333,16 @@
   }
   .op-recipe b,
   .op-stats b {
-    font-size: 20px;
+    font-size: 19px;
   }
   .op-recipe small,
   .op-stats small {
-    font-size: 11px;
+    font-size: 12px;
   }
   .op-logo {
     width: 30px;
     height: 30px;
-    font-size: 17px;
+    font-size: 16px;
   }
   .op-logo.USDC {
     outline-offset: -4px;
@@ -359,7 +359,7 @@
     display: grid;
   }
   .op-panel h2 {
-    font-size: 18px;
+    font-size: 19px;
   }
   .op-layout {
     gap: 12px;

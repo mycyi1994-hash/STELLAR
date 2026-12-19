@@ -1,7 +1,7 @@
-import { useNarrow } from "./lib";
+import { money, useNarrow } from "./lib";
 import { useRef, useState } from "react";
 import { Braces, Check, ChevronRight, CodeXml, Copy, Download, ExternalLink, LoaderCircle, Play, Terminal } from "lucide-react";
-import { Orbit7, collateralCheck, SYMBOLS, formatPrice, jsonReplacer, reasonName, verifyVerdict, type Verdict, type NavInfo, type PriceData, type Symbol as Ticker } from "../../sdk/src";
+import { Orbit7, collateralCheck, SYMBOLS, jsonReplacer, reasonName, verifyVerdict, type Verdict, type NavInfo, type PriceData, type Symbol as Ticker } from "../../sdk/src";
 import recording from "../../sdk/test/recording.json";
 import pkg from "../../sdk/package.json";
 import { contractUrl } from "./chain";
@@ -39,15 +39,18 @@ function request(ticker: Ticker) {
 }
 type Output = { data: unknown; at: string; duration: number } | { error: string };
 
+// 8-decimal price -> "$1,234.57". The raw JSON below keeps full precision.
+const usd8 = (raw: unknown) => money(Number(BigInt(String(raw))) / 1e8);
+
 function describe(method: Method, data: unknown) {
   if (data == null) return "No quote available";
   if (Array.isArray(data)) return `${data.length} components`;
   const d = data as Record<string, unknown>;
   if (method === "credit") return String(d.reason);
-  if (method === "price" || method === "sep") return "$" + formatPrice(BigInt(String(d.price)));
+  if (method === "price" || method === "sep") return usd8(d.price);
   if (method === "status") return ["Open", "Weekend", "Holiday", "Early close", "Outside calendar"][Number(d.state)];
   if (method === "verdict") return "Guard · " + reasonName(Number(d.reason));
-  if (method === "nav") return d.live ? "$" + formatPrice(BigInt(String(d.nav))) : reasonName(Number(d.blocked_by));
+  if (method === "nav") return d.live ? usd8(d.nav) : reasonName(Number(d.blocked_by));
   if (method === "pool") return `${Number(d.exposure_bps) / 100}% exposure`;
   return `${Number(d.max_gap_bps) / 100}% gap limit`;
 }

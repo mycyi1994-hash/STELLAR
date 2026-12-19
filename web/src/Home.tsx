@@ -4,7 +4,7 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
 import {
   ArrowRight, ArrowUpRight, BadgeCheck, CalendarClock, Check, CircleDollarSign, Clock3, FileCode2,
-  FingerprintPattern, FolderGit2, Landmark, Layers, Minus, Moon, Play, Plus, Scale, ShieldCheck, TestTubes,
+  FingerprintPattern, FolderGit2, Landmark, Layers, Minus, Moon, Pause, Play, Plus, Scale, ShieldCheck, TestTubes,
 } from "lucide-react";
 import { DEPLOY, Market, fmt, quoteBuy, readMarket, usd7 } from "./chain";
 import { FILL_DELAY, History, LAUNCH, RANGES, gapLimit, guard, loadHistory, slice, until } from "./lib";
@@ -38,7 +38,22 @@ function useNow() {
   return now;
 }
 
-const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
+
+/** True while the element is on screen (decorative motion runs only then). */
+function useInView<T extends Element>(threshold = 0) {
+  const ref = useRef<T>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver !== "function") { setSeen(true); return; }
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [threshold]);
+  return [ref, seen] as const;
+}
 
 export default function Home() {
   const { m, err } = useMarket();
@@ -75,7 +90,7 @@ export default function Home() {
           </p>
           <div className="hero-actions">
             <a className="home-cta" href={APP}>Launch app <ArrowRight size={17} /></a>
-            <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Try demo</a>
+            <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
           </div>
           <ul className="hero-logos" aria-label="The seven stocks">
             {(m?.components.map((c) => c.symbol) ?? DEPLOY.config.components).map((s) => (
@@ -93,7 +108,7 @@ export default function Home() {
         <Feature icon={<Landmark size={19} />} title="Borrow on Blend">Post sMAG7 and borrow USDC against it.</Feature>
       </section>
 
-      <Steps m={m} />
+      <Steps m={m} err={err} />
       <Checks />
       <Faq />
 
@@ -105,7 +120,7 @@ export default function Home() {
         </div>
         <div className="hero-actions">
           <a className="home-cta" href={APP}>Launch app <ArrowRight size={17} /></a>
-          <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Try demo</a>
+          <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
         </div>
       </section>
 
@@ -155,7 +170,7 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
       <article className="hero-card" aria-label="Order preview">
         <header>
           <span className="hc-title"><img src="./smag7.svg" alt="" width={22} height={22} /> Order preview</span>
-          {state ? <span className={`hc-pill ${state.cls}`}><i />{state.text}</span> : err ? <span className="hc-pill off"><i />Testnet unreachable</span> : <span className="hc-pill"><i />Loading</span>}
+          {err ? <span className="hc-pill off"><i />Testnet unreachable</span> : state ? <span className={`hc-pill ${state.cls}`}><i />{state.text}</span> : <span className="hc-pill"><i />Loading</span>}
         </header>
         <div className="hc-price">
           <div>
@@ -173,11 +188,14 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
           <ArrowRight size={18} className="hc-arrow" />
           <div>
             <small>You get about</small>
-            <b>{quote === undefined ? "…" : quote === null ? "—" : fmt(quote, 7, 4)} <i>sMAG7</i></b>
+            <b>{quote === undefined ? (err ? "—" : "…") : quote === null ? "—" : fmt(quote, 7, 4)} <i>sMAG7</i></b>
           </div>
         </div>
         {m && <Fan components={m.components} usd={PAY} fee={fee} />}
-        <a className="home-cta block" href={APP}>Buy sMAG7 <ArrowRight size={17} /></a>
+        {/* Without a market read an order cannot be placed, so offer the practice run instead. */}
+        {err
+          ? <a className="home-ghost block" href="#demo"><Play size={15} fill="currentColor" /> Practice a trade</a>
+          : <a className="home-cta block" href={APP}>Buy sMAG7 <ArrowRight size={17} /></a>}
         <p className="hc-foot">{usd7(fee)} fee · fills at the next confirmed price, {FILL_DELAY} s or more after you order</p>
       </article>
       {m && <span className="float-chip bottom"><BadgeCheck size={13} /> Prices checked on-chain</span>}
@@ -191,15 +209,34 @@ const STEPS = [
   { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow USDC against it on Blend." },
 ];
 
-function Steps({ m }: { m: Market | null }) {
+function Steps({ m, err }: { m: Market | null; err: boolean }) {
   const [at, setAt] = useState(0);
-  const paused = useRef(false);
+  // Auto-advance only without reduced motion, while on screen, and not while the reader points at or
+  // tabs into the section. The play/pause button turns it off for good.
+  const [play, setPlay] = useState(() => !reduceMotion());
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [ref, seen] = useInView<HTMLElement>(0.3);
   useEffect(() => {
-    const t = setInterval(() => { if (!paused.current) setAt((x) => (x + 1) % STEPS.length); }, 5000);
-    return () => clearInterval(t);
+    if (typeof matchMedia !== "function") return;
+    const q = matchMedia("(prefers-reduced-motion: reduce)");
+    const f = () => { if (q.matches) setPlay(false); };
+    q.addEventListener?.("change", f);
+    return () => q.removeEventListener?.("change", f);
   }, []);
+  const running = play && seen && !hover && !focus;
+  useEffect(() => {
+    if (!running) return;
+    const t = setTimeout(() => setAt((x) => (x + 1) % STEPS.length), 5000);
+    return () => clearTimeout(t);
+  }, [running, at]);
+  const art = useRef<HTMLDivElement>(null);
+  useEffect(() => { art.current?.setAttribute("inert", ""); }, []);
   return (
-    <section className="home-sec steps-sec" id="how" onMouseEnter={() => (paused.current = true)} onMouseLeave={() => (paused.current = false)}>
+    <section ref={ref} className="home-sec steps-sec" id="how"
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocus(false); }}>
       <div className="steps-col">
         <span className="home-eyebrow">How it works</span>
         <h2>Three steps, one signature.</h2>
@@ -210,21 +247,40 @@ function Steps({ m }: { m: Market | null }) {
                 <span className="step-n">{s.n}</span>
                 <span className="step-t">{s.title}</span>
               </button>
-              {i === at && <p>{s.text}</p>}
+              {/* Every text sits in the same cell, so the list keeps the tallest step's height. */}
+              {i === at && (
+                <div className="step-body">
+                  {STEPS.map((x, j) => <p key={x.n} className={j === i ? "on" : undefined} aria-hidden={j === i ? undefined : true}>{x.text}</p>)}
+                </div>
+              )}
             </li>
           ))}
         </ol>
-        <a className="home-cta sm" href={APP}>Open the app <ArrowRight size={15} /></a>
+        <div className="steps-foot">
+          <a className="home-cta sm" href={APP}>Open the app <ArrowRight size={15} /></a>
+          <button className="steps-play" onClick={() => setPlay(!play)} aria-label={play ? "Pause steps" : "Play steps"} title={play ? "Pause" : "Play"}>
+            {play ? <Pause size={15} /> : <Play size={15} />}
+          </button>
+        </div>
       </div>
-      <div className="steps-art" aria-hidden>
-        {at === 0 && <ArtPay />}
-        {at === 1 && <ArtGuard m={m} />}
-        {at === 2 && m && (
-          <div className="art-orbit">
-            <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
-              center={<><img src="./smag7.svg" width="44" alt="" /><b>sMAG7</b></>} />
-          </div>
-        )}
+      <div className="steps-art" aria-hidden ref={art}>
+        <div className={`art-slot ${at === 0 ? "on" : ""}`}><ArtPay /></div>
+        <div className={`art-slot ${at === 1 ? "on" : ""}`}><ArtGuard m={m} /></div>
+        <div className={`art-slot ${at === 2 ? "on" : ""}`}>
+          {m ? (
+            <div className="art-orbit">
+              <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
+                center={<><img src="./smag7.svg" width="44" alt="" /><b>sMAG7</b></>} />
+            </div>
+          ) : (
+            <div className="art-orbit art-empty">
+              <span className="ring" />
+              <img src="./smag7.svg" width="44" alt="" />
+              <b>sMAG7</b>
+              <small>{err ? "Testnet unreachable" : "Loading"}</small>
+            </div>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -300,7 +356,7 @@ function Checks() {
 
 const FAQ: [string, string][] = [
   ["What is sMAG7?", "A token on Stellar testnet that follows seven US stocks in equal parts. It is a price exposure, not shares, and nothing here has real value."],
-  ["When can I buy?", "While the US market is open 24/5: Sunday 20:00 to Friday 20:00 New York, NYSE holidays off. When it is closed, the demo works at any hour."],
+  ["When can I buy?", "While the US market is open 24/5: Sunday 20:00 to Friday 20:00 New York, NYSE holidays off. When it is closed, practice trades work at any hour."],
   ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} seconds after your order, less a ${DEPLOY.config.fee_bps / 100}% fee. You can cancel until it fills.`],
   ["What if one price source is wrong?", `Each stock needs two of three sources within ${gapLimit() / 100}%. One bad or missing source cannot move or stop the price alone.`],
   ["Who is on the other side?", "A pool of test USDC. Its liquidity providers gain when the index falls and lose when it rises."],
@@ -338,13 +394,41 @@ function Orbits() {
     { rx: 700, ry: 260, rot: -14, dur: 52 },
     { rx: 880, ry: 330, rot: -14, dur: 70 },
   ];
+  const [ref, seen] = useInView<SVGSVGElement>();
+  useEffect(() => {
+    const svg = ref.current;
+    if (!svg?.pauseAnimations) return;
+    if (seen) svg.unpauseAnimations(); else svg.pauseAnimations();
+  }, [seen, ref]);
+  // The dots stay clear of text: they fade out above the feature strip and left of the hero card, where
+  // the headline sits (the hero is centred like the viewBox, so its copy ends near x = 40 at every desktop
+  // width). Below 980 px the copy spans the page, so the dots are hidden there (home.css).
   return (
-    <svg viewBox="-900 -450 1800 900" preserveAspectRatio="xMidYMid slice">
-      {rings.map((r, i) => {
-        const d = `M ${-r.rx},0 a ${r.rx},${r.ry} 0 1,0 ${2 * r.rx},0 a ${r.rx},${r.ry} 0 1,0 ${-2 * r.rx},0`;
-        return (
+    <svg ref={ref} viewBox="-900 -450 1800 900" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="orb-fade" gradientUnits="userSpaceOnUse" x1="0" y1="-450" x2="0" y2="450">
+          <stop offset="0.58" stopColor="#fff" />
+          <stop offset="0.66" stopColor="#000" />
+        </linearGradient>
+        <linearGradient id="orb-side" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="110" y2="0">
+          <stop offset="0" stopColor="#000" />
+          <stop offset="1" stopColor="#fff" />
+        </linearGradient>
+        <mask id="orb-mask" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
+          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-fade)" />
+        </mask>
+        <mask id="orb-mask-side" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
+          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-side)" />
+        </mask>
+      </defs>
+      {rings.map((r, i) => (
+        <g key={i} transform={`translate(380,-40) rotate(${r.rot})`}>
+          <path id={`orb${i}`} d={`M ${-r.rx},0 a ${r.rx},${r.ry} 0 1,0 ${2 * r.rx},0 a ${r.rx},${r.ry} 0 1,0 ${-2 * r.rx},0`} className="orb-path" />
+        </g>
+      ))}
+      <g mask="url(#orb-mask)"><g mask="url(#orb-mask-side)">
+        {rings.map((r, i) => (
           <g key={i} transform={`translate(380,-40) rotate(${r.rot})`}>
-            <path id={`orb${i}`} d={d} className="orb-path" />
             {[0, 0.5].map((o) => (
               <circle key={o} r={4} className="orb-dot">
                 <animateMotion dur={`${r.dur}s`} repeatCount="indefinite" begin={`-${o * r.dur}s`}>
@@ -353,8 +437,8 @@ function Orbits() {
               </circle>
             ))}
           </g>
-        );
-      })}
+        ))}
+      </g></g>
     </svg>
   );
 }

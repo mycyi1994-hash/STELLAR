@@ -13,6 +13,23 @@
   --grid: #ffffff07;
   --orbit-line: #ffdf5424;
   --green-ink: var(--green);
+  /* surfaces and lines that used to be dark literals in styles.css / finish.css */
+  --top-bg: #0a0c10f4;
+  --tabbar-bg: rgba(10, 10, 15, .96);
+  --tabbar-line: #1c1c26;
+  --line-strong: #3a3a4a;
+  --ok-line: #1c4a38;
+  --wait-line: #4d431d;
+  --danger-bg: #2a1214;
+  --danger-ink: var(--red);
+  --danger-line: #5a2328;
+  --pop-shadow: 0 20px 40px rgba(0, 0, 0, .5);
+  --toast-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+  --seg-bg: #090c1199;
+  --seg-line: #ffffff0d;
+  --seg-on: #2a303a;
+  --seg-on-shadow: none;
+  --hover-tint: #ffffff0d;
 }
 html { color-scheme: dark; }
 
@@ -25,14 +42,14 @@ html { color-scheme: dark; }
   --hair: #1d1a1012;
   --text: #15171c;
   --muted: #5d6471;
-  --yellow: #9c7300;
+  --yellow: #8a6500;
   --green: #12a173;
   --red: #d8394a;
   --purple: #5b44d8;
   --blue: #0a7fc0;
   --soft: #1d1a100a;
   --accent: #f2b705;
-  --accent-ink: #8f6900;
+  --accent-ink: #7d5c00;
   --accent-soft: #ffd23d33;
   --cta: #ffd43b;
   --cta-ink: #15171c;
@@ -41,14 +58,27 @@ html { color-scheme: dark; }
   --glow: #ffd84d3d;
   --grid: #1d1a100b;
   --orbit-line: #d1a52a45;
-  --green-ink: #0b875e;
+  --green-ink: #0a7a55;
   --lp: #9aa1ad;
+  --top-bg: color-mix(in srgb, var(--bg) 92%, transparent);
+  --tabbar-bg: color-mix(in srgb, var(--panel) 96%, transparent);
+  --tabbar-line: var(--line);
+  --line-strong: #c9c5b8;
+  --ok-line: #9fdcc6;
+  --wait-line: #e9cf7a;
+  --danger-bg: #ffecee;
+  --danger-ink: #b4232f;
+  --danger-line: #f3b8bf;
+  --pop-shadow: 0 16px 40px #2b230b1f;
+  --toast-shadow: 0 16px 40px #2b230b29;
+  --seg-bg: var(--panel-2);
+  --seg-line: var(--line);
+  --seg-on: var(--panel);
+  --seg-on-shadow: 0 1px 3px #0000001a;
+  --hover-tint: #1d1a100d;
 }
 
 /* ---------- light: surfaces that were hard-coded dark ---------- */
-[data-theme="light"] .top { background: color-mix(in srgb, var(--bg) 92%, transparent); border-color: var(--line); }
-[data-theme="light"] .tabbar { background: color-mix(in srgb, var(--panel) 96%, transparent); border-top-color: var(--line); }
-[data-theme="light"] .menu, [data-theme="light"] .more-body { box-shadow: 0 16px 40px #2b230b1f; }
 [data-theme="light"] .panel { box-shadow: 0 1px 2px #2b230b0a, 0 12px 32px #2b230b0d; }
 
 /* the one yellow action: bright fill, dark text */
@@ -63,12 +93,10 @@ html { color-scheme: dark; }
 [data-theme="light"] .demo-link svg { color: var(--accent-ink); }
 [data-theme="light"] .index-view .mk-ranges button.on { background: var(--accent-soft); color: var(--accent-ink); }
 [data-theme="light"] .mk-ranges button.on { background: var(--text); color: var(--panel); }
-[data-theme="light"] .ranges { background: var(--panel-2); border-color: var(--line); }
-[data-theme="light"] .ranges button.on { background: var(--panel); box-shadow: 0 1px 3px #0000001a; }
 [data-theme="light"] .panel .seg { background: var(--panel-2); }
 [data-theme="light"] .panel .seg button.on { background: var(--panel); box-shadow: 0 1px 3px #0000001f; }
 [data-theme="light"] .presets button.on, [data-theme="light"] .preview .presets button[aria-pressed=true] { color: var(--accent-ink); background: #ffd43b22; border-color: var(--accent); }
-[data-theme="light"] .panel .presets button:hover, [data-theme="light"] .icon-btn:hover:not(:disabled), [data-theme="light"] .hold:hover, [data-theme="light"] .lights:hover .light { border-color: #c9c5b8; }
+[data-theme="light"] .panel .presets button:hover { border-color: var(--line-strong); }
 [data-theme="light"] .index-view .chart .now-dot { stroke: #f2b70540; }
 [data-theme="light"] .preview-field { background: var(--panel-2); }
 [data-theme="light"] .preview-field:focus-within { border-color: var(--accent); }
@@ -76,9 +104,17 @@ html { color-scheme: dark; }
 [data-theme="light"] .market-network span { background: #7a5cff; box-shadow: 0 0 0 4px #7a5cff1f; }
 
 /* stock monograms: brand tint on white, letter in a darker brand shade */
-[data-theme="light"] .badge { background: color-mix(in srgb, var(--b, #8a8f9c) 15%, #ffffff) !important; color: color-mix(in srgb, var(--b, #5d6471) 70%, #000) !important;
+[data-theme="light"] .badge { background: color-mix(in srgb, var(--b, #8a8f9c) 15%, #ffffff) !important; color: color-mix(in srgb, var(--b, #5d6471) 58%, #000) !important;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b, #8a8f9c) 35%, transparent); }
-[data-theme="light"] .hero-logos li, [data-theme="light"] .fan li b { color: color-mix(in srgb, var(--b) 72%, #000); }
+[data-theme="light"] .hero-logos li, [data-theme="light"] .fan li b { color: color-mix(in srgb, var(--b) 60%, #000); }
+/* AAPL's silver (#d4d4dc, viz.tsx BRAND) is near-white; in light it becomes a mid grey everywhere it is
+   used through --b, so its letter and ticker text reach >= 4.5:1 (badge, hero chip, fan label, tickers). */
+[data-theme="light"] [style*="d4d4dc" i] { --b: #7c818d !important; }
+/* dark: monogram letters lifted toward white so every brand colour reads >= 4.5:1 on its tinted disc */
+:root:not([data-theme="light"]) .badge { color: color-mix(in srgb, var(--b, #8a8f9c) 60%, #fff) !important; }
+
+/* green as text uses the darker ink in light (--green stays for fills, bars and lines) */
+[data-theme="light"] :is(.o7-split strong.up, .olab-checks .olab-ok, .olab-verify strong, .op-check, .op-success, .sdk-play .sdk-stamp b, .dir-preview small b, .tool-status.open strong, .olab-ok .olab-verdict > span) { color: var(--green-ink); }
 [data-theme="light"] .fan path { opacity: .9; }
 [data-theme="light"] .fan circle { fill: var(--accent); }
 
@@ -116,10 +152,6 @@ html { color-scheme: dark; }
 [data-theme="light"] .grid .welcome { background: linear-gradient(150deg, #fff6d6, transparent 50%), var(--panel); }
 [data-theme="light"] .grid .lights:hover, [data-theme="light"] .grid .lights:focus-visible { border-color: #c9c5b8; }
 [data-theme="light"] .limit-label { color: var(--red); }
-[data-theme="light"] .toast.err { background: #ffecee; color: #b4232f; border-color: #f3b8bf; }
-[data-theme="light"] .toast { box-shadow: 0 16px 40px #2b230b29; }
-[data-theme="light"] .pill.open, [data-theme="light"] .shield.open { border-color: #9fdcc6; }
-[data-theme="light"] .pill.wait, [data-theme="light"] .pill.warn { border-color: #e9cf7a; }
 
 /* Studio and tools: grey text that was tuned for black */
 [data-theme="light"] :is(.o7-studio, .olab, .sdk-play, .rk, .round-info, .lot-supply, .dir-caution, .dir-addresses span) { --text-soft: var(--muted); --rk-muted: var(--muted); }
@@ -145,7 +177,7 @@ html { color-scheme: dark; }
 [data-theme="light"] .o7-row { border-bottom-color: var(--line); }
 [data-theme="light"] .o7-studio .tool-status { background: #ffd43b14; }
 [data-theme="light"] :is(.index-name h1 span, .preview summary span) { color: var(--muted); background: var(--soft); border-color: var(--line); }
-@media (max-width: 640px) { .app .top .market-network { display: none; } .app .top .theme-toggle button { width: 26px; height: 26px; } }
+@media (max-width: 640px) { .app .top .market-network { display: none; } }
 
 /* Closed-hours hatch in charts: readable in both themes. */
 .chart .shade-bg { fill: color-mix(in srgb, var(--muted) 5%, transparent); }

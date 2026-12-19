@@ -7,9 +7,9 @@
   flex-wrap: wrap;
 }
 .dir-tools .o7-split > span {
-  color: var(--green);
+  color: var(--st-ok, var(--green-ink));
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
 }
 .dir-tools .o7-field {
   width: 100%;

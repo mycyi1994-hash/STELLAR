@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exitLimit, lpFee } from "../src/poolLimits.ts";
-import { marketNotice } from "../src/marketStatus.ts";
+import { marketNotice, reopening, until } from "../src/marketStatus.ts";
 
 const snapshot = (nav, paused = false) => ({
   nav: { state: 0, live: false, tradable: false, max_gap_bps: 518, blocked_by: 9, ...nav },
@@ -41,13 +41,24 @@ test("a closed market names the reopening and points to practice; holidays and e
   try {
     const n = marketNotice(snapshot({ state: 1, blocked_by: 4, next_open: BigInt(sunday) }), 300);
     assert.equal(n.title, "US market closed");
-    assert.match(n.detail, /Opens Sun 20:00 New York \(in 34h\)\. .*Practice any hour/);
+    assert.match(n.detail, /Opens Sun 20:00 New York \(in 1d 10h\)\. .*Practice any hour/);
     assert.equal(marketNotice(snapshot({ state: 2, blocked_by: 4, next_open: BigInt(sunday) }), 300).title, "US market holiday");
     assert.equal(marketNotice(snapshot({ state: 3, blocked_by: 4 }), 300).title, "US market closed early");
     assert.doesNotMatch(marketNotice(snapshot({ state: 1, next_open: 0n }), 300).detail, /Opens/);
   } finally {
     Date.now = t;
   }
+});
+
+test("durations use one style: days and hours, then hours and minutes, then minutes", () => {
+  assert.equal(until(36 * 3600, 0), "1d 12h");
+  assert.equal(until(29 * 86400 + 6 * 3600, 0), "29d 6h");
+  assert.equal(until(5 * 3600 + 20 * 60, 0), "5h 20m");
+  assert.equal(until(45 * 60 - 10, 0), "45m");
+  assert.equal(until(24 * 3600 - 20, 0), "1d 0h");
+  assert.equal(until(10, 20), "0m");
+  assert.equal(reopening(1_797_814_800, 1_797_814_800 - 30 * 60), "Sun 20:00 New York (in 30m)");
+  assert.equal(reopening(1_797_814_800, 1_797_814_800 + 1), null);
 });
 
 test("a rotated relay and an off-peg dollar each explain the hold", () => {
