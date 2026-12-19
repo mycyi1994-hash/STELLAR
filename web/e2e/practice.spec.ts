@@ -50,8 +50,10 @@ test("archive to proof center, stress and API without a network", async ({ page 
   await page.locator(".stock").first().click();
   await expect(page.locator(".phead")).toContainText("AAPL");
   await page.getByRole("link", { name: "Proof center" }).click();
-  await page.getByRole("button", { name: "Check source rounds" }).click();
-  await expect(page.getByText("Coinbase · Unavailable")).toBeVisible();
+  // offline, the live board (audit included) is one banner with Retry
+  const offline = page.locator(".proof-offline");
+  await expect(offline).toContainText("Testnet unreachable");
+  await expect(offline.getByRole("button", { name: "Retry" })).toBeVisible();
   await page.getByRole("navigation", { name: "Studio tools" }).getByText("Simulate").click();
   await page.getByText("LP risk", { exact: true }).click();
   await page.getByRole("button", { name: "Feed outage" }).click();
