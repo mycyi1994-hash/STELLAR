@@ -6,7 +6,7 @@
 
 ## New for Stellar
 
-Stellar has a tokenized fund that tracks US stocks: JQQQ follows the Nasdaq-100 and launched ["exclusively on the Stellar network"](https://www.janushenderson.com/corporate/press-releases/janus-henderson-and-centrifuge-launch-blockchain-native-fund-tracking-the-nasdaq-100-index-jqqq/) in October 2026. It is open only to eligible investors outside the US, and [its rwa.xyz listing](https://app.rwa.xyz/assets/JQQQ) gave a 100,000 USDC minimum on 14 Dec 2026. We found no contract on Stellar that can tell whether the US market is open, and no free Stellar oracle with these stock prices. Orbit7 builds those pieces as contracts any app can call, and runs a small index on them that anyone can try with testnet USDC.
+Stellar has a tokenized fund that tracks US stocks: JQQQ follows the Nasdaq-100 and launched ["exclusively on the Stellar network"](https://www.janushenderson.com/corporate/press-releases/janus-henderson-and-centrifuge-launch-blockchain-native-fund-tracking-the-nasdaq-100-index-jqqq/) in October 2026. It is open only to eligible investors outside the US, and [its rwa.xyz listing](https://app.rwa.xyz/assets/JQQQ) gave a 100,000 USDC minimum on 14 Dec 2026. We found no contract on Stellar that can tell whether the US market is open, and Chainlink's Stellar feeds (checked 19 Dec 2026) list none of these seven stocks. Orbit7 builds those pieces as contracts any app can call, and runs a small index on them that anyone can try with testnet USDC.
 
 | Piece | What it does | Check it |
 | --- | --- | --- |
@@ -61,21 +61,61 @@ It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX w
 
 ## Who it is for
 
-- **People who hold dollars on Stellar and want the biggest US companies.** Many of them cannot open a US brokerage account. sMAG7 is seven stocks in one token, bought with USDC they already hold, with a passkey and no XLM to manage.
-- **Builders of anything priced in stocks on Soroban.** A lending market that takes tokenized stocks as collateral should not liquidate at Friday's frozen price on a Saturday, or at one bad feed. It can call MarketClock and PriceGuard, or read NavFeed as the Blend pool does. [Contract reference](docs/contracts.md); [a standalone reader](examples/integrator) built on the SDK shows the checks an integrator makes before it shows a quote.
+**First: people outside the US who hold USDC on Stellar and want the biggest US companies.**
 
-**Why the problem is real**
+- **They hold dollars on Stellar.** USDC on Stellar was about $360M on 7 Aug 2026, up 35% in 30 days ([Crypto Briefing](https://cryptobriefing.com/usdc-stellar-market-cap-growth/)). Stablecoin transfers reached $11.4B in Q2 2026, and active accounts passed 10.7 million ([SDF, Q2 2026](https://stellar.org/blog/foundation-news/q2-2026-what-stellar-was-built-for-has-arrived)). MoneyGram's app keeps a USDC balance on Stellar in Colombia and El Salvador ([SDF](https://stellar.org/press/moneygram-and-stellar-extend-partnership-to-scale-real-world-stablecoin-utility-globally)).
+- **They already buy stock tokens on other chains.** rwa.xyz counted 5.21M tokenized-stock holders on 19 Dec 2026, against 1.31M on 15 Aug 2026 ([rwa.xyz](https://app.rwa.xyz/stocks), [Cointelegraph](https://www.cointelegraph.com/news/tokenized-stock-holders-double-to-13m-as-activity-grows)). In a Robinhood survey of 6,811 EU investors, 48% had been unable to trade a stock because its exchange was closed, and 55% were interested in stock tokens ([Robinhood, Jun 2026](https://robinhood.com/us/en/newsroom/europe-investment-gap-why-investors-are-turning-to-new-technologies-to-access-markets/)).
+- **On Stellar there is nothing for them to buy.** The one US-stock product, JQQQ, is for non-US professional investors and needs 100,000 USDC. sMAG7 starts at $25, with a passkey and no XLM.
 
-- **One bad price has already cost money on Stellar.** On 22 February 2026 an attacker pushed one asset's oracle price from about $1.06 to $107 and borrowed over $10M of USDC and XLM against it ([RedStone Research, October 2026](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)); the Blend, DeFindex and other teams returned the lost funds ([SDF](https://stellar.org/blog/ecosystem/what-the-defi-is-happening-on-stellar)). This hackathon's [Resources tab](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/resources) says: "Never trust a single price feed for anything that moves money." PriceGuard needs two of three sources within 3%.
-- **Stocks add a second problem: the market closes.** The same RedStone report names "clear rules for pricing equities and Treasuries overnight and on weekends" as the next step for real-world assets on Stellar. MarketClock and the guard's freshness rules are such rules, written as contracts.
-- **Stock assets are coming to Stellar.** JQQQ launched in October 2026. DTCC expects ["DTC-tokenized assets to be available on the Stellar network in the first half of 2027"](https://www.dtcc.com/news/2026/may/27/tokenization-service-to-connect-with-stellar-public-blockchain-as-dtc-advances-multi-chain-strategy) and is evaluating Russell 1000 constituents for it; all seven stocks here are in the Russell 1000.
+We found no survey of how many of these people cannot open a US brokerage account, so we do not quote one.
 
-**From testnet to real use**
+**Second: builders who lend against stocks on Soroban.** Stellar holds more than $5B of tokenized assets ([Crypto Briefing, Nov 2026](https://cryptobriefing.com/stellar-tokenized-assets-near-6b/)), but only about 0.1% ($4.2M) is used as loan collateral, against 2.5% on Ethereum ([Crypto Briefing, citing RedStone](https://cryptobriefing.com/stellar-rwas-top-4-billion-defi-low/)). Templar's CEO: "Listing a real-world asset as collateral works best if we can price it reliably around the clock" ([crypto.news](https://crypto.news/stellars-3b-rwa-market-faces-a-2m-defi-gap/)). A lender can call MarketClock and PriceGuard, or read NavFeed as our Blend pool does ([contract reference](docs/contracts.md), [an integrator example](examples/integrator)). No Soroban lender has said it will list single stocks; we do not claim one.
 
-- **The clock and the guard can go first.** They hold no money and sell nothing: a lender can call them for any collateral priced in stocks. Before mainnet they need an audit, and a price source that does not rest on our relayer.
-- **The index needs real shares behind it.** Today the LPs carry the whole risk. With tokenized shares on Stellar, LPs could hedge with them, or a basket could hold them and redeem in kind; Studio runs both with mock tokens ([LP hedge](docs/hedge.md), [asset backing](docs/backing.md)).
-- **It needs a licensed operator.** A synthetic stock exposure is a regulated product in most countries.
-- **Nobody outside the team uses it yet.** The only integration is our own Blend pool, and the stress-test wallets are scripted.
+**Why on Stellar.** SDF's strategy aims to make Stellar "the best platform for competitive DeFi protocols" and to "tokenize funds, treasuries, and other assets" ([SDF](https://stellar.org/strategy)). Its CEO says what matters is "how many of these assets are actually being used" ([Crypto Briefing](https://cryptobriefing.com/stellar-tokenized-assets-near-6b/)). DTCC expects ["DTC-tokenized assets to be available on the Stellar network in the first half of 2027"](https://www.dtcc.com/news/2026/may/27/tokenization-service-to-connect-with-stellar-public-blockchain-as-dtc-advances-multi-chain-strategy) and is evaluating Russell 1000 stocks for it; all seven here are in the Russell 1000. The clock and the guard are what a lender needs before it can take those as collateral.
+
+### Why the problem is real
+
+- **One bad price has already cost money on Stellar.** On 22 Feb 2026 an attacker pushed one asset's oracle price from about $1.06 to $107 and borrowed over $10M of USDC and XLM against it ([RedStone Research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)). SDF says the ecosystem "returned 100% of lost funds" ([SDF](https://stellar.org/blog/ecosystem/what-the-defi-is-happening-on-stellar)). This hackathon's [Resources tab](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/resources): "Never trust a single price feed for anything that moves money. Check freshness and the liquidity behind it." PriceGuard needs two of three fresh sources within 3%, and counts the thin Binance market only for an hour after its last trade.
+- **Weekend stock-token prices barely predict Monday's.** Over 13 weekends from July to October 2026, tokens had covered about 10% of Monday's opening move by Sunday 18:00 New York, and got its direction right 56% of the time ([Bitquery](https://bitquery.io/investigations/tokenized-stocks-weekend-trading)). On Aave V4's market for these seven stocks on Base, the price stays frozen over the weekend while borrowing stays open; its risk model assumes liquidation within five minutes of the next regular open ([The Block](https://theblock.co/news/defi/2026-09-25-aave-v4-on-base-adds-coinbase-tokenized-stocks-as-collateral-for-usdc-loans-416372), [Coinalertnews, summarising CryptoSlate](https://coinalertnews.com/news/2026/09/28/aave-tokenized-stock-loans-risk)).
+- **One off-hours print can liquidate.** On 28 Jul 2026 a single pre-market SK Hynix print reached a Hyperliquid perp's oracle as it switched sessions, and more than $50M of longs were liquidated ([Galaxy Research](https://www.galaxy.com/insights/research/hyperliquid-tradexyz-oracle-liquidations)). That was a Korean stock on a perp, not a US stock token, but it is the failure a session clock and a two-of-three check stop.
+- **RedStone names the gap for Stellar:** "clear rules for pricing equities and Treasuries overnight and on weekends" ([RedStone Research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)). MarketClock and the guard's freshness rules are such rules, written as contracts.
+
+We found no recorded weekend liquidation cascade on a US stock token, and do not claim one.
+
+### How it compares
+
+| | Where | Minimum | Backed by shares | When the market is closed | Cost |
+| --- | --- | --- | --- | --- | --- |
+| **sMAG7** | Stellar, **testnet only** | $25, passkey | **No.** LPs take the other side | Orders wait for a price from after the reopening; NavFeed withholds the price, so the Blend pool stops lending | 0.30% to buy, 0.30% to sell, nothing a year |
+| [JQQQ](https://app.rwa.xyz/assets/JQQQ) (Nasdaq-100 fund) | Stellar | 100,000 USDC, non-US professional investors | A fund that tracks the index | Redeems on business days at NAV | 0.10% a year |
+| [Coinbase stock tokens on Aave V4](https://theblock.co/news/defi/2026-09-25-aave-v4-on-base-adds-coinbase-tokenized-stocks-as-collateral-for-usdc-loans-416372) | Base | Non-US users | Yes | Price frozen at Friday's; borrowing stays open | Aave rates |
+| xStocks, bStocks, Robinhood stock tokens | Solana, BNB Chain, Robinhood Chain and others | $1–$5, non-US users | Yes, or debt securities (Robinhood) | Trade 24/7. TSLA tokens' weekend median was about −0.5% against Friday's close ([Binance Square](https://www.binance.com/en/square/post/390150185808311)) | Exchange fees |
+| [Roundhill MAGS ETF](https://www.roundhillinvestments.com/etf/MAGS) | US exchange | 1 share, through a broker | Yes, shares and swaps | Closed | 0.30% a year |
+
+**Where the others are better.** They hold or are backed by real shares, are regulated, and have users and liquidity today; sMAG7 has none of these. Several trade 24/7, while sMAG7 stops on weekends, on holidays, and whenever its sources disagree or its relayer is down. Aave reads Chainlink directly; sMAG7's prices pass through one relayer we run. A holder who keeps the index for more than two years pays less in MAGS (0.30% a year against our 0.60% round trip). Seven-stock tokens also exist on other chains (Reserve's MAG7 on Base, Ondo's MAG7Xon).
+
+**Where sMAG7 is different.** It is the only US-stock basket on Stellar we found that a retail user can buy. It never fills at a weekend's stale price, and its lending price stops when the market is closed instead of freezing. Its market calendar and price check are public contracts any app can call. `npm run verify` checks every stored price against its source round.
+
+### Who pays, who earns
+
+| | Pays | Gets |
+| --- | --- | --- |
+| **Holder** | 0.30% to buy, 0.30% to sell | The index's move, at a price from the open market |
+| **Liquidity provider** | The index's rise on what holders are owed | Every trade fee, the 0.30% fee on other LPs' moves, the index's fall |
+| **Lender on Blend** | — | A collateral price that stops when the guard refuses |
+| **Us** | The relayer's testnet fees | Nothing: the vault takes no fee today |
+
+Fees are paid per trade, but an LP's risk runs per day. If the index rises 10% a year, a holder who keeps sMAG7 longer than about 22 days costs an unhedged LP more than the 0.60% round trip ([measured](docs/economics.md)). So the pool works for short holders only until LPs can hedge. A real operator would also need its own income, such as a share of the fee; none is built.
+
+### From testnet to real use
+
+| Stage | What ships | What must be true first |
+| --- | --- | --- |
+| 1 | MarketClock and PriceGuard for any lender. They hold no money and sell nothing | An audit, and prices that do not rest on our relayer. Chainlink's Stellar feeds (checked 19 Dec 2026) list BTC, ETH, EURC, FLHY, LINK, USDC and USDT; none of these seven stocks |
+| 2 | The index with hedged LPs | Tokenized shares on Stellar to hedge with or hold, such as the DTC assets due in 2027. Studio runs both with mock tokens ([LP hedge](docs/hedge.md), [asset backing](docs/backing.md)) |
+| 3 | sMAG7 for retail outside the US | A licensed operator. A synthetic stock exposure is a regulated product in most countries |
+
+**Nobody outside the team uses it yet.** The only integration is our own Blend pool, and the stress-test wallets are scripted.
 
 ## The guard refusing, on-chain
 
