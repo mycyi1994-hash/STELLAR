@@ -273,7 +273,7 @@
 .home h1, .home h2 { text-wrap: balance; }
 .home p { text-wrap: pretty; }
 @media (max-width: 380px) {
-  .home-top .brand span { display: none; }
+  .home-top .brand span { font-size: 18px; }
   .hero-card { padding: 18px 16px; }
   /* the title and the longest state pill stay on one row, so the card does not grow when it loads */
   .hero-card > header { flex-wrap: nowrap; gap: 6px; }

@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { restoreNow } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS, saveBuyPreset } from "./buyPreset";
-import { DEPLOY, Market, fmt, quoteBuy, readMarket, usd7 } from "./chain";
+import { DEPLOY, Market, fmt, quoteBuy, readNav, usd7 } from "./chain";
 import { FILL_DELAY, History, RANGES, gapLimit, guard, loadHistory, nyTime, slice } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { orderNote } from "./trade";
@@ -24,7 +24,13 @@ function useMarket() {
   const [err, setErr] = useState(false);
   useEffect(() => {
     let live = true;
-    const load = () => readMarket().then((x) => { if (live) { setM(x); setErr(false); } }).catch(() => live && setErr(true));
+    // A slow read can outlast the poll: skip the tick while one runs, so reads never pile up.
+    let busy = false;
+    const load = () => {
+      if (busy) return;
+      busy = true;
+      readNav().then((x) => { if (live) { setM(x); setErr(false); } }).catch(() => live && setErr(true)).finally(() => { busy = false; });
+    };
     load();
     const t = setInterval(load, 15_000);
     return () => { live = false; clearInterval(t); };
@@ -91,6 +97,7 @@ export default function Home() {
           : <a className="home-ghost sm" href={APP}>Launch app <ArrowRight size={15} /></a>}
       </header>
 
+      <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
           <span className="hero-tag"><i />Stellar testnet · test USDC</span>
@@ -112,13 +119,14 @@ export default function Home() {
         <div>
           <span className="home-eyebrow">Testnet</span>
           <h2>{back ? "Pick up where you left off." : "Start with $1,000 in test USDC."}</h2>
-          <p>No wallet needed. A passkey makes the account; no seed phrase, no XLM.</p>
+          <p>No wallet needed. Sign in with your face or fingerprint.</p>
         </div>
         <div className="hero-actions">
           <a className="home-cta" href={APP}>Launch app <ArrowRight size={17} /></a>
           <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
         </div>
       </section>
+      </main>
 
       <footer className="home-foot">
         <span><img src="./logo.svg" alt="" width={18} height={18} /> Orbit7 · Stellar testnet · not shares · unaudited</span>
@@ -152,13 +160,20 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
   const fee = (pay * BigInt(DEPLOY.config.fee_bps)) / 10_000n;
   // A quote counts only for the amount on screen; until the new one is back it reads "…".
   const q = quote && quote.usd === usd ? quote.q : undefined;
+  // A slow testnet: after 4 s the recorded price stands in (with its time) instead of grey bars.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (m) return;
+    const t = setTimeout(() => setLate(true), 4000);
+    return () => clearTimeout(t);
+  }, [m]);
   const loading = !m && !err;
   const g = m ? guard(m) : null;
   const notice = m ? marketNotice(m, gapLimit()) : null;
   const live = nav !== undefined ? Number(nav) / 1e8 : null;
   // Offline: the last price the history recorded, with its time. Never shown as a live price.
   const lastT = hist && hist.n > 0 ? hist.t0 + (hist.n - 1) * hist.step : null;
-  const last = live === null && err && hist && lastT !== null ? { v: hist.nav[hist.n - 1], t: lastT } : null;
+  const last = live === null && (err || late) && hist && lastT !== null ? { v: hist.nav[hist.n - 1], t: lastT } : null;
   const price = live ?? last?.v ?? null;
   const pts = hist && live !== null ? slice(hist, hist.nav, RANGES["1W"], now - (now % 60), live)
     : hist && last ? slice(hist, hist.nav, RANGES["1W"], last.t + 1) : [];
@@ -234,9 +249,9 @@ function FanWait({ off }: { off: boolean }) {
 }
 
 const STEPS = [
-  { n: "01", title: "Pay with USDC", text: "A passkey makes your account. Pick an amount and sign once." },
+  { n: "01", title: "Pay with USDC", text: "Sign in with your face or fingerprint. Pick an amount and confirm once." },
   { n: "02", title: "The guard checks", text: `Your order waits at least ${FILL_DELAY} s for the next price. It fills only while the market is open and two of three sources agree.` },
-  { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow USDC against it on Blend." },
+  { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow USDC against it." },
 ];
 const STEP_MS = 5000;
 
@@ -307,7 +322,7 @@ function Steps({ m, err }: { m: Market | null; err: boolean }) {
 function ArtPay() {
   return (
     <div className="art art-pay">
-      <div className="art-tile"><FingerprintPattern size={22} /><span><b>Passkey</b><small>No seed phrase</small></span></div>
+      <div className="art-tile"><FingerprintPattern size={22} /><span><b>Face or fingerprint</b><small>No password</small></span></div>
       <div className="art-dots"><i /><i /><i /></div>
       <div className="art-tile big"><CircleDollarSign size={26} /><span><b>$1,000</b><small>Test USDC</small></span></div>
       <div className="art-dots"><i /><i /><i /></div>
@@ -356,7 +371,7 @@ function Checks() {
   const rows = [
     { icon: <FileCheck2 size={20} />, title: "See every price check", href: "#studio/proof" },
     { icon: <FileCode2 size={20} />, title: "Code matches the chain", href: `${REPO}#three-minutes-try-it-and-verify-it` },
-    { icon: <TestTubes size={20} />, title: "Tested, fuzzed, analysed", href: `${REPO}#how-to-run` },
+    { icon: <TestTubes size={20} />, title: "Tested and stress-tested", href: `${REPO}#how-to-run` },
     { icon: <Scale size={20} />, title: "Watch the guard refuse", href: `${REPO}#the-guard-refusing-on-chain` },
   ];
   return (

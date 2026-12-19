@@ -34,9 +34,18 @@ export function Fan({ components, usd, fee }: { components: { symbol: string; we
   const n = components.length;
   const net = usd !== null && usd > fee ? usd - fee : null;
   const xs = components.map((_, i) => (320 * (i + 0.5)) / n);
-  const cell = (bps: number) => {
-    return money(Number((net! * BigInt(bps)) / 10_000n) / 1e7);
-  };
+  // Whole cents by largest remainder over the weights' actual sum, so the cells add up to the net.
+  const cents = net === null ? [] : (() => {
+    const total = net / 100_000n;
+    const tot = components.reduce((a, c) => a + BigInt(c.weight_bps), 0n) || 1n;
+    const raw = components.map((c) => total * BigInt(c.weight_bps));
+    const out = raw.map((x) => x / tot);
+    let left = total - out.reduce((a, b) => a + b, 0n);
+    const order = raw.map((x, i) => [x % tot, i] as const).sort((a, b) => (b[0] > a[0] ? 1 : b[0] < a[0] ? -1 : a[1] - b[1]));
+    for (const [, i] of order) { if (left <= 0n) break; out[i] += 1n; left -= 1n; }
+    return out;
+  })();
+  const cell = (i: number) => money(Number(cents[i]) / 100);
   return (
     <div className="fan" aria-label={`Your order splits into ${n} stocks`}>
       <div className="fan-head"><b>{n} stocks</b><span title="You sign once; the vault splits the order">One order</span></div>
@@ -47,12 +56,12 @@ export function Fan({ components, usd, fee }: { components: { symbol: string; we
         <circle cx="160" cy="3" r="3" />
       </svg>
       <ol style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
-        {components.map((c) => (
+        {components.map((c, i) => (
           <li key={c.symbol} style={{ ["--b" as string]: BRAND[c.symbol] ?? "#8a8f9c" }}>
             {/* one block per stock, so a stock's name and amount stay together when phones stagger the row */}
             <div className="fan-cell">
               <b>{c.symbol}</b>
-              <span>{net === null ? "—" : cell(c.weight_bps)}</span>
+              <span>{net === null ? "—" : cell(i)}</span>
             </div>
           </li>
         ))}

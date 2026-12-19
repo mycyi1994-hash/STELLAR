@@ -92,6 +92,17 @@ export async function readMarket(vault = C.vault): Promise<Market> {
   return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000), dollar, sources };
 }
 
+/** The three reads Home shows (price, weights, pool), without fills, dollar or sources. */
+export async function readNav(vault = C.vault): Promise<Market> {
+  const v = await reader(vault);
+  const [nav, components, pool] = await Promise.all([
+    res<NavInfo>(v.nav_info()),
+    res<Component[]>(v.components()),
+    res<Pool>(v.pool()),
+  ]);
+  return { nav, components, pool, fills: [], now: Math.floor(Date.now() / 1000), dollar: null, sources: undefined };
+}
+
 async function readDollar(): Promise<Dollar | null> {
   try {
     const d = await res<{ price: bigint; time: bigint; depeg_bps: number } | undefined>((await reader(C.guard)).dollar());
