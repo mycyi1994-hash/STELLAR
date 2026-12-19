@@ -149,7 +149,7 @@ export default function Quorum() {
         </section>
       </aside>
       <div className="op-span">
-        <ToolRecord title="Recorded round prices">
+        <ToolRecord title="Recorded round prices" closed>
           <div className="op-table">
             <div>
               <span>Stock</span>

@@ -243,14 +243,20 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
                   ? (result.partial ? "First 200 · " : "") + span(result.ledgers).replace(/^last/, "Last")
                   : problem || "Reading Stellar testnet…"}
               </small>
-              <button
-                className="icon-btn sm"
-                aria-label="Refresh directory"
-                disabled={!problem && !result}
-                onClick={() => reload((x) => x + 1)}
-              >
-                <RefreshCw size={15} />
-              </button>
+              {problem ? (
+                <button className="chip in" onClick={() => reload((x) => x + 1)}>
+                  <RefreshCw size={14} /> Retry
+                </button>
+              ) : (
+                <button
+                  className="icon-btn sm"
+                  aria-label="Refresh directory"
+                  disabled={!result}
+                  onClick={() => reload((x) => x + 1)}
+                >
+                  <RefreshCw size={15} />
+                </button>
+              )}
             </>
           ) : (
             <>
