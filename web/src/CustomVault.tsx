@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef, type ReactNode } from "react";
+import { StudioHead, plainError } from "./ToolRecord";
 import { ArrowLeft, ArrowUpRight, LoaderCircle, RefreshCw } from "lucide-react";
 import { checkEntry } from "./directoryTrust";
 import { within } from "./directory";
@@ -8,7 +9,6 @@ import {
   Holdings,
   Market,
   contractUrl,
-  explainError,
   fmt,
   parse7,
   readHoldings,
@@ -101,7 +101,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
           warn("");
         }
       } catch (e) {
-        if (!stopped) warn(explainError(e));
+        if (!stopped) warn(plainError(e));
       }
       if (!stopped) timer = window.setTimeout(update, 12000);
     }
@@ -148,7 +148,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
       setSnap(null);
       bump((x) => x + 1);
     } catch (e) {
-      fail(explainError(e));
+      fail(plainError(e));
     } finally {
       wait(false);
       confirm(null);
@@ -174,7 +174,6 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
           <section className="card">
             <div className="o7-heading">
               <div>
-                <h1>{symbol}</h1>
                 <small>Net asset value</small>
                 <div className="vault-value">${fmt(m.nav.nav, 8)}</div>
               </div>
@@ -347,14 +346,14 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
     })();
   return (
     <div className="o7-factory">
-      <div className="o7-split">
+      <StudioHead title={snap?.symbol ?? ticker} sub="Index vault on testnet">
         <button className="chip in" disabled={busy} onClick={back}>
-          <ArrowLeft size={14} /> Factory
+          <ArrowLeft size={14} /> Build
         </button>
         <button className="icon-btn sm" onClick={() => bump((x) => x + 1)} aria-label="Refresh vault">
           <RefreshCw size={16} />
         </button>
-      </div>
+      </StudioHead>
       {tx && (
         <a href={txUrl(tx)} className="up" target="_blank" rel="noreferrer">
           Transaction confirmed · {short(tx)} <ArrowUpRight size={14}/>
@@ -364,6 +363,11 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
         <p role="alert" className="down">
           {readErr || error}
         </p>
+      )}
+      {readErr && !details && (
+        <button className="chip in st-retry" onClick={() => bump((x) => x + 1)}>
+          <RefreshCw size={14} /> Retry
+        </button>
       )}
       {!details && toolbar}
       {details ||

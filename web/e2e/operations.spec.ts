@@ -22,17 +22,17 @@ for (const width of [320, 390, 1024, 1280]) {
         ),
       ).toEqual([]);
     await page.goto("./#studio/ops/basket");
-    const tab = page.getByRole("navigation", { name: "Operation type" });
+    const tab = page.locator(".proof-run summary");
     await expect(page.getByText("1 USDC + 0.5 XLM")).toBeVisible();
     const lots = page.getByLabel("Whole lots");
     const quote = page.locator(".op-quote");
     await page.getByRole("button", { name: "Add one lot" }).click();
     await expect(lots).toHaveValue("5");
-    await expect(quote.locator("strong")).toHaveText(["1.25 USDC + 0.625 XLM", "5 bTEST"]);
+    await expect(quote.locator("strong")).toHaveText(["1.25 USDC + 0.625 XLM", "5 basket tokens"]);
     await page.getByRole("button", { name: "Remove one lot" }).click();
     await page.getByRole("button", { name: "Redeem", exact: true }).click();
     await expect(quote.locator("span")).toHaveText(["Burn", "Receive"]);
-    await expect(quote.locator("strong")).toHaveText(["4 bTEST", "1 USDC + 0.5 XLM"]);
+    await expect(quote.locator("strong")).toHaveText(["4 basket tokens", "1 USDC + 0.5 XLM"]);
     await lots.fill("101");
     await expect(quote.locator("strong")).toHaveText(["—", "—"]);
     await expect(page.getByText("Use 1–100 whole lots.")).toBeVisible();
@@ -41,7 +41,7 @@ for (const width of [320, 390, 1024, 1280]) {
     await tab.getByText("Price relays").click();
     const verdict = page.getByText("View verdict", { exact: true });
     await expect(verdict).toHaveAttribute("href", new RegExp(q.phases[1].verdict.tx + "$"));
-    await page.getByRole("button", { name: "All workers" }).click();
+    await page.getByRole("button", { name: "All signers" }).click();
     await expect(verdict).toHaveAttribute("href", new RegExp(q.phases[0].verdict.tx + "$"));
     await page.getByText("Check current feed age").click();
     await expect(page.locator(".op-live [role=alert]")).toBeVisible({ timeout: 15000 });

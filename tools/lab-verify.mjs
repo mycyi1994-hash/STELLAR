@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
-import { rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Asset, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { client, explorer } from "./stellar.mjs";
 import d from "../deployments/testnet.json" with { type: "json" };
 import sample from "../deployments/lab-testnet.json" with { type: "json" };
@@ -24,9 +24,15 @@ assert.equal(digest(guard), digest(original));
 const [config, verdict] = await Promise.all([copy.config(), copy.verdict({ assets: d.config.components })]);
 assert.equal(config.result.clock, sample.primary);
 assert.equal(config.result.primary, sample.primary);
-assert.equal(config.result.check, sample.check);
+// The lab's two fixtures are the voting pair. The third source is the native XLM token, which has no
+// quotes, and nothing of the live guard's relays, relayer pin or dollar oracle is used.
+assert.equal(config.result.backup, sample.check);
+assert.equal(config.result.check, Asset.native().contractId(d.passphrase));
+assert.equal(config.result.pins.tag, "Unpinned");
+assert.equal(config.result.dollar.tag, "Unchecked");
 assert.equal(config.result.max_gap_bps, d.guard.max_gap_bps);
 assert.equal(Number(config.result.max_age), d.guard.max_age);
+assert.equal(Number(config.result.backup_max_age), d.guard.check_max_age);
 assert.equal(Number(config.result.check_max_age), d.guard.check_max_age);
 const verify = v => {
   assert.equal(v.reason, sample.expected);

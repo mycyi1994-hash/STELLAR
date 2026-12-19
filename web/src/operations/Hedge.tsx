@@ -39,8 +39,8 @@ export default function Hedge() {
         <section className="card">
           <div className="op-line">
             <Titled inline title="Exposure hedge">
-              The operator traded mock SEP-41 tokens at a dedicated testnet venue. Both legs settled in one
-            transaction. The position closed when the index holder sold. No real stocks changed hands.
+              The operator traded test tokens at a testnet venue. Both legs settled in one transaction and closed when
+              the holder sold. No real stocks.
             </Titled>
             <small>Recorded · Test assets</small>
           </div>
@@ -52,7 +52,7 @@ export default function Hedge() {
             ))}
           </div>
           <div className={"tool-status " + (onTarget ? "open" : "held")} aria-live="polite">
-            <strong>LP exposure · H7USD</strong>
+            <strong>LP exposure · test USD</strong>
             <div className="exposure-compare">
               {[before, after].map((value, i) => <div key={i}>
                 <span>{i ? "After" : "Before"}</span>
@@ -64,7 +64,7 @@ export default function Hedge() {
             <small>Absolute value at recorded prices, before fees.</small>
           </div>
           <div className="op-line">
-            <span>{open ? "Spent" : "Received"} {fmt(BigInt(item.notionalUsd), 7, 4)} H7USD</span>
+            <span>{open ? "Spent" : "Received"} {fmt(BigInt(item.notionalUsd), 7, 4)} test USD</span>
             <button className="chip in" aria-pressed={precise} onClick={() => precision(!precise)}>{precise ? "Round values" : "Full precision"}</button>
           </div>
           <div className="op-table">
@@ -75,7 +75,7 @@ export default function Hedge() {
             </div>
             {item.legs.map((l) => (
               <div key={l.symbol}>
-                <span>H7{l.symbol}</span>
+                <span>Test {l.symbol}</span>
                 <span>{fmt(BigInt(l.before), 7, precise ? 7 : 4)}</span>
                 <b className="up">{fmt(BigInt(l.after), 7, precise ? 7 : 4)}</b>
               </div>
@@ -127,11 +127,11 @@ export default function Hedge() {
             </div>
             <div>
               <dt>Per adjustment</dt>
-              <dd>{fmt(BigInt(run.config.max_order), 7)} H7USD</dd>
+              <dd>{fmt(BigInt(run.config.max_order), 7)} test USD</dd>
             </div>
             <div>
               <dt>Daily turnover</dt>
-              <dd>{fmt(BigInt(run.config.max_day), 7)} H7USD</dd>
+              <dd>{fmt(BigInt(run.config.max_day), 7)} test USD</dd>
             </div>
           </dl>
           <a className="op-tx" href="#studio/risk">
@@ -143,7 +143,7 @@ export default function Hedge() {
             <h3>Execution venue</h3>
             <AddressLink id={run.contract} />
           </div>
-          <p>Anyone can read this test venue. Only its configured operator can resume or submit trades.</p>
+          <p>Anyone can read it; only its operator can trade.</p>
           <Query load={observe} title="Read current state">
             {(s) => (
               <div className="op-stack">
@@ -152,7 +152,7 @@ export default function Hedge() {
                 </b>
                 <small>
                   Last execution {utcTime(s.at, true)} · Recorded turnover {fmt(s.turnover, 7)}{" "}
-                  H7USD
+                  test USD
                 </small>
               </div>
             )}

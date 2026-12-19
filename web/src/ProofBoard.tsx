@@ -1,6 +1,6 @@
 import { ToolRecord, utcTime } from "./ToolRecord";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative, type rpc } from "@stellar/stellar-sdk";
 import { BLEND, C, DEPLOY, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
 import { marketNotice } from "./marketStatus";
@@ -39,7 +39,7 @@ const FEEDS = [
   { name: "Arbitrum", long: "Arbitrum", tip: "Arbitrum: Chainlink's US stock feed on Arbitrum" },
 ];
 type Audit = Awaited<ReturnType<typeof audit>>;
-function AuditRounds({market}: {market: Market | null}) {
+function AuditRounds({ market, late }: { market: Market | null; late: boolean }) {
   const [result, set] = useState<{ rows: (Audit | null)[]; at: number }>();
   const [busy, wait] = useState(false);
   const [selected, select] = useState<{network: number; ticker: string} | null>(null);
@@ -68,7 +68,7 @@ function AuditRounds({market}: {market: Market | null}) {
       <h2>
         <ShieldCheck size={20} /> Cross-check the relayer
       </h2>
-      <p className="detail-line">One relayer posts both feeds. Matching the original rounds does not guarantee that the two prices agree.</p>
+      <p className="detail-line">One relayer posts both feeds. A match shows faithful copies, not that prices agree.</p>
       <div className="audit-verdict" role="status">
         <strong className={!busy && rows.length === expected && count === expected ? "up" : ""}>
           {busy ? "Checking rounds…" : !result ? "Sources not checked" : !rows.length ? "Sources unavailable" :
@@ -77,10 +77,13 @@ function AuditRounds({market}: {market: Market | null}) {
         </strong>
         {status ? <a className={"tool-status "+status.state} href="#guard">
           <strong>{status.title} <ArrowUpRight size={15}/></strong><span>{status.detail}</span>
-        </a> : <span>Current vault status unavailable</span>}
+        </a> : <div className="tool-status">
+          <strong>{late ? "Vault status unavailable" : "Vault status"}</strong>
+          <span>{late ? "Retrying every 10 s." : "Reading…"}</span>
+        </div>}
       </div>
       <button className="chip in" onClick={run} disabled={busy}>
-        {busy ? "Reading three networks…" : "Check source rounds"}
+        {busy ? "Reading three networks…" : result && rows.length < expected ? "Retry source rounds" : "Check source rounds"}
       </button>
       {(busy || result) && <div className="audit-grid" aria-label="Source rounds">
         {FEEDS.map(({ name: net, tip }, i) => {
@@ -151,7 +154,7 @@ function AuditRounds({market}: {market: Market | null}) {
 // The RPC returns events oldest first, so read the newest ledgers first and step back: the latest
 // event of each kind wins even when scripted traffic fills thousands of vault events per window.
 // The quiet contracts (relays, Blend pool) are read apart from the busy vault so it cannot crowd them out.
-type Row = { name: string; tx: string; ledger: number };
+type Row = { name: string; tx: string; ledger: number; at: number };
 async function latest(sequence: number, contractIds: string[], kinds: string[]) {
   const filters: rpc.Api.EventFilter[] = [{ type: "contract", contractIds }];
   const found = new Map<string, Row>();
@@ -174,7 +177,7 @@ async function latest(sequence: number, contractIds: string[], kinds: string[]) 
     for (const e of batch.reverse()) {
       if (!e.topic.length) continue;
       const name = String(scValToNative(e.topic[0]));
-      if (kinds.includes(name) && !found.has(name)) found.set(name, { name, tx: e.txHash, ledger: e.ledger });
+      if (kinds.includes(name) && !found.has(name)) found.set(name, { name, tx: e.txHash, ledger: e.ledger, at: Date.parse(e.ledgerClosedAt) / 1000 });
     }
     end = start;
     if (start === 1 || found.size === kinds.length) break;
@@ -207,9 +210,42 @@ type Result = {
   blend: Awaited<ReturnType<typeof lending>> | null;
   at: number;
 };
+/** The recorded receipts that are not part of a tool: the Blend loan demo, the isolated guard and the load run. */
+export function RecordedReceipts() {
+  return (
+    <section className="card proof-receipts">
+      {receipts.map(([name, hash]) => (
+        <a key={hash} className="board-line" href={txUrl(hash)} target="_blank" rel="noreferrer">
+          {name}
+          <ArrowUpRight size={15} />
+        </a>
+      ))}
+      <a
+        className="board-line"
+        href="https://github.com/mycyi1994-hash/STELLAR/blob/main/deployments/stress-testnet.json"
+        target="_blank"
+        rel="noreferrer"
+      >
+        {stress.confirmed_total.toLocaleString("en-US")} confirmed · {stress.wallets.length} scripted wallets{" "}
+        <ArrowUpRight size={15} />
+      </a>
+    </section>
+  );
+}
+// RPC event windows are counted in ledgers; one testnet ledger closes about every 5 s.
+const WINDOW_MIN = Math.round((200 * 5) / 60);
 export default function ProofBoard({ market }: { market: Market | null }) {
   const [snap, set] = useState<Result>();
   const [revision, refresh] = useState(0);
+  // The vault read belongs to the app. Until it arrives say "Reading…"; only after the same 18 s
+  // limit as every other read does a missing value become "Unavailable", with Retry.
+  const [late, expire] = useState(false);
+  useEffect(() => {
+    if (market) return;
+    expire(false);
+    const timer = window.setTimeout(() => expire(true), 18000);
+    return () => clearTimeout(timer);
+  }, [!market, revision]);
   useEffect(() => {
     let active = true;
     async function read() {
@@ -224,10 +260,11 @@ export default function ProofBoard({ market }: { market: Market | null }) {
     };
   }, [revision]);
   const nav = market?.nav;
+  const none = late ? "Unavailable" : "Reading…";
   const values = [
-    ["MarketClock", C.clock, nav ? (nav.state === 0 ? "Open" : "Closed") : "Unavailable"],
-    ["PriceGuard", C.guard, nav ? (nav.live ? "Accepted" : "Held · " + (HELD[nav.blocked_by] ?? "code " + nav.blocked_by)) : "Unavailable"],
-    ["Vault NAV", C.vault, nav ? "$" + fmt(nav.nav, 8) + (nav.live ? "" : " · indicative") : "Unavailable"],
+    ["MarketClock", C.clock, nav ? (nav.state === 0 ? "Open" : "Closed") : none],
+    ["PriceGuard", C.guard, nav ? (nav.live ? "Accepted" : "Held · " + (HELD[nav.blocked_by] ?? "code " + nav.blocked_by)) : none],
+    ["Vault NAV", C.vault, nav ? "$" + fmt(nav.nav, 8) + (nav.live ? "" : " · indicative") : none],
     [
       "Blend pool",
       BLEND.pool,
@@ -251,7 +288,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
   ];
   return (
     <div className="grid2 proof-board">
-      <AuditRounds market={market} />
+      <AuditRounds market={market} late={late} />
       <section className="card">
         <h2>Market checks</h2>
         <p className="detail-line">
@@ -261,7 +298,9 @@ export default function ProofBoard({ market }: { market: Market | null }) {
               " · Last confirmation " +
               age(market.now - Number(market.nav.oldest_check)) +
               " ago"
-            : "Waiting for a current vault read"}
+            : late
+              ? "Vault read unavailable · retrying every 10 s"
+              : "Reading the vault…"}
         </p>
         {values.map(([name, id, value]) => (
           <a className="board-line" key={id} href={contractUrl(id)} target="_blank" rel="noreferrer">
@@ -279,7 +318,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
             refresh(revision + 1);
           }}
         >
-          <RefreshCw size={14} /> Refresh snapshot
+          <RefreshCw size={14} /> {snap && (!snap.blend || !snap.events || late) ? "Retry" : "Refresh snapshot"}
         </button>
       </section>
 
@@ -288,41 +327,20 @@ export default function ProofBoard({ market }: { market: Market | null }) {
           {!snap
             ? "Reading…"
             : !snap.events
-              ? "Event history unavailable"
+              ? "Event history unavailable · Retry above"
               : (snap.events.rows.length ? "" : "No matching events · ") +
-                "200 ledgers through " +
-                snap.events.sequence +
+                "Last " + WINDOW_MIN + " min" +
                 (snap.events.limited ? " · partial results" : snap.events.rows.length ? " · latest per type" : "")}
         </p>
         {snap?.events?.rows.map((row) => (
           <a className="board-line" key={row.name} href={txUrl(row.tx)} target="_blank" rel="noreferrer">
             {row.name}
-            <b>Ledger {row.ledger}</b>
+            <b>{Number.isFinite(row.at) ? clocks(row.at) : "Recent"}</b>
             <ArrowUpRight size={15} />
           </a>
         ))}
-        <a className="board-line" href="#studio/ops/quorum">
-          2-of-3 failover records <ArrowUpRight size={15} />
-        </a>
-      </ToolRecord>
-      <ToolRecord title="Recorded transactions">
-        {receipts.map(
-          ([name, hash]) =>
-            hash && (
-              <a key={hash} className="board-line" href={txUrl(hash)} target="_blank" rel="noreferrer">
-                {name}
-                <ArrowUpRight size={15} />
-              </a>
-            ),
-        )}
-        <a
-          className="board-line"
-          href="https://github.com/mycyi1994-hash/STELLAR/blob/main/deployments/stress-testnet.json"
-          target="_blank"
-          rel="noreferrer"
-        >
-          {stress.confirmed_total.toLocaleString("en-US")} confirmed · {stress.wallets.length} scripted wallets{" "}
-          <ArrowUpRight size={15} />
+        <a className="board-line" href="#studio/proof/quorum">
+          Two of three signers · recorded run <ArrowRight size={15} />
         </a>
       </ToolRecord>
     </div>

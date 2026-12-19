@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { plainError } from "../ToolRecord";
 import { ExternalLink, RefreshCw } from "lucide-react";
-import { contractUrl, txUrl, explainError } from "../chain";
+import { contractUrl, txUrl } from "../chain";
 import { short } from "../lib";
 export function Tx({ id, label }: { id: string; label: string }) {
   return (
@@ -36,7 +37,7 @@ export function Query<T>({
     try {
       show(await load());
     } catch (e) {
-      warn(explainError(e));
+      warn(plainError(e));
     } finally {
       setBusy(false);
     }
@@ -45,7 +46,7 @@ export function Query<T>({
     <section className="op-live">
       <button className="chip in" onClick={sync} disabled={busy}>
         <RefreshCw size={14} className={busy ? "spin-ico" : ""} />
-        {busy ? "Reading testnet…" : title}
+        {busy ? "Reading testnet…" : error ? "Retry · " + title : title}
       </button>
       {error && (
         <p role="alert" className="down">

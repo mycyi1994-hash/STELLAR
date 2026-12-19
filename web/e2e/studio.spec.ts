@@ -33,7 +33,8 @@ for (const width of [320, 390, 1280]) {
     const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
     expect(file.suggestedFilename()).toBe("sCLOUD.json");
     await checkWidth();
-    await nav.getByText("LP risk").click();
+    await nav.getByText("Simulate").click();
+    await page.getByText("LP risk", { exact: true }).click();
     await expect(page.getByRole("button", { name: "sCLOUD draft" })).toHaveAttribute("aria-pressed", "true");
     await checkWidth();
     await page.getByText(/Edit basket/).click();
@@ -53,10 +54,8 @@ for (const width of [320, 390, 1280]) {
     }
     await nav.getByText("Proof").click();
     await expect(page.getByText("Sources not checked")).toBeVisible();
-    await page.getByText(/Recorded experiments/).click();
-    await page.getByRole("button", { name: "Hybrid", exact: true }).click();
-    await page.getByRole("button", { name: /Redeem 5/ }).click();
-    await expect(page.getByText("0.000 / 0.000")).toHaveCount(2);
+    await page.getByText("Reserves", { exact: true }).click();
+    await expect(page.getByText("No verified snapshot available.")).toBeVisible();
     await checkWidth();
     expect(errors).toEqual([]);
   });

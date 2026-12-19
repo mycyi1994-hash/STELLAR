@@ -1,24 +1,30 @@
-import ProofBoard from "./ProofBoard";
-import type { Market } from "./chain";
-import { ReactNode, useState } from "react";
-import { ArrowRight, ArrowUpRight, ChevronDown, Fingerprint, Layers3, ShieldCheck, Wallet } from "lucide-react";
+import ProofBoard, { RecordedReceipts } from "./ProofBoard";
+import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import {
+  Activity, ArrowLeftRight, ArrowRight, ArrowUpRight, CalendarClock, ChevronDown, Clock3, Fingerprint, Landmark,
+  LoaderCircle, ShieldCheck, Wallet,
+} from "lucide-react";
 import { hash } from "@stellar/stellar-sdk";
-import { contractUrl, fmt, server, txUrl, reader } from "./chain";
+import { contractUrl, fmt, server, txUrl } from "./chain";
 import { short } from "./lib";
-import backing from "../../deployments/backing-testnet.json";
-import hybrid from "../../deployments/backing-hybrid-testnet.json";
 import factory from "../../deployments/factory-testnet.json";
 import trip from "../../deployments/factory-roundtrip-testnet.json";
 import example from "../../deployments/factory-example-testnet.json";
 import early from "../../deployments/lab-testnet.json";
-import quorum from "../../deployments/quorum-proof.json";
 import plan from "../../docs/factory-example.json";
 import { BRAND } from "./viz";
+import type { StudioProps } from "./Studio";
+import { Boundary } from "./Boundary";
+import { useSection } from "./operations/shared";
+import { StudioHead, records } from "./ToolRecord";
+import "./operations/operations.css";
 
-import { Titled } from "./ui";
-import { StudioHead } from "./ToolRecord";
+const Basket = lazy(() => import("./operations/Basket"));
+const Quorum = lazy(() => import("./operations/Quorum"));
+const Hedge = lazy(() => import("./operations/Hedge"));
+const Keeper = lazy(() => import("./operations/Keeper"));
 // Target weights of the sAI example vault, from the plan the factory created it with.
-const WEIGHTS = plan.components.map((sym, i) => [sym, plan.weights_bps[i] / 100, BRAND[sym] ?? "#555"] as const);
+const WEIGHTS = plan.components.map((sym, i) => [sym, plan.weights_bps[i] / 100, BRAND[sym] ?? "var(--muted)"] as const);
 function Receipt({ label, tx }: { label: string; tx: string }) {
   return (
     <a className="o7-ticket" target="_blank" rel="noreferrer" href={txUrl(tx)}>
@@ -71,221 +77,148 @@ function Checks({ items, children }: { items: { id: string; digest: string }[]; 
     </details>
   );
 }
-function Participation() {
-  const [text, show] = useState("");
-  const [working, setWorking] = useState(false);
-  async function load() {
-    setWorking(true);
-    try {
-      const result = (await (await reader(quorum.contracts.indexRelay)).health()).result;
-      const minutes = Math.floor(Number(result.as_of) / 60) - Math.floor(Number(result.since) / 60) + 1;
-      const rates = quorum.signers
-        .map((_, i) => "ABC"[i] + " " + ((Number(result.active_minutes[i]) * 100) / minutes).toFixed(2) + "%")
-        .join(" · ");
-      show(
-        "Index feed over " +
-          minutes.toLocaleString("en-US") +
-          " ledger minutes · " +
-          rates +
-          ". The demo stopped after two votes. These rates include all subsequent downtime.",
-      );
-    } catch {
-      show("Testnet unavailable. Try again later.");
-    } finally {
-      setWorking(false);
-    }
-  }
+/** One transaction created the sAI example vault and seeded its pool; a scripted buy and sale followed. */
+function Launch() {
   return (
-    <div style={{ marginTop: 14 }}>
-      <button className="chip in" onClick={load} disabled={working}>
-        {working ? "Reading…" : "Read signer participation"}
-      </button>
-      <p role="status">{text}</p>
-    </div>
+    <section className="card o7-records">
+      <div className="o7-weights" aria-label="Target weights">
+        {WEIGHTS.map(([sym, pct, color]) => (
+          <span key={sym} style={{ flexGrow: pct, background: color }}>
+            {sym} {pct}%
+          </span>
+        ))}
+      </div>
+      <div className="o7-trip" aria-label="Scripted round trip">
+        <span>
+          <b>{trip.seed}</b> USDC
+        </span>
+        <ArrowRight size={15} />
+        <span>
+          <b>{fmt(BigInt(trip.holding.shares), 7, 5)}</b> {example.symbol}
+        </span>
+        <ArrowRight size={15} />
+        <span>
+          <b>{fmt(BigInt(trip.after.cash), 7, 2)}</b> USDC
+        </span>
+      </div>
+      <dl className="o7-facts">
+        <dt>Seed</dt>
+        <dd>100 test USDC</dd>
+        <dt>Buy fee while held</dt>
+        <dd>
+          {trip.before.buyFeeBps} → {trip.holding.buyFeeBps} bps
+        </dd>
+      </dl>
+      <div className="o7-tickets">
+        <Receipt tx={factory.deployTx} label="Factory" />
+        <Receipt tx={example.createTx} label="Launch" />
+        <Receipt tx={trip.buySettle} label="Buy" />
+        <Receipt tx={trip.sellSettle} label="Sale" />
+      </div>
+      <Checks
+        items={[
+          { id: factory.factory, digest: factory.factoryHash },
+          { id: example.vault, digest: factory.vaultHash },
+        ]}
+      />
+    </section>
   );
 }
-export default function Proof({market}:{market:Market|null}) {
-  const [mixed, setMixed] = useState(false);
-  const [step, select] = useState(0);
-  const run = mixed ? hybrid : backing;
-  const check = run.checks[step];
+/** With both test feeds in agreement, the isolated guard still refused the 13:00 New York close on Dec 24. */
+function EarlyClose() {
   return (
-    <div className="o7-factory">
-      <StudioHead title="Proof center" sub="Testnet reads · no signature needed" />
-      <ProofBoard market={market}/>
-      <details className="tool-extra proof-history">
-        <summary>Recorded experiments · reserves, signers, launches and market hours</summary>
-      <div className="grid2 o7-records">
-        <section className="card">
-          <Titled
-            title={
-              <>
-                <Layers3 size={21} /> Basket reserves
-              </>
-            }
-          >
-            Replay the issuance and in-kind redemption of fixed lots. Both examples use mock tokens. The hybrid
-            example designates one synthetic leg. Neither holds real shares.
-          </Titled>
-          <div className="o7-presets">
-            {["Fully backed", "Hybrid"].map((s, i) => (
-              <button key={s} aria-pressed={mixed === !!i} onClick={() => setMixed(!!i)}>
-                {s}
-              </button>
-            ))}
-          </div>
-          <div className="o7-steps">
-            {run.checks.map((c, i) => (
-              <button key={c.remaining} aria-pressed={step === i} onClick={() => select(i)}>
-                {["Issue 8", "Redeem 3", "Redeem 5"][i]}
-                <b>{c.remaining} lots</b>
-              </button>
-            ))}
-          </div>
-          <dl className="o7-facts">
-            <dt>Reserve asset</dt>
-            <dd>Held / required</dd>
-            {check.reserves.map((r, i) => (
-              <div key={r.leg.token}>
-                <dt>{run.assets[i].code}</dt>
-                <dd className={r.held === r.required ? "up" : "down"}>
-                  {fmt(BigInt(r.held), 7, 3)} / {fmt(BigInt(r.required), 7, 3)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <Receipt
-            tx={run.transactions[run.transactions.length - 3 + step].hash}
-            label="View selected transaction"
-          />
-          <Checks key={run.contract} items={[{ id: run.contract, digest: run.wasmHash }]} />
-        </section>
-        <section className="card">
-          <Titled
-            title={
-              <>
-                <ShieldCheck size={21} /> Two of three signers
-              </>
-            }
-          >
-            Two disposable keys signed each scripted feed. A third key stayed offline. This isolated run
-            demonstrates consensus. The public sMAG7 vault and Factory still use the original relayer.
-          </Titled>
-          <div className="o7-steps">
-            {quorum.signers.map((s, i) => (
-              <span key={s} title={s}>
-                {short(s)}
-                <b
-                  className={
-                    quorum.feeds.index.participants & quorum.feeds.check.participants & (1 << i) ? "up" : "muted"
-                  }
-                >
-                  {quorum.feeds.index.participants & quorum.feeds.check.participants & (1 << i)
-                    ? "Both feeds"
-                    : "Offline"}
-                </b>
-              </span>
-            ))}
-          </div>
-          <dl className="o7-facts">
-            <dt>Largest gap</dt>
-            <dd>{quorum.verdict.maxGapBps / 100}%</dd>
-            <dt>PriceGuard</dt>
-            <dd>{quorum.verdict.reason === 0 ? "Accepted" : "Held"}</dd>
-            {Object.entries(quorum.feeds).map(([name, f]) => (
-              <div key={name}>
-                <dt>{name === "index" ? "Index" : "Check"} relay</dt>
-                <dd>
-                  {f.transactions.map((tx, i) => (
-                    <Receipt key={tx} tx={tx} label={"Vote " + (i + 1)} />
-                  ))}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <Checks
-            items={[
-              { id: quorum.contracts.indexRelay, digest: quorum.wasm.quorum },
-              { id: quorum.contracts.checkRelay, digest: quorum.wasm.quorum },
-            ]}
-          >
-            <Participation />
-          </Checks>
-        </section>
-        <section className="card">
-          <Titled
-            title={
-              <>
-                <Wallet size={21} /> Weighted index
-              </>
-            }
-          >
-            One transaction created {example.symbol} and seeded its pool with 100 test USDC. The round trip was
-            scripted. The next buy fee rose while the position was open.
-          </Titled>
-          <div className="o7-weights" aria-label="Target weights">
-            {WEIGHTS.map(([sym, pct, color]) => (
-              <span key={sym} style={{ flexGrow: pct, background: color }}>
-                {sym} {pct}%
-              </span>
-            ))}
-          </div>
-          <div className="o7-trip" aria-label="Scripted round trip">
-            <span>
-              <b>{trip.seed}</b> USDC
-            </span>
-            <ArrowRight size={15} />
-            <span>
-              <b>{fmt(BigInt(trip.holding.shares), 7, 5)}</b> {example.symbol}
-            </span>
-            <ArrowRight size={15} />
-            <span>
-              <b>{fmt(BigInt(trip.after.cash), 7, 2)}</b> USDC
-            </span>
-          </div>
-          <dl className="o7-facts">
-            <dt>Buy fee</dt>
-            <dd>
-              {trip.before.buyFeeBps} → {trip.holding.buyFeeBps} bps
-            </dd>
-          </dl>
-          <div className="o7-tickets">
-            <Receipt tx={factory.deployTx} label="Factory" />
-            <Receipt tx={example.createTx} label="Launch" />
-            <Receipt tx={trip.buySettle} label="Buy" />
-            <Receipt tx={trip.sellSettle} label="Sale" />
-          </div>
-          <Checks
-            items={[
-              { id: factory.factory, digest: factory.factoryHash },
-              { id: example.vault, digest: factory.vaultHash },
-            ]}
-          />
-        </section>
-        <section className="card">
-          <Titled
-            title={
-              <>
-                <ShieldCheck size={21} /> Early close
-              </>
-            }
-          >
-            With both scripted feeds in agreement, the isolated guard still refused the 13:00 New York close on
-            December 24. The fixture supplies a test date.
-          </Titled>
-          <dl className="o7-facts">
-            <dt>Price gap</dt>
-            <dd>{early.gap / 100}%</dd>
-            <dt>Decision</dt>
-            <dd>Closed · {early.reason}</dd>
-          </dl>
-          <Receipt tx={early.tx} label="Guard verdict" />
-          <a className="o7-ticket" href="#studio/lab">
-            Guard lab <ArrowUpRight size={13} />
-          </a>
-        </section>
+    <section className="card o7-records">
+      <dl className="o7-facts">
+        <dt>Price gap</dt>
+        <dd>{early.gap / 100}%</dd>
+        <dt>Decision</dt>
+        <dd>Closed · {early.reason}</dd>
+      </dl>
+      <div className="o7-tickets">
+        <Receipt tx={early.tx} label="Guard verdict" />
+        <a className="o7-ticket" href="#studio/lab">
+          Try it in Guard lab <ArrowRight size={13} />
+        </a>
       </div>
-      </details>
+    </section>
+  );
+}
+const ICONS = { basket: ArrowLeftRight, quorum: Activity, hedge: ShieldCheck, keeper: Clock3, launch: Wallet, close: CalendarClock, receipts: Landmark };
+function Body({ id, props }: { id: (typeof records)[number][0]; props: StudioProps }) {
+  switch (id) {
+    case "basket": return <Basket key={props.account?.address ?? "guest"} {...props} />;
+    case "quorum": return <Quorum />;
+    case "hedge": return <Hedge />;
+    case "keeper": return <Keeper />;
+    case "launch": return <Launch />;
+    case "close": return <EarlyClose />;
+    case "receipts": return <RecordedReceipts />;
+  }
+}
+/** Every recorded testnet run in one list. One opens at a time, and its route (#studio/proof/<id>) can be linked. */
+function Records(props: StudioProps) {
+  const active = useSection();
+  const heads = useRef<Record<string, HTMLElement | null>>({});
+  useEffect(() => {
+    const head = active && heads.current[active];
+    if (!head) return;
+    const top = head.getBoundingClientRect().top;
+    if (top < 0 || top > innerHeight - 80) head.scrollIntoView({ block: "start" });
+  }, [active]);
+  return (
+    <section className="proof-runs" aria-labelledby="proof-runs">
+      <h2 id="proof-runs">Recorded runs</h2>
+      {records.map(([id, title, line]) => {
+        const open = active === id;
+        const Icon = ICONS[id];
+        return (
+          <details key={id} className="proof-run" open={open}>
+            <summary
+              ref={(el) => {
+                heads.current[id] = el;
+              }}
+              onClick={(e) => {
+                e.preventDefault();
+                location.hash = open ? "#studio/proof" : "#studio/proof/" + id;
+              }}
+            >
+              <Icon size={18} aria-hidden />
+              <span>
+                <b>{title}</b>
+                {(!active || open) && <small>{line}</small>}
+              </span>
+              <ChevronDown size={18} aria-hidden />
+            </summary>
+            {open && (
+              <div className="op-panel proof-run-body">
+                <Boundary area={id}>
+                  <Suspense
+                    fallback={
+                      <div className="center-pad" role="status">
+                        <LoaderCircle className="spin-ico" aria-label="Loading" />
+                      </div>
+                    }
+                  >
+                    <Body id={id} props={props} />
+                  </Suspense>
+                </Boundary>
+              </div>
+            )}
+          </details>
+        );
+      })}
+    </section>
+  );
+}
+export default function Proof(props: StudioProps) {
+  // An open record may carry its own bright action; the audit button then steps back to secondary.
+  const section = useSection();
+  const open = records.some(([id]) => id === section);
+  return (
+    <div className={"o7-factory proof-page" + (open ? " has-run" : "")}>
+      <StudioHead title="Proof" sub="Testnet reads · no signature needed" />
+      <ProofBoard market={props.market} />
+      <Records {...props} />
     </div>
   );
 }

@@ -31,16 +31,16 @@ export default function Quorum() {
       <div className="op-stack">
         <section className="card">
           <div className="op-line">
-            <Titled inline title="Two-source consensus">
-              Each price needed two matching observations. Three processes shared one host. Worker C stopped for more
-            than a full voting window. Both feeds advanced with A and B alone.
+            <Titled inline title="Two of three signers">
+              Each price needed two matching signatures. Signer C stopped for a full voting window; both feeds kept
+              moving with A and B.
             </Titled>
             <small>Recorded votes</small>
           </div>
           <div className="op-toggle">
             {live.phases.map((p, i) => (
               <button key={p.name} aria-pressed={i === phase} onClick={() => set(i)}>
-                {i ? "Worker C offline" : "All workers"}
+                {i ? "Signer C offline" : "All signers"}
               </button>
             ))}
           </div>
@@ -56,7 +56,7 @@ export default function Quorum() {
           </div>
           <div className="op-table">
             <div>
-              <span>Worker</span>
+              <span>Signer</span>
               {groups.map((k) => (
                 <span key={k}>{source[k]}</span>
               ))}
@@ -82,7 +82,7 @@ export default function Quorum() {
           </div>
           <div className="op-line">
             <span className="op-check">
-              <Radio size={16} /> {s.verdict.reason === 0 ? "Accepted then" : "Held then"} · ledger {s.verdict.ledger}
+              <Radio size={16} /> {s.verdict.reason === 0 ? "Accepted then" : "Held then"} · {utcTime(s.verdict.oldestConfirmed)}
             </span>
             <Tx id={s.verdict.tx} label="View verdict" />
           </div>
@@ -97,7 +97,7 @@ export default function Quorum() {
             </Titled>
             <AddressLink id={live.contracts.guard} />
           </div>
-          <p>Recorded test: its workers have since been retired. The public sMAG7 vault uses one relayer.</p>
+          <p>Signers retired after the test. sMAG7 uses one relayer.</p>
           <Query load={latest} title="Check current feed age">
             {(result) => (
               <div className="op-stack">
@@ -133,10 +133,7 @@ export default function Quorum() {
             <h3>Downstream vault</h3>
             <AddressLink id={vault.vault} />
           </div>
-          <p>
-            A separate factory launched {vault.symbol} with 100 test USDC using this guard. That vault is for
-            inspection only. The original market runs independently.
-          </p>
+          <p>{vault.symbol} launched on this guard with 100 test USDC. Inspection only.</p>
           <div className="op-links">
             <Tx id={factory.deployTx} label="Factory" />
             <Tx id={vault.createTx} label="Funded launch" />

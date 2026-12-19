@@ -387,6 +387,9 @@ export function explainError(e: unknown, area?: keyof typeof AREA_ERRORS): strin
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }
   if (/NotAllowedError|AbortError|cancel/i.test(msg)) return "Cancelled.";
+  // A dropped connection never shows the browser's own text.
+  if (/Failed to fetch|NetworkError|Load failed|ERR_|timed? ?out|Network request failed|ECONN|socket/i.test(msg))
+    return "Testnet unreachable.";
   // NavFeed answered "no price" (PriceGuard refused) and Blend stopped rather than guess.
   if (msg.includes(BLEND.navfeed) || /UnreachableCodeReached/.test(msg)) return "Blend has no live sMAG7 price right now.";
   return msg.split("\n")[0].slice(0, 160);

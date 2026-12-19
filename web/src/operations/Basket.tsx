@@ -1,8 +1,8 @@
-import { ToolRecord } from "../ToolRecord";
+import { ToolRecord, plainError } from "../ToolRecord";
 import { useEffect, useState } from "react";
 import { ArrowDown, CheckCircle2, Minus, Plus, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import type { StudioProps } from "../Studio";
-import { fmt, explainError } from "../chain";
+import { fmt } from "../chain";
 import { short } from "../lib";
 import { quote, type Balance, type Trade } from "./model";
 import { assets, maxLots, inspect } from "./receipt";
@@ -12,6 +12,9 @@ import proof from "../../../deployments/issuer-testnet.json";
 
 import { Titled } from "../ui";
 const id = proof.contract;
+// Recorded steps read "issue 8" / "redeem 3": shown as "Issue 8 lots".
+const receiptLabel = (step: string) =>
+  step.replace(/^(issue|redeem) (\d+)$/, (_, verb: string, n: string) => verb[0].toUpperCase() + verb.slice(1) + " " + n + (n === "1" ? " lot" : " lots"));
 const display = (n: bigint) => fmt(n, 7, 7).replace(/\.?0+$/, "");
 export default function Basket({ account, onboard }: StudioProps) {
   const [side, change] = useState<Trade>("issue");
@@ -35,7 +38,7 @@ export default function Basket({ account, onboard }: StudioProps) {
         if (active) read(b);
       })
       .catch((e) => {
-        if (active) warn(explainError(e));
+        if (active) warn(plainError(e));
       })
       .finally(() => {
         if (active) poll(false);
@@ -50,7 +53,7 @@ export default function Basket({ account, onboard }: StudioProps) {
     try {
       quote(assets, snapshot, raw, maxLots, side);
     } catch (e) {
-      problem = explainError(e);
+      problem = plainError(e);
     }
   const issue = side === "issue";
   async function execute() {
@@ -69,7 +72,7 @@ export default function Basket({ account, onboard }: StudioProps) {
       show({ hash, message: (issue ? "Issued " : "Redeemed ") + amount + " lot" + (amount === 1n ? "" : "s") });
       trigger((n) => n + 1);
     } catch (e) {
-      warn(explainError(e, "backing"));
+      warn(plainError(e, "backing"));
     } finally {
       wait("");
       confirm(false);
@@ -85,13 +88,13 @@ export default function Basket({ account, onboard }: StudioProps) {
       show({ hash, message: "Received 15 test XLM" });
       trigger((n) => n + 1);
     } catch (e) {
-      warn(explainError(e));
+      warn(plainError(e));
     } finally {
       wait("");
     }
   }
   const tokens = assets.map(a => display(amount * BigInt(a.units)) + " " + a.code).join(" + ");
-  const lots = amount + " bTEST";
+  const lots = amount + (amount === 1n ? " basket token" : " basket tokens");
   const locked = !!busy || review;
   return (
     <div className="op-layout reserve-layout">
@@ -101,7 +104,7 @@ export default function Basket({ account, onboard }: StudioProps) {
             <h2>USDC + XLM</h2>
             <AddressLink id={id} />
           </div>
-          <p>No stock exposure. Redeem for both tokens. The USDC issuer can revoke access.</p>
+          <p>No stock exposure. The USDC issuer can revoke access.</p>
           <div className="op-recipe">
             {assets.map((a, i) => (
               <article key={a.token}>
@@ -148,7 +151,14 @@ export default function Basket({ account, onboard }: StudioProps) {
               </div>
             </>
           ) : (
-            <p>{loading ? "Verifying on-chain reserves…" : "No verified snapshot available."}</p>
+            <div className="op-line">
+              <p>{loading ? "Verifying on-chain reserves…" : "No verified snapshot available."}</p>
+              {!loading && (
+                <button className="chip in" disabled={!!busy} onClick={() => trigger((n) => n + 1)}>
+                  <RefreshCw size={14} /> Retry
+                </button>
+              )}
+            </div>
           )}
         </section>
         <ToolRecord title="Recorded issuance and browser checks">
@@ -158,7 +168,7 @@ export default function Basket({ account, onboard }: StudioProps) {
           </Titled>
           <div className="op-links">
             {proof.transactions.slice(-3).map((t) => (
-              <Tx key={t.hash} id={t.hash} label={t.step} />
+              <Tx key={t.hash} id={t.hash} label={receiptLabel(t.step)} />
             ))}
           </div>
           <h3>Browser checks</h3>
@@ -177,7 +187,7 @@ export default function Basket({ account, onboard }: StudioProps) {
       <aside className="op-stack">
         <section className="card op-form reserve-form">
           <div className="op-line">
-            <h2>bTEST quote</h2>
+            <h2>Issue or redeem</h2>
             {who && <small>{short(who)}</small>}
           </div>
           <div className="op-toggle">
@@ -235,7 +245,7 @@ export default function Basket({ account, onboard }: StudioProps) {
                   </div>
                 ))}
                 <div>
-                  <dt>Wallet · bTEST</dt>
+                  <dt>Wallet · basket tokens</dt>
                   <dd>{String(snapshot.owned)}</dd>
                 </div>
               </dl>
@@ -258,6 +268,11 @@ export default function Basket({ account, onboard }: StudioProps) {
               {done.message}
               <Tx id={done.hash} label="Receipt" />
             </div>
+          )}
+          {review && account && !busy && (
+            <p className="op-auth">
+              Sign as {short(account.address)}: {issue ? "deposit " + tokens + ", receive " + lots : "return " + lots + ", receive " + tokens}.
+            </p>
           )}
           {account ? (
             <>
@@ -284,10 +299,7 @@ export default function Basket({ account, onboard }: StudioProps) {
               )}
             </>
           ) : (
-            <>
-              <p>Testnet only · no stock exposure</p>
-              {onboard}
-            </>
+            onboard
           )}
         </section>
       </aside>

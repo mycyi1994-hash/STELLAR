@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import {
   ArrowRight, CalendarClock, Check, ChevronLeft, ChevronRight, CircleDollarSign, CloudOff,
   ExternalLink, FlaskConical, History, Landmark, LoaderCircle, Moon, Pause, Play, RotateCcw,
@@ -96,13 +96,13 @@ function Probe({ result, lock, busy }: { result: Result; lock: (v: boolean) => v
       <a href={testnet + "tx/" + receipt.tx} target="_blank" rel="noreferrer">Transaction <ExternalLink size={13}/></a>
       <a href={testnet + "contract/" + receipt.guard} target="_blank" rel="noreferrer">Guard <ExternalLink size={13}/></a>
     </div> : <>
-      <button disabled={busy} onClick={run}>{busy ? <><LoaderCircle size={15} className="spin-ico"/>{stage}…</> : <>Run on testnet <ArrowRight size={15}/></>}</button>
+      <button disabled={busy} onClick={run}>{busy ? <><LoaderCircle size={15} className="spin-ico"/>{stage}…</> : <>{error ? "Retry on testnet" : "Run on testnet"} <ArrowRight size={15}/></>}</button>
       {error && <p role="alert">{stage}</p>}
     </>}
   </section>;
 }
 
-export default function Lab() {
+export default function Lab({ switcher }: { switcher?: ReactNode }) {
   const [index, select] = useState(0);
   const [value, change] = useState<number>(cases[0].start);
   const [playing, play] = useState(false);
@@ -136,7 +136,7 @@ export default function Lab() {
   }, [playing, index, busy]);
 
   return <div className="olab">
-    <StudioHead title="Guard lab" sub={playing ? "Auto tour · pause to explore each scenario" : paused ? "Tour paused · resume here or choose a scenario" : "Simulated prices · choose a scenario or play all eight"}>
+    <StudioHead title="Simulate" nav={switcher} sub={playing ? "Auto tour · pause to explore each scenario" : paused ? "Tour paused · resume here or choose a scenario" : "Simulated prices · eight scenarios"}>
       <button disabled={busy} className="olab-tour" onClick={toggleTour}>
         {playing ? <><Pause size={15}/> Pause</> : <><Play size={15}/> {paused ? "Resume" : "Play tour"}</>}
       </button>

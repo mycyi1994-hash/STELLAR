@@ -34,7 +34,7 @@ export default function Keeper() {
       <section className="card">
         <div className="tool-status done">
           <strong>Recorded order settled</strong>
-          <span>The demo worker has stopped. Check the current queue below.</span>
+          <span>The demo keeper has stopped. Check the current queue below.</span>
         </div>
           <Query load={scan} title="Read queue and schedule">
             {(s) => (
@@ -50,9 +50,9 @@ export default function Keeper() {
             )}
           </Query>
         <div className="op-line">
-          <Titled inline title={run.symbol + " order"}>
-            The buyer and keeper used separate keys. The keeper waited for the next eligible price, settled one order
-          and found nothing to submit on its next check.
+          <Titled inline title="Test index order">
+            The buyer and keeper used separate keys. The keeper waited for an approved price, settled one order and
+            found nothing left next time.
           </Titled>
           <AddressLink id={run.vault} />
         </div>
@@ -62,7 +62,7 @@ export default function Keeper() {
             <b>25.00</b>
           </article>
           <article>
-            <small>{run.symbol} received</small>
+            <small>Test index received</small>
             <b>{fmt(BigInt(run.shares), 7, 7)}</b>
           </article>
         </div>
@@ -91,8 +91,8 @@ export default function Keeper() {
       <aside className="op-stack">
         <section className="card op-form">
           <Titled as="h3" title="Keeper policy">
-            A worker discovers new vaults, checks the factory registration and only sends transactions to approved
-            vaults. It can settle the queue or rebalance once the configured interval elapses.
+            The keeper finds new vaults, checks their factory registration and only acts on approved ones: it settles
+            the queue or rebalances when due.
           </Titled>
           <dl>
             <div>

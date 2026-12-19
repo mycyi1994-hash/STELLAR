@@ -48,7 +48,7 @@ npm run factory -- deploy --out /tmp/new-factory.json --ephemeral --send
 npm run factory -- create --out /tmp/new-factory.json --plan docs/factory-example.json --ephemeral --send
 ```
 
-The default record is `deployments/factory-testnet.json`. Supply `--out` for an independent deployment. The CLI refuses a non-testnet passphrase. Check the recorded hashes against a local build before using a deployment from an untrusted source.
+The default record is `deployments/factory-testnet.json`. Supply `--out` for an independent deployment. `deploy --reuse-code` keeps the factory and vault code of the current record (read from testnet by hash, so `npm run build:deployed` still reproduces it) and pins the current guard and dollar from `deployments/testnet.json`. `create` refuses a record whose guard or dollar differs from the market deployment, reads the guard verdict for the plan's stocks before any key or funds move, and stops while the market is closed. `create --record <file>` writes the launch receipt. The CLI refuses a non-testnet passphrase. Check the recorded hashes against a local build before using a deployment from an untrusted source.
 
 This is synthetic testnet exposure. Rising prices reduce LP equity. A fee reserve and tighter issuance limits cannot guarantee redemptions at NAV. No stock purchases or external hedges occur during launch.
 

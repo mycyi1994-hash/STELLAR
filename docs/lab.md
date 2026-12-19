@@ -29,6 +29,8 @@ npm run web
 
 **Run on testnet** is available for the first six scenes. This uses a disposable Friendbot-funded testnet account. It uploads the fixture code if missing, creates two immutable synthetic inputs, deploys a separate copy of the deployed PriceGuard by WASM hash, and submits `verdict` over the seven symbols. The first fixture also answers `status` using the same calendar library as MarketClock. Relative quote ages and the session boundary are mapped to the current ledger, so a weekend ledger can test an open session or an early close.
 
+The copy's config is built field by field (`isolatedConfig` in `web/src/labProbe.ts`); nothing of the live guard's sources, relayer pin or USDC oracle carries over. The two fixtures are the voting pair (primary and backup, the backup with the check age limit the model uses). The third, NYSE-hours source is the native XLM token contract, which has no quotes, so it never votes and the result does not depend on the hour. Pins are `Unpinned` and the dollar rule is `Unchecked`. Three Friendbot accounts create the two fixtures and the guard copy in one ledger (Stellar admits one Soroban transaction per account per ledger); a run takes about 15–25 seconds. Until 19 Dec 2026 the copy spread the live guard config, whose `{ "Pinned": … }` JSON shape the SDK encoder refuses, so every run stopped after about 17 seconds.
+
 The receipt verifies **the price check alone**. The guard can approve prices even if the local pool model refunds a large order. Neither the live vault nor its feeds receive writes. Never use lab fixtures as real price feeds. The temporary account is kept in memory only. A run may take several ledgers and needs Friendbot, the deployed testnet guard and a working testnet RPC. For full order and loan transactions on testnet, see `npm run scenarios` and `npm run blend -- --demo` during an open session.
 
 Use the same check from the command line. No arguments lists the allowed cases and units. Only the last command signs and submits transactions.
@@ -41,9 +43,9 @@ node --experimental-strip-types tools/lab.mjs early 780 --submit
 
 ## Recorded early close
 
-[This transaction](https://stellar.expert/explorer/testnet/tx/be0c004906ba5444bad32eaff7f01bfbb1ca57b17e099e1ff9efe09148437e63) replays the start of the 13:00 New York early close on Dec 24, 2026. Both feeds agree. MarketClock reports state 3, so PriceGuard returns reason 4 (closed). The guard and fixture addresses are recorded in [lab-testnet.json](../deployments/lab-testnet.json).
+[This transaction](https://stellar.expert/explorer/testnet/tx/7de8befaa3f397dd0f33a465dccba7d661711ea6ea29a87afae27995cbd11850) replays the start of the 13:00 New York early close on Dec 24, 2026. Both inputs agree. The fixture clock reports state 3, so PriceGuard returns reason 4 (closed). The guard and fixture addresses are recorded in [lab-testnet.json](../deployments/lab-testnet.json).
 
-Run `node tools/lab-verify.mjs` to compare the deployed code against the local fixture and the app’s guard, inspect the isolated configuration and repeat the verdict through read-only calls. The script also checks the original transaction while available in the RPC history.
+Run `node tools/lab-verify.mjs` to compare the deployed code against the local fixture and the app’s guard, inspect the isolated configuration (fixture pair, idle third source, no pin, no dollar check) and repeat the verdict through read-only calls. The script also checks the original transaction while available in the RPC history.
 
 ## Tests
 

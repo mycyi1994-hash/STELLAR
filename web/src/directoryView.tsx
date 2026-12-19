@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Check,
   Copy,
   ReceiptText,
   LoaderCircle,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -13,7 +15,7 @@ import {
   Upload,
 } from "lucide-react";
 import { short } from "./lib";
-import { explainError, txUrl, usd7 } from "./chain";
+import { txUrl, usd7 } from "./chain";
 import { CustomVault } from "./CustomVault";
 import { validate, type Plan } from "./factoryPlan";
 import {
@@ -38,10 +40,15 @@ import "./directory.css";
 import keeper from "../../deployments/keeper-testnet.json";
 import plan from "../../docs/factory-example.json";
 import { CopyButton } from "./ui";
-import { StudioHead, utcTime } from "./ToolRecord";
+import { StudioHead, utcTime, plainError } from "./ToolRecord";
 
 type Entry = VaultKey | Launch;
 const ownerKey = (key: Identity) => key.creator + "/" + key.symbol;
+// A scan window in ledgers, as time: one testnet ledger closes about every 5 s.
+const span = (ledgers: number) => {
+  const minutes = (ledgers * 5) / 60;
+  return minutes < 120 ? "last " + Math.max(1, Math.round(minutes)) + " min" : minutes < 2880 ? "last " + Math.round(minutes / 60) + " h" : "last " + Math.round(minutes / 1440) + " d";
+};
 
 function useLibrary(wallet?: string) {
   const scope = forWallet(factoryId, wallet);
@@ -78,7 +85,7 @@ function useLibrary(wallet?: string) {
         setNotice("Storage is unavailable. Copy this vault link to keep it.");
       }
     } catch (e) {
-      setNotice(explainError(e));
+      setNotice(plainError(e));
     }
   }
   return { library, edit, notice };
@@ -160,7 +167,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
     <div className="o7-factory">
       <StudioHead title="Vault directory">
         <a href={builderRoute} className="chip in">
-          <ArrowLeft size={15} /> Factory
+          <ArrowLeft size={15} /> Build
         </a>
       </StudioHead>
       <section className="card o7-directory">
@@ -191,9 +198,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
               <small>
                 {tab === "Mine" ? "Your local entries and recent factory events. " : ""}
                 {result
-                  ? (result.partial ? "First 200 launches in " : "Launches in ") +
-                    result.ledgers.toLocaleString("en-US") +
-                    " ledgers"
+                  ? (result.partial ? "First 200 launches · " : "Launches · ") + span(result.ledgers)
                   : problem || "Reading Stellar testnet…"}
                 {tab === "Latest" ? " · sAI demo always listed" : ""}
               </small>
@@ -223,7 +228,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
         </div>}
         {notice && <p role="status">{notice}</p>}
         {entries.length > 0 && <div className="dir-caution">
-          <strong>Tickers can repeat.</strong> Check both addresses. Opening rechecks the registry and code.
+          Tickers can repeat. Check both addresses; opening rechecks the registry and code.
         </div>}
         {entries.map((k) => (
           <div key={ownerKey(k)} className="dir-row">
@@ -263,6 +268,16 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
             )}
           </div>
         ))}
+        {!query && (tab === "Latest" || tab === "Mine") && entries.every((k) => k.vault === example.vault) && (
+          <a href={builderRoute} className="dir-row dir-new">
+            <Plus size={18} aria-hidden />
+            <span>
+              <strong>Launch your own index</strong>
+              <small>Pick stocks and weights, then fund it in one transaction.</small>
+            </span>
+            <ArrowRight size={16} aria-hidden />
+          </a>
+        )}
         {!entries.length && (
           <p role="status">
             {query
@@ -276,7 +291,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
         )}
         <p>
           For older vaults, use the creator
-          and ticker lookup in <a href={builderRoute}>Factory</a>.
+          and ticker lookup in <a href={builderRoute}>Build</a>.
         </p>
       </section>
     </div>
@@ -364,7 +379,7 @@ export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) 
         if (!done) show({ creator, symbol, vault: x.vault });
       },
       (e) => {
-        if (!done) fail(explainError(e));
+        if (!done) fail(plainError(e));
       },
     );
     return () => {
@@ -373,10 +388,13 @@ export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) 
   }, [creator, symbol, seq]);
   if (!item)
     return (
-      <section className="card center o7-directory">
+      <div className="o7-factory">
+      <StudioHead title={symbol || "Vault"} sub="Index vault on testnet">
         <a className="chip in" href={builderRoute}>
-          <ArrowLeft size={14} /> Factory
+          <ArrowLeft size={14} /> Build
         </a>
+      </StudioHead>
+      <section className="card center o7-directory">
         {receipt && (
           <a href={txUrl(receipt)} target="_blank" rel="noreferrer">
             Created · View transaction
@@ -400,8 +418,9 @@ export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) 
             <LoaderCircle size={16} className="spin-ico" /> Checking registry, code and policy for {symbol}…
           </p>
         )}
-        <a href={registryRoute}>Vault directory</a>
+        <a className="chip in" href={registryRoute}>Vault directory</a>
       </section>
+      </div>
     );
   return (
     <CustomVault
@@ -436,7 +455,7 @@ export function ImportPlan({ apply, disabled }: { apply: (p: Plan) => void; disa
       if (file.size > maxPlanBytes) throw Error("Use a JSON plan of 16 KB or less.");
       review(decodePlan(await file.text(), validate));
     } catch (e) {
-      warn(explainError(e));
+      warn(plainError(e));
     } finally {
       wait(false);
     }

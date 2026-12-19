@@ -22,9 +22,11 @@ async function verifyCode(id, name, expected) {
   const chain = sha(await server.getContractWasmByContractId(id));
   assert.equal(chain, expected, name + " code differs from recorded deployment");
   const file = new URL("../target/wasm32v1-none/release/orbit7_" + name + ".wasm", import.meta.url);
-  if (existsSync(file))
-    assert.equal(sha(readFileSync(file)), chain, name + " local build differs from testnet");
-  console.log(name, id, chain, existsSync(file) ? "matched local build" : "matched record");
+  // Studio code is the optimized build of commit d31a8bc (npm run build:deployed checks that). A
+  // local build of a later checkout may differ without the deployment changing, so only report it.
+  const local = existsSync(file) ? sha(readFileSync(file)) : null;
+  const note = !local ? "matched record" : local === chain ? "matched local build" : "matched record; local build differs, see npm run build:deployed";
+  console.log(name, id, chain, note);
 }
 
 const [factory, vault] = await Promise.all([

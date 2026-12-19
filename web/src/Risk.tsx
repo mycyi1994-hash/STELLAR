@@ -1,5 +1,5 @@
 import Stress from "./Stress";
-import { useMemo, useState } from "react";
+import { ReactNode, useMemo, useState } from "react";
 import { ArrowUpRight, Download, RotateCcw, ShieldCheck } from "lucide-react";
 import type { Market } from "./chain";
 import { money, pctText } from "./lib";
@@ -69,14 +69,14 @@ function Slider({
         value={value}
         aria-label={name}
         aria-valuetext={label}
-        style={{ backgroundImage: `linear-gradient(to right, var(--yellow) ${(value / max) * 100}%, #373746 0)` }}
+        style={{ backgroundImage: `linear-gradient(to right, var(--yellow) ${(value / max) * 100}%, var(--line) 0)` }}
         onChange={(e) => set(e.target.valueAsNumber)}
       />
     </label>
   );
 }
 
-export default function Risk({ snap }: { snap?: Market | null }) {
+export default function Risk({ snap, switcher }: { snap?: Market | null; switcher?: ReactNode }) {
   const [input, setInput] = useState(initial);
   const [draft] = useState(readDraft);
   const [source, setSource] = useState<"example" | "draft" | "testnet">(draft ? "draft" : "example");
@@ -143,20 +143,9 @@ export default function Risk({ snap }: { snap?: Market | null }) {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  if (fromPool && !snap)
-    return (
-      <section className="card rk-off">
-        <h2>Testnet data unavailable</h2>
-        <p>Waiting for the pool to reconnect.</p>
-        <button className="chip in" onClick={() => setSource("example")}>
-          Use example pool
-        </button>
-      </section>
-    );
-
   return (
     <div className="rk">
-      <StudioHead title="LP risk" sub="When the index rises, the pool owes holders more. See how a long hedge changes that.">
+      <StudioHead title="Simulate" nav={switcher} sub="When the index rises, the pool owes holders more">
         <div className="rk-source" aria-label="Simulation inputs" role="group">
           <button aria-pressed={source === "example"} onClick={() => setSource("example")}>
             Example
@@ -171,6 +160,20 @@ export default function Risk({ snap }: { snap?: Market | null }) {
           </button>
         </div>
       </StudioHead>
+      {fromPool && !snap ? (
+        <section className="card rk-off" role="status">
+          <h2>Testnet pool unavailable</h2>
+          <p>The pool read did not arrive. Retry, or use the example pool.</p>
+          <div className="st-head-act">
+            <button className="chip in" onClick={() => { setSource("example"); setTimeout(() => setSource("testnet")); }}>
+              <RotateCcw size={14} /> Retry
+            </button>
+            <button className="chip in" onClick={() => setSource("example")}>
+              Use example pool
+            </button>
+          </div>
+        </section>
+      ) : <>
       {plan && (
         <div className="rk-plan">
           <p>
@@ -370,9 +373,8 @@ export default function Risk({ snap }: { snap?: Market | null }) {
       <div className="rk-grid">
         <section className="card rk-stress">
           <Titled title="Stress test">
-            One price shock over the same period, with entry, exit and financing costs. Negative vault equity
-            means claims exceed assets. “With hedge” adds outside P&amp;L to vault equity. Holders can claim only
-            the assets inside the vault.
+            One price shock over the same period, after hedge costs. Below zero, claims exceed assets. Holders
+            can claim only what the vault holds.
           </Titled>
           <table>
             <thead>
@@ -404,10 +406,8 @@ export default function Risk({ snap }: { snap?: Market | null }) {
               </>
             }
           >
-            Model a {money(order, 0)} buy in a weighted vault with these balances, $100 NAV and a {baseFee} bp
-            base fee. Wider gaps lower the limit. Buyers pay up to 100 extra bps as the pool fills. The vault sets
-            aside 20% of fees while claims remain. PriceGuard must still approve the fill. The original sMAG7 pool
-            uses a flat fee.
+            A {money(order, 0)} buy at $100 NAV and a {baseFee} bp base fee. Wider gaps lower the limit; fees rise as
+            the pool fills. sMAG7 uses a flat fee.
           </Titled>
           <Slider
             name="Price feed gap"
@@ -445,6 +445,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
         </section>
       </div>
       </details>
+      </>}
     </div>
   );
 }

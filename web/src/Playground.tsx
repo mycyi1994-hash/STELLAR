@@ -5,7 +5,8 @@ import { Orbit7, collateralCheck, SYMBOLS, jsonReplacer, reasonName, verifyVerdi
 import recording from "../../sdk/test/recording.json";
 import pkg from "../../sdk/package.json";
 import { contractUrl } from "./chain";
-import { StudioHead, utcTime } from "./ToolRecord";
+import { StudioHead, plainError, utcTime } from "./ToolRecord";
+import { reopening } from "./marketStatus";
 import "./playground.css";
 
 const sdk = new Orbit7();
@@ -38,7 +39,8 @@ function request(ticker: Ticker) {
     pool: { code: "index.pool()", run: sdk.index.pool },
   };
 }
-type Output = { data: unknown; at: string; duration: number } | { error: string };
+// `closed`: a blank quote read while the market is closed, with its reopening time.
+type Output = { data: unknown; at: string; duration: number; closed?: string } | { error: string };
 
 // 8-decimal price -> "$1,234.57". The raw JSON below keeps full precision.
 const usd8 = (raw: unknown) => money(Number(BigInt(String(raw))) / 1e8);
@@ -112,7 +114,7 @@ export default function Playground() {
   const requestId = useRef(0);
   const [name, target, fn, explanation] = endpoints[method];
   const contract = sdk.contracts[target];
-  const { code, run } = request(symbol)[method];
+  const { code } = request(symbol)[method];
   const snippet = method === "verdict"
     ? `import { Orbit7, verifyVerdict } from "@orbit7/sdk";
 
@@ -142,18 +144,22 @@ console.log(result);`;
     wait(false);
     setAnswer(null);
   }
-  async function read() {
+  async function read(m: Method = method) {
     const id = ++requestId.current;
     const start = performance.now();
     wait(true);
     try {
-      const data = await run();
+      const data = await request(symbol)[m].run();
+      const duration = Math.round(performance.now() - start);
+      // A null quote on a weekend is the market's state, not a failure: say when it reopens.
+      const clock = data == null && (m === "price" || m === "sep") ? await sdk.market.status().catch(() => null) : null;
+      const closed = clock && clock.state !== 0 ? "Market closed" + (reopening(clock.next_open) ? " · opens " + reopening(clock.next_open) : "") : undefined;
       if (id === requestId.current) {
-        setAnswer({ data, at: new Date().toISOString(), duration: Math.round(performance.now() - start) });
+        setAnswer({ data, at: new Date().toISOString(), duration, closed });
       }
     } catch (e) {
       if (id === requestId.current) {
-        setAnswer({ error: String(e instanceof Error ? e.message : e).split("\n")[0].slice(0, 180) || "RPC read failed." });
+        setAnswer({ error: plainError(e) || "Read failed." });
       }
     } finally {
       if (id === requestId.current) wait(false);
@@ -207,7 +213,7 @@ console.log(result);`;
         <div className="sdk-line sdk-meta"><span><Terminal size={15} /> JavaScript · ESM</span><CopyText text={snippet} name="JavaScript" /></div>
         <pre>{snippet}</pre>
         </details>
-        <button className="cta" disabled={pending} onClick={read}>
+        <button className="cta" disabled={pending} onClick={() => read()}>
           {pending ? <LoaderCircle className="spin-ico" size={18} /> : <Play size={16} fill="currentColor" />}
           {pending ? "Reading testnet…" : "Run on testnet"}
         </button>
@@ -220,14 +226,16 @@ console.log(result);`;
         <div role="status">
           {pending ? <p>Waiting for a Soroban simulation…</p> : error ?
             <><strong className="down">Testnet unavailable</strong><p>{error}</p>
-              {example && <button className="sdk-copy" onClick={reset}>View recorded example</button>}</>
+              <div className="sdk-line"><button className="sdk-copy" onClick={() => read()}>Retry</button>
+              {example && <button className="sdk-copy" onClick={reset}>View recorded example</button>}</div></>
           : show ? <>
             <div className="sdk-line sdk-stamp">
               <b className={archive ? "sdk-sample" : "up"}>{archive ? "Recorded example" : "Testnet read"}</b>
               {answer && "duration" in answer && <span>{answer.duration} ms</span>}
             </div>
             <time dateTime={captured}>{utcTime(Date.parse(captured) / 1000, true)}</time>
-            <div className="sdk-value">{describe(method, data)}</div>
+            <div className="sdk-value">{answer && "closed" in answer && answer.closed || describe(method, data)}</div>
+            {answer && "closed" in answer && answer.closed && <button className="sdk-copy" onClick={() => { choose("pool"); read("pool"); }}>Try Liquidity</button>}
           </> : <p>Run the request to read the {symbol} quote.</p>}
         </div>
         {method === "verdict" && show &&

@@ -45,6 +45,7 @@ test("archive to proof center, stress and API without a network", async ({ page 
   await page.getByRole("link", { name: "Proof center" }).click();
   await page.getByRole("button", { name: "Check source rounds" }).click();
   await expect(page.getByText("Base · Unavailable")).toBeVisible();
+  await page.getByRole("navigation", { name: "Studio tools" }).getByText("Simulate").click();
   await page.getByText("LP risk", { exact: true }).click();
   await page.getByRole("button", { name: "Feed outage" }).click();
   await expect(page.locator(".stress")).toContainText("Withdrawals held");

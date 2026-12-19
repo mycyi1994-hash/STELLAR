@@ -12,8 +12,9 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { C, D7, NAMES, contractUrl, explainError, reader, txUrl } from "./chain";
+import { C, D7, NAMES, contractUrl, reader, txUrl } from "./chain";
 import { short } from "./lib";
+import { reopening } from "./marketStatus";
 import { BRAND, Badge } from "./viz";
 import type { StudioProps } from "./Studio";
 import { callArgs, equal, Plan, presets, symbols, validate, Weights } from "./factoryPlan";
@@ -23,7 +24,7 @@ import { checkTemplate, factoryId } from "./directoryTrust";
 import { ImportPlan, VaultDirectory, VerifiedVault } from "./directoryView";
 
 import { Titled } from "./ui";
-import { StudioHead } from "./ToolRecord";
+import { StudioHead, plainError } from "./ToolRecord";
 const storeKey = "orbit7.studio.basket.v1";
 const initial = { symbol: "sAI", weights: presets[0].allocations as Weights, fee: "30", days: "30", seed: "500" };
 function load() {
@@ -58,6 +59,16 @@ export default function Factory({ market, account, onboard }: StudioProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState("");
+  // The price check is the app's 10 s market read: "Waiting" until 15 s pass without one.
+  const [late, expire] = useState(false);
+  useEffect(() => {
+    if (market) return;
+    const timer = window.setTimeout(() => expire(true), 15000);
+    return () => {
+      clearTimeout(timer);
+      expire(false);
+    };
+  }, [!market]);
   const basket = useRef<HTMLFieldSetElement>(null);
   const allocation = useRef<HTMLDivElement>(null);
   const [path, setPath] = useState(() => location.hash);
@@ -112,7 +123,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
     try {
       location.hash = vaultRoute({ creator: creatorId.trim(), symbol: ticker.trim() });
     } catch (e) {
-      setLookupErr(explainError(e));
+      setLookupErr(plainError(e));
     }
   }
   function importPlan(p: Plan) {
@@ -152,7 +163,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
       setLookup(symbol);
       if (current.current === account.address && location.hash === path) open(account.address, symbol);
     } catch (e) {
-      setError(explainError(e, "factory"));
+      setError(plainError(e, "factory"));
     } finally {
       setPending(false);
     }
@@ -171,13 +182,13 @@ export default function Factory({ market, account, onboard }: StudioProps) {
   const status = !factoryId
     ? "No testnet factory configured. Export this plan to use the CLI."
     : !market
-      ? "Waiting for a live price check."
+      ? late ? "Price check unavailable. Retrying every 10 s." : "Waiting for a live price check."
       : market.nav.state !== 0
-        ? "Market closed. Save the plan and launch after reopening."
+        ? "Market closed." + (reopening(market.nav.next_open) ? " Opens " + reopening(market.nav.next_open) + "." : "") + " Save the plan and launch then."
         : "";
   return (
     <div className="o7-factory">
-      <StudioHead title="Factory" sub="For builders: launch your own stock index on testnet.">
+      <StudioHead title="Build" sub="Launch your own stock index on testnet.">
           <button
             className="chip in"
             disabled={pending}
@@ -375,8 +386,8 @@ export default function Factory({ market, account, onboard }: StudioProps) {
             }}>↑ Edit weights</button>}
             <div className="o7-split">
               <Titled inline title={review ? "Review launch" : "Allocation"}>
-                <ShieldCheck size={15} /> The buy fee rises with utilization. 20% of fees go to a reserve while
-              claims are open. As prices diverge the issuance limit falls from 80% to 40% of pool value.
+                <ShieldCheck size={15} /> Buy fees rise as the pool fills. 20% of fees fund a reserve. Wider price gaps
+              lower the issuance limit.
               </Titled>
               <ImportPlan disabled={pending || review} apply={importPlan} />
               <button className="chip in" disabled={!!problem} onClick={() => download(plan)}>

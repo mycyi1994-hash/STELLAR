@@ -28,13 +28,13 @@
   letter-spacing: -0.035em;
 }
 .op-panel h3 {
-  font-size: 15px;
+  font-size: 16px;
   letter-spacing: -0.02em;
 }
 .op-panel small,
 .op-panel dt,
 .op-panel p {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--op-mute);
   line-height: 1.55;
 }
@@ -47,7 +47,7 @@
 .op-toggle {
   display: flex;
   background: var(--panel-2);
-  border-radius: 15px;
+  border-radius: 14px;
   padding: 4px;
   gap: 3px;
 }
@@ -59,9 +59,9 @@
   border: 0;
   background: none;
   padding: 11px 13px;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
-  border-radius: 11px;
+  border-radius: 10px;
   color: var(--op-mute);
   text-decoration: none;
 }
@@ -99,13 +99,13 @@
   align-items: center;
   gap: 12px;
   background: var(--panel-2);
-  border-radius: 16px;
+  border-radius: 14px;
   padding: 18px;
 }
 .op-recipe b,
 .op-stats b {
   display: block;
-  font-size: 23px;
+  font-size: 28px;
   letter-spacing: -0.04em;
 }
 .op-logo {
@@ -113,8 +113,8 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
-  font-size: 23px;
+  border-radius: 999px;
+  font-size: 28px;
   font-weight: 750;
   background: #2775ca;
   color: #fff;
@@ -151,7 +151,7 @@
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--st-ok, var(--green-ink));
 }
 .op-check > span {
@@ -198,7 +198,7 @@
   display: grid;
   gap: 8px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--op-mute);
 }
 .op-form input {
@@ -206,18 +206,18 @@
   width: 100%;
   min-width: 0;
   font: inherit;
-  font-size: 23px;
+  font-size: 28px;
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 13px;
+  border-radius: 14px;
 }
 .op-quote {
   display: grid;
   gap: 12px;
   background: var(--panel-2);
   padding: 16px;
-  border-radius: 16px;
+  border-radius: 14px;
   font-size: 14px;
 }
 .op-quote > svg {
@@ -244,7 +244,7 @@
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 5px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .op-meters progress {
   grid-column: 1/-1;
@@ -258,14 +258,14 @@
 .op-rows i {
   display: grid;
   place-items: center;
-  border-radius: 50%;
+  border-radius: 999px;
   background: #223e34;
   color: var(--st-ok, var(--green-ink));
   width: 32px;
   height: 32px;
   font-weight: 750;
   font-style: normal;
-  font-size: 13px;
+  font-size: 14px;
 }
 .op-rows b {
   display: block;
