@@ -249,3 +249,15 @@
 /* a long amount steps down instead of scrolling inside the field */
 .app[data-tab="portfolio"] .trade .amount.big.long { font-size: 38px; }
 @media (max-width: 600px) { .app[data-tab="portfolio"] .trade .amount.big.long { font-size: 32px; } }
+
+/* ---------- page title: one scale on Pool, Portfolio and Studio ----------
+   34px / 800 / -0.04em on desktop, 28px on phones; a 15px muted line under it (14px on phones).
+   The same block sits in pool.css, portfolio.css and studio.css: change all three together. */
+.app[data-tab="portfolio"] .account-copy h1 { font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.12; }
+.app[data-tab="portfolio"] .account-copy p { font-size: 15px; line-height: 1.5; color: var(--muted); }
+@media (max-width: 600px) {
+  .app[data-tab="portfolio"] .account-copy h1 { font-size: 28px; }
+  .app[data-tab="portfolio"] .account-copy p { font-size: 14px; }
+}
+/* signed in, the value card is the headline: the page title is read out but not shown */
+.app[data-tab="portfolio"] .pf-title { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

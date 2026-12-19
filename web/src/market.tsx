@@ -7,7 +7,7 @@ import { History, gapLimit, RANGES, Range, SOURCE, age, money, pctText, slice, u
 import { IndexName } from "./MarketIntro";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
 
-const PAST: Record<Range, string> = { "1D": "past day", "1W": "past week", "1M": "past month" };
+export const PAST: Record<Range, string> = { "1D": "past day", "1W": "past week", "1M": "past month" };
 
 export function PriceView(p: { m: Market; hist: History | null; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number }) {
   const { m, hist, range, setRange, focus, setFocus, me, now } = p;
@@ -28,6 +28,12 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
     [hist, comp?.symbol, range, minute, comp?.check_price],
   );
   const marks: Mark[] = useMemo(() => (comp ? [] : m.fills.map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: f.user === me }))), [m.fills, comp, me]);
+  // The legend names the markers, so it shows only when one is inside the plotted time range.
+  const marked = pts.length > 1 && marks.some((k) => k.t >= pts[0].t && k.t <= pts[pts.length - 1].t);
+  const inView = marked ? marks.filter((k) => k.t >= pts[0].t && k.t <= pts[pts.length - 1].t) : [];
+  const markedYou = inView.some((k) => k.you);
+  const markedBuy = inView.some((k) => k.buy);
+  const markedSell = inView.some((k) => !k.buy);
   const first = pts[0].v;
   const shown = hover ?? pts[pts.length - 1];
   const diff = shown.v - first;
@@ -96,15 +102,15 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
             {!hover && <span className="source-spread">{(comp.gap_bps/100).toFixed(2)}% gap</span>}
           </div>
         ) : (
-          marks.length > 0 && (
+          hist && marked && (
             <div className="legend" aria-label="Fills on the chart">
-              <span title="Buy filled">
+              {markedBuy && <span title="Buy filled">
                 <i className="dot b" /> Buy
-              </span>
-              <span title="Sell filled">
+              </span>}
+              {markedSell && <span title="Sell filled">
                 <i className="dot s" /> Sell
-              </span>
-              {me && (
+              </span>}
+              {markedYou && (
                 <span title="Yours">
                   <i className="dot you" /> You
                 </span>

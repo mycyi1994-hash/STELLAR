@@ -279,3 +279,13 @@
 .app[data-tab="studio"] .proof-board .tool-record .record-body > .detail-line:first-child { margin: 12px 0 4px; }
 /* a stat strip that stands on the page, not inside a card, takes the card radius */
 .app[data-tab="studio"] .rk > .rk-book { border-radius: var(--st-r); }
+
+/* ---------- page title: one scale on Pool, Portfolio and Studio ----------
+   34px / 800 / -0.04em on desktop, 28px on phones; a 15px muted line under it (14px on phones).
+   The same block sits in pool.css, portfolio.css and studio.css: change all three together. */
+.app[data-tab="studio"] :is(.o7-heading h1, .rk-title h1, .olab-intro h1, .sdk-play h1, .op-panel h1) { font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.12; }
+.app[data-tab="studio"] :is(.olab-intro p, .sdk-play > header p, .rk-title p) { font-size: 15px; line-height: 1.5; color: var(--muted); }
+@media (max-width: 600px) {
+  .app[data-tab="studio"] :is(.o7-heading h1, .rk-title h1, .olab-intro h1, .sdk-play h1, .op-panel h1) { font-size: 28px; }
+  .app[data-tab="studio"] :is(.olab-intro p, .sdk-play > header p, .rk-title p) { font-size: 14px; }
+}

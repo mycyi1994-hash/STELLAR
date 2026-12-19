@@ -1,8 +1,15 @@
-import { useEffect, useState } from "react";
-import { ArrowUpRight, ArrowDownRight, RefreshCw } from "lucide-react";
-import { Chart, TimeScale, Badge, Spark } from "./viz";
-import { money, pctText, RANGES, slice, type History, type Range } from "./lib";
+// The Market tab while the testnet cannot be read: the same price card and holdings list as the
+// live page, drawn from the last stored prices and marked read-only with their timestamp.
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server } from "lucide-react";
+import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
+import { money, pctText, RANGES, slice, useNarrow, type History, type Range } from "./lib";
 import { NAMES } from "./chain";
+import { IndexName } from "./MarketIntro";
+import { PAST } from "./market";
+
+const asOf = (t: number) =>
+  new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }) + " UTC";
 
 export function Archive({
   history,
@@ -38,122 +45,149 @@ export function Archive({
       </div>
     );
   const end = h.t0 + h.step * (h.n - 1);
-  const series = (sym: string) => slice(h, sym ? h.prices[sym] : h.nav, RANGES[range], end);
-  const rows = Object.keys(h.prices).map((sym) => ({ sym, pts: series(sym) }));
-  const time = new Date(end * 1000).toISOString().slice(0, 16).replace("T", " ");
+  const time = asOf(end);
+  const rows = Object.keys(h.prices).map((sym) => {
+    const pts = slice(h, h.prices[sym], RANGES[range], end);
+    return { sym, pts, chg: pts.length > 1 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : 0 };
+  });
   return (
     <>
-      <ArchivedChart key={symbol + range} {...{ h, symbol, range, setRange, choose, time }} />
-      <div className="archive-note">
-        <span>{error ? "Testnet unavailable" : "Connecting to testnet"} · Read-only</span>
+      <ArchivedPrice key={symbol + range} {...{ h, end, symbol, range, setRange, choose }} />
+      <div className="mk-status archive-note" role="status">
+        <i className="mk-status-ico">
+          <Server size={19} />
+        </i>
+        <span>
+          <b>{error ? "Stellar testnet unreachable" : "Connecting to testnet"}</b>
+          <span>Read-only · prices as of {time}</span>
+        </span>
         <button onClick={retry}>
           <RefreshCw size={14} /> Retry
         </button>
       </div>
-      <div className="stocks-wrap">
-        <div className="stocks-head">
-          <b>Constituents</b>
-          <span className="muted small">Historical · {range}</span>
+      <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
+        <div className="mk-sec-head">
+          <h2>Inside sMAG7</h2>
+          <span>As of {time}</span>
         </div>
-        <div className="stocks archive-stocks">
-          {rows.map(({ sym, pts }) => {
-            const price = pts.at(-1)!.v;
-            const chg = (price / pts[0].v - 1) * 100;
-            return (
-              <button
-                className="stock archived"
-                key={sym}
-                aria-pressed={symbol === sym}
-                onClick={() => {
-                  choose(symbol === sym ? "" : sym);
-                  window.scrollTo(0, 0);
-                }}
-              >
-                <Badge sym={sym} />
-                <span className="stock-id">
-                  <b>{sym}</b>
-                  <small>{NAMES[sym]}</small>
-                </span>
-                <Spark values={pts.map((v) => v.v)} up={chg >= 0} />
-                <span className="stock-px">
-                  <b>{money(price)}</b>
-                  <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>
-                </span>
-                {chg >= 0 ? (
-                  <ArrowUpRight className="up" size={16} />
-                ) : (
-                  <ArrowDownRight className="down" size={16} />
-                )}
-              </button>
-            );
-          })}
+        <div className="stocks archive-stocks" aria-label="The seven stocks">
+          {rows.map(({ sym, pts, chg }) => (
+            <button
+              className={`stock ${symbol === sym ? "on" : ""}`}
+              key={sym}
+              aria-pressed={symbol === sym}
+              onClick={() => {
+                choose(symbol === sym ? "" : sym);
+                scrollTo({ top: 0, behavior: "smooth" });
+              }}
+            >
+              <Badge sym={sym} size={40} />
+              <span className="stock-id">
+                <b>{sym}</b>
+                <small>{NAMES[sym]}</small>
+              </span>
+              <Spark values={pts.map((v) => v.v)} up={chg >= 0} h={28} />
+              <span className="stock-px">
+                <b>{pts.length ? money(pts[pts.length - 1].v) : "—"}</b>
+                {pts.length > 1 && <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}
+              </span>
+            </button>
+          ))}
         </div>
-      </div>
+      </section>
     </>
   );
 }
-function ArchivedChart({
+
+/** The live page's price card on stored prices: no order marks, and a chip that says it is archived. */
+function ArchivedPrice({
   h,
+  end,
   symbol,
   range,
   setRange,
   choose,
-  time,
 }: {
   h: History;
+  end: number;
   symbol: string;
   range: Range;
   setRange: (r: Range) => void;
   choose: (s: string) => void;
-  time: string;
 }) {
-  const pts = slice(h, symbol ? h.prices[symbol] : h.nav, RANGES[range], h.t0 + h.step * (h.n - 1));
-  const [hover, show] = useState<{ t: number; v: number } | null>(null);
-  const price = (hover ?? pts.at(-1)!).v;
-  const diff = price - pts[0].v;
-  return (
-    <div className="market">
-      <div className="phead">
-        <div className="phead-id">
-          {symbol ? <Badge sym={symbol} size={26} /> : <img src="./logo.svg" width={30} alt="" />}
-          <b>{symbol || "sMAG7"}</b>
-          <span className="muted">{symbol ? NAMES[symbol] : "Magnificent 7 · equal weight"}</span>
-          {symbol && (
-            <button className="chip" onClick={() => choose("")}>
-              Back to sMAG7
-            </button>
-          )}
+  const narrow = useNarrow();
+  const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
+  const pts = useMemo(() => slice(h, symbol ? h.prices[symbol] : h.nav, RANGES[range], end), [h, symbol, range, end]);
+  const [hover, show] = useState<Pt | null>(null);
+  const head = symbol ? (
+    <div className="mk-id asset-detail">
+      <button className="mk-back" onClick={() => choose("")} aria-label="Back to sMAG7" title="Back to sMAG7">
+        <ArrowLeft size={19} />
+      </button>
+      <Badge sym={symbol} size={44} />
+      <span>
+        <b>
+          {NAMES[symbol]} · {symbol}
+        </b>
+        <small>In sMAG7 · Index only</small>
+      </span>
+    </div>
+  ) : (
+    <IndexName />
+  );
+  if (pts.length < 2)
+    return (
+      <section className="mk-hero mk-archive" aria-label="Price">
+        <div className="phead">{head}</div>
+        <div className="chart empty">
+          <span className="muted small">Price history unavailable</span>
         </div>
-        <div className="phead-price">{money(price)}</div>
-        <div className={"phead-chg " + (diff >= 0 ? "up" : "down")}>
-          {pctText((100 * diff) / pts[0].v)} <span className="muted">{range}</span>
+      </section>
+    );
+  const first = pts[0].v;
+  const shown = hover ?? pts[pts.length - 1];
+  const diff = shown.v - first;
+  const up = pts[pts.length - 1].v >= first;
+  return (
+    <section className="mk-hero mk-archive" aria-label="Price">
+      {/* .phead: the e2e reads the open stock's name from here */}
+      <div className="phead">
+        {head}
+        <div className="market-readout">
+          <div className="mk-price">
+            {money(shown.v)}
+            <small>{hover ? "Historical" : "Archived"}</small>
+          </div>
+          <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
+            {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+            {money(Math.abs(diff))} ({Math.abs(first ? (diff / first) * 100 : 0).toFixed(2)}%)
+            <span>{hover ? "" : PAST[range]}</span>
+          </div>
         </div>
       </div>
       <Chart
+        label={(symbol || "sMAG7") + " price history"}
         pts={pts}
-        height={214}
-        up={pts.at(-1)!.v >= pts[0].v}
+        launch={symbol ? undefined : h.launch}
+        height={narrow ? (shortScreen ? 110 : symbol ? 138 : 162) : 248}
+        priceAxis
+        color={symbol ? undefined : "var(--yellow)"}
+        up={up}
         long={range !== "1D"}
         onHover={show}
         animKey={symbol + range}
-        launch={symbol ? undefined : h.launch}
       />
-      <TimeScale pts={pts} launch={symbol ? undefined : h.launch} day={range === "1D"} />
-      <div className="chart-foot">
-        <div className="ranges">
+      <TimeScale pts={pts} day={range === "1D"} />
+      <div className="mk-chart-foot">
+        <div className="mk-ranges" role="tablist" aria-label="Price range">
           {(Object.keys(RANGES) as Range[]).map((r) => (
-            <button
-              key={r}
-              className={r === range ? "on" : ""}
-              aria-pressed={r === range}
-              onClick={() => setRange(r)}
-            >
+            <button key={r} role="tab" aria-selected={r === range} className={r === range ? "on" : ""} onClick={() => setRange(r)}>
               {r}
             </button>
           ))}
         </div>
-        <span className="muted small">Archive · {time} UTC</span>
+        {!symbol && pts[0].t < h.launch && <small className="mk-recon">Pre-launch prices reconstructed</small>}
       </div>
-    </div>
+    </section>
   );
 }

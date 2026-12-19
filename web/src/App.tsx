@@ -4,7 +4,7 @@
 // activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { Play, Shapes, Check, ExternalLink, Layers, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { Play, Shapes, Check, ExternalLink, KeyRound, Layers, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
@@ -225,10 +225,15 @@ export function App() {
             </button>
           ))}
         </nav>
-        <span className="market-network"><span />Testnet</span>
-        <ThemeToggle />
-        <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Try demo</a>
-        {me && <AccountChip me={me} onForget={forget} />}
+        <div className="top-end">
+          {/* Signed out, an invisible copy of the account button keeps this cluster as wide as when
+              signed in, so the tabs do not move when the account appears (theme.css, header block). */}
+          {!me && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
+          <span className="market-network"><span />Testnet</span>
+          <ThemeToggle />
+          <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Try demo</a>
+          {me && <AccountChip me={me} onForget={forget} />}
+        </div>
       </header>
 
       {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me} onboard={onboard} /></Suspense></Boundary>}

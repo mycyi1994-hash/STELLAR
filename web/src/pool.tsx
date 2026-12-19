@@ -74,7 +74,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
               : "Unavailable without positive LP equity."}</p>
             <div className="pl-legend" aria-label="Owed to holders divided by LP equity">
               <span title={`Owed to holders ${usd7(pool.liability)}`}>Holders <b>{usd7(pool.liability, 0)}</b></span>
-              <i aria-hidden>÷</i>
+              <i aria-hidden>·</i>
               <span title={`LP equity ${usd7(pool.lp_equity)}`}>LPs <b>{usd7(pool.lp_equity, 0)}</b></span>
             </div>
           </div>

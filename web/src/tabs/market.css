@@ -125,28 +125,23 @@
 .app[data-tab="market"] .mk .stock-px small.down { color: var(--red); background: color-mix(in srgb, var(--red) 11%, transparent); }
 .app[data-tab="market"] .mk-w { font-size: 13px; color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; }
 
-/* ---------- offline archive: the same cards as the live page ---------- */
-.app[data-tab="market"] .mk-main > .market {
-  padding: 26px 28px 20px; background: radial-gradient(55% 70% at 88% 0%, var(--glow), transparent 70%), var(--panel);
-  border: 1px solid var(--hair); border-radius: var(--mk-radius); box-shadow: var(--mk-card-shadow);
-}
-.app[data-tab="market"] .mk-main > .market .phead-id b { font-size: 18px; font-weight: 750; letter-spacing: -.02em; }
-.app[data-tab="market"] .mk-main > .market .phead-price { font-size: 56px; font-weight: 800; letter-spacing: -.045em; line-height: 1; font-variant-numeric: tabular-nums; }
-.app[data-tab="market"] .mk-main > .market .chart-foot { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hair); }
+/* ---------- offline archive: the live price card and list, on stored prices ----------
+   Archive.tsx reuses the live classes (.mk-hero, .mk-sec, .stocks); only the read-only row and the
+   list without a weight column are its own. */
+.app[data-tab="market"] .mk-archive .phead { display: contents; }
 .app[data-tab="market"] .mk-main > .archive-note {
-  background: var(--panel); border: 1px solid var(--hair); border-radius: 18px; box-shadow: var(--mk-card-shadow);
-  padding: 12px 14px 12px 18px; font-size: 14px; font-weight: 600; color: var(--text);
+  --sig: var(--muted); display: flex; align-items: center; justify-content: flex-start; gap: 14px;
+  padding: 14px 14px 14px 18px; border-radius: 18px; border: 1px solid var(--hair); background: var(--panel); box-shadow: var(--mk-card-shadow); color: var(--text);
 }
-.app[data-tab="market"] .mk-main > .archive-note > span { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-.app[data-tab="market"] .mk-main > .archive-note > span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 4px var(--soft); }
+.app[data-tab="market"] .archive-note > span { display: grid; gap: 2px; min-width: 0; font-size: 15px; }
+.app[data-tab="market"] .archive-note > span b { font-weight: 720; }
+.app[data-tab="market"] .archive-note > span span { font-size: 13px; line-height: 1.45; color: var(--muted); font-variant-numeric: tabular-nums; }
 .app[data-tab="market"] .mk-main > .archive-note button {
-  flex: none; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 13.5px; cursor: pointer;
+  flex: none; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-height: 36px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 13.5px; font-weight: 700; cursor: pointer;
 }
 .app[data-tab="market"] .mk-main > .archive-note button:hover { border-color: var(--accent); background: var(--accent-soft); }
-.app[data-tab="market"] .mk-main > .stocks-wrap .stocks-head { padding: 0 12px 6px; }
-.app[data-tab="market"] .mk-main > .stocks-wrap .stocks-head b { font-size: 19px; font-weight: 750; letter-spacing: -.025em; }
-.app[data-tab="market"] .archive-stocks .stock > svg:is(.up, .down) { justify-self: end; }
-.app[data-tab="market"] .archive-stocks .stock > svg.up { color: var(--green-ink); }
+.app[data-tab="market"] .mk .archive-stocks .stock { grid-template-columns: 42px minmax(0, 1.3fr) minmax(70px, 130px) minmax(108px, auto); }
 
 /* ---------- side: the order ticket and the proof link ---------- */
 .app[data-tab="market"] .mk-side > .card.panel {
@@ -289,10 +284,12 @@
   .app[data-tab="market"] .market-check > span span { font-size: 12.5px; }
   .app[data-tab="market"] .market-practice { padding: 11px 14px 11px 60px; min-height: 44px; }
   .app[data-tab="market"] .mk .stock { grid-template-columns: 40px minmax(0, 1fr) 64px minmax(92px, auto); gap: 12px; padding: 10px 12px; }
-  .app[data-tab="market"] .mk .stock .mk-w, .app[data-tab="market"] .archive-stocks .stock > svg:is(.up, .down) { display: none; }
-  .app[data-tab="market"] .mk-main > .market { padding: 18px 18px 14px; }
-  .app[data-tab="market"] .mk-main > .market .phead-price { font-size: 42px; }
-  .app[data-tab="market"] .mk-main > .archive-note { padding: 10px 10px 10px 16px; font-size: 13.5px; }
+  .app[data-tab="market"] .mk .stock .mk-w { display: none; }
+  .app[data-tab="market"] .mk .archive-stocks .stock { grid-template-columns: 40px minmax(0, 1fr) 64px minmax(92px, auto); }
+  .app[data-tab="market"] .mk-main > .archive-note { gap: 12px; padding: 12px 12px 12px 14px; }
+  .app[data-tab="market"] .archive-note > span { font-size: 14px; }
+  .app[data-tab="market"] .archive-note > span span { font-size: 12.5px; }
+  .app[data-tab="market"] .mk-main > .archive-note button { padding: 0 12px; }
   .app[data-tab="market"] .mk-side > .order { padding: 18px 18px 20px; }
   .app[data-tab="market"] .order-amt { font-size: 30px; }
   .app[data-tab="market"] .filled-line { font-size: 32px; }
@@ -311,6 +308,7 @@
 @media (max-width: 370px) {
   .app[data-tab="market"] .mk-price { font-size: 34px; }
   .app[data-tab="market"] .mk .stock { grid-template-columns: 40px minmax(0, 1fr) minmax(84px, auto); }
+  .app[data-tab="market"] .mk .archive-stocks .stock { grid-template-columns: 40px minmax(0, 1fr) minmax(84px, auto); }
   .app[data-tab="market"] .mk .stock .spark { display: none; }
   .app[data-tab="market"] .mk-ranges button { min-width: 38px; padding-inline: 6px; }
 }

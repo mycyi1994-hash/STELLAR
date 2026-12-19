@@ -148,6 +148,8 @@ export function Portfolio(p: {
   return (
     <div className="grid portfolio-grid">
       <section className="main">
+        {/* the value card is the headline; the page title is for screen readers */}
+        <h1 className="pf-title">Your test portfolio</h1>
         <div className="card worth">
           <div className="worth-top">
             <div className="worth-num">

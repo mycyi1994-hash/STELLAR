@@ -150,3 +150,21 @@ html { color-scheme: dark; }
 /* Closed-hours hatch in charts: readable in both themes. */
 .chart .shade-bg { fill: color-mix(in srgb, var(--muted) 5%, transparent); }
 .chart .shade-ln { stroke: color-mix(in srgb, var(--muted) 24%, transparent); }
+
+/* ---------- header: the tabs stay put when the account button appears ----------
+   App.tsx groups the right side in .top-end. Signed out, .acct-ghost (an invisible copy of the
+   account button) holds the account's place at the start of that group, so the group is as wide as
+   when signed in and the centred tabs do not shift. Gaps and icons no longer depend on sign-in or tab. */
+.app .top-end { display: flex; align-items: center; gap: inherit; min-width: 0; }
+.app .top-end .acct-ghost { display: inline-flex; visibility: hidden; pointer-events: none; }
+@media (min-width: 901px) {
+  .app .top, .app .top:has(.acct) { gap: 10px; }
+  .app .top-end .market-network { margin-right: 6px; }
+}
+@media (min-width: 1081px) {
+  .app .top:has(.acct) .tabs button svg { display: inline-block; }
+}
+@media (max-width: 900px) {
+  /* phones: the tabs live in the bottom bar, so nothing needs reserving */
+  .app .top-end .acct-ghost { display: none; }
+}
