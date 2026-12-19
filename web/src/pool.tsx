@@ -30,6 +30,9 @@ function PoolHead({ status }: { status: Status | null }) {
   );
 }
 
+const HAS_LP = "orbit7.lp.has";
+const hasLp = () => { try { return localStorage.getItem(HAS_LP) === "1"; } catch { return false; } };
+
 /** What the page shows about the pool: the chain's reading, or the last one saved. */
 type Snap = {
   pool: Pick<Pool, "assets" | "liability" | "lp_equity" | "lp_supply" | "exposure_bps" | "pending_usd" | "open_orders" | "last_rebalance">;
@@ -142,7 +145,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
         <PoolHead status={status} />
         <PoolBody s={s} now={now} />
       </section>
-      <aside className="side pl-side">{me && !h ? <div className="card pl-panel pl-loading" role="status"><LoaderCircle className="spin-ico" size={20} /> Reading balances…</div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} /> : (
+      <aside className="side pl-side">{me && !h ? <div className={`card pl-panel pl-loading${hasLp() ? " has" : ""}`} role="status"><LoaderCircle className="spin-ico" size={20} /> Reading balances…</div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} /> : (
         <section className="card onboard pl-panel pl-start">
           <span className="pl-start-ico"><Layers size={22} /></span>
           <h2>Provide liquidity</h2>
@@ -186,7 +189,7 @@ export function PoolSkeleton() {
           <PoolHead status={last ? { cls: "off", text: `As of ${nyTime(last.t, { date: now - last.t > 86400 })}` } : null} />
           <PoolBody s={last?.s ?? null} now={now} loading={!last} stale={!!last} />
         </section>
-        <aside className="side pl-side"><div className={`card pl-panel pl-sk-panel${saved() ? " in" : ""}`}><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
+        <aside className="side pl-side"><div className={`card pl-panel pl-sk-panel${saved() ? " in" : ""}${saved() && hasLp() ? " has" : ""}`}><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
       </div>
     </main>
   );
@@ -195,6 +198,7 @@ export function PoolSkeleton() {
 function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me: Account; h: Holdings; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void }) {
   const [amt, setAmt] = useState(String(BUY_DEFAULT));
   const [out, setOut] = useState(false);
+  useEffect(() => { try { if (h.lp > 0n) localStorage.setItem(HAS_LP, "1"); else localStorage.removeItem(HAS_LP); } catch { /* storage blocked */ } }, [h.lp]);
   const [busy, setBusy] = useState<string | null>(null);
   const pool = m.pool;
   const v = parse7(amt);
@@ -251,7 +255,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
       <div className="pl-field">
         <div className="pl-field-top">
           <span>Amount</span>
-          {!(out && h.lp === 0n) && <span>{out ? "Limit" : "Cash"} <b>{usd7(available)}</b></span>}
+          {!(out && (h.lp === 0n || limit >= h.lpValue)) && <span>{out ? "Limit" : "Cash"} <b>{usd7(available)}</b></span>}
         </div>
         <label className={`amount${amt.length > 8 ? " long" : ""}`}>
           <span>$</span>
@@ -288,7 +292,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
           {busy ? spin : block ?? <><Plus size={20} /> Deposit</>}
         </button>
       )}
-      {out && !none && <p className="pl-foot">Estimate; the limit can change.</p>}
+      {out && !none && limit < h.lpValue && <p className="pl-foot">Limit can change.</p>}
     </div>
   );
 }

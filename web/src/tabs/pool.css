@@ -104,7 +104,7 @@
 .app[data-tab="pool"] .pl-start .alt-accounts .link { font-size: 13px; font-weight: 600; border-radius: 12px; }
 
 /* loading */
-.app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 477px; color: var(--muted); font-size: 15px; }
+.app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: calc(var(--pl-in-h) + var(--pl-has, 0px)); color: var(--muted); font-size: 15px; }
 
 /* signed in: what you have in the pool */
 .app[data-tab="pool"] .pl-pos { display: grid; gap: 2px; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
@@ -126,7 +126,7 @@
 /* the amount reads like Market's ("$100"): the sign in the number's colour and weight, set close */
 .app[data-tab="pool"] .pl-field .amount { padding: 0; border: 0; background: none; border-radius: 0; font-size: 34px; font-weight: 800; letter-spacing: -.035em; gap: 2px; margin: 0; }
 .app[data-tab="pool"] .pl-field .amount > span:first-child { color: var(--text); font-weight: inherit; }
-.app[data-tab="pool"] .pl-field .amount input { font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--text); }
+.app[data-tab="pool"] .pl-field .amount input { font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--text); margin-left: -.06em; }
 .app[data-tab="pool"] .pl-field .amount input::placeholder { color: color-mix(in srgb, var(--muted) 60%, transparent); }
 .app[data-tab="pool"] .pl-field .amount:focus-within { border: 0; }
 .app[data-tab="pool"] .pl-field .amount.long { font-size: 28px; }
@@ -188,7 +188,12 @@
 .app[data-tab="pool"] .pl-sk .sk-line { width: 6em; }
 .app[data-tab="pool"] .pl-sk .pl-status-sk { width: 118px; height: 32px; padding: 0; border: 0; }
 .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel { min-height: 315px; align-content: start; }
-.app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel.in { min-height: 477px; }
+.app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel.in { min-height: calc(var(--pl-in-h) + var(--pl-has, 0px)); }
+.app[data-tab="pool"] .pl-side > .has { --pl-has: 41px; }
+.app[data-tab="pool"] { --pl-in-h: 477px; }
+@media (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 501px; } }
+@media (max-width: 600px) { .app[data-tab="pool"] { --pl-in-h: 469px; } }
+@media (max-width: 600px) and (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 489px; } }
 .app[data-tab="pool"] .pl-sk .sk-big { width: 60%; height: 52px; border-radius: 12px; }
 .app[data-tab="pool"] .pl-sk .sk-btn { height: 54px; border-radius: 12px; }
 @keyframes pl-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
@@ -218,7 +223,6 @@
   .app[data-tab="pool"] .pl-details { order: 5; }
   /* the panel placeholder at the panel's own height, signed out or in */
   .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel { min-height: 287px; }
-  .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel.in, .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-loading { min-height: 489px; }
 }
 @media (min-width: 601px) and (max-width: 720px) {
   .app[data-tab="pool"] .pl-earn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }
