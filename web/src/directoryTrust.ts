@@ -15,7 +15,7 @@ function assertDeployment() {
     record.usd !== C.usd ||
     record.guard !== C.guard
   )
-    throw Error("Unexpected testnet deployment. No signature requested.");
+    throw Error("Studio's factory still reads the previous price guard. It is replaced when the market next opens. No signature requested.");
 }
 
 export async function checkTemplate() {
