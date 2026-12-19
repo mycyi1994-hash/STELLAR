@@ -1,5 +1,32 @@
-import { ArrowUpRight, ChevronRight, Moon, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Moon, Play, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { MarketNotice } from "./marketStatus";
+import { practiced } from "./handover";
+
+// Practice is one tap from every Market view: fetch its code while the browser is idle, so the
+// first tap shows the lesson, not a loading line.
+if (typeof window !== "undefined") {
+  const idle = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 1500));
+  idle(() => void import("./Walkthrough").catch(() => undefined));
+}
+
+/** Market's side card when testnet is unreachable. Before Practice it offers Practice; after it,
+ * it says where the account will be, with no way back into the lesson. */
+export function PracticeCard() {
+  if (practiced())
+    return (
+      <div className="card panel start">
+        <div className="panel-title">Practice complete</div>
+        <small className="muted">Create your test account here when testnet is back.</small>
+      </div>
+    );
+  return (
+    <div className="card panel start">
+      <div className="panel-title">Practice trading sMAG7</div>
+      <a className="cta" href="#demo"><Play size={16} fill="currentColor" /> Try with $1,000</a>
+      <small className="muted">Simulation · No wallet needed</small>
+    </div>
+  );
+}
 
 export function IndexName() {
   return (
@@ -22,7 +49,7 @@ export function GuardNotice({ notice, onOpen }: { notice: MarketNotice; onOpen: 
         <span aria-live="polite"><b>{notice.title}</b><span>{notice.detail}</span></span>
         <strong>View guard</strong><ChevronRight size={17} />
       </button>
-      {notice.state === "closed" && <a className="text-link market-practice" href="#demo">Practice <ArrowUpRight size={16} /></a>}
+      {notice.state === "closed" && !practiced() && <a className="text-link market-practice" href="#demo">Practice <ArrowUpRight size={16} /></a>}
     </div>
   );
 }
