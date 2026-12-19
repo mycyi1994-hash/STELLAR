@@ -115,6 +115,10 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .chart .hline text { fill: var(--red); font-size: 11px; font-weight: 700; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes fadein { to { opacity: .9; } }
+/* a new range on a chart that has drawn once: the line is there at once and fades in fast (viz.tsx Chart) */
+.chart g.swap .line { stroke-dashoffset: 0; animation: swapin .18s ease-out both; }
+@media (prefers-reduced-motion: no-preference) { .chart g.swap :is(.area, .over) { opacity: .9; animation: swapin .18s ease-out both; } }
+@keyframes swapin { from { opacity: 0; } }
 .chart .launch line { stroke: #4a4a5c; stroke-dasharray: 3 4; }
 .chart .launch text { fill: var(--muted); font-size: 11px; font-weight: 600; }
 .chart .mark { stroke: var(--bg); stroke-width: 2; animation: pop .4s ease-out; }

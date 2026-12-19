@@ -29,6 +29,8 @@ export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M
 /* ---------- time and money ---------- */
 /** One duration style everywhere ("1d 12h", "5h 20m", "45m"); kept in marketStatus.ts so node tests can load it. */
 export { until, nyTime } from "./marketStatus";
+import { nyTime } from "./marketStatus";
+import { inSessions, tradingFrom, tradingPoints } from "./chartTime";
 export function age(s: number) {
   s = Math.max(0, s);
   if (s < 60) return `${s}s`;
@@ -85,6 +87,23 @@ export function slice(h: History | null, values: number[] | undefined, range: nu
   }
   if (live !== undefined) pts.push({ t: Math.max(now, (pts.at(-1)?.t ?? 0) + 1), v: live });
   return pts;
+}
+/** A chart range in trading time: 1D is the last 24 h of market sessions (on a weekend, Friday's
+ * trading day), 1W and 1M the calendar range. Points from closed hours are left out; the live
+ * point stays last. */
+export function rangePoints(h: History | null, values: number[] | undefined, range: Range, now: number, live?: number): Pt[] {
+  const s = h?.sessions;
+  const from = range === "1D" ? tradingFrom(s, now, RANGES["1D"]) : now - RANGES[range];
+  return tradingPoints(slice(h, values, now - from, now, live), s);
+}
+const PAST: Record<Range, string> = { "1D": "past day", "1W": "past week", "1M": "past month" };
+/** The words after the change: "past week", or for a 1D shown while the market is closed, the
+ * New York weekday of that trading day ("Fri"). */
+export function rangeLabel(h: History | null, range: Range, now: number) {
+  const s = h?.sessions;
+  if (range !== "1D" || !s?.length || inSessions(s, now)) return PAST[range];
+  const end = s.filter(([, b]) => b <= now).reduce((a, [, b]) => Math.max(a, b), 0);
+  return end ? nyTime(end - 1).split(" ")[0] : PAST[range];
 }
 /** Largest gap between the two sources across the seven stocks at each history point, in %. */
 export function gapSeries(h: History): number[] {

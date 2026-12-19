@@ -2,7 +2,8 @@
 // donut. They only draw what they are given.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
-import { money } from "./lib";
+import { money, nyTime } from "./lib";
+import { type Span, linePath, mergeMarks, nyClock, nyDay, timeAxis, timeScale, timeTicks, BREAK_PX } from "./chartTime";
 
 export type Pt = { t: number; v: number };
 export type Mark = { t: number; v: number; buy: boolean; you: boolean };
@@ -90,12 +91,15 @@ export function axisLabel(v: number, step: number, unit: "USD" | "percent" = "US
   return unit === "percent" ? v.toFixed(dp) + "%" : money(v, dp && Math.max(2, dp));
 }
 
-const fmtTime = (t: number, long: boolean) =>
-  new Date(t * 1000).toLocaleString("en-US", long ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" });
+/** The chart's clock: New York, 24 h ("Fri 14:15 New York", or "Dec 15, 14:15 New York"). */
+const fmtTime = (t: number, long: boolean) => nyTime(t, { date: long });
 
 /** Area chart with a touch/hover crosshair. `onHover` reports the point under the finger.
  *  `overlay` draws a second, dashed line on the same scale; `shade` greys out time spans;
- *  `hline` draws a dashed level (a limit); `floor` keeps zero in view. */
+ *  `hline` draws a dashed level (a limit); `floor` keeps zero in view. With `sessions`, the x axis
+ *  is trading time: closed hours take no width and the line breaks at each session break.
+ *  `view` names what is shown (a range): changing it swaps the line in place, without replaying
+ *  the first draw. `onMarks` hears which fill colours ("b", "s") are drawn, after merging. */
 export function Chart(p: {
   pts: Pt[];
   marks?: Mark[];
@@ -113,10 +117,18 @@ export function Chart(p: {
   label?: string;
   priceAxis?: boolean;
   unit?: "USD" | "percent";
+  sessions?: Span[];
+  view?: string;
+  onMarks?: (drawn: string) => void;
 }) {
-  const { pts, marks = [], launch, height, up, long, onHover, animKey, overlay, shade, hline, floor, label = "Price chart" } = p;
+  const { pts, marks = [], launch, height, up, long, onHover, animKey, overlay, shade, hline, floor, label = "Price chart", sessions, view, onMarks } = p;
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hi, setHi] = useState<number | null>(null);
+  // The first line draws in; after the view changes, a new line fades in fast instead (.swap).
+  const firstView = useRef(view);
+  const swapped = useRef(false);
+  if (view !== firstView.current) swapped.current = true;
+  useEffect(() => setHi(null), [view]);
   const id = useId().replace(/:/g, "");
   const pad = 14;
   const geo = useMemo(() => {
@@ -138,14 +150,24 @@ export function Chart(p: {
     const span = hiV - lo || hiV * 0.001 || 1;
     if (!floor) lo -= span * 0.08;
     hiV += span * 0.08;
-    const x = (t: number) => ((t - t0) / (t1 - t0 || 1)) * w;
+    const sc = timeScale(t0, t1, sessions, w);
+    const x = sc.x;
     const y = (v: number) => pad + (1 - (v - lo) / (hiV - lo)) * (height - 2 * pad);
-    const path = (q: Pt[]) => q.filter((r) => r.t >= t0 && r.t <= t1).map((r, i) => `${i ? "L" : "M"}${x(r.t).toFixed(1)},${y(r.v).toFixed(1)}`).join("");
-    const line = path(pts);
-    const area = `${line}L${w},${height}L0,${height}Z`;
-    const { ticks, step } = niceTicks(lo, hiV);
-    return { x, y, line, area, t0, t1, ticks, step, over: overlay ? path(overlay) : null };
-  }, [pts, w, height, overlay, hline, floor]);
+    const inView = (q: Pt[]) => q.filter((r) => r.t >= t0 && r.t <= t1);
+    const line = linePath(pts, x, y, sc.part);
+    // one closed area per session run, so the fill breaks with the line
+    const area = line.split("M").filter(Boolean).map((run) => {
+      const first = run.split(/[L]/)[0];
+      const last = run.split("L").at(-1)!;
+      return `M${first.split(",")[0]},${height}L${run}L${last.split(",")[0]},${height}Z`;
+    }).join("");
+    const { ticks, step } = niceTicks(lo, hiV, height < 180 ? 4 : 5);
+    const xs = pts.map((q) => x(q.t));
+    return { x, y, xs, line, area, t0, t1, ticks, step, over: overlay ? linePath(inView(overlay), x, y, sc.part) : null };
+  }, [pts, w, height, overlay, hline, floor, sessions]);
+  const drawnMarks = useMemo(() => (geo ? mergeMarks(marks.filter((m) => m.t >= geo.t0 && m.t <= geo.t1), geo.x, 8) : []), [geo, marks]);
+  const markKinds = [...new Set(drawnMarks.map((m) => (m.buy ? "b" : "s")))].sort().join("");
+  useEffect(() => onMarks?.(markKinds), [markKinds, onMarks]);
 
   const inspect = (i: number) => {
     setHi(i);
@@ -154,15 +176,16 @@ export function Chart(p: {
   const pick = (clientX: number) => {
     if (!geo || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    const t = geo.t0 + ((clientX - r.left) / r.width) * (geo.t1 - geo.t0);
+    const px = ((clientX - r.left) / r.width) * w;
+    const xs = geo.xs;
     let a = 0;
-    let b = pts.length - 1;
+    let b = xs.length - 1;
     while (a < b) {
       const m = (a + b) >> 1;
-      if (pts[m].t < t) a = m + 1;
+      if (xs[m] < px) a = m + 1;
       else b = m;
     }
-    const i = a > 0 && Math.abs(pts[a - 1].t - t) < Math.abs(pts[a].t - t) ? a - 1 : a;
+    const i = a > 0 && Math.abs(xs[a - 1] - px) <= Math.abs(xs[a] - px) ? a - 1 : a;
     inspect(i);
   };
   const leave = () => {
@@ -240,14 +263,14 @@ export function Chart(p: {
               </text>
             </g>
           )}
-          <path key={`a${animKey}`} className="area" d={geo.area} fill={`url(#g${id})`} />
-          {geo.over && <path key={`o${animKey}`} className="over" d={geo.over} />}
-          <path key={`l${animKey}`} className="line" d={geo.line} stroke={color} pathLength={1} />
-          {marks
-            .filter((m) => m.t >= geo.t0 && m.t <= geo.t1)
-            .map((m, i) => (
-              <circle key={i} className={`mark ${m.buy ? "b" : "s"} ${m.you ? "you" : ""}`} cx={geo.x(m.t)} cy={geo.y(m.v)} r={m.you ? 5.5 : 4} />
-            ))}
+          <g key={`v${view}`} className={swapped.current ? "swap" : undefined}>
+            <path key={`a${animKey}`} className="area" d={geo.area} fill={`url(#g${id})`} />
+            {geo.over && <path key={`o${animKey}`} className="over" d={geo.over} />}
+            <path key={`l${animKey}`} className="line" d={geo.line} stroke={color} pathLength={1} />
+          </g>
+          {drawnMarks.map((m, i) => (
+            <circle key={i} className={`mark ${m.buy ? "b" : "s"} ${m.you ? "you" : ""}`} cx={geo.x(m.t)} cy={geo.y(m.v)} r={m.you ? 5.5 : 4} />
+          ))}
           {h && (
             <g className="cross">
               <line x1={geo.x(h.t)} x2={geo.x(h.t)} y1={0} y2={height} />
@@ -258,7 +281,7 @@ export function Chart(p: {
         </svg>
       )}
       {h && geo && (
-        <span className="cross-time" style={{ left: Math.min(Math.max(geo.x(h.t), 64), w - 64) }}>
+        <span className="cross-time" style={{ left: Math.min(Math.max(geo.x(h.t), long ? 84 : 74), w - (long ? 84 : 74)) }}>
           {fmtTime(h.t, long)}
         </span>
       )}
@@ -349,47 +372,21 @@ export function Qr({ text, size = 168 }: { text: string; size?: number }) {
   );
 }
 
-/** Calendar-aligned time ticks between two unix times, in the viewer's time zone: whole hours
- *  (every 1, 2, 3, 4, 6 or 12 h) for a day, midnights (every 1 or 2 days, or Mondays) for longer
- *  spans. The step is the smallest that keeps at most `max` ticks, so the spacing is always even. */
-export function timeTicks(first: number, last: number, day: boolean, max = 5): number[] {
-  const span = last - first;
-  if (!(span > 0)) return [];
-  const list = (step: number) => {
-    const out: number[] = [];
-    const d = new Date(first * 1000);
-    if (day) {
-      d.setMinutes(0, 0, 0);
-      while (d.getTime() / 1000 < first) d.setHours(d.getHours() + 1);
-      for (; d.getTime() / 1000 <= last; d.setHours(d.getHours() + 1)) if (d.getHours() % step === 0) out.push(d.getTime() / 1000);
-    } else {
-      d.setHours(0, 0, 0, 0);
-      while (d.getTime() / 1000 < first) d.setDate(d.getDate() + 1);
-      for (; d.getTime() / 1000 <= last; d.setDate(d.getDate() + 1)) {
-        const n = Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-        if (step === 7 ? d.getDay() === 1 : n % step === 0) out.push(d.getTime() / 1000);
-      }
-    }
-    return out;
-  };
-  const steps = day ? [1, 2, 3, 4, 6, 12] : [1, 2, 7, 14];
-  for (const s of steps) {
-    const t = list(s);
-    if (t.length <= max) return t;
-  }
-  return list(steps[steps.length - 1]).filter((_, i, a) => i % Math.ceil(a.length / max) === 0);
-}
+export { timeTicks };
 
-export function TimeScale({pts,launch,day}:{pts:Pt[];launch?:number;day:boolean}) {
-  if(pts.length<2) return <div className="small muted">No history in this range</div>;
-  const first=pts[0].t, last=pts[pts.length-1].t;
-  const format=new Intl.DateTimeFormat("en-US", day ?
-    {hour:"numeric"} : {month:"short",day:"numeric"});
+/** The time axis under a chart: the same ticks and the same trading-time mapping as Chart, so a
+ *  label sits over the point it names. Positions are CSS, so they follow the chart's width. */
+export function TimeScale({ pts, launch, day, sessions }: { pts: Pt[]; launch?: number; day: boolean; sessions?: Span[] }) {
+  if (pts.length < 2) return <div className="small muted">No history in this range</div>;
+  const first = pts[0].t, last = pts[pts.length - 1].t;
+  const ax = timeAxis(first, last, sessions);
   return <div className="time-scale">
-    <div className="ticks">{timeTicks(first,last,day).map(t=>{
-      const f=(t-first)/(last-first);
-      return <span key={t} className={f<0.08?"lead":f>0.92?"tail":undefined} style={{left:`${f*100}%`}}>{format.format(t*1000)}</span>;
+    <div className="ticks">{timeTicks(first, last, day, 5, sessions).map((t) => [t, ax.at(t)] as const)
+      // on a trading-time axis a midnight just after the session opens sits on the edge: leave it out
+      .filter(([, { f }]) => !sessions?.length || (f > 0.05 && f < 0.97)).map(([t, { f, k }]) => {
+      const px = (k - f * ax.breaks) * BREAK_PX;
+      return <span key={t} className={f < 0.08 ? "lead" : f > 0.92 ? "tail" : undefined} style={{ left: px ? `calc(${(f * 100).toFixed(3)}% + ${px.toFixed(2)}px)` : `${(f * 100).toFixed(3)}%` }}>{day ? nyClock(t) : nyDay(t)}</span>;
     })}</div>
-    {launch && first<launch && <small>Before launch · reconstructed from historical prices</small>}
-  </div>
+    {launch && first < launch && <small>Before launch · reconstructed from historical prices</small>}
+  </div>;
 }
