@@ -231,9 +231,9 @@ function FanWait({ off }: { off: boolean }) {
   const n = SYMBOLS.length;
   const xs = SYMBOLS.map((_, i) => (320 * (i + 0.5)) / n);
   return (
-    <div className="fan fan-wait" aria-hidden>
-      <div className="fan-head"><b>{n} stocks</b><span>One order</span></div>
-      <svg viewBox="0 0 320 70" preserveAspectRatio="none">
+    <div className="fan fan-wait" aria-hidden={!off}>
+      <div className="fan-head"><b>{n} stocks</b><span>{off ? "Needs the testnet" : "One order"}</span></div>
+      <svg viewBox="0 0 320 70" preserveAspectRatio="none" aria-hidden>
         {SYMBOLS.map((s, i) => <path key={s} d={`M160,2 C160,40 ${xs[i]},30 ${xs[i]},68`} style={{ ["--b" as string]: BRAND[s] ?? "#8a8f9c" }} />)}
         <circle cx="160" cy="3" r="3" />
       </svg>
