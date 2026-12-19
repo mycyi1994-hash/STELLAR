@@ -28,7 +28,7 @@ npm ci && npm run demo
 
 It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX with Friendbot XLM, buys $100 of sMAG7, waits for the fill at the next confirmed price, sells it back and prints a link for every transaction. It takes about two minutes. When the market is closed or the guard holds the price, it says why, cancels the order and returns the dollars.
 
-**Nothing to install:** open **https://mycyi1994-hash.github.io/STELLAR/** and sign up with a passkey or your Stellar wallet; you get $1,000 of testnet USDC. **No wallet, any hour:** [practice mode](https://mycyi1994-hash.github.io/STELLAR/#demo) runs the same flow as a simulation. **[Demo video, 113 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**, recorded in one take from the live app early on 18 Dec 2026 (UTC). It is older than the two-of-three guard: it shows that morning's vault and two price sources, where the app now shows three.
+**Nothing to install:** open **https://mycyi1994-hash.github.io/STELLAR/**, press **Launch app** and sign up with a passkey or your Stellar wallet; you get $1,000 of testnet USDC. **No wallet, any hour:** [practice mode](https://mycyi1994-hash.github.io/STELLAR/#demo) runs the same flow as a simulation. **[Demo video, 113 s](https://mycyi1994-hash.github.io/STELLAR/demo.mp4)**, recorded in one take from the live app early on 18 Dec 2026 (UTC). It is older than the two-of-three guard: it shows that morning's vault and two price sources, where the app now shows three.
 
 <details><summary>More commands</summary>
 
@@ -55,7 +55,7 @@ It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX w
 
 ## Three minutes: try it and verify it
 
-1. **Trade.** [Open the app](https://mycyi1994-hash.github.io/STELLAR/), tap **Create test account** (a passkey: no seed phrase, no XLM) and buy $100. Portfolio links the fill. Fills need the market open (Sunday 20:00 to Friday 20:00 New York, NYSE holidays off). When it is closed, the app says when it reopens and offers practice mode.
+1. **Trade.** [Open the app](https://mycyi1994-hash.github.io/STELLAR/#market), tap **Create test account** (a passkey: no seed phrase, no XLM) and buy $100. Portfolio links the fill. Fills need the market open (Sunday 20:00 to Friday 20:00 New York, NYSE holidays off). When it is closed, the app says when it reopens and offers practice mode.
 2. **Watch the guard refuse.** [The scripted on-chain run](#the-guard-refusing-on-chain) links every step to its transaction.
 3. **Check it yourself.** `npm run verify` compares every deployed wasm with this repo's build, resolves every Stellar Registry name, compares all 21 stored prices with their exact Chainlink rounds on Base and Arbitrum and their Binance one-minute candles, and prints the Reflector USDC quote the guard sees. In the browser, [Proof center](https://mycyi1994-hash.github.io/STELLAR/#studio/proof) → **Check source rounds** does the price part.
 

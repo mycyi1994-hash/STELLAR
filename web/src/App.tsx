@@ -17,6 +17,7 @@ import { Portfolio, PortfolioWelcome } from "./portfolio";
 import { PoolTab } from "./pool";
 import { Onboard, StartPanel, Trade, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
+import { ThemeToggle } from "./theme";
 
 import { Archive } from "./Archive";
 
@@ -51,7 +52,7 @@ export function App() {
   const setTab = useCallback((t: Tab) => {
     if (t === "studio" && tabOf(location.hash) === t) { location.hash = "studio"; return; }
     setTabState(t);
-    history.replaceState(null, "", t === "market" ? location.pathname : `#${t}`);
+    history.replaceState(null, "", `#${t}`);
     scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
@@ -225,6 +226,7 @@ export function App() {
           ))}
         </nav>
         <span className="market-network"><span />{me ? "Testnet" : "Stellar testnet"}</span>
+        <ThemeToggle />
         <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Try demo</a>
         {me && <AccountChip me={me} onForget={forget} />}
       </header>

@@ -6,9 +6,14 @@ import "@fontsource-variable/manrope/index.css";
 import "./styles.css";
 import "./finish.css";
 import "./market.css";
+import "./theme.css";
+import "./home.css";
+import { applyTheme } from "./theme";
+applyTheme();
 import { Boundary } from "./Boundary";
 
 const Walkthrough = lazy(() => import("./Walkthrough"));
+const Home = lazy(() => import("./Home"));
 const Dashboard = lazy(() => import("./App").then(({ App }) => ({ default: App })));
 function listen(callback: () => void) {
   window.addEventListener("hashchange", callback);
@@ -16,7 +21,7 @@ function listen(callback: () => void) {
 }
 function Root() {
   // Keep the demo independent of account restoration, RPC polling and auto-settlement.
-  const practice = useSyncExternalStore(listen, () => location.hash === "#demo");
+  const route = useSyncExternalStore(listen, () => (location.hash === "#demo" ? "demo" : location.hash === "" || location.hash === "#" || location.hash === "#home" ? "home" : "app"));
   return (
     <Boundary>
     <Suspense
@@ -26,7 +31,7 @@ function Root() {
         </div>
       }
     >
-      {practice ? <Walkthrough /> : <Dashboard />}
+      {route === "demo" ? <Walkthrough /> : route === "home" ? <Home /> : <Dashboard />}
     </Suspense>
     </Boundary>
   );

@@ -38,7 +38,7 @@ for (const width of [320, 390, 768, 1280]) {
 
 test("archive to proof center, stress and API without a network", async ({ page }) => {
   await page.route(/^https:/, (r) => r.abort());
-  await page.goto("./");
+  await page.goto("./#market");
   await expect(page.locator(".archive-note")).toContainText("Read-only");
   await page.locator(".stock").first().click();
   await expect(page.locator(".phead")).toContainText("AAPL");

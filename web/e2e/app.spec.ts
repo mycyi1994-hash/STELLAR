@@ -29,7 +29,7 @@ const tab = (page: Page, name: string) => page.click(`.tabs button:has-text("${n
 
 test("every tab renders from the contracts", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("./");
+  await page.goto("./#market");
   await expect(page.locator(".stocks:not(.archive-stocks) .stock")).toHaveCount(7, { timeout: 60_000 });
   await expect(page.locator(".onboard .cta")).toBeVisible();
   const stock = page.locator(".stocks:not(.archive-stocks) .stock").nth(2);
@@ -70,7 +70,7 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
   });
 
-  await page.goto("./");
+  await page.goto("./#market");
   await page.click(".onboard .cta");
   await expect(page.locator(".trade")).toBeVisible({ timeout: 180_000 });
   await expect(page.locator(".hold-total")).toHaveText("$1,000.00", { timeout: 30_000 });
@@ -148,7 +148,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     { pk: kp.publicKey(), passphrase: deploy.passphrase },
   );
 
-  await page.goto("./");
+  await page.goto("./#market");
   await page.click('.alt-accounts button:has-text("Wallet")');
   await page.getByText(/^(Freighter|Varial)$/).first().click({ timeout: 30_000 });
   await expect(page.locator(".trade")).toBeVisible({ timeout: 180_000 });
@@ -168,5 +168,22 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await page.click(".order .cancel");
     await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
   }
+  expect(errors).toEqual([]);
+});
+
+test("home page: live order card, steps, theme switch and the way into the app", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto("./");
+  await expect(page.locator(".h-hero h1")).toContainText("The Magnificent 7.");
+  await expect(page.locator(".hc-price b")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 60_000 });
+  await expect(page.locator(".hero-card .fan li")).toHaveCount(7);
+  await page.click('.steps button:has-text("The guard checks")');
+  await expect(page.locator(".art-guard")).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await page.click('.home-top button[aria-label="Dark theme"]');
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.click('.home-top a:has-text("Launch app")');
+  await expect(page.locator(".stocks:not(.archive-stocks) .stock")).toHaveCount(7, { timeout: 60_000 });
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(errors).toEqual([]);
 });
