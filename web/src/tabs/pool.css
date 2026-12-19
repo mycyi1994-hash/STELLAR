@@ -225,6 +225,10 @@
   /* the panel placeholder at the panel's own height, signed out or in */
   .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel { min-height: 287px; }
 }
+/* touch screens: the signed-out panel is 8 px taller (bigger targets) */
+@media (min-width: 601px) and (pointer: coarse) {
+  .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel:not(.in) { min-height: 295px; }
+}
 @media (min-width: 601px) and (max-width: 720px) {
   .app[data-tab="pool"] .pl-earn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }
   .app[data-tab="pool"] .pl-why { padding: 4px 0 4px 32px; border-top: 0; border-left: 1px solid var(--hair); }

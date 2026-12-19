@@ -262,7 +262,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
       <div className="pl-field">
         <div className="pl-field-top">
           <span>Amount</span>
-          {!out ? <span>Cash <b>{usd7(available)}</b></span> : h.lp > 0n && limit < h.lpValue && <span>Locked <b>{usd7(h.lpValue - limit)}</b></span>}
+          {!out ? <span>Cash <b>{usd7(available)}</b></span> : h.lp > 0n && limit < h.lpValue && <span>Locked <b>{usd7(h.lpValue - toCents(limit))}</b></span>}
         </div>
         <label className={`amount${amt.length > 8 ? " long" : ""}`}>
           <span>$</span>

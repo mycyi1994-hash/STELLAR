@@ -113,6 +113,8 @@ export function App() {
   // The newest read that landed (a slow older read still lands if nothing newer has), and when.
   const marketApplied = useRef(0);
   const marketAt = useRef(0);
+  // When the first read of this visit first failed: quiet retries stop 6 s after it.
+  const marketFirstFail = useRef(0);
   const loadMarket = useCallback(async () => {
     const id = ++marketRequest.current;
     const started = Date.now();
@@ -132,7 +134,10 @@ export function App() {
       return x;
     } catch (e) {
       if (id !== marketRequest.current || marketAt.current > started) return null;
-      if (!marketAt.current && Date.now() - started < 20_000) { window.setTimeout(() => void loadMarketRef.current(), 1500); return null; }
+      if (!marketAt.current) {
+        marketFirstFail.current ||= started;
+        if (Date.now() - marketFirstFail.current < 6_000) { window.setTimeout(() => void loadMarketRef.current(), 1500); return null; }
+      }
       console.warn("market read failed:", explainError(e));
       setMErr(explainError(e));
       setMSlow(false);
@@ -239,7 +244,7 @@ export function App() {
   const hasOrder = !!h?.order;
   useEffect(() => {
     loadMe();
-    const t = setInterval(() => { if (Date.now() - meBusy.current > 45_000) loadMe(); }, hasOrder ? 4_000 : 15_000);
+    const t = setInterval(() => { if (Date.now() - meBusy.current > (hasOrder ? 30_000 : 45_000)) loadMe(); }, hasOrder ? 4_000 : 15_000);
     return () => clearInterval(t);
   }, [loadMe, hasOrder]);
   useEffect(() => {
