@@ -17,7 +17,7 @@ const CAP = CAP_BPS / 100;
 const INTERVAL = DEPLOY.config.rebalance_interval;
 /** Headline dollars: whole dollars from $1,000, cents below. */
 const head = (v: bigint) => usd7(v, v >= 10_000_000_000n ? 0 : 2);
-const cents = (v: bigint) => (v > 0n && v < 100_000n ? "under $0.01" : usd7(v));
+const cents = (v: bigint) => (v > 0n && v < 100_000n ? "<$0.01" : usd7(v));
 
 type Status = { cls: string; text: string };
 /** The page title, shared by the live, loading and offline pages. The pill is a status, not a link. */
@@ -26,7 +26,6 @@ function PoolHead({ status }: { status: Status | null }) {
     <header className="pl-head">
       <h1>Liquidity pool</h1>
       {status ? <span className={`pl-status ${status.cls}`}><i />{status.text}</span> : <span className="pl-status pl-status-sk sk" aria-hidden />}
-      <p>Back sMAG7 with test USDC.</p>
     </header>
   );
 }
@@ -75,7 +74,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
   const tone = stale ? "var(--muted)" : exposure >= CAP ? "var(--red)" : exposure >= CAP * 0.75 ? "var(--yellow)" : "var(--green)";
   const next = pool ? Number(pool.last_rebalance) + INTERVAL : 0;
   const details = [
-    ...(s?.fees === null ? [] : [{ icon: <Coins size={17} />, k: s ? `Fees, last ${s.trades} trades` : "Fees", v: s?.fees != null ? cents(s.fees) : null, tip: s ? `Trade fees kept by the pool since ${nyTime(s.since, { date: true })}` : undefined }]),
+    ...(s?.fees === null ? [] : [{ icon: <Coins size={17} />, k: s ? `Fees, ${s.trades} trades` : "Fees", v: s?.fees != null ? cents(s.fees) : null, tip: s ? `Trade fees kept by the pool since ${nyTime(s.since, { date: true })}` : undefined }]),
     { icon: <Hourglass size={17} />, k: "Pending buys", v: pool ? (pool.open_orders ? head(pool.pending_usd) : "None") : null, tip: pool ? `${pool.open_orders} open ${pool.open_orders === 1 ? "order" : "orders"}` : undefined },
     { icon: <CalendarClock size={17} />, k: "Rebalance", v: pool ? (next > now ? `in ${until(next, now)}` : "Due") : null, tip: `Back to equal weight every ${INTERVAL / 86400} days` + (pool ? ` · last ${age(now - Number(pool.last_rebalance))} ago` : "") },
   ];
@@ -105,7 +104,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
       <section className="pl-card pl-limit" aria-label="Withdrawal limit">
         <div className="pl-limit-top">
           <small>Pool can pay out now</small>
-          <b>{v(ok ? head(exitLimit(pool, { lpValue: pool.lp_equity }, CAP_BPS)) : null, "sk-num")}</b>
+          <b>{v(ok ? usd7(exitLimit(pool, { lpValue: pool.lp_equity }, CAP_BPS), eq?.dp ?? 0) : null, "sk-num")}</b>
         </div>
         {/* `gauge`: the e2e smoke test's handle on this meter */}
         <div className="pl-bar gauge" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={+exposure.toFixed(1)}
@@ -206,7 +205,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
   const wd = lpWithdraw(pool, h.lp, lpShares, FEE_BPS);
   // Why the button cannot run now, said on the button; the amount and its preview still work.
   const opens = Number(m.nav.next_open ?? 0);
-  const block = !m.nav.live ? (isClosed(m.nav) ? (opens > now ? `Opens ${nyTime(opens)}` : "Market closed") : "Waiting for a price") :
+  const block = out && h.lp === 0n ? "No shares to withdraw" : !m.nav.live ? (isClosed(m.nav) ? (opens > now ? `Opens ${nyTime(opens)}` : "Market closed") : "Waiting for a price") :
     !out && pool.paused ? "Deposits paused" :
     out && h.lp === 0n ? "No shares to withdraw" :
     pool.lp_supply > 0n && pool.lp_equity <= 0n ? "The pool has no value left" :
@@ -252,7 +251,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
       <div className="pl-field">
         <div className="pl-field-top">
           <span>Amount</span>
-          <span>{out ? "Limit" : "Cash"} <b>{out && h.lp === 0n ? "—" : usd7(available)}</b></span>
+          {!(out && h.lp === 0n) && <span>{out ? "Limit" : "Cash"} <b>{usd7(available)}</b></span>}
         </div>
         <label className={`amount${amt.length > 8 ? " long" : ""}`}>
           <span>$</span>
@@ -289,7 +288,7 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
           {busy ? spin : block ?? <><Plus size={20} /> Deposit</>}
         </button>
       )}
-      {!none && <p className="pl-foot">{out ? "Estimate only. The limit can change before execution." : "Can lose value when the index rises."}</p>}
+      {out && !none && <p className="pl-foot">Estimate only. The limit can change before execution.</p>}
     </div>
   );
 }

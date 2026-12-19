@@ -64,7 +64,7 @@
 .app[data-tab="pool"] .pl-details li > span:nth-child(2) { flex: 1; min-width: 0; }
 .app[data-tab="pool"] .pl-details li b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app[data-tab="pool"] .pl-ico { display: grid; place-content: center; width: 32px; height: 32px; border-radius: 12px; flex: none; background: var(--accent-soft); color: var(--accent-ink); }
-.app[data-tab="pool"] .pl-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 16px; color: var(--accent-ink); font-size: 15px; font-weight: 600; text-decoration: none; }
+.app[data-tab="pool"] .pl-link { display: inline-flex; align-items: center; min-height: 24px; gap: 6px; margin-top: 16px; color: var(--accent-ink); font-size: 15px; font-weight: 600; text-decoration: none; }
 .app[data-tab="pool"] .pl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* a wide main column: reward beside risk, the facts three across */
