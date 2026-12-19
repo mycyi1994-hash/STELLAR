@@ -6,7 +6,40 @@
   background: var(--line); border: 1px solid var(--line); border-radius: var(--st-r-in);
 }
 .app[data-tab="studio"] .rk-book { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.app[data-tab="studio"] .rk-plan { border: 1px solid var(--line); border-radius: var(--st-r-in); padding: 12px 16px; }
+/* the source row: input switch left, one line of context right */
+.app[data-tab="studio"] .rk-plan {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  border: 1px solid var(--line); border-radius: var(--st-r-in); padding: 6px 16px 6px 6px;
+}
+.app[data-tab="studio"] .rk-plan > p { flex: 1 1 200px; text-align: right; }
+.app[data-tab="studio"] .rk-plan .rk-edit { white-space: nowrap; }
+.app[data-tab="studio"] .o7-studio .rk-source > a {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; margin: 0;
+  border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.app[data-tab="studio"] .o7-studio .rk-source > a:hover { color: var(--text); background: var(--st-hover); }
+@media (pointer: coarse) { .app[data-tab="studio"] .o7-studio .rk-source > a { min-height: 44px; } }
+@media (max-width: 600px) {
+  .app[data-tab="studio"] .rk-plan { padding: 6px; }
+  .app[data-tab="studio"] .rk-plan > p { text-align: left; padding: 0 8px 6px; }
+}
+/* the history fold opens from one chip */
+.app[data-tab="studio"] .rk details.rk-fold { border: 0; padding: 0; margin: 0; }
+.app[data-tab="studio"] .rk details.rk-fold > summary { list-style: none; display: inline-flex; gap: 6px; padding: 0 14px; }
+.app[data-tab="studio"] .rk details.rk-fold > summary::-webkit-details-marker { display: none; }
+.app[data-tab="studio"] .rk details.rk-fold[open] > summary { margin-bottom: 14px; }
+.app[data-tab="studio"] .rk details.rk-fold[open] > summary svg { transform: rotate(180deg); }
+/* the stress result strip: filled tiles with smaller values, so it never reads as the book above */
+.app[data-tab="studio"] .stress div.rk-book { gap: 8px; background: none; border: 0; border-radius: 0; }
+.app[data-tab="studio"] .stress .rk-book span { background: var(--panel-2); border-radius: var(--st-r-sm); padding: 10px 12px; }
+.app[data-tab="studio"] .stress .rk-book b { font-size: 19px; }
+.app[data-tab="studio"] .stress .rk-slider em { font-style: normal; }
+.app[data-tab="studio"] .stress .rk-slider input:disabled { opacity: .5; cursor: not-allowed; }
+.app[data-tab="studio"] .stress .stress-pick select {
+  width: 100%; min-height: 44px; margin: 14px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--st-r-sm);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 16px;
+}
+.app[data-tab="studio"] .stress table { margin-top: 4px; }
 @media (max-width: 660px) {
   .app[data-tab="studio"] .rk-book { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -31,7 +64,7 @@
 .rk-book b { font-size: 28px; line-height: 1.15; letter-spacing: -.04em; color: var(--text); overflow-wrap: anywhere; }
 .rk-book span:last-child b { color: var(--text); }
 .rk-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(330px,34%); gap: 18px; }
-.rk-controls,.rk-policy,.rk-stress { display: flex; flex-direction: column; gap: 15px; }
+.rk-controls { display: flex; flex-direction: column; gap: 15px; }
 .rk-slider { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 .rk-slider b { color: var(--text); }
 .rk-slider input { appearance: none; border: none; height: 44px; width: 100%; border-radius: 999px; margin: 0; cursor: pointer;
@@ -42,7 +75,6 @@
 .rk-controls dl { margin-top: auto; }
 .rk dd { color: var(--text); font-weight: 700; }
 .rk-controls dl div:last-child dd { color: var(--text); }
-.rk-policy strong { font-size: 14px; }
 .rk-gains { display: grid; grid-template-columns: 1fr 1fr .8fr; gap: 8px; margin-top: 16px; }
 .rk-gains div { display: grid; gap: 3px; align-content: start; }
 .rk-gains b { font-size: 28px; letter-spacing: -.04em; overflow-wrap: anywhere; }
@@ -50,7 +82,7 @@
 .rk-gains span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--rk-muted); }
 .rk-gains i { display: inline-block; height: 3px; width: 15px; background: var(--yellow); border-radius: 999px; }
 .rk-gains div:nth-child(2) i { background: repeating-linear-gradient(90deg,#a7a7bd 0 4px,transparent 4px 6px); }
-.rk .rk-clock,.rk-dates { font-size: 12px; font-weight: 600; color: var(--rk-muted); margin: 10px 0; }
+.rk-dates { font-size: 12px; font-weight: 600; color: var(--rk-muted); margin: 10px 0; }
 .rk-dates { margin: 0 0 16px; }
 .rk .cross-time { display: none; }
 .rk details:not(.more) { border-top: 1px solid var(--line); padding-top: 13px; margin-top: 13px; font-size: 14px; }
@@ -62,7 +94,6 @@
 .rk th:first-child { text-align: left; }
 .rk thead th { color: var(--rk-muted); font-size: 12px; font-weight: 600; }
 .rk tbody th { font-weight: 600; }
-.rk tr:hover td,.rk tr:hover th { background: var(--panel-2); }
 @media (max-width: 860px) {
   .rk-grid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -83,8 +114,6 @@
   .rk .chart .line { stroke-dashoffset: 0; }
   .rk .chart .area, .rk .chart .over { opacity: 1; }
 }
-.rk-worst { margin-top: 14px; display:flex; flex-wrap:wrap; gap: 6px 16px; font-size:12px; color:var(--rk-muted); }
-.rk-worst b { color: var(--text); }
 .rk-plan { background: var(--panel); padding:12px 16px; border-radius:14px; display:grid; gap:4px; }
 .rk-plan a, .rk-plan b { color:var(--text); }
 @media(max-width:550px) { .rk-source > * { min-width: 0; font-size: 12px; padding: 10px 4px; text-align: center; } }
