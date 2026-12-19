@@ -184,8 +184,8 @@ export function Chart(p: {
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
             <pattern id={`h${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="6" height="6" fill="rgba(255,255,255,.025)" />
-              <line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,.06)" strokeWidth="2" />
+              <rect className="shade-bg" width="6" height="6" />
+              <line className="shade-ln" x1="0" y1="0" x2="0" y2="6" strokeWidth="2" />
             </pattern>
           </defs>
           {p.priceAxis && <g aria-hidden="true" className="market-axis">

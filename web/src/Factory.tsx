@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -272,7 +272,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
                           max={10000}
                           step={1}
                           value={weights[key]}
-                          style={{ accentColor: BRAND[key] }}
+                          style={{ accentColor: BRAND[key], "--c": BRAND[key], "--p": weights[key] / 100 + "%" } as CSSProperties}
                           onChange={(e) => set(Number(e.target.value))}
                         />
                         <label className="o7-field">

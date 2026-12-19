@@ -1,13 +1,24 @@
 // The Pool tab: the liquidity pool that takes the other side of every trade. How much of it holders
 // can claim against the cap, what backs it, and adding or withdrawing your own dollars.
 import { ReactNode, useState } from "react";
-import { ArrowLeftRight, CalendarClock, CircleDollarSign, FingerprintPattern, Hourglass, Layers, LoaderCircle, Minus, Orbit as OrbitIcon, Plus } from "lucide-react";
+import { ArrowRight, CalendarClock, CircleDollarSign, FingerprintPattern, Hourglass, Info, Layers, LoaderCircle, Minus, Plus, ShieldCheck } from "lucide-react";
 import type { Account } from "./account";
 import { DEPLOY, Holdings, Market, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { CAP_BPS, Toast, age, until } from "./lib";
-import { Head } from "./ui";
 import { exitLimit, lpFee } from "./poolLimits";
 import { Gauge } from "./viz";
+
+const FEE = `${(DEPLOY.config.fee_bps / 100).toFixed(2)}%`;
+
+/** sMAG7 and USDC, overlapped like a pool pair. */
+function Pair() {
+  return (
+    <span className="pl-pair" aria-hidden>
+      <img src="./smag7.svg" alt="" width={34} height={34} />
+      <span className="pl-usdc"><CircleDollarSign size={22} /></span>
+    </span>
+  );
+}
 
 export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void; start: ReactNode }) {
   const { m, me, h, now, refresh, toast, onChange, start } = p;
@@ -17,66 +28,75 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
   const lpPrice = pool.lp_supply > 0n ? Number((pool.lp_equity * 10_000_000n) / pool.lp_supply) / 1e7 : 1;
   const nextRebalance = Number(pool.last_rebalance) + DEPLOY.config.rebalance_interval;
   const tone = exposure >= cap ? "var(--red)" : exposure >= cap * 0.75 ? "var(--yellow)" : "var(--green)";
-  const stats: { icon: ReactNode; v: string; k: string; tip: string }[] = [
-    { icon: <CircleDollarSign size={18} />, v: `${(DEPLOY.config.fee_bps / 100).toFixed(2)}%`, k: "LP move fee", tip: "A deposit or withdrawal pays this on the holders' claims it takes over or hands back, to the other LPs" },
-    { icon: <ArrowLeftRight size={18} />, v: `$${lpPrice.toFixed(4)}`, k: "Per LP share", tip: "LP equity per pool share" },
-    { icon: <Hourglass size={18} />, v: `${pool.open_orders}`, k: "Open orders", tip: `${usd7(pool.pending_usd)} waiting in buy orders` },
-    { icon: <CalendarClock size={18} />, v: nextRebalance > now ? until(nextRebalance, now) : "Due", k: "Rebalance", tip: `Back to equal weight every ${DEPLOY.config.rebalance_interval / 86400} days · last ${age(now - Number(pool.last_rebalance))} ago` },
+  const equity = pool.lp_equity > 0n ? pool.lp_equity : 0n;
+  const stats: { k: string; v: string; tip: string }[] = [
+    { k: "Pool assets", v: usd7(pool.assets, 0), tip: "All test USDC the pool holds" },
+    { k: "LP equity", v: usd7(pool.lp_equity, 0), tip: "What is left for liquidity providers" },
+    { k: "Owed to holders", v: usd7(pool.liability, 0), tip: "What all sMAG7 is worth now: the pool owes this to holders" },
+    { k: "Per LP share", v: `$${lpPrice.toFixed(4)}`, tip: "LP equity per pool share" },
   ];
+  const details: { icon: ReactNode; k: string; v: string; tip: string }[] = [
+    { icon: <ShieldCheck size={17} />, k: "Exposure limit", v: `${cap}%`, tip: "Withdrawals stop when holder claims would pass this share of LP equity" },
+    { icon: <CircleDollarSign size={17} />, k: "LP move fee", v: FEE, tip: "A deposit or withdrawal pays this on the holders' claims it takes over or hands back, to the other LPs" },
+    { icon: <Hourglass size={17} />, k: "Open orders", v: pool.open_orders ? `${pool.open_orders} · ${usd7(pool.pending_usd, 0)}` : "0", tip: `${usd7(pool.pending_usd)} waiting in buy orders` },
+    { icon: <CalendarClock size={17} />, k: "Next rebalance", v: nextRebalance > now ? until(nextRebalance, now) : "Due", tip: `Back to equal weight every ${DEPLOY.config.rebalance_interval / 86400} days · last ${age(now - Number(pool.last_rebalance))} ago` },
+  ];
+  const status = pool.paused ? { cls: "off", text: "Deposits paused" } : m.nav.live ? { cls: "ok", text: "Price live" } : { cls: "warn", text: "Price on hold" };
   return (
-    <div className="grid pool-grid">
-      <section className="main">
-        <div className="card poolcard">
-          <div className="pool-intro">
+    <div className="grid pl">
+      <section className="main pl-main">
+        <header className="pl-head">
+          <Pair />
+          <div className="pl-title">
             <h1>Liquidity pool</h1>
             <p>Supply test USDC to back sMAG7. When the index rises, your stake can lose value.</p>
           </div>
-          <div className="exposure-panel">
-            <Gauge value={Math.max(0, Math.min(exposure / cap, 1))} tone={tone}>
-              <b>{pool.lp_equity > 0n ? exposure.toFixed(1) + "%" : "—"}</b>
-              <span>{cap}% limit</span>
-            </Gauge>
-            <div><h2>Exposure to holders</h2>
-              <p>{pool.lp_equity > 0n
-                ? <><strong>${exposure.toFixed(2)}</strong> owed per $100 of liquidity provider (LP) equity.</>
-                : "Exposure is unavailable without positive LP equity."}</p>
-            </div>
-          </div>
-          <div className="backing" aria-label="What backs the pool">
-            <h2>Pool assets <b>{usd7(pool.assets, 0)}</b></h2>
-            <div className="stack tall">
-              <span style={{ flexGrow: Number(pool.liability), background: "var(--yellow)" }} title={`Holders ${usd7(pool.liability)}`} />
-              <span style={{ flexGrow: Number(pool.lp_equity > 0n ? pool.lp_equity : 0n), background: "var(--lp)" }} title={`LP equity ${usd7(pool.lp_equity)}`} />
-            </div>
-            <div className="stack-legend">
-              <span title="What all sMAG7 is worth now: the pool owes this to holders">
-                <i style={{ background: "var(--yellow)" }} />
-                <OrbitIcon size={15} /> Holder claims <b>{usd7(pool.liability, 0)}</b>
-              </span>
-              <span title="What is left for liquidity providers">
-                <i style={{ background: "var(--lp)" }} />
-                <Layers size={15} /> LP equity <b>{usd7(pool.lp_equity, 0)}</b>
-              </span>
-            </div>
-          </div>
-        </div>
-        <div className="tiles pool-tiles">
+          <a className={`pl-status ${status.cls}`} href="#guard" title="Open the price guard"><i />{status.text}</a>
+        </header>
+
+        <dl className="pl-stats">
           {stats.map((s) => (
-            <div className="tile" key={s.k} title={s.tip}>
-              <span className="tile-ico">{s.icon}</span>
-              <b>{s.v}</b>
-              <small>{s.k}</small>
-            </div>
+            <div key={s.k} title={s.tip}><dt>{s.k}</dt><dd>{s.v}</dd></div>
           ))}
-        </div>
-        <a className="text-link pool-risk" href="#studio/risk">Simulate a market shock →</a>
+        </dl>
+
+        <section className="pl-card pl-exposure" aria-label="Exposure to holders">
+          <div className="pl-gauge">
+            <Gauge value={Math.max(0, Math.min(exposure / cap, 1))} tone={tone} size={196}>
+              <b>{pool.lp_equity > 0n ? exposure.toFixed(1) + "%" : "—"}</b>
+              <span>of {cap}% limit</span>
+            </Gauge>
+          </div>
+          <div className="pl-exp-body">
+            <h2>Exposure to holders</h2>
+            <p>{pool.lp_equity > 0n
+              ? <><strong>${exposure.toFixed(2)}</strong> owed per $100 of LP equity.</>
+              : "Unavailable without positive LP equity."}</p>
+            <div className="pl-bar" aria-label="What backs the pool">
+              <span className="pl-bar-h" style={{ flexGrow: Number(pool.liability) }} title={`Holders ${usd7(pool.liability)}`} />
+              <span className="pl-bar-lp" style={{ flexGrow: Number(equity) }} title={`LP equity ${usd7(pool.lp_equity)}`} />
+            </div>
+            <div className="pl-legend">
+              <span><i className="pl-bar-h" />Holders <b>{usd7(pool.liability, 0)}</b></span>
+              <span><i className="pl-bar-lp" />LPs <b>{usd7(pool.lp_equity, 0)}</b></span>
+            </div>
+          </div>
+        </section>
+
+        <section className="pl-card pl-details" aria-label="Pool details">
+          <ul>
+            {details.map((d) => (
+              <li key={d.k} title={d.tip}><span className="pl-ico">{d.icon}</span><span>{d.k}</span><b>{d.v}</b></li>
+            ))}
+          </ul>
+          <a className="pl-link" href="#studio/risk">Simulate a market shock <ArrowRight size={15} /></a>
+        </section>
       </section>
-      <aside className="side">{me && !h ? <p role="status">Reading balances…</p> : me && h ? <YourShare m={m} me={me} h={h} refresh={refresh} toast={toast} onChange={onChange} /> : (
-        <section className="card onboard pool-account">
-          <Layers size={28} className="pool-ico" />
+      <aside className="side pl-side">{me && !h ? <div className="card pl-panel pl-loading" role="status"><LoaderCircle className="spin-ico" size={20} /> Reading balances…</div> : me && h ? <YourShare m={m} me={me} h={h} refresh={refresh} toast={toast} onChange={onChange} /> : (
+        <section className="card onboard pl-panel pl-start">
+          <span className="pl-start-ico"><Layers size={22} /></span>
           <h2>Provide liquidity</h2>
           <p>Start with $1,000 test USDC. A live price is required to move funds.</p>
-          {!m.nav.live && <a href="#guard">Price on hold · View guard →</a>}
           {start}
         </section>
       )}</aside>
@@ -118,48 +138,55 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
     }
   };
   const spin = me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
+  // A prompt to type an amount is a hint, not a problem; a block or a bad amount is.
+  const hint = !block && v === 0n;
   return (
-    <div className="card share">
-      <Head icon={<Layers size={18} />} title="Your share" />
-      <div className="share-num">
+    <div className="card share pl-panel">
+      <div className="pl-pos">
+        <small>Your position</small>
         <b>{usd7(h.lpValue)}</b>
-        <span className="muted small">{share === 0 ? "0" : share.toFixed(share < 1 ? 3 : 1)}% · {fmt(h.lp, 7, 2)} LP</span>
+        <div className="pl-pos-meta">
+          <span>Pool share <b>{share === 0 ? "0" : share.toFixed(share < 1 ? 3 : 1)}%</b></span>
+          <span>LP shares <b>{fmt(h.lp, 7, 2)}</b></span>
+        </div>
       </div>
       <div className="seg" role="group" aria-label="Pool action">
         {["Deposit", "Withdraw"].map((label, i) =>
           <button key={label} disabled={!!busy} aria-pressed={out === !!i} className={out === !!i ? "on" : ""}
             onClick={() => { if (out !== !!i) { setOut(!!i); setAmt(""); } }}>{label}</button>)}
       </div>
-      <div className="pool-available">
-        <span>{out ? "Withdrawal limit" : "Cash balance"}</span>
-        <b>{usd7(out && block ? 0n : available)}</b>
+      <div className="pl-field">
+        <div className="pl-field-top">
+          <span>Amount</span>
+          <span>{out ? "Limit" : "Cash"} <b>{usd7(out && block ? 0n : available)}</b></span>
+        </div>
+        <label className="amount">
+          <span>$</span>
+          <input aria-describedby="pool-info" aria-invalid={!!amt && !!error} disabled={!!busy} inputMode="decimal" value={amt} placeholder="0" onChange={(e) => setAmt(e.target.value)} aria-label="Dollars" />
+          <span className="pl-token"><CircleDollarSign size={18} /> USDC</span>
+        </label>
+        <div className="presets">
+          {[25, 50, 100].map(pct => (
+            <button key={pct} disabled={!!busy || !!block || available === 0n}
+              aria-pressed={v > 0n && v === available * BigInt(pct) / 100n}
+              onClick={() => setAmt(fmt(available * BigInt(pct) / 100n, 7, 7).replace(/,/g, "").replace(/0+$/, "").replace(/\.$/, ""))}>
+              {pct === 100 ? "Max" : pct + "%"}
+            </button>
+          ))}
+        </div>
       </div>
-      <label className="amount">
-        <span>$</span>
-        <input aria-describedby="pool-info" aria-invalid={!!amt && !!error} disabled={!!busy} inputMode="decimal" value={amt} placeholder="0" onChange={(e) => setAmt(e.target.value)} aria-label="Dollars" />
-      </label>
-      <div className="presets">
-        {[25, 50, 100].map(pct => (
-          <button key={pct} disabled={!!busy || !!block || available === 0n}
-            aria-pressed={v > 0n && v === available * BigInt(pct) / 100n}
-            onClick={() => setAmt(fmt(available * BigInt(pct) / 100n, 7, 7).replace(/,/g, "").replace(/0+$/, "").replace(/\.$/, ""))}>
-            {pct === 100 ? "Max" : pct + "%"}
-          </button>
-        ))}
-      </div>
-      <div id="pool-info" className="pool-info" role="status">
-        {error ?? <>
+      <div id="pool-info" className={`pool-info${error && !hint ? " is-block" : ""}`} role="status">
+        {error ? <p className="pl-note">{!hint && <Info size={15} />}{error}</p> : <>
           <div className="pool-available">
             <span>{out ? "Remaining limit" : "Cash after deposit"}</span>
             <b>{usd7(available - v)}</b>
           </div>
           {moveFee > 0n && (
-            <div className="pool-available" title={`${(DEPLOY.config.fee_bps / 100).toFixed(2)}% of the holders' claims you ${out ? "hand back" : "take over"}, paid to the other LPs`}>
+            <div className="pool-available" title={`${FEE} of the holders' claims you ${out ? "hand back" : "take over"}, paid to the other LPs`}>
               <span>Fee to other LPs</span>
               <b>{moveFee < 100_000n ? "under $0.01" : usd7(moveFee)}</b>
             </div>
           )}
-          {out ? "Estimate only. The limit can change before execution." : "Your deposit can lose value when the index rises."}
         </>}
       </div>
       {out ? (
@@ -171,6 +198,7 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
           {busy ? spin : <><Plus size={20} /> Deposit</>}
         </button>
       )}
+      <p className="pl-foot">{out ? "Estimate only. The limit can change before execution." : "Your deposit can lose value when the index rises."}</p>
     </div>
   );
 }

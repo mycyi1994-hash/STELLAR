@@ -163,12 +163,16 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
     askToNotify();
     return act(label, build, "Order placed");
   };
+  const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
+  const explainer = side === "buy" && p.notice?.state === "paused" ? "The vault has paused new buys." :
+    held ? "Queued until prices recover. Estimates can change." :
+    "Fills at the next confirmed price, " + FILL_DELAY + " s or more after you order";
   return (
     <div className="card trade panel">
       <div className="trade-actions">
         <div className="trade-context">
-          <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> Trade sMAG7</div>
-          <small>{side === "buy" ? "Cash " + usd7(h.usd) : "Held " + fmt(shares, 7, 4) + " sMAG7"}</small>
+          <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> sMAG7</div>
+          <small>${fmt(m.nav.nav, 8)}{held ? " · Indicative" : ""}</small>
         </div>
         <div className="seg" role="tablist" aria-label="Order side">
           <button role="tab" aria-selected={side === "buy"} className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>
@@ -180,11 +184,6 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
         </div>
       </div>
 
-      <p className="order-explainer">
-        {side === "buy" && p.notice?.state === "paused" ? "The vault has paused new buys." :
-          held ? "Queued until prices recover. Estimates can change." :
-          "Next confirmed price · " + FILL_DELAY + "s minimum delay"}
-      </p>
       {side === "buy" ? (
         <>
           <label className="amount big">
@@ -201,7 +200,11 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
               </button>
             ))}
           </div>
-          <Fan components={m.components} usd={buyErr ? null : usdIn} fee={(usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n} />
+          <Fan components={m.components} usd={buyErr ? null : usdIn} fee={fee} />
+          <dl className="panel-kv trade-kv">
+            <div><dt>Fee included ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{buyErr ? "—" : usd7(fee)}</dd></div>
+            <div><dt>Cash</dt><dd>{usd7(h.usd)}</dd></div>
+          </dl>
           <button className="cta" disabled={!!buyErr || !!busy} onClick={() => place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn }))}>
             {busy ? busyIco : (buyErr ?? <>{waitIco}{held ? "Queue buy" : "Buy"} ${fmt(usdIn, 7)}</>)}
           </button>
@@ -217,11 +220,15 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
               </button>
             ))}
           </div>
+          <dl className="panel-kv trade-kv">
+            <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} sMAG7</dd></div>
+          </dl>
           <button className="cta" disabled={!!sellErr || !!busy || sellShares === 0n} onClick={() => place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
             {busy ? busyIco : (sellErr ?? <>{waitIco}{held ? "Queue sell" : "Sell"}</>)}
           </button>
         </>
       )}
+      <p className="order-explainer">{explainer}</p>
     </div>
   );
 }
@@ -273,7 +280,7 @@ export function StartPanel({ amt, setAmt, start, nav, components }: {
       </div>
       <Fan components={components} usd={error ? null : usdIn} fee={fee} />
       <dl className="panel-kv">
-        <div><dt>Estimated tokens</dt><dd aria-live="polite">
+        <div><dt>You get about</dt><dd aria-live="polite">
           {error ?? (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : fmt(quote, 7, 4) + " sMAG7")}
         </dd></div>
         <div><dt>Fee included ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{error ? "—" : usd7(fee)}</dd></div>

@@ -152,3 +152,7 @@ html { color-scheme: dark; }
 [data-theme="light"] .o7-studio .tool-status { background: #ffd43b14; }
 [data-theme="light"] :is(.index-name h1 span, .preview summary span) { color: var(--muted); background: var(--soft); border-color: var(--line); }
 @media (max-width: 640px) { .app .top .market-network { display: none; } .app .top .theme-toggle button { width: 26px; height: 26px; } }
+
+/* Closed-hours hatch in charts: readable in both themes. */
+.chart .shade-bg { fill: color-mix(in srgb, var(--muted) 5%, transparent); }
+.chart .shade-ln { stroke: color-mix(in srgb, var(--muted) 24%, transparent); }

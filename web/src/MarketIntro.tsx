@@ -4,10 +4,10 @@ import type { MarketNotice } from "./marketStatus";
 export function IndexName() {
   return (
     <div className="index-name">
-      <img src="./smag7.svg" width="52" height="52" alt="" />
+      <img src="./smag7.svg" width="44" height="44" alt="" />
       <div>
         <h1>Magnificent 7 <span>sMAG7</span></h1>
-        <p>One synthetic token tracking seven US tech stocks.</p>
+        <p>Seven US tech stocks in one token</p>
       </div>
     </div>
   );
@@ -16,14 +16,14 @@ export function IndexName() {
 export function GuardNotice({ notice, onOpen }: { notice: MarketNotice; onOpen: () => void }) {
   const Icon = notice.state === "open" ? ShieldCheck : notice.state === "closed" ? Moon : ShieldAlert;
   return (
-    <>
+    <div className={"mk-status " + notice.state}>
       <button className={"market-check " + notice.state} onClick={onOpen}>
-        <Icon size={21} />
+        <i className="mk-status-ico"><Icon size={19} /></i>
         <span aria-live="polite"><b>{notice.title}</b><span>{notice.detail}</span></span>
         <strong>View guard</strong><ChevronRight size={17} />
       </button>
       {notice.state === "closed" && <a className="text-link market-practice" href="#demo">Practice a trade now, no wallet <ArrowUpRight size={16} /></a>}
-    </>
+    </div>
   );
 }
 

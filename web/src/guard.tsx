@@ -1,10 +1,10 @@
 import { marketNotice } from "./marketStatus";
-// The Guard tab: why an order fills or waits. The three checks now, the market calendar read from
-// the MarketClock contract, each stock's gap between its two Chainlink sources, the gap over time
-// with the hours the vault refuses shaded, the guard refusing on-chain in a scripted run, and the
+// The Guard tab: why an order fills or waits. The verdict and the checks behind it, each stock's gap
+// between the two sources that agreed, the market calendar read from the MarketClock contract, the
+// gap over time with the closed hours shaded, the guard refusing on-chain in a scripted run, and the
 // contracts that do it.
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Landmark, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2 } from "lucide-react";
+import { Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Landmark, Minus, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2, X } from "lucide-react";
 import { BLEND, C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
 import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
@@ -29,67 +29,78 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
   );
 }
 
-/* ---------- the three checks now ---------- */
+/* ---------- the verdict, and the checks behind it ---------- */
+type Tone = "ok" | "bad" | "off" | "warn";
+const TONE_ICON: Record<Tone, ReactNode> = {
+  ok: <Check size={14} strokeWidth={3} />,
+  bad: <X size={14} strokeWidth={3} />,
+  warn: <Hourglass size={13} strokeWidth={2.6} />,
+  off: <Minus size={14} strokeWidth={3} />,
+};
+
 function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   const n = m.nav;
   const limit = gapLimit(now);
   const notice = marketNotice(m, limit);
-  const sub = g.tone === "closed" ? `Opens in ${until(g.next, now)}` : `Closes in ${until(Number(n.closes_at), now)}`;
   const gap = n.max_gap_bps;
   const fresh = now - Number(n.oldest_check);
-  const checks: { k: string; icon: ReactNode; v: string; state: string; meter?: number; tip: string }[] = [
-    { k: "US market", icon: g.open ? <Clock size={22} /> : <Moon size={22} />, v: g.open ? "Open" : "Closed", state: g.open ? "ok" : "off", tip: "US market hours, from the MarketClock contract" },
-    { k: "Largest gap", icon: <Scale size={22} />, v: `${(gap / 100).toFixed(2)}%`, state: g.gap, meter: Math.min(1, gap / limit), tip: `Largest gap between the two sources that price a stock · limit ${limit / 100}%` },
-    { k: "Price age", icon: <Radio size={22} />, v: age(fresh), state: g.fresh, meter: Math.min(1, fresh / MAX_AGE), tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` },
-    { k: "Min. fill delay", icon: <Timer size={22} />, v: `+${FILL_DELAY}s`, state: "ok", tip: "An order fills only at a price confirmed after it was placed" },
-  ];
   const d = m.dollar;
-  if (d) {
-    const off = d.depeg_bps / 100;
-    checks.push({ k: "USDC · Reflector", icon: <CircleDollarSign size={22} />, v: `$${(Number(d.price) / 1e8).toFixed(4)}`, state: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: Math.min(1, d.depeg_bps / DOLLAR_LIMIT), tip: `USDC on Reflector's oracle, ${off.toFixed(2)}% from $1 · limit ${DOLLAR_LIMIT / 100}%` });
-  }
+  const checks: { k: string; v: string; of?: string; note?: string; tone: Tone; meter?: number; tip: string }[] = [
+    { k: "US market", v: g.open ? "Open" : "Closed", note: g.tone === "closed" ? `opens in ${until(g.next, now)}` : `closes in ${until(Number(n.closes_at), now)}`, tone: g.open ? "ok" : "off", tip: "US market hours, from the MarketClock contract" },
+    { k: "Largest gap", v: `${(gap / 100).toFixed(2)}%`, of: `${limit / 100}%`, tone: g.gap, meter: gap / limit, tip: `Largest gap between the two sources that price a stock · limit ${limit / 100}%` },
+    { k: "Price age", v: age(fresh), of: `${MAX_AGE / 60}m`, tone: g.fresh, meter: fresh / MAX_AGE, tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` },
+  ];
+  if (d) checks.push({ k: "USDC off $1", v: `${(d.depeg_bps / 100).toFixed(2)}%`, of: `${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT, tip: `USDC on Reflector's oracle: $${(Number(d.price) / 1e8).toFixed(4)} · limit ${DOLLAR_LIMIT / 100}% from $1` });
+  checks.push({ k: "Fill delay", v: `+${FILL_DELAY}s`, note: "after the order", tone: "ok", tip: "An order fills only at a price confirmed after it was placed" });
+  const state: Tone = notice.state === "open" ? "ok" : notice.state === "closed" ? "off" : "warn";
+  const big = notice.state === "open" ? <ShieldCheck size={30} /> : notice.state === "closed" ? <Moon size={28} /> : notice.state === "paused" ? <Pause size={28} /> : <Hourglass size={28} />;
   return (
-    <div className={`card hero ${g.tone} ${g.paused ? "paused" : ""}`}>
-      <div className="hero-shield">
-        <span className="hero-ring" />
-        {g.paused ? <Pause size={40} /> : <ShieldCheck size={44} />}
-      </div>
-      <div className="hero-word">
-        <span className="eyebrow"><ShieldCheck size={16} /> Price guard</span>
-        <b>{notice.title}</b>
-        <span className="guard-reason">{notice.detail}</span>
+    <section className={`card hero gd-hero ${g.tone} ${g.paused ? "paused" : ""}`} data-state={state} aria-label="Price guard status">
+      <div className="gd-verdict">
+        <span className="gd-pill"><i /> Price guard</span>
+        <div className="hero-word">
+          <span className="gd-mark" aria-hidden>{big}</span>
+          <b>{notice.title}</b>
+        </div>
+        <p className="guard-reason">{notice.detail}</p>
         <a className="text-link" href="#studio/proof">Check source rounds <ExternalLink size={14} /></a>
       </div>
-      <div className="checks">
+      <ul className="gd-checks" aria-label="Guard checks">
         {checks.map((c) => (
-          <div key={c.k} className={`check ${c.state}`} title={c.tip}>
-            <span className="check-ico">{c.icon}</span>
-            <b>{c.v}</b>
-            {c.k === "US market" && <span className="muted small">{sub}</span>}
-            <small>{c.k}</small>
+          <li key={c.k} className={`gd-check ${c.tone}`} title={c.tip}>
+            <span className="gd-dot" aria-label={c.tone === "ok" ? "Pass" : c.tone === "bad" ? "Fail" : "Not checked"}>{TONE_ICON[c.tone]}</span>
+            <span className="gd-k">{c.k}</span>
+            <span className="gd-v">
+              <b>{c.v}</b>
+              {c.of && <small> / {c.of}</small>}
+              {c.note && <small> {c.note}</small>}
+            </span>
             {c.meter !== undefined && (
-              <span className="meter">
-                <span style={{ width: `${Math.max(4, c.meter * 100)}%` }} />
+              <span className="gd-meter" aria-hidden>
+                <i style={{ width: `${Math.max(2, Math.min(1, c.meter) * 100)}%` }} />
               </span>
             )}
-          </div>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   );
 }
 
-/* ---------- the next two weeks, from the MarketClock contract ---------- */
-type Day = { t: number; y: number; m: number; d: number; wd: number; open: [number, number][]; kind: "open" | "weekend" | "holiday" | "early" };
+/* ---------- three weeks of sessions, from the MarketClock contract ---------- */
+type Day = { t: number; d: number; open: [number, number][]; kind: "open" | "weekend" | "holiday" | "early"; past: boolean; today: boolean };
 
 function Calendar({ hist, now }: { hist: History | null; now: number }) {
   const [sessions, setSessions] = useState<[number, number][] | null>(null);
   const [live, setLive] = useState(false);
   const today = nyParts(now);
-  const start = nyMidnight(today.y, today.m, today.d);
+  const todayStart = nyMidnight(today.y, today.m, today.d);
+  const wd0 = new Date(Date.UTC(today.y, today.m - 1, today.d)).getUTCDay();
+  // Whole weeks: this one (days gone by are dimmed) and the next two.
+  const start = nyMidnight(...ymdAfter(today.y, today.m, today.d, -wd0));
   useEffect(() => {
     let on = true;
-    readSessions(start - 86400, start + 15 * 86400)
+    readSessions(start - 86400, start + 22 * 86400)
       .then((s) => on && (setSessions(s), setLive(true)))
       .catch(() => on && setSessions(hist?.sessions ?? null));
     return () => {
@@ -99,11 +110,10 @@ function Calendar({ hist, now }: { hist: History | null; now: number }) {
   const days: Day[] = useMemo(() => {
     if (!sessions) return [];
     const out: Day[] = [];
-    for (let i = 0; i < 14; i++) {
-      const noon = start + i * 86400 + 43200;
-      const p = nyParts(noon);
+    for (let i = 0; i < 21; i++) {
+      const p = nyParts(start + i * 86400 + 43200);
       const t = nyMidnight(p.y, p.m, p.d);
-      const end = nyMidnight(...ymdAfter(p.y, p.m, p.d));
+      const end = nyMidnight(...ymdAfter(p.y, p.m, p.d, 1));
       const open = sessions.filter(([a, b]) => b > t && a < end).map(([a, b]) => [Math.max(0, (a - t) / (end - t)), Math.min(1, (b - t) / (end - t))] as [number, number]);
       const wd = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
       const weekday = wd >= 1 && wd <= 5;
@@ -111,11 +121,11 @@ function Calendar({ hist, now }: { hist: History | null; now: number }) {
       const dayOpen = open.some(([a, b]) => a < 0.5 && b > 0.5);
       const early = open.some(([a, b]) => a < 0.5 && Math.abs(b - 13 / 24) < 0.02);
       const kind = !weekday ? "weekend" : !dayOpen ? "holiday" : early ? "early" : "open";
-      out.push({ t, y: p.y, m: p.m, d: p.d, wd, open, kind });
+      out.push({ t, d: p.d, open, kind, past: t < todayStart, today: t === todayStart });
     }
     return out;
-  }, [sessions, start]);
-  const nowF = (now - start) / 86400;
+  }, [sessions, start, todayStart]);
+  const nowF = (now - todayStart) / 86400;
   return (
     <div className="card cal">
       <Head
@@ -123,7 +133,7 @@ function Calendar({ hist, now }: { hist: History | null; now: number }) {
         title="Market hours"
         right={
           <a className="src" href={contractUrl(C.clock)} target="_blank" rel="noreferrer" title="Read from the MarketClock contract">
-            {live ? <span className="dot-live" /> : null} NY <ExternalLink size={12} />
+            {live ? <span className="dot-live" /> : null} New York <ExternalLink size={12} />
           </a>
         }
       />
@@ -136,26 +146,30 @@ function Calendar({ hist, now }: { hist: History | null; now: number }) {
               {w}
             </span>
           ))}
-          {days.length > 0 && Array.from({ length: days[0].wd }, (_, i) => <span key={`p${i}`} />)}
-          {days.map((d, i) => (
-            <div key={d.t} className={`cal-day ${d.kind} ${i === 0 ? "today" : ""}`} title={`${d.m}/${d.d} · ${d.kind === "holiday" ? "NYSE holiday" : d.kind === "early" ? "Early close 1pm" : d.kind === "weekend" ? "Weekend" : "Open"}`}>
+          {days.map((d) => (
+            <div key={d.t} className={`cal-day ${d.kind}${d.today ? " today" : ""}${d.past ? " past" : ""}`} title={`${new Date(d.t * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" })} · ${d.kind === "holiday" ? "NYSE holiday" : d.kind === "early" ? "Early close 1pm" : d.kind === "weekend" ? "Weekend" : "Open"}`}>
               <b>{d.d}</b>
               <span className="cal-bar">
                 {d.open.map(([a, b], k) => (
                   <i key={k} style={{ left: `${a * 100}%`, width: `${(b - a) * 100}%` }} />
                 ))}
-                {i === 0 && nowF >= 0 && nowF <= 1 && <em style={{ left: `${nowF * 100}%` }} />}
+                {d.today && nowF >= 0 && nowF <= 1 && <em style={{ left: `${nowF * 100}%` }} />}
               </span>
-              <small>{d.kind === "holiday" ? "Holiday" : d.kind === "early" ? "1pm" : " "}</small>
+              <small>{d.kind === "holiday" ? "Holiday" : d.kind === "early" ? "1pm" : d.today ? "Today" : " "}</small>
             </div>
           ))}
         </div>
       )}
+      <div className="legend cal-legend">
+        <span><i className="sw cal-open" /> Trading hours</span>
+        <span><i className="sw cal-hol" /> Holiday</span>
+        <span><i className="sw cal-now" /> Now</span>
+      </div>
     </div>
   );
 }
-function ymdAfter(y: number, m: number, d: number): [number, number, number] {
-  const x = new Date(Date.UTC(y, m - 1, d + 1));
+function ymdAfter(y: number, m: number, d: number, n: number): [number, number, number] {
+  const x = new Date(Date.UTC(y, m - 1, d + n));
   return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()];
 }
 
@@ -165,14 +179,26 @@ function GapNow({ m, now }: { m: Market; now: number }) {
   const [prices, setPrices] = useState(false);
   const limit = gapLimit(now);
   const scale = Math.max(limit * 1.5, ...m.components.map(c => c.gap_bps));
+  const limitAt = `${(limit / scale) * 100}%`;
+  const pairs = !!m.sources;
   return (
-    <div className="card">
-      <Head icon={<Scale size={18} />} title="Two of three agree" right={<span className="limit-label">{limit / 100}% limit</span>} />
-      <button className="gap-switch" aria-pressed={prices} onClick={() => setPrices(!prices)}>
-        {prices ? "Show gap bars" : "Compare source prices"}
-      </button>
-      {prices && <div className="gap-labels"><span>Stock</span><span>Price</span><span>Agreed</span><span>Gap</span></div>}
-      <div className={"gaps" + (prices ? " prices" : "")}>
+    <div className="card gd-agree">
+      <Head icon={<Scale size={18} />} title="Two of three agree" right={
+        <button className="gap-switch" aria-pressed={prices} onClick={() => setPrices(!prices)}>
+          {prices ? "Show gap bars" : "Compare source prices"}
+        </button>
+      } />
+      {prices ? (
+        <div className="gap-labels"><span>Stock</span><span>Price</span><span>Agreed</span><span>Gap</span></div>
+      ) : (
+        <div className={"gd-axis" + (pairs ? " pairs" : "")} aria-hidden>
+          <span />
+          {pairs && <span>Agreed</span>}
+          <span className="gd-axis-bar"><em style={{ left: limitAt }}>{limit / 100}% limit</em></span>
+          <span>Gap</span>
+        </div>
+      )}
+      <div className={"gaps" + (prices ? " prices" : "") + (pairs ? " pairs" : "")}>
         {m.components.map((c, i) => {
           const p = pick(i);
           const by = p ? `${SOURCE[p.price]} · ${SOURCE[p.check]}` : "";
@@ -181,19 +207,31 @@ function GapNow({ m, now }: { m: Market; now: number }) {
           return (
             <div key={c.symbol} className="gap-row" title={`${NAMES[c.symbol]}: ${p ? SOURCE[p.price] : "price"} $${fmt(c.price, 8)} · ${p ? SOURCE[p.check] : "agreed"} $${fmt(c.check_price, 8)}`}>
               {!prices && <Badge sym={c.symbol} size={26} />}
-              <b className="gap-sym" title={by}>{c.symbol}</b>
+              <b className="gap-sym">{c.symbol}</b>
               {prices ? <>
                 <span>${fmt(c.price, 8, 2)}</span>
                 <span>${fmt(c.check_price, 8, 2)}</span>
-              </> : <span className="gap-bar">
-                <span className={tone} style={{ width: `${Math.max(2, f * 100)}%` }} />
-                <i style={{ left: `${(limit / scale) * 100}%` }} />
-              </span>}
+              </> : <>
+                {pairs && (
+                  <span className="gd-pair" aria-label={by ? `Agreed: ${by}` : "Sources"}>
+                    {[0, 1, 2].map((k) => <i key={k} className={p && (p.price === k || p.check === k) ? "on" : ""}>{SOURCE[k][0]}</i>)}
+                  </span>
+                )}
+                <span className="gap-bar">
+                  <span className={tone} style={{ width: `${Math.max(1.5, f * 100)}%` }} />
+                  <i style={{ left: limitAt }} />
+                </span>
+              </>}
               <b className={`gap-val ${tone}`}>{(c.gap_bps / 100).toFixed(2)}%</b>
             </div>
           );
         })}
       </div>
+      {pairs && !prices && (
+        <div className="legend gd-key" aria-label="Price sources">
+          {SOURCE.slice(0, 3).map((s) => <span key={s}><i className="gd-chip">{s[0]}</i> {s}</span>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -240,10 +278,12 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
     return { pts, shade, pass: open ? under / open : 1 };
   }, [hist, series, range, now, live]);
   if (!hist || !hist.checks) return null;
-  const r = 26;
-  const c = 2 * Math.PI * r;
+  const last = data && data.pts.length > 1 ? data.pts.at(-1)! : null;
+  const shown = hover ?? last;
+  const peak = data ? Math.max(...data.pts.map((q) => q.v)) : 0;
+  const limit = gapLimit(now) / 100;
   return (
-    <div className="card">
+    <div className="card gd-hist">
       <Head
         icon={<HistoryIcon size={18} />}
         title="Gap over time"
@@ -257,37 +297,28 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
           </div>
         }
       />
-      {data && data.pts.length > 1 && (
+      {data && shown && (
         <>
           <div className="gaphist-top">
-            <span className="pass" title="Share of open hours the gap was under the limit">
-              <svg viewBox="0 0 64 64" aria-hidden>
-                <circle cx="32" cy="32" r={r} className="t" />
-                <circle cx="32" cy="32" r={r} className="f" strokeDasharray={`${data.pass * c} ${c}`} transform="rotate(-90 32 32)" />
-              </svg>
+            <div className="gd-stat">
+              <small>{hover ? new Date(hover.t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Now"}</small>
+              <b className={shown.v > limit ? "down" : ""}>{shown.v.toFixed(2)}%</b>
+            </div>
+            <div className="gd-stat">
+              <small>Peak · {range}</small>
+              <b className={peak > limit ? "down" : ""}>{peak.toFixed(2)}%</b>
+            </div>
+            <div className="gd-stat" title="Share of open hours the gap was under the limit">
+              <small>In limit while open</small>
               <b>{Math.round(data.pass * 100)}%</b>
-            </span>
-            <small className="pass-label">
-              in limit
-              <br />
-              while open
-            </small>
-            <div className="gaphist-now">
-              <b className={(hover?.v ?? data.pts.at(-1)!.v) > gapLimit(now) / 100 ? "down" : "up"}>{(hover?.v ?? data.pts.at(-1)!.v).toFixed(2)}%</b>
-              <div className="legend">
-                <span>
-                  <i className="sw y" /> Gap
-                </span>
-                <span>
-                  <i className="sw lim" /> Limit
-                </span>
-                <span>
-                  <i className="sw hatch" /> Closed
-                </span>
-              </div>
+            </div>
+            <div className="legend">
+              <span><i className="sw y" /> Gap</span>
+              <span><i className="sw lim" /> Limit</span>
+              <span><i className="sw hatch" /> Closed</span>
             </div>
           </div>
-          <Chart key={range} unit="percent" pts={data.pts} shade={data.shade} hline={gapLimit(now) / 100} floor color="var(--yellow)" height={narrow ? 150 : 190} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two sources the guard used, over time" />
+          <Chart key={range} unit="percent" pts={data.pts} shade={data.shade} hline={limit} floor color="var(--yellow)" height={narrow ? 140 : 180} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two sources the guard used, over time" />
         </>
       )}
     </div>
@@ -326,6 +357,13 @@ function outcome(got: string): { icon: ReactNode; tone: string; word: string } {
 
 function Proof() {
   const steps = scenarios.steps;
+  const tally = new Map<string, { n: number; tone: string; icon: ReactNode }>(["Filled", "Held", "Skipped", "Refunded", "Refused"].map((w) => [w, { n: 0, tone: "", icon: null }]));
+  for (const st of steps) {
+    const o = outcome(st.got);
+    const t = tally.get(o.word)!;
+    tally.set(o.word, { n: t.n + 1, tone: o.tone, icon: o.icon });
+  }
+  for (const [w, t] of tally) if (!t.n) tally.delete(w);
   return (
     <Fold
       label="Tested on-chain"
@@ -333,6 +371,17 @@ function Proof() {
         <Head
           icon={<FlaskConical size={18} />}
           title="Tested on-chain"
+          right={
+            <span className="gd-tally" aria-label={[...tally].map(([w, t]) => `${t.n} ${w}`).join(", ")}>
+              {[...tally].map(([w, t]) => (
+                <span key={w} className={t.tone} title={w}>
+                  {t.icon}
+                  <b>{t.n}</b>
+                  <small>{w}</small>
+                </span>
+              ))}
+            </span>
+          }
         />
       }
     >
@@ -344,6 +393,7 @@ function Proof() {
           const o = outcome(st.got);
           const body = (
             <>
+              <span className="proof-n">{i + 1}</span>
               <span className={`proof-ico ${o.tone}`}>{o.icon}</span>
               <b>{STEP_LABEL[i] ?? st.step}</b>
               <small>{o.word}</small>
@@ -398,9 +448,9 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
         <div className="pipe-arrow">
           <i />
         </div>
-        <div className="node">
+        <div className="node relay" title="A relayer copies the prices to Stellar">
           <Server size={18} />
-          <span>{age(now - Number(m.nav.oldest_check))}</span>
+          <span>Relayer · {age(now - Number(m.nav.oldest_check))}</span>
         </div>
         <div className="pipe-arrow">
           <i />
@@ -422,7 +472,7 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
         <div className="pipe-arrow">
           <i />
         </div>
-        <div className="node fill-node">
+        <div className="node fill-node" title="The order fills">
           <Check size={22} />
         </div>
       </div>

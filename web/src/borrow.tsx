@@ -2,7 +2,7 @@
 // testnet USDC; the price Blend uses is NavFeed: the vault's NAV, and nothing while PriceGuard refuses
 // the prices, so Blend then lends nothing against sMAG7.
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, ExternalLink, FingerprintPattern, Landmark, LoaderCircle, Lock, ShieldOff, Undo2 } from "lucide-react";
+import { ExternalLink, FingerprintPattern, Landmark, LoaderCircle, ShieldOff, Undo2 } from "lucide-react";
 import type { Account } from "./account";
 import { BLEND, C, Holdings, Loan, contractUrl, explainError, readLoan, txUrl, usd7 } from "./chain";
 import type { Toast } from "./lib";
@@ -94,31 +94,35 @@ export function Borrow(p: {
     return run("repay", reqs, "Repaid");
   };
 
-  const r = 22;
-  const c = 2 * Math.PI * r;
+  const pct = Math.round(used * 100);
   return (
     <div className="card borrow">
       <div className="borrow-top">
-        <span className={`loan-ring ${used > 0.9 ? "hot" : ""}`} title={`${Math.round(used * 100)}% of what your sMAG7 can back`}>
-          <svg viewBox="0 0 52 52" aria-hidden>
-            <circle cx="26" cy="26" r={r} className="t" />
-            <circle cx="26" cy="26" r={r} className="f" strokeDasharray={`${Math.max(0.01, used) * c} ${c}`} transform="rotate(-90 26 26)" />
-          </svg>
-          <Landmark size={20} />
-        </span>
-        <div className="borrow-nums">
-          <span title="Blend testnet USDC you owe, interest included">
-            <ArrowDownLeft size={14} /> Debt <b>{usd7(loan.debt)}</b>
-          </span>
-          <span className="muted small" title="sMAG7 posted on Blend as collateral">
-            <Lock size={12} /> {usd7(base)}
-            {max > 0n && <> · max {usd7(max)}</>}
-          </span>
-        </div>
+        <span className="borrow-ico" aria-hidden><Landmark size={18} /></span>
+        <b className="borrow-title">Borrow USDC</b>
         <a className="tag" href={contractUrl(BLEND.pool)} target="_blank" rel="noreferrer" title="Blend pool contract">
           Blend <ExternalLink size={11} />
         </a>
       </div>
+      <dl className="borrow-nums">
+        <div title="Blend testnet USDC you owe, interest included">
+          <dt>Owed</dt>
+          <dd>{usd7(loan.debt)}</dd>
+        </div>
+        <div title={posted ? "sMAG7 posted on Blend as collateral" : "What all your sMAG7 could back"}>
+          <dt>{posted ? "Collateral" : "Your sMAG7"}</dt>
+          <dd>{usd7(base)}</dd>
+        </div>
+      </dl>
+      {max > 0n && (
+        <div className={`borrow-meter ${used > 0.9 ? "hot" : ""}`} title={`${pct}% of what your sMAG7 can back`}>
+          <span className="meter-track"><span style={{ width: `${Math.max(used > 0 ? 2 : 0, pct)}%` }} /></span>
+          <span className="meter-foot">
+            <span>{pct}% used</span>
+            <span>Limit {usd7(max)}</span>
+          </span>
+        </div>
+      )}
       {!live && (
         <div className="pill warn" title="PriceGuard refuses the prices now, so NavFeed gives Blend no price and Blend lends nothing against sMAG7">
           <ShieldOff size={14} /> No Blend quote · Borrowing paused

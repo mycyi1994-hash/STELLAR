@@ -37,12 +37,12 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   const checkPrice = hover ? checkAt?.v : comp && Number(comp.check_price) / 1e8;
   const ranges = (
     <div className="mk-ranges" role="tablist" aria-label="Price range">
-          {(Object.keys(RANGES) as Range[]).map((r) => (
-            <button key={r} role="tab" aria-selected={range === r} className={range === r ? "on" : ""} onClick={() => { setHover(null); setRange(r); }}>
-              {r}
-            </button>
-          ))}
-        </div>
+      {(Object.keys(RANGES) as Range[]).map((r) => (
+        <button key={r} role="tab" aria-selected={range === r} className={range === r ? "on" : ""} onClick={() => { setHover(null); setRange(r); }}>
+          {r}
+        </button>
+      ))}
+    </div>
   );
   return (
     <section className="mk-hero" aria-label="Price">
@@ -56,17 +56,14 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
         </div>
       ) : <IndexName />}
       <div className="market-readout">
-        <div>
-          <div className="mk-price">{money(shown.v)}
-            {!comp && !m.nav.live && <small>{hover ? "Historical" : "Indicative"}</small>}
-          </div>
-          {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
-            {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
-            {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
-            <span>{hover ? "" : PAST[range]}</span>
-          </div>}
+        <div className="mk-price">{money(shown.v)}
+          {!comp && !m.nav.live && <small>{hover ? "Historical" : "Indicative"}</small>}
         </div>
-        {ranges}
+        {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
+          {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+          {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
+          <span>{hover ? "" : PAST[range]}</span>
+        </div>}
       </div>
       {hist && pts.length > 1 ? (
         <Chart
@@ -91,7 +88,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
       )}
       {pts.length > 1 && <TimeScale pts={pts} day={range === "1D"} />}
       <div className="mk-chart-foot">
-        {!comp && hist && pts[0].t < hist.launch && <small>Pre-launch prices reconstructed</small>}
+        {ranges}
         {comp ? (
           <div className="legend source-compare" aria-label="Two price sources">
             <span><i className={`sw ${up ? "up" : "down"}`} />Base <b>{money(shown.v)}</b></span>
@@ -115,6 +112,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
             </div>
           )
         )}
+        {!comp && hist && pts[0].t < hist.launch && <small className="mk-recon">Pre-launch prices reconstructed</small>}
       </div>
     </section>
   );
@@ -175,12 +173,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     <section className="mk-sec stocks-wrap" aria-label="Holdings">
       <div className="mk-sec-head">
         <h2>Holdings</h2>
-        <span>7 stocks · Equal-weight target</span>
-      </div>
-      <div className="mk-weights" aria-hidden>
-        {m.components.map((c) => (
-          <i key={c.symbol} className={focus === c.symbol ? "on" : ""} style={{ flexGrow: c.weight_bps }} title={`${c.symbol} ${(c.weight_bps / 100).toFixed(1)}%`} />
-        ))}
+        <span>Equal-weight target</span>
       </div>
       <div className="stocks" aria-label="The seven stocks">
         {rows.map(({ c, pts, chg }) => (

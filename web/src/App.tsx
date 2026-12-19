@@ -211,7 +211,7 @@ export function App() {
   const onboard = m && g ? <Onboard onDone={started} toast={setToast} /> : null;
 
   return (
-    <div className={indexView ? "app index-view" : "app"}>
+    <div className={indexView ? "app index-view" : "app"} data-tab={tab}>
       <header className="top">
         <a className="brand" href="./" aria-label="Orbit7">
           <img src="./logo.svg" alt="" width={28} height={28} />

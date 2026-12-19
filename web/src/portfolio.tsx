@@ -16,6 +16,7 @@ import {
   Layers,
   LoaderCircle,
   Orbit as OrbitIcon,
+  Plus,
   QrCode,
   RefreshCw,
   Send,
@@ -74,7 +75,6 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
         <a href="#demo" className="text-link">Try a trade without a wallet <ArrowUpRight size={16} /></a>
       </div>
       <div className="account-art">
-        <small>Select a stock to see its price and source gap</small>
         <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
           center={<><img src="./smag7.svg" width="48" alt="" /><b>sMAG7</b></>} />
       </div>
@@ -109,53 +109,61 @@ export function Portfolio(p: {
   const onBlend = loan ? (loan.collateral * (loan.price ?? nav)) / P8 + loan.cash - loan.debt : 0n;
   const total = h.usd + value + pending + h.lpValue + onBlend;
   const r = pnl(log, h, nav, loan?.collateral ?? 0n);
-  const parts: { key: string; v: bigint; color: string; icon: ReactNode; label: string }[] = [
-    { key: "smag7", v: value, color: "var(--yellow)", icon: <OrbitIcon size={15} />, label: "sMAG7" },
-    { key: "usd", v: h.usd, color: "#5d5d73", icon: <CircleDollarSign size={15} />, label: "Cash" },
-    { key: "pool", v: h.lpValue, color: "var(--lp)", icon: <Layers size={15} />, label: "Pool" },
-    { key: "order", v: pending, color: "#22b5f2", icon: <Hourglass size={15} />, label: "Order" },
-    { key: "blend", v: onBlend, color: "#4fe3a5", icon: <Landmark size={15} />, label: "On Blend, net of the loan" },
+  const parts: { key: string; v: bigint; icon: ReactNode; label: string }[] = [
+    { key: "smag7", v: value, icon: <OrbitIcon size={16} />, label: "sMAG7" },
+    { key: "usd", v: h.usd, icon: <CircleDollarSign size={16} />, label: "Cash" },
+    { key: "pool", v: h.lpValue, icon: <Layers size={16} />, label: "Pool" },
+    { key: "order", v: pending, icon: <Hourglass size={16} />, label: "Open order" },
+    { key: "blend", v: onBlend, icon: <Landmark size={16} />, label: "On Blend, net of loan" },
   ].filter((x) => x.v > 0n);
+  const share = (v: bigint) => (total > 0n ? Number((v * 1000n) / total) / 10 : 0);
+  const buy = () => {
+    const el = document.querySelector<HTMLElement>(".portfolio-grid .trade");
+    if (!el) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
+    el.querySelector<HTMLElement>("input, button.cta")?.focus({ preventScroll: true });
+  };
   return (
     <div className="grid portfolio-grid">
       <section className="main">
         <div className="card worth">
           <div className="worth-top">
-            <Avatar addr={me.address} size={44} />
             <div className="worth-num">
-              <span className="muted small">
-                <Wallet size={14} /> {m.nav.live ? "Portfolio value" : "Estimated portfolio value"}
-              </span>
-              <b>{usd7(total)}</b>
-              {r ? (
+              <span className="worth-label">{m.nav.live ? "Portfolio value" : "Estimated value"}</span>
+              <b>{money(usd7(total))}</b>
+              {r && (
                 <span className={`chg ${r.pl >= 0n ? "up" : "down"}`} title="sMAG7 profit and loss, fees included">
-                  {r.pl >= 0n ? <ArrowUpRight size={16} /> : <ArrowDown size={16} />}
+                  {r.pl >= 0n ? <ArrowUpRight size={15} /> : <ArrowDown size={15} />}
                   {r.pl >= 0n ? "+" : "−"}
-                  {usd7(r.pl < 0n ? -r.pl : r.pl)} ({pctText(r.pct)})
+                  {usd7(r.pl < 0n ? -r.pl : r.pl)} · {pctText(r.pct)}
                 </span>
-              ) : (
-                <span className="muted small">{h.shares > 0n || onBlend > 0n ? "" : "No sMAG7 yet"}</span>
               )}
             </div>
-
+            <Refill me={me} now={now} refresh={refresh} toast={toast} onDone={reloadLog} />
           </div>
-          <div className="stack" aria-label="Portfolio allocation">
-            {parts.map((x) => (
-              <span key={x.key} style={{ flexGrow: Number(x.v), background: x.color }} title={`${x.label} ${usd7(x.v)}`} />
-            ))}
-          </div>
-          <div className="stack-legend">
-            {parts.map((x) => (
-              <span key={x.key}>
-                <i style={{ background: x.color }} />
-                {x.label}
-                <b>{usd7(x.v)}</b>
-              </span>
-            ))}
-          </div>
+          {parts.length > 0 && (
+            <>
+              {parts.length > 1 && <div className="stack" aria-label="Portfolio allocation">
+                {parts.map((x) => (
+                  <span key={x.key} className={`k-${x.key}`} style={{ flexGrow: Number(x.v) }} title={`${x.label} ${usd7(x.v)}`} />
+                ))}
+              </div>}
+              <ul className="breakdown">
+                {parts.map((x) => (
+                  <li key={x.key} className={`k-${x.key}`}>
+                    <span className="bd-ico">{x.icon}</span>
+                    <span className="bd-label">{x.label}</span>
+                    <span className="bd-pct">{share(x.v).toFixed(share(x.v) < 10 ? 1 : 0)}%</span>
+                    <b className="bd-val">{usd7(x.v)}</b>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
 
-        {h.shares > 0n && <Underneath m={m} shares={h.shares} />}
+        {h.shares > 0n ? <Underneath m={m} shares={h.shares} /> : onBlend > 0n ? null : <NoShares m={m} onBuy={trade ? buy : undefined} />}
 
         <div className="card acts-card">
           <Head
@@ -174,8 +182,35 @@ export function Portfolio(p: {
         <Borrow me={me} h={h} nav={m.nav.nav} refresh={refresh} toast={toast} onDone={reloadLog} onLoan={setLoan} />
         {trade}
         <Transfer m={m} me={me} h={h} refresh={refresh} toast={toast} onSent={reloadLog} />
-        <Refill me={me} now={now} refresh={refresh} toast={toast} onDone={reloadLog} />
       </aside>
+    </div>
+  );
+}
+
+/** "$1,234.56" with the cents set smaller, the way balances read in a banking app. */
+function money(s: string) {
+  const i = s.lastIndexOf(".");
+  return i < 0 ? s : <>{s.slice(0, i)}<small>{s.slice(i)}</small></>;
+}
+
+/** Before the first buy: the seven stocks one sMAG7 holds, and the way to the trade panel. */
+function NoShares({ m, onBuy }: { m: Market; onBuy?: () => void }) {
+  return (
+    <div className="card under under-empty">
+      <div className="empty-copy">
+        <b>No sMAG7 yet</b>
+        <span>Equal weight across seven stocks.</span>
+        <ul className="tickers" aria-label="The seven stocks">
+          {m.components.map((c) => (
+            <li key={c.symbol} style={{ ["--b" as string]: BRAND[c.symbol] ?? "#8a8f9c" }} title={NAMES[c.symbol]}>{c.symbol}</li>
+          ))}
+        </ul>
+      </div>
+      {onBuy && (
+        <button className="empty-buy" onClick={onBuy}>
+          <Plus size={16} /> Buy sMAG7
+        </button>
+      )}
     </div>
   );
 }
@@ -183,22 +218,29 @@ export function Portfolio(p: {
 /** Your dollars in each of the seven stocks, through your sMAG7. */
 function Underneath({ m, shares }: { m: Market; shares: bigint }) {
   const rows = m.components.map((c) => ({ c, v: (shares * c.value) / P8 }));
-  const max = rows.reduce((a, b) => (b.v > a ? b.v : a), 1n);
+  const sum = rows.reduce((a, b) => a + b.v, 0n);
+  const pct = (v: bigint) => (sum > 0n ? Number((v * 1000n) / sum) / 10 : 0);
   return (
     <div className="card under">
-      <Head icon={<OrbitIcon size={18} />} title="Your sMAG7 holdings" />
-      <div className="bars">
-        {rows.map(({ c, v }) => (
-          <div className="bar-row" key={c.symbol} title={`${NAMES[c.symbol]}: ${usd7(v)} of your sMAG7`}>
-            <Badge sym={c.symbol} size={28} />
-            <b className="bar-sym">{c.symbol}</b>
-            <span className="bar">
-              <span style={{ width: `${(Number(v) / Number(max)) * 100}%`, background: BRAND[c.symbol] }} />
-            </span>
-            <b className="bar-val">{usd7(v)}</b>
-          </div>
-        ))}
+      <Head icon={<OrbitIcon size={18} />} title="Inside your sMAG7" right={<span className="under-total">{fmt(shares, 7, 4)} sMAG7</span>} />
+      <div className="under-mix" aria-hidden>
+        {rows.map(({ c, v }) => <span key={c.symbol} style={{ flexGrow: Number(v), background: BRAND[c.symbol] }} />)}
       </div>
+      <ul className="bars">
+        {rows.map(({ c, v }) => (
+          <li className="bar-row" key={c.symbol} title={`${NAMES[c.symbol]}: ${usd7(v)} of your sMAG7`}>
+            <Badge sym={c.symbol} size={36} />
+            <span className="bar-id">
+              <b className="bar-sym">{c.symbol}</b>
+              <small>{NAMES[c.symbol]}</small>
+            </span>
+            <span className="bar-num">
+              <b className="bar-val">{usd7(v)}</b>
+              {sum > 0n && <small>{pct(v).toFixed(1)}%</small>}
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -236,44 +278,73 @@ function describe(a: Activity): { icon: ReactNode; tone: string; title: string; 
   }
 }
 
+/** "Today", "Yesterday" or a short date, in the reader's time zone. */
+function dayLabel(at: number, now: number) {
+  const d = new Date(at * 1000);
+  const key = (x: Date) => `${x.getFullYear()}-${x.getMonth()}-${x.getDate()}`;
+  const today = new Date(now * 1000);
+  const yday = new Date(today);
+  yday.setDate(today.getDate() - 1);
+  if (key(d) === key(today)) return "Today";
+  if (key(d) === key(yday)) return "Yesterday";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) });
+}
+
 function ActivityList({ log, err, now }: { log: ActivityLog | null; err: boolean; now: number }) {
-  if (err && !log) return <p className="muted small">Stellar RPC unreachable</p>;
+  if (err && !log) return <p className="acts-empty muted small">Stellar RPC unreachable</p>;
   if (!log)
     return (
       <div className="center-pad">
         <LoaderCircle className="spin-ico" size={20} />
       </div>
     );
-  if (log.items.length === 0) return <p className="muted small">
-    {log.complete ? "No account activity yet." : "No activity in the available ledger history. Earlier transactions may be missing."}
-  </p>;
+  if (log.items.length === 0)
+    return (
+      <div className="acts-empty">
+        <span className="act-ico"><HistoryIcon size={18} /></span>
+        <span className="muted small">{log.complete ? "No activity yet." : "No activity in the available ledger history. Earlier transactions may be missing."}</span>
+      </div>
+    );
+  const days: { label: string; items: Activity[] }[] = [];
+  for (const a of log.items.slice(0, 40)) {
+    const label = dayLabel(a.at, now);
+    const last = days[days.length - 1];
+    if (last && last.label === label) last.items.push(a);
+    else days.push({ label, items: [a] });
+  }
   return (
     <>
-    {(!log.complete || log.items.length > 40 || err) && <p className="muted small" role="status">
-      {err ? "Refresh failed. Showing the last available activity." :
-        log.items.length > 40 ? "Showing the 40 most recent entries." : "Earlier transactions may be missing."}
-    </p>}
-    <ul className="acts">
-      {log.items.slice(0, 40).map((a) => {
-        const d = describe(a);
-        return (
-          <li key={a.id}>
-            <span className={`act-ico ${d.tone}`}>{d.icon}</span>
-            <span className="act-main">
-              <b>{d.title}</b>
-              <small>{d.sub ?? `${age(now - a.at)} ago`}</small>
-            </span>
-            <span className="act-amt">
-              <b className={d.tone === "g" ? "up" : ""}>{d.amount}</b>
-              {d.sub && <small>{age(now - a.at)} ago</small>}
-            </span>
-            <a href={txUrl(a.tx)} target="_blank" rel="noreferrer" aria-label="Transaction" title="Transaction" className="act-link">
-              <ExternalLink size={14} />
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+      {(!log.complete || log.items.length > 40 || err) && (
+        <p className="acts-note muted small" role="status">
+          {err ? "Refresh failed. Showing the last available activity." : log.items.length > 40 ? "Showing the 40 most recent entries." : "Earlier transactions may be missing."}
+        </p>
+      )}
+      {days.map((g) => (
+        <div className="act-day" key={g.label}>
+          <h3>{g.label}</h3>
+          <ul className="acts">
+            {g.items.map((a) => {
+              const d = describe(a);
+              return (
+                <li key={a.id}>
+                  <span className={`act-ico ${d.tone}`}>{d.icon}</span>
+                  <span className="act-main">
+                    <b>{d.title}</b>
+                    <small>{d.sub ?? `${age(now - a.at)} ago`}</small>
+                  </span>
+                  <span className="act-amt">
+                    <b className={d.amount.startsWith("+") ? "up" : ""}>{d.amount}</b>
+                    {d.sub && <small>{age(now - a.at)} ago</small>}
+                  </span>
+                  <a href={txUrl(a.tx)} target="_blank" rel="noreferrer" aria-label="Transaction" title="Transaction" className="act-link">
+                    <ExternalLink size={14} />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </>
   );
 }
@@ -315,10 +386,13 @@ function Transfer(p: { m: Market; me: Account; h: Holdings; refresh: () => Promi
       </div>
       {mode === "receive" ? (
         <div className="receive">
-          <Qr text={me.address} />
-          <div className="addr-line">
-            <code title={me.address}>{short(me.address)}</code>
-            <CopyButton text={me.address} label="Copy address" />
+          <Qr text={me.address} size={112} />
+          <div className="receive-id">
+            <small>Your Stellar address</small>
+            <div className="addr-line">
+              <code title={me.address}>{short(me.address)}</code>
+              <CopyButton text={me.address} label="Copy address" />
+            </div>
           </div>
         </div>
       ) : (
@@ -363,26 +437,12 @@ function Refill({ me, refresh, toast, onDone }: { me: Account; now: number; refr
       setBusy(false);
     }
   };
-  // The ring: how much of the fee account's test XLM is left for refills (Friendbot gives ~20).
-  const f = left === null ? 0 : Math.min(1, left / 20);
-  const r = 20;
-  const c = 2 * Math.PI * r;
   return (
-    <div className="card refill">
-      <span className="refill-ring" aria-hidden>
-        <svg viewBox="0 0 48 48">
-          <circle cx="24" cy="24" r={r} className="t" />
-          <circle cx="24" cy="24" r={r} className="f" strokeDasharray={`${Math.max(0.02, f) * c} ${c}`} transform="rotate(-90 24 24)" />
-        </svg>
-        <CircleDollarSign size={20} />
-      </span>
-      <div className="refill-txt" title="Circle's testnet USDC, bought on the Stellar DEX with test XLM from Friendbot">
-        <b>$1,000</b>
-        <small className="muted">{left === null ? "USDC" : `USDC · ×${left}`}</small>
-      </div>
-      <button className="ghost sm" disabled={busy || left === 0} onClick={go} aria-label="Get $1,000 of testnet USDC">
-        {busy ? <LoaderCircle className="spin-ico" size={18} /> : <RefreshCw size={18} />}
-      </button>
-    </div>
+    <button className="refill-btn" disabled={busy || left === 0} onClick={go} aria-label="Get $1,000 of testnet USDC"
+      title="Circle's testnet USDC, bought on the Stellar DEX with test XLM from Friendbot">
+      {busy ? <LoaderCircle className="spin-ico" size={16} /> : <Plus size={16} />}
+      <span>Add $1,000</span>
+      {left !== null && <small>{left} left</small>}
+    </button>
   );
 }
