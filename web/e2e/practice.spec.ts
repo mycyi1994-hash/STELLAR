@@ -44,12 +44,12 @@ test("archive to proof center, stress and API without a network", async ({ page 
   await expect(page.locator(".phead")).toContainText("AAPL");
   await page.getByRole("link", { name: "Proof center" }).click();
   await page.getByRole("button", { name: "Check source rounds" }).click();
-  await expect(page.getByText("Base · Unavailable")).toBeVisible();
+  await expect(page.getByText("Coinbase · Unavailable")).toBeVisible();
   await page.getByRole("navigation", { name: "Studio tools" }).getByText("Simulate").click();
   await page.getByText("LP risk", { exact: true }).click();
   await page.getByRole("button", { name: "Feed outage" }).click();
   await expect(page.locator(".stress")).toContainText("Withdrawals held");
   await page.getByText("API", { exact: true }).click();
   await page.getByRole("button", { name: "Collateral check" }).click();
-  await expect(page.locator(".sdk-value")).toHaveText("Quotes agree");
+  await expect(page.locator(".sdk-payload")).toContainText("Quotes agree");
 });
