@@ -36,11 +36,18 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hist, comp?.symbol, range, minute, live],
   );
-  const overlay = useMemo(
-    () => (comp && hist?.checks ? rangePoints(hist, hist.checks[comp.symbol], range, minute, Number(comp.check_price) / 1e8) : undefined),
+  // The dashed line is one source, named the same at rest and on hover: the source the guard checks
+  // with now (Binance's recorded trades, or Arbitrum's recorded prices).
+  const checkName = src ? SOURCE[src.check] : "Arbitrum";
+  const overlay = useMemo(() => {
+    if (!comp || !hist) return undefined;
+    const series = checkName === "Binance" && hist.backups
+      ? hist.backups[comp.symbol]?.map((v) => v ?? NaN)
+      : hist.checks?.[comp.symbol];
+    if (!series) return undefined;
+    return rangePoints(hist, series, range, minute, Number(comp.check_price) / 1e8).filter((q) => Number.isFinite(q.v));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [hist, comp?.symbol, range, minute, comp?.check_price],
-  );
+  }, [hist, comp?.symbol, range, minute, comp?.check_price, checkName]);
   // Only your own fills: other people's trades are noise on your asset page.
   const marks: Mark[] = useMemo(
     () => (comp || !me ? [] : m.fills.filter((f) => f.user === me).map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: true }))),
@@ -55,7 +62,6 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   const checkPrice = hover ? checkAt?.v : comp && Number(comp.check_price) / 1e8;
   // Live values are named by the source the guard used for each; history is Coinbase and Arbitrum.
   const priceName = hover || !src ? "Coinbase" : SOURCE[src.price];
-  const checkName = hover || !src ? "Arbitrum" : SOURCE[src.check];
   const ranges = (
     <div className="mk-ranges" role="tablist" aria-label="Price range">
       {(Object.keys(RANGES) as Range[]).map((r) => (
@@ -73,7 +79,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
             <ArrowLeft size={19} />
           </button>
           <Badge sym={comp.symbol} size={44} />
-          <span><b>{NAMES[comp.symbol]} · {comp.symbol}</b><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7 · Index only</small></span>
+          <span><b>{NAMES[comp.symbol]} · {comp.symbol}</b><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7 · Bought only inside it</small></span>
         </div>
       ) : <IndexName />}
       <div className="market-readout">

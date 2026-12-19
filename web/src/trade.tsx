@@ -154,7 +154,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
 
   const held = known && !m.nav.live;
   const max = BigInt(DEPLOY.config.max_trade);
-  const buyErr = notice?.state === "paused" ? "Buys paused" : usdIn === 0n ? "Enter amount" : h && usdIn > h.usd ? "Not enough $" : usdIn > max ? "Max " + usd7(max, 0) : null;
+  const buyErr = notice?.state === "paused" ? "Buys paused" : usdIn === 0n ? "Enter amount" : h && usdIn > h.usd ? "Not enough cash" : usdIn > max ? "Max " + usd7(max, 0) : null;
   const sellErr = shares === 0n ? "No sMAG7" : null;
   const waitIco = held ? (isClosed(m.nav) ? <Moon size={18} /> : <Hourglass size={18} />) : null;
   const busyIco = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
@@ -215,7 +215,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
             </div>
             <Fan components={m.components} usd={buyErr || wait ? null : usdIn} fee={fee} />
             <dl className="panel-kv trade-kv">
-              <div><dt>Fee included ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{buyErr ? "—" : usd7(fee)}</dd></div>
+              <div><dt>Fee ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{buyErr ? "—" : usd7(fee)}</dd></div>
               {(h || wait) && <div><dt>Cash</dt><dd>{h ? usd7(h.usd) : "—"}</dd></div>}
             </dl>
           </>
@@ -251,14 +251,16 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
  * exactly what the ticket's button says; while that button cannot be pressed (no amount, not enough
  * cash), the bar is grey like it, and a tap still takes you to the field. */
 function BuyBar({ target, label, icon, invalid }: { target: RefObject<HTMLElement>; label: string; icon: ReactNode; invalid?: boolean }) {
-  const phone = useNarrow("(max-width: 719px)");
+  const phone = useNarrow("(max-width: 719px), (max-height: 820px)");
   const [seen, setSeen] = useState(false);
   useEffect(() => {
     const el = target.current;
     if (!phone || !el || typeof IntersectionObserver !== "function") return;
     // The tab bar and this bar cover the bottom ~140 px, so the button counts as seen only above them.
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { rootMargin: "0px 0px -140px 0px" });
-    io.observe(el);
+    // On a short laptop screen there is no tab bar: the button counts as seen once it is wholly on screen.
+    const desk = matchMedia("(min-width: 720px)").matches;
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), desk ? { threshold: 1 } : { rootMargin: "0px 0px -140px 0px" });
+    io.observe(desk ? el.querySelector(".cta") ?? el : el);
     return () => io.disconnect();
   }, [phone, target]);
   if (!phone) return null;

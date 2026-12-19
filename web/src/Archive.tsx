@@ -129,7 +129,7 @@ function ArchivedPrice({
         <b>
           {NAMES[symbol]} · {symbol}
         </b>
-        <small>In sMAG7 · Index only</small>
+        <small>Bought only inside sMAG7</small>
       </span>
     </div>
   ) : (

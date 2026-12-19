@@ -45,6 +45,10 @@ export function App() {
   // undefined while a passkey account is still being connected, null when there is none.
   const [me, setMe] = useState<Account | null | undefined>(acct.restoreNow);
   const [h, setH] = useState<Holdings | null>(null);
+  // For the first seconds a signed-in account's holdings decide which card heads the side column
+  // (ticket or open order): what sits under it stays invisible until then, so it never jumps.
+  const [sideGate, setSideGate] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setSideGate(false), 4000); return () => clearTimeout(t); }, []);
   const [log, setLog] = useState<ActivityLog | null>(null);
   const [logErr, setLogErr] = useState(false);
   const [hist, setHist] = useState<History | null>(null);
@@ -304,8 +308,10 @@ export function App() {
                   amt={draft} setAmt={setDraft} wait={mErr ? "Testnet unreachable" : "Connecting…"} />
               ) :
               <PracticeCard />}
-            <Stats m={m && g ? m : null} focus={focus} now={now}/>
-            <ProofLink />
+            <div className="mk-side-rest" style={{ visibility: sideGate && me && !h && !mErr ? "hidden" : undefined }}>
+              <Stats m={m && g ? m : null} focus={focus} now={now}/>
+              <ProofLink />
+            </div>
           </aside>
         </main>
       )}
