@@ -1,0 +1,98 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { byDay, nyClock, nyDay, parseShape, pctOf, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
+
+const D = 10_000_000n;
+const NAV = 10_000_000_000n; // $100.00, 8 decimals
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+
+test("allocation shares always add up to exactly 100.0%", () => {
+  // The audit's case: $995 cash and a $5 open order rounded to 100% + 0.5% = 100.5%.
+  assert.deepEqual(tenths([995n * D, 5n * D]), [995, 5]);
+  // Thirds: largest remainder hands the spare tenth to one row.
+  const t = tenths([1n, 1n, 1n]);
+  assert.equal(sum(t), 1000);
+  assert.deepEqual([...t].sort(), [333, 333, 334]);
+  for (const vs of [[1n, 2n, 3n, 4n, 5n, 6n, 7n], [123_456n, 7n, 99_999_999n], [250n, 750n], [1n, 999_999n]]) assert.equal(sum(tenths(vs)), 1000);
+  // A sliver shows as 0.1%, never 0.0%, and the total stays 100.0.
+  const s = tenths([1n, 999_999n]);
+  assert.deepEqual(s, [1, 999]);
+  // Nothing held: no shares; zero and negative values take none.
+  assert.deepEqual(tenths([0n, 0n]), [0, 0]);
+  assert.deepEqual(tenths([0n, 5n, -3n]), [0, 1000, 0]);
+  assert.equal(pctOf(995), "99.5");
+  assert.equal(pctOf(1000), "100.0");
+});
+
+test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan", () => {
+  const h = { usd: 750n * D, shares: 0n, lp: 0n, lpValue: 0n, order: null, ready: false };
+  const loan = { collateral: 25n * D / 10n, debt: 80n * D, cash: 80n * D, price: NAV, limit: 0n };
+  const w = worth(h, loan, NAV);
+  assert.equal(w.shares, 25n * D / 10n);
+  assert.equal(w.total, 250n * D + 830n * D - 80n * D);
+  assert.deepEqual(w.parts.map((p) => p.key), ["smag7", "usd", "loan"]);
+  assert.equal(w.parts.find((p) => p.key === "loan").v, -80n * D);
+  assert.equal(w.parts.find((p) => p.key === "loan").tenths, null);
+  assert.equal(sum(w.parts.filter((p) => p.tenths !== null).map((p) => p.tenths)), 1000);
+  // Before the Blend read, or with nothing there, the same account is just cash.
+  assert.equal(worth(h, null, NAV).total, 750n * D);
+  // An open buy is the cash it locked; an open sell, the sMAG7 it locked at the price.
+  const buy = worth({ ...h, usd: 995n * D, order: { buy: true, amount: 5n * D, placed_at: 0n } }, null, NAV);
+  assert.deepEqual(buy.parts.map((p) => [p.key, p.tenths]), [["usd", 995], ["order", 5]]);
+  const sell = worth({ ...h, usd: 0n, order: { buy: false, amount: D, placed_at: 0n } }, null, NAV);
+  assert.equal(sell.total, 100n * D);
+  // A repay leaves a sliver of debt under a cent: no loan row.
+  assert.equal(worth(h, { ...loan, debt: 99_999n }, NAV).parts.some((p) => p.key === "loan"), false);
+});
+
+const ev = (id, kind, extra = {}) => ({ id: String(id).padStart(3, "0"), kind, at: 1_766_000_000 + id * 60, tx: `t${id}`, ...extra });
+
+test("an order and its outcome read as one trade", () => {
+  // Newest first, as the feed comes: cash in, buy, cancel.
+  const items = [ev(3, "cancel", { buy: true, usd: 5n * D }), ev(2, "order", { buy: true, usd: 5n * D }), ev(1, "cash_in", { usd: 1000n * D })];
+  const rows = trades(items, false);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].kind, "trade");
+  assert.equal(rows[0].state, "cancelled");
+  assert.equal(rows[0].order.id, "002");
+  assert.equal(rows[1].a.kind, "cash_in");
+
+  // A fill takes its order; a later open order is the one queued.
+  const later = [ev(6, "order", { buy: true, usd: 25n * D }), ev(5, "fill", { buy: true, usd: 250n * D, shares: D }), ev(4, "order", { buy: true, usd: 250n * D }), ...items];
+  const r2 = trades(later, true);
+  assert.deepEqual(r2.map((r) => r.kind === "trade" ? r.state : r.a.kind), ["queued", "filled", "cancelled", "cash_in"]);
+  assert.equal(r2[1].order.id, "004");
+  // No open order on the account: nothing shows as queued (no pending mark on a closed order).
+  assert.deepEqual(trades(later, false).map((r) => r.kind === "trade" ? r.state : r.a.kind), ["open", "filled", "cancelled", "cash_in"]);
+
+  // A refund pairs with an order on its own side only.
+  const sides = [ev(9, "refund", { buy: false, shares: D, reason: 12 }), ev(8, "order", { buy: true, usd: D }), ev(7, "order", { buy: false, shares: D })];
+  const r3 = trades(sides, true);
+  assert.equal(r3.length, 2);
+  assert.equal(r3[0].state, "refunded");
+  assert.equal(r3[0].order.id, "007");
+  assert.equal(r3[1].state, "queued");
+  assert.equal(r3[1].a.id, "008");
+});
+
+test("activity times use the New York clock and New York days", () => {
+  // 2026-12-19 19:32 UTC is 14:32 in New York (EST).
+  const t = Date.UTC(2026, 11, 19, 19, 32) / 1000;
+  assert.equal(nyClock(t), "14:32");
+  assert.equal(nyDay(t, t + 60), "Today");
+  // 03:00 UTC on Dec 20 is still Dec 19 in New York.
+  assert.equal(nyDay(t, Date.UTC(2026, 11, 20, 3, 0) / 1000), "Today");
+  assert.equal(nyDay(t, t + 86400), "Yesterday");
+  assert.equal(nyDay(t, t + 3 * 86400), "Dec 19");
+  assert.equal(nyDay(Date.UTC(2025, 10, 14, 17) / 1000, t), "Nov 14, 2025");
+  const groups = byDay([{ at: t }, { at: t - 60 }, { at: t - 86400 }], (x) => x.at, t + 60);
+  assert.deepEqual(groups.map((g) => [g.label, g.rows.length]), [["Today", 2], ["Yesterday", 1]]);
+});
+
+test("a saved page shape is read defensively", () => {
+  assert.deepEqual(parseShape(null), NEW_SHAPE);
+  assert.deepEqual(parseShape("{bad"), NEW_SHAPE);
+  assert.deepEqual(parseShape(JSON.stringify({ rows: 3, under: true, first: false, borrow: "loan", order: false })), { rows: 3, under: true, first: false, borrow: "loan", order: false });
+  assert.equal(parseShape(JSON.stringify({ rows: 99 })).rows, 0);
+  assert.equal(parseShape(JSON.stringify({ borrow: "x" })).borrow, "none");
+});
