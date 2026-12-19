@@ -57,7 +57,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".contracts li")).toHaveCount(8);
 
   await tab(page, "Pool");
-  await expect(page.locator(".gauge")).toBeVisible();
+  await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();
 
   await tab(page, "Portfolio");
   await expect(page.locator(".onboard .cta")).toBeVisible();
@@ -90,9 +90,9 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
     await page.click(".filled");
     await tab(page, "Portfolio");
-    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought", { timeout: 60_000 });
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7", { timeout: 60_000 });
     // Borrow Blend's USDC against the sMAG7, then repay and take the sMAG7 back.
-    await page.click(".borrow .cta");
+    await page.click(".borrow .borrow-go");
     await expect(page.locator(".toast")).toContainText("Borrowed", { timeout: 120_000 });
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Posted on Blend", { timeout: 60_000 });
     await page.click('.borrow button:has-text("Repay")');
@@ -104,9 +104,9 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
     await expect(page.locator(".hold-total")).toHaveText("$1,000.00", { timeout: 30_000 });
     await tab(page, "Portfolio");
-    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Cancelled", { timeout: 60_000 });
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Buy cancelled", { timeout: 60_000 });
   }
-  await expect(page.locator(".acts li .act-main b").last()).toHaveText("USDC in");
+  await expect(page.locator(".acts li .act-main b").last()).toHaveText("Cash added");
   expect(errors).toEqual([]);
 });
 
@@ -168,7 +168,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
     await page.click(".filled");
     await tab(page, "Portfolio");
-    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought", { timeout: 60_000 });
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7", { timeout: 60_000 });
   } else {
     await page.click(".order .cancel");
     await page.click(".order .cancel-yes");

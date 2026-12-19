@@ -11,7 +11,9 @@ import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt,
 import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
-import { GuardNotice, ProofLink } from "./MarketIntro";
+import { GuardNotice, PracticeCard, ProofLink } from "./MarketIntro";
+import { intentAmount, peekIntent } from "./handover";
+import { readBuyPreset } from "./buyPreset";
 import { Position, PriceView, Stats, Stocks } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
@@ -51,7 +53,8 @@ export function App() {
   const [toast, setToast] = useState<Toast>(null);
   const [done, setDone] = useState<Fill | null>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
-  const [draft, setDraft] = useState("100");
+  // Practice's amount first, then the preset picked on Home, else $100.
+  const [draft, setDraft] = useState(() => (peekIntent() ? intentAmount() : readBuyPreset() ?? "100"));
 
   const setTab = useCallback((t: Tab) => {
     if (t === "studio" && tabOf(location.hash) === t) { location.hash = "studio"; return; }
@@ -103,7 +106,7 @@ export function App() {
     try {
       let timeout: number | undefined;
       const deadline = new Promise<never>((_,reject)=>{
-        timeout=window.setTimeout(()=>reject(new Error("Market read timed out")),9000);
+        timeout=window.setTimeout(()=>reject(new Error("Market read timed out")),20000);
       });
       const x = await Promise.race([readMarket(),deadline]).finally(()=>clearTimeout(timeout));
       if (id !== marketRequest.current) return null;
@@ -295,11 +298,7 @@ export function App() {
                 <WaitPanel nav={m ? m.nav.nav : BigInt(Math.round((hist?.nav.at(-1) ?? 0) * 1e8))} components={m?.components ?? archived(hist)}
                   amt={draft} setAmt={setDraft} wait={mErr ? "Testnet unreachable" : "Connecting…"} />
               ) :
-              <div className="card panel start">
-                <div className="panel-title">Practice trading sMAG7</div>
-                <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
-                <small className="muted">Simulation · No wallet needed</small>
-              </div>}
+              <PracticeCard />}
             <Stats m={m && g ? m : null} focus={focus} now={now}/>
             <ProofLink />
           </aside>
@@ -323,7 +322,7 @@ export function App() {
           {tab === "portfolio" &&
             (me ? (
               <Portfolio m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} refresh={refresh} toast={setToast}
-                order={h?.order || done ? trade : null} onTrade={() => setTab("market")} />
+                order={h?.order || done ? trade : null} onTrade={(v?: string) => { if (v) setDraft(v); setTab("market"); }} />
             ) : me === undefined ? (
               <PortfolioSkeleton signedIn bare />
             ) : (

@@ -241,7 +241,7 @@ function PageHead({ children }: { children?: ReactNode }) {
 /** The allocation under the balance: one bar, then a row per holding with its share, then the loan. */
 function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof pnl>; posted: bigint }) {
   const held = parts.filter((x) => x.tenths !== null);
-  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", usd: "Cash", pool: "Pool value", order: "Open order", loan: "Blend loan" };
+  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", usd: "Cash", pool: "In pool", order: "Open order", loan: "Blend loan" };
   const ICON: Record<Part["key"], ReactNode> = {
     smag7: <OrbitIcon size={16} />,
     usd: <CircleDollarSign size={16} />,

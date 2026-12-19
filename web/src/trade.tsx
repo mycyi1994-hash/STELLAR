@@ -9,6 +9,7 @@ import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
 import { isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
 import { Fan } from "./viz";
+import { createLabel, useHandover } from "./handover";
 
 /* ---------- notifications ---------- */
 export function askToNotify() {
@@ -79,7 +80,7 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
       <div className="onboard-inline">
         <button className="cta" onClick={() => go(passkeys ? "passkey" : "key")} title="Get a testnet account with $1,000 of test USDC. Fees are paid for you.">
           {passkeys ? <FingerprintPattern size={20} /> : <KeyRound size={20} />}
-          {passkeys ? "Create test account" : "Create local test account"}
+          {createLabel()}
         </button>
         {alt}
       </div>
@@ -161,6 +162,9 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
   const label = side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " " + usd7(usdIn)) : (sellErr ?? (held ? "Queue sell" : "Sell"));
   const invalid = side === "buy" ? !!buyErr : !!sellErr || sellShares === 0n;
   const action = useRef<HTMLDivElement>(null);
+  // Arriving from Practice: the practised amount is already set (App's draft); bring this card into view.
+  const card = useRef<HTMLElement>(null);
+  useHandover(card);
   const shown = grouped(amt);
   const cta = wait ? (
     <button className="cta" disabled>{wait.endsWith("…") ? <LoaderCircle className="spin-ico" size={20} /> : <CloudOff size={20} />} {wait}</button>
@@ -177,7 +181,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
   );
   return (
     <>
-      <section className={me || wait ? "card trade panel ticket" : "card panel ticket start-ticket"} aria-label="Trade sMAG7">
+      <section ref={card} className={me || wait ? "card trade panel ticket" : "card panel ticket start-ticket"} aria-label="Trade sMAG7">
         <div className="trade-actions">
           <div className="trade-context">
             <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> sMAG7</div>
@@ -235,7 +239,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
         {known ? <p className="order-explainer">{orderNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
       </section>
       <BuyBar target={action}
-        label={wait ?? (me ? (busy ? "Signing…" : label) : acct.passkeysSupported() ? "Create test account" : "Create local test account")}
+        label={wait ?? (me ? (busy ? "Signing…" : label) : createLabel())}
         invalid={!!wait || (!!me && !busy && invalid)}
         icon={wait ? null : me ? (busy ? busyIco : invalid ? null : waitIco) : acct.passkeysSupported() ? <FingerprintPattern size={19} /> : <KeyRound size={19} />} />
     </>

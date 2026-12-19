@@ -167,7 +167,7 @@ export function Position({ m, h, log, onOpen }: { m: Market | null; h: Holdings 
         )}
         {ok && h!.lpValue > 0n && (
           <div>
-            <dt>Pool value</dt>
+            <dt>In pool</dt>
             <dd>{usd7(h!.lpValue)}</dd>
           </div>
         )}

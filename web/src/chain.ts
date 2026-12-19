@@ -85,9 +85,10 @@ export async function readMarket(vault = C.vault): Promise<Market> {
     res<Fill[]>(v.recent_fills()),
   ]);
   // The vault already enforces the dollar check; this read only shows it, so a failure hides it.
-  const dollar = vault === C.vault ? await readDollar() : null;
-  // Which source priced each stock: shown only, so a failed read hides it.
-  const sources = vault === C.vault ? await readSources(components.map((c) => c.symbol)) : undefined;
+  // Which source priced each stock: shown only, so a failed read hides it. Both reads run together.
+  const [dollar, sources] = vault === C.vault
+    ? await Promise.all([readDollar(), readSources(components.map((c) => c.symbol))])
+    : [null, undefined];
   return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000), dollar, sources };
 }
 
