@@ -50,7 +50,8 @@ for (const width of [320, 390, 1280]) {
       await expect(page.locator(".sdk-payload")).toContainText("Quotes agree");
     }
     await nav.getByText("Proof").click();
-    await expect(page.getByText("Sources not checked")).toBeVisible();
+    // offline, the live board is one banner
+    await expect(page.locator(".proof-offline")).toContainText("Testnet unreachable");
     await page.getByText("Reserves", { exact: true }).click();
     await expect(page.getByText("No verified snapshot available.")).toBeVisible();
     await checkWidth();

@@ -93,7 +93,9 @@ export function evaluate(item: Episode, value: number, settings: Settings): Resu
   const capped = (buy - fee) * 10000 > (30000 + fee) * cap_bps;
   const facts: Result["facts"] = [["Order", cash(buy)], ["Fee", "$" + (fee / 100).toFixed(fee % 1 === 0 ? 2 : 3)], ["sMAG7 minted", capped ? "0" : shares.toFixed(4)]];
   if (id === "fill" && capped) return output(false, "Refunded", "Over " + pc(cap_bps) + " of a new $300 pool's value, so the whole order is refunded.", [["Order", cash(buy)], ["Fee charged", "$0.00"], ["Refund", cash(buy)]]);
-  const completed = "A confirmation at least " + fill_delay + "s after the order clears the delay.";
+  // The vault fills at a live price confirmed at least fill_delay after the order (is_ready in the
+  // weighted vault); it need not be the first such check, so the line does not say "first".
+  const completed = "Fills at a price confirmed " + fill_delay + " s or more after the order.";
   if (id === "fill") return output(true, "Filled", completed, facts);
   let why: string;
   if (id === "closed") {

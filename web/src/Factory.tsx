@@ -9,7 +9,7 @@ import type { StudioProps } from "./Studio";
 import { callArgs, equal, Plan, presets, symbols, validate, Weights } from "./factoryPlan";
 import example from "../../deployments/factory-example-testnet.json";
 import { fitWeights, readRoute, registryRoute, vaultRoute, within } from "./directory";
-import { checkTemplate, factoryId } from "./directoryTrust";
+import { checkTemplate, factoryBehind, factoryId } from "./directoryTrust";
 import { ImportPlan, VaultDirectory, VerifiedVault } from "./directoryView";
 
 import { Titled } from "./ui";
@@ -161,6 +161,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
       <VerifiedVault
         key={path}
         entry={route}
+        market={market}
         account={account}
         onboard={onboard}
         receipt={route !== "invalid" && creator === route.creator && lookup === route.symbol ? receipt : undefined}
@@ -199,9 +200,12 @@ export default function Factory({ market, account, onboard }: StudioProps) {
             <Library size={15} />
             Vault directory
           </button>
-          <button className="chip in" disabled={pending} onClick={() => open(example.creator, example.symbol)}>
-            Open sAI demo vault <ArrowRight size={14} />
-          </button>
+          {/* the demo vault is offered once it can be verified (after the factory update at market open) */}
+          {!factoryBehind && (
+            <button className="chip in" disabled={pending} onClick={() => open(example.creator, example.symbol)}>
+              Open sAI demo vault <ArrowRight size={14} />
+            </button>
+          )}
       </StudioHead>
       {lookupErr && (
         <span className="down" role="alert">
@@ -212,7 +216,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
         <section className="main">
           <fieldset className="card basket-editor" disabled={pending || review}>
             <h2>Choose your basket</h2>
-            <div className="o7-presets">
+            <div className="o7-presets st-seg">
               <button aria-pressed={equalOn} disabled={plan.components.length < 2} onClick={() => patch({ weights: equal(plan.components) })}>
                 Equal
               </button>

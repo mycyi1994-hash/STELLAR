@@ -10,7 +10,8 @@ const Factory = lazy(() => import("./Factory"));
 const Lab = lazy(() => import("./Lab"));
 const Risk = lazy(() => import("./Risk"));
 const Playground = lazy(() => import("./Playground"));
-const Proof = lazy(() => import("./Proof"));
+// A linked Proof record (#studio/proof/<id>) arrives with the page, in one paint.
+const Proof = lazy(() => import("./Proof").then((m) => m.preload(location.hash.split("/")[2]).then(() => m, () => m)));
 
 // Four tabs. Each tab's label is its page's h1, word for word.
 // A tab owns one or more route segments: #studio/<segment>/…

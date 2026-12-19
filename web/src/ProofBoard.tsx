@@ -16,13 +16,14 @@ const loan = [
   [RUN_LABELS.borrow, BLEND_STEPS.borrow?.tx],
   [RUN_LABELS.repay, BLEND_STEPS.repay?.tx],
 ].filter((r): r is [string, string] => !!r[1]);
-async function timed<T>(read: Promise<T>) {
+// A read's value, or null with why: `slow` when it ran out of the 18 s limit, else the testnet failed it.
+type Read<T> = { value: T | null; slow: boolean };
+async function timed<T>(read: Promise<T>): Promise<Read<T>> {
   let timer: number | undefined;
-  const limit = new Promise<null>((resolve) => {
-    timer = window.setTimeout(() => resolve(null), 18000);
+  const limit = new Promise<Read<T>>((resolve) => {
+    timer = window.setTimeout(() => resolve({ value: null, slow: true }), 18000);
   });
-  return Promise.race([read, limit])
-    .catch(() => null)
+  return Promise.race([read.then((value) => ({ value, slow: false }), () => ({ value: null, slow: false })), limit])
     .finally(() => clearTimeout(timer));
 }
 // Proof records keep UTC (one format for every raw record in Studio).
@@ -34,7 +35,7 @@ const FEEDS = [
 ];
 type Audit = Awaited<ReturnType<typeof audit>>;
 function AuditRounds() {
-  const [result, set] = useState<{ rows: (Audit | null)[]; at: number }>();
+  const [result, set] = useState<{ rows: (Audit | null)[]; slow: boolean; at: number }>();
   const [busy, wait] = useState(false);
   const [selected, select] = useState<{network: number; ticker: string} | null>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -46,8 +47,8 @@ function AuditRounds() {
     wait(true);
     const read = async (key: "index" | "check") => (await import("./roundAudit")).audit(key);
     try {
-      const rows = await Promise.all([timed(read("index")), timed(read("check"))]);
-      set({ rows, at: Date.now() / 1000 });
+      const reads = await Promise.all([timed(read("index")), timed(read("check"))]);
+      set({ rows: reads.map((r) => r.value), slow: reads.some((r) => r.slow), at: Date.now() / 1000 });
     } finally {
       wait(false);
     }
@@ -64,7 +65,7 @@ function AuditRounds() {
       <p className="detail-line">One relayer posts both feeds. A match shows faithful copies, not that prices agree.</p>
       <div className="audit-verdict" role="status">
         <strong className={!busy && rows.length === expected && count === expected ? "up" : ""}>
-          {busy ? "Checking rounds…" : !result ? "Sources not checked" : !rows.length ? "Sources unavailable" :
+          {busy ? "Checking rounds…" : !result ? "Sources not checked" : !rows.length ? (result.slow ? "Sources are slow" : "Sources unavailable") :
             rows.length !== expected ? count + "/" + rows.length + " match · " + (expected - rows.length) + " unavailable" :
             count + "/" + expected + " source rounds match"}
         </strong>
@@ -73,7 +74,7 @@ function AuditRounds() {
       <button className={"chip in" + (result && !busy ? " audit-again" : "")} onClick={run} disabled={busy}>
         {busy ? "Reading three networks…" : result && rows.length < expected ? "Retry source rounds" : result ? "Check again" : "Check source rounds"}
       </button>
-      {(busy || result) && <div className="audit-grid" aria-label="Source rounds">
+      {(busy || rows.length > 0) && <div className="audit-grid" aria-label="Source rounds">
         {FEEDS.map(({ name: net, tip }, i) => {
           const feed = result?.rows[i];
           return (
@@ -96,7 +97,7 @@ function AuditRounds() {
         })}
       </div>}
       <div role="status">
-        {!busy && result && (
+        {!busy && result && rows.length > 0 && (
           <>
             {detail && selected ? <div ref={panel} className="round-info">
               <strong>{FEEDS[selected.network].name} · {detail.symbol} · {detail.matches ? "Match" : "Mismatch"}</strong>
@@ -106,7 +107,7 @@ function AuditRounds() {
             </div> : null}
             <p className="detail-line">
               Checked {clocks(result.at)}
-              {result.rows.some((feed) => !feed) && " · a network read failed; retry or run npm run verify locally"}
+              {result.rows.some((feed) => !feed) && (result.slow ? " · a network is slow" : " · a network read failed")}
             </p>
           </>
         )}
@@ -171,6 +172,7 @@ const POOL_STATUS = ["Active", "Active", "On ice", "On ice", "Frozen", "Frozen",
 type Result = {
   events: Awaited<ReturnType<typeof activity>> | null;
   blend: Awaited<ReturnType<typeof lending>> | null;
+  slow: boolean;
   at: number;
 };
 /** The recorded receipts that are not part of a tool: the Blend loan demo and the load run. */
@@ -199,7 +201,8 @@ export function RecordedReceipts() {
 }
 // RPC event windows are counted in ledgers; one testnet ledger closes about every 5 s.
 const WINDOW_MIN = Math.round((200 * 5) / 60);
-type Tone = "up" | "hold" | "down" | "";
+// "held", not "hold": the global .hold rule (styles.css, an old card) would make the dot a reordered flex box
+type Tone = "up" | "held" | "down" | "";
 export default function ProofBoard({ market }: { market: Market | null }) {
   const [snap, set] = useState<Result>();
   const [revision, refresh] = useState(0);
@@ -219,7 +222,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
       wait(true);
       const [events, blend] = await Promise.all([timed(activity()), timed(lending())]);
       if (active) {
-        set({ events, blend, at: Date.now() / 1000 });
+        set({ events: events.value, blend: blend.value, slow: events.slow || blend.slow, at: Date.now() / 1000 });
         wait(false);
       }
     }
@@ -231,11 +234,12 @@ export default function ProofBoard({ market }: { market: Market | null }) {
     };
   }, [revision]);
   const retry = () => refresh(revision + 1);
-  // One cause, one message: with every testnet read failing, the board is a single banner.
-  if (late && !market && snap && !snap.events && !snap.blend && !busy)
+  // One cause, one message: with every testnet read failing, the board is a single banner. A read that
+  // ran out of time says the testnet is slow; one that failed says it is unreachable.
+  if (!market && snap && !snap.events && !snap.blend && !busy)
     return (
       <div className="tool-status held proof-offline" role="status">
-        <strong>Testnet unreachable</strong>
+        <strong>{snap.slow ? "Testnet is slow" : "Testnet unreachable"}</strong>
         <button className="chip in" onClick={retry}>
           <RefreshCw size={14} /> Retry
         </button>
@@ -246,31 +250,32 @@ export default function ProofBoard({ market }: { market: Market | null }) {
   const lost: [string, Tone] = ["Unavailable", "down"];
   const pool = snap?.blend;
   const values: [string, string, [string, Tone], string?][] = [
-    ["MarketClock", C.clock, nav ? (nav.state === 0 ? ["Open", "up"] : ["Closed", "hold"]) : none],
+    ["MarketClock", C.clock, nav ? (nav.state === 0 ? ["Open", "up"] : ["Closed", "held"]) : none],
     [
       "PriceGuard",
       C.guard,
-      nav ? (nav.live ? ["Accepted", "up"] : ["Held", "hold"]) : none,
+      nav ? (nav.live ? ["Accepted", "up"] : ["Held", "held"]) : none,
       nav && market
         ? (nav.live ? "" : "Held: " + (HELD[nav.blocked_by] ?? "code " + nav.blocked_by) + " · ") +
           "last confirmation " + age(market.now - Number(nav.oldest_check)) + " ago"
         : undefined,
     ],
-    ["Vault NAV", C.vault, nav ? ["$" + fmt(nav.nav, 8) + (nav.live ? "" : " indicative"), nav.live ? "up" : "hold"] : none],
+    ["Vault NAV", C.vault, nav ? ["$" + fmt(nav.nav, 8) + (nav.live ? "" : " indicative"), nav.live ? "up" : "held"] : none],
     [
       "Blend pool",
       BLEND.pool,
-      !snap ? ["Reading…", ""] : pool ? [POOL_STATUS[pool.status] ?? "State " + pool.status, pool.status < 2 ? "up" : pool.status < 4 || pool.status === 6 ? "hold" : "down"] : lost,
+      !snap ? ["Reading…", ""] : pool ? [POOL_STATUS[pool.status] ?? "State " + pool.status, pool.status < 2 ? "up" : pool.status < 4 || pool.status === 6 ? "held" : "down"] : lost,
     ],
     [
       "NavFeed",
       BLEND.navfeed,
-      !snap ? ["Reading…", ""] : pool ? (pool.quote ? ["$" + fmt(pool.quote, 8), "up"] : ["Held", "hold"]) : lost,
+      !snap ? ["Reading…", ""] : pool ? (pool.quote ? ["$" + fmt(pool.quote, 8), "up"] : ["Held", "held"]) : lost,
       pool && !pool.quote ? "No price while the guard holds" : undefined,
     ],
   ];
   const events = snap?.events;
-  const at = snap?.at ?? market?.now;
+  // "Read <time>" only for a value that was read.
+  const at = (snap && (snap.events || snap.blend) ? snap.at : undefined) ?? market?.now;
   return (
     <div className="grid2 proof-board">
       <AuditRounds />

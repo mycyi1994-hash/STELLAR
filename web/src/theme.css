@@ -100,8 +100,7 @@ html { color-scheme: dark; }
 [data-theme="light"] .panel { box-shadow: 0 1px 2px #2b230b0a, 0 12px 32px #2b230b0d; }
 
 /* the one yellow action: bright fill, dark text */
-[data-theme="light"] .cta,
-[data-theme="light"] .audit .chip.in { background: var(--cta); color: var(--cta-ink); }
+[data-theme="light"] .cta { background: var(--cta); color: var(--cta-ink); }
 [data-theme="light"] .cta:hover:not(:disabled) { box-shadow: 0 8px 24px var(--cta-shadow); }
 
 [data-theme="light"] .tabs button.on, [data-theme="light"] .app .tabs button.on { background: var(--accent-soft); color: var(--accent-ink); }
@@ -129,7 +128,6 @@ html { color-scheme: dark; }
 :root:not([data-theme="light"]) .badge { color: color-mix(in srgb, var(--b, #8a8f9c) 60%, #fff) !important; }
 
 /* green as text uses the darker ink in light (--green stays for fills, bars and lines) */
-[data-theme="light"] :is(.o7-split strong.up, .olab-checks .olab-ok, .olab-verify strong, .op-check, .op-success, .sdk-play .sdk-stamp b, .dir-preview small b, .tool-status.open strong, .olab-ok .olab-verdict > span) { color: var(--green-ink); }
 [data-theme="light"] .fan path { opacity: .9; }
 [data-theme="light"] .fan circle { fill: var(--accent); }
 
@@ -169,26 +167,6 @@ html { color-scheme: dark; }
 [data-theme="light"] .limit-label { color: var(--red); }
 
 /* Studio and tools: grey text that was tuned for black */
-[data-theme="light"] :is(.o7-studio, .olab, .sdk-play, .rk, .round-info, .lot-supply, .dir-caution, .dir-addresses span) { --text-soft: var(--muted); --rk-muted: var(--muted); }
-[data-theme="light"] .o7-studio .tool-status, [data-theme="light"] .dir-caution, [data-theme="light"] .dir-addresses span,
-[data-theme="light"] .o7-studio .olab-console :is(.lab-reason, .lab-compare), [data-theme="light"] .olab .olab-detail,
-[data-theme="light"] .sdk-play p, [data-theme="light"] .sdk-play .sdk-copy, [data-theme="light"] .sdk-play .sdk-methods button,
-[data-theme="light"] .sdk-play .sdk-tickers button, [data-theme="light"] .sdk-play .sdk-meta, [data-theme="light"] .sdk-play .sdk-stamp,
-[data-theme="light"] .sdk-play time, [data-theme="light"] .sdk-play .sdk-policy, [data-theme="light"] .sdk-play .sdk-check,
-[data-theme="light"] .sdk-play .sdk-install code, [data-theme="light"] .round-info span, [data-theme="light"] .lot-supply { color: var(--muted); }
-[data-theme="light"] .sdk-play .sdk-methods button[aria-pressed=true] { color: var(--text); }
-[data-theme="light"] .sdk-play pre { background: #1b1d23; color: #e4e4f0; }
-[data-theme="light"] .sdk-play .sdk-work pre { color: #9fe3c2; }
-[data-theme="light"] .olab button, [data-theme="light"] .olab select, [data-theme="light"] .sdk-play .sdk-tickers button { border-color: var(--line); }
-[data-theme="light"] .olab dl > div + div { border-left-color: var(--line); }
-[data-theme="light"] .olab { --hold: #a35f00; }
-[data-theme="light"] .olab-verdict > span { background: #fff0dc; }
-[data-theme="light"] .olab-ok .olab-verdict > span { background: #ddf6ec; }
-[data-theme="light"] .rk-slider input { background-color: #d6d3c9; }
-[data-theme="light"] .exposure-track i { background: #9aa1ad; }
-[data-theme="light"] :is(.o7-factory p, .o7-presets button, .o7-facts dt, .o7-steps > *, .o7-trip, .o7-checks > summary) { color: var(--muted); }
-[data-theme="light"] .o7-row { border-bottom-color: var(--line); }
-[data-theme="light"] .o7-studio .tool-status { background: #ffd43b14; }
 [data-theme="light"] :is(.index-name h1 span, .preview summary span) { color: var(--muted); background: var(--soft); border-color: var(--line); }
 @media (max-width: 640px) { .app .top .market-network { display: none; } }
 

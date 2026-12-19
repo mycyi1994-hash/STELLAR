@@ -1,11 +1,115 @@
-.dir-tools .o7-split > div,
-.dir-tools .o7-split > span {
+/* Vault directory and vault pages (directoryView.tsx, CustomVault.tsx). Every class only this page uses is styled here and in no other file; the shared
+   Studio look (tokens, cards, .st-seg, .st-list) lives in studio.css. Scope: .app[data-tab="studio"] .view
+   (the Studio main) or [data-tab="studio"]. The sections keep cascade order: base layout, light theme,
+   Studio skin, then the page's own rules. */
+/* ---------- base layout ---------- */
+@media (pointer: coarse) {
+  .tap { display: inline-flex; align-items: center; min-height: 44px; }
+}
+/* ---------- light theme: grey text tuned for black, green as ink ---------- */
+[data-theme="light"] .dir-addresses span { --text-soft: var(--muted); --rk-muted: var(--muted); }
+[data-theme="light"] .dir-addresses span { color: var(--muted); }
+/* ---------- Studio skin ---------- */
+.app[data-tab="studio"] .o7-heading { align-items: center; min-height: 44px; margin: 0; gap: 12px 20px; }
+.app[data-tab="studio"] .o7-heading h1 { font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.12; margin: 0; }
+.app[data-tab="studio"] .o7-directory .dir-tabs { margin: 0; }
+.app[data-tab="studio"] .vault-allocation thead th { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.app[data-tab="studio"] .vault-allocation { font-variant-numeric: tabular-nums; }
+.app[data-tab="studio"] .view :is(.dir-addresses span, .dir-identity code) { font-family: var(--st-mono); font-size: 14px; font-weight: 400; letter-spacing: 0; }
+.app[data-tab="studio"] .o7-open input { border-radius: var(--st-r-sm); border-color: var(--line); }
+.app[data-tab="studio"] .o7-open input:focus { border-color: var(--accent); box-shadow: none; outline: 2px solid var(--st-gold); outline-offset: 2px; }
+.app[data-tab="studio"] .view .o7-directory .dir-open { border-radius: var(--st-r-sm); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent-ink); font-size: 14px; min-height: 34px; align-items: center; }
+.app[data-tab="studio"] .view .o7-directory .dir-open:hover { background: var(--accent-soft); }
+@media (max-width: 600px) {
+  .app[data-tab="studio"] .o7-heading h1 { font-size: 28px; }
+}
+@media (pointer: coarse) {
+  .app[data-tab="studio"] .view .o7-directory .dir-open { min-height: 44px; }
+}
+.app[data-tab="studio"] .view .st-retry { justify-self: start; }
+.app[data-tab="studio"] .view .dir-new { display: grid; grid-template-columns: 20px minmax(0, 1fr) 16px; align-items: center; gap: 14px; padding: 16px 18px; margin-top: 6px; text-decoration: none; color: var(--text); border: 1px dashed var(--st-border-strong); border-radius: var(--st-r-in); }
+.app[data-tab="studio"] .view .dir-new:hover { background: var(--st-hover); text-decoration: none; }
+.app[data-tab="studio"] .view .dir-new > span { display: grid; gap: 2px; }
+.app[data-tab="studio"] .view .dir-new strong { font-size: 16px; }
+.app[data-tab="studio"] .view .dir-new svg { color: var(--accent-ink); }
+.o7-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.o7-heading small { letter-spacing: 0.17em; font-size: 12px; font-weight: 800; color: var(--yellow); }
+.o7-heading h1 { font-size: 34px; letter-spacing: -0.045em; margin: 4px 0 0; }
+.o7-heading > span { font-size: 14px; color: var(--muted); }
+.o7-open input { display: flex; align-items: center; background: var(--bg); border-radius: 10px; color: var(--muted); border: 1px solid var(--line); gap: 5px; padding: 10px 12px; font-size: 14px; min-width: 0; }
+.o7-open input:focus { border-color: var(--yellow); }
+.o7-open input { min-width: 0; width: 100%; font: inherit; font-size: 16px; font-weight: 600; color: var(--text); appearance: textfield; outline: none; }
+.o7-open label { display: grid; gap: 8px; font-size: 14px; font-weight: 600; min-width: 0; }
+.o7-open { display: grid; gap: 14px; }
+.o7-open p { margin: 0; }
+@media (max-width: 560px) {
+  .o7-open input { font-size: 16px; }
+  .o7-heading { gap: 4px; }
+}
+[data-tab="studio"] .o7-heading h1 { font-size: 34px; letter-spacing: -.045em; line-height: 1.16; }
+[data-tab="studio"] .o7-heading small { font-size: 14px; letter-spacing: normal; }
+.vault-value { font-size: 28px; font-weight: 700; letter-spacing: -.035em; }
+[data-tab="studio"] .dir-tools { margin: 14px 0; }
+@media (max-width: 600px) {
+  .vault-value { font-size: 19px; }
+}
+[data-tab="studio"] .dir-row { padding: 18px 0; display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 16px; }
+.dir-symbol { overflow-wrap: anywhere; font-size: 19px; }
+.dir-symbol em { font-weight: 600; font-style: normal; font-size: 12px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; vertical-align: 3px; }
+.dir-symbol small { color: var(--muted); display: block; margin-top: 4px; }
+.dir-addresses span { display: flex; align-items: center; justify-content: space-between; font-size: 14px; max-width: 230px; gap: 8px; color: #c5cddb; }
+[data-tab="studio"] .o7-directory .dir-open { display: inline-flex; gap: 5px; padding: 10px 14px; border: 1px solid #ffda3040; border-radius: 14px; color: var(--yellow); text-decoration: none; font-size: 14px; font-weight: 700; justify-self: start; }
+[data-tab="studio"] .dir-open:hover { background: #ffda300a; }
+@media (max-width: 760px) {
+  [data-tab="studio"] .dir-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  [data-tab="studio"] .dir-addresses span { max-width: none; }
+}
+[data-tab="studio"] .vault-allocation { margin: 14px 0 0; border-collapse: collapse; width: 100%; text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
+.vault-allocation :is(th, td) { padding: 10px 0; border-block-end: 1px solid var(--hair); }
+.vault-allocation thead th, .vault-allocation td:last-child { color: var(--muted); font-weight: 600; }
+.vault-allocation th:first-child { text-align: left; }
+.vault-allocation th i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 999px; }
+.filter-result { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.filter-result { margin: 8px 0; font-size: 14px; }
+@media (max-width: 380px) {
+  [data-tab="studio"] .vault-allocation { font-size: 12px; }
+}
+.dir-tools .dir-field { width: 100%; margin-top: 10px; }
+.dir-tools .chip[aria-pressed="true"], .o7-directory .dir-star { color: var(--yellow); }
+.o7-directory .dir-search { width: min(320px, 100%); padding: 9px 14px; }
+.o7-directory .dir-row { border-top: 1px solid var(--line); align-items: center; }
+@media (max-width: 460px) {
+  .dir-tools .chip.in { font-size: 12px; }
+}
+.o7-directory .dir-row .icon-btn { display: grid; color: var(--muted); }
+.o7-directory .dir-row .icon-btn:hover { color: var(--yellow); }
+.o7-directory .dir-row .dir-star { color: var(--yellow); }
+.app[data-tab="studio"] .view .dir-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media (pointer: fine) {
+  .app[data-tab="studio"] .view .dir-actions .chip { min-height: 34px; }
+}
+.app[data-tab="studio"] .view .dir-symbol small b { color: var(--st-ok); }
+@media (max-width: 760px) {
+  .app[data-tab="studio"] .view .dir-actions { justify-content: flex-start; }
+}
+.app[data-tab="studio"] .view .dir-check { display: grid; gap: 14px; justify-items: start; text-align: left; }
+.app[data-tab="studio"] .view .dir-check p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.app[data-tab="studio"] .view .dir-check p svg { flex: none; }
+.app[data-tab="studio"] .view .dir-check-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.app[data-tab="studio"] .view .dir-recorded { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; width: 100%; margin: 4px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.app[data-tab="studio"] .view .dir-recorded dt { color: var(--muted); }
+.app[data-tab="studio"] .view .dir-recorded dt:first-child { grid-column: 1 / -1; font-weight: 600; }
+.app[data-tab="studio"] .view .dir-recorded dt:first-child + dd { grid-column: 1 / -1; font-weight: 600; }
+.app[data-tab="studio"] .view .dir-recorded dd { margin: 0; overflow-wrap: anywhere; }
+
+.dir-tools .dir-tools-row > div,
+.dir-tools .dir-tools-row > span {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.dir-tools .o7-split > span {
+.dir-tools .dir-tools-row > span {
   color: var(--st-ok, var(--green-ink));
   font-size: 14px;
   font-weight: 600;
@@ -40,11 +144,8 @@
   max-width: 100%;
 }
 @media (max-width: 460px) {
-  .o7-directory .o7-field input {
+  .o7-directory .dir-search input {
     font-size: 16px;
-  }
-  .o7-directory .o7-presets button {
-    padding: 7px 10px;
   }
 }
 
@@ -66,3 +167,10 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* the factory update at market open: a calm status, not an error */
+.app[data-tab="studio"] .view .dir-check p.dir-later { align-items: flex-start; color: var(--muted); }
+.app[data-tab="studio"] .view .dir-check p.dir-later svg { margin-top: 3px; }
+.dir-later > span { display: grid; gap: 2px; }
+.dir-later small { display: block; }
+.app[data-tab="studio"] .view .dir-actions .dir-wait { color: var(--muted); font-size: 14px; font-weight: 600; }

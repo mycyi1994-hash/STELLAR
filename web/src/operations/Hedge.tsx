@@ -43,7 +43,7 @@ export default function Hedge() {
             </Titled>
             <small>Recorded · Test assets</small>
           </div>
-          <div className="op-toggle">
+          <div className="op-toggle st-seg">
             {["Open hedge", "Close hedge"].map((name, i) => (
               <button key={name} aria-pressed={open === (i === 0)} onClick={() => select(i === 0)}>
                 {name}

@@ -5,7 +5,7 @@ import { Orbit7, collateralCheck, SYMBOLS, jsonReplacer, reasonName, verifyVerdi
 import recording from "../../sdk/test/recording.json";
 import pkg from "../../sdk/package.json";
 import { contractUrl } from "./chain";
-import { StudioHead, plainError, utcTime } from "./ToolRecord";
+import { StudioHead, isSlow, plainError, utcTime } from "./ToolRecord";
 import { nyTime } from "./marketStatus";
 import "./playground.css";
 
@@ -50,7 +50,7 @@ function request(ticker: Ticker) {
   };
 }
 // `closed`: a blank quote read while the market is closed, with its reopening time.
-type Output = { data: unknown; at: string; duration: number; closed?: string } | { error: string };
+type Output = { data: unknown; at: string; duration: number; closed?: string } | { error: string; slow?: boolean };
 
 // 8-decimal price -> "$1,234.57". The raw JSON below keeps full precision.
 const usd8 = (raw: unknown) => money(Number(BigInt(String(raw))) / 1e8);
@@ -146,6 +146,7 @@ const orbit = new Orbit7();
 const result = await orbit.${code};
 console.log(result);`;
   const error = answer && "error" in answer ? answer.error : null;
+  const slow = !!answer && "error" in answer && !!answer.slow;
   const live = answer && "data" in answer ? answer : null;
   // The recorded example lives only in its own fold, labelled; the value line waits for a run.
   const example = method !== "price" || symbol === "AAPL";
@@ -176,7 +177,7 @@ console.log(result);`;
       }
     } catch (e) {
       if (id === requestId.current) {
-        setAnswer({ error: plainError(e) || "Read failed." });
+        setAnswer(isSlow(e) ? { error: "Testnet is slow", slow: true } : { error: (plainError(e) || "Read failed").replace(/\.$/, "") });
       }
     } finally {
       if (id === requestId.current) wait(false);
@@ -200,7 +201,7 @@ console.log(result);`;
             {keys.map(key => <option key={key} value={key}>{endpoints[key][0]}</option>)}
           </optgroup>)}
         </select>
-      </label> : <nav aria-label="Contract reads" className="card sdk-methods">
+      </label> : <nav aria-label="Contract reads" className="card sdk-methods st-list">
         {groups.map(([group, keys]) => <div key={group} role="group" aria-label={group}>
           <small>{group}</small>
           {keys.map(key => <button key={key} aria-pressed={key === method} onClick={() => switchTo(key)}>{endpoints[key][0]}</button>)}
@@ -238,10 +239,12 @@ console.log(result);`;
           {live && <CopyText text={raw} name="response" />}
         </div>
         <div role="status">
-          {pending ? <p>Waiting for a Soroban simulation…</p> : error ? <>
-            <strong className="down">Testnet unavailable</strong><p>{error}</p>
-            <div className="sdk-line"><button className="chip in" onClick={() => read()}>Retry</button></div>
-          </> : live ? <>
+          {pending ? <p>Waiting for a Soroban simulation…</p> : error ? (
+            <div className="sdk-line">
+              <strong className={slow ? undefined : "down"}>{error}</strong>
+              <button className="chip in" onClick={() => read()}>Retry</button>
+            </div>
+          ) : live ? <>
             <div className="sdk-line sdk-stamp">
               <b className="up">Testnet read</b>
               <span>{live.duration} ms</span>

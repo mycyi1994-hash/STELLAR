@@ -8,12 +8,16 @@ export const factoryId = record.factory;
 const sdk = new Orbit7({ rpcUrl: DEPLOY.rpcUrl, factory: record });
 const server = new rpc.Server(DEPLOY.rpcUrl, { timeout: 12_000 });
 
+/** Studio's factory record still names the previous price guard. The factory is replaced when the
+ *  market next opens; until then no vault it made can be verified, so the UI says so without asking. */
+export const factoryBehind = record.guard !== C.guard;
+
 function assertDeployment() {
   if (
     DEPLOY.network !== "testnet" ||
     record.network !== "testnet" ||
     record.usd !== C.usd ||
-    record.guard !== C.guard
+    factoryBehind
   )
     throw Error("Studio's factory still reads the previous price guard. It is replaced when the market next opens. No signature requested.");
 }

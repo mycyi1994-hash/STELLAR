@@ -9,7 +9,7 @@ import plan from "../../../docs/factory-example.json";
 import { AddressLink, Query, Tx } from "./shared";
 import { reader, fmt } from "../chain";
 import { health } from "./model";
-import { age } from "../lib";
+import { age, short } from "../lib";
 
 import { Titled } from "../ui";
 const groups = ["index", "check"] as const;
@@ -40,7 +40,7 @@ export default function Quorum() {
             </Titled>
             <small>Recorded votes</small>
           </div>
-          <div className="op-toggle">
+          <div className="op-toggle st-seg">
             {live.phases.map((p, i) => (
               <button key={p.name} aria-pressed={i === phase} onClick={() => set(i)}>
                 {i ? "Signer C offline" : "All signers"}
@@ -95,13 +95,13 @@ export default function Quorum() {
       <aside className="op-stack">
         <section className="card">
           <div className="op-line">
-            <Titled as="h3" inline title="Demo guard today">
+            <Titled as="h3" inline title="Test guard (retired)">
               All temporary signers have stopped. A stale reading is expected once the 300-second freshness window
             expires.
             </Titled>
             <AddressLink id={live.contracts.guard} />
           </div>
-          <p title="Signers retired after the test. sMAG7 uses one relayer.">Retired · sMAG7 uses one relayer</p>
+          <p title="Signers retired after the test. sMAG7 uses one relayer.">sMAG7 uses one relayer</p>
           <Query load={latest} title="Check current feed age">
             {(result) => (
               <div className="op-stack">
@@ -141,7 +141,7 @@ export default function Quorum() {
             <h3>Downstream vault</h3>
             <AddressLink id={vault.vault} />
           </div>
-          <p>{vault.symbol} launched on this guard with {plan.seed_usdc} test USDC. Inspection only.</p>
+          <p>A test {vault.symbol} ({short(vault.vault)}) launched on this guard with {plan.seed_usdc} test USDC. Inspection only.</p>
           <div className="op-links">
             <Tx id={factory.deployTx} label="Factory" />
             <Tx id={vault.createTx} label="Funded launch" />

@@ -220,7 +220,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
             </dl>
             <p>Rebalance eligible from {nyTime(next, { date: true })}.</p>
             {account && (
-              <div className="o7-presets">
+              <div className="o7-presets st-seg">
                 <button disabled={!m.nav.live || m.now < next || !!review} onClick={() => confirm("Rebalance")}>
                   Rebalance
                 </button>
@@ -271,7 +271,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
                   </button>
                 </>
               )}
-              <div className="o7-presets">
+              <div className="o7-presets st-seg">
                 {actions.map((a) => (
                   <button
                     key={a}

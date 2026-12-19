@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
+  Clock3,
   Copy,
   ReceiptText,
   LoaderCircle,
@@ -33,14 +34,15 @@ import {
   parseLookup,
   within,
 } from "./directory";
-import { checkEntry, factoryId, launches } from "./directoryTrust";
+import { checkEntry, factoryBehind, factoryId, launches } from "./directoryTrust";
+import { nyTime } from "./marketStatus";
 import type { StudioProps } from "./Studio";
 import example from "../../deployments/factory-example-testnet.json";
 import "./directory.css";
 import keeper from "../../deployments/keeper-testnet.json";
 import plan from "../../docs/factory-example.json";
 import { CopyButton } from "./ui";
-import { StudioHead, utcTime, plainError } from "./ToolRecord";
+import { StudioHead, isSlow, utcTime, plainError } from "./ToolRecord";
 
 type Entry = VaultKey | Launch;
 const ownerKey = (key: Identity) => key.creator + "/" + key.symbol;
@@ -132,7 +134,8 @@ function DirRow({ k, wallet, saved, toggle }: { k: Entry; wallet?: string; saved
         <span title={k.vault}>Vault {short(k.vault)}<CopyButton text={k.vault} label={"Copy vault of "+k.symbol}/></span>
       </div>
       <div className="dir-actions">
-        {!v.checked && (
+        {!v.checked && factoryBehind && <span className="dir-wait">Verifies at market open</span>}
+        {!v.checked && !factoryBehind && (
           <button className="chip in" disabled={v.busy} title={v.failed || undefined} onClick={v.verify}>
             {v.busy ? "Checking…" : v.failed ? <><AlertTriangle size={14} aria-hidden /> Can't verify · Retry</> : "Verify basket"}
           </button>
@@ -181,9 +184,8 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
       (r) => {
         if (!done) setResult(r);
       },
-      () => {
-        if (!done)
-          fail("Testnet unreachable");
+      (e) => {
+        if (!done) fail(isSlow(e) ? "Testnet is slow" : "Testnet unreachable");
       },
     );
     return () => {
@@ -215,7 +217,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
       <StudioHead title="Vault directory" />
       <section className="card o7-directory">
         <div className="o7-split">
-          <div className="o7-presets">
+          <div className="o7-presets st-seg dir-tabs">
             {(["Latest", "Saved", "Recent", "Mine"] as const)
               .filter((t) => t !== "Mine" || wallet)
               .map((t) => (
@@ -224,7 +226,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
                 </button>
               ))}
           </div>
-          <label className="o7-field">
+          <label className="o7-field dir-search">
             <Search size={16} />
             <input
               type="search"
@@ -336,7 +338,7 @@ function Bookmark({ item, wallet }: { item: VaultKey; wallet?: string }) {
   }
   return (
     <section className="dir-tools">
-      <div className="o7-split">
+      <div className="o7-split dir-tools-row">
         <span>
           <ShieldCheck size={17} /> Registry &amp; code checked
         </span>
@@ -363,7 +365,7 @@ function Bookmark({ item, wallet }: { item: VaultKey; wallet?: string }) {
       </details>
       {manual && (
         <input
-          className="o7-field"
+          className="o7-field dir-field"
           aria-label="Vault link"
           readOnly
           value={url}
@@ -376,15 +378,17 @@ function Bookmark({ item, wallet }: { item: VaultKey; wallet?: string }) {
   );
 }
 
-type VaultProps = Pick<StudioProps, "account" | "onboard"> & { entry: Identity | "invalid"; receipt?: string };
-export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) {
+type VaultProps = Pick<StudioProps, "market" | "account" | "onboard"> & { entry: Identity | "invalid"; receipt?: string };
+export function VerifiedVault({ entry, market, account, onboard, receipt }: VaultProps) {
   const [item, show] = useState<VaultKey>();
   const [problem, fail] = useState("");
   const [seq, reload] = useState(0);
   const creator = entry === "invalid" ? "" : entry.creator;
   const symbol = entry === "invalid" ? "" : entry.symbol;
+  // While the factory waits for its update, no check can pass: the page says when it can, and asks nothing.
+  const behind = factoryBehind && !!creator && !!symbol;
   useEffect(() => {
-    if (!creator || !symbol) return;
+    if (!creator || !symbol || behind) return;
     let done = false;
     fail("");
     checkEntry(creator, symbol).then(
@@ -398,11 +402,11 @@ export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) 
     return () => {
       done = true;
     };
-  }, [creator, symbol, seq]);
+  }, [creator, symbol, seq, behind]);
   // The record's own plan, labelled as such, so a failed check still shows what the vault holds.
   const recordedPlan = entry !== "invalid" && entry.creator === example.creator && entry.symbol === example.symbol;
-  // A guard rollover is a known, temporary state: say when it ends, and keep the full reason on hover.
-  const rollover = /previous price guard/.test(problem);
+  const now = Date.now() / 1000;
+  const opens = market && market.nav.state !== 0 && Number(market.nav.next_open) > now ? Number(market.nav.next_open) : 0;
   if (!item)
     return (
       <div className="o7-factory">
@@ -417,10 +421,19 @@ export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) 
           <p className="down" role="alert">
             Invalid vault link. Check the public creator address and ticker.
           </p>
+        ) : behind ? (
+          <p className="dir-later" role="status">
+            <Clock3 size={16} aria-hidden />
+            <span>
+              {symbol} verifies after the factory update at market open.
+              {/* the second line keeps its room while the market read arrives (or never does) */}
+              <small>{opens ? "Opens " + nyTime(opens) : "\u00a0"}</small>
+            </span>
+          </p>
         ) : problem ? (
           <p className="down" role="alert" title={problem}>
             <AlertTriangle size={16} aria-hidden />
-            {rollover ? "Unable to verify " + symbol + " until the factory updates at next market open." : "Unable to verify " + symbol + ". " + problem}
+            {"Unable to verify " + symbol + ". " + problem}
           </p>
         ) : (
           <p role="status">

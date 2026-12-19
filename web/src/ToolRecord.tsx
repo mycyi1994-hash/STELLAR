@@ -38,6 +38,8 @@ export const RUN_LABELS = {
 
 /** Every Studio error line, in plain words. */
 export const plainError = explainError;
+/** A read that ran out of time (a slow testnet), as opposed to one that failed (testnet unreachable). */
+export const isSlow = (e: unknown) => /timed? ?out|timeout|taking too long/i.test(String((e as Error)?.message ?? e));
 
 // Keep secondary records accessible without pushing the next tool off a phone screen.
 export function ToolRecord({ title, children, closed }: { title: string; children: ReactNode; closed?: boolean }) {
