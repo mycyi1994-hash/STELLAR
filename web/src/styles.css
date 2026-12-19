@@ -180,6 +180,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 
 /* ---------- orbit ---------- */
 .skeleton { display: grid; place-items: center; padding: 60px 0; }
+.skeleton-page { min-height: max(640px, 100vh); }
 .orbit { position: relative; width: min(420px, 86vw); aspect-ratio: 1; }
 .ring { position: absolute; inset: 9%; border-radius: 50%; border: 1px dashed #34344a; }
 .ring.r2 { inset: 24%; border: 1px solid #1f1f2b; background: radial-gradient(circle, rgba(253,218,36,.12), transparent 70%); }

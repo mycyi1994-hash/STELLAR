@@ -1,5 +1,5 @@
 import ProofBoard, { RecordedReceipts } from "./ProofBoard";
-import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { ComponentType, lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import {
   Activity, ArrowLeftRight, ArrowRight, ArrowUpRight, ChevronDown, Clock3, Fingerprint, Landmark,
   LoaderCircle, ShieldCheck, Wallet,
@@ -24,10 +24,30 @@ import { useSection } from "./operations/shared";
 import { StudioHead, records } from "./ToolRecord";
 import "./operations/operations.css";
 
-const Basket = lazy(() => import("./operations/Basket"));
-const Quorum = lazy(() => import("./operations/Quorum"));
-const Hedge = lazy(() => import("./operations/Hedge"));
-const Keeper = lazy(() => import("./operations/Keeper"));
+// The four live records load their own code. A linked record is fetched before Proof first paints
+// (Studio awaits preload), and the rest are fetched once Proof is open, so a record never appears
+// in two steps and nothing below it moves.
+const bodies = {
+  basket: () => import("./operations/Basket"),
+  quorum: () => import("./operations/Quorum"),
+  hedge: () => import("./operations/Hedge"),
+  keeper: () => import("./operations/Keeper"),
+};
+type Live = keyof typeof bodies;
+const isLive = (id?: string): id is Live => !!id && id in bodies;
+const ready: Partial<Record<Live, ComponentType<StudioProps>>> = {};
+const later = {
+  basket: lazy(bodies.basket),
+  quorum: lazy(bodies.quorum),
+  hedge: lazy(bodies.hedge),
+  keeper: lazy(bodies.keeper),
+};
+export function preload(id?: string): Promise<void> {
+  if (!isLive(id) || ready[id]) return Promise.resolve();
+  return bodies[id]().then((m) => {
+    ready[id] = m.default;
+  });
+}
 // Target weights of the sAI example vault, from the plan the factory created it with.
 const WEIGHTS = plan.components.map((sym, i) => [sym, plan.weights_bps[i] / 100, BRAND[sym] ?? "var(--muted)"] as const);
 // Each record's date and size, from its own deployment file: "Dec 17 · 5 txs".
@@ -145,14 +165,10 @@ function Launch() {
 }
 const ICONS = { basket: ArrowLeftRight, quorum: Activity, hedge: ShieldCheck, keeper: Clock3, launch: Wallet, receipts: Landmark };
 function Body({ id, props }: { id: (typeof records)[number][0]; props: StudioProps }) {
-  switch (id) {
-    case "basket": return <Basket key={props.account?.address ?? "guest"} {...props} />;
-    case "quorum": return <Quorum />;
-    case "hedge": return <Hedge />;
-    case "keeper": return <Keeper />;
-    case "launch": return <Launch />;
-    case "receipts": return <RecordedReceipts />;
-  }
+  if (id === "launch") return <Launch />;
+  if (id === "receipts") return <RecordedReceipts />;
+  const View = (ready[id] ?? later[id]) as ComponentType<StudioProps>;
+  return <View key={id === "basket" ? props.account?.address ?? "guest" : id} {...props} />;
 }
 /** Every recorded testnet run in one list. One opens at a time, and its route (#studio/proof/<id>) can be linked. */
 function Records(props: StudioProps) {
@@ -194,7 +210,7 @@ function Records(props: StudioProps) {
                 <Boundary area={id}>
                   <Suspense
                     fallback={
-                      <div className="center-pad" role="status">
+                      <div className="center-pad proof-run-wait" role="status">
                         <LoaderCircle className="spin-ico" aria-label="Loading" />
                       </div>
                     }
@@ -214,6 +230,9 @@ export default function Proof(props: StudioProps) {
   // An open record may carry its own bright action; the audit button then steps back to secondary.
   const section = useSection();
   const open = records.some(([id]) => id === section);
+  useEffect(() => {
+    for (const id of Object.keys(bodies)) preload(id).catch(() => undefined);
+  }, []);
   return (
     <div className={"o7-factory proof-page" + (open ? " has-run" : "")}>
       <StudioHead title="Proof" sub={open ? undefined : "Testnet reads · no signature needed"} />

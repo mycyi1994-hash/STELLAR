@@ -356,6 +356,8 @@
 @media (pointer: coarse) { .app[data-tab="studio"] .st-sub a { min-height: 44px; } }
 /* a lazy page's placeholder fills the screen, so the footer never jumps when the page arrives */
 .app[data-tab="studio"] .o7-studio .st-wait { min-height: 100vh; align-items: flex-start; padding-top: 18vh; }
+/* the footer arrives with the page, not before it (a deep-linked record may scroll it into view) */
+.app[data-tab="studio"]:has(.st-wait) > .foot { display: none; }
 .app[data-tab="studio"] .o7-studio .st-retry { justify-self: start; }
 
 /* ---------- Proof: recorded runs, one open at a time ---------- */
@@ -387,6 +389,8 @@
 .app[data-tab="studio"] .proof-run[open] { border: 1px solid var(--line); border-radius: var(--st-r-in); background: var(--panel); box-shadow: var(--st-card-shadow); overflow: hidden; }
 .app[data-tab="studio"] .proof-run[open] > summary { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
 .app[data-tab="studio"] .proof-run-body { margin: 0; padding: 12px; }
+/* a record opened before its code arrived: the spinner holds a body's room */
+.app[data-tab="studio"] .proof-run-wait { min-height: 320px; }
 .app[data-tab="studio"] .o7-studio .proof-run-body .card { border: 0; background: var(--panel-2); box-shadow: none; }
 .app[data-tab="studio"] .o7-studio .proof-run-body .card .card { background: var(--panel); }
 @media (max-width: 600px) { .app[data-tab="studio"] .proof-run-body { padding: 8px; } }

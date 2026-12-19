@@ -4,9 +4,10 @@ import { Check, Copy, ExternalLink, FingerprintPattern, Info, KeyRound, LoaderCi
 import type { Account } from "./account";
 import { short } from "./lib";
 
-export function Skeleton() {
+/** `page` holds a full screen, for a tab whose page is taller than the spinner (the footer stays below the fold). */
+export function Skeleton({ page = false }: { page?: boolean }) {
   return (
-    <div className="skeleton" aria-label="Loading">
+    <div className={page ? "skeleton skeleton-page" : "skeleton"} aria-label="Loading">
       <div className="orbit">
         <div className="ring" />
         <div className="ring r2" />

@@ -294,7 +294,7 @@ export function App() {
         </div>
       </header>
 
-      {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me ?? null} onboard={onboard} /></Suspense></Boundary>}
+      {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton page />}><Studio market={offline ? null : m} account={me ?? null} onboard={onboard} /></Suspense></Boundary>}
       {tab === "market" && (
         <main className="view mk">
           <div className="mk-main">
