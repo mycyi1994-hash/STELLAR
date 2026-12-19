@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server } from "lucide-react";
 import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
-import { money, nyTime, pctText, RANGES, slice, useNarrow, type History, type Range } from "./lib";
+import { money, nyTime, pctText, RANGES, rangeLabel, rangePoints, useNarrow, type History, type Range } from "./lib";
 import { NAMES } from "./chain";
 import { IndexName } from "./MarketIntro";
-import { PAST, RECON, chartHeight } from "./market";
+import { RECON, chartHeight } from "./market";
 
 const asOf = (t: number) => nyTime(t, { date: true });
 
@@ -46,12 +46,12 @@ export function Archive({
   const end = h.t0 + h.step * (h.n - 1);
   const time = asOf(end);
   const rows = Object.keys(h.prices).map((sym) => {
-    const pts = slice(h, h.prices[sym], RANGES[range], end);
+    const pts = rangePoints(h, h.prices[sym], range, end);
     return { sym, pts, chg: pts.length > 1 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : 0 };
   });
   return (
     <>
-      <ArchivedPrice key={symbol + range} {...{ h, end, symbol, range, setRange, choose }} />
+      <ArchivedPrice key={symbol} {...{ h, end, symbol, range, setRange, choose }} />
       <div className="mk-status archive-note" role="status">
         <i className="mk-status-ico">
           <Server size={19} />
@@ -117,7 +117,7 @@ function ArchivedPrice({
   const narrow = useNarrow();
   const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
   const tablet = useNarrow("(min-width: 601px) and (max-width: 900px)");
-  const pts = useMemo(() => slice(h, symbol ? h.prices[symbol] : h.nav, RANGES[range], end), [h, symbol, range, end]);
+  const pts = useMemo(() => rangePoints(h, symbol ? h.prices[symbol] : h.nav, range, end), [h, symbol, range, end]);
   const [hover, show] = useState<Pt | null>(null);
   const head = symbol ? (
     <div className="mk-id asset-detail">
@@ -156,12 +156,12 @@ function ArchivedPrice({
         <div className="market-readout">
           <div className="mk-price">
             {money(shown.v)}
-            <small title="Stored prices, read-only until the testnet answers">{hover ? "Historical" : "Last price"}</small>
+            {!hover && <small title="Stored prices, read-only until the testnet answers">Last price</small>}
           </div>
           <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
             {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
             {money(Math.abs(diff))} ({Math.abs(first ? (diff / first) * 100 : 0).toFixed(2)}%)
-            <span>{hover ? "" : PAST[range]}</span>
+            <span>{hover ? "" : rangeLabel(h, range, Math.floor(Date.now() / 1000))}</span>
           </div>
         </div>
       </div>
@@ -169,15 +169,17 @@ function ArchivedPrice({
         label={(symbol || "sMAG7") + " price history"}
         pts={pts}
         launch={symbol ? undefined : h.launch}
-        height={chartHeight(narrow, shortScreen && !tablet, tablet, !!symbol)}
+        height={chartHeight(narrow, shortScreen && !tablet, tablet)}
+        sessions={h.sessions}
+        view={range}
         priceAxis
         color={symbol ? undefined : "var(--yellow)"}
         up={up}
         long={range !== "1D"}
         onHover={show}
-        animKey={symbol + range}
+        animKey={symbol || "index"}
       />
-      <TimeScale pts={pts} day={range === "1D"} />
+      <TimeScale pts={pts} day={range === "1D"} sessions={h.sessions} />
       <div className="mk-chart-foot">
         <div className="mk-ranges" role="tablist" aria-label="Price range">
           {(Object.keys(RANGES) as Range[]).map((r) => (

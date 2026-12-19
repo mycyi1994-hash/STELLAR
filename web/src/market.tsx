@@ -2,44 +2,50 @@
 // what the index holds, and its key numbers. Tap a stock to chart both of its Chainlink prices.
 import { useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
-import { Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
-import { History, gapLimit, RANGES, Range, SOURCE, age, money, pctText, slice, useNarrow } from "./lib";
+import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
+import { History, gapLimit, RANGES, Range, SOURCE, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName } from "./MarketIntro";
 import { isClosed } from "./marketStatus";
+import { pnl } from "./portfolio";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
 
-export const PAST: Record<Range, string> = { "1D": "past day", "1W": "past week", "1M": "past month" };
 export const RECON = "Before the launch line, the index price is rebuilt from the seven stocks' past prices.";
-/** The price chart's height: tall on desktop and tablets, shorter on phones, shortest on short phones. */
-export const chartHeight = (narrow: boolean, short: boolean, tablet: boolean, stock: boolean, signedIn = false) =>
-  !narrow ? 248 : tablet ? 220 : short ? 110 : signedIn ? 120 : stock ? 138 : 162;
+/** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
+ * the action, so phones keep a real chart; short phones a little less. */
+export const chartHeight = (narrow: boolean, short: boolean, tablet: boolean) => (!narrow ? 248 : tablet ? 240 : short ? 168 : 200);
+/** Where each source's name is explained, for its title tooltip (copy sheet). */
+const SOURCE_TIP: Record<string, string> = {
+  Coinbase: "Chainlink's feed of Coinbase's stock tokens on Base",
+  Binance: "Binance's stock-token market",
+  Arbitrum: "Chainlink's US stock feed on Arbitrum",
+};
 
 export function PriceView(p: { m: Market; hist: History | null; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number }) {
   const { m, hist, range, setRange, focus, setFocus, me, now } = p;
   const [hover, setHover] = useState<Pt | null>(null);
+  const [kinds, setKinds] = useState("");
   const narrow = useNarrow();
   const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
   const tablet = useNarrow("(min-width: 601px) and (max-width: 900px)");
   const comp = focus ? m.components.find((c) => c.symbol === focus) : undefined;
+  const src = comp ? m.sources?.[m.components.indexOf(comp)] : undefined;
   const live = comp ? Number(comp.price) / 1e8 : Number(m.nav.nav) / 1e8;
   const minute = now - (now % 60);
   const pts = useMemo(
-    () => slice(hist, comp ? hist?.prices[comp.symbol] : hist?.nav, RANGES[range], minute, live),
+    () => rangePoints(hist, comp ? hist?.prices[comp.symbol] : hist?.nav, range, minute, live),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hist, comp?.symbol, range, minute, live],
   );
   const overlay = useMemo(
-    () => (comp && hist?.checks ? slice(hist, hist.checks[comp.symbol], RANGES[range], minute, Number(comp.check_price) / 1e8) : undefined),
+    () => (comp && hist?.checks ? rangePoints(hist, hist.checks[comp.symbol], range, minute, Number(comp.check_price) / 1e8) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hist, comp?.symbol, range, minute, comp?.check_price],
   );
-  const marks: Mark[] = useMemo(() => (comp ? [] : m.fills.map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: f.user === me }))), [m.fills, comp, me]);
-  // The legend names the markers, so it shows only when one is inside the plotted time range.
-  const marked = pts.length > 1 && marks.some((k) => k.t >= pts[0].t && k.t <= pts[pts.length - 1].t);
-  const inView = marked ? marks.filter((k) => k.t >= pts[0].t && k.t <= pts[pts.length - 1].t) : [];
-  const markedYou = inView.some((k) => k.you);
-  const markedBuy = inView.some((k) => k.buy);
-  const markedSell = inView.some((k) => !k.buy);
+  // Only your own fills: other people's trades are noise on your asset page.
+  const marks: Mark[] = useMemo(
+    () => (comp || !me ? [] : m.fills.filter((f) => f.user === me).map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: true }))),
+    [m.fills, comp, me],
+  );
   const first = pts[0].v;
   const shown = hover ?? pts[pts.length - 1];
   const diff = shown.v - first;
@@ -47,6 +53,9 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   const up = pts[pts.length - 1].v - first >= 0;
   const checkAt = hover && overlay ? overlay.reduce((a, b) => (Math.abs(b.t - hover.t) < Math.abs(a.t - hover.t) ? b : a)) : null;
   const checkPrice = hover ? checkAt?.v : comp && Number(comp.check_price) / 1e8;
+  // Live values are named by the source the guard used for each; history is Coinbase and Arbitrum.
+  const priceName = hover || !src ? "Coinbase" : SOURCE[src.price];
+  const checkName = hover || !src ? "Arbitrum" : SOURCE[src.check];
   const ranges = (
     <div className="mk-ranges" role="tablist" aria-label="Price range">
       {(Object.keys(RANGES) as Range[]).map((r) => (
@@ -69,58 +78,51 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
       ) : <IndexName />}
       <div className="market-readout">
         <div className="mk-price">{money(shown.v)}
-          {!comp && !m.nav.live && <small title="The last price. Orders fill at the next confirmed price, not this one.">{hover ? "Historical" : isClosed(m.nav) ? "Market closed" : "On hold"}</small>}
+          {!comp && !m.nav.live && !hover && <small title="The last price. Orders fill at the next confirmed price, not this one.">{isClosed(m.nav) ? "Market closed" : "On hold"}</small>}
         </div>
         {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
           {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
           {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
-          <span>{hover ? "" : PAST[range]}</span>
+          <span>{hover ? "" : rangeLabel(hist, range, minute)}</span>
         </div>}
       </div>
       {hist && pts.length > 1 ? (
         <Chart
-          key={range}
           label={(comp?.symbol ?? "sMAG7") + " price history"}
           pts={pts}
           marks={marks}
+          onMarks={setKinds}
           overlay={overlay}
+          sessions={hist.sessions}
+          view={range}
           launch={comp ? undefined : hist.launch}
-          height={chartHeight(narrow, shortScreen && !tablet, tablet, !!comp, !!me)}
+          height={chartHeight(narrow, shortScreen && !tablet, tablet)}
           priceAxis
           color={comp ? undefined : "var(--yellow)"}
           up={up}
           long={range !== "1D"}
           onHover={setHover}
-          animKey={`${range}${focus}`}
+          animKey={focus ?? "index"}
         />
       ) : (
         <div className="chart empty">
           <span className="muted small">Price history unavailable</span>
         </div>
       )}
-      {pts.length > 1 && <TimeScale pts={pts} day={range === "1D"} />}
+      {pts.length > 1 && <TimeScale pts={pts} day={range === "1D"} sessions={hist?.sessions} />}
       <div className="mk-chart-foot">
         {ranges}
         {comp ? (
           <div className="legend source-compare" aria-label="Two price sources">
-            <span title="Chainlink's feed of Coinbase's stock tokens on Base"><i className={`sw ${up ? "up" : "down"}`} />Coinbase <b>{money(shown.v)}</b></span>
-            <span title="Chainlink's US stock feed on Arbitrum"><i className="sw dash" />Arbitrum <b>{checkPrice ? money(checkPrice) : "—"}</b></span>
+            <span title={SOURCE_TIP[priceName]}><i className={`sw ${up ? "up" : "down"}`} />{priceName} <b>{money(shown.v)}</b></span>
+            <span title={SOURCE_TIP[checkName]}><i className="sw dash" />{checkName} <b>{checkPrice ? money(checkPrice) : "—"}</b></span>
             {!hover && <span className="source-spread">{(comp.gap_bps/100).toFixed(2)}% gap</span>}
           </div>
         ) : (
-          hist && marked && (
-            <div className="legend" aria-label="Fills on the chart">
-              {markedBuy && <span title="Buy filled">
-                <i className="dot b" /> Buy
-              </span>}
-              {markedSell && <span title="Sell filled">
-                <i className="dot s" /> Sell
-              </span>}
-              {markedYou && (
-                <span title="Yours">
-                  <i className="dot you" /> You
-                </span>
-              )}
+          hist && kinds && (
+            <div className="legend" aria-label="Your fills on the chart">
+              {kinds.includes("b") && <span title="Your buy filled"><i className="dot b you" /> Buy</span>}
+              {kinds.includes("s") && <span title="Your sell filled"><i className="dot s you" /> Sell</span>}
             </div>
           )
         )}
@@ -130,26 +132,32 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
   );
 }
 
-/** Account value on the Market tab: one total, then where it sits. Opens the Portfolio tab. */
-export function Position({ m, h, onOpen }: { m: Market; h: Holdings | null; onOpen: () => void }) {
-  const value = h ? (h.shares * m.nav.nav) / 100_000_000n : 0n;
-  const pending = h?.order ? (h.order.buy ? h.order.amount : (h.order.amount * m.nav.nav) / 100_000_000n) : 0n;
-  const total = h ? h.usd + value + pending + h.lpValue : 0n;
+/** Account value on the Market tab: one total, then where it sits, and your return on sMAG7 when
+ * every fill is known. Opens the Portfolio tab. Without a market read (loading, offline) it keeps
+ * its place with dashes. */
+export function Position({ m, h, log, onOpen }: { m: Market | null; h: Holdings | null; log: ActivityLog | null; onOpen: () => void }) {
+  const nav = m?.nav.nav ?? 0n;
+  const ok = !!(m && h);
+  const value = ok ? (h!.shares * nav) / 100_000_000n : 0n;
+  const pending = ok && h!.order ? (h!.order.buy ? h!.order.amount : (h!.order.amount * nav) / 100_000_000n) : 0n;
+  const total = ok ? h!.usd + value + pending + h!.lpValue : 0n;
+  const ret = ok ? pnl(log, h!, nav) : null;
+  const count = 2 + (pending > 0n ? 1 : 0) + (ok && h!.lpValue > 0n ? 1 : 0) + (ret ? 1 : 0);
   return (
-    <section className="mk-sec mk-position" aria-label="Account value">
+    <section className="mk-sec mk-position" aria-label="Account value" style={{ ["--n" as string]: count }}>
       <button className="mk-sec-head link-head" onClick={onOpen} aria-label="Account value · Open portfolio">
         <h2>Account value</h2>
         <ChevronRight size={20} />
       </button>
-      <b className="hold-total mk-total">{h ? usd7(total) : "—"}</b>
+      <b className="hold-total mk-total">{ok ? usd7(total) : "—"}</b>
       <dl className="mk-stats">
         <div>
           <dt>sMAG7</dt>
-          <dd>{h ? usd7(value) : "—"}</dd>
+          <dd>{ok ? usd7(value) : "—"}</dd>
         </div>
         <div>
           <dt>Cash</dt>
-          <dd>{h ? usd7(h.usd) : "—"}</dd>
+          <dd>{ok ? usd7(h!.usd) : "—"}</dd>
         </div>
         {pending > 0n && (
           <div>
@@ -157,10 +165,16 @@ export function Position({ m, h, onOpen }: { m: Market; h: Holdings | null; onOp
             <dd>{usd7(pending)}</dd>
           </div>
         )}
-        {h && h.lpValue > 0n && (
+        {ok && h!.lpValue > 0n && (
           <div>
             <dt>Pool value</dt>
-            <dd>{usd7(h.lpValue)}</dd>
+            <dd>{usd7(h!.lpValue)}</dd>
+          </div>
+        )}
+        {ret && (
+          <div>
+            <dt>Return</dt>
+            <dd className={ret.pl >= 0n ? "up" : "down"}>{(ret.pl < 0n ? "−" : "+") + usd7(ret.pl < 0n ? -ret.pl : ret.pl)} ({pctText(ret.pct)})</dd>
           </div>
         )}
       </dl>
@@ -173,7 +187,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
   const { m, hist, range, focus, setFocus, now } = p;
   const rows = m.components.map((c) => {
     const live = Number(c.price) / 1e8;
-    const pts = slice(hist, hist?.prices[c.symbol], RANGES[range], now - (now % 60), live);
+    const pts = rangePoints(hist, hist?.prices[c.symbol], range, now - (now % 60), live);
     const chg = pts.length > 1 ? ((live - pts[0].v) / pts[0].v) * 100 : 0;
     return { c, pts, chg };
   });

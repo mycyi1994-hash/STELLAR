@@ -41,7 +41,7 @@ test("a closed market names the reopening and points to practice; holidays and e
   try {
     const n = marketNotice(snapshot({ state: 1, blocked_by: 4, next_open: BigInt(sunday) }), 300);
     assert.equal(n.title, "US market closed");
-    assert.match(n.detail, /Opens Sun 20:00 New York \(in 1d 10h\)\. .*Practice any hour/);
+    assert.equal(n.detail, "Opens Sun 20:00 New York (in 1d 10h).");
     assert.equal(marketNotice(snapshot({ state: 2, blocked_by: 4, next_open: BigInt(sunday) }), 300).title, "US market holiday");
     assert.equal(marketNotice(snapshot({ state: 3, blocked_by: 4 }), 300).title, "US market closed early");
     assert.doesNotMatch(marketNotice(snapshot({ state: 1, next_open: 0n }), 300).detail, /Opens/);

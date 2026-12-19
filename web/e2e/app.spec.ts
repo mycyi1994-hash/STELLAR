@@ -35,7 +35,11 @@ test("every tab renders from the contracts", async ({ page }) => {
   const stock = page.locator(".stocks:not(.archive-stocks) .stock").nth(2);
   await stock.click();
   await expect(stock).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(`.legend[aria-label="Two price sources"]`)).toContainText("Arbitrum", { timeout: 30_000 });
+  // The legend names the same two sources as Stats (Binance checks off-hours, Arbitrum in regular hours).
+  const agreed = page.locator("dt", { hasText: /^Agreed · (Binance|Arbitrum)$/ });
+  await expect(agreed).toBeVisible({ timeout: 30_000 });
+  const check = (await agreed.innerText()).replace("Agreed · ", "");
+  await expect(page.locator(`.legend[aria-label="Two price sources"]`)).toContainText(check, { timeout: 30_000 });
 
   await expect(page.locator(".source-compare b")).toHaveCount(2);
   await expect(page.locator(".source-spread")).toContainText("% gap");

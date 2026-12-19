@@ -52,7 +52,7 @@ export function marketNotice({ nav, pool, components }: Snapshot, limitBps: numb
   if (isClosed(nav)) {
     const title = nav.state === 2 ? "US market holiday" : nav.state === 3 ? "US market closed early" : "US market closed";
     const opens = reopening(nav.next_open);
-    return { state: "closed", title, detail: (opens ? "Opens " + opens + ". " : "") + "Orders wait until then. Practice any hour." };
+    return { state: "closed", title, detail: opens ? "Opens " + opens + "." : "" };
   }
   if (nav.blocked_by === 20) {
     return { state: "held", title: "Prices stopped", detail: "A price relay changed hands, so the guard stops every price." };

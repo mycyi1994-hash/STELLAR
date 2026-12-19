@@ -13,16 +13,20 @@ export function IndexName() {
   );
 }
 
-export function GuardNotice({ notice, onOpen }: { notice: MarketNotice; onOpen: () => void }) {
+/** The market state in one row: its title and a chevron to the Guard tab. A closed market's opening
+ * time is not repeated here (the order note under the ticket says it); a hold keeps its reason.
+ * Signed out, a closed market offers Practice. */
+export function GuardNotice({ notice, onOpen, practice = false }: { notice: MarketNotice; onOpen: () => void; practice?: boolean }) {
   const Icon = notice.state === "open" ? ShieldCheck : notice.state === "closed" ? Moon : ShieldAlert;
+  const why = notice.state === "held" || notice.state === "paused" ? notice.detail : "";
   return (
     <div className={"mk-status " + notice.state}>
-      <button className={"market-check " + notice.state} onClick={onOpen}>
+      <button className={"market-check " + notice.state} onClick={onOpen} aria-label={notice.title + " · View guard"}>
         <i className="mk-status-ico"><Icon size={19} /></i>
-        <span aria-live="polite"><b>{notice.title}</b><span>{notice.detail}</span></span>
-        <strong>View guard</strong><ChevronRight size={17} />
+        <span aria-live="polite"><b>{notice.title}</b>{why && <span>{why}</span>}</span>
+        <ChevronRight size={17} />
       </button>
-      {notice.state === "closed" && <a className="text-link market-practice" href="#demo">Practice <ArrowUpRight size={16} /></a>}
+      {notice.state === "closed" && practice && <a className="text-link market-practice" href="#demo">Practice <ArrowUpRight size={16} /></a>}
     </div>
   );
 }

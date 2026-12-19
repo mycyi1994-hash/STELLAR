@@ -4,7 +4,7 @@
 // orders, fills and your activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { Play, Shapes, Check, ExternalLink, KeyRound, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { Play, Shapes, Check, ExternalLink, KeyRound, Layers, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
@@ -15,7 +15,7 @@ import { GuardNotice, ProofLink } from "./MarketIntro";
 import { Position, PriceView, Stats, Stocks } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
-import { Onboard, StartPanel, Trade, notifyFill } from "./trade";
+import { Onboard, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
 import { ThemeToggle } from "./theme";
 
@@ -24,6 +24,8 @@ import { Archive } from "./Archive";
 const Studio = lazy(() => import("./Studio"));
 
 type Tab = "studio" | "market" | "portfolio" | "guard" | "pool";
+/** The seven stocks from the stored history, for the waiting ticket's split (no weights: it shows dashes). */
+const archived = (h: History | null) => Object.keys(h?.prices ?? {}).map((symbol) => ({ symbol, weight_bps: 0 })) as unknown as Market["components"];
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "market", label: "Market", icon: <TrendingUp size={20} /> },
   { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
@@ -240,15 +242,13 @@ export function App() {
     setToast({ kind: "ok", text: "$1,000 ready" });
   };
 
-  const indexView = tab === "market";
   const notice = m && g ? marketNotice(m, gapLimit()) : null;
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
   // No sign-up card while a saved account is still connecting.
   const onboard = m && g && me === null ? <Onboard onDone={started} toast={setToast} /> : null;
-  const restoring = <div className="card center small-card" role="status"><LoaderCircle className="spin-ico" size={22} /> Reading balances…</div>;
 
   return (
-    <div className={indexView ? "app index-view" : "app"} data-tab={tab}>
+    <div className="app" data-tab={tab}>
       <header className="top">
         <a className="brand" href="./" aria-label="Orbit7">
           <img src="./logo.svg" alt="" width={28} height={28} />
@@ -279,13 +279,22 @@ export function App() {
           <div className="mk-main">
             {m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
-              {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
-              {me && <Position m={m} h={h} onOpen={() => setTab("portfolio")}/>}
+              {notice && <GuardNotice notice={notice} practice={me === null} onOpen={() => setTab("guard")} />}
+              {me && <Position m={m} h={h} log={log} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
-            </> : <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>}
+            </> : <>
+              <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>
+              {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}
+            </>}
           </div>
           <aside className="mk-side">
-            {m && g ? (me ? trade : me === undefined ? restoring : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
+            {m && g ? (me ? trade : me === undefined ? <WaitPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} wait="Connecting…" /> : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
+              me !== null ? (
+                // signed in (or a saved account still connecting): the ticket keeps its place on the
+                // stored price, so nothing jumps when the market arrives and no second yellow button shows
+                <WaitPanel nav={m ? m.nav.nav : BigInt(Math.round((hist?.nav.at(-1) ?? 0) * 1e8))} components={m?.components ?? archived(hist)}
+                  amt={draft} setAmt={setDraft} wait={mErr ? "Testnet unreachable" : "Connecting…"} />
+              ) :
               <div className="card panel start">
                 <div className="panel-title">Practice trading sMAG7</div>
                 <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
