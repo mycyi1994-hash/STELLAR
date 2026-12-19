@@ -1,108 +1,152 @@
-// The Pool tab: the liquidity pool that takes the other side of every trade. How much of it holders
-// can claim against the cap, what backs it, and adding or withdrawing your own dollars.
-import { isClosed, reopening } from "./marketStatus";
-import { ReactNode, useId, useState } from "react";
-import { ArrowRight, CalendarClock, CircleDollarSign, FingerprintPattern, Hourglass, Info, Layers, LoaderCircle, Minus, Plus, ShieldCheck } from "lucide-react";
-import type { Account } from "./account";
-import { DEPLOY, Holdings, Market, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
-import { CAP_BPS, Toast, age, money, until } from "./lib";
-import { exitLimit, lpFee } from "./poolLimits";
-import { Gauge } from "./viz";
+// The Pool tab: the liquidity pool that takes the other side of every trade. What a provider earns
+// and risks, the pool's balance sheet, how much can leave before the limit, and the deposit panel.
+// The loading and offline pages are the same page: shimmer in place of numbers while reading, the
+// last reading (marked with its time) or "—" while the network is down.
+import { isClosed, nyTime, until } from "./marketStatus";
+import { ReactNode, useEffect, useState } from "react";
+import { ArrowRight, CalendarClock, CircleDollarSign, Coins, FingerprintPattern, Hourglass, Info, Layers, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { saved, type Account } from "./account";
+import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
+import { CAP_BPS, Toast, age, money, pctText } from "./lib";
+import { equation, exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
 
-const FEE = `${(DEPLOY.config.fee_bps / 100).toFixed(2)}%`;
+const FEE_BPS = DEPLOY.config.fee_bps;
+const FEE = `${(FEE_BPS / 100).toFixed(2)}%`;
+const CAP = CAP_BPS / 100;
+const INTERVAL = DEPLOY.config.rebalance_interval;
+/** Headline dollars: whole dollars from $1,000, cents below. */
+const head = (v: bigint) => usd7(v, v >= 10_000_000_000n ? 0 : 2);
+const cents = (v: bigint) => (v > 0n && v < 100_000n ? "under $0.01" : usd7(v));
 
-/** A small "?" beside a label: the plain-words meaning on hover, focus or tap. */
-function Tip({ label, children }: { label: string; children: string }) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+type Status = { cls: string; text: string };
+/** The page title, shared by the live, loading and offline pages. The pill is a status, not a link. */
+function PoolHead({ status }: { status: Status | null }) {
   return (
-    <span className="pl-tip">
-      <button type="button" className="pl-q" aria-label={`What is ${label}?`} aria-describedby={id} aria-expanded={open}
-        onClick={() => setOpen(!open)} onBlur={() => setOpen(false)} onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>?</button>
-      <span id={id} role="tooltip" className={open ? "pl-tip-text on" : "pl-tip-text"}>{children}</span>
-    </span>
+    <header className="pl-head">
+      <h1>Liquidity pool</h1>
+      {status ? <span className={`pl-status ${status.cls}`}><i />{status.text}</span> : <span className="pl-status pl-status-sk sk" aria-hidden />}
+      <p>Back sMAG7 with test USDC.</p>
+    </header>
   );
 }
 
-/** The page title, shared by the live and offline Pool pages. */
-function PoolHead({ status }: { status?: { cls: string; text: string } }) {
+/** What the page shows about the pool: the chain's reading, or the last one saved. */
+type Snap = {
+  pool: Pick<Pool, "assets" | "liability" | "lp_equity" | "lp_supply" | "exposure_bps" | "pending_usd" | "open_orders" | "last_rebalance">;
+  fees: bigint | null;
+  trades: number;
+  since: number;
+};
+const snap = (m: Market): Snap => ({ pool: m.pool, fees: tradeFees(m.fills, FEE_BPS), trades: m.fills.length, since: m.fills.length ? Number(m.fills[m.fills.length - 1].at) : 0 });
+
+// The last reading, kept in this browser so the offline page can show it as stale rather than nothing.
+const CACHE = "orbit7.pool";
+function saveSnap(s: Snap, t: number) {
+  try {
+    const p = s.pool;
+    localStorage.setItem(CACHE, JSON.stringify({ t, trades: s.trades, since: s.since, fees: s.fees === null ? null : String(s.fees), open_orders: p.open_orders,
+      ...Object.fromEntries((["assets", "liability", "lp_equity", "lp_supply", "exposure_bps", "pending_usd", "last_rebalance"] as const).map((k) => [k, String(p[k])])) }));
+  } catch { /* storage blocked: the offline page shows "—" */ }
+}
+function loadSnap(): { t: number; s: Snap } | null {
+  try {
+    const j = JSON.parse(localStorage.getItem(CACHE) ?? "null");
+    if (!j || typeof j.t !== "number") return null;
+    const b = (k: string) => BigInt(j[k]);
+    return { t: j.t, s: { trades: j.trades, since: j.since, fees: j.fees === null ? null : BigInt(j.fees),
+      pool: { assets: b("assets"), liability: b("liability"), lp_equity: b("lp_equity"), lp_supply: b("lp_supply"), exposure_bps: b("exposure_bps"), pending_usd: b("pending_usd"), open_orders: j.open_orders, last_rebalance: b("last_rebalance") } } };
+  } catch {
+    return null;
+  }
+}
+
+/** The main column: reward and risk, the balance sheet, the limit, the facts. `s` null: loading
+ * (shimmer) when `loading`, otherwise unavailable ("—"). */
+function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; now: number; loading?: boolean; stale?: boolean }) {
+  const v = (x: string | null, cls = "") => (loading ? <span className={`sk ${cls}`} /> : x ?? "—");
+  const pool = s?.pool;
+  const price = pool ? sharePrice(pool) : null;
+  const chg = price === null ? null : (price - 1) * 100;
+  const up = chg === null || Math.abs(chg) < 0.005 ? "" : chg > 0 ? " up" : " down";
+  const eq = pool ? equation(pool.assets, pool.liability, pool.lp_equity) : null;
+  const ok = !!pool && pool.lp_equity > 0n;
+  const exposure = ok ? Number(pool.exposure_bps) / 100 : 0;
+  const tone = stale ? "var(--muted)" : exposure >= CAP ? "var(--red)" : exposure >= CAP * 0.75 ? "var(--yellow)" : "var(--green)";
+  const next = pool ? Number(pool.last_rebalance) + INTERVAL : 0;
+  const details = [
+    ...(s?.fees === null ? [] : [{ icon: <Coins size={17} />, k: s ? `Fees, last ${s.trades} trades` : "Fees", v: s?.fees != null ? cents(s.fees) : null, tip: s ? `Trade fees kept by the pool since ${nyTime(s.since, { date: true })}` : undefined }]),
+    { icon: <Hourglass size={17} />, k: "Pending buys", v: pool ? (pool.open_orders ? head(pool.pending_usd) : "None") : null, tip: pool ? `${pool.open_orders} open ${pool.open_orders === 1 ? "order" : "orders"}` : undefined },
+    { icon: <CalendarClock size={17} />, k: "Rebalance", v: pool ? (next > now ? `in ${until(next, now)}` : "Due") : null, tip: `Back to equal weight every ${INTERVAL / 86400} days` + (pool ? ` · last ${age(now - Number(pool.last_rebalance))} ago` : "") },
+  ];
+  const rows = [
+    { k: "Pool assets", v: eq ? usd7(eq.assets, eq.dp) : null, t: pool?.assets },
+    { k: "Owed to holders", v: eq ? usd7(eq.liability, eq.dp) : null, t: pool?.liability },
+    { k: "Pool value", v: eq ? usd7(eq.value, eq.dp) : null, t: pool?.lp_equity },
+  ];
   return (
-    <header className="pl-head">
-      <div className="pl-title">
-        <h1>Liquidity pool</h1>
-        <p>Supply test USDC to back sMAG7. Your stake loses value when the index rises.</p>
-      </div>
-      {status && <a className={`pl-status ${status.cls}`} href="#guard" title="Open the price guard"><i />{status.text}</a>}
-    </header>
+    <>
+      <section className="pl-card pl-earn" aria-label="Share price">
+        <div className="pl-price">
+          <small>Share price</small>
+          <b>{v(pool ? money(price ?? 1, 4) : null, "sk-num")}</b>
+          <span className={`pl-chg${up}`}>{v(pool ? (chg === null ? "First deposit mints 1:1" : `${pctText(chg)} since launch`) : "Not read yet", "sk-line")}</span>
+        </div>
+        <ul className="pl-why">
+          <li className="up"><TrendingUp size={16} aria-hidden />Earns {FEE} of every trade</li>
+          <li className="down"><TrendingDown size={16} aria-hidden />Loses when the index rises</li>
+        </ul>
+      </section>
+
+      <dl className="pl-stats" aria-label="Pool assets minus owed to holders equals pool value">
+        {rows.map((r) => <div key={r.k} title={eq?.dp === 0 && r.t !== undefined ? usd7(r.t) : undefined}><dt>{r.k}</dt><dd>{v(r.v, "sk-num")}</dd></div>)}
+      </dl>
+
+      <section className="pl-card pl-limit" aria-label="Withdrawal limit">
+        <div className="pl-limit-top">
+          <small>Withdrawable now</small>
+          <b>{v(ok ? head(exitLimit(pool, { lpValue: pool.lp_equity }, CAP_BPS)) : null, "sk-num")}</b>
+        </div>
+        {/* `gauge`: the e2e smoke test's handle on this meter */}
+        <div className="pl-bar gauge" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={+exposure.toFixed(1)}
+          aria-label={`Owed to holders ${ok ? exposure.toFixed(1) + "%" : "unknown"} of pool value. Withdrawals stop at ${CAP}%`}
+          title={`Withdrawals stop when what holders are owed would pass ${CAP}% of pool value`}>
+          {ok && <i style={{ width: `${Math.min(exposure, 100)}%`, background: tone }} />}
+          <b className="pl-bar-cap" style={{ left: `${CAP}%` }} />
+        </div>
+        <div className="pl-bar-scale" aria-hidden>
+          <span>Owed {ok ? exposure.toFixed(1) + "%" : "—"}</span>
+          <span style={{ left: `${CAP}%` }}>Limit {CAP}%</span>
+        </div>
+      </section>
+
+      <section className="pl-card pl-details" aria-label="Pool details">
+        <ul>
+          {details.map((d) => (
+            <li key={d.k} title={d.tip}><span className="pl-ico">{d.icon}</span><span>{d.k}</span><b>{v(d.v, "sk-line")}</b></li>
+          ))}
+        </ul>
+        <a className="pl-link" href="#studio/risk">Simulate a shock <ArrowRight size={15} /></a>
+      </section>
+    </>
   );
 }
 
 export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void; start: ReactNode }) {
   const { m, me, h, now, refresh, toast, onChange, start } = p;
-  const pool = m.pool;
-  const exposure = Number(pool.exposure_bps) / 100;
-  const cap = CAP_BPS / 100;
-  const lpPrice = pool.lp_supply > 0n ? Number((pool.lp_equity * 10_000_000n) / pool.lp_supply) / 1e7 : 1;
-  const nextRebalance = Number(pool.last_rebalance) + DEPLOY.config.rebalance_interval;
-  const tone = exposure >= cap ? "var(--red)" : exposure >= cap * 0.75 ? "var(--yellow)" : "var(--green)";
-  // One "?" only, on the number people mix up with Pool assets; the other labels say what they are.
-  const stats: { k: string; v: string; tip?: string }[] = [
-    { k: "Pool assets", v: usd7(pool.assets, 0) },
-    { k: "Pool value", v: usd7(pool.lp_equity, 0), tip: "Pool assets minus what is owed to sMAG7 holders. It belongs to the providers." },
-    { k: "Owed to sMAG7 holders", v: usd7(pool.liability, 0) },
-    { k: "Share price", v: money(lpPrice) },
-  ];
-  const details: { icon: ReactNode; k: string; v: string; tip: string }[] = [
-    ...rules(),
-    { icon: <Hourglass size={17} />, k: "Open orders", v: pool.open_orders ? `${pool.open_orders} · ${usd7(pool.pending_usd, 0)}` : "0", tip: `${usd7(pool.pending_usd)} waiting in buy orders` },
-    { icon: <CalendarClock size={17} />, k: "Next rebalance", v: nextRebalance > now ? `in ${until(nextRebalance, now)}` : "Due", tip: `Back to equal weight every ${DEPLOY.config.rebalance_interval / 86400} days · last ${age(now - Number(pool.last_rebalance))} ago` },
-  ];
-  const status = pool.paused ? { cls: "off", text: "Deposits paused" } : m.nav.live ? { cls: "ok", text: "Price live" } : isClosed(m.nav) ? { cls: "closed", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
+  const s = snap(m);
+  useEffect(() => saveSnap(s, m.now), [m.now]);
+  const status = m.pool.paused ? { cls: "off", text: "Deposits paused" } : m.nav.live ? { cls: "ok", text: "Price live" } : isClosed(m.nav) ? { cls: "closed", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
   return (
     <div className="grid pl">
       <section className="main pl-main">
         <PoolHead status={status} />
-
-        <dl className="pl-stats">
-          {stats.map((s) => (
-            // the last word and its "?" never part, so the "?" is not left alone on a line
-            <div key={s.k}><dt>{s.tip ? <>{s.k.slice(0, s.k.lastIndexOf(" ") + 1)}<span className="pl-nw">{s.k.slice(s.k.lastIndexOf(" ") + 1)}<Tip label={s.k}>{s.tip}</Tip></span></> : s.k}</dt><dd>{s.v}</dd></div>
-          ))}
-        </dl>
-
-        <section className="pl-card pl-exposure" aria-label="Limit used">
-          <div className="pl-gauge">
-            <Gauge value={Math.max(0, Math.min(exposure / cap, 1))} tone={tone} size={196}>
-              <b>{pool.lp_equity > 0n ? exposure.toFixed(1) + "%" : "—"}</b>
-              <span>used of the {cap}% limit</span>
-            </Gauge>
-          </div>
-          <div className="pl-exp-body">
-            <div className="pl-exp-title"><h2>Limit used</h2><Tip label="the limit">{`Withdrawals stop when what holders are owed would pass ${cap}% of pool value.`}</Tip></div>
-            <p>{pool.lp_equity > 0n
-              ? <><strong>${exposure.toFixed(2)}</strong> owed to holders per $100 of pool value.</>
-              : "Unavailable while the pool value is not positive."}</p>
-            <div className="pl-legend" aria-label="Owed to holders divided by pool value">
-              <span title={`Owed to sMAG7 holders ${usd7(pool.liability)}`}>Owed <b>{usd7(pool.liability, 0)}</b></span>
-              <span title={`Pool value ${usd7(pool.lp_equity)}`}>Pool value <b>{usd7(pool.lp_equity, 0)}</b></span>
-            </div>
-          </div>
-        </section>
-
-        <section className="pl-card pl-details" aria-label="Pool details">
-          <ul>
-            {details.map((d) => (
-              <li key={d.k} title={d.tip}><span className="pl-ico">{d.icon}</span><span>{d.k}</span><b>{d.v}</b></li>
-            ))}
-          </ul>
-          <a className="pl-link" href="#studio/risk">Simulate a market shock <ArrowRight size={15} /></a>
-        </section>
+        <PoolBody s={s} now={now} />
       </section>
-      <aside className="side pl-side">{me && !h ? <div className="card pl-panel pl-loading" role="status"><LoaderCircle className="spin-ico" size={20} /> Reading balances…</div> : me && h ? <YourShare m={m} me={me} h={h} refresh={refresh} toast={toast} onChange={onChange} /> : (
+      <aside className="side pl-side">{me && !h ? <div className="card pl-panel pl-loading" role="status"><LoaderCircle className="spin-ico" size={20} /> Reading balances…</div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} /> : (
         <section className="card onboard pl-panel pl-start">
           <span className="pl-start-ico"><Layers size={22} /></span>
           <h2>Provide liquidity</h2>
-          <p>Start with $1,000 test USDC. Deposits and withdrawals move while the market is open.</p>
+          <p>Start with $1,000 test USDC.</p>
           {start}
         </section>
       )}</aside>
@@ -110,35 +154,18 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
   );
 }
 
-/** The pool's fixed rules, from the deployment config: no network needed. */
-function rules(): { icon: ReactNode; k: string; v: string; tip: string }[] {
-  const cap = CAP_BPS / 100;
-  return [
-    { icon: <ShieldCheck size={17} />, k: "Withdrawal limit", v: `${cap}%`, tip: `Withdrawals stop when what holders are owed would pass ${cap}% of pool value` },
-    { icon: <CircleDollarSign size={17} />, k: "Deposit & withdraw fee", v: FEE, tip: "Paid on the holders' claims a deposit takes over or a withdrawal hands back, to the other providers" },
-  ];
-}
-
-/** Stellar testnet unreachable: the page title and the pool's fixed rules still show, and the
- * app's offline notice (demo link and retry) takes the deposit panel's place. */
+/** Stellar testnet unreachable: the same page with the last reading greyed and its time in the
+ * pill ("—" if this browser never read the pool), and the app's offline notice (Practice and
+ * retry) in the panel's place. The fee, the limit and the schedule need no network. */
 export function PoolOffline({ children }: { children: ReactNode }) {
-  const list = [
-    ...rules(),
-    { icon: <CalendarClock size={17} />, k: "Rebalance", v: `every ${DEPLOY.config.rebalance_interval / 86400} days`, tip: "Back to equal weight on this schedule" },
-  ];
+  const last = loadSnap();
+  const now = Math.floor(Date.now() / 1000);
   return (
     <main className="view">
-      <div className="grid pl pl-offline">
+      <div className="grid pl pl-offline pl-stale">
         <section className="main pl-main">
-          <PoolHead />
-          <section className="pl-card pl-details" aria-label="Pool rules">
-            <ul>
-              {list.map((d) => (
-                <li key={d.k} title={d.tip}><span className="pl-ico">{d.icon}</span><span>{d.k}</span><b>{d.v}</b></li>
-              ))}
-            </ul>
-            <a className="pl-link" href="#studio/risk">Simulate a market shock <ArrowRight size={15} /></a>
-          </section>
+          <PoolHead status={{ cls: "off", text: last ? `As of ${nyTime(last.t, { date: now - last.t > 86400 })}` : "Offline" }} />
+          <PoolBody s={last?.s ?? null} now={now} stale />
         </section>
         <aside className="side pl-side">{children}</aside>
       </div>
@@ -146,49 +173,50 @@ export function PoolOffline({ children }: { children: ReactNode }) {
   );
 }
 
-/** Before the first read: the page's own blocks at their final heights, so the footer stays put. */
+/** Before the first read: the page itself with shimmer in place of every number, so nothing moves
+ * when the numbers land. */
 export function PoolSkeleton() {
   return (
     <main className="view" aria-busy="true" aria-label="Loading">
       <div className="grid pl pl-sk">
         <section className="main pl-main">
-          <PoolHead />
-          <div className="pl-sk-stats"><span className="sk" /><span className="sk" /><span className="sk" /><span className="sk" /></div>
-          <div className="pl-card pl-sk-card pl-sk-exposure"><span className="sk sk-big" /></div>
-          <div className="pl-card pl-sk-card pl-sk-details"><span className="sk" /><span className="sk" /></div>
+          <PoolHead status={null} />
+          <PoolBody s={null} now={0} loading />
         </section>
-        <aside className="side pl-side"><div className="card pl-panel pl-sk-panel"><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
+        <aside className="side pl-side"><div className={`card pl-panel pl-sk-panel${saved() ? " in" : ""}`}><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
       </div>
     </main>
   );
 }
 
-function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Account; h: Holdings; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void }) {
+function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me: Account; h: Holdings; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void }) {
   const [amt, setAmt] = useState("");
   const [out, setOut] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const pool = m.pool;
   const v = parse7(amt);
   const lpShares = h.lpValue > 0n ? (h.lp * v) / h.lpValue : 0n;
-  const available = out ? exitLimit(m.pool, h, CAP_BPS) : h.usd;
-  // The trade fee on the holders' claims this move takes over or hands back, paid to the other LPs.
-  const moveFee = m.pool.lp_supply === 0n ? 0n : out
-    ? lpFee(m.pool.liability, lpShares, m.pool.lp_supply, DEPLOY.config.fee_bps)
-    : lpFee(m.pool.liability, v, m.pool.lp_equity + v, DEPLOY.config.fee_bps);
-  const opens = reopening(m.nav.next_open);
-  const block = !m.nav.live ? (isClosed(m.nav) ? (opens ? "Market closed · opens " + opens + "." : "Market closed.") : "Waiting for a confirmed price.") :
-    !out && m.pool.paused ? "Deposits are paused." :
-    out && h.lp === 0n ? "You have no pool shares to withdraw." :
-    m.pool.lp_supply > 0n && m.pool.lp_equity <= 0n ? "The pool has no value left." :
-    out && available === 0n ? "Withdrawals would pass the limit." : null;
-  const error = block ?? (v === 0n ? (out ? "Enter the value in USDC to withdraw." : "Enter a test USDC deposit.") : v > available ?
+  const limit = exitLimit(pool, h, CAP_BPS);
+  const available = out ? limit : h.usd;
+  const dep = lpDeposit(pool, h.lp, v, FEE_BPS);
+  const wd = lpWithdraw(pool, h.lp, lpShares, FEE_BPS);
+  // Why the button cannot run now, said on the button; the amount and its preview still work.
+  const opens = Number(m.nav.next_open ?? 0);
+  const block = !m.nav.live ? (isClosed(m.nav) ? (opens > now ? `Opens ${nyTime(opens)}` : "Market closed") : "Waiting for a price") :
+    !out && pool.paused ? "Deposits paused" :
+    out && h.lp === 0n ? "No shares to withdraw" :
+    pool.lp_supply > 0n && pool.lp_equity <= 0n ? "The pool has no value left" :
+    out && limit === 0n ? "Withdrawals would pass the limit" : null;
+  const error = v === 0n ? null : v > available ?
     (out ? "Amount exceeds the current withdrawal limit." : "Amount exceeds available cash.") :
-    out && lpShares === 0n ? "Amount is below one pool unit." : null);
-  const share = m.pool.lp_supply > 0n ? Number((h.lp * 1_000_000n) / m.pool.lp_supply) / 10_000 : 0;
+    out && lpShares === 0n ? "Amount is below one pool unit." : null;
+  const share = pool.lp_supply > 0n ? Number((h.lp * 1_000_000n) / pool.lp_supply) / 10_000 : 0;
   const run = async (label: string, build: Parameters<Account["send"]>[0], ok: string) => {
     setBusy(label);
     try {
       const hash = await me.send(build);
       toast({ kind: "ok", text: ok, href: txUrl(hash) });
+      setAmt("");
       await refresh();
       onChange();
     } catch (e) {
@@ -198,17 +226,18 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
     }
   };
   const spin = me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
-  // A prompt to type an amount is a hint, not a problem; a block or a bad amount is.
-  const hint = !block && v === 0n;
+  const rows = v === 0n || error ? [] : out
+    ? [{ k: "You get", v: usd7(wd.usd) }, { k: "Position after", v: usd7(wd.after) }, { k: "Fee", v: cents(wd.fee) }]
+    : [{ k: "You get", v: `${fmt(dep.shares, 7, 4)} shares` }, { k: "New position", v: usd7(dep.after) }, { k: "Fee", v: cents(dep.fee) }];
+  const disabled = !!busy || !!block || !!error || v === 0n;
   return (
     <div className="card share pl-panel">
       <div className="pl-pos">
-        <small>Your position</small>
-        <b>{usd7(h.lpValue)}</b>
-        <div className="pl-pos-meta">
-          <span>Pool share <b>{share === 0 ? "0" : share.toFixed(share < 1 ? 3 : 1)}%</b></span>
-          <span>Pool shares <b>{fmt(h.lp, 7, 2)}</b></span>
-        </div>
+        {h.lp === 0n ? <p className="pl-pos-none">No pool shares yet</p> : <>
+          <small>In pool</small>
+          <b>{usd7(h.lpValue)}</b>
+          <span className="pl-pos-meta">{share < 0.001 ? "under 0.001" : share.toFixed(share < 1 ? 3 : 1)}% of pool · {fmt(h.lp, 7, 4)} shares</span>
+        </>}
       </div>
       <div className="seg" role="group" aria-label="Pool action">
         {["Deposit", "Withdraw"].map((label, i) =>
@@ -218,16 +247,18 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
       <div className="pl-field">
         <div className="pl-field-top">
           <span>Amount</span>
-          <span>{out ? "Limit" : "Cash"} <b>{usd7(out && block ? 0n : available)}</b></span>
+          <span>{out ? "Limit" : "Cash"} <b>{out && h.lp === 0n ? "—" : usd7(available)}</b></span>
         </div>
         <label className={`amount${amt.length > 8 ? " long" : ""}`}>
           <span>$</span>
-          <input aria-describedby="pool-info" aria-invalid={!!amt && !!error} disabled={!!busy} inputMode="decimal" value={amt} placeholder="0" onChange={(e) => setAmt(e.target.value)} aria-label="Dollars" />
-          <span className="pl-token"><CircleDollarSign size={18} /> USDC</span>
+          {/* digits and one point, up to 7 decimals (USDC's precision): anything else is not typed */}
+          <input aria-describedby="pool-info" aria-invalid={!!error} disabled={!!busy} inputMode="decimal" value={amt} placeholder="0" aria-label="Dollars"
+            onChange={(e) => { const s = e.target.value.replace(/[,\s$]/g, ""); if (/^\d{0,12}(\.\d{0,7})?$/.test(s)) setAmt(s); }} />
+          <span className="pl-token"><CircleDollarSign size={18} aria-hidden /> USDC</span>
         </label>
         <div className="presets">
           {[25, 50, 100].map(pct => (
-            <button key={pct} disabled={!!busy || !!block || available === 0n}
+            <button key={pct} disabled={!!busy || available === 0n}
               aria-pressed={v > 0n && v === available * BigInt(pct) / 100n}
               onClick={() => setAmt(fmt(available * BigInt(pct) / 100n, 7, 7).replace(/,/g, "").replace(/0+$/, "").replace(/\.$/, ""))}>
               {pct === 100 ? "Max" : pct + "%"}
@@ -235,27 +266,20 @@ function YourShare({ m, me, h, refresh, toast, onChange }: { m: Market; me: Acco
           ))}
         </div>
       </div>
-      <div id="pool-info" className={`pool-info${error && !hint ? " is-block" : ""}${!m.nav.live && isClosed(m.nav) ? " is-closed" : ""}`} role="status">
-        {error ? <p className="pl-note">{!hint && <Info size={15} />}{error}</p> : <>
-          <div className="pool-available">
-            <span>{out ? "Remaining limit" : "Cash after deposit"}</span>
-            <b>{usd7(available - v)}</b>
-          </div>
-          {moveFee > 0n && (
-            <div className="pool-available" title={`${FEE} of the holders' claims you ${out ? "hand back" : "take over"}, paid to the other providers`}>
-              <span>Fee to other providers</span>
-              <b>{moveFee < 100_000n ? "under $0.01" : usd7(moveFee)}</b>
-            </div>
-          )}
-        </>}
+      <div id="pool-info" className={`pool-info${error ? " is-block" : ""}`} role="status">
+        {error ? <p className="pl-note"><Info size={15} aria-hidden />{error}</p> : rows.map((r) => (
+          <div key={r.k} className="pool-available"><span>{r.k}</span><b>{r.v}</b></div>
+        ))}
       </div>
       {out ? (
-        <button className="cta" disabled={!!busy || !!error} onClick={() => run("out", (w) => w.vault.lp_withdraw({ user: me.address, lp_shares: lpShares }), "Withdrawn")} aria-label="Withdraw from pool">
-          {busy ? spin : <><Minus size={20} /> Withdraw</>}
+        <button className="cta" disabled={disabled} onClick={() => run("out", (w) => w.vault.lp_withdraw({ user: me.address, lp_shares: lpShares }), "Withdrawn")} aria-label={block ?? "Withdraw from pool"}
+          title={block && opens > now ? `in ${until(opens, now)}` : undefined}>
+          {busy ? spin : block ?? <><Minus size={20} /> Withdraw</>}
         </button>
       ) : (
-        <button className="cta" disabled={!!busy || !!error} onClick={() => run("add", (w) => w.vault.lp_deposit({ user: me.address, usd_in: v }), "Added")} aria-label="Deposit into pool">
-          {busy ? spin : <><Plus size={20} /> Deposit</>}
+        <button className="cta" disabled={disabled} onClick={() => run("add", (w) => w.vault.lp_deposit({ user: me.address, usd_in: v }), "Added")} aria-label={block ?? "Deposit into pool"}
+          title={block && opens > now ? `in ${until(opens, now)}` : undefined}>
+          {busy ? spin : block ?? <><Plus size={20} /> Deposit</>}
         </button>
       )}
       <p className="pl-foot">{out ? "Estimate only. The limit can change before execution." : "Your deposit can lose value when the index rises."}</p>
