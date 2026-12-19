@@ -15,7 +15,7 @@ export const RECON = "Before the launch line, the index price is rebuilt from th
 export const chartHeight = (narrow: boolean, short: boolean, tablet: boolean) => (!narrow ? 248 : tablet ? 240 : short ? 168 : 200);
 /** Where each source's name is explained, for its title tooltip (copy sheet). */
 const SOURCE_TIP: Record<string, string> = {
-  Coinbase: "Chainlink's feed of Coinbase's stock tokens on Base",
+  Coinbase: "Chainlink's feed of Coinbase's stock tokens",
   Binance: "Binance's stock-token market",
   Arbitrum: "Chainlink's US stock feed on Arbitrum",
 };

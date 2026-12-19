@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, Moon, Play, ShieldAlert, ShieldCheck } from "lucide-react";
+import { ArrowRight, ChevronRight, Moon, Play, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { MarketNotice } from "./marketStatus";
 import { practiced } from "./handover";
 
@@ -53,7 +53,7 @@ export function GuardNotice({ notice, onOpen, practice = false }: { notice: Mark
         <span aria-live="polite"><b>{notice.title}</b>{why && <span>{why}</span>}</span>
         <ChevronRight size={17} />
       </button>
-      {notice.state === "closed" && practice && !practiced() && <a className="text-link market-practice" href="#demo">Practice <ArrowUpRight size={16} /></a>}
+      {notice.state === "closed" && practice && !practiced() && <a className="text-link market-practice" href="#demo">Practice <ArrowRight size={16} /></a>}
     </div>
   );
 }
@@ -61,7 +61,7 @@ export function GuardNotice({ notice, onOpen, practice = false }: { notice: Mark
 export function ProofLink() {
   return (
     <a href="#studio/proof" className="market-proof">
-      <span><b>Proof center <ArrowUpRight size={16} /></b>
+      <span><b>Proof center <ArrowRight size={16} /></b>
         <span>Check 21 prices against Coinbase, Binance and Arbitrum.</span>
       </span>
       <svg aria-hidden="true" viewBox="0 0 180 126" fill="none">

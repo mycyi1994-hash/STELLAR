@@ -101,7 +101,6 @@ html { color-scheme: dark; }
 [data-theme="light"] .cta,
 [data-theme="light"] .audit .chip.in { background: var(--cta); color: var(--cta-ink); }
 [data-theme="light"] .cta:hover:not(:disabled) { box-shadow: 0 8px 24px var(--cta-shadow); }
-[data-theme="light"] .olab .olab-tour:hover:enabled { background: #ffcb1f; }
 
 [data-theme="light"] .tabs button.on, [data-theme="light"] .app .tabs button.on { background: var(--accent-soft); color: var(--accent-ink); }
 [data-theme="light"] .app .demo-link { color: var(--accent-ink); border-color: #e6b20055; background: #ffd43b1a; }
@@ -183,8 +182,6 @@ html { color-scheme: dark; }
 [data-theme="light"] .olab { --hold: #a35f00; }
 [data-theme="light"] .olab-verdict > span { background: #fff0dc; }
 [data-theme="light"] .olab-ok .olab-verdict > span { background: #ddf6ec; }
-[data-theme="light"] .olab-band i { background: #e3c3a5; }
-[data-theme="light"] .olab-band i.olab-pass { background: #8fd2b6; }
 [data-theme="light"] .rk-slider input { background-color: #d6d3c9; }
 [data-theme="light"] .exposure-track i { background: #9aa1ad; }
 [data-theme="light"] :is(.o7-factory p, .o7-presets button, .o7-facts dt, .o7-steps > *, .o7-trip, .o7-checks > summary) { color: var(--muted); }
