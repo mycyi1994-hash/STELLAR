@@ -3,17 +3,19 @@ import { plainError } from "../ToolRecord";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { contractUrl, txUrl } from "../chain";
 import { short } from "../lib";
-export function Tx({ id, label }: { id: string; label: string }) {
+export function Tx({ id, label, name }: { id: string; label: string; name?: string }) {
   return (
-    <a className="op-tx" href={txUrl(id)} target="_blank" rel="noreferrer">
+    <a className="op-tx" href={txUrl(id)} target="_blank" rel="noreferrer" aria-label={name}>
       {label}
       <ExternalLink size={13} />
     </a>
   );
 }
+// G… is an account, C… a contract: each opens its own explorer page.
+const accountUrl = (id: string) => contractUrl(id).replace("/contract/", "/account/");
 export function AddressLink({ id }: { id: string }) {
   return (
-    <a className="op-tx" title={id} href={contractUrl(id)} target="_blank" rel="noreferrer">
+    <a className="op-tx" title={id} href={id.startsWith("G") ? accountUrl(id) : contractUrl(id)} target="_blank" rel="noreferrer">
       {short(id)} <ExternalLink size={13} />
     </a>
   );

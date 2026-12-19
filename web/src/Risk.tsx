@@ -1,15 +1,15 @@
 import Stress from "./Stress";
 import { ReactNode, useMemo, useState } from "react";
-import { ArrowUpRight, Download, RotateCcw, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ChevronDown, Download, RotateCcw } from "lucide-react";
 import type { Market } from "./chain";
 import { money, pctText } from "./lib";
 import { Chart } from "./viz";
-import { basketReplay, mark, policy } from "./riskMath";
+import { basketReplay, mark } from "./riskMath";
 import history from "./riskHistory.json";
 import { symbols, validate, type Plan } from "./factoryPlan";
 import "./risk.css";
 
-import { More, Titled } from "./ui";
+import { More } from "./ui";
 import { StudioHead, utcTime } from "./ToolRecord";
 function readDraft(): Plan | null {
   try {
@@ -34,9 +34,11 @@ function readDraft(): Plan | null {
 
 const start = history.marks[0].t;
 const end = history.marks.at(-1)!.t;
-const initial = { exposure: 60, hedgePct: 75, frictionBps: 10, carryPct: 5, gap: 50 };
+const initial = { exposure: 60, hedgePct: 75, frictionBps: 10, carryPct: 5 };
 const shocks = [-50, -20, 0, 20, 50, 100, 125, 200];
-const amount = (v: number) => money(v, Math.abs(v) < 100 ? 2 : 0);
+// Money keeps cents below $1,000, whole dollars above.
+const amount = (v: number) => money(v, Math.abs(v) < 1000 ? 2 : 0);
+const method = "https://github.com/mycyi1994-hash/STELLAR/blob/2aaaefea3068742dd3fffc1830cb37ab01297523/docs/risk.md";
 const sign = (v: number) => (v > 0 ? "+" : "") + amount(v);
 const stamp = (t: number) => utcTime(t);
 
@@ -82,8 +84,6 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
   const [source, setSource] = useState<"example" | "draft" | "testnet">(draft ? "draft" : "example");
   const plan = source === "draft" ? draft : null;
   const ticker = plan?.symbol ?? "sMAG7";
-  const baseFee = plan?.fee_bps ?? 30;
-  const order = plan ? Math.min(1000, Math.floor(plan.seed_usdc / 10)) : 1000;
   const [hover, setHover] = useState<number | null>(null);
   const pick = (key: keyof typeof initial) => (value: number) =>
     setInput((old) => ({ ...old, [key]: value }));
@@ -111,7 +111,11 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
   }, [input, equity, claims, plan]);
   const current = replay.rows.find((v) => v.t === hover) ?? replay.rows.at(-1)!;
   const snapshot = replay.rows.at(-1)!;
-  const candidate = policy(rawEquity, rawClaims, input.gap, baseFee, order);
+  // Every move of the old stress table, now the last stress case.
+  const moves = shocks.map((move) => {
+    const m = mark(example, 1 + move / 100, end - start);
+    return { move, vault: m.vaultEquity, combined: m.combinedEquity };
+  });
   const save = () => {
     const targets = plan
       ? plan.components.map((sym, i) => sym + "=" + plan.weights_bps[i]).join("|")
@@ -145,21 +149,43 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
 
   return (
     <div className="rk">
-      <StudioHead title="Simulate" nav={switcher} sub="When the index rises, the pool owes holders more">
+      <StudioHead title="Simulate" nav={switcher} />
+      {/* one source row: the input switch, and one line of context for the chosen source */}
+      <div className="rk-plan">
         <div className="rk-source" aria-label="Simulation inputs" role="group">
           <button aria-pressed={source === "example"} onClick={() => setSource("example")}>
             Example
           </button>
-          {draft && (
+          {draft ? (
             <button aria-pressed={source === "draft"} onClick={() => setSource("draft")}>
               {draft.symbol} draft
             </button>
+          ) : (
+            <a href="#studio/factory" title="Build a basket to simulate it here">Your draft</a>
           )}
           <button disabled={!snap} aria-pressed={fromPool} onClick={() => setSource("testnet")}>
             Testnet pool
           </button>
         </div>
-      </StudioHead>
+        <p role="status">
+          {plan ? (
+            <>
+              {plan.components.map((sym, i) => sym + " " + plan.weights_bps[i] / 100 + "%").join(" · ")}{" "}
+              <span className="rk-edit">
+                · <a href="#studio/factory">Edit basket <ArrowRight size={14} /></a>
+              </span>
+            </>
+          ) : selected ? (
+            <span title={(selected.nav.live ? "Guard passed" : "Guard on hold, indicative marks") + (claims === 0 ? " · no claims, so no directional risk" : "")}>
+              Read {stamp(selected.now)} · exposure {equity > 0 ? ((claims / equity) * 100).toFixed(2) + "%" : "—"}
+            </span>
+          ) : fromPool ? (
+            "Pool read unavailable"
+          ) : (
+            "Illustrative " + money(equity, 0) + " pool"
+          )}
+        </p>
+      </div>
       {fromPool && !snap ? (
         <section className="card rk-off" role="status">
           <h2>Testnet pool unavailable</h2>
@@ -174,44 +200,23 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
           </div>
         </section>
       ) : <>
-      {plan && (
-        <div className="rk-plan">
-          <p>
-            <b>{ticker} draft</b> ·{" "}
-            {plan.components.map((sym, i) => sym + " " + plan.weights_bps[i] / 100 + "%").join(" · ")}
-          </p>
-          <p>
-            Planned seed · hypothetical claims · rebalance every {plan.rebalance_interval / 86400}{" "}
-            {plan.rebalance_interval === 86400 ? "day" : "days"} · <a href="#studio/factory">Edit basket <ArrowUpRight size={14}/></a>
-          </p>
-        </div>
-      )}
       <div className="rk-book">
         <span>
           Pool value<b>{amount(equity)}</b>
         </span>
-        <span>
+        <span title="When the index rises, the pool owes holders more">
           Holder claims<b>{amount(claims)}</b>
         </span>
         <span>
           Long hedge<b>{amount(snapshot.hedge)}</b>
         </span>
-        <span>
-          Net short<b>{amount(claims - snapshot.hedge)}</b>
+        <span title="Holder claims − Long hedge">
+          Unhedged<b>{amount(claims - snapshot.hedge)}</b>
         </span>
       </div>
-      {selected && (
-        <p className="rk-warning" role="status">
-          Pool read {stamp(selected.now)} ·{" "}
-          {selected.nav.live ? "Guard passed" : "Guard on hold, indicative marks"} · Exposure{" "}
-          {equity > 0 ? ((claims / equity) * 100).toFixed(2) + "%" : "undefined"}.
-          {claims === 0 &&
-            " With no claims there is no directional risk. Switch to Example for a populated pool."}
-        </p>
-      )}
-      <Stress key={source} equity={equity} claims={claims} nvda={plan ? (plan.weights_bps[plan.components.indexOf("NVDA")] ?? 0)/10000 : selected ? (selected.components.find(x=>x.symbol==="NVDA")?.weight_bps ?? 0)/10000 : 1/7}/>
-      <details className="tool-extra">
-        <summary>Historical P&amp;L and hedge assumptions</summary>
+      <Stress key={source} moves={moves} amount={amount} equity={equity} claims={claims} nvda={plan ? (plan.weights_bps[plan.components.indexOf("NVDA")] ?? 0)/10000 : selected ? (selected.components.find(x=>x.symbol==="NVDA")?.weight_bps ?? 0)/10000 : 1/7}/>
+      <details className="rk-fold">
+        <summary className="chip in">History <ChevronDown size={14} aria-hidden /></summary>
       <div className="rk-grid">
         <section className="card rk-chart">
           <div className="rk-line">
@@ -236,11 +241,10 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
               <b>{sign(current.naked)}</b>
             </div>
             <div>
-              <span>Index</span>
-              <b>{pctText((current.r - 1) * 100)}</b>
+              <span>Lowest with hedge</span>
+              <b>{sign(replay.worst)}</b>
             </div>
           </div>
-          <div className="rk-clock">{stamp(current.t)}</div>
           <Chart
             pts={replay.pts}
             overlay={replay.overlay}
@@ -258,42 +262,18 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
             <span>Dec 3</span>
             <span>Dec 6</span>
             <span>Dec 9</span>
-            <span>Dec 12</span>
+            <span>{stamp(current.t)}</span>
           </div>
           <p>
-            {history.marks.length} hourly {ticker} marks · Coinbase prices · shaded = weekend
-          </p>
-          <div className="rk-worst">
-            Lowest P&amp;L{" "}
-            <span>
-              With hedge <b>{sign(replay.worst)}</b>
-            </span>
-            <span>
-              Unhedged <b>{sign(replay.worstNaked)}</b>
-            </span>
-          </div>
-          <details>
-            <summary>Method and assumptions</summary>
-            <p>
-              {plan
-                ? "Target weights apply at launch and each modeled rebalance. Live rebalances require an on-chain call and approved prices."
-                : "Equal amounts in each stock at the first mark, then constant units."}{" "}
-              The hedge exactly tracks that basket. Each point includes entry and exit costs, any earlier
-              rebalances and simple financing through that hour. P&amp;L excludes vault fees, deposits, exits,
-              margin calls and tracking error.
-            </p>
-            <p>
-              This short sample measures price sensitivity. It cannot establish future returns. A hedge runs
-              outside the vault and would require separate capital. No trades are sent.
-            </p>
-            <a
-              href="https://github.com/mycyi1994-hash/STELLAR/blob/80b6ebb29c390f3bb95e0561ee338a178d11a62d/tools/data/feed-history.json"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Source rounds on GitHub <ArrowUpRight size={14}/>
+            {history.marks.length} hourly {ticker} marks ·{" "}
+            <a href="https://github.com/mycyi1994-hash/STELLAR/blob/80b6ebb29c390f3bb95e0561ee338a178d11a62d/tools/data/feed-history.json" target="_blank" rel="noreferrer">
+              Coinbase prices
+            </a>{" "}
+            · shaded = weekend ·{" "}
+            <a href={method} target="_blank" rel="noreferrer">
+              Method <ArrowUpRight size={14} />
             </a>
-          </details>
+          </p>
         </section>
         <section className="card rk-controls">
           <div className="rk-line">
@@ -365,83 +345,6 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
               <dd>{money(snapshot.cost)}</dd>
             </div>
           </dl>
-        </section>
-      </div>
-      </details>
-      <details className="tool-extra">
-        <summary>Stress scenarios and issuance policy</summary>
-      <div className="rk-grid">
-        <section className="card rk-stress">
-          <Titled title="Stress test">
-            One price shock over the same period, after hedge costs. Below zero, claims exceed assets. Holders
-            can claim only what the vault holds.
-          </Titled>
-          <table>
-            <thead>
-              <tr>
-                <th>Index</th>
-                <th>Vault equity</th>
-                <th>With hedge</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shocks.map((shock) => {
-                const m = mark(example, 1 + shock / 100, end - start);
-                return (
-                  <tr key={shock}>
-                    <th scope="row">{pctText(shock, 0)}</th>
-                    <td className={m.vaultEquity <= 0 ? "down" : ""}>{amount(m.vaultEquity)}</td>
-                    <td className={m.combinedEquity <= 0 ? "down" : ""}>{amount(m.combinedEquity)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </section>
-        <section className="card rk-policy">
-          <Titled
-            title={
-              <>
-                <ShieldCheck size={18} /> Factory policy preview
-              </>
-            }
-          >
-            A {money(order, 0)} buy at $100 NAV and a {baseFee} bp base fee. Wider gaps lower the limit; fees rise as
-            the pool fills. sMAG7 uses a flat fee.
-          </Titled>
-          <Slider
-            name="Price feed gap"
-            label={(input.gap / 100).toFixed(2) + "%"}
-            value={input.gap}
-            max={300}
-            step={5}
-            set={pick("gap")}
-          />
-          <dl>
-            <div>
-              <dt>Issuance cap</dt>
-              <dd>{(candidate.cap / 100).toFixed(2)}%</dd>
-            </div>
-            <div>
-              <dt>Room before fees</dt>
-              <dd>{amount(candidate.room)}</dd>
-            </div>
-            <div>
-              <dt>Buy rate</dt>
-              <dd>{candidate.buy} bps</dd>
-            </div>
-            <div>
-              <dt>Fee if filled</dt>
-              <dd>{money(candidate.fee)}</dd>
-            </div>
-            <div>
-              <dt>Reserve if filled</dt>
-              <dd>{money(candidate.reserve)}</dd>
-            </div>
-          </dl>
-          <strong className={candidate.passes ? "up" : "down"} role="status">
-            {candidate.passes ? "Within issuance limit" : "Refund in full · no fee"}
-          </strong>
         </section>
       </div>
       </details>

@@ -70,7 +70,7 @@
 
 /* ---------- cards ---------- */
 .app[data-tab="studio"] .o7-studio .card { border-radius: var(--st-r); border-color: var(--line); padding: 24px; box-shadow: var(--st-card-shadow); }
-.app[data-tab="studio"] .o7-studio :is(.card h2, .olab h3, .sdk-play h3, .proof-board h2) {
+.app[data-tab="studio"] .o7-studio :is(.card h2, .sdk-play h3, .proof-board h2) {
   font-size: 19px; font-weight: 750; letter-spacing: -.02em; line-height: 1.3;
 }
 /* an h3 that opens a card is that card's title: same size as the h2 titles */
@@ -80,12 +80,10 @@
   font-size: 19px; font-weight: 750; letter-spacing: -.02em; line-height: 1.3;
 }
 .app[data-tab="studio"] .olab-pager h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
-.app[data-tab="studio"] .o7-studio .tool-record > summary { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+.app[data-tab="studio"] .o7-studio .tool-record > summary { font-size: 16px; font-weight: 700; letter-spacing: -.02em; }
 .app[data-tab="studio"] .o7-studio .titled { align-items: center; }
 .app[data-tab="studio"] .o7-studio details.more > summary { padding: 0; width: 24px; height: 24px; }
 .app[data-tab="studio"] .o7-studio details.more > summary svg { width: 15px; height: 15px; }
-.app[data-tab="studio"] .o7-studio .tool-extra { border-top-color: var(--line); }
-.app[data-tab="studio"] .o7-studio .tool-extra > summary { padding: 14px 0; font-size: 14px; }
 
 /* ---------- one segmented control: 36 px buttons (44 on touch), one row, never wraps ----------
    (Proof's .op-toggle takes the same box in operations.css) */
@@ -120,7 +118,6 @@
   background: var(--st-seg); color: var(--text); box-shadow: inset 2px 0 0 var(--accent);
 }
 .app[data-tab="studio"] .olab-body nav button[aria-pressed="true"] svg { color: var(--accent-ink); }
-.app[data-tab="studio"] .olab-body nav small { font-family: var(--st-mono); font-size: 12px; color: var(--muted); }
 
 /* ---------- secondary buttons ---------- */
 .app[data-tab="studio"] .o7-studio :is(.chip.in, .olab-output > button, .olab-verify button) {
@@ -130,7 +127,9 @@
 .app[data-tab="studio"] .o7-studio :is(.chip.in, .olab-output > button, .olab-verify button):hover:not(:disabled) { border-color: var(--st-border-strong); background: var(--panel); }
 .app[data-tab="studio"] .o7-studio :is(.chip.in, .olab-output > button, .olab-verify button) svg { color: var(--muted); }
 /* the one bright action on Proof stays bright */
-.app[data-tab="studio"] .o7-studio .audit > button.chip { min-height: 36px; padding: 0 16px; margin: 4px 0 16px; border: 0; background: var(--cta); color: var(--cta-ink); font-weight: 700; }
+.app[data-tab="studio"] .o7-studio .audit > button.chip { min-height: 48px; padding: 0 18px; margin: 4px 0 16px; border: 0; border-radius: 14px; background: var(--cta); color: var(--cta-ink); font-size: 16px; font-weight: 750; }
+/* after the first check the audit button is a plain bordered secondary button */
+.app[data-tab="studio"] .o7-studio .audit > button.chip.audit-again { min-height: 36px; border: 1px solid var(--line); border-radius: var(--st-r-sm); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 600; }
 .app[data-tab="studio"] .o7-studio .audit > button.chip svg { color: inherit; }
 .app[data-tab="studio"] .olab-pager button { width: 32px; height: 32px; border-radius: 10px; border-color: var(--line); background: var(--panel); }
 .app[data-tab="studio"] .o7-studio .icon-btn { border-color: var(--line); }
@@ -140,23 +139,24 @@
 .app[data-tab="studio"] .o7-studio .cta { min-height: 48px; padding: 11px 16px; border-radius: 14px; font-size: 16px; font-weight: 750; }
 
 /* ---------- stat strip: hairline-separated tiles in one bordered box ----------
-   (Proof's .op-stats / .op-recipe and Risk's .rk-book take the same box in operations.css and risk.css) */
+   (Proof's .op-stats and Risk's .rk-book take the same box in operations.css and risk.css) */
 .app[data-tab="studio"] .olab dl {
   display: grid; gap: 1px; padding: 0; overflow: hidden;
   background: var(--line); border: 1px solid var(--line); border-radius: var(--st-r-in);
 }
-.app[data-tab="studio"] :is(.op-stats article, .op-recipe article, .olab dl > div, .rk-book span) {
+.app[data-tab="studio"] :is(.op-stats article, .olab dl > div, .rk-book span) {
   margin: 0; padding: 14px 16px; border: 0; border-radius: 0; background: var(--panel); min-width: 0;
 }
 .app[data-tab="studio"] .rk-book span + span { padding-left: 16px; border: 0; }
 .app[data-tab="studio"] .olab dl > div + div { border: 0; }
-.app[data-tab="studio"] :is(.op-stats small, .op-recipe small, .olab dt, .rk-book span) { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-.app[data-tab="studio"] :is(.op-stats b, .op-recipe b, .olab dd, .rk-book b) {
+.app[data-tab="studio"] :is(.op-stats small, .olab dt, .rk-book span) { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.app[data-tab="studio"] :is(.op-stats b, .rk-book b) {
   font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums;
 }
 .app[data-tab="studio"] .rk-book b.up { color: var(--st-ok); }
 .app[data-tab="studio"] .rk-book b.down { color: var(--red); }
-.app[data-tab="studio"] .olab dd { margin-top: 4px; }
+/* the lab's facts stay below the verdict: the decision is the console's one large figure */
+.app[data-tab="studio"] .olab dd { margin-top: 4px; font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* ---------- tables and rows ---------- */
 .app[data-tab="studio"] :is(.op-table > div:first-child, .rk thead th, .vault-allocation thead th) {
@@ -220,15 +220,11 @@
 .app[data-tab="studio"] .o7-facts dt { color: var(--muted); }
 /* Risk (the .rk-plan box is in risk.css) */
 .app[data-tab="studio"] .rk-plan p { font-size: 14px; color: var(--muted); }
-.app[data-tab="studio"] .rk-warning { font-size: 14px; color: var(--muted); }
 /* Lab (the .olab-body grid and the .olab-console padding are in lab.css) */
 .app[data-tab="studio"] .olab-verdict > span { width: 52px; height: 52px; border-radius: 14px; }
-.app[data-tab="studio"] .olab-verdict small { font-size: 12px; letter-spacing: .07em; }
 .app[data-tab="studio"] .olab-verdict strong { font-size: 28px; }
-.app[data-tab="studio"] .olab-evidence section { border-radius: 14px; background: var(--panel); box-shadow: var(--st-card-shadow); padding: 18px 20px; }
-.app[data-tab="studio"] .olab-evidence p { color: var(--muted); }
 /* SDK (the .sdk-install box and the .sdk-value size are in playground.css) */
-.app[data-tab="studio"] .sdk-play .sdk-tickers button { min-height: 32px; padding: 0 10px; border-radius: 10px; border-color: var(--line); font-family: var(--st-mono); font-size: 12px; }
+.app[data-tab="studio"] .sdk-play .sdk-tickers button { min-height: 36px; padding: 0 12px; border-radius: 10px; border-color: var(--line); font-size: 14px; font-weight: 600; }
 .app[data-tab="studio"] .sdk-play .sdk-tickers button[aria-pressed="true"] { background: var(--st-seg-on); color: var(--text); border-color: var(--st-border-strong); box-shadow: var(--st-seg-shadow); }
 /* Proof */
 .app[data-tab="studio"] .o7-studio .audit-cell { border-radius: 10px; font-family: var(--st-mono); font-size: 12px; }
@@ -240,23 +236,20 @@
 /* ---------- tablet and phone ---------- */
 /* phones: the four tabs as one segmented row, each cell a 44 px target */
 @media (max-width: 600px) {
-  .app[data-tab="studio"] .o7-switch {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; margin: 4px 0 20px; padding: 3px;
-    background: var(--st-seg); border: 1px solid var(--line); border-radius: 14px;
-  }
-  .app[data-tab="studio"] .o7-switch a { min-height: 44px; margin: 0; padding: 0 4px; border: 0; border-radius: 10px; font-size: 14px; }
+  /* phones: the same underline tabs as desktop, four equal 44 px cells, scrolling with the page */
+  .app[data-tab="studio"] .o7-switch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0 0 16px; position: static; }
+  .app[data-tab="studio"] .o7-switch a { min-height: 44px; margin: 0 0 -1px; padding: 0 4px; border-radius: 0; font-size: 14px; justify-content: center; }
   .app[data-tab="studio"] .o7-switch a svg { display: none; }
-  .app[data-tab="studio"] .o7-switch a[aria-current] { background: var(--st-seg-on); box-shadow: var(--st-seg-shadow); }
   .app[data-tab="studio"] .st-head h1, .app[data-tab="studio"] .o7-heading h1 { font-size: 28px; }
   .app[data-tab="studio"] .st-head p { font-size: 14px; }
   .app[data-tab="studio"] .rk-source { width: 100%; }
 }
 @media (max-width: 660px) {
   .app[data-tab="studio"] .o7-studio .card { padding: 18px; }
-  .app[data-tab="studio"] :is(.op-stats article, .op-recipe article, .olab dl > div, .rk-book span) { padding: 11px 12px; }
+  .app[data-tab="studio"] :is(.op-stats article, .olab dl > div, .rk-book span) { padding: 11px 12px; }
   .app[data-tab="studio"] .rk-book span + span { padding-left: 12px; }
   .app[data-tab="studio"] .olab dl > div { text-align: left; }
-  .app[data-tab="studio"] :is(.op-stats b, .op-recipe b, .olab dd, .rk-book b) { font-size: 19px; }
+  .app[data-tab="studio"] :is(.op-stats b, .rk-book b) { font-size: 19px; }
   .app[data-tab="studio"] .olab-verdict strong { font-size: 19px; }
   .app[data-tab="studio"] .stress .choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   /* six stress cases: a 3 x 2 grid of choices, so a label may take two lines */
@@ -273,14 +266,23 @@
 .app[data-tab="studio"] .o7-summary > .o7-split { justify-content: flex-start; gap: 8px; }
 .app[data-tab="studio"] .o7-summary > .o7-split > .titled { margin-right: auto; }
 
-/* Factory allocation ring: ticker labels outside the ring, wider gaps between segments */
-.app[data-tab="studio"] .o7-ring { width: min(100%, 288px); margin: 4px auto 6px; }
-.app[data-tab="studio"] .o7-ring-label { font-size: 12px; font-weight: 700; letter-spacing: .02em; fill: var(--muted); }
+/* Factory weight bar: wider gaps between segments */
 .app[data-tab="studio"] .o7-factory .weight-bar { height: 10px; }
 .app[data-tab="studio"] .o7-factory .weight-bar i + i { border-left-width: 3px; }
 
-/* Proof: cards keep their own height, so a short record (no recent events) stays compact */
-.app[data-tab="studio"] .proof-board > .card { height: auto; align-self: start; }
+/* Proof: the two live cards share one row height */
+.app[data-tab="studio"] .proof-board { align-items: stretch; }
+.app[data-tab="studio"] .proof-board > .card { height: auto; align-self: stretch; }
+.app[data-tab="studio"] .proof-board > .tool-record { align-self: start; }
+/* Market checks: a state dot before each value, one read line with an inline refresh */
+.app[data-tab="studio"] .proof-checks .board-line b { display: inline-flex; align-items: center; gap: 7px; }
+.app[data-tab="studio"] .proof-dot { flex: none; width: 8px; height: 8px; border-radius: 999px; background: var(--muted); }
+.app[data-tab="studio"] .proof-dot.up { background: var(--green); }
+.app[data-tab="studio"] .proof-dot.hold { background: var(--accent); }
+.app[data-tab="studio"] .proof-dot.down { background: var(--red); }
+.app[data-tab="studio"] .proof-checks.is-refreshing .board-line b { opacity: .5; }
+.app[data-tab="studio"] .o7-studio .proof-checks .proof-read { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.app[data-tab="studio"] .o7-studio .proof-offline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .app[data-tab="studio"] .proof-board .tool-record .record-body > .detail-line:first-child { margin: 12px 0 4px; }
 
 /* ---------- colour and touch fixes ---------- */
@@ -293,7 +295,7 @@
 /* Touch screens: small links, info toggles and the scenario pager get a 44 px target.
    Padding grows the hit area and an equal negative margin keeps the layout, so nothing moves. */
 @media (pointer: coarse) {
-  .app[data-tab="studio"] .o7-studio :is(p a, .rk-plan a, .olab-evidence a, .sdk-line > a) { padding-block: 13px; margin-block: -13px; }
+  .app[data-tab="studio"] .o7-studio :is(p a, .rk-plan a, .olab-strip a, .sdk-line > a) { padding-block: 13px; margin-block: -13px; }
   .app[data-tab="studio"] .o7-studio .o7-proof { padding-block: 13px; margin: 3px 0 -13px; }
   /* the info toggle keeps its 24 px look inside a 44 px target; the negative margin keeps the line */
   .app[data-tab="studio"] .o7-studio details.more > summary { display: grid; place-content: center; width: 44px; height: 44px; margin: -10px; }
@@ -301,7 +303,7 @@
   /* every button, segment, field and slider on a Studio page is at least 44 px tall */
   .app[data-tab="studio"] :is(.op-toggle button, .rk-source button, .o7-presets button, .stress .choices button) { min-height: 44px; min-width: 44px; }
   /* (Lab's tour button and the API copy buttons get the same 44 px in lab.css and playground.css) */
-  .app[data-tab="studio"] .o7-studio :is(.chip.in, .jump-plan, .olab-output > button, .olab-verify button, .sdk-tickers button, .dir-open) { min-height: 44px; }
+  .app[data-tab="studio"] .o7-studio :is(.chip.in, .olab-output > button, .olab-verify button, .sdk-tickers button, .dir-open) { min-height: 44px; }
   .app[data-tab="studio"] .o7-studio .icon-btn.sm { width: 44px; height: 44px; }
   .app[data-tab="studio"] .o7-studio .o7-field { padding-block: 0; }
   .app[data-tab="studio"] .o7-studio .o7-field input { min-height: 44px; }
@@ -331,7 +333,6 @@
   .app[data-tab="studio"] .o7-row > input[type="range"] { grid-area: range; }
   .app[data-tab="studio"] .o7-row > .o7-field { grid-area: pct; padding-inline: 10px; }
   .app[data-tab="studio"] .o7-row > .icon-btn { grid-area: x; justify-self: end; }
-  .app[data-tab="studio"] .o7-row > .o7-unused { display: none; }
   .app[data-tab="studio"] .o7-row .o7-field input { font-size: 16px; }
 }
 
@@ -341,16 +342,17 @@
 @media (max-width: 560px) { .app[data-tab="studio"] .o7-ticker > b { font-size: 16px; } }
 
 /* ---------- four tabs (Build / API / Simulate / Proof) ---------- */
-/* Simulate's Guard lab | LP risk switch: the same segmented control, as links */
-.app[data-tab="studio"] .st-sub { justify-self: start; margin-top: 6px; }
+/* Simulate's Guard lab | LP risk switch: underline tabs, like the Studio tabs above, one step smaller */
+.app[data-tab="studio"] .st-sub { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
 .app[data-tab="studio"] .st-sub a {
-  display: inline-flex; align-items: center; justify-content: center; flex: 1 1 auto; white-space: nowrap; text-decoration: none;
-  min-height: 36px; padding: 0 14px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 600;
-  transition: color .15s, background-color .15s;
+  display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; text-decoration: none;
+  min-height: 36px; padding: 0 12px; margin-bottom: -1px; color: var(--muted); font-size: 14px; font-weight: 600;
+  border-bottom: 2px solid transparent; transition: color .15s, border-color .15s;
 }
 .app[data-tab="studio"] .st-sub a:hover { color: var(--text); }
-.app[data-tab="studio"] .st-sub a[aria-current] { background: var(--st-seg-on); color: var(--text); box-shadow: var(--st-seg-shadow); }
-@media (max-width: 600px) { .app[data-tab="studio"] .st-sub { width: 100%; } }
+.app[data-tab="studio"] .st-sub a[aria-current] { color: var(--text); border-color: var(--accent); }
+/* phones: the switch sits beside the h1 when it fits, so it costs no extra row */
+@media (max-width: 600px) { .app[data-tab="studio"] .st-head-text { flex: 1 1 120px; } }
 @media (pointer: coarse) { .app[data-tab="studio"] .st-sub a { min-height: 44px; } }
 /* a lazy page's placeholder fills the screen, so the footer never jumps when the page arrives */
 .app[data-tab="studio"] .o7-studio .st-wait { min-height: 100vh; align-items: flex-start; padding-top: 18vh; }
@@ -361,8 +363,8 @@
 .app[data-tab="studio"] .proof-runs > h2 { margin: 12px 0 4px; font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
 .app[data-tab="studio"] .proof-run { min-width: 0; }
 .app[data-tab="studio"] .proof-run > summary {
-  list-style: none; display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: center; gap: 14px;
-  min-height: 64px; padding: 12px 18px; cursor: pointer;
+  list-style: none; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto 20px; align-items: center; gap: 14px;
+  min-height: 72px; padding: 12px 18px; cursor: pointer;
   border: 1px solid var(--line); border-radius: var(--st-r-in); background: var(--panel); box-shadow: var(--st-card-shadow);
   transition: border-color .15s;
 }
@@ -375,8 +377,33 @@
 .app[data-tab="studio"] .proof-run > summary > span { display: grid; gap: 2px; min-width: 0; }
 .app[data-tab="studio"] .proof-run > summary b { font-size: 16px; font-weight: 700; color: var(--text); }
 .app[data-tab="studio"] .proof-run > summary small { font-size: 14px; line-height: 1.4; color: var(--muted); }
-.app[data-tab="studio"] .proof-run-body { margin-top: 12px; }
+.app[data-tab="studio"] .proof-run .proof-meta { font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+@media (max-width: 600px) {
+  .app[data-tab="studio"] .proof-run > summary { grid-template-columns: 20px minmax(0, 1fr) 20px; row-gap: 2px; }
+  .app[data-tab="studio"] .proof-run .proof-meta { grid-column: 2; grid-row: 2; }
+  .app[data-tab="studio"] .proof-run > summary > svg:last-child { grid-column: 3; grid-row: 1 / 3; }
+}
+/* an open record is one container: its summary on top, the body inside the same border */
+.app[data-tab="studio"] .proof-run[open] { border: 1px solid var(--line); border-radius: var(--st-r-in); background: var(--panel); box-shadow: var(--st-card-shadow); overflow: hidden; }
+.app[data-tab="studio"] .proof-run[open] > summary { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+.app[data-tab="studio"] .proof-run-body { margin: 0; padding: 12px; }
+.app[data-tab="studio"] .o7-studio .proof-run-body .card { border: 0; background: var(--panel-2); box-shadow: none; }
+.app[data-tab="studio"] .o7-studio .proof-run-body .card .card { background: var(--panel); }
+@media (max-width: 600px) { .app[data-tab="studio"] .proof-run-body { padding: 8px; } }
 .app[data-tab="studio"] .proof-receipts { display: grid; }
+.app[data-tab="studio"] .o7-studio .proof-receipts { padding-top: 8px; }
+.app[data-tab="studio"] .o7-studio .proof-receipts > h3 { margin: 12px 0 2px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.app[data-tab="studio"] .o7-studio :is(.proof-receipts, .proof-lines) > .board-line { min-height: 44px; padding-block: 8px; }
+/* Factory launch: the round trip names each step, and its arrows are the buy and sale receipts */
+.app[data-tab="studio"] .o7-studio .o7-trip { flex-wrap: wrap; justify-content: space-between; row-gap: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.app[data-tab="studio"] .o7-studio .o7-trip > span { display: grid; gap: 2px; }
+.app[data-tab="studio"] .o7-studio .o7-trip-tx {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--st-r-sm);
+  background: var(--panel); color: var(--text); font-size: 12px; font-weight: 600; text-decoration: none;
+}
+.app[data-tab="studio"] .o7-studio .o7-trip-tx:hover { border-color: var(--st-border-strong); }
+@media (pointer: coarse) { .app[data-tab="studio"] .o7-studio .o7-trip-tx { min-height: 44px; } }
+.app[data-tab="studio"] .o7-studio .proof-lines { display: grid; margin-top: 4px; }
 
 /* ---------- Build: the directory's next step when only the demo is listed ---------- */
 .app[data-tab="studio"] .o7-studio .dir-new {
@@ -393,16 +420,13 @@
 @media (pointer: fine) {
   .app[data-tab="studio"] .o7-studio :is(.o7-ticket, .o7-verify > a) { display: inline-flex; align-items: center; min-height: 32px; }
 }
-@media (pointer: coarse) {
-  .app[data-tab="studio"] .o7-studio .dir-preview > button { min-height: 44px; }
-}
 .app[data-tab="studio"] .o7-studio .op-auth { color: var(--text); font-weight: 600; }
 /* Proof: the market-check line keeps two lines' room while it reads, so the cards below stay put */
 @media (max-width: 760px) {
   .app[data-tab="studio"] .proof-board .card > .detail-line:first-of-type { min-height: 3.1em; }
 }
 @media (pointer: fine) {
-  .app[data-tab="studio"] .o7-studio :is(.olab-evidence a, .rk details > a, .sdk-line > a, .o7-proof) { display: inline-flex; align-items: center; min-height: 32px; }
+  .app[data-tab="studio"] .o7-studio :is(.olab-strip a, .rk details > a, .sdk-line > a, .o7-proof) { display: inline-flex; align-items: center; min-height: 32px; }
   .app[data-tab="studio"] .o7-studio .o7-field input { min-height: 24px; }
   .app[data-tab="studio"] .o7-studio p a { padding-block: 3px; }
 }
@@ -514,12 +538,6 @@
   display: block;
   font-size: 12px;
 }
-.o7-unused {
-  grid-column: 2 / 4;
-  text-align: right;
-  color: var(--muted);
-  font-size: 12px;
-}
 .o7-row.is-off .badge {
   background: transparent !important;
   color: var(--muted) !important;
@@ -582,41 +600,6 @@
   font-size: 14px;
   font-weight: 600;
   min-width: 0;
-}
-.o7-ring {
-  display: grid;
-  place-items: center;
-  margin: 10px auto;
-  width: min(100%, 220px);
-}
-.o7-ring > svg,
-.o7-ring > div {
-  grid-area: 1/1;
-  width: 100%;
-}
-.o7-ring > div {
-  display: grid;
-  gap: 3px;
-  text-align: center;
-  font-size: 19px;
-  letter-spacing: -0.035em;
-}
-.o7-ring small {
-  letter-spacing: normal;
-}
-.o7-legend {
-  display: flex;
-  gap: 10px 16px;
-  justify-content: center;
-  flex-wrap: wrap;
-  font-size: 12px;
-}
-.o7-legend i {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  margin-right: 5px;
 }
 .o7-facts {
   display: grid;
@@ -857,8 +840,6 @@
   padding: 12px 0; overflow-wrap: anywhere;
 }
 .o7-studio summary::marker { color: var(--yellow); }
-.o7-studio .tool-extra { min-width: 0; border-top: 1px solid var(--line); margin-top: 12px; }
-.tool-extra[open] > summary { margin-bottom: 10px; }
 .o7-studio .tool-status {
   display: grid; gap: 5px; padding: 14px 16px; border-left: 3px solid var(--yellow);
   background: #ffda300a; border-radius: 0 14px 14px 0; color: #d2d8e1; font-size: 14px; line-height: 1.5;
@@ -879,10 +860,9 @@
 .vault-value { font-size: 28px; font-weight: 700; letter-spacing: -.035em; }
 .o7-studio .dir-tools { margin: 14px 0; }
 @media (max-width: 600px) { .vault-value { font-size: 19px; } }
-.dir-caution { font-size: 14px; line-height: 1.55; color: var(--muted); margin-block: 14px; }
-.o7-studio .dir-row { padding: 18px 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(190px,1fr) auto auto auto; }
+.o7-studio .dir-row { padding: 18px 0; display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 16px; }
 .dir-symbol { overflow-wrap: anywhere; font-size: 19px; }
-.dir-symbol em { font-weight: 600; font-style: normal; font-size: 14px; color: var(--yellow); }
+.dir-symbol em { font-weight: 600; font-style: normal; font-size: 12px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; vertical-align: 3px; }
 .dir-symbol small { color: var(--muted); display: block; margin-top: 4px; }
 .dir-addresses span { display: flex; align-items: center; justify-content: space-between; font-size: 14px; max-width: 230px; gap: 8px; color: #c5cddb; }
 .o7-studio .o7-directory .dir-open {
@@ -894,7 +874,6 @@
 /* Model inputs, outcomes and contract reads */
 .o7-studio .olab-console :is(.lab-reason,.lab-compare) { font-size: 14px; line-height: 1.5; margin: 10px 0; color: #c6cedc; }
 .o7-studio .olab-console .lab-compare { color: var(--text); font-weight: 600; }
-.o7-studio .olab-verify p { color: var(--muted); line-height: 1.45; font-size: 14px; }
 .o7-studio .stress .tool-status { margin: 16px 0; }
 .o7-studio .stress small { color: var(--muted); display: block; margin-top: 14px; }
 .sdk-select { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; grid-column: 1/-1; }
@@ -903,7 +882,7 @@
   font: inherit; border-radius: 14px; padding: 8px 10px;
 }
 .sdk-select select { max-width: 60%; }
-.sdk-install[open] summary, .sdk-code[open] summary { color: var(--muted); }
+.sdk-code[open] summary { color: var(--muted); }
 .o7-studio .sdk-play .sdk-stamp b { color: var(--st-ok, var(--green-ink)); font-size: 14px; }
 .o7-studio .sdk-play .sdk-response time { font-size: 14px; }
 .o7-studio .sdk-play .sdk-work .cta { margin-top: 8px; }
@@ -927,8 +906,7 @@
   .allocation-track { top: 59px; }
 }
 @media (max-width: 760px) {
-  .o7-studio .dir-row { grid-template-columns: 1fr auto auto; gap: 10px; }
-  .dir-symbol, .dir-addresses { grid-column: 1/-1; }
+  .o7-studio .dir-row { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .o7-studio .dir-addresses span { max-width: none; }
   .o7-studio .sdk-play .sdk-grid .card { padding: 16px; }
 }
@@ -944,44 +922,15 @@
 .o7-studio .o7-row.is-off .o7-name { opacity: 1; }
 @media (max-width: 720px) {
   .o7-studio .sdk-play .sdk-code summary { padding: 8px 0; }
-  .o7-studio .sdk-play .sdk-work .cta { margin-top: 0; min-height: 46px; }
-  .o7-studio .op-panel .op-recipe article { display: flex; align-items: center; padding: 10px; }
-  .o7-studio .op-panel .op-recipe small { font-size: 12px; }
-}
-@media (max-width: 365px) {
-  .o7-studio .op-panel .op-recipe article { display: grid; }
-  .o7-studio .sdk-play .sdk-work .cta { padding: 10px; }
+  .o7-studio .sdk-play .sdk-work .cta { margin-top: 0; min-height: 48px; }
 }
 
-/* Move between the editable weights and the review without losing the draft. */
-.jump-plan { display: none; }
-.o7-summary, .basket-editor { scroll-margin-top: 92px; }
-.dir-preview { display: flex; align-items: center; gap: 3px 12px; flex-wrap: wrap; }
-.dir-preview small b { color: var(--st-ok, var(--green-ink)); }
-.dir-preview button, .jump-plan {
-  font-size: 14px; font-weight: 600; color: var(--yellow); padding: 0; min-height: 36px;
-  background: transparent; border: none; cursor: pointer;
-}
-.dir-preview button:hover, .jump-plan:hover { text-decoration: underline; }
 @media (max-width: 900px) {
-  .jump-plan { display: inline-flex; align-items: center; }
   .allocation-track .o7-split { gap: 4px; }
-  .allocation-track strong { order: 1; }
-  .allocation-track button { order: 2; }
   .allocation-track { padding-top: 4px; }
-  .o7-summary .jump-plan { margin-bottom: 6px; }
-}
-@media (max-width: 760px) {
-  .o7-studio .dir-row { padding-block: 12px; gap: 6px; }
-  .o7-studio .dir-row .dir-symbol { grid-column: 1; grid-row: 1; }
-  .o7-studio .dir-row .dir-open { grid-column: 2; grid-row: 1; }
-  .o7-studio .dir-row .dir-addresses { grid-row: 2; }
-  .o7-studio .dir-row > .icon-btn { grid-row: 1; grid-column: 3; }
-  .o7-studio .dir-row > .dir-star { grid-row: 3; }
 }
 @media (max-width: 370px) {
   .allocation-track .o7-split { font-size: 12px; }
-  .allocation-track .jump-plan { font-size: 12px; }
 }
 
 /* ===== tool layout (was toolLayout.css) ===== */
@@ -1003,8 +952,6 @@
 .lot-controls button:disabled { color: var(--muted); }
 .op-panel .op-form .lot-controls input { padding: 6px 0; border: 0; text-align: center; font-size: 19px; }
 .lot-basis { color: var(--muted); }
-.lot-supply { display: flex; align-items: center; gap: 7px; font-size: 14px; color: #c4cedc; }
-.lot-supply svg { color: var(--green); }
 .reserve-form .op-quote strong { font-size: 16px; }
 .reserve-form .op-quote .op-line:last-child strong { color: var(--st-gold, var(--yellow)); }
 .exposure-compare { display: grid; gap: 6px; padding-block: 7px; }
@@ -1034,12 +981,8 @@
 .vault-allocation thead th, .vault-allocation td:last-child { color: var(--muted); font-weight: 600; }
 .vault-allocation th:first-child { text-align: left; }
 .vault-allocation th i { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 999px; }
-.filter-result, .scenario-steps { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.filter-result { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .filter-result { margin: 8px 0; font-size: 14px; }
-.scenario-steps { margin-top: 14px; }
-.scenario-steps i { flex: 1; height: 4px; border-radius: 999px; background: var(--line); }
-.scenario-steps .selected { background: var(--yellow); }
-.risk-headroom { font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 380px) {
   .o7-studio .vault-allocation { font-size: 12px; }
 }
@@ -1065,6 +1008,8 @@
 @media (max-width: 550px) {
   :where(.rk) .rk-source { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; }
 }
+.app[data-tab="studio"] .rk-plan .rk-source { border: 0; padding: 0; background: none; }
+@media (max-width: 550px) { .app[data-tab="studio"] .rk-plan .rk-source { width: 100%; } }
 /* vault directory */
 .dir-tools .o7-field { width: 100%; margin-top: 10px; }
 .dir-tools .chip[aria-pressed="true"],
@@ -1080,9 +1025,83 @@
 .o7-directory .dir-row .dir-star { color: var(--yellow); }
 /* the API playground's list of reads (.sdk-methods): a column on desktop, a row of chips on phones */
 .sdk-play .sdk-methods { display: grid; gap: 4px; padding: 10px; }
-@media (max-width: 960px) {
-  .sdk-play .sdk-methods { grid-column: 1/-1; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ---------- Build box review ---------- */
+/* one head height on every Studio page, so content starts at the same y */
+@media (min-width: 601px) { .app[data-tab="studio"] .st-head { min-height: 70px; } }
+/* weight bar: true sizes, the overflow past 100% hatched red beyond a tick */
+.app[data-tab="studio"] .o7-factory .weight-bar { position: relative; }
+.app[data-tab="studio"] .o7-factory .weight-bar.is-over { overflow: visible; }
+.app[data-tab="studio"] .o7-factory .weight-over {
+  position: absolute; top: -3px; bottom: -3px; right: 0; border-left: 2px solid var(--text);
+  background: repeating-linear-gradient(135deg, var(--red) 0 3px, transparent 3px 6px);
 }
-@media (max-width: 720px) {
-  .sdk-play .sdk-methods { display: flex; flex-wrap: wrap; justify-content: flex-start; column-gap: 3px; padding: 6px; border-radius: 14px; }
+.app[data-tab="studio"] .o7-factory .o7-total { display: inline-flex; align-items: center; gap: 10px; }
+.app[data-tab="studio"] .o7-factory .o7-total .chip { min-height: 32px; }
+/* desktop slider track: 3:1 against the card */
+.app[data-tab="studio"] .o7-row input[type="range"]::-webkit-slider-runnable-track {
+  background: linear-gradient(90deg, var(--c, var(--accent)) var(--p, 0%), var(--muted) 0);
 }
+.app[data-tab="studio"] .o7-row input[type="range"]::-moz-range-track { background: var(--muted); }
+/* a stock outside the basket is one button: anywhere on the row adds it */
+.app[data-tab="studio"] .o7-studio button.o7-row.is-off {
+  width: 100%; grid-template-columns: minmax(0, 1fr) 32px; grid-template-areas: none; padding: 0 8px 0 0;
+  background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--muted); font: inherit; text-align: left; cursor: pointer;
+}
+.app[data-tab="studio"] .o7-studio button.o7-row.is-off:hover:not(:disabled) { background: var(--panel-2); }
+.app[data-tab="studio"] .o7-studio button.o7-row.is-off > svg { justify-self: center; color: var(--text); }
+.app[data-tab="studio"] .o7-studio button.o7-row.is-off > .o7-name { padding-left: 0; }
+/* phones: the % field alone; one row per stock */
+@media (max-width: 600px) {
+  .app[data-tab="studio"] .o7-studio .o7-row > input[type="range"] { display: none; }
+  .app[data-tab="studio"] .o7-studio div.o7-row { grid-template-areas: "name pct x"; padding: 0; }
+}
+/* the ticker's fixed "s" reads as an addon, not part of the value */
+.app[data-tab="studio"] .o7-studio .o7-ticker > b { padding-right: 8px; margin-right: 8px; border-right: 1px solid var(--line); font-weight: 600; }
+.app[data-tab="studio"] .o7-studio .o7-inputs { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+@media (max-width: 380px) { .app[data-tab="studio"] .o7-studio .o7-inputs { grid-template-columns: 1fr; } }
+/* the one status line above the action */
+.app[data-tab="studio"] .o7-studio .o7-status { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; color: var(--muted); font-size: 14px; }
+.app[data-tab="studio"] .o7-studio .o7-status svg { flex: none; }
+.app[data-tab="studio"] .o7-studio .o7-facts .o7-proof { margin: 0; }
+
+/* directory rows: identity, addresses, actions */
+.app[data-tab="studio"] .o7-studio .dir-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media (pointer: fine) { .app[data-tab="studio"] .o7-studio .dir-actions .chip { min-height: 34px; } }
+.app[data-tab="studio"] .o7-studio .dir-symbol small b { color: var(--st-ok); }
+@media (max-width: 760px) {
+  .app[data-tab="studio"] .o7-studio .dir-actions { justify-content: flex-start; }
+}
+/* vault check: left-aligned, one row of actions, the recorded plan under it */
+.app[data-tab="studio"] .o7-studio .dir-check { display: grid; gap: 14px; justify-items: start; text-align: left; }
+.app[data-tab="studio"] .o7-studio .dir-check p { display: flex; align-items: center; gap: 8px; margin: 0; }
+.app[data-tab="studio"] .o7-studio .dir-check p svg { flex: none; }
+.app[data-tab="studio"] .o7-studio .dir-check-act { display: flex; flex-wrap: wrap; gap: 8px; }
+.app[data-tab="studio"] .o7-studio .dir-recorded {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; width: 100%; margin: 4px 0 0; padding-top: 14px;
+  border-top: 1px solid var(--line); font-size: 14px;
+}
+.app[data-tab="studio"] .o7-studio .dir-recorded dt { color: var(--muted); }
+.app[data-tab="studio"] .o7-studio .dir-recorded dt:first-child { grid-column: 1 / -1; font-weight: 600; }
+.app[data-tab="studio"] .o7-studio .dir-recorded dt:first-child + dd { grid-column: 1 / -1; font-weight: 600; }
+.app[data-tab="studio"] .o7-studio .dir-recorded dd { margin: 0; overflow-wrap: anywhere; }
+.app[data-tab="studio"] .o7-studio button.o7-row.is-off > * { grid-area: auto; }
+
+/* API: the read list grouped by contract; Run sits under its input */
+.app[data-tab="studio"] .sdk-play .sdk-methods { align-self: start; }
+.app[data-tab="studio"] .sdk-play .sdk-methods > div { display: grid; gap: 2px; }
+.app[data-tab="studio"] .sdk-play .sdk-methods > div + div { margin-top: 8px; }
+.app[data-tab="studio"] .o7-studio .sdk-play .sdk-methods small { padding: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.app[data-tab="studio"] .o7-studio .sdk-play .sdk-work .cta { justify-self: start; margin-top: 0; }
+.app[data-tab="studio"] .sdk-play .sdk-closed .chip { min-height: 32px; }
+@media (pointer: coarse) { .app[data-tab="studio"] .o7-studio .o7-facts .o7-proof { margin-block: -13px; } }
+@media (pointer: fine) { .app[data-tab="studio"] .sdk-play .sdk-methods button { min-height: 36px; padding-block: 6px; } }
+.app[data-tab="studio"] .o7-studio .sdk-play .sdk-work .cta { width: auto; padding-inline: 24px; }
+@media (max-width: 720px) { .app[data-tab="studio"] .o7-studio .sdk-play .sdk-work .cta { width: 100%; } }
+/* one disclosure glyph: the chevron, never the browser triangle as well */
+.app[data-tab="studio"] .o7-studio .tool-record > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; }
+.app[data-tab="studio"] .o7-studio .tool-record > summary::-webkit-details-marker { display: none; }
+.app[data-tab="studio"] .o7-studio .tool-record[open] > summary > svg { transform: rotate(180deg); }
+@media (max-width: 600px) { .app[data-tab="studio"] .o7-factory .basket-editor .o7-presets { margin-top: 12px; } }
+.app[data-tab="studio"] .o7-studio .sdk-install > a { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; }
+@media (pointer: coarse) { .app[data-tab="studio"] .o7-studio .sdk-install > a { min-height: 44px; } }

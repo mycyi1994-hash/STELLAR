@@ -23,6 +23,7 @@ for (const width of [320, 390, 1024, 1280]) {
       ).toEqual([]);
     await page.goto("./#studio/ops/basket");
     const tab = page.locator(".proof-run summary");
+    await page.getByRole("button", { name: "Try it" }).click();
     await expect(page.getByText("1 USDC + 0.5 XLM")).toBeVisible();
     const lots = page.getByLabel("Whole lots");
     const quote = page.locator(".op-quote");
@@ -53,8 +54,6 @@ for (const width of [320, 390, 1024, 1280]) {
       new RegExp(h.close.tx + "$"),
     );
     await expect(page.locator(".op-table b.up")).toHaveText(["0.0000", "0.0000"]);
-    await page.getByRole("button", {name: "Full precision"}).click();
-    await expect(page.locator(".op-table b.up")).toHaveText(["0.0000000", "0.0000000"]);
     await widthOk();
     await tab.getByText("Keeper").click();
     await expect(page.getByText("Inspect vault")).toHaveAttribute(

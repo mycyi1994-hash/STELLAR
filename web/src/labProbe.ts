@@ -15,6 +15,14 @@ type Guard = {
 export type Receipt = { tx: string; reason: number; expected: number; gap: number; guard: string; primary: string; check: string };
 type Limits = { max_gap_bps: number; max_age: number; check_max_age: number };
 
+/** The probe's progress messages, in order. Funding and installing are one step for the reader. */
+export const STAGES = ["Funding accounts", "Installing fixture code", "Creating feeds and guard", "Recording the verdict"] as const;
+/** "Step n of 3" for a progress message; anything before the first message counts as step 1. */
+export function stepOf(stage: string): 1 | 2 | 3 {
+  const i = STAGES.indexOf(stage as (typeof STAGES)[number]);
+  return i >= 3 ? 3 : i === 2 ? 2 : 1;
+}
+
 // The guard copy's config, built field by field: nothing of the live guard's sources, relayer pin or
 // dollar oracle carries over. The two fixtures are the voting pair (primary, backup). The guard's
 // third, NYSE-hours source is the native XLM token contract, which has no `quotes`, so it never
@@ -53,7 +61,7 @@ export async function probe(
     rpcUrl, server, networkPassphrase, publicKey,
     signTransaction: contract.basicNodeSigner(signer, networkPassphrase).signTransaction,
   };
-  progress("Funding fresh test accounts");
+  progress(STAGES[0]);
   const fixtureHash = hash(fixture);
   const fund = (kp: Keypair) =>
     fetch("https://friendbot.stellar.org/?addr=" + kp.publicKey(), { signal: AbortSignal.timeout(30000) });
@@ -67,7 +75,7 @@ export async function probe(
   const guardHash = hash(guardCode);
   if (funded.some((r) => !r.ok)) throw new Error("Friendbot is unavailable. Try again later.");
   if (!installed) {
-    progress("Installing the fixture code");
+    progress(STAGES[1]);
     const envelope = new TransactionBuilder(await server.getAccount(publicKey), { fee: "10000", networkPassphrase })
       .addOperation(Operation.uploadContractWasm({ wasm: fixture })).setTimeout(80).build();
     const prepared = await server.prepareTransaction(envelope);
@@ -88,7 +96,7 @@ export async function probe(
     ready.sign(kp);
     return { ready, id: Address.fromScVal(sim.result.retval).toString() };
   }
-  progress("Creating the feeds and an isolated PriceGuard");
+  progress(STAGES[2]);
   const feeds = await Promise.all([
     creation(helpers[0], fixtureHash, fixtureSpec.funcArgsToScVals("__constructor", { input: sample.scene })),
     creation(helpers[1], fixtureHash, fixtureSpec.funcArgsToScVals("__constructor", { input: sample.check })),
@@ -101,7 +109,7 @@ export async function probe(
   const done = await Promise.all(queued.map((r) => server.pollTransaction(r.hash, { attempts: 20 })));
   if (done.some((r) => r.status !== "SUCCESS")) throw new Error("Contract creation failed. No verdict was recorded.");
   const guard = new contract.Client(guardSpec, { ...options, contractId: created[2].id }) as contract.Client & Guard;
-  progress("Recording the verdict on testnet");
+  progress(STAGES[3]);
   const prepared = await guard.verdict({ assets: deployment.config.components });
   const sent = await prepared.signAndSend({ force: true });
   const tx = sent.sendTransactionResponse?.hash;

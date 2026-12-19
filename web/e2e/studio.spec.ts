@@ -20,16 +20,11 @@ for (const width of [320, 390, 1280]) {
     await expect(page.locator(".allocation-track")).toContainText("100% allocated");
     await page.getByLabel("AMZN percent").fill("41");
     await expect(page.locator(".allocation-track")).toContainText("101.00% of 100%");
-    await expect(page.getByText(/Weights must/)).toBeVisible();
+    await expect(page.locator(".basket-editor").getByRole("button", { name: "Fix to 100%" })).toBeVisible();
+    await expect(page.locator(".o7-summary [role=alert]")).toHaveCount(0);
     const download = page.getByRole("button", { name: "JSON", exact: true });
     await expect(download).toBeDisabled();
     await page.getByLabel("AMZN percent").fill("40");
-    if (width < 900) {
-      await page.getByRole("button", {name: "Summary ↓"}).click();
-      await expect(download).toBeInViewport();
-      await page.getByRole("button", {name: "Edit weights"}).click();
-      await expect(page.getByText("Choose your basket")).toBeInViewport();
-    }
     const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);
     expect(file.suggestedFilename()).toBe("sCLOUD.json");
     await checkWidth();
@@ -40,17 +35,19 @@ for (const width of [320, 390, 1280]) {
     await page.getByText(/Edit basket/).click();
     await expect(page.getByLabel("Ticker", { exact: true })).toHaveValue("CLOUD");
     await nav.getByText("API").click();
-    await expect(page.getByText("Recorded example", { exact: true })).toBeVisible();
+    await expect(page.getByText("Example JSON", { exact: true })).toBeVisible();
+    await expect(page.locator(".sdk-value")).toHaveText("—");
+    await expect(page.getByRole("group", { name: "Install SDK" })).toBeVisible();
     await checkWidth();
     if (width < 960) {
       const payload = page.locator(".sdk-payload pre");
       await expect(payload).toBeHidden();
-      await page.getByText("Raw JSON", { exact: true }).click();
+      await page.getByText("Example JSON", { exact: true }).click();
       await expect(payload).toBeVisible();
       const reads = page.getByRole("combobox", { name: "Contract read" });
       await reads.selectOption("credit");
-      await expect(page.locator(".sdk-value")).toHaveText("Quotes agree");
-      await expect(page.getByText("Install SDK", { exact: true })).toBeVisible();
+      await expect(page.locator(".sdk-value")).toHaveText("—");
+      await expect(page.locator(".sdk-payload")).toContainText("Quotes agree");
     }
     await nav.getByText("Proof").click();
     await expect(page.getByText("Sources not checked")).toBeVisible();

@@ -1,26 +1,20 @@
-import { ToolRecord, utcTime } from "./ToolRecord";
+import { BLEND_STEPS, RUN_LABELS, ToolRecord, utcTime } from "./ToolRecord";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, FileJson, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative, type rpc } from "@stellar/stellar-sdk";
 import { BLEND, C, DEPLOY, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
-import { marketNotice } from "./marketStatus";
-import { age, MAX_GAP } from "./lib";
+import { age } from "./lib";
 import type { audit } from "./roundAudit";
 import blend from "../../deployments/blend-testnet.json";
-import scenarios from "../../deployments/scenarios-testnet.json";
 import stress from "../../deployments/stress-testnet.json";
 
-// The Blend demo's own receipts (npm run blend -- --demo), labelled from what each step did.
-const demo = (what: RegExp) => blend.demo.steps.find((s) => what.test(s.what));
-const borrowed = demo(/borrow/);
-const repaid = demo(/^repay/);
-const receipts = [
-  ["Blend pool deployment", blend.poolDeploy],
-  ["Buy order", demo(/^order/)?.tx],
-  [`Borrow ${/borrow ([\d.,]+) USDC/.exec(borrowed?.what ?? "")?.[1] ?? ""} USDC`, borrowed?.tx],
-  [`Repay ${/repay ([\d.,]+) USDC/.exec(repaid?.what ?? "")?.[1] ?? ""} USDC`, repaid?.tx],
-  ["Price mismatch · isolated guard", scenarios.steps.find((s) => s.step.startsWith("4."))?.tx],
-  ["Settlement · isolated vault", scenarios.steps.find((s) => s.step.startsWith("5."))?.tx],
+// The Blend loan demo's receipts, named as in Guard lab, and the scripted load run.
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const loan = [
+  [RUN_LABELS.deploy, blend.poolDeploy],
+  [RUN_LABELS.order, BLEND_STEPS.order?.tx],
+  [RUN_LABELS.borrow, BLEND_STEPS.borrow?.tx],
+  [RUN_LABELS.repay, BLEND_STEPS.repay?.tx],
 ].filter((r): r is [string, string] => !!r[1]);
 async function timed<T>(read: Promise<T>) {
   let timer: number | undefined;
@@ -35,11 +29,11 @@ async function timed<T>(read: Promise<T>) {
 const clocks = (t: number) => utcTime(t, true);
 // The two feeds whose rounds are audited, named as everywhere else, with what each one is.
 const FEEDS = [
-  { name: "Coinbase", long: "Coinbase on Base", tip: "Coinbase: Chainlink's feed of Coinbase's stock tokens on Base" },
-  { name: "Arbitrum", long: "Arbitrum", tip: "Arbitrum: Chainlink's US stock feed on Arbitrum" },
+  { name: "Coinbase", tip: "Coinbase: Chainlink's feed of Coinbase's stock tokens" },
+  { name: "Arbitrum", tip: "Arbitrum: Chainlink's US stock feed on Arbitrum" },
 ];
 type Audit = Awaited<ReturnType<typeof audit>>;
-function AuditRounds({ market, late }: { market: Market | null; late: boolean }) {
+function AuditRounds() {
   const [result, set] = useState<{ rows: (Audit | null)[]; at: number }>();
   const [busy, wait] = useState(false);
   const [selected, select] = useState<{network: number; ticker: string} | null>(null);
@@ -62,7 +56,6 @@ function AuditRounds({ market, late }: { market: Market | null; late: boolean })
   const count = rows.filter(row => row.matches).length;
   const expected = 2 * DEPLOY.config.components.length;
   const detail = selected && result?.rows[selected.network]?.find(row => row.symbol === selected.ticker);
-  const status = market && marketNotice(market, MAX_GAP);
   return (
     <section className="card audit">
       <h2>
@@ -75,22 +68,17 @@ function AuditRounds({ market, late }: { market: Market | null; late: boolean })
             rows.length !== expected ? count + "/" + rows.length + " match · " + (expected - rows.length) + " unavailable" :
             count + "/" + expected + " source rounds match"}
         </strong>
-        {status ? <a className={"tool-status "+status.state} href="#guard">
-          <strong>{status.title} <ArrowUpRight size={15}/></strong><span>{status.detail}</span>
-        </a> : <div className="tool-status">
-          <strong>{late ? "Vault status unavailable" : "Vault status"}</strong>
-          <span>{late ? "Retrying every 10 s." : "Reading…"}</span>
-        </div>}
       </div>
-      <button className="chip in" onClick={run} disabled={busy}>
-        {busy ? "Reading three networks…" : result && rows.length < expected ? "Retry source rounds" : "Check source rounds"}
+      {/* the one bright action until the first check; then a plain secondary button */}
+      <button className={"chip in" + (result && !busy ? " audit-again" : "")} onClick={run} disabled={busy}>
+        {busy ? "Reading three networks…" : result && rows.length < expected ? "Retry source rounds" : result ? "Check again" : "Check source rounds"}
       </button>
       {(busy || result) && <div className="audit-grid" aria-label="Source rounds">
         {FEEDS.map(({ name: net, tip }, i) => {
           const feed = result?.rows[i];
           return (
             <div key={net} className="audit-row">
-              <span className="audit-net" title={tip}>{net}</span>
+              <span className="audit-net" title={tip}>{net}{result && !busy && !feed ? " · Unavailable" : ""}</span>
               {(DEPLOY.config.components as string[]).map((sym) => {
                 const v = feed?.find((x) => x.symbol === sym);
                 const state = busy ? "busy" : !result ? "idle" : !v ? "na" : v.matches ? "ok" : "bad";
@@ -115,36 +103,11 @@ function AuditRounds({ market, late }: { market: Market | null; late: boolean })
               <span>Round {detail.round}</span>
               <span>Source {clocks(detail.source)}</span>
               <span>Confirmed {clocks(detail.confirmed)}</span>
-            </div> : rows.length > 0 && <p className="detail-line">Select a stock to inspect its source round.</p>}
-            <p className="detail-line">Checked {clocks(result.at)}</p>
-            {result.rows.map((feed, i) => (
-              <details key={i}>
-                <summary>
-                  {FEEDS[i].long} ·{" "}
-                  {feed ? (
-                    <span className={feed.every((v) => v.matches) ? "up" : "down"}>
-                      {feed.filter((v) => v.matches).length}/7 match
-                    </span>
-                  ) : (
-                    "Unavailable"
-                  )}
-                </summary>
-                {feed ? (
-                  feed.map((v) => (
-                    <p key={v.symbol} className="detail-line">
-                      <b className={v.matches ? "up" : "down"}>
-                        {v.symbol} · {v.matches ? "Match" : "Mismatch"}
-                      </b>{" "}
-                      · Round {v.round}
-                      <br />
-                      Source {clocks(v.source)} · Confirmed {clocks(v.confirmed)}
-                    </p>
-                  ))
-                ) : (
-                  <p className="detail-line">Network read failed. Retry or run npm run verify locally.</p>
-                )}
-              </details>
-            ))}
+            </div> : null}
+            <p className="detail-line">
+              Checked {clocks(result.at)}
+              {result.rows.some((feed) => !feed) && " · a network read failed; retry or run npm run verify locally"}
+            </p>
           </>
         )}
       </div>
@@ -210,33 +173,37 @@ type Result = {
   blend: Awaited<ReturnType<typeof lending>> | null;
   at: number;
 };
-/** The recorded receipts that are not part of a tool: the Blend loan demo, the isolated guard and the load run. */
+/** The recorded receipts that are not part of a tool: the Blend loan demo and the load run. */
 export function RecordedReceipts() {
   return (
     <section className="card proof-receipts">
-      {receipts.map(([name, hash]) => (
+      <h3>Blend loan · {day(blend.demo.at)}</h3>
+      {loan.map(([name, hash]) => (
         <a key={hash} className="board-line" href={txUrl(hash)} target="_blank" rel="noreferrer">
           {name}
           <ArrowUpRight size={15} />
         </a>
       ))}
+      <h3>Load test · {day(stress.runs[0].from)}</h3>
       <a
         className="board-line"
         href="https://github.com/mycyi1994-hash/STELLAR/blob/main/deployments/stress-testnet.json"
         target="_blank"
         rel="noreferrer"
       >
-        {stress.confirmed_total.toLocaleString("en-US")} confirmed · {stress.wallets.length} scripted wallets{" "}
-        <ArrowUpRight size={15} />
+        {stress.confirmed_total.toLocaleString("en-US")} confirmed · {stress.wallets.length} wallets · data file
+        <FileJson size={15} />
       </a>
     </section>
   );
 }
 // RPC event windows are counted in ledgers; one testnet ledger closes about every 5 s.
 const WINDOW_MIN = Math.round((200 * 5) / 60);
+type Tone = "up" | "hold" | "down" | "";
 export default function ProofBoard({ market }: { market: Market | null }) {
   const [snap, set] = useState<Result>();
   const [revision, refresh] = useState(0);
+  const [busy, wait] = useState(true);
   // The vault read belongs to the app. Until it arrives say "Reading…"; only after the same 18 s
   // limit as every other read does a missing value become "Unavailable", with Retry.
   const [late, expire] = useState(false);
@@ -249,8 +216,12 @@ export default function ProofBoard({ market }: { market: Market | null }) {
   useEffect(() => {
     let active = true;
     async function read() {
+      wait(true);
       const [events, blend] = await Promise.all([timed(activity()), timed(lending())]);
-      if (active) set({ events, blend, at: Date.now() / 1000 });
+      if (active) {
+        set({ events, blend, at: Date.now() / 1000 });
+        wait(false);
+      }
     }
     void read();
     const timer = window.setInterval(read, 60000);
@@ -259,90 +230,98 @@ export default function ProofBoard({ market }: { market: Market | null }) {
       clearInterval(timer);
     };
   }, [revision]);
+  const retry = () => refresh(revision + 1);
+  // One cause, one message: with every testnet read failing, the board is a single banner.
+  if (late && !market && snap && !snap.events && !snap.blend && !busy)
+    return (
+      <div className="tool-status held proof-offline" role="status">
+        <strong>Testnet unreachable</strong>
+        <button className="chip in" onClick={retry}>
+          <RefreshCw size={14} /> Retry
+        </button>
+      </div>
+    );
   const nav = market?.nav;
-  const none = late ? "Unavailable" : "Reading…";
-  const values = [
-    ["MarketClock", C.clock, nav ? (nav.state === 0 ? "Open" : "Closed") : none],
-    ["PriceGuard", C.guard, nav ? (nav.live ? "Accepted" : "Held · " + (HELD[nav.blocked_by] ?? "code " + nav.blocked_by)) : none],
-    ["Vault NAV", C.vault, nav ? "$" + fmt(nav.nav, 8) + (nav.live ? "" : " · indicative") : none],
+  const none: [string, Tone] = late ? ["Unavailable", "down"] : ["Reading…", ""];
+  const lost: [string, Tone] = ["Unavailable", "down"];
+  const pool = snap?.blend;
+  const values: [string, string, [string, Tone], string?][] = [
+    ["MarketClock", C.clock, nav ? (nav.state === 0 ? ["Open", "up"] : ["Closed", "hold"]) : none],
+    [
+      "PriceGuard",
+      C.guard,
+      nav ? (nav.live ? ["Accepted", "up"] : ["Held", "hold"]) : none,
+      nav && market
+        ? (nav.live ? "" : "Held: " + (HELD[nav.blocked_by] ?? "code " + nav.blocked_by) + " · ") +
+          "last confirmation " + age(market.now - Number(nav.oldest_check)) + " ago"
+        : undefined,
+    ],
+    ["Vault NAV", C.vault, nav ? ["$" + fmt(nav.nav, 8) + (nav.live ? "" : " indicative"), nav.live ? "up" : "hold"] : none],
     [
       "Blend pool",
       BLEND.pool,
-      !snap
-        ? "Reading…"
-        : snap.blend
-          ? (POOL_STATUS[snap.blend.status] ?? "State " + snap.blend.status)
-          : "Unavailable",
+      !snap ? ["Reading…", ""] : pool ? [POOL_STATUS[pool.status] ?? "State " + pool.status, pool.status < 2 ? "up" : pool.status < 4 || pool.status === 6 ? "hold" : "down"] : lost,
     ],
     [
       "NavFeed",
       BLEND.navfeed,
-      !snap
-        ? "Reading…"
-        : snap.blend
-          ? snap.blend.quote
-            ? "$" + fmt(snap.blend.quote, 8)
-            : "No price · guard held"
-          : "Unavailable",
+      !snap ? ["Reading…", ""] : pool ? (pool.quote ? ["$" + fmt(pool.quote, 8), "up"] : ["Held", "hold"]) : lost,
+      pool && !pool.quote ? "No price while the guard holds" : undefined,
     ],
   ];
+  const events = snap?.events;
+  const at = snap?.at ?? market?.now;
   return (
     <div className="grid2 proof-board">
-      <AuditRounds market={market} late={late} />
-      <section className="card">
+      <AuditRounds />
+      <section className={"card proof-checks" + (busy && snap ? " is-refreshing" : "")} aria-busy={busy}>
         <h2>Market checks</h2>
-        <p className="detail-line">
-          {market
-            ? "Vault read " +
-              clocks(market.now) +
-              " · Last confirmation " +
-              age(market.now - Number(market.nav.oldest_check)) +
-              " ago"
-            : late
-              ? "Vault read unavailable · retrying every 10 s"
-              : "Reading the vault…"}
-        </p>
-        {values.map(([name, id, value]) => (
-          <a className="board-line" key={id} href={contractUrl(id)} target="_blank" rel="noreferrer">
+        {values.map(([name, id, [value, tone], tip]) => (
+          <a className="board-line" key={id} href={contractUrl(id)} target="_blank" rel="noreferrer" title={tip || undefined}>
             {name}
-            <b>{value}</b>
+            <b>
+              {tone && <i className={"proof-dot " + tone} aria-hidden />}
+              {value}
+            </b>
             <ArrowUpRight size={15} />
           </a>
         ))}
-        <p className="detail-line">Pool, NavFeed &amp; events · {snap ? clocks(snap.at) : "Reading…"}</p>
-        <button
-          className="chip in"
-          disabled={!snap}
-          onClick={() => {
-            set(undefined);
-            refresh(revision + 1);
-          }}
-        >
-          <RefreshCw size={14} /> {snap && (!snap.blend || !snap.events || late) ? "Retry" : "Refresh snapshot"}
-        </button>
-      </section>
-
-      <ToolRecord title="Recent events">
-        <p className="detail-line">
-          {!snap
-            ? "Reading…"
-            : !snap.events
-              ? "Event history unavailable · Retry above"
-              : (snap.events.rows.length ? "" : "No matching events · ") +
-                "Last " + WINDOW_MIN + " min" +
-                (snap.events.limited ? " · partial results" : snap.events.rows.length ? " · latest per type" : "")}
+        {events && !events.rows.length && (
+          <div className="board-line">
+            Events
+            <b>None in last {WINDOW_MIN} min</b>
+          </div>
+        )}
+        {snap && !events && (
+          <div className="board-line">
+            Events
+            <b>
+              <i className="proof-dot down" aria-hidden />
+              Unavailable
+            </b>
+          </div>
+        )}
+        <p className="detail-line proof-read">
+          {at ? "Read " + utcTime(at) : "Reading…"}
+          <button className="icon-btn sm" aria-label="Refresh snapshot" disabled={busy} onClick={retry}>
+            <RefreshCw size={15} className={busy && snap ? "spin-ico" : ""} />
+          </button>
         </p>
-        {snap?.events?.rows.map((row) => (
-          <a className="board-line" key={row.name} href={txUrl(row.tx)} target="_blank" rel="noreferrer">
-            {row.name}
-            <b>{Number.isFinite(row.at) ? clocks(row.at) : "Recent"}</b>
-            <ArrowUpRight size={15} />
-          </a>
-        ))}
-        <a className="board-line" href="#studio/proof/quorum">
-          Two of three signers · recorded run <ArrowRight size={15} />
-        </a>
-      </ToolRecord>
+      </section>
+      {events && events.rows.length > 0 && (
+        <ToolRecord title="Recent events">
+          <p className="detail-line">
+            Last {WINDOW_MIN} min{events.limited ? " · partial results" : " · latest per type"}
+          </p>
+          {events.rows.map((row) => (
+            <a className="board-line" key={row.name} href={txUrl(row.tx)} target="_blank" rel="noreferrer">
+              {row.name}
+              <b>{Number.isFinite(row.at) ? clocks(row.at) : "Recent"}</b>
+              <ArrowUpRight size={15} />
+            </a>
+          ))}
+        </ToolRecord>
+      )}
     </div>
   );
 }

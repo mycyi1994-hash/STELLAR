@@ -1,8 +1,8 @@
-import { ToolRecord, plainError } from "../ToolRecord";
+import { plainError } from "../ToolRecord";
 import { useEffect, useState } from "react";
-import { ArrowDown, CheckCircle2, Minus, Plus, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CheckCircle2, ChevronDown, Minus, Plus, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import type { StudioProps } from "../Studio";
-import { fmt } from "../chain";
+import { fmt, txUrl } from "../chain";
 import { short } from "../lib";
 import { quote, type Balance, type Trade } from "./model";
 import { assets, maxLots, inspect } from "./receipt";
@@ -10,12 +10,19 @@ import { Tx, AddressLink } from "./shared";
 import browser from "../../../deployments/basket-browser-testnet.json";
 import proof from "../../../deployments/issuer-testnet.json";
 
-import { Titled } from "../ui";
 const id = proof.contract;
 // Recorded steps read "issue 8" / "redeem 3": shown as "Issue 8 lots".
 const receiptLabel = (step: string) =>
   step.replace(/^(issue|redeem) (\d+)$/, (_, verb: string, n: string) => verb[0].toUpperCase() + verb.slice(1) + " " + n + (n === "1" ? " lot" : " lots"));
 const display = (n: bigint) => fmt(n, 7, 7).replace(/\.?0+$/, "");
+// Seven recorded receipts, each with its own name: three from the issuer run, four browser checks.
+const receipts: [string, string][] = [
+  ...proof.transactions.slice(-3).map((t) => [receiptLabel(t.step), t.hash] as [string, string]),
+  ["Issue · test key", browser.testKey[0]],
+  ["Redeem · test key", browser.testKey[1]],
+  ["Issue · passkey", browser.virtualPasskey[0]],
+  ["Redeem · passkey", browser.virtualPasskey[1]],
+];
 export default function Basket({ account, onboard }: StudioProps) {
   const [side, change] = useState<Trade>("issue");
   const [raw, set] = useState("4");
@@ -26,6 +33,8 @@ export default function Basket({ account, onboard }: StudioProps) {
   const [loading, poll] = useState(true);
   const [busy, wait] = useState("");
   const [done, show] = useState<{ hash: string; message: string } | null>(null);
+  // The record is read-only until the reader asks to try the form.
+  const [trying, tryIt] = useState(false);
   const who = account?.address;
   useEffect(() => {
     let active = true;
@@ -105,17 +114,6 @@ export default function Basket({ account, onboard }: StudioProps) {
             <AddressLink id={id} />
           </div>
           <p>No stock exposure. The USDC issuer can revoke access.</p>
-          <div className="op-recipe">
-            {assets.map((a, i) => (
-              <article key={a.token}>
-                <div className={"op-logo " + a.code}>{i ? "✳" : "$"}</div>
-                <div>
-                  <small>{a.code} per lot</small>
-                  <b>{display(BigInt(a.units))}</b>
-                </div>
-              </article>
-            ))}
-          </div>
           <div className="op-line">
             <h3>Reserve coverage</h3>
             <button
@@ -160,31 +158,11 @@ export default function Basket({ account, onboard }: StudioProps) {
               )}
             </div>
           )}
+          <button className="chip in reserve-try" aria-expanded={trying} onClick={() => tryIt((x) => !x)}>
+            Try it <ChevronDown size={14} aria-hidden />
+          </button>
         </section>
-        <ToolRecord title="Recorded issuance and browser checks">
-          <Titled as="h3" title="Testnet receipts">
-            A disposable wallet minted eight lots with Circle testnet USDC and native test XLM, then redeemed them
-            in two transactions. This record is separate from current balances.
-          </Titled>
-          <div className="op-links">
-            {proof.transactions.slice(-3).map((t) => (
-              <Tx key={t.hash} id={t.hash} label={receiptLabel(t.step)} />
-            ))}
-          </div>
-          <h3>Browser checks</h3>
-          <small>Each test wallet issued and returned four lots.</small>
-          {(["testKey", "virtualPasskey"] as const).map((k) => (
-            <div className="op-line" key={k}>
-              <small>{k === "testKey" ? "Test key" : "Virtual passkey"}</small>
-              <div className="op-links">
-                <Tx id={browser[k][0]} label="Issue" />
-                <Tx id={browser[k][1]} label="Redeem" />
-              </div>
-            </div>
-          ))}
-        </ToolRecord>
-      </div>
-      <aside className="op-stack">
+        {trying && (
         <section className="card op-form reserve-form">
           <div className="op-line">
             <h2>Issue or redeem</h2>
@@ -232,9 +210,6 @@ export default function Basket({ account, onboard }: StudioProps) {
               <strong>{!amount ? "—" : issue ? lots : tokens}</strong>
             </div>
           </div>
-          {snapshot && <div className="lot-supply">
-            <ShieldCheck size={16} /> Reserves checked · {Number(snapshot.supply) ? snapshot.supply + " lots" : "No lots issued"}
-          </div>}
           {account && snapshot && (
             <>
               <dl>
@@ -301,6 +276,18 @@ export default function Basket({ account, onboard }: StudioProps) {
           ) : (
             onboard
           )}
+        </section>
+        )}
+      </div>
+      <aside className="op-stack">
+        <section className="card proof-receipts reserve-receipts">
+          <h3 title="A disposable wallet issued eight lots with Circle testnet USDC and test XLM, then redeemed them in two transactions. Each browser test wallet issued and returned four lots.">Testnet receipts</h3>
+          {receipts.map(([name, hash]) => (
+            <a key={hash} className="board-line" href={txUrl(hash)} target="_blank" rel="noreferrer">
+              {name}
+              <ArrowUpRight size={15} />
+            </a>
+          ))}
         </section>
       </aside>
     </div>

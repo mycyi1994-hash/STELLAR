@@ -1,7 +1,7 @@
 import run from "../../../deployments/keeper-testnet.json";
 import factory from "../../../deployments/factory-testnet.json";
 import { reader, fmt, server } from "../chain";
-import { nyTime, short } from "../lib";
+import { nyTime } from "../lib";
 import { utcTime } from "../ToolRecord";
 import { Tx, AddressLink, Query } from "./shared";
 import { verifyWasm } from "./receipt";
@@ -32,11 +32,9 @@ export default function Keeper() {
   return (
     <div className="op-layout">
       <section className="card">
-        <div className="tool-status done">
-          <strong>Recorded order settled</strong>
-          <span>The demo keeper has stopped. Check the current queue below.</span>
-        </div>
-          <Query load={scan} title="Read queue and schedule">
+        <div className="tool-status done keeper-banner">
+          <span><strong>Order settled</strong> Keeper stopped</span>
+          <Query load={scan} title="Read queue">
             {(s) => (
               <div className="op-stack">
                 <b>
@@ -49,6 +47,7 @@ export default function Keeper() {
               </div>
             )}
           </Query>
+        </div>
         <div className="op-line">
           <Titled inline title="Test index order">
             The buyer and keeper used separate keys. The keeper waited for an approved price, settled one order and
@@ -58,12 +57,12 @@ export default function Keeper() {
         </div>
         <div className="op-stats">
           <article>
-            <small>Test USDC paid</small>
-            <b>25.00</b>
+            <small>Paid</small>
+            <b>25.00 USDC</b>
           </article>
           <article>
-            <small>Test index received</small>
-            <b>{fmt(BigInt(run.shares), 7, 7)}</b>
+            <small>Received</small>
+            <b>{fmt(BigInt(run.shares), 7, 4)} index</b>
           </article>
         </div>
         <div className="op-rows keeper-steps">
@@ -97,19 +96,17 @@ export default function Keeper() {
           <dl>
             <div>
               <dt>Creator</dt>
-              <dd>{short(run.creator)}</dd>
+              <dd><AddressLink id={run.creator} /></dd>
             </div>
             <div>
               <dt>Keeper</dt>
-              <dd>{short(run.signer)}</dd>
+              <dd><AddressLink id={run.signer} /></dd>
             </div>
             <div>
               <dt>Settlement fee ceiling</dt>
-              <dd>{fmt(BigInt(run.feeStroops), 7, 7)} XLM</dd>
+              <dd>{fmt(BigInt(run.feeStroops), 7, 4)} XLM</dd>
             </div>
           </dl>
-          <p>Time-based rebalancing was tested locally.</p>
-
         </section>
       </aside>
     </div>

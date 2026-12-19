@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import {
-  ArrowLeft,
+  AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
   Check,
   Copy,
   ReceiptText,
@@ -31,6 +30,7 @@ import {
   type Identity,
   type VaultKey,
   type Launch,
+  parseLookup,
   within,
 } from "./directory";
 import { checkEntry, factoryId, launches } from "./directoryTrust";
@@ -93,32 +93,77 @@ function useLibrary(wallet?: string) {
 
 // Recorded examples are hints only. Verify the creator, ticker and expected ID
 // together before displaying targets. Opening the route rechecks independently.
-function BasketPreview({ entry }: { entry: Entry }) {
+// Verification state for one listed vault: the recorded basket shows until a live read replaces it.
+function useVerify(entry: Entry) {
   const [checked, setChecked] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const recorded = entry.vault === example.vault ? plan.components :
     entry.vault === keeper.vault ? ["AAPL", "MSFT"] : undefined;
   async function verify() {
     setBusy(true);
-    setFailed(false);
+    setFailed("");
     try {
       const { config, weights_bps } = await checkEntry(entry.creator, entry.symbol, entry.vault);
       setChecked(config.components.map((k, i) => k + " " + weights_bps[i] / 100 + "%").join(" · "));
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setFailed(plainError(e) || "Unable to verify");
     } finally {
       setBusy(false);
     }
   }
-  return <div className="dir-preview" role="status">
-    {checked ? <small><b>Verified targets</b> · {checked}</small> : <>
-      {recorded && <small>{recorded.join(" · ")} · recorded</small>}
-      <button disabled={busy} onClick={verify}>
-        {busy ? "Checking…" : failed ? "Unavailable · retry" : "Verify basket"}
-      </button>
-    </>}
-  </div>;
+  return { checked, busy, failed, recorded, verify };
+}
+
+function DirRow({ k, wallet, saved, toggle }: { k: Entry; wallet?: string; saved: boolean; toggle: () => void }) {
+  const v = useVerify(k);
+  return (
+    <div className="dir-row">
+      <div className="dir-symbol">
+        <strong>{k.symbol}</strong> {k.vault === example.vault && <em>Demo</em>}{" "}
+        {k.creator === wallet && <em>Yours</em>}
+        <small role="status">
+          {v.checked ? <><b>Verified</b> · {v.checked}</> : v.recorded ? v.recorded.join(" · ") + " · recorded" : ""}
+          {"seed" in k && (v.checked || v.recorded ? " · " : "") + "Seed " + usd7(k.seed, 0)}
+        </small>
+      </div>
+      <div className="dir-addresses">
+        <span title={k.creator + " · tickers can repeat, so check the creator"}>Creator {short(k.creator)}<CopyButton text={k.creator} label={"Copy creator of "+k.symbol}/></span>
+        <span title={k.vault}>Vault {short(k.vault)}<CopyButton text={k.vault} label={"Copy vault of "+k.symbol}/></span>
+      </div>
+      <div className="dir-actions">
+        {!v.checked && (
+          <button className="chip in" disabled={v.busy} title={v.failed || undefined} onClick={v.verify}>
+            {v.busy ? "Checking…" : v.failed ? <><AlertTriangle size={14} aria-hidden /> Can't verify · Retry</> : "Verify basket"}
+          </button>
+        )}
+        <a href={vaultRoute(k)} className="dir-open" aria-label={"Open "+k.symbol+" by "+short(k.creator)}>
+          Open <ArrowRight size={15} />
+        </a>
+        {"tx" in k && (
+          <a
+            className="icon-btn sm"
+            href={txUrl(k.tx)}
+            title={"Created " + utcTime(Date.parse(k.at) / 1000)}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={"Creation transaction for " + k.symbol + " by " + short(k.creator)}
+          >
+            <ReceiptText size={16} />
+          </a>
+        )}
+        {saved && (
+          <button
+            className="icon-btn sm dir-star"
+            aria-label={"Unsave " + k.symbol + " by " + short(k.creator)}
+            onClick={toggle}
+          >
+            <Star size={16} fill="currentColor" />
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function VaultDirectory({ wallet }: { wallet?: string }) {
@@ -138,7 +183,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
       },
       () => {
         if (!done)
-          fail("Could not load launches from testnet. Local lists and the demo link are still available.");
+          fail("Testnet unreachable");
       },
     );
     return () => {
@@ -159,17 +204,15 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
             ],
   );
   const query = search.trim().toUpperCase();
+  // "address ticker" typed into the filter opens that vault directly when nothing listed matches.
+  const lookup = parseLookup(search);
   const entries = [...rows.values()].filter((k) =>
     [k.symbol, k.vault, k.creator].some((t) => t.toUpperCase().includes(query)),
   );
   const saved = keys(library.saved);
   return (
     <div className="o7-factory">
-      <StudioHead title="Vault directory">
-        <a href={builderRoute} className="chip in">
-          <ArrowLeft size={15} /> Build
-        </a>
-      </StudioHead>
+      <StudioHead title="Vault directory" />
       <section className="card o7-directory">
         <div className="o7-split">
           <div className="o7-presets">
@@ -196,20 +239,24 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
           {tab === "Latest" || tab === "Mine" ? (
             <>
               <small>
-                {tab === "Mine" ? "Your local entries and recent factory events. " : ""}
                 {result
-                  ? (result.partial ? "First 200 launches · " : "Launches · ") + span(result.ledgers)
+                  ? (result.partial ? "First 200 · " : "") + span(result.ledgers).replace(/^last/, "Last")
                   : problem || "Reading Stellar testnet…"}
-                {tab === "Latest" ? " · sAI demo always listed" : ""}
               </small>
-              <button
-                className="icon-btn sm"
-                aria-label="Refresh directory"
-                disabled={!problem && !result}
-                onClick={() => reload((x) => x + 1)}
-              >
-                <RefreshCw size={15} />
-              </button>
+              {problem ? (
+                <button className="chip in" onClick={() => reload((x) => x + 1)}>
+                  <RefreshCw size={14} /> Retry
+                </button>
+              ) : (
+                <button
+                  className="icon-btn sm"
+                  aria-label="Refresh directory"
+                  disabled={!result}
+                  onClick={() => reload((x) => x + 1)}
+                >
+                  <RefreshCw size={15} />
+                </button>
+              )}
             </>
           ) : (
             <>
@@ -227,48 +274,20 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
           <button className="chip in" onClick={() => filter("")}>Clear filter</button>
         </div>}
         {notice && <p role="status">{notice}</p>}
-        {entries.length > 0 && <div className="dir-caution">
-          Tickers can repeat. Check both addresses; opening rechecks the registry and code.
-        </div>}
         {entries.map((k) => (
-          <div key={ownerKey(k)} className="dir-row">
-            <div className="dir-symbol">
-              <strong>{k.symbol}</strong> {k.vault === example.vault && <em>Demo</em>}{" "}
-              {k.creator === wallet && <em>Yours</em>}
-              <BasketPreview key={k.vault} entry={k} />
-              {"seed" in k && <small>Initial liquidity {usd7(k.seed, 0)}</small>}
-            </div>
-            <div className="dir-addresses">
-              <span title={k.creator}>Creator {short(k.creator)}<CopyButton text={k.creator} label={"Copy creator of "+k.symbol}/></span>
-              <span title={k.vault}>Vault {short(k.vault)}<CopyButton text={k.vault} label={"Copy vault of "+k.symbol}/></span>
-            </div>
-            <a href={vaultRoute(k)} className="dir-open" aria-label={"Open "+k.symbol+" by "+short(k.creator)}>
-              Open <ArrowUpRight size={15} />
-            </a>
-            {"tx" in k && (
-              <a
-                className="icon-btn sm"
-                href={txUrl(k.tx)}
-                title={"Created " + utcTime(Date.parse(k.at) / 1000)}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={"Creation transaction for " + k.symbol + " by " + short(k.creator)}
-              >
-                <ReceiptText size={16} />
-              </a>
-            )}
-            {saved.has(ownerKey(k)) && (
-              <button
-                className="icon-btn sm dir-star"
-                aria-label={"Unsave " + k.symbol + " by " + short(k.creator)}
-                onClick={() => edit("toggle", k)}
-              >
-                <Star size={16} fill="currentColor" />
-              </button>
-            )}
-          </div>
+          <DirRow key={ownerKey(k)} k={k} wallet={wallet} saved={saved.has(ownerKey(k))} toggle={() => edit("toggle", k)} />
         ))}
-        {!query && (tab === "Latest" || tab === "Mine") && entries.every((k) => k.vault === example.vault) && (
+        {!entries.length && lookup && (
+          <a href={vaultRoute(lookup)} className="dir-row dir-new">
+            <Search size={18} aria-hidden />
+            <span>
+              <strong>Open {lookup.symbol} by {short(lookup.creator)}</strong>
+              <small>Opening checks the registry and code first.</small>
+            </span>
+            <ArrowRight size={16} aria-hidden />
+          </a>
+        )}
+        {((!query && (tab === "Latest" || tab === "Mine") && entries.every((k) => k.vault === example.vault)) || (query && !entries.length && !lookup)) && (
           <a href={builderRoute} className="dir-row dir-new">
             <Plus size={18} aria-hidden />
             <span>
@@ -278,21 +297,15 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
             <ArrowRight size={16} aria-hidden />
           </a>
         )}
-        {!entries.length && (
+        {!entries.length && !query && (
           <p role="status">
-            {query
-              ? "No matching entries."
-              : tab === "Saved"
-                ? "Open a verified vault and tap Save to keep it here."
-                : tab === "Recent"
-                  ? "Your last 12 verified vaults will appear here."
-                  : "No launches found in this list."}
+            {tab === "Saved"
+              ? "Open a verified vault and tap Save to keep it here."
+              : tab === "Recent"
+                ? "Your last 12 verified vaults will appear here."
+                : "No launches found in this list."}
           </p>
         )}
-        <p>
-          For older vaults, use the creator
-          and ticker lookup in <a href={builderRoute}>Build</a>.
-        </p>
       </section>
     </div>
   );
@@ -337,7 +350,7 @@ function Bookmark({ item, wallet }: { item: VaultKey; wallet?: string }) {
             {copied ? "Copied" : "Copy link"}
           </button>
           <a className="chip in" href={registryRoute}>
-            Directory <ArrowUpRight size={14} />
+            Vault directory
           </a>
         </div>
       </div>
@@ -386,15 +399,15 @@ export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) 
       done = true;
     };
   }, [creator, symbol, seq]);
+  // The record's own plan, labelled as such, so a failed check still shows what the vault holds.
+  const recordedPlan = entry !== "invalid" && entry.creator === example.creator && entry.symbol === example.symbol;
+  // A guard rollover is a known, temporary state: say when it ends, and keep the full reason on hover.
+  const rollover = /previous price guard/.test(problem);
   if (!item)
     return (
       <div className="o7-factory">
-      <StudioHead title={symbol || "Vault"} sub="Index vault on testnet">
-        <a className="chip in" href={builderRoute}>
-          <ArrowLeft size={14} /> Build
-        </a>
-      </StudioHead>
-      <section className="card center o7-directory">
+      <StudioHead title={symbol || "Vault"} sub="Index vault on testnet" />
+      <section className="card o7-directory dir-check">
         {receipt && (
           <a href={txUrl(receipt)} target="_blank" rel="noreferrer">
             Created · View transaction
@@ -405,20 +418,33 @@ export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) 
             Invalid vault link. Check the public creator address and ticker.
           </p>
         ) : problem ? (
-          <>
-            <p className="down" role="alert">
-              Unable to verify {symbol}. {problem}
-            </p>
-            <button className="chip in" onClick={() => reload((x) => x + 1)}>
-              <RefreshCw size={14} /> Retry verification
-            </button>
-          </>
+          <p className="down" role="alert" title={problem}>
+            <AlertTriangle size={16} aria-hidden />
+            {rollover ? "Unable to verify " + symbol + " until the factory updates at next market open." : "Unable to verify " + symbol + ". " + problem}
+          </p>
         ) : (
           <p role="status">
             <LoaderCircle size={16} className="spin-ico" /> Checking registry, code and policy for {symbol}…
           </p>
         )}
-        <a className="chip in" href={registryRoute}>Vault directory</a>
+        <div className="dir-check-act">
+          {problem && (
+            <button className="chip in" onClick={() => reload((x) => x + 1)}>
+              <RefreshCw size={14} /> Retry verification
+            </button>
+          )}
+          <a className="chip in" href={registryRoute}>Vault directory</a>
+        </div>
+        {recordedPlan && (
+          <dl className="dir-recorded">
+            <dt>Recorded plan · not verified</dt>
+            <dd>{plan.components.map((k, i) => k + " " + plan.weights_bps[i] / 100 + "%").join(" · ")}</dd>
+            <dt>Creator</dt>
+            <dd title={example.creator}>{short(example.creator)}</dd>
+            <dt>Vault</dt>
+            <dd title={example.vault}>{short(example.vault)}</dd>
+          </dl>
+        )}
       </section>
       </div>
     );
@@ -430,9 +456,6 @@ export function VerifiedVault({ entry, account, onboard, receipt }: VaultProps) 
       ticker={item.symbol}
       account={account}
       onboard={onboard}
-      back={() => {
-        location.hash = builderRoute;
-      }}
       toolbar={<Bookmark item={item} wallet={account?.address} />}
       launchTx={receipt}
     />

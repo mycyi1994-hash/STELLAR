@@ -1,6 +1,14 @@
 /* Studio skin for the Guard lab (scoped as .app[data-tab="studio"], like studio.css) */
-.app[data-tab="studio"] .olab .olab-tour { border-radius: 10px; min-height: 40px; border: 0; background: var(--cta); color: var(--cta-ink); font-weight: 700; box-shadow: 0 6px 18px var(--cta-shadow); }
+/* the tour is a secondary action: the band and the verdict are the page's focus, so no yellow button here */
+.app[data-tab="studio"] .o7-studio .olab .olab-tour:hover:enabled { background: var(--panel); }
 @media (min-width: 931px) { .app[data-tab="studio"] .olab-body { grid-template-columns: 220px minmax(0, 1fr); gap: 20px; } }
+/* Pass and Stop: tokens that hold >= 3:1 against the card in both themes (these win over the old light
+   overrides in theme.css), and two heights, so the band also reads without colour */
+.app[data-tab="studio"] .olab { --olab-pass: var(--green); --olab-stop: var(--hold); }
+.app[data-tab="studio"] .olab .olab-band i { height: 40%; background: var(--olab-stop); }
+.app[data-tab="studio"] .olab .olab-band i.olab-pass { height: 100%; background: var(--olab-pass); }
+.app[data-tab="studio"] .olab .olab-ruler small i { width: 4px; height: 12px; border-radius: 2px; background: var(--olab-pass); }
+.app[data-tab="studio"] .olab .olab-ruler small i + i { height: 5px; background: var(--olab-stop); }
 .app[data-tab="studio"] .olab .olab-console { padding: 22px 24px 20px; }
 @media (max-width: 660px) { .app[data-tab="studio"] .olab .olab-console { padding: 16px; } }
 @media (pointer: coarse) { .app[data-tab="studio"] .o7-studio .olab .olab-tour { min-height: 44px; } }
@@ -13,13 +21,14 @@
 .olab :focus-visible { outline:2px solid var(--yellow); outline-offset:3px; }
 .olab button:disabled { opacity:.65; }
 .olab-pager,.olab-ruler>div:not(.olab-band),.olab-output,.olab-verdict,.olab h3,.olab-evidence a,.olab-checks,.olab-checks span { display:flex; align-items:center; gap:10px; }
-.olab .olab-tour { background:var(--yellow); color:#111; border:0; min-height:42px; min-width:118px; flex-shrink:0; }
-.olab .olab-tour:hover:enabled { background:#ffea78; }
-.olab-body { display:grid; grid-template-columns:230px minmax(0,1fr); gap:22px; align-items:start; }
-.olab-body nav,.olab-content { display:grid; gap:6px; }
-.olab-content { gap:16px; min-width:0; }
+.olab .olab-tour { min-width:118px; flex-shrink:0; }
+/* the scenario list and the console share one row (the list scrolls inside it); the evidence strip spans both */
+.olab-body { display:grid; grid-template-columns:230px minmax(0,1fr); gap:22px; align-items:stretch; }
+.olab-body nav { display:grid; gap:6px; align-content:start; overflow:auto; min-height:0; }
+.olab-body > .olab-console { min-width:0; }
 .olab-body nav button { gap:12px; justify-content:flex-start; font-size:14px; color:var(--text-soft); font-weight:600; min-height:49px; border-radius:14px; border:1px solid transparent; background:transparent; }
-.olab-body nav small { margin-left:auto; font-size:12px; color:var(--muted); }
+.olab-body nav i { margin-left:auto; flex:none; width:6px; height:6px; border-radius:999px; background:var(--olab-stop); }
+.olab-body nav i.olab-dot-pass { background:var(--olab-pass); }
 .olab-body nav button[aria-pressed=true] { background:var(--panel-2); border-color:var(--line); color:var(--text); }
 .olab-body nav button[aria-pressed=true] svg { color:var(--text); }
 .olab .olab-console { padding:24px 28px 20px; }
@@ -32,46 +41,55 @@
 .olab-ruler>div { justify-content:space-between; }
 .olab-ruler label { font-size:14px; color:var(--text-soft); line-height:1.45; font-weight:600; }
 .olab-ruler output { color:var(--text); font-size:28px; letter-spacing:-.03em; font-weight:700; }
-.olab-band { display:flex; position:relative; gap:3px; margin:15px 9px 0; height:26px; }
-.olab-band i { flex:1; background:#775134; border-radius:999px; }
-.olab-band i.olab-pass { background:#28684f; }
+.olab-band { display:flex; align-items:flex-end; position:relative; gap:3px; margin:15px 9px 0; height:26px; }
+.olab-band i { flex:1; border-radius:999px; }
 .olab-band b { position:absolute; background:var(--yellow); border-radius:999px; width:3px; margin-left:-1.5px; inset-block:-4px; }
 .olab-ruler input { width:100%; margin:0; cursor:ew-resize; accent-color:var(--yellow); height:30px; }
 .olab-ruler small { color:var(--text-soft); font-size:12px; display:flex; align-items:center; gap:5px; }
-.olab-ruler small i { width:7px; height:7px; border-radius:999px; background:var(--green); }
-.olab-ruler small i+i { margin-left:8px; background:var(--hold); }
+.olab-ruler small i+i { margin-left:8px; }
 .olab-output { justify-content:space-between; flex-wrap:wrap; }
 .olab-verdict>span { width:60px; height:60px; display:grid; place-items:center; color:var(--hold); background:#39291c; border-radius:22px; }
 .olab-ok .olab-verdict>span { color:var(--green); background:#11362b; }
-.olab-verdict small { font-size:12px; font-weight:700; letter-spacing:.08em; color:var(--muted); }
 .olab-verdict strong { display:block; font-size:28px; line-height:1.2; letter-spacing:-.045em; }
 .olab dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); background:var(--panel-2); border-radius:14px; padding:16px 0; }
 .olab dl>div { padding-left:18px; }
 .olab dl>div+div { border-left:1px solid #30303f; }
 .olab dt { font-size:12px; color:var(--text-soft); }
 .olab dd { font-size:19px; font-weight:700; letter-spacing:-.02em; margin-top:5px; }
+/* phones: label and value on one line per fact, so no label wraps and the values share a baseline */
+@media(max-width:400px) {
+ .app[data-tab="studio"] .olab dl { grid-template-columns:minmax(0,1fr); }
+ .app[data-tab="studio"] .olab dl > div { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:9px 12px; }
+ .app[data-tab="studio"] .olab dl > div > dd { margin:0; text-align:right; }
+}
 .olab-checks { flex-wrap:wrap; margin-top:16px; column-gap:18px; row-gap:7px; font-size:12px; }
 .olab-checks span { color:var(--hold); gap:5px; }
 .olab-checks .olab-ok,.olab-verify strong { color:var(--st-ok, var(--green-ink)); }
 .olab-checks .olab-skip { color:var(--muted); }
-.olab-evidence { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
-.olab-evidence.olab-wide { grid-template-columns:1fr; }
-.olab-evidence section { border:1px solid var(--line); border-radius:22px; padding:19px 21px; }
-.olab h3 { font-size:16px; gap:8px; }
-.olab h3 svg { color:var(--muted); }
-.olab-evidence p { color:var(--text-soft); margin:9px 0 12px; font-size:14px; line-height:1.5; }
-.olab-evidence div { display:flex; flex-wrap:wrap; gap:9px 17px; }
-.olab-evidence a,.olab-verify strong { gap:5px; text-decoration:none; font-size:14px; font-weight:600; }
-.olab-evidence a:hover { text-decoration:underline; }
-.olab-evidence p[role=alert] { color:var(--hold); margin-bottom:0; }
+/* evidence strip: recorded runs left, the testnet check right, one border */
+.olab-strip { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 24px;
+  min-height:58px; padding:8px 16px; border:1px solid var(--line); border-radius:14px; font-size:14px; }
+.olab-archive, .olab-verify, .olab-verify > div { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; min-width:0; }
+.olab-archive > span { color:var(--muted); }
+.olab-verify { margin-left:auto; justify-content:flex-end; }
+.olab-verify > div { flex-wrap:nowrap; }
+.olab-strip a,.olab-verify strong { display:inline-flex; align-items:center; gap:5px; text-decoration:none; font-size:14px; font-weight:600; white-space:nowrap; }
+.olab-strip a:hover { text-decoration:underline; }
+.olab-verify p { flex-basis:100%; margin:0; text-align:right; color:var(--muted); font-size:14px; }
+.olab-verify p[role=alert] { color:var(--hold); }
+.olab-verify .olab-stale strong { color:var(--muted); }
 @media(max-width:930px) {
- .olab-body { grid-template-columns:minmax(0,1fr); }
+ .olab-body { grid-template-columns:minmax(0,1fr); gap:16px; }
+ .olab-strip { padding:8px 14px; }
+ .olab-verify { margin-left:0; justify-content:flex-start; }
+ .olab-verify p { text-align:left; }
  .olab-body nav { display:none; }
  .olab-pager h2 { display:none; }
  .olab-pager select { display:block; flex:1; min-width:0; border-radius:10px; padding:9px; cursor:pointer; }
 }
 @media(max-width:600px) {
  .olab .olab-console { padding:16px; }
+ .olab-verify > div { flex-wrap:wrap; }
  .olab-pager { gap:6px; }
  .olab-pager b { margin:0; font-size:12px; white-space:nowrap; }
  .olab-pager select { padding:9px 4px; }
@@ -87,8 +105,6 @@
  .olab dt { font-size:12px; }
  .olab dd { font-size:14px; }
  .olab-checks { font-size:12px; margin-top:13px; column-gap:10px; }
- .olab-evidence { grid-template-columns:minmax(0,1fr); }
- .olab-evidence section { padding:16px; }
 }
 @media(max-width:355px) {
  .olab-pager b { display:none; }
@@ -98,3 +114,5 @@
 }
 
 .olab .olab-output + dl { margin-top: 16px; }
+
+.app[data-tab="studio"] .olab-strip { background: var(--panel); box-shadow: var(--st-card-shadow); }
