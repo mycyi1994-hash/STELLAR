@@ -101,8 +101,12 @@ export function App() {
   }, [restoreMe]);
 
   const marketRequest = useRef(0);
+  // A read can take up to 20 s on a slow testnet, longer than the 10 s poll: the poll skips while one
+  // runs, so a late answer is never discarded by the next poll.
+  const marketBusy = useRef(false);
   const loadMarket = useCallback(async () => {
     const id = ++marketRequest.current;
+    marketBusy.current = true;
     try {
       let timeout: number | undefined;
       const deadline = new Promise<never>((_,reject)=>{
@@ -119,6 +123,8 @@ export function App() {
       console.warn("market read failed:", explainError(e));
       setMErr(explainError(e));
       return null;
+    } finally {
+      if (id === marketRequest.current) marketBusy.current = false;
     }
   }, [restoreMe]);
   const loadLog = useCallback(async () => {
@@ -185,7 +191,7 @@ export function App() {
 
   useEffect(() => {
     loadMarket();
-    const t = setInterval(loadMarket, 10_000);
+    const t = setInterval(() => { if (!marketBusy.current) loadMarket(); }, 10_000);
     return () => clearInterval(t);
   }, [loadMarket]);
   useEffect(() => {

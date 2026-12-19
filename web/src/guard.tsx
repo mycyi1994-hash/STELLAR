@@ -6,7 +6,7 @@ import { ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, 
 import { BLEND, C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
 import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, age, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, until, useNarrow } from "./lib";
-import { marketNotice, type MarketNotice } from "./marketStatus";
+import { isClosed, marketNotice, type MarketNotice } from "./marketStatus";
 import { Head } from "./ui";
 import { Badge, Pt } from "./viz";
 import { GapChart, GapScale } from "./guardChart";
@@ -124,7 +124,7 @@ function verdict(m: Market, now: number): MarketNotice {
     case "closed": {
       const t = Number(n.next_open ?? 0);
       const opens = t > now ? `Opens ${nyTime(t).replace(" New York", "\u00a0New\u00a0York")} (in\u00a0${nb(until(t, now))}). ` : "";
-      return { ...notice, detail: `${opens}Orders wait until then.` };
+      return { ...notice, detail: `${opens}You can queue a buy now; it fills at the open.` };
     }
     case "open":
       return { ...notice, title: "Orders fill now", detail: `All ${m.components.length} stocks priced within ${limit} by two sources.` };
@@ -180,7 +180,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
         <p className="guard-reason">{notice.detail}</p>
         {/* the page's one yellow action: buy when orders fill, otherwise practise while they wait */}
         <div className="gd-acts">
-          {notice.state === "open" ? <a className="gd-cta" href="#market">Buy sMAG7</a> : <a className="gd-cta" href="#demo">Practice</a>}
+          {notice.state === "open" ? <a className="gd-cta" href="#market">Buy sMAG7</a> : notice.state === "paused" ? <a className="gd-cta" href="#demo">Practice</a> : <a className="gd-cta" href="#market">Queue a buy</a>}
           <a className="text-link" href="#studio/proof">Proof center <ArrowUpRight size={15} /></a>
         </div>
       </div>
@@ -340,6 +340,7 @@ function ymdAfter(y: number, m: number, d: number, n: number): [number, number, 
 /* ---------- each stock's price gap now ---------- */
 function GapNow({ m, now }: { m: Market; now: number }) {
   const [prices, setPrices] = useState(false);
+  const closed = isClosed(m.nav);
   const limit = gapLimit(now);
   const scale = Math.max(limit * 1.5, ...m.components.map((c) => c.gap_bps));
   const limitAt = `${(limit / scale) * 100}%`;
@@ -360,7 +361,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
     return !!(p && shared && (p.price !== shared.price || p.check !== shared.check));
   };
   return (
-    <div className="card gd-agree">
+    <div className={"card gd-agree" + (closed ? " closed" : "")}>
       <Head icon={<Scale size={18} />} title="Price gap by stock" right={
         <button className="gap-switch" aria-pressed={prices} onClick={() => setPrices(!prices)}>
           {prices ? "Show gap bars" : "Compare source prices"}
@@ -368,8 +369,8 @@ function GapNow({ m, now }: { m: Market; now: number }) {
       } />
       {shared && (
         <p className="gd-sub">
-          {SOURCE[shared.price]} vs {SOURCE[shared.check]}
-          {shared.spare !== undefined && <> · {SOURCE[shared.spare]} on standby</>}
+          {closed && <>Last prices · checked at open · </>}{SOURCE[shared.price]} vs {SOURCE[shared.check]}
+          {shared.spare !== undefined && !closed && <> · {SOURCE[shared.spare]} on standby</>}
         </p>
       )}
       {prices ? (
@@ -430,7 +431,9 @@ function GapHistory({ hist: given, now, live }: { hist: History | null; now: num
     let peak = -1;
     const add = (t: number, v: number) => {
       pts.push({ t, v });
-      if (inSession(hist.sessions, t)) {
+      // The first sample at an open still carries the closed-market price: count a sample as open
+      // only when the one before it was too.
+      if (inSession(hist.sessions, t) && inSession(hist.sessions, t - hist.step)) {
         open++;
         if (v <= gapLimit(t) / 100) under++;
         peak = Math.max(peak, v);
@@ -471,7 +474,7 @@ function GapHistory({ hist: given, now, live }: { hist: History | null; now: num
         <>
           <div className="gaphist-top">
             <div className="gd-stat">
-              <small>{hover || live === null ? nyTime(shown.t, { date: true }) : "Now"}</small>
+              <small>{hover || live === null ? nyTime(shown.t, { date: true }) : shownOpen ? "Now" : "Last"}</small>
               <b className={!shownOpen ? "off" : shown.v > limit ? "down" : ""}>{shown.v.toFixed(2)}%</b>
             </div>
             <div className="gd-stat" title="Largest gap while the market was open, in this range">
