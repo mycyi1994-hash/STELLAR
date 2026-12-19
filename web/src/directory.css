@@ -66,3 +66,10 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* the factory update at market open: a calm status, not an error */
+.app[data-tab="studio"] .o7-studio .dir-check p.dir-later { align-items: flex-start; color: var(--muted); }
+.app[data-tab="studio"] .o7-studio .dir-check p.dir-later svg { margin-top: 3px; }
+.dir-later > span { display: grid; gap: 2px; }
+.dir-later small { display: block; }
+.app[data-tab="studio"] .o7-studio .dir-actions .dir-wait { color: var(--muted); font-size: 14px; font-weight: 600; }

@@ -1,8 +1,13 @@
 import { expect, test } from "@playwright/test";
 import example from "../../deployments/factory-example-testnet.json" with { type: "json" };
 import preset from "../../docs/factory-example.json" with { type: "json" };
+import factory from "../../deployments/factory-testnet.json" with { type: "json" };
+import testnet from "../../deployments/testnet.json" with { type: "json" };
 
 const route = "#studio/factory/" + example.creator + "/" + example.symbol;
+// Until the factory update at market open, Studio's factory names the previous guard: vaults say when
+// they verify instead of offering a check that cannot pass.
+const behind = factory.guard !== testnet.contracts.guard;
 
 for (const width of [320, 1160]) {
   test("import and validate baskets, browse a local list offline at " + width, async ({ page }) => {
@@ -51,11 +56,15 @@ for (const width of [320, 1160]) {
     await expect(page.getByText(/last 12/)).toBeVisible();
     await page.getByRole("button", { name: "Saved", exact: true }).click();
     await expect(page.locator(".dir-open")).toHaveAttribute("href", route);
-    await page.getByRole("button", {name: "Verify basket"}).click();
-    await expect(page.getByRole("button", {name: "Can't verify · Retry"})).toBeVisible();
+    if (behind) await expect(page.getByText("Verifies at market open")).toBeVisible();
+    else {
+      await page.getByRole("button", {name: "Verify basket"}).click();
+      await expect(page.getByRole("button", {name: "Can't verify · Retry"})).toBeVisible();
+    }
     await assertWidth();
     await page.locator(".dir-open").click();
-    await expect(page.getByRole("alert")).toContainText("Unable to verify", { timeout: 30000 });
+    if (behind) await expect(page.getByText("verifies after the factory update at market open")).toBeVisible();
+    else await expect(page.getByRole("alert")).toContainText("Unable to verify", { timeout: 30000 });
     await expect(page.getByText("Confirm on testnet")).toHaveCount(0);
     await page.goto("./" + route + "/send");
     await expect(page.getByRole("alert")).toContainText("Invalid vault link");
