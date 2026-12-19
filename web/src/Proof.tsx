@@ -217,7 +217,8 @@ export default function Proof(props: StudioProps) {
   return (
     <div className={"o7-factory proof-page" + (open ? " has-run" : "")}>
       <StudioHead title="Proof" sub="Testnet reads · no signature needed" />
-      <ProofBoard market={props.market} />
+      {/* An open record is the whole page; closing it brings the live checks back. */}
+      {!open && <ProofBoard market={props.market} />}
       <Records {...props} />
     </div>
   );
