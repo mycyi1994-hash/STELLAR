@@ -307,7 +307,7 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
             </span>
           ))}
           {days.map((d, i) => {
-            const label = `${MON[d.m - 1]} ${d.d} · ${d.kind === "holiday" ? (FIXED_HOLIDAY[`${d.m}-${d.d}`] ?? "Holiday") + ", closed" : d.kind === "early" ? "Closes 13:00" : d.kind === "weekend" ? "Weekend" : d.kind === "unknown" ? "Not in the saved history" : "Open"}`;
+            const label = `${d.today ? "Today · " : ""}${MON[d.m - 1]} ${d.d} · ${d.kind === "holiday" ? (FIXED_HOLIDAY[`${d.m}-${d.d}`] ?? "Holiday") + ", closed" : d.kind === "early" ? "Closes 13:00" : d.kind === "weekend" ? "Weekend" : d.kind === "unknown" ? "Not in the saved history" : "Open"}`;
             const newMonth = i > 0 && d.d === 1;
             return (
               <div key={d.t} className={`cal-day ${d.kind}${d.today ? " today" : ""}${d.past ? " past" : ""}`} aria-label={label} role="img">

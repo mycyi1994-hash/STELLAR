@@ -327,7 +327,7 @@ export function App() {
             <Server size={28} />
             <p>{mSlow ? "Stellar testnet is slow · still trying" : "Stellar testnet unreachable"}</p>
             <a href="#demo">Practice</a>
-            <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>
+            {!mSlow && <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>}
           </div>
         );
         return tab === "guard" ? <GuardOffline hist={hist} now={now}>{card}</GuardOffline> : tab === "pool" ? <PoolOffline>{card}</PoolOffline> : <PortfolioOffline me={me ?? null}>{card}</PortfolioOffline>;

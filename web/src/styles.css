@@ -389,7 +389,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .hero.wait .hero-word b, .hero.paused .hero-word b { color: var(--yellow); }
 .src { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--muted); text-decoration: none; padding: 5px 10px; border-radius: 999px; background: var(--panel-2); }
 .src:hover { color: var(--yellow); }
-.dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.6s infinite; }
+.dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--green); animation: pulse 1.6s 6; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .cal-grid.skel { min-height: 160px; border-radius: 14px; background: linear-gradient(90deg, var(--panel-2), #1f1f2b, var(--panel-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
