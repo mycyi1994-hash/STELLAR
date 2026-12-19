@@ -54,7 +54,9 @@ export function GapChart(p: {
     for (const q of pts) if (q.v > hiV) hiV = q.v;
     hiV = Math.max(hiV, hline * 1.15);
     hiV += hiV * 0.08;
-    const x = (t: number) => ((t - t0) / (t1 - t0 || 1)) * w;
+    // The last 6 px are kept free so the "now" dot is not cut by the chart's edge.
+    const span = w - 6;
+    const x = (t: number) => ((t - t0) / (t1 - t0 || 1)) * span;
     const y = (v: number) => pad + (1 - v / hiV) * (height - 2 * pad);
     const segs = runs(pts, 2 * step);
     const line = segs.map((s) => s.map((r, i) => `${i ? "L" : "M"}${x(r.t).toFixed(1)},${y(r.v).toFixed(1)}`).join("")).join("");
@@ -64,15 +66,20 @@ export function GapChart(p: {
       .join("");
     // A sample with no neighbour on either side is a dot, not a line.
     const dots = segs.filter((s) => s.length === 1).map((s) => s[0]);
-    const openRects = open.filter(([a, b]) => b > t0 && a < t1).map(([a, b]) => [x(Math.max(a, t0)), x(Math.min(b, t1))] as [number, number]);
+    const rects = (list: [number, number][]) =>
+      list.filter(([a, b]) => b > t0 && a < t1).map(([a, b]) => [x(Math.max(a, t0)), x(Math.min(b, t1))] as [number, number]);
+    // The first sample at an open still carries the closed-market price, so the yellow (checked) line
+    // starts one step after each open, as the 1M figure does. The hatching keeps the real hours.
+    const checked = open.map(([a, b]) => [a + step, b] as [number, number]);
+    const openRects = rects(checked);
     const shut: [number, number][] = [];
     let cur = 0;
-    for (const [a, b] of openRects) {
+    for (const [a, b] of rects(open)) {
       if (a > cur) shut.push([cur, a]);
       cur = Math.max(cur, b);
     }
     if (cur < w) shut.push([cur, w]);
-    return { x, y, line, area, dots, openRects, shut, t0, t1, isOpen: (t: number) => open.some(([a, b]) => t >= a && t < b) };
+    return { x, y, line, area, dots, openRects, shut, t0, t1, isOpen: (t: number) => checked.some(([a, b]) => t >= a && t < b) };
   }, [pts, w, height, hline, step, open]);
 
   const inspect = (i: number) => {
@@ -82,7 +89,7 @@ export function GapChart(p: {
   const pick = (clientX: number) => {
     if (!geo || !ref.current) return;
     const r = ref.current.getBoundingClientRect();
-    const t = geo.t0 + ((clientX - r.left) / r.width) * (geo.t1 - geo.t0);
+    const t = geo.t0 + Math.min(1, (clientX - r.left) / Math.max(1, r.width - 6)) * (geo.t1 - geo.t0);
     let a = 0;
     let b = pts.length - 1;
     while (a < b) {

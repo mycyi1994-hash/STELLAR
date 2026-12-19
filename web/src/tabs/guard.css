@@ -129,7 +129,7 @@
 .app[data-tab="guard"] .guard-tab .cal-grid { gap: 6px; flex: 1 0 auto; grid-template-rows: auto repeat(3, 1fr); }
 .app[data-tab="guard"] .guard-tab .cal-grid.skel { min-height: 226px; border-radius: 12px; background: var(--panel-2); animation: none; }
 .app[data-tab="guard"] .guard-tab .cal-wd { font-size: 13px; font-weight: 600; color: var(--muted); padding-bottom: 2px; }
-.app[data-tab="guard"] .guard-tab .cal-day { gap: 7px; padding: 9px 5px 7px; border-radius: 12px; background: none; border: 1px solid var(--hair); }
+.app[data-tab="guard"] .guard-tab .cal-day { grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 7px; padding: 9px 5px 7px; border-radius: 12px; background: none; border: 1px solid var(--hair); }
 .app[data-tab="guard"] .guard-tab .cal-day.open, .app[data-tab="guard"] .guard-tab .cal-day.early { background: var(--panel-2); border-color: transparent; }
 .app[data-tab="guard"] .guard-tab .cal-day.weekend { opacity: 1; border-color: transparent; }
 .app[data-tab="guard"] .guard-tab .cal-day.weekend b { color: var(--muted); font-weight: 600; }
@@ -144,8 +144,7 @@
 .app[data-tab="guard"] .guard-tab .cal-day.today { opacity: 1; box-shadow: 0 0 0 2px var(--accent); border-color: transparent; }
 .app[data-tab="guard"] .guard-tab .cal-day b { font-size: 15px; font-weight: 800; white-space: nowrap; }
 .app[data-tab="guard"] .guard-tab .cal-mo { color: var(--muted); font-weight: 600; }
-.app[data-tab="guard"] .guard-tab .cal-day small { font-size: 13px; font-weight: 600; line-height: 1.2; min-height: 14px; color: var(--muted); white-space: nowrap; }
-.app[data-tab="guard"] .guard-tab .cal-short { display: none; }
+.app[data-tab="guard"] .guard-tab .cal-day small { font-size: 13px; max-width: 100%; overflow: hidden; font-weight: 600; line-height: 1.2; min-height: 14px; color: var(--muted); white-space: nowrap; }
 .app[data-tab="guard"] .guard-tab .cal-day.holiday small { color: color-mix(in srgb, var(--red) 78%, var(--text)); }
 .app[data-tab="guard"] .guard-tab .cal-day.early small { color: var(--accent-ink); }
 .app[data-tab="guard"] .guard-tab .cal-day.today small { color: var(--accent-ink); }
@@ -366,11 +365,10 @@
 }
 /* 320px: "Today" and "13:00" no longer fit a day cell; the ring, the now-marker and the short bar carry them */
 @media (max-width: 370px) {
-  .app[data-tab="guard"] .guard-tab .cal-day.today small { visibility: hidden; }
+  .app[data-tab="guard"] .guard-tab .cal-day.today small, .app[data-tab="guard"] .guard-tab .cal-day.early small { visibility: hidden; }
   .app[data-tab="guard"] .gd-sk-hero { min-height: 504px; }
   .app[data-tab="guard"] .gd-sk-panel { min-height: 506px; }
   .app[data-tab="guard"] .gd-hist-wait { height: 307px; }
-  .app[data-tab="guard"] .guard-tab .cal-day.early small { letter-spacing: -.03em; }
 }
 /* narrow phones: a check's note ("Closes in 5h 20m") goes under its value, so the name keeps its room */
 @media (max-width: 360px) {
@@ -400,11 +398,6 @@
   .app[data-tab="guard"] .guard-tab .contracts a, .app[data-tab="guard"] .guard-tab .proof li > a { min-height: 44px; }
 }
 
-/* A holiday name fits its day cell only on a wide card; narrower, the red cell and the legend carry it. */
-@media (max-width: 1279px) {
-  .app[data-tab="guard"] .guard-tab .cal-long { display: none; }
-  .app[data-tab="guard"] .guard-tab .cal-short { display: inline; }
-}
 /* Closed market: the bars are the last prices, not a live check. */
 .app[data-tab="guard"] .gd-agree.closed .gap-bar > span { background: var(--gd-off, var(--muted)); }
 .app[data-tab="guard"] .gd-agree.closed .gap-val { color: var(--muted); }

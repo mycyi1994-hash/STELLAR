@@ -77,6 +77,8 @@ async function readSources(assets: string[]): Promise<Pick[] | undefined> {
 }
 
 export async function readMarket(vault = C.vault): Promise<Market> {
+  // The guard's client loads alongside the vault's, so the dollar and source reads start at once.
+  if (vault === C.vault) reader(C.guard).catch(() => undefined);
   const v = await reader(vault);
   const [nav, components, pool, fills] = await Promise.all([
     res<NavInfo>(v.nav_info()),

@@ -124,7 +124,7 @@ function verdict(m: Market, now: number): MarketNotice {
     case "closed": {
       const t = Number(n.next_open ?? 0);
       const opens = t > now ? `Opens ${nyTime(t).replace(" New York", "\u00a0New\u00a0York")} (in\u00a0${nb(until(t, now))}). ` : "";
-      return { ...notice, detail: `${opens}You can queue a buy now; it fills at the open.` };
+      return { ...notice, detail: `${opens}Queued buys fill then.` };
     }
     case "open":
       return { ...notice, title: "Orders fill now", detail: `All ${m.components.length} stocks priced within ${limit} by two sources.` };
@@ -301,8 +301,7 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
             </span>
           ))}
           {days.map((d, i) => {
-            const label = `${MON[d.m - 1]} ${d.d} · ${d.kind === "holiday" ? "Holiday" : d.kind === "early" ? "Closes 13:00" : d.kind === "weekend" ? "Weekend" : d.kind === "unknown" ? "Not in the saved history" : "Open"}`;
-            const holiday = FIXED_HOLIDAY[`${d.m}-${d.d}`];
+            const label = `${MON[d.m - 1]} ${d.d} · ${d.kind === "holiday" ? (FIXED_HOLIDAY[`${d.m}-${d.d}`] ?? "Holiday") + ", closed" : d.kind === "early" ? "Closes 13:00" : d.kind === "weekend" ? "Weekend" : d.kind === "unknown" ? "Not in the saved history" : "Open"}`;
             const newMonth = i > 0 && d.d === 1;
             return (
               <div key={d.t} className={`cal-day ${d.kind}${d.today ? " today" : ""}${d.past ? " past" : ""}`} aria-label={label} role="img">
@@ -314,7 +313,7 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
                   {d.today && nowF >= 0 && nowF <= 1 && <em style={{ left: `${nowF * 100}%` }} />}
                 </span>
                 <small>
-                  {d.kind === "holiday" ? <><span className="cal-long">{holiday ?? "Holiday"}</span><span className="cal-short">Off</span></>
+                  {d.kind === "holiday" ? "Off"
                     : d.kind === "early" ? "13:00"
                     : d.today ? "Today" : " "}
                 </small>
