@@ -57,7 +57,7 @@
 .app[data-tab="studio"] .olab { --olab-pass: var(--green); --olab-stop: var(--hold); }
 .app[data-tab="studio"] .olab .olab-band i { height: 40%; background: var(--olab-stop); }
 .app[data-tab="studio"] .olab .olab-band i.olab-pass { height: 100%; background: var(--olab-pass); }
-.app[data-tab="studio"] .olab .olab-ruler small i { width: 4px; height: 12px; border-radius: 2px; background: var(--olab-pass); }
+.app[data-tab="studio"] .olab .olab-ruler small i { width: 4px; height: 12px; border-radius: 999px; background: var(--olab-pass); }
 .app[data-tab="studio"] .olab .olab-ruler small i + i { height: 5px; background: var(--olab-stop); }
 .app[data-tab="studio"] .olab .olab-console { padding: 22px 24px 20px; }
 @media (max-width: 660px) { .app[data-tab="studio"] .olab .olab-console { padding: 16px; } }

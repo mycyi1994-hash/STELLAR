@@ -117,7 +117,7 @@
   gap: 10px;
 }
 .op-panel h2,
-.op-panel h3,
+.op-panel h3:where(:not(.proof-receipts > h3)),
 .op-panel p,
 .op-panel dl,
 .op-panel dd {
@@ -127,7 +127,8 @@
   font-size: 19px;
   letter-spacing: -0.035em;
 }
-.op-panel h3 {
+/* receipt labels (.proof-receipts > h3) are styled once, in studio.css */
+.op-panel h3:where(:not(.proof-receipts > h3)) {
   font-size: 16px;
   letter-spacing: -0.02em;
 }
@@ -396,3 +397,6 @@
 .app[data-tab="studio"] .view .op-form dd .op-tx { padding-block: 0; }
 /* Price relays: the round prices run under both columns */
 .app[data-tab="studio"] .view .op-layout > .op-span { grid-column: 1 / -1; min-width: 0; display: grid; }
+/* weights in a record: 400 text, 600 labels and values, 800 titles and figures */
+.app[data-tab="studio"] .view .op-panel :is(b, strong, summary, i, .card > summary, .tool-status strong) { font-weight: 600; }
+.app[data-tab="studio"] .view .op-panel :is(h2, h3, .op-stats b, .card > :is(h2, h3):first-child, .card > :is(.titled, .op-line):first-child :is(h2, h3)):where(:not(.proof-receipts > h3)) { font-weight: 800; }
