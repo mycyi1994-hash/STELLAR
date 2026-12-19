@@ -606,7 +606,7 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
 function Loading({ shape, acts, known = true, last = null }: { shape: Shape; acts?: [number, number]; known?: boolean; last?: Saved | null }) {
   const sk = (c: string) => <span className={`sk ${c}`} />;
   // A slow read is never silent: after 8 s one line says it is still going.
-  const [slow, setSlow] = useState(false);
+  const [slow, setSlow] = useState(() => performance.now() > 8000);
   useEffect(() => { const t = setTimeout(() => setSlow(true), 8000); return () => clearTimeout(t); }, []);
   return (
     <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
@@ -711,7 +711,7 @@ export function PortfolioOffline({ me, children }: { me: Account | null; childre
               <div className="worth-num">
                 <span className="worth-label">Account value</span>
                 <b>{money(usd7(BigInt(last.total)))}</b>
-                <span className="pf-stale-at"><CloudOff size={14} /> Last read {nyTime(last.at)}</span>
+                <span className="pf-stale-at"><CloudOff size={14} /> As of {nyTime(last.at)}</span>
               </div>
               {children}
             </div>

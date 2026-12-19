@@ -110,22 +110,28 @@ export function App() {
   // A slow testnet read can outlast the 10 s poll: the poll skips while one runs. After 20 s the
   // offline notice shows, but the read keeps going and its late answer still lands.
   const marketBusy = useRef(0);
+  // The newest read that landed (a slow older read still lands if nothing newer has), and when.
+  const marketApplied = useRef(0);
+  const marketAt = useRef(0);
   const loadMarket = useCallback(async () => {
     const id = ++marketRequest.current;
-    marketBusy.current = Date.now();
+    const started = Date.now();
+    marketBusy.current = started;
     const slow = window.setTimeout(() => {
-      if (id === marketRequest.current) { setMErr(explainError(new Error("Market read timed out"))); setMSlow(true); }
+      if (marketAt.current < started) { setMErr(explainError(new Error("Market read timed out"))); setMSlow(true); }
     }, 20_000);
     try {
       const x = await readMarket().finally(() => clearTimeout(slow));
-      if (id !== marketRequest.current) return null;
+      if (id < marketApplied.current) return null;
+      marketApplied.current = id;
+      marketAt.current = Date.now();
       setM(x);
       setMErr(null);
       setMSlow(false);
       void restoreMe(true);
       return x;
     } catch (e) {
-      if (id !== marketRequest.current) return null;
+      if (id !== marketRequest.current || marketAt.current > started) return null;
       console.warn("market read failed:", explainError(e));
       setMErr(explainError(e));
       setMSlow(false);
@@ -152,9 +158,10 @@ export function App() {
   const lastFill = useRef<bigint>(-1n);
   const settling = useRef(false);
   const meRequest = useRef(0);
-  // A slow balance read can outlast the poll: the poll skips while one runs, so it is never thrown away.
-  // It holds the read's start time; a read that never answers frees the poll after 30 s.
+  // A slow balance read can outlast the poll: the poll skips while one runs. It holds the read's start
+  // time; a read that never answers frees the poll after 30 s, and the newest read to land is applied.
   const meBusy = useRef(0);
+  const meApplied = useRef(0);
   const loadMe = useCallback(async () => {
     if (!me) return;
     const id = ++meRequest.current;
@@ -169,7 +176,8 @@ export function App() {
       if (id === meRequest.current) meBusy.current = 0;
     }
     // A slower, older read must not bring back an order that a newer read saw filled.
-    if (id !== meRequest.current) return;
+    if (id < meApplied.current) return;
+    meApplied.current = id;
     const prev = hRef.current;
     hRef.current = next;
     // Anyone may settle: if this order's price has arrived, fill it now instead of waiting for the

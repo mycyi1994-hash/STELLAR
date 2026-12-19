@@ -409,6 +409,13 @@
   .app[data-tab="portfolio"] .pf-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   .app[data-tab="portfolio"] .pf-wide, .app[data-tab="portfolio"] .pf-act-sub { display: none; }
   .app[data-tab="portfolio"] .pf-act, .app[data-tab="portfolio"] .pf-act.cta { justify-content: center; padding: 0 10px; min-width: 0; }
+  /* few or no refills left: a corner badge, so a greyed Add cash still says why */
+  .app[data-tab="portfolio"] .pf-act { position: relative; }
+  .app[data-tab="portfolio"] .pf-act-sub.low { display: block; position: absolute; top: -9px; right: 8px; padding: 0 6px; font-size: 12px; font-weight: 600; line-height: 16px;
+    border-radius: 999px; background: var(--panel); border: 1px solid var(--line); white-space: nowrap; }
+  /* a greyed pill keeps its badge legible: muted text instead of half opacity */
+  .app[data-tab="portfolio"] .pf-act:disabled { opacity: 1; color: var(--muted); }
+  .app[data-tab="portfolio"] .act-amt small { max-width: 14em; }
 }
 /* one-column layouts: no card-head icon on Borrow, as on the other cards */
 @media (max-width: 900px) {
@@ -422,4 +429,6 @@
 /* 901-1000px: the account card is at its narrowest beside the side column; the four pills drop their icons */
 @media (min-width: 901px) and (max-width: 1000px) {
   .app[data-tab="portfolio"] .pf-actions .pf-act-ico { display: none; }
+  .app[data-tab="portfolio"] .pf-actions .pf-act-ico:has(.spin-ico) { display: grid; }
 }
+@media (min-width: 1081px) { .app[data-tab="portfolio"] .act-amt small { max-width: 14em; } }
