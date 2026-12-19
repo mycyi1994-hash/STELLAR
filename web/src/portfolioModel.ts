@@ -1,0 +1,188 @@
+// The Portfolio tab's arithmetic, kept free of React and of network code so node tests can load it:
+// what the account is worth and how it splits, percentages that add up to exactly 100.0, and the
+// activity feed with each order and its outcome read as one trade.
+import type { Activity, Holdings, Loan } from "./chain";
+
+const P8 = 100_000_000n;
+
+/**
+ * Shares of a whole in tenths of a percent, summing to exactly 1000 (100.0%), by largest remainder.
+ * Zero and negative values get 0. A positive value never shows as 0.0%: it takes a tenth from the
+ * largest share, so a sliver stays visible and the sum stays 100.0.
+ */
+export function tenths(values: bigint[]): number[] {
+  const pos = values.map((v) => (v > 0n ? v : 0n));
+  const sum = pos.reduce((a, b) => a + b, 0n);
+  if (sum === 0n) return values.map(() => 0);
+  const raw = pos.map((v) => v * 1000n);
+  const out = raw.map((r) => Number(r / sum));
+  const rem = raw.map((r, i) => ({ i, r: r % sum }));
+  let left = 1000 - out.reduce((a, b) => a + b, 0);
+  // Largest remainders first; ties go to the larger value, then the earlier row.
+  rem.sort((a, b) => (a.r === b.r ? (pos[a.i] === pos[b.i] ? a.i - b.i : pos[a.i] > pos[b.i] ? -1 : 1) : a.r > b.r ? -1 : 1));
+  for (const { i } of rem) {
+    if (left <= 0) break;
+    if (pos[i] === 0n) continue;
+    out[i] += 1;
+    left -= 1;
+  }
+  for (let i = 0; i < out.length; i++) {
+    if (pos[i] > 0n && out[i] === 0) {
+      let big = 0;
+      for (let j = 1; j < out.length; j++) if (out[j] > out[big]) big = j;
+      if (out[big] > 1) {
+        out[big] -= 1;
+        out[i] = 1;
+      }
+    }
+  }
+  return out;
+}
+
+/** "25.0" from 250 tenths. */
+export const pctOf = (t: number) => (t / 10).toFixed(1);
+
+export type PartKey = "smag7" | "usd" | "pool" | "order" | "loan";
+export type Part = { key: PartKey; v: bigint; tenths: number | null };
+export type Worth = {
+  /** sMAG7 in the wallet plus sMAG7 posted on Blend (7 decimals). */
+  shares: bigint;
+  /** sMAG7 posted on Blend (7 decimals). */
+  posted: bigint;
+  /** Everything held, at the vault's price; the loan is not subtracted. */
+  assets: bigint;
+  /** Account value: assets less what is owed on Blend. */
+  total: bigint;
+  debt: bigint;
+  /** The allocation rows: holdings with their share of the assets, then the loan (no share). */
+  parts: Part[];
+};
+
+/**
+ * Account value and its split. sMAG7 counts whether it sits in the wallet or is posted on Blend;
+ * Cash is the test USDC plus any Blend USDC held; an open buy is the cash it locked, an open sell
+ * the sMAG7 it locked; the Blend loan is a negative row and is not part of the percentages.
+ */
+export function worth(h: Holdings, loan: Loan | null, nav: bigint): Worth {
+  const posted = loan?.collateral ?? 0n;
+  const shares = h.shares + posted;
+  const smag7 = (shares * nav) / P8;
+  const usd = h.usd + (loan?.cash ?? 0n);
+  const pool = h.lpValue;
+  const order = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * nav) / P8) : 0n;
+  const debt = loan?.debt ?? 0n;
+  const held = ([
+    ["smag7", smag7],
+    ["usd", usd],
+    ["pool", pool],
+    ["order", order],
+  ] as [PartKey, bigint][]).filter(([, v]) => v > 0n);
+  const t = tenths(held.map(([, v]) => v));
+  const parts: Part[] = held.map(([key, v], i) => ({ key, v, tenths: t[i] }));
+  // Interest leaves a sliver of debt after a repay; under a cent is not a loan worth a row.
+  if (debt >= 100_000n) parts.push({ key: "loan", v: -debt, tenths: null });
+  const assets = smag7 + usd + pool + order;
+  return { shares, posted, assets, total: assets - debt, debt, parts };
+}
+
+/* ---------- activity: one row per trade ---------- */
+export type Row =
+  | { kind: "trade"; state: "queued" | "open" | "filled" | "cancelled" | "refunded"; a: Activity; order: Activity | null }
+  | { kind: "event"; a: Activity };
+
+/**
+ * The feed (newest first) with each order folded into what became of it: a fill, a cancel or a
+ * refund takes the closest earlier order on the same side, so a trade reads as one row. An order
+ * with no outcome yet is "queued" only while the account has an open order (only the newest one
+ * can be); otherwise its outcome is not in the feed yet ("open", shown without a pending mark).
+ */
+export function trades(items: Activity[], hasOpenOrder: boolean): Row[] {
+  const used = new Set<string>();
+  const outcome = new Map<string, Activity>();
+  // Oldest first, so each outcome pairs with the order placed just before it.
+  const old = [...items].reverse();
+  const waiting: Activity[] = [];
+  for (const a of old) {
+    if (a.kind === "order") waiting.push(a);
+    else if (a.kind === "fill" || a.kind === "cancel" || a.kind === "refund") {
+      for (let i = waiting.length - 1; i >= 0; i--) {
+        if (!!waiting[i].buy === !!a.buy) {
+          outcome.set(a.id, waiting[i]);
+          used.add(waiting[i].id);
+          waiting.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+  const newestOpen = hasOpenOrder ? items.find((a) => a.kind === "order" && !used.has(a.id))?.id : undefined;
+  const rows: Row[] = [];
+  for (const a of items) {
+    if (a.kind === "order") {
+      if (used.has(a.id)) continue;
+      rows.push({ kind: "trade", state: a.id === newestOpen ? "queued" : "open", a, order: a });
+    } else if (a.kind === "fill") rows.push({ kind: "trade", state: "filled", a, order: outcome.get(a.id) ?? null });
+    else if (a.kind === "cancel") rows.push({ kind: "trade", state: "cancelled", a, order: outcome.get(a.id) ?? null });
+    else if (a.kind === "refund") rows.push({ kind: "trade", state: "refunded", a, order: outcome.get(a.id) ?? null });
+    else rows.push({ kind: "event", a });
+  }
+  return rows;
+}
+
+/* ---------- the app's one clock: New York ---------- */
+const NY_PARTS = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+function ny(t: number) {
+  const p = Object.fromEntries(NY_PARTS.formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
+  return { y: p.year, mon: p.month, d: p.day, hm: `${p.hour}:${p.minute}` };
+}
+/** "14:32", New York, 24 h (the clock of "Sun 20:00 New York"). */
+export const nyClock = (t: number) => ny(t).hm;
+/** "Today", "Yesterday", "Dec 16", or "Nov 14, 2025" in another year: New York calendar days. */
+export function nyDay(t: number, now: number) {
+  const a = ny(t);
+  const key = (x: ReturnType<typeof ny>) => `${x.y}-${x.mon}-${x.d}`;
+  if (key(a) === key(ny(now))) return "Today";
+  if (key(a) === key(ny(now - 86400))) return "Yesterday";
+  return `${a.mon} ${a.d}` + (a.y !== ny(now).y ? `, ${a.y}` : "");
+}
+/** Rows grouped under their New York day, in feed order. */
+export function byDay<T>(rows: T[], at: (r: T) => number, now: number) {
+  const days: { label: string; rows: T[] }[] = [];
+  for (const r of rows) {
+    const label = nyDay(at(r), now);
+    const last = days[days.length - 1];
+    if (last && last.label === label) last.rows.push(r);
+    else days.push({ label, rows: [r] });
+  }
+  return days;
+}
+
+/* ---------- what the loading skeleton should look like for this account ---------- */
+export type Shape = {
+  /** Allocation rows under the balance (0 when the list is hidden). */
+  rows: number;
+  /** The seven-stock card is shown (the account holds sMAG7). */
+  under: boolean;
+  /** The first-buy card is shown (no sMAG7, no order). */
+  first: boolean;
+  /** The Borrow card: none, before a loan, or with a loan. */
+  borrow: "none" | "pre" | "loan";
+  /** An order card or the fill card sits in the side column. */
+  order: boolean;
+};
+export const NEW_SHAPE: Shape = { rows: 0, under: false, first: true, borrow: "none", order: false };
+export function parseShape(s: string | null): Shape {
+  try {
+    const x = JSON.parse(s ?? "null");
+    if (!x || typeof x !== "object") return NEW_SHAPE;
+    return {
+      rows: Number.isInteger(x.rows) && x.rows >= 0 && x.rows <= 6 ? x.rows : 0,
+      under: x.under === true,
+      first: x.first !== false,
+      borrow: x.borrow === "pre" || x.borrow === "loan" ? x.borrow : "none",
+      order: x.order === true,
+    };
+  } catch {
+    return NEW_SHAPE;
+  }
+}
