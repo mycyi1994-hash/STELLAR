@@ -41,6 +41,8 @@ export function App() {
   const [tab, setTabState] = useState<Tab>(() => tabOf(location.hash));
   const [m, setM] = useState<Market | null>(null);
   const [mErr, setMErr] = useState<string | null>(null);
+  // The 20 s notice while a read is still running: the testnet is slow, not gone.
+  const [mSlow, setMSlow] = useState(false);
   // The account saved on this device, read from storage before the first paint (no network):
   // undefined while a passkey account is still being connected, null when there is none.
   const [me, setMe] = useState<Account | null | undefined>(acct.restoreNow);
@@ -112,19 +114,21 @@ export function App() {
     const id = ++marketRequest.current;
     marketBusy.current = true;
     const slow = window.setTimeout(() => {
-      if (id === marketRequest.current) setMErr(explainError(new Error("Market read timed out")));
+      if (id === marketRequest.current) { setMErr(explainError(new Error("Market read timed out"))); setMSlow(true); }
     }, 20_000);
     try {
       const x = await readMarket().finally(() => clearTimeout(slow));
       if (id !== marketRequest.current) return null;
       setM(x);
       setMErr(null);
+      setMSlow(false);
       void restoreMe(true);
       return x;
     } catch (e) {
       if (id !== marketRequest.current) return null;
       console.warn("market read failed:", explainError(e));
       setMErr(explainError(e));
+      setMSlow(false);
       return null;
     } finally {
       if (id === marketRequest.current) marketBusy.current = false;
@@ -305,7 +309,7 @@ export function App() {
                 // signed in (or a saved account still connecting): the ticket keeps its place on the
                 // stored price, so nothing jumps when the market arrives and no second yellow button shows
                 <WaitPanel nav={m ? m.nav.nav : BigInt(Math.round((hist?.nav.at(-1) ?? 0) * 1e8))} components={m?.components ?? archived(hist)}
-                  amt={draft} setAmt={setDraft} wait={mErr ? "Testnet unreachable" : "Connecting…"} />
+                  amt={draft} setAmt={setDraft} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />
               ) :
               <PracticeCard />}
             <div className="mk-side-rest" style={{ visibility: sideGate && me && !h && !mErr ? "hidden" : undefined }}>
@@ -321,7 +325,7 @@ export function App() {
         const card = (
           <div className="card center error">
             <Server size={28} />
-            <p>Stellar testnet unreachable</p>
+            <p>{mSlow ? "Stellar testnet is slow · still trying" : "Stellar testnet unreachable"}</p>
             <a href="#demo">Practice</a>
             <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>
           </div>
@@ -346,7 +350,7 @@ export function App() {
 
       <footer className="foot">
         <span>Testnet · Circle test USDC · not shares · Coinbase, Binance and Arbitrum prices; two of three must agree within 3%.</span>
-        {tab !== "market" && <a href="#studio/proof" aria-label="Proof center">Proof</a>}
+        {tab !== "market" && <a href="#studio/proof" >Proof center</a>}
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
           Vault <ExternalLink size={14} />
         </a>

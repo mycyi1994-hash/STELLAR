@@ -50,7 +50,7 @@ code { font-family: "JetBrains Mono", monospace; font-size: .92em; background: v
 .pill.open { color: var(--green-ink); border-color: var(--ok-line); }
 .pill.wait { color: var(--yellow); border-color: var(--wait-line); }
 .pill.closed { color: var(--muted); }
-.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.6s infinite; }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.6s 6; }
 .icon-btn { width: 40px; height: 40px; display: grid; place-content: center; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); transition: color .2s, border-color .2s; flex: none; }
 .icon-btn:hover:not(:disabled) { color: var(--text); border-color: var(--line-strong); }
 .icon-btn:disabled { opacity: .35; }

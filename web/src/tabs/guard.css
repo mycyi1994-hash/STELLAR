@@ -364,8 +364,10 @@
   .app[data-tab="guard"] .guard-tab .cal-mo { display: none; }
 }
 /* 320px: "Today" and "13:00" no longer fit a day cell; the ring, the now-marker and the short bar carry them */
-@media (max-width: 370px) {
+@media (max-width: 413px) {
   .app[data-tab="guard"] .guard-tab .cal-day.today small, .app[data-tab="guard"] .guard-tab .cal-day.early small { visibility: hidden; }
+}
+@media (max-width: 370px) {
   .app[data-tab="guard"] .gd-sk-hero { min-height: 504px; }
   .app[data-tab="guard"] .gd-sk-panel { min-height: 506px; }
   .app[data-tab="guard"] .gd-hist-wait { height: 307px; }

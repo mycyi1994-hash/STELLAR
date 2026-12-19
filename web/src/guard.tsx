@@ -215,6 +215,7 @@ const FIXED_HOLIDAY: Record<string, string> = { "1-1": "New Year", "6-19": "June
 // The calendar's sessions, kept across the loading, live and offline pages so the grid never blanks.
 let sessionCache: { start: number; s: [number, number][]; live: boolean } | null = null;
 let lateFor = -1;
+let sessionRead: { start: number; p: Promise<[number, number][]> } | null = null;
 const READ_TIMEOUT = 4000;
 
 function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
@@ -236,10 +237,15 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
     };
     // The contract read can take long on a slow network: after 4 s the archive stands in until it answers.
     const timer = setTimeout(giveUp, READ_TIMEOUT);
-    readSessions(start - 86400, start + 22 * 86400)
-      .then((s) => {
-        sessionCache = { start, s, live: true };
-        if (on) setRead(sessionCache);
+    // A remount while the read is still running joins it instead of starting over.
+    if (sessionRead?.start !== start) {
+      const p = readSessions(start - 86400, start + 22 * 86400);
+      sessionRead = { start, p };
+      p.then((s) => { sessionCache = { start, s, live: true }; }, () => { if (sessionRead?.p === p) sessionRead = null; });
+    }
+    sessionRead.p
+      .then(() => {
+        if (on && sessionCache?.start === start) setRead(sessionCache);
       })
       .catch(giveUp)
       .finally(() => clearTimeout(timer));
