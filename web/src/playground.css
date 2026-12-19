@@ -1,14 +1,16 @@
 /* Studio skin for the API playground (scoped as .app[data-tab="studio"], like studio.css) */
 .app[data-tab="studio"] .sdk-play { gap: 20px; margin-block: 0; grid-template-columns: minmax(0, 1fr); }
-.app[data-tab="studio"] .sdk-play .sdk-install { border: 1px solid var(--line); border-radius: var(--st-r-in); background: var(--panel); box-shadow: var(--st-card-shadow); }
+/* install: one bar under the head, no card */
+.app[data-tab="studio"] .sdk-play .sdk-install {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; min-height: 44px; padding: 4px 0; border-radius: 0; background: none;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.app[data-tab="studio"] .sdk-play .sdk-install code { flex: 1 1 260px; min-width: 0; }
 .app[data-tab="studio"] .sdk-play .sdk-value { font-size: 28px; letter-spacing: -.03em; }
 @media (max-width: 660px) { .app[data-tab="studio"] .sdk-play .sdk-value { font-size: 19px; } }
 @media (pointer: coarse) { .app[data-tab="studio"] .o7-studio .sdk-play .sdk-copy { min-height: 44px; } }
-.o7-studio .sdk-play .sdk-install { padding-block: 0; max-width: 100%; }
-.o7-studio .sdk-play .sdk-stamp .sdk-sample { color: var(--yellow); }
 @media (max-width: 760px) {
   .o7-studio .sdk-play .sdk-grid, .o7-studio .sdk-play { gap: 12px; }
-  .o7-studio .sdk-play .sdk-install { padding: 12px 16px; }
 }
 @media (max-width: 720px) { .o7-studio .sdk-play .sdk-grid .sdk-work { gap: 9px; } }
 
@@ -22,21 +24,20 @@
 .sdk-play h3 svg { color:var(--muted); }
 .sdk-play a { text-decoration:none; font-size:14px; color:var(--text); font-weight:600; }
 .sdk-play a:hover { text-decoration:underline; }
-.sdk-play .sdk-install { font-size:14px; padding:10px 14px; border-radius:14px; background:var(--panel); min-width:0; }
 .sdk-play .sdk-install code { background:none; padding:0; color:#c8c8d8; overflow-wrap:anywhere; }
 .sdk-play .sdk-copy { font-size:12px; border:0; padding:8px 2px; background:none; color:#c3c3d4; }
 .sdk-play .sdk-copy:hover { color:var(--text); }
-.sdk-play .sdk-grid { display:grid; grid-template-columns:186px minmax(0,1.15fr) minmax(0,1fr); gap:14px; align-items:start; }
+.sdk-play .sdk-grid { display:grid; grid-template-columns:186px minmax(0,1.15fr) minmax(0,1fr); gap:14px; align-items:stretch; }
 .sdk-play .sdk-methods button, .sdk-play .sdk-tickers button { border:1px solid transparent; background:none; color:#c2c2d2; border-radius:14px; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:space-between; padding:12px 10px; }
 .sdk-play .sdk-methods button[aria-pressed=true] { color:var(--text); background:var(--panel-2); border-color:#39394a; }
 .sdk-play .sdk-methods button[aria-pressed=true] svg { color:var(--text); }
 .sdk-play .sdk-methods button:hover, .sdk-play .sdk-tickers button:hover { color:white; background:var(--panel-2); }
-.sdk-play .sdk-work, .sdk-play .sdk-response { display:grid; grid-template-columns:minmax(0,1fr); gap:13px; }
+.sdk-play .sdk-work, .sdk-play .sdk-response { display:grid; grid-template-columns:minmax(0,1fr); gap:13px; align-content:start; }
 .sdk-play .sdk-tickers { display:flex; flex-wrap:wrap; gap:6px; }
 .sdk-play .sdk-tickers button { padding:8px; border-radius:10px; border-color:#343442; font-size:12px; }
 .sdk-play .sdk-tickers button[aria-pressed=true] { color:var(--text); border-color:currentColor; background:#ffffff0a; }
 .sdk-play .sdk-meta, .sdk-play .sdk-stamp, .sdk-play time { font-size:12px; color:#aaaabc; }
-.sdk-play .sdk-sample { color:var(--muted); }
+.sdk-play .sdk-sample { color:var(--muted); font-size:12px; margin:10px 0 8px; }
 .sdk-play .sdk-value { font-size:28px; font-weight:750; margin-top:7px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .sdk-play pre { display:block; background:var(--bg); border-radius:14px; padding:16px; color:#dcdcf3; font:14px/1.7 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:380px; overflow:auto; }
 .sdk-play .sdk-work pre { color:#b5dfca; margin-top:-9px; }
@@ -47,8 +48,6 @@
 @media(max-width:720px) {
   .sdk-play .sdk-grid { grid-template-columns:minmax(0,1fr); }
   .sdk-play .sdk-methods button { font-size:14px; padding:10px 8px; }
-  .sdk-play .sdk-methods svg { display:none; }
-  .sdk-play .sdk-install { width:100%; margin-top:7px; }
   .sdk-play .sdk-work, .sdk-play .sdk-response { padding:15px; }
 }
 .sdk-play .sdk-policy { display:grid; grid-template-columns:1fr auto; gap:8px; color:#c2c2d2; font-size:14px; }
@@ -59,3 +58,6 @@
 .sdk-play .sdk-gap { display:grid; align-items:center; gap:6px; grid-template-columns:52px minmax(0,1fr) 52px; font-variant-numeric:tabular-nums; }
 .sdk-play .sdk-gap div, .sdk-play .sdk-gap i { display:block; background:var(--line); border-radius:999px; height:5px; }
 .sdk-play .sdk-gap span { justify-self:end; }
+
+.app[data-tab="studio"] .sdk-play .sdk-closed { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 10px; }
+.app[data-tab="studio"] .sdk-play .sdk-payload > summary { padding-block: 8px; }

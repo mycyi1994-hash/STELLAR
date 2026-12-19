@@ -1,30 +1,40 @@
-import { money, useNarrow } from "./lib";
+import { money, short, useNarrow } from "./lib";
 import { useRef, useState } from "react";
-import { Braces, Check, ChevronRight, CodeXml, Copy, Download, ExternalLink, LoaderCircle, Play, Terminal } from "lucide-react";
+import { Braces, Check, CodeXml, Copy, Download, ExternalLink, LoaderCircle, Play, Terminal } from "lucide-react";
 import { Orbit7, collateralCheck, SYMBOLS, jsonReplacer, reasonName, verifyVerdict, type Verdict, type NavInfo, type PriceData, type Symbol as Ticker } from "../../sdk/src";
 import recording from "../../sdk/test/recording.json";
 import pkg from "../../sdk/package.json";
 import { contractUrl } from "./chain";
 import { StudioHead, plainError, utcTime } from "./ToolRecord";
-import { reopening } from "./marketStatus";
+import { nyTime } from "./marketStatus";
 import "./playground.css";
 
 const sdk = new Orbit7();
 const file = `orbit7-sdk-${pkg.version}.tgz`;
 const packed = (import.meta as ImportMeta & { env: { PROD: boolean } }).env.PROD;
-const install = packed ? `npm install ./${file}` : "npm pack ./sdk && npm install ./" + file;
+// The packed SDK is served next to the app, so the command installs it in one step from any folder.
+const install = packed
+  ? `npm install ${location.origin}${location.pathname.replace(/[^/]*$/, "")}${file}`
+  : "npm pack ./sdk && npm install ./" + file;
 const endpoints = {
-  credit: ["Collateral check", "navfeed", "lastprice", "Check seven feed pairs, vault NAV and the lending quote together. A mismatch or stale read blocks the result. This does not grant a loan."],
-  price: ["PriceGuard", "guard", "lastprice", "Read one stock in USD. A blank quote (null) means you should wait."],
+  price: ["Price", "guard", "lastprice", "Read one stock in USD. A blank quote (null) means you should wait."],
   verdict: ["Basket check", "guard", "verdict", "Inspect all seven feed pairs. Use the prices only if reason is zero."],
-  config: ["Guard limits", "guard", "config", "Discover the clock, the three sources and the freshness and gap limits."],
-  status: ["MarketClock", "clock", "status", "Read the feed session at ledger time. State 0 means open."],
-  nav: ["Index NAV", "vault", "nav_info", "Check live before using NAV and tradable before placing a new buy."],
-  sep: ["NavFeed", "navfeed", "lastprice", "Read the SEP-40 sMAG7 quote used by Blend. A null result blocks new loans."],
+  config: ["Limits", "guard", "config", "Discover the clock, the three sources and the freshness and gap limits."],
+  credit: ["Collateral check", "navfeed", "lastprice", "Check seven feed pairs, vault NAV and the lending quote together. A mismatch or stale read blocks the result. This does not grant a loan."],
+  nav: ["NAV", "vault", "nav_info", "Check live before using NAV and tradable before placing a new buy."],
   assets: ["Constituents", "vault", "components", "Inspect the basket's weights and paired prices. Check the guard before using quotes."],
   pool: ["Liquidity", "vault", "pool", "Inspect assets, holder claims and pool value. Dollar and share amounts use seven decimals."],
+  status: ["Status", "clock", "status", "Read the feed session at ledger time. State 0 means open."],
+  sep: ["Last price", "navfeed", "lastprice", "Read the SEP-40 sMAG7 quote used by Blend. A null result blocks new loans."],
 } as const;
 type Method = keyof typeof endpoints;
+// Reads grouped by the contract that answers them.
+const groups: [string, Method[]][] = [
+  ["Guard", ["price", "verdict", "config", "credit"]],
+  ["Index", ["nav", "assets", "pool"]],
+  ["Clock", ["status"]],
+  ["NavFeed", ["sep"]],
+];
 
 function request(ticker: Ticker) {
   return {
@@ -47,7 +57,11 @@ const usd8 = (raw: unknown) => money(Number(BigInt(String(raw))) / 1e8);
 
 function describe(method: Method, data: unknown) {
   if (data == null) return "No quote available";
-  if (Array.isArray(data)) return `${data.length} components`;
+  if (Array.isArray(data)) {
+    // The one number a builder wants from the list: the widest gap between paired prices.
+    const top = (data as { symbol: string; gap_bps: number }[]).reduce((a, b) => (Number(b.gap_bps) > Number(a.gap_bps) ? b : a), data[0]);
+    return top && "gap_bps" in top ? `${data.length} components · max gap ${(Number(top.gap_bps) / 100).toFixed(2)}% (${top.symbol})` : `${data.length} components`;
+  }
   const d = data as Record<string, unknown>;
   if (method === "credit") return String(d.reason);
   if (method === "price" || method === "sep") return usd8(d.price);
@@ -131,13 +145,15 @@ console.log(v, decision);`
 const orbit = new Orbit7();
 const result = await orbit.${code};
 console.log(result);`;
-  const archive = answer === null;
   const error = answer && "error" in answer ? answer.error : null;
-  const data = answer && "data" in answer ? answer.data : method==="credit" ? creditSample : recording[method];
-  const raw = JSON.stringify(data, jsonReplacer, 2);
-  const captured = answer && "at" in answer ? answer.at : recording.capturedAt;
+  const live = answer && "data" in answer ? answer : null;
+  // The recorded example lives only in its own fold, labelled; the value line waits for a run.
   const example = method !== "price" || symbol === "AAPL";
-  const show = !pending && !error && (!archive || example);
+  const sample = method === "credit" ? creditSample : recording[method];
+  const sampleRaw = JSON.stringify(sample, jsonReplacer, 2);
+  const raw = live ? JSON.stringify(live.data, jsonReplacer, 2) : "";
+  const lines = raw.split("\n").length;
+  const bigints = (text: string) => /"\d{6,}"/.test(text) ? "Big integers appear as strings. Prices use 8 decimals. Times are Unix seconds." : undefined;
 
   function reset() {
     requestId.current++;
@@ -153,7 +169,8 @@ console.log(result);`;
       const duration = Math.round(performance.now() - start);
       // A null quote on a weekend is the market's state, not a failure: say when it reopens.
       const clock = data == null && (m === "price" || m === "sep") ? await sdk.market.status().catch(() => null) : null;
-      const closed = clock && clock.state !== 0 ? "Market closed" + (reopening(clock.next_open) ? " · opens " + reopening(clock.next_open) : "") : undefined;
+      const opens = clock ? Number(clock.next_open) : 0;
+      const closed = clock && clock.state !== 0 ? "Market closed" + (opens > Date.now() / 1000 ? " · opens " + nyTime(opens) : "") : undefined;
       if (id === requestId.current) {
         setAnswer({ data, at: new Date().toISOString(), duration, closed });
       }
@@ -166,36 +183,33 @@ console.log(result);`;
     }
   }
   const compact = useNarrow("(max-width: 960px)");
-  const installPanel = (
-      <details className="sdk-install" open={!compact}>
-        <summary>Install SDK</summary>
-        <div className="sdk-line">
-          <strong>@orbit7/sdk · {pkg.version}</strong>
-          {packed && <a href={`./${file}`} download><Download size={14} /> Download SDK</a>}
-        </div>
-        <div className="sdk-line"><code>{install}</code><CopyText name="install command" text={install} /></div>
-      </details>
-  );
+  const switchTo = (key: Method) => { if (key !== method) { reset(); choose(key); } };
   return <section className="sdk-play" aria-label="Developer playground">
-    <StudioHead title="API" sub="Read-only testnet queries · no wallet">
-      {!compact && installPanel}
-    </StudioHead>
+    <StudioHead title="API" sub="Read-only · no wallet" />
+    <div className="sdk-install" role="group" aria-label="Install SDK">
+      <strong>@orbit7/sdk {pkg.version}</strong>
+      <code>{install}</code>
+      <CopyText name="install command" text={install} />
+      {packed && <a href={`./${file}`} download><Download size={14} /> Download</a>}
+    </div>
     <div className="sdk-grid">
       {compact ? <label className="sdk-select">
         Contract read
-        <select value={method} onChange={e => { reset(); choose(e.target.value as Method); }}>
-          {(Object.keys(endpoints) as Method[]).map(key => <option key={key} value={key}>{endpoints[key][0]}</option>)}
+        <select value={method} onChange={e => switchTo(e.target.value as Method)}>
+          {groups.map(([group, keys]) => <optgroup key={group} label={group}>
+            {keys.map(key => <option key={key} value={key}>{endpoints[key][0]}</option>)}
+          </optgroup>)}
         </select>
       </label> : <nav aria-label="Contract reads" className="card sdk-methods">
-        {(Object.keys(endpoints) as Method[]).map(key => <button key={key}
-          aria-pressed={key === method} onClick={() => { if (key !== method) { reset(); choose(key); } }}>
-          {endpoints[key][0]}<ChevronRight size={15} />
-        </button>)}
+        {groups.map(([group, keys]) => <div key={group} role="group" aria-label={group}>
+          <small>{group}</small>
+          {keys.map(key => <button key={key} aria-pressed={key === method} onClick={() => switchTo(key)}>{endpoints[key][0]}</button>)}
+        </div>)}
       </nav>}
       <article className="card sdk-work">
         <div className="sdk-line">
           <h3><CodeXml size={17} />{name}</h3>
-          <a href={contractUrl(contract)} title={contract} target="_blank" rel="noreferrer">{fn} <ExternalLink size={13} /></a>
+          <a href={contractUrl(contract)} title={fn + " on " + contract} target="_blank" rel="noreferrer">{short(contract)} <ExternalLink size={13} /></a>
         </div>
         <p>{explanation}</p>
         {method === "price" && <div className="sdk-tickers" role="group" aria-label="Stock ticker">
@@ -208,41 +222,54 @@ console.log(result);`;
           <input type="range" min={1} max={300} step={1} value={limit} aria-label="App gap limit in basis points"
             onChange={event => setLimit(Number(event.target.value))} />
         </label>}
-        <details className="sdk-code" open={!compact}>
-        <summary>Example code</summary>
-        <div className="sdk-line sdk-meta"><span><Terminal size={15} /> JavaScript · ESM</span><CopyText text={snippet} name="JavaScript" /></div>
-        <pre>{snippet}</pre>
-        </details>
         <button className="cta" disabled={pending} onClick={() => read()}>
           {pending ? <LoaderCircle className="spin-ico" size={18} /> : <Play size={16} fill="currentColor" />}
           {pending ? "Reading testnet…" : "Run on testnet"}
         </button>
+        <details className="sdk-code">
+        <summary>Example code</summary>
+        <div className="sdk-line sdk-meta"><span><Terminal size={15} /> JavaScript · ESM</span><CopyText text={snippet} name="JavaScript" /></div>
+        <pre>{snippet}</pre>
+        </details>
       </article>
       <article className="card sdk-response" aria-busy={pending}>
         <div className="sdk-line">
           <h3><Braces size={18} /> Response</h3>
-          {show && <CopyText text={raw} name="response" />}
+          {live && <CopyText text={raw} name="response" />}
         </div>
         <div role="status">
-          {pending ? <p>Waiting for a Soroban simulation…</p> : error ?
-            <><strong className="down">Testnet unavailable</strong><p>{error}</p>
-              <div className="sdk-line"><button className="sdk-copy" onClick={() => read()}>Retry</button>
-              {example && <button className="sdk-copy" onClick={reset}>View recorded example</button>}</div></>
-          : show ? <>
+          {pending ? <p>Waiting for a Soroban simulation…</p> : error ? <>
+            <strong className="down">Testnet unavailable</strong><p>{error}</p>
+            <div className="sdk-line"><button className="chip in" onClick={() => read()}>Retry</button></div>
+          </> : live ? <>
             <div className="sdk-line sdk-stamp">
-              <b className={archive ? "sdk-sample" : "up"}>{archive ? "Recorded example" : "Testnet read"}</b>
-              {answer && "duration" in answer && <span>{answer.duration} ms</span>}
+              <b className="up">Testnet read</b>
+              <span>{live.duration} ms</span>
             </div>
-            <time dateTime={captured}>{utcTime(Date.parse(captured) / 1000, true)}</time>
-            <div className="sdk-value">{answer && "closed" in answer && answer.closed || describe(method, data)}</div>
-            {answer && "closed" in answer && answer.closed && <button className="sdk-copy" onClick={() => { choose("pool"); read("pool"); }}>Try Liquidity</button>}
-          </> : <p>Run the request to read the {symbol} quote.</p>}
+            <time dateTime={live.at}>{utcTime(Date.parse(live.at) / 1000, true)}</time>
+            <div className="sdk-value">{live.closed ? "null" : describe(method, live.data)}</div>
+            {live.closed && <div className="tool-status held sdk-closed">
+              <span>{live.closed}</span>
+              <button className="chip in" onClick={() => { choose("pool"); read("pool"); }}>Try Liquidity</button>
+            </div>}
+          </> : <>
+            <div className="sdk-value" aria-label="No result yet">—</div>
+            <p>Run the request to read {method === "price" ? "the " + symbol + " quote" : "this contract"}.</p>
+          </>}
         </div>
-        {method === "verdict" && show &&
-          <CheckResult verdict={archive ? recordedVerdict : data as Verdict} limit={limit} captured={captured} />}
-        {show && <details className="sdk-payload" open={!compact}><summary>Raw JSON</summary><pre tabIndex={0} aria-label="JSON result">{raw}</pre><p>Big integers appear as strings. Prices use 8 decimals. Times are Unix seconds.</p></details>}
+        {method === "verdict" && live &&
+          <CheckResult verdict={live.data as Verdict} limit={limit} captured={live.at} />}
+        {live && <details className="sdk-payload" open={!compact && lines <= 20}>
+          <summary title={bigints(raw)}>Raw JSON</summary>
+          <pre tabIndex={0} aria-label="JSON result">{raw}</pre>
+        </details>}
+        {!live && example && <details className="sdk-payload">
+          <summary title={bigints(sampleRaw)}>Example JSON</summary>
+          <p className="sdk-sample">Recorded {utcTime(Date.parse(recording.capturedAt) / 1000, true)} · {describe(method, sample)}</p>
+          {method === "verdict" && <CheckResult verdict={recordedVerdict} limit={limit} captured={recording.capturedAt} />}
+          <pre tabIndex={0} aria-label="Example JSON">{sampleRaw}</pre>
+        </details>}
       </article>
     </div>
-    {compact && installPanel}
   </section>;
 }
