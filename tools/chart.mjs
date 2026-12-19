@@ -1,6 +1,8 @@
 // Builds web/public/history.json for the app's charts: every 15 minutes over the last 30 days, the
 // price of each stock from its Chainlink tokenized-stock NAV feed on Base (the index source), the
-// same stock's Chainlink US price feed on Arbitrum (the check source the vault compares against),
+// same stock's Chainlink US price feed on Arbitrum (the guard's regular-hours source), the last
+// traded Binance bStocks price (the guard's backup source, null when the stock did not trade in the
+// guard's backup_max_age),
 // and the sMAG7 NAV the index prices give with the vault's current units (NAV = sum of units x
 // price, the same sum the vault computes). Before the vault's launch the NAV line is what the index
 // would have been with the launch units; the file records the launch time so the app can mark it.
@@ -14,6 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { SOURCES } from "./feeds.mjs";
 import { clientFor, lastAt, roundsSince } from "./chainlink.mjs";
 import { client, deployment } from "./stellar.mjs";
+import { BINANCE_API, BINANCE_NAME, pair } from "./binance.mjs";
 
 const DAYS = Number(process.env.CHART_DAYS ?? 30);
 const STEP = Number(process.env.CHART_STEP ?? 900);
@@ -49,6 +52,28 @@ try {
   console.warn(`check source unavailable, the chart shows the index only: ${e.shortMessage ?? e.message}`);
 }
 
+// The backup source: Binance's last traded five-minute close (its last trade, as the relay's last
+// traded one-minute close), counted only within the guard's backup_max_age of that trade.
+const BACKUP_MAX_AGE = Number(d.guard.backup_max_age ?? 3600);
+const backupSeries = {};
+try {
+  for (const f of src.feeds) {
+    const rows = [];
+    for (let ms = (from - BACKUP_MAX_AGE) * 1000; ms < now * 1000; ) {
+      const r = await fetch(`${BINANCE_API}/api/v3/klines?symbol=${pair(f.symbol)}&interval=5m&startTime=${ms}&limit=1000`, { signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) throw new Error(`binance ${pair(f.symbol)} HTTP ${r.status}`);
+      const ks = await r.json();
+      if (!ks.length) break;
+      for (const k of ks) if (Number(k[8]) > 0) rows.push({ updatedAt: Math.floor(Number(k[6]) / 1000), answer: Math.round(Number(k[4]) * 1e8) });
+      ms = Number(ks.at(-1)[6]) + 1;
+    }
+    backupSeries[f.symbol] = rows;
+    process.stdout.write(`${f.symbol} backup ${rows.length} traded 5m candles\n`);
+  }
+} catch (e) {
+  console.warn(`backup source unavailable, the gap chart shows the two Chainlink feeds only: ${e.message}`);
+}
+
 // Open stretches from the on-chain calendar: walk status_at from one boundary to the next.
 const clock = await client(d, d.contracts.clock);
 const sessions = [];
@@ -71,6 +96,8 @@ const nav = [];
 const prices = Object.fromEntries(symbols.map((s) => [s, []]));
 const hasCheck = symbols.every((s) => checkSeries[s]?.length);
 const checks = Object.fromEntries(symbols.map((s) => [s, []]));
+const hasBackup = symbols.every((s) => backupSeries[s]?.length);
+const backups = Object.fromEntries(symbols.map((s) => [s, []]));
 for (let x = from; x <= now; x += STEP) {
   const row = symbols.map((s) => lastAt(series[s], x));
   if (row.some((r) => r === null)) continue;
@@ -82,6 +109,10 @@ for (let x = from; x <= now; x += STEP) {
     sum += (units[symbols[i]] * p) / UNIT_SCALE;
     prices[symbols[i]].push(Number(p) / 1e8);
     if (hasCheck) checks[symbols[i]].push(Number(BigInt(crow[i].answer)) / 1e8);
+    if (hasBackup) {
+      const b = lastAt(backupSeries[symbols[i]], x);
+      backups[symbols[i]].push(b && x - b.updatedAt <= BACKUP_MAX_AGE ? b.answer / 1e8 : null);
+    }
   });
   t.push(x);
   nav.push(Number(sum) / 1e8);
@@ -99,9 +130,11 @@ const out = {
   prices: Object.fromEntries(symbols.map((s) => [s, prices[s].map((v) => round(v, 2))])),
   checkSource: hasCheck ? SOURCES.check.name : null,
   checks: hasCheck ? Object.fromEntries(symbols.map((s) => [s, checks[s].map((v) => round(v, 2))])) : null,
+  backupSource: hasBackup ? BINANCE_NAME : null,
+  backups: hasBackup ? Object.fromEntries(symbols.map((s) => [s, backups[s].map((v) => (v === null ? null : round(v, 2)))])) : null,
   sessions,
 };
 const dir = new URL("../web/public/", import.meta.url);
 mkdirSync(dir, { recursive: true });
 writeFileSync(new URL("history.json", dir), JSON.stringify(out));
-console.log(`history.json: ${t.length} points from ${new Date(t[0] * 1000).toISOString()}, NAV now ${out.nav.at(-1)}, check ${hasCheck ? "yes" : "no"}, ${sessions.length} sessions`);
+console.log(`history.json: ${t.length} points from ${new Date(t[0] * 1000).toISOString()}, NAV now ${out.nav.at(-1)}, check ${hasCheck ? "yes" : "no"}, backup ${hasBackup ? "yes" : "no"}, ${sessions.length} sessions`);

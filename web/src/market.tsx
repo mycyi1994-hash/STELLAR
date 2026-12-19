@@ -213,7 +213,7 @@ export function Stats({ m, focus, now }: { m: Market; focus: string | null; now:
     ? stockRows(c, now, m.sources?.[m.components.indexOf(c)])
     : [
         ["Market cap", usd7(cap, 0), "sMAG7 supply × price"],
-        ["Supply", fmt(m.pool.supply, 7, 2), "sMAG7 in circulation"],
+        ["Supply", `${fmt(m.pool.supply, 7, 2)} sMAG7`, "sMAG7 in circulation"],
         ["Pool", usd7(m.pool.assets, 0), "Dollars in the pool that pays buyers and sellers"],
         ["Fee", `${(Number(cfg.fee_bps) / 100).toFixed(2)}%`, "Per buy or sell, paid to the pool"],
         ["Max order", usd7(BigInt(cfg.max_trade), 0)],

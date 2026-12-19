@@ -18,7 +18,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
   const nextRebalance = Number(pool.last_rebalance) + DEPLOY.config.rebalance_interval;
   const tone = exposure >= cap ? "var(--red)" : exposure >= cap * 0.75 ? "var(--yellow)" : "var(--green)";
   const stats: { icon: ReactNode; v: string; k: string; tip: string }[] = [
-    { icon: <CircleDollarSign size={18} />, v: usd7(pool.assets, 0), k: "Assets", tip: "Dollars in the pool, not counting open buy orders" },
+    { icon: <CircleDollarSign size={18} />, v: `${(DEPLOY.config.fee_bps / 100).toFixed(2)}%`, k: "LP move fee", tip: "A deposit or withdrawal pays this on the holders' claims it takes over or hands back, to the other LPs" },
     { icon: <ArrowLeftRight size={18} />, v: `$${lpPrice.toFixed(4)}`, k: "Per LP share", tip: "LP equity per pool share" },
     { icon: <Hourglass size={18} />, v: `${pool.open_orders}`, k: "Open orders", tip: `${usd7(pool.pending_usd)} waiting in buy orders` },
     { icon: <CalendarClock size={18} />, v: nextRebalance > now ? until(nextRebalance, now) : "Due", k: "Rebalance", tip: `Back to equal weight every ${DEPLOY.config.rebalance_interval / 86400} days · last ${age(now - Number(pool.last_rebalance))} ago` },

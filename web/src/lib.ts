@@ -70,6 +70,8 @@ export type History = {
   nav: number[];
   prices: Record<string, number[]>;
   checks: Record<string, number[]> | null;
+  /** Binance's last traded price, null when the stock had not traded within the guard's limit. */
+  backups?: Record<string, (number | null)[]> | null;
   sessions: [number, number][];
 };
 declare const __HAS_PRICE_HISTORY__: boolean;
@@ -97,11 +99,29 @@ export function gapSeries(h: History): number[] {
   if (!h.checks) return [];
   const out: number[] = [];
   const syms = Object.keys(h.prices);
+  const limit = gapLimit() / 1e4;
+  const gap = (a: number, b: number) => Math.abs(a - b) / Math.min(a, b);
   for (let i = 0; i < h.n; i++) {
+    const t = h.t0 + i * h.step;
+    const regular = regularHours(t);
     let mx = 0;
     for (const s of syms) {
+      const p = h.prices[s][i];
       const c = h.checks[s][i];
-      const g = c ? Math.abs(h.prices[s][i] - c) / c : 0;
+      let g: number;
+      if (h.backups) {
+        // The guard's rule: the first of (Coinbase, Binance), (Coinbase, Arbitrum), (Binance,
+        // Arbitrum) that agrees prices the stock; Binance votes within an hour of its last trade,
+        // Arbitrum in regular hours only. No agreeing pair: the smallest gap, which is over the limit.
+        const b = h.backups[s][i];
+        const pairs: number[] = [];
+        if (b) pairs.push(gap(p, b));
+        if (regular && c) pairs.push(gap(p, c));
+        if (regular && b && c) pairs.push(gap(b, c));
+        g = pairs.find((x) => x <= limit) ?? (pairs.length ? Math.min(...pairs) : limit * 1.5);
+      } else {
+        g = c ? gap(p, c) : 0;
+      }
       if (g > mx) mx = g;
     }
     out.push(mx * 100);

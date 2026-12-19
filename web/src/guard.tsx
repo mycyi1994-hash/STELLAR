@@ -4,8 +4,8 @@ import { marketNotice } from "./marketStatus";
 // with the hours the vault refuses shaded, the guard refusing on-chain in a scripted run, and the
 // contracts that do it.
 import { ReactNode, useEffect, useMemo, useState } from "react";
-import { Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2 } from "lucide-react";
-import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
+import { Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Landmark, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2 } from "lucide-react";
+import { BLEND, C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
 import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
 import { Head } from "./ui";
@@ -287,7 +287,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
               </div>
             </div>
           </div>
-          <Chart key={range} unit="percent" pts={data.pts} shade={data.shade} hline={gapLimit(now) / 100} floor color="var(--yellow)" height={narrow ? 150 : 190} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two price sources over time" />
+          <Chart key={range} unit="percent" pts={data.pts} shade={data.shade} hline={gapLimit(now) / 100} floor color="var(--yellow)" height={narrow ? 150 : 190} up long={range !== "1D"} onHover={setHover} animKey={range} label="Largest gap between the two sources the guard used, over time" />
         </>
       )}
     </div>
@@ -376,6 +376,7 @@ function Pipeline({ m, now }: { m: Market; now: number }) {
     [<ShieldCheck size={16} />, "Price guard", C.guard],
     [<OrbitIcon size={16} />, "Vault · sMAG7", C.vault],
     [<CircleDollarSign size={16} />, "USDC · Circle", C.usd],
+    [<Landmark size={16} />, "NavFeed · lenders", BLEND.navfeed],
   ];
   return (
     <Fold label="How it works" head={<Head icon={<Server size={18} />} title="How it works" />}>

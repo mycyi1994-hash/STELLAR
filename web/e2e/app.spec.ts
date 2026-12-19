@@ -50,7 +50,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".hero-word")).toBeVisible();
   await expect(page.locator(".cal-grid:not(.skel)")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".proof li")).toHaveCount(16);
-  await expect(page.locator(".contracts li")).toHaveCount(7);
+  await expect(page.locator(".contracts li")).toHaveCount(8);
 
   await tab(page, "Pool");
   await expect(page.locator(".gauge")).toBeVisible();
