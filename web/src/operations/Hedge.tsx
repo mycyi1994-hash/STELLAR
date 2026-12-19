@@ -21,7 +21,6 @@ async function observe() {
 }
 export default function Hedge() {
   const [open, select] = useState(true);
-  const [precise, precision] = useState(false);
   const item = open ? run.open : run.close;
   const share = Number(run.open.lp_balance) / Number(run.open.lp_supply);
   // Compare exposure at the recorded leg prices, excluding execution fees.
@@ -51,7 +50,7 @@ export default function Hedge() {
               </button>
             ))}
           </div>
-          <div className={"tool-status " + (onTarget ? "open" : "held")} aria-live="polite">
+          <div className={"tool-status " + (onTarget ? "open" : "held")} aria-live="polite" title="Absolute value at recorded prices, before fees.">
             <strong>LP exposure · test USD</strong>
             <div className="exposure-compare">
               {[before, after].map((value, i) => <div key={i}>
@@ -60,12 +59,10 @@ export default function Hedge() {
                 <b>{value.toFixed(2)}</b>
               </div>)}
             </div>
-            <span>{open ? run.coverageBps/100 + "% hedge target" : "Holder sold · zero target"} · {onTarget ? "Both legs on target" : "Position differs from target"}</span>
-            <small>Absolute value at recorded prices, before fees.</small>
+            <span>{open ? run.coverageBps/100 + "% target" : "Zero target"} · {onTarget ? "on target" : "off target"}</span>
           </div>
           <div className="op-line">
             <span>{open ? "Spent" : "Received"} {fmt(BigInt(item.notionalUsd), 7, 4)} test USD</span>
-            <button className="chip in" aria-pressed={precise} onClick={() => precision(!precise)}>{precise ? "Round values" : "Full precision"}</button>
           </div>
           <div className="op-table">
             <div>
@@ -76,8 +73,8 @@ export default function Hedge() {
             {item.legs.map((l) => (
               <div key={l.symbol}>
                 <span>Test {l.symbol}</span>
-                <span>{fmt(BigInt(l.before), 7, precise ? 7 : 4)}</span>
-                <b className="up">{fmt(BigInt(l.after), 7, precise ? 7 : 4)}</b>
+                <span>{fmt(BigInt(l.before), 7, 4)}</span>
+                <b className="up">{fmt(BigInt(l.after), 7, 4)}</b>
               </div>
             ))}
           </div>
@@ -107,15 +104,16 @@ export default function Hedge() {
         </ToolRecord>
       </div>
       <aside className="op-stack">
-        <section className="card op-form">
-          <Titled as="h3" title="Operator limits">
+        <ToolRecord title="Operator limits" closed>
+          <div className="op-form">
+          <small>
             The second pass found no position change and sent no duplicate order. The contract also checks quote
             age, price drift, authorization and order sequence.
-          </Titled>
+          </small>
           <dl>
             <div>
               <dt>LP share</dt>
-              <dd>{(share * 100).toFixed(2)}%</dd>
+              <dd>{Math.round(share * 100)}%</dd>
             </div>
             <div>
               <dt>Coverage of LP exposure</dt>
@@ -123,7 +121,7 @@ export default function Hedge() {
             </div>
             <div>
               <dt>Net fraction hedged at entry</dt>
-              <dd>{((share * run.coverageBps) / 100).toFixed(2)}%</dd>
+              <dd>{Math.round((share * run.coverageBps) / 100)}%</dd>
             </div>
             <div>
               <dt>Per adjustment</dt>
@@ -137,7 +135,8 @@ export default function Hedge() {
           <a className="op-tx" href="#studio/risk">
             Model a different hedge →
           </a>
-        </section>
+          </div>
+        </ToolRecord>
         <section className="card">
           <div className="op-line">
             <h3>Execution venue</h3>
@@ -146,15 +145,11 @@ export default function Hedge() {
           <p>Anyone can read it; only its operator can trade.</p>
           <Query load={observe} title="Read current state">
             {(s) => (
-              <div className="op-stack">
-                <b>
-                  {s.halted ? "Halted" : "Enabled"} · Sequence {s.nonce}
-                </b>
-                <small>
-                  Last execution {utcTime(s.at, true)} · Recorded turnover {fmt(s.turnover, 7)}{" "}
-                  test USD
-                </small>
-              </div>
+              <dl className="op-read">
+                <div><dt>State</dt><dd>{s.halted ? "Halted" : "Enabled"}</dd></div>
+                <div><dt>Last trade</dt><dd>{utcTime(s.at)}</dd></div>
+                <div><dt>Turnover</dt><dd>{fmt(s.turnover, 7, 2)} test USD</dd></div>
+              </dl>
             )}
           </Query>
         </section>

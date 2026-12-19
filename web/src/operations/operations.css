@@ -7,12 +7,11 @@
 }
 .app[data-tab="studio"] .o7-studio .op-toggle { display: flex; }
 /* the stat strip, as in studio.css */
-.app[data-tab="studio"] div:is(.op-stats, .op-recipe) {
+.app[data-tab="studio"] div.op-stats {
   display: grid; gap: 1px; padding: 0; overflow: hidden;
   background: var(--line); border: 1px solid var(--line); border-radius: var(--st-r-in);
 }
-.app[data-tab="studio"] :is(.op-stats, .op-recipe) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.app[data-tab="studio"] .op-recipe .op-logo { width: 36px; height: 36px; font-size: 19px; }
+.app[data-tab="studio"] .op-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .app[data-tab="studio"] .o7-studio .op-tx[title] {
   font-family: var(--st-mono); font-size: 14px; font-weight: 400; letter-spacing: 0;
 }
@@ -30,12 +29,6 @@
 }
 .o7-studio .op-panel .op-tx { font-size: 14px; padding-block: 6px; }
 @media (max-width: 930px) {
-  .reserve-layout > div.op-stack, .relay-layout > aside.op-stack { display: contents; }
-  .reserve-layout > div.op-stack > :last-child, .relay-layout > aside.op-stack > :last-child { order: 2; }
-  .relay-layout > aside.op-stack > :first-child { order: -1; }
-}
-@media (max-width: 720px) {
-  .o7-studio .op-panel .op-recipe .op-logo { flex-shrink: 0; }
 }
 .reserve-form .op-quote { gap: 5px; }
 @media (max-width: 930px) {
@@ -128,13 +121,11 @@
   display: grid;
   gap: 16px;
 }
-.op-recipe,
 .op-stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
-.op-recipe article,
 .op-stats article {
   display: flex;
   align-items: center;
@@ -143,30 +134,10 @@
   border-radius: 14px;
   padding: 18px;
 }
-.op-recipe b,
 .op-stats b {
   display: block;
   font-size: 28px;
   letter-spacing: -0.04em;
-}
-.op-logo {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  font-size: 28px;
-  font-weight: 750;
-  background: #2775ca;
-  color: #fff;
-}
-.op-logo.XLM {
-  background: var(--text);
-  color: var(--bg);
-}
-.op-logo.USDC {
-  outline: 1px solid #bce1ff;
-  outline-offset: -6px;
 }
 .op-links,
 .op-live {
@@ -325,26 +296,15 @@
   .op-panel {
     gap: 16px;
   }
-  .op-recipe article,
   .op-stats article {
     padding: 12px;
     gap: 8px;
   }
-  .op-recipe b,
   .op-stats b {
     font-size: 19px;
   }
-  .op-recipe small,
   .op-stats small {
     font-size: 12px;
-  }
-  .op-logo {
-    width: 30px;
-    height: 30px;
-    font-size: 16px;
-  }
-  .op-logo.USDC {
-    outline-offset: -4px;
   }
   .op-table > div {
     font-size: 12px;
@@ -354,9 +314,6 @@
   }
 }
 @media (max-width: 390px) {
-  .op-recipe article {
-    display: grid;
-  }
   .op-panel h2 {
     font-size: 19px;
   }
@@ -364,3 +321,19 @@
     gap: 12px;
   }
 }
+
+/* Reserves: the record first, the form behind "Try it" */
+.app[data-tab="studio"] .o7-studio .reserve-try { justify-self: start; margin-top: 4px; }
+.app[data-tab="studio"] .o7-studio .reserve-try[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* LP hedge: the venue read as three rows */
+.app[data-tab="studio"] .o7-studio .op-live > dl.op-read { width: 100%; display: grid; gap: 8px; margin: 0; font-size: 14px; }
+.app[data-tab="studio"] .o7-studio .op-read > div { display: flex; justify-content: space-between; gap: 12px; }
+.app[data-tab="studio"] .o7-studio .op-read dt { color: var(--muted); }
+.app[data-tab="studio"] .o7-studio .op-read dd { margin: 0; font-weight: 600; }
+/* Keeper: the banner carries its own queue read */
+.app[data-tab="studio"] .o7-studio .keeper-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.app[data-tab="studio"] .o7-studio .keeper-banner > span strong { display: inline; margin-right: 8px; }
+.app[data-tab="studio"] .o7-studio .keeper-banner .op-live { border-top: 0; padding-top: 0; }
+.app[data-tab="studio"] .o7-studio .op-form dd .op-tx { padding-block: 0; }
+/* Price relays: the round prices run under both columns */
+.app[data-tab="studio"] .o7-studio .op-layout > .op-span { grid-column: 1 / -1; min-width: 0; display: grid; }
