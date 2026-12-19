@@ -270,9 +270,11 @@
 .app[data-tab="studio"] .o7-factory .weight-bar { height: 10px; }
 .app[data-tab="studio"] .o7-factory .weight-bar i + i { border-left-width: 3px; }
 
-/* Proof: the two live cards share one row height */
-.app[data-tab="studio"] .proof-board { align-items: stretch; }
-.app[data-tab="studio"] .proof-board > .card { height: auto; align-self: stretch; }
+/* Proof: each live card is as tall as its content (a short card never stretches half-empty) */
+.app[data-tab="studio"] .proof-board { align-items: start; }
+.app[data-tab="studio"] .proof-board > .card { height: auto; align-self: start; }
+/* two columns: Market checks on the right, the relayer check and recent events stacked on the left */
+@media (min-width: 901px) { .app[data-tab="studio"] .proof-board > .proof-checks { grid-column: 2; grid-row: 1 / span 2; } }
 .app[data-tab="studio"] .proof-board > .tool-record { align-self: start; }
 /* Market checks: a state dot before each value, one read line with an inline refresh */
 .app[data-tab="studio"] .proof-checks .board-line b { display: inline-flex; align-items: center; gap: 7px; }
