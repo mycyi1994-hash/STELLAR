@@ -1,11 +1,26 @@
+/* Studio skin for Risk (scoped as .app[data-tab="studio"], like studio.css) */
+.app[data-tab="studio"] .rk { gap: 20px; grid-template-columns: minmax(0, 1fr); }
+/* the stat strip, as in studio.css */
+.app[data-tab="studio"] div.rk-book {
+  display: grid; gap: 1px; padding: 0; overflow: hidden;
+  background: var(--line); border: 1px solid var(--line); border-radius: var(--st-r-in);
+}
+.app[data-tab="studio"] .rk-book { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.app[data-tab="studio"] .rk-plan { border: 1px solid var(--line); border-radius: var(--st-r-in); padding: 12px 16px; }
+@media (max-width: 660px) {
+  .app[data-tab="studio"] .rk-book { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* a stat strip that stands on the page, not inside a card, takes the card radius */
+.app[data-tab="studio"] .rk > .rk-book { border-radius: var(--st-r); }
+
+/* ---------- LP risk ---------- */
 .rk { display: grid; gap: 18px; font-variant-numeric: tabular-nums; --rk-muted: #aaaabc; }
 .rk h1, .rk h2, .rk p, .rk dl, .rk dd { margin: 0; }
 .rk h1 { font-size: 34px; letter-spacing: -.04em; font-weight: 800; }
 .rk h2 { font-size: 16px; display: flex; align-items: center; gap: 9px; letter-spacing: -.025em; }
 .rk h2 svg { color: var(--muted); }
 .rk p { color: var(--rk-muted); font-size: 14px; line-height: 1.55; text-wrap: pretty; }
-.rk-line, .rk-source, .rk dl div, .rk-slider span, .rk-dates { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.rk-source { gap: 3px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+.rk-line, .rk dl div, .rk-slider span, .rk-dates { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rk-source button { border: 0; border-radius: 14px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: var(--rk-muted); background: transparent; }
 .rk-source button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .rk button:disabled { opacity: .52; }
@@ -50,7 +65,6 @@
 .rk tr:hover td,.rk tr:hover th { background: var(--panel-2); }
 @media (max-width: 860px) {
   .rk-grid { grid-template-columns: minmax(0, 1fr); }
-  .rk .card { padding: 18px; }
 }
 @media (max-width: 550px) {
   .rk, .rk-grid { gap: 14px; }
@@ -73,5 +87,4 @@
 .rk-worst b { color: var(--text); }
 .rk-plan { background: var(--panel); padding:12px 16px; border-radius:14px; display:grid; gap:4px; }
 .rk-plan a, .rk-plan b { color:var(--text); }
-.rk-source { flex-wrap:wrap; max-width:100%; justify-content:flex-start; }
-@media(max-width:550px) { .rk-source { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; } .rk-source > * { min-width: 0; font-size: 12px; padding: 10px 4px; text-align: center; } }
+@media(max-width:550px) { .rk-source > * { min-width: 0; font-size: 12px; padding: 10px 4px; text-align: center; } }
