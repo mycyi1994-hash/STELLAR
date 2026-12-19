@@ -42,7 +42,7 @@ import "./directory.css";
 import keeper from "../../deployments/keeper-testnet.json";
 import plan from "../../docs/factory-example.json";
 import { CopyButton } from "./ui";
-import { StudioHead, utcTime, plainError } from "./ToolRecord";
+import { StudioHead, isSlow, utcTime, plainError } from "./ToolRecord";
 
 type Entry = VaultKey | Launch;
 const ownerKey = (key: Identity) => key.creator + "/" + key.symbol;
@@ -184,9 +184,8 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
       (r) => {
         if (!done) setResult(r);
       },
-      () => {
-        if (!done)
-          fail("Testnet unreachable");
+      (e) => {
+        if (!done) fail(isSlow(e) ? "Testnet is slow" : "Testnet unreachable");
       },
     );
     return () => {
