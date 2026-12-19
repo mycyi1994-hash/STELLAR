@@ -4,9 +4,7 @@
 .rk h2 { font-size: 16px; display: flex; align-items: center; gap: 9px; letter-spacing: -.025em; }
 .rk h2 svg { color: var(--muted); }
 .rk p { color: var(--rk-muted); font-size: 13px; line-height: 1.55; text-wrap: pretty; }
-.rk-title, .rk-line, .rk-source, .rk dl div, .rk-slider span, .rk-dates { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.rk-title { flex-wrap: wrap; }
-.rk-title p { margin-top: 6px; max-width: 620px; font-size: 14px; }
+.rk-line, .rk-source, .rk dl div, .rk-slider span, .rk-dates { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .rk-source { gap: 3px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
 .rk-source button { border: 0; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 700; color: var(--rk-muted); background: transparent; }
 .rk-source button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
@@ -52,7 +50,6 @@
 .rk tr:hover td,.rk tr:hover th { background: var(--panel-2); }
 @media (max-width: 860px) {
   .rk-grid { grid-template-columns: minmax(0, 1fr); }
-  .rk-title { align-items: start; flex-direction: column; }
   .rk .card { padding: 18px; }
 }
 @media (max-width: 550px) {

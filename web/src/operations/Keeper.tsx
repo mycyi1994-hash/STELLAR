@@ -1,7 +1,8 @@
 import run from "../../../deployments/keeper-testnet.json";
 import factory from "../../../deployments/factory-testnet.json";
 import { reader, fmt, server } from "../chain";
-import { short } from "../lib";
+import { nyTime, short } from "../lib";
+import { utcTime } from "../ToolRecord";
 import { Tx, AddressLink, Query } from "./shared";
 import { verifyWasm } from "./receipt";
 
@@ -43,7 +44,7 @@ export default function Keeper() {
                 </b>
                 <small>
                   {s.now >= s.due ? "Rebalance interval elapsed" : "Next eligible time"} ·{" "}
-                  {new Date(s.due * 1000).toUTCString()}
+                  {nyTime(s.due, { date: true })}
                 </small>
               </div>
             )}
@@ -81,7 +82,7 @@ export default function Keeper() {
           ))}
         </div>
         <div className="op-line">
-          <small className="muted">Recorded {new Date(run.observedAt).toUTCString()}</small>
+          <small className="muted">Recorded {utcTime(Date.parse(run.observedAt) / 1000, true)}</small>
           <a className="op-tx" href={"#studio/factory/" + run.creator + "/" + run.symbol}>
             Inspect vault →
           </a>

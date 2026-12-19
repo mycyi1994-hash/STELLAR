@@ -22,6 +22,8 @@ const WEBAUTHN_VERIFIER = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIO
 const FEE_KEY = "orbit7.fee";
 const KIND_KEY = "orbit7.kind";
 const WALLET_KEY = "orbit7.wallet";
+/** A passkey account's contract id, so a reload knows the account before the network answers. */
+const PASSKEY_KEY = "orbit7.passkey";
 
 export type Kind = "passkey" | "key" | "wallet";
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -91,11 +93,24 @@ async function feeAccount(): Promise<Keypair> {
 
 type Signer = (xdr: string) => Promise<{ signedTxXdr: string; signerAddress?: string }>;
 
-async function writers(kp: Keypair): Promise<Writers> {
+/** Made on first use and kept; a failed attempt (a network blip) is dropped, so the next use retries. */
+function lazy<T>(make: () => Promise<T>): () => Promise<T> {
+  let p: Promise<T> | null = null;
+  return () => (p ??= make().catch((e) => {
+    p = null;
+    throw e;
+  }));
+}
+
+/** The contract clients an account signs with. They fetch the contracts' specs, so they are made on
+ * the first transaction, not when the account loads: a stored account never waits for the network. */
+type LazyWriters = () => Promise<Writers>;
+
+function writers(kp: Keypair): LazyWriters {
   return writersFor(kp.publicKey(), contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction);
 }
 
-async function writersFor(publicKey: string, signTransaction: Signer): Promise<Writers> {
+function writersFor(publicKey: string, signTransaction: Signer): LazyWriters {
   const opts = (contractId: string) => ({
     contractId,
     networkPassphrase: DEPLOY.passphrase,
@@ -103,12 +118,14 @@ async function writersFor(publicKey: string, signTransaction: Signer): Promise<W
     publicKey,
     signTransaction,
   });
-  const [vault, usd, pool] = await Promise.all([
-    contract.Client.from(opts(C.vault)),
-    contract.Client.from(opts(C.usd)),
-    contract.Client.from(opts(BLEND.pool)),
-  ]);
-  return { vault, usd, pool, at: (id) => contract.Client.from(opts(id)) };
+  return lazy(async () => {
+    const [vault, usd, pool] = await Promise.all([
+      contract.Client.from(opts(C.vault)),
+      contract.Client.from(opts(C.usd)),
+      contract.Client.from(opts(BLEND.pool)),
+    ]);
+    return { vault, usd, pool, at: (id) => contract.Client.from(opts(id)) };
+  });
 }
 
 const hashOf = (sent: Tx): string => sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
@@ -216,41 +233,43 @@ async function blendUsdc(): Promise<Asset> {
   return new Asset(code, issuer);
 }
 
-function keyAccount(kp: Keypair, w: Writers): Account {
+function keyAccount(kp: Keypair, w: LazyWriters): Account {
   return {
     kind: "key",
     address: kp.publicKey(),
-    send: async (build) => hashOf(await padAssembled(await build(w)).signAndSend()),
+    send: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
     refill: () => buyUsdc(kp),
     refillsLeft: () => refillsLeft(kp.publicKey()),
-    settle: () => settle(w),
+    settle: async () => settle(await w()),
     blendReady: async () => trust(kp.publicKey(), [await blendUsdc()], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
   };
 }
 
-function passkeyAccount(kit: SmartAccountKit, fee: Keypair, w: Writers): Account {
+/** `kit` connects the passkey kit on first use; the address is known without it. */
+function passkeyAccount(address: string, kit: () => Promise<SmartAccountKit>, fee: Keypair, w: LazyWriters): Account {
   return {
     kind: "passkey",
-    address: kit.contractId!,
+    address,
     testXlm: async () => {
-      if (DEPLOY.passphrase !== Networks.TESTNET || !kit.contractId) throw Error("Testnet passkey required");
-      const native = await w.at(Asset.native().contractId(Networks.TESTNET));
-      const transfer = await native.transfer({from:fee.publicKey(),to:kit.contractId,amount:150_000_000n});
+      if (DEPLOY.passphrase !== Networks.TESTNET) throw Error("Testnet passkey required");
+      const native = await (await w()).at(Asset.native().contractId(Networks.TESTNET));
+      const transfer = await native.transfer({ from: fee.publicKey(), to: address, amount: 150_000_000n });
       return hashOf(await transfer.signAndSend());
     },
     send: async (build) => {
-      const tx = await build(w); // simulated first: a refusal shows before any passkey prompt
-      const r = await kit.signAndSubmit(tx, { forceMethod: "rpc" });
+      const k = await kit();
+      const tx = await build(await w()); // simulated first: a refusal shows before any passkey prompt
+      const r = await k.signAndSubmit(tx, { forceMethod: "rpc" });
       if (!r.success) throw new Error(r.error?.message ?? "The transaction failed.");
       return r.hash;
     },
     refill: async () => {
       await buyUsdc(fee);
       const amount = BigInt(REFILL) * 10_000_000n;
-      return hashOf(await (await w.usd.transfer({ from: fee.publicKey(), to: kit.contractId!, amount })).signAndSend());
+      return hashOf(await (await (await w()).usd.transfer({ from: fee.publicKey(), to: address, amount })).signAndSend());
     },
     refillsLeft: () => refillsLeft(fee.publicKey()),
-    settle: () => settle(w),
+    settle: async () => settle(await w()),
     blendReady: async () => {}, // a contract account holds any token without a trustline
   };
 }
@@ -286,60 +305,113 @@ function walletKit(): Promise<Kit> {
   return kitReady;
 }
 
-function walletAccount(kit: Kit, address: string, fee: Keypair, w: Writers, own: Writers): Account {
-  const sign: Signer = (xdr) => kit.signTransaction(xdr, { networkPassphrase: DEPLOY.passphrase, address });
+/** Signs with the wallet the user picked; a saved wallet (`id`) is selected in the kit on first use. */
+function walletSigner(address: string, id?: string): Signer {
+  const ready = lazy(async () => {
+    const kit = await walletKit();
+    if (id) kit.setWallet(id);
+    return kit;
+  });
+  return async (xdr) => (await ready()).signTransaction(xdr, { networkPassphrase: DEPLOY.passphrase, address });
+}
+
+function walletAccount(address: string, sign: Signer, fee: Keypair, w: LazyWriters): Account {
+  const own = writersFor(address, sign);
   return {
     kind: "wallet",
     address,
-    send: async (build) => hashOf(await padAssembled(await build(own)).signAndSend()),
+    send: async (build) => hashOf(await padAssembled(await build(await own())).signAndSend()),
     refill: async () => {
       await buyUsdc(fee);
       const amount = BigInt(REFILL) * 10_000_000n;
-      return hashOf(await (await w.usd.transfer({ from: fee.publicKey(), to: address, amount })).signAndSend());
+      return hashOf(await (await (await w()).usd.transfer({ from: fee.publicKey(), to: address, amount })).signAndSend());
     },
     refillsLeft: () => refillsLeft(fee.publicKey()),
-    settle: () => settle(w),
+    settle: async () => settle(await w()),
     blendReady: async () => trust(address, [await blendUsdc()], sign),
   };
 }
 
-async function connectWallet(fee: Keypair, w: Writers, saved?: { id: string; address: string }): Promise<Account> {
+/** Pick a wallet in the kit's modal, fund a new testnet address, add the USDC trustline. */
+async function connectWallet(fee: Keypair, w: LazyWriters): Promise<Account> {
   const kit = await walletKit();
-  let address: string;
-  if (saved) {
-    kit.setWallet(saved.id);
-    address = saved.address;
-  } else {
-    address = (await kit.authModal()).address;
-    if (!(await exists(address))) {
-      // A new testnet address: Friendbot gives it XLM for its own fees.
-      const r = await fetch(`https://friendbot.stellar.org/?addr=${address}`);
-      if (!r.ok && !(await exists(address))) throw new Error("Friendbot could not fund this wallet's testnet account. Try again.");
-    }
-    store.set(WALLET_KEY, JSON.stringify({ id: kit.selectedModule.productId, address }));
+  const address = (await kit.authModal()).address;
+  if (!(await exists(address))) {
+    // A new testnet address: Friendbot gives it XLM for its own fees.
+    const r = await fetch(`https://friendbot.stellar.org/?addr=${address}`);
+    if (!r.ok && !(await exists(address))) throw new Error("Friendbot could not fund this wallet's testnet account. Try again.");
   }
-  const sign: Signer = (xdr) => kit.signTransaction(xdr, { networkPassphrase: DEPLOY.passphrase, address });
-  const acct = walletAccount(kit, address, fee, w, await writersFor(address, sign));
+  store.set(WALLET_KEY, JSON.stringify({ id: kit.selectedModule.productId, address }));
+  const sign = walletSigner(address);
   // Circle's USDC needs a trustline on a G account before anyone can send it there.
-  if (!saved) await trust(address, [USDC], sign);
-  return acct;
+  await trust(address, [USDC], sign);
+  return walletAccount(address, sign, fee, w);
 }
 
-/** The account saved in this browser, if any. Never prompts. */
-export async function restore(): Promise<Account | null> {
+/** The saved passkey session, connected once per page (the kit checks it on chain). Resolves to
+ * null when the device has no session for it; rejects on a network failure, and then retries. */
+let savedKit: (() => Promise<SmartAccountKit | null>) | null = null;
+function passkeyKit(fee: Keypair) {
+  return (savedKit ??= lazy(async () => {
+    const kit = await makeKit(fee);
+    const ok = await kit.connectWallet();
+    if (!ok || !kit.contractId) {
+      store.del(PASSKEY_KEY); // the session ended: the next load does not show it as signed in
+      return null;
+    }
+    store.set(PASSKEY_KEY, kit.contractId);
+    return kit;
+  }));
+}
+const connected = (fee: Keypair) => async () => {
+  const kit = await passkeyKit(fee)();
+  if (!kit) throw new Error("This passkey account is not available on this device.");
+  return kit;
+};
+
+/** An account is saved in this browser (it may still be checking its passkey). */
+export const saved = () => !!store.get(KIND_KEY) && !!store.get(FEE_KEY);
+
+/**
+ * The account saved in this browser, read from storage alone: no network, no prompt. A key or a
+ * wallet account is complete; its contract clients are made on its first transaction. Returns
+ * undefined for a passkey account this browser has not connected yet (call restore()).
+ */
+export function restoreNow(): Account | null | undefined {
   const kind = store.get(KIND_KEY) as Kind | null;
   const secret = store.get(FEE_KEY);
   if (!kind || !secret) return null;
-  const fee = Keypair.fromSecret(secret);
-  const w = await writers(fee);
-  if (kind === "key") return keyAccount(fee, w);
-  if (kind === "wallet") {
-    const saved = JSON.parse(store.get(WALLET_KEY) ?? "null");
-    return saved ? connectWallet(fee, w, saved).catch(() => null) : null;
+  let fee: Keypair;
+  try {
+    fee = Keypair.fromSecret(secret);
+  } catch {
+    return null;
   }
-  const kit = await makeKit(fee);
-  const ok = await kit.connectWallet().catch(() => null);
-  return ok && kit.contractId ? passkeyAccount(kit, fee, w) : null;
+  if (kind === "key") return keyAccount(fee, writers(fee));
+  if (kind === "wallet") {
+    let w: { id?: string; address?: string } | null = null;
+    try {
+      w = JSON.parse(store.get(WALLET_KEY) ?? "null");
+    } catch {
+      /* unreadable: no wallet */
+    }
+    return w?.id && w.address ? walletAccount(w.address, walletSigner(w.address, w.id), fee, writers(fee)) : null;
+  }
+  const id = store.get(PASSKEY_KEY);
+  return id ? passkeyAccount(id, connected(fee), fee, writers(fee)) : undefined;
+}
+
+/**
+ * The saved account, with a passkey's session checked on chain. Never prompts. Resolves to null
+ * when there is no account; rejects when the network fails, so the caller can try again.
+ */
+export async function restore(): Promise<Account | null> {
+  const now = restoreNow();
+  if (now === null || (now && now.kind !== "passkey")) return now;
+  const fee = Keypair.fromSecret(store.get(FEE_KEY)!);
+  const kit = await passkeyKit(fee)();
+  if (!kit?.contractId) return null;
+  return now?.address === kit.contractId ? now : passkeyAccount(kit.contractId, async () => kit, fee, writers(fee));
 }
 
 // A loopback IP can be a secure context even though the browser will reject it
@@ -354,7 +426,7 @@ export const STEPS = ["Fee account", "Your account", "$1,000 USDC"];
 export async function create(kind: Kind, step: (i: number) => void): Promise<Account> {
   step(0);
   const fee = await feeAccount();
-  const w = await writers(fee);
+  const w = writers(fee);
   step(1);
   let acct: Account;
   if (kind === "passkey") {
@@ -365,7 +437,10 @@ export async function create(kind: Kind, step: (i: number) => void): Promise<Acc
     });
     if (made.submitResult && !made.submitResult.success) throw new Error(made.submitResult.error?.message ?? "Could not create the account.");
     if (!kit.contractId) await kit.connectWallet({ contractId: made.contractId });
-    acct = passkeyAccount(kit, fee, w);
+    if (!kit.contractId) throw new Error("Could not create the account.");
+    store.set(PASSKEY_KEY, kit.contractId);
+    savedKit = async () => kit;
+    acct = passkeyAccount(kit.contractId, async () => kit, fee, w);
   } else if (kind === "wallet") {
     acct = await connectWallet(fee, w);
   } else {
@@ -385,4 +460,6 @@ export function forget() {
   store.del(KIND_KEY);
   store.del(FEE_KEY);
   store.del(WALLET_KEY);
+  store.del(PASSKEY_KEY);
+  savedKit = null;
 }

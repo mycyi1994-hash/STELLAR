@@ -84,7 +84,7 @@ export function evaluate(item: Episode, value: number, settings: Settings): Resu
     const gain = 80000 * value / 100;
     return output(ok, ok ? "Debt covered" : "At risk",
       "With $79.76 owed, falling prices reduce collateral coverage. A separate unhedged pool with $80,000 of claims gains $" +
-      gain.toLocaleString("en-US") + " in LP equity. This stress model excludes fees, interest and actual liquidations.", info);
+      gain.toLocaleString("en-US") + " in pool value. This stress model excludes fees, interest and actual liquidations.", info);
   }
 
   const buy = id === "fill" ? value * 100 : BUY;
@@ -92,9 +92,9 @@ export function evaluate(item: Episode, value: number, settings: Settings): Resu
   const shares = (buy - fee) / 10000; // $100 NAV
   const capped = (buy - fee) * 10000 > (30000 + fee) * cap_bps;
   const facts: Result["facts"] = [["Order", cash(buy)], ["Fee", "$" + (fee / 100).toFixed(fee % 1 === 0 ? 2 : 3)], ["sMAG7 minted", capped ? "0" : shares.toFixed(5)]];
-  if (id === "fill" && capped) return output(false, "Refunded", "The order exceeds " + pc(cap_bps) + " of LP equity in a new $300 pool. The entire amount returns to the buyer.", [["Order", cash(buy)], ["Fee charged", "$0.00"], ["Refund", cash(buy)]]);
+  if (id === "fill" && capped) return output(false, "Refunded", "The order exceeds " + pc(cap_bps) + " of pool value in a new $300 pool. The entire amount returns to the buyer.", [["Order", cash(buy)], ["Fee charged", "$0.00"], ["Refund", cash(buy)]]);
   const completed = "A confirmation at least " + fill_delay + "s after the order clears the delay. At $100 NAV the vault mints " + shares.toFixed(5) + " sMAG7.";
-  if (id === "fill") return output(true, "Filled", completed + " The pool starts with $300 in LP equity.", facts);
+  if (id === "fill") return output(true, "Filled", completed + " The pool starts with $300 in pool value.", facts);
   let why: string;
   if (id === "closed") {
     why = "The 24/5 feed session reopens at 20:00 New York time on Sunday. The order can wait through the weekend.";

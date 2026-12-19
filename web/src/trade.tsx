@@ -1,12 +1,12 @@
 // Getting started, and buying or selling sMAG7: the order card follows an order from placed to
 // filled, and a fill raises a browser notification when the page is in the background.
-import { ReactNode, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, CircleDollarSign, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet } from "lucide-react";
+import { ReactNode, RefObject, useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, CircleDollarSign, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
 import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
-import { isClosed, reopening, type MarketNotice } from "./marketStatus";
+import { isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
 import { Fan } from "./viz";
 
@@ -91,17 +91,44 @@ const BUY_PRESETS = [25, 50, 100, 250];
 const SELL_PRESETS = [25, 50, 100];
 export type Act = (label: string, build: (w: acct.Writers) => Promise<unknown>, ok: string) => Promise<boolean>;
 
-export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; done: Fill | null; clearDone: () => void; initial?: string; notice: MarketNotice | null }) {
-  const { m, g, me, h, now, refresh, toast, done, clearDone } = p;
+/** The line under the order button: when an order placed now fills. Home's order card uses it too,
+ * without the countdown (its chip shows it). */
+export function orderNote(nav: Market["nav"], notice: MarketNotice | null, side: "buy" | "sell" = "buy", countdown = true) {
+  if (side === "buy" && notice?.state === "paused") return "The vault has paused new buys.";
+  if (nav.live) return "Fills at the next confirmed price, " + FILL_DELAY + " s or more after you order";
+  if (!isClosed(nav)) return "Queued until prices recover.";
+  const opens = countdown ? reopening(nav.next_open) : Number(nav.next_open) > Date.now() / 1000 ? nyTime(Number(nav.next_open)) : null;
+  return "Queued until the market opens" + (opens ? " " + opens : "") + ".";
+}
+
+/** The price line in the ticket head: plain words for a price no order can fill at right now. */
+const priceState = (nav: Market["nav"]) => (nav.live ? "" : isClosed(nav) ? " · Market closed" : " · On hold");
+
+type TicketProps = {
+  m: Pick<Market, "nav" | "components">;
+  notice: MarketNotice | null;
+  amt: string;
+  setAmt: (a: string) => void;
+  /** Signed in: the holdings and the order button. Signed out: `start` replaces the button. */
+  h?: Holdings;
+  me?: Account;
+  busy?: string | null;
+  place?: (label: string, build: (w: acct.Writers) => Promise<unknown>) => void;
+  start?: ReactNode;
+  /** False when only the price is known (no market state): the state line is left out, not guessed. */
+  known?: boolean;
+};
+
+/** One trade panel for everyone: the same head, amount, presets, quote and split. Signed out, only the
+ * button changes (account creation instead of Buy). */
+function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, known = true }: TicketProps) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
-  const [amt, setAmt] = useState(p.initial ?? "100");
   const [pct, setPct] = useState(100);
   const [quote, setQuote] = useState<bigint | null | undefined>();
-  const [busy, setBusy] = useState<string | null>(null);
-
   const shares = h?.shares ?? 0n;
   const sellShares = (shares * BigInt(pct)) / 100n;
   const usdIn = parse7(amt);
+  const nav = m.nav.nav;
 
   useEffect(() => {
     let live = true;
@@ -114,7 +141,127 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
       live = false;
       clearTimeout(t);
     };
-  }, [side, usdIn, sellShares, m.nav.nav]);
+  }, [side, usdIn, sellShares, nav]);
+
+  const held = known && !m.nav.live;
+  const max = BigInt(DEPLOY.config.max_trade);
+  const buyErr = notice?.state === "paused" ? "Buys paused" : usdIn === 0n ? "Enter amount" : h && usdIn > h.usd ? "Not enough $" : usdIn > max ? "Max " + usd7(max, 0) : null;
+  const sellErr = shares === 0n ? "No sMAG7" : null;
+  const waitIco = held ? (isClosed(m.nav) ? <Moon size={18} /> : <Hourglass size={18} />) : null;
+  const busyIco = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
+  const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
+  const label = side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " " + usd7(usdIn)) : (sellErr ?? (held ? "Queue sell" : "Sell"));
+  const barLabel = side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " · " + usd7(usdIn)) : label;
+  const action = useRef<HTMLDivElement>(null);
+  const cta = me && place ? (
+    <button className="cta" disabled={!!busy || (side === "buy" ? !!buyErr : !!sellErr || sellShares === 0n)}
+      onClick={() => side === "buy" ? place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn })) : place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
+      {busy ? <>{busyIco} Signing…</> : side === "buy" && buyErr ? buyErr : side === "sell" && sellErr ? sellErr : <>{waitIco}{label}</>}
+    </button>
+  ) : (
+    <div className="onboard">
+      <p>Start with <b>$1,000 in test USDC</b></p>
+      {start}
+    </div>
+  );
+  return (
+    <>
+      <section className={me ? "card trade panel ticket" : "card panel ticket start-ticket"} aria-label="Trade sMAG7">
+        <div className="trade-actions">
+          <div className="trade-context">
+            <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> sMAG7</div>
+            <small>${fmt(nav, 8)}{known && priceState(m.nav)}</small>
+          </div>
+          <div className="seg" role="tablist" aria-label="Order side">
+            <button role="tab" aria-selected={side === "buy"} className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>
+              Buy
+            </button>
+            <button role="tab" aria-selected={side === "sell"} className={side === "sell" ? "on" : ""} onClick={() => setSide("sell")}>
+              Sell
+            </button>
+          </div>
+        </div>
+
+        {side === "buy" ? (
+          <>
+            <label className={`amount big${amt.length > 7 ? " long" : ""}`}>
+              <span>$</span>
+              <input inputMode="decimal" maxLength={13} value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars to spend" aria-invalid={!!buyErr} style={{ width: `${Math.max(1, amt.length) + 0.2}ch` }} />
+            </label>
+            <p className="quote" role="status">
+              {buyErr || (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : "≈ " + fmt(quote, 7, 4) + " sMAG7")}
+            </p>
+            <div className="presets">
+              {BUY_PRESETS.map((v) => (
+                <button key={v} aria-pressed={usdIn === BigInt(v) * 10000000n} className={amt === String(v) ? "on" : ""} onClick={() => setAmt(String(v))}>
+                  ${v}
+                </button>
+              ))}
+            </div>
+            <Fan components={m.components} usd={buyErr ? null : usdIn} fee={fee} />
+            <dl className="panel-kv trade-kv">
+              <div><dt>Fee included ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{buyErr ? "—" : usd7(fee)}</dd></div>
+              {h && <div><dt>Cash</dt><dd>{usd7(h.usd)}</dd></div>}
+            </dl>
+          </>
+        ) : (
+          <>
+            <p className="amount big static"><small>Est.</small>{sellShares > 0n ? (quote === undefined ? "…" : quote === null ? "—" : usd7(quote)) : "$0.00"}</p>
+            <p className="quote" role="status">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7{quote === null && " · Quote unavailable"}</> : "No shares to sell"}</p>
+            <div className="presets">
+              {SELL_PRESETS.map((v) => (
+                <button key={v} aria-pressed={pct === v} className={pct === v ? "on" : ""} onClick={() => setPct(v)}>
+                  {v === 100 ? "All" : `${v}%`}
+                </button>
+              ))}
+            </div>
+            <dl className="panel-kv trade-kv">
+              <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} sMAG7</dd></div>
+            </dl>
+          </>
+        )}
+        <div ref={action} className="ticket-action">{cta}</div>
+        {known && <p className="order-explainer">{orderNote(m.nav, notice, side)}</p>}
+      </section>
+      <BuyBar target={action} label={me ? (busy ? "Signing…" : barLabel) : (acct.passkeysSupported() ? "Create test account" : "Create local test account")}
+        icon={me ? (busy ? busyIco : waitIco) : acct.passkeysSupported() ? <FingerprintPattern size={19} /> : <KeyRound size={19} />} />
+    </>
+  );
+}
+
+/** Phones: the ticket sits below the chart, so a bar above the tab bar carries its action and takes
+ * the reader to it. It hides while the ticket's own button is on screen. */
+function BuyBar({ target, label, icon }: { target: RefObject<HTMLElement>; label: string; icon: ReactNode }) {
+  const phone = useNarrow("(max-width: 600px)");
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = target.current;
+    if (!phone || !el || typeof IntersectionObserver !== "function") return;
+    // The tab bar and this bar cover the bottom ~140 px, so the button counts as seen only above them.
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { rootMargin: "0px 0px -140px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [phone, target]);
+  if (!phone) return null;
+  const go = () => {
+    const el = target.current;
+    if (!el) return;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    const f = el.querySelector<HTMLElement>(".cta:not(:disabled)") ?? el.closest(".ticket")?.querySelector<HTMLElement>("input");
+    f?.focus({ preventScroll: true });
+  };
+  return (
+    <div className={seen ? "buy-bar off" : "buy-bar"} aria-hidden={seen || undefined}>
+      <button onClick={go} tabIndex={seen ? -1 : undefined}>{icon}{label}</button>
+    </div>
+  );
+}
+
+export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; done: Fill | null; clearDone: () => void; initial?: string; notice: MarketNotice | null }) {
+  const { m, g, me, h, now, refresh, toast, done, clearDone } = p;
+  const [amt, setAmt] = useState(p.initial ?? "100");
+  const [busy, setBusy] = useState<string | null>(null);
 
   const act: Act = async (label, build, ok) => {
     setBusy(label);
@@ -155,158 +302,27 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 
   if (h.order) return <OrderCard m={m} g={g} me={me} h={h} now={now} busy={busy} act={act} />;
 
-  const held = !m.nav.live;
-  const buyErr = p.notice?.state === "paused" ? "Buys paused" : usdIn === 0n ? "Enter amount" : usdIn > h.usd ? "Not enough $" : usdIn > BigInt(DEPLOY.config.max_trade) ? "Max $1,000" : null;
-  const sellErr = shares === 0n ? "No sMAG7" : null;
-  const waitIco = g.tone === "closed" ? <Moon size={18} /> : g.tone === "wait" ? <Hourglass size={18} /> : null;
-  const busyIco = me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
   const place = (label: string, build: (w: acct.Writers) => Promise<unknown>) => {
     askToNotify();
-    return act(label, build, "Order placed");
+    void act(label, build, "Order placed");
   };
-  const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
-  const explainer = side === "buy" && p.notice?.state === "paused" ? "The vault has paused new buys." :
-    held && isClosed(m.nav) ? "Queued until the market opens" + (reopening(m.nav.next_open) ? " " + reopening(m.nav.next_open) : "") + ". Estimates can change." :
-    held ? "Queued until prices recover. Estimates can change." :
-    "Fills at the next confirmed price, " + FILL_DELAY + " s or more after you order";
-  return (
-    <div className="card trade panel">
-      <div className="trade-actions">
-        <div className="trade-context">
-          <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> sMAG7</div>
-          <small>${fmt(m.nav.nav, 8)}{held ? " · Indicative" : ""}</small>
-        </div>
-        <div className="seg" role="tablist" aria-label="Order side">
-          <button role="tab" aria-selected={side === "buy"} className={side === "buy" ? "on" : ""} onClick={() => setSide("buy")}>
-            Buy
-          </button>
-          <button role="tab" aria-selected={side === "sell"} className={side === "sell" ? "on" : ""} onClick={() => setSide("sell")}>
-            Sell
-          </button>
-        </div>
-      </div>
-
-      {side === "buy" ? (
-        <>
-          <label className={`amount big${amt.length > 7 ? " long" : ""}`}>
-            <span>$</span>
-            <input inputMode="decimal" maxLength={13} value={amt} onChange={(e) => setAmt(e.target.value)} aria-label="Dollars to spend" style={{ width: `${Math.max(1, amt.length) + 0.2}ch` }} />
-          </label>
-          <p className="quote" role="status">
-            {buyErr || (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : "≈ " + fmt(quote, 7, 4) + " sMAG7")}
-          </p>
-          <div className="presets">
-            {BUY_PRESETS.map((v) => (
-              <button key={v} aria-pressed={usdIn === BigInt(v) * 10000000n} className={amt === String(v) ? "on" : ""} onClick={() => setAmt(String(v))}>
-                ${v}
-              </button>
-            ))}
-          </div>
-          <Fan components={m.components} usd={buyErr ? null : usdIn} fee={fee} />
-          <dl className="panel-kv trade-kv">
-            <div><dt>Fee included ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{buyErr ? "—" : usd7(fee)}</dd></div>
-            <div><dt>Cash</dt><dd>{usd7(h.usd)}</dd></div>
-          </dl>
-          <button className="cta" disabled={!!buyErr || !!busy} onClick={() => place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn }))}>
-            {busy ? busyIco : (buyErr ?? <>{waitIco}{held ? "Queue buy" : "Buy"} ${fmt(usdIn, 7)}</>)}
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="amount big static"><small>Est.</small>{sellShares > 0n ? (quote === undefined ? "…" : quote === null ? "—" : usd7(quote)) : "$0"}</p>
-          <p className="quote" role="status">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7{quote === null && " · Quote unavailable"}</> : "No shares to sell"}</p>
-          <div className="presets">
-            {SELL_PRESETS.map((v) => (
-              <button key={v} aria-pressed={pct === v} className={pct === v ? "on" : ""} onClick={() => setPct(v)}>
-                {v === 100 ? "All" : `${v}%`}
-              </button>
-            ))}
-          </div>
-          <dl className="panel-kv trade-kv">
-            <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} sMAG7</dd></div>
-          </dl>
-          <button className="cta" disabled={!!sellErr || !!busy || sellShares === 0n} onClick={() => place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
-            {busy ? busyIco : (sellErr ?? <>{waitIco}{held ? "Queue sell" : "Sell"}</>)}
-          </button>
-        </>
-      )}
-      <p className="order-explainer">{explainer}</p>
-    </div>
-  );
+  return <Ticket m={m} notice={p.notice} amt={amt} setAmt={setAmt} h={h} me={me} busy={busy} place={place} />;
 }
 
-/** The trade panel before an account exists: pick an amount and see the live quote, then create or connect a test account. */
-export function StartPanel({ amt, setAmt, start, nav, components }: {
-  components: { symbol: string; weight_bps: number }[];
+/** The trade panel before an account exists: the same ticket, with account creation as its button.
+ * Pass `m` and `notice` for the market-state line under it (App.tsx); `nav` and `components` alone
+ * still draw the ticket. */
+export function StartPanel(p: {
+  m?: Pick<Market, "nav" | "components">;
+  notice?: MarketNotice | null;
+  nav?: bigint;
+  components?: Market["components"];
   amt: string;
   setAmt: (a: string) => void;
   start: ReactNode;
-  nav: bigint;
 }) {
-  const [quote, setQuote] = useState<bigint | null | undefined>();
-  const compact = useNarrow();
-  const usdIn = parse7(amt);
-  useEffect(() => {
-    let live = true;
-    setQuote(undefined);
-    const t = setTimeout(async () => {
-      const q = usdIn > 0n ? await quoteBuy(usdIn).catch(() => null) : null;
-      if (live) setQuote(q);
-    }, 250);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [usdIn, nav]);
-  const max = BigInt(DEPLOY.config.max_trade);
-  const error = usdIn <= 0n ? "Enter a positive amount" : usdIn > max ? "Maximum " + usd7(max, 0) : null;
-  const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
-  const estimate = (
-    <div className="preview-body">
-      <div className="preview-field">
-        <label htmlFor="market-usd">You pay</label>
-        <div>
-          <span>$</span>
-          <input id="market-usd" aria-label="You pay in USDC" value={amt} inputMode="decimal"
-            maxLength={13} onChange={e => setAmt(e.target.value)} aria-invalid={!!error} />
-          <b><CircleDollarSign size={21} /> USDC</b>
-        </div>
-      </div>
-      <div className="presets">
-        {BUY_PRESETS.map(v => (
-          <button key={v} aria-pressed={usdIn === BigInt(v) * 10000000n}
-            className={amt === String(v) ? "on" : ""} onClick={() => setAmt(String(v))}>
-            ${v}
-          </button>
-        ))}
-      </div>
-      <Fan components={components} usd={error ? null : usdIn} fee={fee} />
-      <dl className="panel-kv">
-        <div><dt>You get about</dt><dd aria-live="polite">
-          {error ?? (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : fmt(quote, 7, 4) + " sMAG7")}
-        </dd></div>
-        <div><dt>Fee included ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{error ? "—" : usd7(fee)}</dd></div>
-      </dl>
-    </div>
-  );
-  return (
-    <section className="card panel preview" aria-label="Order preview">
-      <details open={!compact}>
-        <summary>Order preview <span>sMAG7</span><ChevronDown size={17} /></summary>
-        {estimate}
-      </details>
-      <div className="compact-estimate" role="status">
-        {error ?? (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : <>
-          <b>{usd7(usdIn, 2)} ≈ {fmt(quote, 7, 4)} sMAG7</b>
-          <span>Incl. {usd7(fee)} fee</span>
-        </>)}
-      </div>
-      <div className="onboard">
-        <p>Start with <b>$1,000 in test USDC</b></p>
-        {start}
-      </div>
-    </section>
-  );
+  const m = p.m ?? { nav: { nav: p.nav ?? 0n, live: true } as Market["nav"], components: p.components ?? [] };
+  return <Ticket m={m} notice={p.notice ?? null} amt={p.amt} setAmt={p.setAmt} start={p.start} known={!!p.m} />;
 }
 
 function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: number; busy: string | null; act: Act }) {
@@ -321,7 +337,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
   const mid: ReactNode = closed ? <Moon size={20} /> : waited < FILL_DELAY ? <Countdown left={FILL_DELAY - waited} total={FILL_DELAY} /> : <Radio size={20} className="pulse-ico" />;
   const steps: Step[] = [
     { icon: <Check size={20} />, label: "Placed", state: "done" },
-    { icon: mid, label: closed ? "in " + until(Number(m.nav.next_open), now) : "Price", state: priceIn ? "done" : "now" },
+    { icon: mid, label: closed ? "Opens in " + until(Number(m.nav.next_open), now) : "Price", state: priceIn ? "done" : "now" },
     { icon: <OrbitIcon size={20} />, label: "Filled", state: priceIn ? "now" : "todo" },
   ];
   // Cancelling takes two taps: the first asks, the second signs. Keep is the default focus.

@@ -38,7 +38,7 @@ export function Fan({ components, usd, fee }: { components: { symbol: string; we
   };
   return (
     <div className="fan" aria-label={`Your order splits into ${n} stocks`}>
-      <div className="fan-head"><b>{n} stocks</b><span>1 signature</span></div>
+      <div className="fan-head"><b>{n} stocks</b><span title="You sign once; the vault splits the order">One order</span></div>
       <svg viewBox="0 0 320 70" preserveAspectRatio="none" aria-hidden>
         {components.map((c, i) => (
           <path key={c.symbol} pathLength={1} d={`M160,2 C160,40 ${xs[i]},30 ${xs[i]},68`} style={{ ["--b" as string]: BRAND[c.symbol] ?? "#8a8f9c", animationDelay: `${i * 60}ms` }} />

@@ -1,8 +1,6 @@
 .sdk-play { display:grid; gap:18px; min-width:0; margin-block:12px; }
 .sdk-play h1, .sdk-play h3, .sdk-play p, .sdk-play pre { margin:0; }
-.sdk-play h1 { font-size:34px; letter-spacing:-.04em; }
 .sdk-play p { font-size:14px; color:#a9a9ba; line-height:1.55; overflow-wrap:anywhere; }
-.sdk-play header > div:first-child p { margin-top:5px; }
 .sdk-play .sdk-line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 12px; }
 .sdk-play h3, .sdk-play span, .sdk-play a, .sdk-play .sdk-copy { display:inline-flex; align-items:center; gap:7px; }
 .sdk-play h3 { font-size:16px; }

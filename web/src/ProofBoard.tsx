@@ -1,4 +1,4 @@
-import { ToolRecord } from "./ToolRecord";
+import { ToolRecord, utcTime } from "./ToolRecord";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative, type rpc } from "@stellar/stellar-sdk";
@@ -31,7 +31,13 @@ async function timed<T>(read: Promise<T>) {
     .catch(() => null)
     .finally(() => clearTimeout(timer));
 }
-const clocks = (t: number) => new Date(t * 1000).toISOString().slice(5, 19).replace("T", " ") + " UTC";
+// Proof records keep UTC (one format for every raw record in Studio).
+const clocks = (t: number) => utcTime(t, true);
+// The two feeds whose rounds are audited, named as everywhere else, with what each one is.
+const FEEDS = [
+  { name: "Coinbase", long: "Coinbase on Base", tip: "Coinbase: Chainlink's feed of Coinbase's stock tokens on Base" },
+  { name: "Arbitrum", long: "Arbitrum", tip: "Arbitrum: Chainlink's US stock feed on Arbitrum" },
+];
 type Audit = Awaited<ReturnType<typeof audit>>;
 function AuditRounds({market}: {market: Market | null}) {
   const [result, set] = useState<{ rows: (Audit | null)[]; at: number }>();
@@ -77,11 +83,11 @@ function AuditRounds({market}: {market: Market | null}) {
         {busy ? "Reading three networks…" : "Check source rounds"}
       </button>
       {(busy || result) && <div className="audit-grid" aria-label="Source rounds">
-        {["Base", "Arbitrum"].map((net, i) => {
+        {FEEDS.map(({ name: net, tip }, i) => {
           const feed = result?.rows[i];
           return (
             <div key={net} className="audit-row">
-              <span className="audit-net">{net}</span>
+              <span className="audit-net" title={tip}>{net}</span>
               {(DEPLOY.config.components as string[]).map((sym) => {
                 const v = feed?.find((x) => x.symbol === sym);
                 const state = busy ? "busy" : !result ? "idle" : !v ? "na" : v.matches ? "ok" : "bad";
@@ -102,7 +108,7 @@ function AuditRounds({market}: {market: Market | null}) {
         {!busy && result && (
           <>
             {detail && selected ? <div ref={panel} className="round-info">
-              <strong>{selected.network ? "Arbitrum" : "Base"} · {detail.symbol} · {detail.matches ? "Match" : "Mismatch"}</strong>
+              <strong>{FEEDS[selected.network].name} · {detail.symbol} · {detail.matches ? "Match" : "Mismatch"}</strong>
               <span>Round {detail.round}</span>
               <span>Source {clocks(detail.source)}</span>
               <span>Confirmed {clocks(detail.confirmed)}</span>
@@ -111,7 +117,7 @@ function AuditRounds({market}: {market: Market | null}) {
             {result.rows.map((feed, i) => (
               <details key={i}>
                 <summary>
-                  {i ? "Arbitrum" : "Base"} ·{" "}
+                  {FEEDS[i].long} ·{" "}
                   {feed ? (
                     <span className={feed.every((v) => v.matches) ? "up" : "down"}>
                       {feed.filter((v) => v.matches).length}/7 match

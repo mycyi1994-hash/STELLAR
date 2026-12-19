@@ -4,10 +4,7 @@
 .olab button:enabled:hover,.olab select:enabled:hover { border-color:#77778c; }
 .olab :focus-visible { outline:2px solid var(--yellow); outline-offset:3px; }
 .olab button:disabled { opacity:.65; }
-.olab-intro,.olab-pager,.olab-ruler>div:not(.olab-band),.olab-output,.olab-verdict,.olab h3,.olab-evidence a,.olab-checks,.olab-checks span { display:flex; align-items:center; gap:10px; }
-.olab-intro { justify-content:space-between; margin:24px 0; }
-.olab-intro p { color:var(--text-soft); font-size:14px; line-height:1.5; margin-top:5px; }
-.olab h1 { font-size:34px; letter-spacing:-.045em; }
+.olab-pager,.olab-ruler>div:not(.olab-band),.olab-output,.olab-verdict,.olab h3,.olab-evidence a,.olab-checks,.olab-checks span { display:flex; align-items:center; gap:10px; }
 .olab .olab-tour { background:var(--yellow); color:#111; border:0; min-height:42px; min-width:118px; flex-shrink:0; }
 .olab .olab-tour:hover:enabled { background:#ffea78; }
 .olab-body { display:grid; grid-template-columns:230px minmax(0,1fr); gap:22px; align-items:start; }
@@ -67,9 +64,6 @@
  .olab-pager select { display:block; flex:1; min-width:0; border-radius:10px; padding:9px; cursor:pointer; }
 }
 @media(max-width:600px) {
- .olab-intro { align-items:flex-start; margin:17px 0; position:relative; }
- .olab-intro p { font-size:13px; margin-top:12px; }
- .olab .olab-tour { position:absolute; top:-3px; right:0; min-width:95px; min-height:36px; padding:8px 12px; }
  .olab .olab-console { padding:16px; }
  .olab-pager { gap:6px; }
  .olab-pager b { margin:0; font-size:12px; white-space:nowrap; }

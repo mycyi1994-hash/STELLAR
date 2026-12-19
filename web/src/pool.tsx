@@ -28,23 +28,12 @@ function Tip({ label, children }: { label: string; children: string }) {
 function PoolHead({ status }: { status?: { cls: string; text: string } }) {
   return (
     <header className="pl-head">
-      <Pair />
       <div className="pl-title">
         <h1>Liquidity pool</h1>
-        <p>Supply test USDC to back sMAG7. When the index rises, your stake can lose value.</p>
+        <p>Supply test USDC to back sMAG7. Your stake loses value when the index rises.</p>
       </div>
       {status && <a className={`pl-status ${status.cls}`} href="#guard" title="Open the price guard"><i />{status.text}</a>}
     </header>
-  );
-}
-
-/** sMAG7 and USDC, overlapped like a pool pair. */
-function Pair() {
-  return (
-    <span className="pl-pair" aria-hidden>
-      <img src="./smag7.svg" alt="" width={34} height={34} />
-      <span className="pl-usdc"><CircleDollarSign size={22} /></span>
-    </span>
   );
 }
 
@@ -56,11 +45,12 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
   const lpPrice = pool.lp_supply > 0n ? Number((pool.lp_equity * 10_000_000n) / pool.lp_supply) / 1e7 : 1;
   const nextRebalance = Number(pool.last_rebalance) + DEPLOY.config.rebalance_interval;
   const tone = exposure >= cap ? "var(--red)" : exposure >= cap * 0.75 ? "var(--yellow)" : "var(--green)";
-  const stats: { k: string; v: string; tip: string }[] = [
-    { k: "Pool assets", v: usd7(pool.assets, 0), tip: "All the test USDC the pool holds." },
+  // One "?" only, on the number people mix up with Pool assets; the other labels say what they are.
+  const stats: { k: string; v: string; tip?: string }[] = [
+    { k: "Pool assets", v: usd7(pool.assets, 0) },
     { k: "Pool value", v: usd7(pool.lp_equity, 0), tip: "Pool assets minus what is owed to sMAG7 holders. It belongs to the providers." },
-    { k: "Owed to sMAG7 holders", v: usd7(pool.liability, 0), tip: "What all sMAG7 is worth now. The pool pays this to holders." },
-    { k: "Share price", v: money(lpPrice), tip: "The value of one pool share, in USDC." },
+    { k: "Owed to sMAG7 holders", v: usd7(pool.liability, 0) },
+    { k: "Share price", v: money(lpPrice) },
   ];
   const details: { icon: ReactNode; k: string; v: string; tip: string }[] = [
     ...rules(),
@@ -76,7 +66,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
         <dl className="pl-stats">
           {stats.map((s) => (
             // the last word and its "?" never part, so the "?" is not left alone on a line
-            <div key={s.k}><dt>{s.k.slice(0, s.k.lastIndexOf(" ") + 1)}<span className="pl-nw">{s.k.slice(s.k.lastIndexOf(" ") + 1)}<Tip label={s.k}>{s.tip}</Tip></span></dt><dd>{s.v}</dd></div>
+            <div key={s.k}><dt>{s.tip ? <>{s.k.slice(0, s.k.lastIndexOf(" ") + 1)}<span className="pl-nw">{s.k.slice(s.k.lastIndexOf(" ") + 1)}<Tip label={s.k}>{s.tip}</Tip></span></> : s.k}</dt><dd>{s.v}</dd></div>
           ))}
         </dl>
 
@@ -94,7 +84,6 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
               : "Unavailable while the pool value is not positive."}</p>
             <div className="pl-legend" aria-label="Owed to holders divided by pool value">
               <span title={`Owed to sMAG7 holders ${usd7(pool.liability)}`}>Owed <b>{usd7(pool.liability, 0)}</b></span>
-              <i aria-hidden>·</i>
               <span title={`Pool value ${usd7(pool.lp_equity)}`}>Pool value <b>{usd7(pool.lp_equity, 0)}</b></span>
             </div>
           </div>

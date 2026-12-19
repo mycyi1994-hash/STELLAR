@@ -5,6 +5,7 @@ import { Orbit7, collateralCheck, SYMBOLS, jsonReplacer, reasonName, verifyVerdi
 import recording from "../../sdk/test/recording.json";
 import pkg from "../../sdk/package.json";
 import { contractUrl } from "./chain";
+import { StudioHead, utcTime } from "./ToolRecord";
 import "./playground.css";
 
 const sdk = new Orbit7();
@@ -20,7 +21,7 @@ const endpoints = {
   nav: ["Index NAV", "vault", "nav_info", "Check live before using NAV and tradable before placing a new buy."],
   sep: ["NavFeed", "navfeed", "lastprice", "Read the SEP-40 sMAG7 quote used by Blend. A null result blocks new loans."],
   assets: ["Constituents", "vault", "components", "Inspect the basket's weights and paired prices. Check the guard before using quotes."],
-  pool: ["Liquidity", "vault", "pool", "Inspect assets, holder claims and LP equity. Dollar and share amounts use seven decimals."],
+  pool: ["Liquidity", "vault", "pool", "Inspect assets, holder claims and pool value. Dollar and share amounts use seven decimals."],
 } as const;
 type Method = keyof typeof endpoints;
 
@@ -170,13 +171,9 @@ console.log(result);`;
       </details>
   );
   return <section className="sdk-play" aria-label="Developer playground">
-    <header className="sdk-line">
-      <div>
-        <h1>Developer hub</h1>
-        <p>Read-only testnet queries · no wallet</p>
-      </div>
+    <StudioHead title="API" sub="Read-only testnet queries · no wallet">
       {!compact && installPanel}
-    </header>
+    </StudioHead>
     <div className="sdk-grid">
       {compact ? <label className="sdk-select">
         Contract read
@@ -229,7 +226,7 @@ console.log(result);`;
               <b className={archive ? "sdk-sample" : "up"}>{archive ? "Recorded example" : "Testnet read"}</b>
               {answer && "duration" in answer && <span>{answer.duration} ms</span>}
             </div>
-            <time dateTime={captured}>{captured.slice(0, 19).replace("T", " ")} UTC</time>
+            <time dateTime={captured}>{utcTime(Date.parse(captured) / 1000, true)}</time>
             <div className="sdk-value">{describe(method, data)}</div>
           </> : <p>Run the request to read the {symbol} quote.</p>}
         </div>

@@ -24,11 +24,11 @@ for (const width of [320, 390, 768, 1280]) {
     await expect(fill).toBeDisabled();
     await button(/Restore normal/).click();
     await fill.click();
-    await button(/Borrow \$79.76/).click();
-    await button(/Repay \$79.76/).click();
+    await button(/Borrow \$39.88/).click();
+    await button(/Repay \$39.88/).click();
     await button(/Sell all/).click();
     await expect(page.getByText("Round trip complete")).toBeVisible();
-    await expect(page.locator(".demo-totals")).toContainText("$998.80");
+    await expect(page.locator(".demo-totals")).toContainText("$999.40");
     expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(width);
     await button(/Restart/).click();
     await expect(button(/Place buy/)).toBeVisible();

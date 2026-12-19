@@ -467,7 +467,7 @@ a.node.guard3 { color: inherit; text-decoration: none; }
 .share p { margin: 0; display: inline-flex; align-items: center; gap: 6px; }
 
 /* ---------- toast, footer ---------- */
-.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 32px); padding: 13px 16px; border-radius: 16px; font-weight: 700; font-size: 14px; box-shadow: var(--toast-shadow); animation: up .25s ease-out; }
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; display: flex; gap: 10px; align-items: center; width: max-content; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box; padding: 13px 16px; border-radius: 16px; font-weight: 700; font-size: 14px; box-shadow: var(--toast-shadow); animation: up .25s ease-out; }
 .toast.ok { background: var(--green); color: #05140e; }
 .toast.err { background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-line); }
 .toast a { display: grid; }
@@ -497,6 +497,13 @@ a.node.guard3 { color: inherit; text-decoration: none; }
   .tabbar button.on { color: var(--yellow); }
   .tabbar .badge-dot { position: absolute; top: 4px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); animation: pulse-y 1.4s infinite; }
   .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+/* Phones: toasts drop in under the header, clear of the bottom tab bar and the sticky buy bar. */
+@media (max-width: 600px) {
+  .toast { top: calc(74px + env(safe-area-inset-top)); bottom: auto; animation-name: down; }
+}
+@keyframes down { from { transform: translate(-50%, -16px); opacity: 0; } }
+@media (max-width: 900px) {
   .foot { margin-top: 24px; }
   /* One column; on the Market tab the action card comes right after the chart and the guard. */
   .grid { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
@@ -508,12 +515,6 @@ a.node.guard3 { color: inherit; text-decoration: none; }
   .stocks-wrap { order: 5; }
   .tape-wrap { order: 6; }
   .studio-link { order: 6; }
-  .worth { order: 1; }
-  .borrow { order: 5; }
-  .under { order: 5; }
-  .acts-card { order: 6; }
-  .xfer { order: 7; }
-  .refill { order: 8; }
   .share { order: 2; }
   .grid2 { grid-template-columns: minmax(0, 1fr); }
   .onboard-orbit { display: none; }
@@ -528,7 +529,6 @@ a.node.guard3 { color: inherit; text-decoration: none; }
   .heat-tile { flex-basis: 30%; min-height: 84px; }
 }
 @media (max-width: 520px) {
-  .brand span { display: none; }
   .stock { grid-template-columns: 38px minmax(0, 1fr) 60px 84px 24px; gap: 8px; padding: 9px 4px; }
   .stock-id small { display: none; }
   .phead-id .muted { display: none; }

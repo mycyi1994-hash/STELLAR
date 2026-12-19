@@ -200,3 +200,27 @@ html { color-scheme: dark; }
   /* phones: the tabs live in the bottom bar, so nothing needs reserving */
   .app .top-end .acct-ghost { display: none; }
 }
+/* The logo and the Orbit7 wordmark show in every state. What gives way on a narrow screen is
+   Practice, which shrinks to its icon (its name stays in aria-label and title), and the theme
+   switch, which keeps only the button that changes the theme. Same rules signed in and out.
+   (.top .top-end is repeated so these win over the older per-tab header rules in market.css.) */
+.app .top .top-end .demo-link { min-height: 40px; padding: 8px 14px; font-size: 13px; gap: 7px; }
+.app .top .top-end .demo-link svg { display: inline-block; flex: none; }
+/* a saved passkey account still connecting: the account button's place, no address yet */
+.app .top .acct-wait .addr { width: 67px; }
+.app .top .acct-wait .avatar { background: var(--soft); }
+@media (max-width: 520px) {
+  .app .top, .app .top:has(.acct) { gap: 8px; }
+  .app .top .top-end .demo-link { width: 40px; padding: 0; }
+  .app .top .top-end .demo-link span { display: none; }
+}
+@media (max-width: 400px) {
+  .app .top .top-end .theme-toggle button[aria-pressed="true"] { display: none; }
+}
+@media (pointer: coarse) {
+  .app .top .top-end .demo-link { min-height: 44px; }
+  .app .top .acct .addr { height: 44px; }
+}
+@media (pointer: coarse) and (max-width: 520px) {
+  .app .top .top-end .demo-link { width: 44px; }
+}

@@ -13,13 +13,14 @@ const Risk = lazy(() => import("./Risk"));
 const Playground = lazy(() => import("./Playground"));
 const Proof = lazy(() => import("./Proof"));
 const Operations = lazy(() => import("./operations"));
+// Each tab's label is its page's title, word for word.
 const pages = [
   ["factory", "Factory", Blocks],
   ["lab", "Guard lab", FlaskConical],
   ["risk", "LP risk", Scale],
   ["sdk", "API", Code2],
-  ["ops", "Ops", Activity],
-  ["proof", "Proof", FileCheck2],
+  ["ops", "Operations", Activity],
+  ["proof", "Proof center", FileCheck2],
 ] as const;
 function current() {
   const page = location.hash.split("/")[1];

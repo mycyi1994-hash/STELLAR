@@ -16,6 +16,7 @@ import plan from "../../docs/factory-example.json";
 import { BRAND } from "./viz";
 
 import { Titled } from "./ui";
+import { StudioHead } from "./ToolRecord";
 // Target weights of the sAI example vault, from the plan the factory created it with.
 const WEIGHTS = plan.components.map((sym, i) => [sym, plan.weights_bps[i] / 100, BRAND[sym] ?? "#555"] as const);
 function Receipt({ label, tx }: { label: string; tx: string }) {
@@ -83,7 +84,7 @@ function Participation() {
         .join(" · ");
       show(
         "Index feed over " +
-          minutes.toLocaleString() +
+          minutes.toLocaleString("en-US") +
           " ledger minutes · " +
           rates +
           ". The demo stopped after two votes. These rates include all subsequent downtime.",
@@ -110,12 +111,7 @@ export default function Proof({market}:{market:Market|null}) {
   const check = run.checks[step];
   return (
     <div className="o7-factory">
-      <div className="o7-heading">
-        <div>
-          <h1>Proof center</h1>
-        </div>
-        <span>Testnet reads · No signature needed</span>
-      </div>
+      <StudioHead title="Proof center" sub="Testnet reads · no signature needed" />
       <ProofBoard market={market}/>
       <details className="tool-extra proof-history">
         <summary>Recorded experiments · reserves, signers, launches and market hours</summary>

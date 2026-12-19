@@ -28,7 +28,7 @@ export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M
 
 /* ---------- time and money ---------- */
 /** One duration style everywhere ("1d 12h", "5h 20m", "45m"); kept in marketStatus.ts so node tests can load it. */
-export { until } from "./marketStatus";
+export { until, nyTime } from "./marketStatus";
 export function age(s: number) {
   s = Math.max(0, s);
   if (s < 60) return `${s}s`;

@@ -5,7 +5,6 @@
   display: grid;
   gap: 22px;
 }
-.op-panel header,
 .op-line,
 .op-links,
 .op-live,
@@ -17,27 +16,12 @@
   flex-wrap: wrap;
   gap: 10px;
 }
-.op-panel header {
-  gap: 18px;
-}
-.op-panel header small {
-  font-weight: 750;
-  font-size: 12px;
-  letter-spacing: 0.13em;
-  color: var(--muted);
-}
-.op-panel h1,
 .op-panel h2,
 .op-panel h3,
 .op-panel p,
 .op-panel dl,
 .op-panel dd {
   margin: 0;
-}
-.op-panel h1 {
-  font-size: 34px;
-  letter-spacing: -0.045em;
-  margin-top: 4px;
 }
 .op-panel h2 {
   font-size: 19px;
@@ -60,7 +44,6 @@
 .op-panel p.down {
   color: var(--red);
 }
-.op-panel header nav,
 .op-toggle {
   display: flex;
   background: var(--panel-2);
@@ -68,7 +51,6 @@
   padding: 4px;
   gap: 3px;
 }
-.op-panel header nav a,
 .op-toggle button {
   display: flex;
   align-items: center;
@@ -83,7 +65,6 @@
   color: var(--op-mute);
   text-decoration: none;
 }
-.op-panel header nav a[aria-current],
 .op-toggle button[aria-pressed="true"] {
   background: #363643;
   color: var(--text);
@@ -303,9 +284,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .op-panel header nav {
-    margin: 0;
-  }
   .op-stack .card {
     min-width: 0;
   }
@@ -313,14 +291,6 @@
 @media (max-width: 600px) {
   .op-panel {
     gap: 16px;
-  }
-  .op-panel header nav {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-  .op-panel header nav a {
-    padding: 10px 3px;
   }
   .op-panel section.card {
     padding: 17px;

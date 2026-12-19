@@ -2,29 +2,6 @@
   padding-top: 4px;
   min-width: 0;
 }
-.o7-switch {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 24px;
-}
-.o7-switch a {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 12px 3px 14px;
-  color: var(--muted);
-  font-size: 14px;
-  text-decoration: none;
-  font-weight: 600;
-  border-bottom: 2px solid transparent;
-}
-.o7-switch a[aria-current],
-.o7-switch a:hover {
-  color: var(--text);
-  border-color: currentColor;
-}
 .o7-factory {
   display: grid;
   gap: 20px;
@@ -92,29 +69,7 @@
 .o7-factory .down {
   color: var(--red);
 }
-.o7-presets {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 18px 0 4px;
-}
-.o7-presets button {
-  padding: 9px 15px;
-  border-radius: 99px;
-  background: var(--panel-2);
-  color: #babacc;
-  font-size: 13px;
-  font-weight: 700;
-  border: 1px solid transparent;
-}
-.o7-presets button[aria-pressed="true"] {
-  background: #ffffff0a;
-  border-color: var(--text);
-  color: var(--text);
-}
-.o7-presets button:hover:enabled {
-  border-color: var(--muted);
-}
+/* the segmented control (.o7-presets) is styled once, in tabs/studio.css */
 .o7-presets button:disabled {
   opacity: 0.6;
 }
@@ -299,24 +254,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
-  .o7-switch {
-    gap: 16px;
-    margin-bottom: 18px;
-  }
   .o7-factory {
     gap: 16px;
   }
 }
 @media (max-width: 560px) {
-  .o7-switch {
-    justify-content: space-between;
-    gap: 4px;
-  }
-  .o7-switch a {
-    gap: 4px;
-    font-size: 13px;
-    padding: 10px 2px;
-  }
   .o7-row {
     grid-template-columns: 96px minmax(0, 1fr) 77px 30px;
     gap: 7px;
@@ -350,21 +292,12 @@
   .o7-open input {
     font-size: 16px;
   }
-  .o7-presets button {
-    padding: 8px 11px;
-    font-size: 12px;
-  }
   .o7-heading {
     gap: 4px;
   }
   .o7-factory .o7-split small {
     max-width: 70%;
     font-size: 12px;
-  }
-}
-@media (max-width: 465px) {
-  .o7-switch svg {
-    display: none;
   }
 }
 @media (max-width: 370px) {
@@ -443,15 +376,6 @@
   }
 }
 
-@media(max-width:660px) {
-  .o7-switch {gap:6px;justify-content:space-between}
-  .o7-switch a {font-size:13px}
-  .o7-switch svg {display:none}
-}
-@media(max-width:365px) {
-  .o7-switch {gap:3px}
-  .o7-switch a {font-size:12px;padding-inline:0}
-}
 
 /* Proof: weights bar, round trip, receipts row and folded on-chain checks */
 .o7-weights {

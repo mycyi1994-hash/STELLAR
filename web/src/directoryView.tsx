@@ -38,6 +38,7 @@ import "./directory.css";
 import keeper from "../../deployments/keeper-testnet.json";
 import plan from "../../docs/factory-example.json";
 import { CopyButton } from "./ui";
+import { StudioHead, utcTime } from "./ToolRecord";
 
 type Entry = VaultKey | Launch;
 const ownerKey = (key: Identity) => key.creator + "/" + key.symbol;
@@ -157,14 +158,11 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
   const saved = keys(library.saved);
   return (
     <div className="o7-factory">
-      <div className="o7-heading">
-        <div>
-          <h1>Vault directory</h1>
-        </div>
+      <StudioHead title="Vault directory">
         <a href={builderRoute} className="chip in">
-          <ArrowLeft size={15} /> Build an index
+          <ArrowLeft size={15} /> Factory
         </a>
-      </div>
+      </StudioHead>
       <section className="card o7-directory">
         <div className="o7-split">
           <div className="o7-presets">
@@ -246,7 +244,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
               <a
                 className="icon-btn sm"
                 href={txUrl(k.tx)}
-                title={"Created " + new Date(k.at).toLocaleString()}
+                title={"Created " + utcTime(Date.parse(k.at) / 1000)}
                 target="_blank"
                 rel="noreferrer"
                 aria-label={"Creation transaction for " + k.symbol + " by " + short(k.creator)}

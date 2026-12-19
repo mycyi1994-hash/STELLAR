@@ -3,6 +3,7 @@ import { Activity, ArrowLeftRight, Clock3, LoaderCircle, ShieldCheck } from "luc
 import type { StudioProps } from "../Studio";
 import { useSection } from "./shared";
 import { Boundary } from "../Boundary";
+import { StudioHead } from "../ToolRecord";
 import "./operations.css";
 const Basket = lazy(() => import("./Basket"));
 const Quorum = lazy(() => import("./Quorum"));
@@ -20,20 +21,15 @@ export default function Operations(props: StudioProps) {
   const section = areas.find(([id]) => id === active) ?? areas[0];
   return (
     <div className="op-panel">
-      <header>
-        <div>
-          <h1>{section[1]}</h1>
-          {section[0] !== "basket" && <span className="op-archive">Recorded on a separate testnet deployment</span>}
-        </div>
-        <nav aria-label="Operation type">
+      <StudioHead title="Operations" status={section[0] !== "basket" ? "Recorded on a separate deployment" : undefined} />
+      <nav aria-label="Operation type" className="op-nav">
           {areas.map(([id, name, Icon]) => (
             <a key={id} href={"#studio/ops/" + id} aria-current={section[0] === id ? "page" : undefined}>
               <Icon size={15} />
               {name}
             </a>
           ))}
-        </nav>
-      </header>
+      </nav>
       <Boundary key={section[0]} area={section[0]}>
       <Suspense
         fallback={

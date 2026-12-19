@@ -17,7 +17,7 @@ import {
   txUrl,
   usd7,
 } from "./chain";
-import { marketNotice } from "./marketStatus";
+import { marketNotice, nyTime } from "./marketStatus";
 import { MAX_GAP, short } from "./lib";
 import { BRAND } from "./viz";
 type Snapshot = {
@@ -207,7 +207,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
             <dl className="o7-facts">
               <dt>Pool assets</dt>
               <dd>{usd7(m.pool.assets)}</dd>
-              <dt>LP equity</dt>
+              <dt>Pool value</dt>
               <dd>{usd7(m.pool.lp_equity)}</dd>
               <dt>Fee reserve</dt>
               <dd>{usd7(risk.reserve_usd, 4)}</dd>
@@ -220,7 +220,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
               <dt>Open orders</dt>
               <dd>{m.pool.open_orders}</dd>
             </dl>
-            <p>Rebalance eligible from {new Date(next * 1000).toLocaleString()}.</p>
+            <p>Rebalance eligible from {nyTime(next, { date: true })}.</p>
             {account && (
               <div className="o7-presets">
                 <button disabled={!m.nav.live || m.now < next || !!review} onClick={() => confirm("Rebalance")}>

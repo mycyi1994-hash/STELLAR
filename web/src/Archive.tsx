@@ -3,13 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server } from "lucide-react";
 import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
-import { money, pctText, RANGES, slice, useNarrow, type History, type Range } from "./lib";
+import { money, nyTime, pctText, RANGES, slice, useNarrow, type History, type Range } from "./lib";
 import { NAMES } from "./chain";
 import { IndexName } from "./MarketIntro";
-import { PAST } from "./market";
+import { PAST, RECON, chartHeight } from "./market";
 
-const asOf = (t: number) =>
-  new Date(t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" }) + " UTC";
+const asOf = (t: number) => nyTime(t, { date: true });
 
 export function Archive({
   history,
@@ -117,6 +116,7 @@ function ArchivedPrice({
 }) {
   const narrow = useNarrow();
   const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
+  const tablet = useNarrow("(min-width: 601px) and (max-width: 900px)");
   const pts = useMemo(() => slice(h, symbol ? h.prices[symbol] : h.nav, RANGES[range], end), [h, symbol, range, end]);
   const [hover, show] = useState<Pt | null>(null);
   const head = symbol ? (
@@ -156,7 +156,7 @@ function ArchivedPrice({
         <div className="market-readout">
           <div className="mk-price">
             {money(shown.v)}
-            <small>{hover ? "Historical" : "Archived"}</small>
+            <small title="Stored prices, read-only until the testnet answers">{hover ? "Historical" : "Last price"}</small>
           </div>
           <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
             {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
@@ -169,7 +169,7 @@ function ArchivedPrice({
         label={(symbol || "sMAG7") + " price history"}
         pts={pts}
         launch={symbol ? undefined : h.launch}
-        height={narrow ? (shortScreen ? 110 : symbol ? 138 : 162) : 248}
+        height={chartHeight(narrow, shortScreen && !tablet, tablet, !!symbol)}
         priceAxis
         color={symbol ? undefined : "var(--yellow)"}
         up={up}
@@ -186,7 +186,7 @@ function ArchivedPrice({
             </button>
           ))}
         </div>
-        {!symbol && pts[0].t < h.launch && <small className="mk-recon">Pre-launch prices reconstructed</small>}
+        {!symbol && pts[0].t < h.launch && <small className="mk-recon" title={RECON}>Before launch: estimated</small>}
       </div>
     </section>
   );

@@ -72,7 +72,7 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
           </div>
           {children}
         </div>
-        <a href="#demo" className="text-link">Try a trade without a wallet <ArrowUpRight size={16} /></a>
+        <a href="#demo" className="text-link">Practice <ArrowUpRight size={16} /></a>
       </div>
       <div className="account-art">
         <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
@@ -92,9 +92,12 @@ export function Portfolio(p: {
   now: number;
   refresh: () => Promise<unknown>;
   toast: (t: Toast) => void;
-  trade: ReactNode;
+  /** The order in flight or the fill just made (the Market tab's order card), else null. */
+  order: ReactNode;
+  /** Open the Market tab's order ticket. */
+  onTrade: () => void;
 }) {
-  const { m, me, h, log, logErr, reloadLog, now, refresh, toast, trade } = p;
+  const { m, me, h, log, logErr, reloadLog, now, refresh, toast, order, onTrade } = p;
   const [loan, setLoan] = useState<Loan | null>(null);
   if (!h) return <Loading />;
   const nav = m.nav.nav;
@@ -112,18 +115,10 @@ export function Portfolio(p: {
     { key: "blend", v: onBlend, icon: <Landmark size={16} />, label: "On Blend, net of loan" },
   ].filter((x) => x.v > 0n);
   const share = (v: bigint) => (total > 0n ? Number((v * 1000n) / total) / 10 : 0);
-  const buy = () => {
-    const el = document.querySelector<HTMLElement>(".portfolio-grid .trade");
-    if (!el) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
-    el.querySelector<HTMLElement>("input, button.cta")?.focus({ preventScroll: true });
-  };
   return (
     <div className="grid portfolio-grid">
+      <PageHead />
       <section className="main">
-        {/* the value card is the headline; the page title is for screen readers */}
-        <h1 className="pf-title">Your test portfolio</h1>
         <div className="card worth">
           <div className="worth-top">
             <div className="worth-num">
@@ -160,7 +155,7 @@ export function Portfolio(p: {
           )}
         </div>
 
-        {h.shares > 0n ? <Underneath m={m} shares={h.shares} /> : onBlend > 0n ? null : <NoShares m={m} onBuy={trade && !h.order ? buy : undefined} />}
+        {h.shares > 0n ? <Underneath m={m} shares={h.shares} /> : onBlend > 0n ? null : <NoShares m={m} />}
 
         <div className="card acts-card">
           <Head
@@ -176,11 +171,21 @@ export function Portfolio(p: {
         </div>
       </section>
       <aside className="side">
+        {order ?? <TradeEntry m={m} onTrade={onTrade} />}
         <Borrow me={me} h={h} nav={m.nav.nav} refresh={refresh} toast={toast} onDone={reloadLog} onLoan={setLoan} />
-        {trade}
         <Transfer m={m} me={me} h={h} refresh={refresh} toast={toast} onSent={reloadLog} />
       </aside>
     </div>
+  );
+}
+
+/** The page title, the same size as Guard's and Pool's. */
+function PageHead({ children }: { children?: ReactNode }) {
+  return (
+    <header className="pf-head">
+      <h1>Portfolio</h1>
+      {children}
+    </header>
   );
 }
 
@@ -188,30 +193,28 @@ export function Portfolio(p: {
 function Loading() {
   return (
     <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
+      <PageHead />
       <section className="main">
         <div className="card worth pf-sk-worth">
           <span className="sk sk-label" />
           <span className="sk sk-big" />
           <span className="sk sk-row" />
         </div>
-        <div className="card pf-sk-under">
+        <div className="card under pf-sk-under">
           <span className="sk sk-label" />
           <span className="sk sk-row" />
         </div>
-        <div className="card pf-sk-acts">
+        <div className="card acts-card pf-sk-acts">
           <span className="sk sk-label" />
           <span className="sk sk-row" />
           <span className="sk sk-row" />
         </div>
       </section>
       <aside className="side">
-        <div className="card pf-sk-trade">
-          <span className="sk sk-label" />
-          <span className="sk sk-big" />
+        <div className="card pf-trade pf-sk-trade">
           <span className="sk sk-row" />
-          <span className="sk sk-btn" />
         </div>
-        <div className="card pf-sk-xfer">
+        <div className="card xfer pf-sk-xfer">
           <span className="sk sk-row" />
           <span className="sk sk-big" />
         </div>
@@ -220,8 +223,10 @@ function Loading() {
   );
 }
 
-/** Before the first read: signed in, the balance page's cards; signed out, the welcome card. */
-export function PortfolioSkeleton({ signedIn }: { signedIn: boolean }) {
+/** Before the first read: with an account saved on this device, the balance page's cards; without
+ * one, the welcome card. `bare`: already inside the page's main element. */
+export function PortfolioSkeleton({ signedIn, bare = false }: { signedIn: boolean; bare?: boolean }) {
+  if (bare) return <Loading />;
   return (
     <main className="view" aria-busy="true" aria-label="Loading">
       {signedIn ? <Loading /> : (
@@ -245,11 +250,8 @@ export function PortfolioOffline({ me, children }: { me: Account | null; childre
   return (
     <main className="view">
       <div className={me ? "grid portfolio-grid pf-offline" : "portfolio-grid pf-offline solo"}>
+        <PageHead>{me && <p>Balances need Stellar testnet. Your account stays on this device.</p>}</PageHead>
         <section className="main">
-          <header className="pf-head">
-            <h1>Your test portfolio</h1>
-            <p>Balances need Stellar testnet. Your account stays on this device.</p>
-          </header>
           {children}
         </section>
         {me && (
@@ -268,8 +270,24 @@ function money(s: string) {
   return i < 0 ? s : <>{s.slice(0, i)}<small>{s.slice(i)}</small></>;
 }
 
-/** Before the first buy: the seven stocks one sMAG7 holds, and the way to the trade panel. */
-function NoShares({ m, onBuy }: { m: Market; onBuy?: () => void }) {
+/** A compact way in to trading: the sMAG7 price and the Market tab's order ticket. */
+function TradeEntry({ m, onTrade }: { m: Market; onTrade: () => void }) {
+  return (
+    <div className="card pf-trade">
+      <img src="./smag7.svg" width={40} height={40} alt="" />
+      <span className="pf-trade-id">
+        <b>sMAG7</b>
+        <small>${fmt(m.nav.nav, 8)}</small>
+      </span>
+      <button className="cta" onClick={onTrade}>
+        Trade <ArrowUpRight size={18} />
+      </button>
+    </div>
+  );
+}
+
+/** Before the first buy: the seven stocks one sMAG7 holds (Trade, beside it, buys them). */
+function NoShares({ m }: { m: Market }) {
   return (
     <div className="card under under-empty">
       <div className="empty-copy">
@@ -281,11 +299,6 @@ function NoShares({ m, onBuy }: { m: Market; onBuy?: () => void }) {
           ))}
         </ul>
       </div>
-      {onBuy && (
-        <button className="empty-buy" onClick={onBuy}>
-          Choose an amount <ArrowDown size={16} />
-        </button>
-      )}
     </div>
   );
 }

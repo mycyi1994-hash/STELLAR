@@ -21,12 +21,21 @@ export function until(t: number, now: number) {
   return `${m}m`;
 }
 
+/** The app's one clock: New York time, 24 h. "Sun 20:00 New York", or with date "Dec 19, 16:00 New York". */
+export function nyTime(t: number, opts: { date?: boolean } = {}) {
+  const d = new Date(t * 1000);
+  const time = d.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hour12: false }).replace(/^24:/, "00:");
+  const day = opts.date
+    ? d.toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) + ","
+    : d.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short" });
+  return day + " " + time + " New York";
+}
+
 // "Sun 20:00 New York (in 1d 12h)", or null if the clock gave no reopening time.
 export function reopening(nextOpen: bigint | number | undefined, now = Date.now() / 1000): string | null {
   const t = Number(nextOpen ?? 0);
   if (!t || t <= now) return null;
-  const when = new Date(t * 1000).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
-  return when.replace(",", "") + " New York (in " + until(t, now) + ")";
+  return nyTime(t) + " (in " + until(t, now) + ")";
 }
 
 /** The US market is closed (weekend, night, holiday), as opposed to the guard holding prices. */

@@ -7,7 +7,7 @@ import { ReactNode, useEffect, useMemo, useState } from "react";
 import { Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Landmark, Minus, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, Timer, Undo2, X } from "lucide-react";
 import { BLEND, C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
-import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, age, gapSeries, inSession, nyMidnight, nyParts, until, useNarrow } from "./lib";
+import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, age, gapSeries, inSession, nyMidnight, nyParts, nyTime, until, useNarrow } from "./lib";
 import { Head } from "./ui";
 import { Badge, Chart, Pt, TimeScale } from "./viz";
 
@@ -96,7 +96,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   const fresh = now - Number(n.oldest_check);
   const d = m.dollar;
   const checks: { k: string; v: string; of?: string; note?: string; tone: Tone; meter?: number; tip: string }[] = [
-    { k: "US market", v: g.open ? "Open" : "Closed", note: g.tone === "closed" ? `opens in ${until(g.next, now)}` : `closes in ${until(Number(n.closes_at), now)}`, tone: g.open ? "ok" : "off", tip: "US market hours, from the MarketClock contract" },
+    { k: "US market", v: g.open ? "Open" : "Closed", note: g.tone === "closed" ? `Opens in ${until(g.next, now)}` : `Closes in ${until(Number(n.closes_at), now)}`, tone: g.open ? "ok" : "off", tip: "US market hours, from the MarketClock contract" },
     { k: "Largest gap", v: `${(gap / 100).toFixed(2)}%`, of: `${limit / 100}%`, tone: g.gap, meter: gap / limit, tip: `Largest gap between the two sources that price a stock · limit ${limit / 100}%` },
     { k: "Price age", v: age(fresh), of: `${MAX_AGE / 60}m`, tone: g.fresh, meter: fresh / MAX_AGE, tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` },
   ];
@@ -228,8 +228,14 @@ function ymdAfter(y: number, m: number, d: number, n: number): [number, number, 
 }
 
 /* ---------- each stock's agreeing prices now ---------- */
-/** Two-letter source tags, so they never read like the one-letter stock monograms beside them. */
+/** Two-letter source tags, so they never read like the one-letter stock monograms beside them.
+ * Each carries its full name as a tooltip. */
 const SOURCE_TAG = ["CB", "BN", "AR"] as const;
+const SOURCE_NAME = [
+  "Coinbase: Chainlink's feed of Coinbase's stock tokens on Base",
+  "Binance: Binance's stock-token market",
+  "Arbitrum: Chainlink's US stock feed on Arbitrum",
+] as const;
 function GapNow({ m, now }: { m: Market; now: number }) {
   const pick = (i: number) => m.sources?.[i];
   const [prices, setPrices] = useState(false);
@@ -270,7 +276,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
               </> : <>
                 {pairs && (
                   <span className="gd-pair" aria-label={by ? `Agreed: ${by}` : "Sources"}>
-                    {[0, 1, 2].map((k) => <i key={k} className={p && (p.price === k || p.check === k) ? "on" : ""} title={SOURCE[k]}>{SOURCE_TAG[k]}</i>)}
+                    {[0, 1, 2].map((k) => <i key={k} className={p && (p.price === k || p.check === k) ? "on" : ""} title={SOURCE_NAME[k]}>{SOURCE_TAG[k]}</i>)}
                   </span>
                 )}
                 <span className="gap-bar">
@@ -285,7 +291,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
       </div>
       {pairs && !prices && (
         <div className="legend gd-key" aria-label="Price sources">
-          {SOURCE.slice(0, 3).map((s, k) => <span key={s}><i className="gd-chip">{SOURCE_TAG[k]}</i> {s}</span>)}
+          {SOURCE.slice(0, 3).map((s, k) => <span key={s} title={SOURCE_NAME[k]}><i className="gd-chip">{SOURCE_TAG[k]}</i> {s}</span>)}
         </div>
       )}
     </div>
@@ -359,7 +365,7 @@ function GapHistory({ hist, now, live }: { hist: History | null; now: number; li
         <>
           <div className="gaphist-top">
             <div className="gd-stat">
-              <small>{hover || live === null ? new Date(shown.t * 1000).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Now"}</small>
+              <small>{hover || live === null ? nyTime(shown.t, { date: true }) : "Now"}</small>
               <b className={shown.v > limit ? "down" : ""}>{shown.v.toFixed(2)}%</b>
             </div>
             <div className="gd-stat">
@@ -444,7 +450,7 @@ function Proof() {
       }
     >
       <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer">
-        Scripted guard · {new Date(scenarios.ranAt).toISOString().slice(0, 10)} <ExternalLink size={13} />
+        Scripted guard · {nyTime(Date.parse(scenarios.ranAt) / 1000, { date: true })} <ExternalLink size={13} />
       </a>
       <ol className="proof">
         {steps.map((st, i) => {
@@ -490,17 +496,17 @@ function Pipeline({ m, now }: { m: Market | null; now: number }) {
     <Fold label="How it works" head={<Head icon={<Server size={18} />} title="How it works" />}>
       <div className="pipe" aria-label="Three price sources, copied by a relayer; two must agree before an order fills">
         <div className="pipe-src">
-          <div className="node src">
-            <b>Chainlink</b>
-            <span>Base</span>
+          <div className="node src" title={SOURCE_NAME[0]}>
+            <b>Coinbase</b>
+            <span>CB</span>
           </div>
-          <div className="node src">
+          <div className="node src" title={SOURCE_NAME[1]}>
             <b>Binance</b>
-            <span>bStocks</span>
+            <span>BN</span>
           </div>
-          <div className="node src">
-            <b>Chainlink</b>
-            <span>Arbitrum</span>
+          <div className="node src" title={SOURCE_NAME[2]}>
+            <b>Arbitrum</b>
+            <span>AR</span>
           </div>
         </div>
         <div className="pipe-arrow">

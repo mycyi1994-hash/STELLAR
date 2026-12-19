@@ -109,7 +109,12 @@
 .app[data-tab="guard"] .guard-tab .gap-val { font-size: 14px; font-weight: 600; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
 .app[data-tab="guard"] .guard-tab .gap-val.bad { color: var(--red); }
 .app[data-tab="guard"] .gd-key { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
-.app[data-tab="guard"] .gd-key span { gap: 6px; }
+.app[data-tab="guard"] .gd-key span { gap: 6px; white-space: nowrap; cursor: help; }
+/* the source key stays one line down to 320 px */
+@media (max-width: 400px) {
+  .app[data-tab="guard"] .guard-tab .gd-key { flex-wrap: nowrap; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .app[data-tab="guard"] .gd-key span { gap: 5px; }
+}
 .app[data-tab="guard"] .guard-tab .gap-labels { color: var(--muted); font-size: 12px; font-weight: 600; margin: 0 0 8px; }
 .app[data-tab="guard"] .guard-tab .gaps.prices .gap-row { min-height: 38px; border-top: 1px solid var(--hair); font-size: 14px; }
 .app[data-tab="guard"] .guard-tab .gaps.prices { gap: 0; }
@@ -146,6 +151,12 @@
 .app[data-tab="guard"] .sw.cal-now { width: 3px; height: 13px; border-radius: 2px; background: var(--text); }
 
 /* ---------- gap over time ---------- */
+/* the range switch: the app's one segmented control, 36 px buttons (44 on touch), one row */
+.app[data-tab="guard"] .guard-tab .ranges { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--soft); border: 1px solid var(--hair); }
+.app[data-tab="guard"] .guard-tab .ranges button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px;
+  background: none; color: var(--muted); font-size: 13px; font-weight: 700; }
+.app[data-tab="guard"] .guard-tab .ranges button:hover { color: var(--text); }
+.app[data-tab="guard"] .guard-tab .ranges button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f, inset 0 0 0 1px var(--hair); }
 .app[data-tab="guard"] .guard-tab .gaphist-top { display: flex; align-items: flex-end; gap: 14px 40px; flex-wrap: wrap; margin-bottom: 14px; }
 .app[data-tab="guard"] .gd-stat { display: grid; gap: 3px; }
 .app[data-tab="guard"] .gd-stat small { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -338,6 +349,6 @@
   .app[data-tab="guard"] .guard-tab .fold > a.src { display: inline-flex; align-items: center; min-height: 44px; }
   .app[data-tab="guard"] .guard-tab .head .src { padding-block: 0; }
   .app[data-tab="guard"] .guard-tab .gap-switch { min-height: 44px; }
-  .app[data-tab="guard"] .guard-tab .ranges.sm button { min-height: 44px; }
+  .app[data-tab="guard"] .guard-tab .ranges button { min-height: 44px; }
   .app[data-tab="guard"] .guard-tab .contracts a, .app[data-tab="guard"] .guard-tab .proof li > a { min-height: 44px; }
 }

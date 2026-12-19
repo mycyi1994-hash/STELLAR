@@ -8,6 +8,8 @@ import {
 } from "lucide-react";
 import { DEPLOY, Market, fmt, quoteBuy, readMarket, usd7 } from "./chain";
 import { FILL_DELAY, History, LAUNCH, RANGES, gapLimit, guard, loadHistory, slice, until } from "./lib";
+import { marketNotice } from "./marketStatus";
+import { orderNote } from "./trade";
 import { Orbit } from "./Orbit";
 import { ThemeToggle } from "./theme";
 import { BRAND, Fan, Spark } from "./viz";
@@ -77,7 +79,7 @@ export default function Home() {
           <a href="#studio">Studio</a>
         </nav>
         <ThemeToggle />
-        <a className="home-cta sm" href={APP}>Launch app <ArrowRight size={15} /></a>
+        <a className="home-ghost sm" href={APP}>Launch app <ArrowRight size={15} /></a>
       </header>
 
       <section className="h-hero">
@@ -103,7 +105,7 @@ export default function Home() {
 
       <section className="home-strip" aria-label="In short">
         <Feature icon={<Layers size={19} />} title="Seven stocks, one token">Equal parts, rebalanced every {DEPLOY.config.rebalance_interval / 86400} days.</Feature>
-        <Feature icon={<Scale size={19} />} title="Two of three prices">Coinbase, Binance and Arbitrum must agree within {gapLimit() / 100}%.</Feature>
+        <Feature icon={<Scale size={19} />} title="Two of three prices">Coinbase, Binance and Arbitrum prices; two of three must agree within {gapLimit() / 100}%.</Feature>
         <Feature icon={<CalendarClock size={19} />} title="Open 24/5">Pre-market, regular hours, after-hours and overnight. NYSE holidays off.</Feature>
         <Feature icon={<Landmark size={19} />} title="Borrow on Blend">Post sMAG7 and borrow USDC against it.</Feature>
       </section>
@@ -147,7 +149,9 @@ function Feature({ icon, title, children }: { icon: ReactNode; title: string; ch
   );
 }
 
-/** The live order card: today's price, a week of history and what $100 buys now. */
+/** The live order card: today's price, a week of history and what $100 buys now. Every part keeps
+ * its final size while the market loads, so the hero does not move when the numbers arrive. */
+const SEVEN = DEPLOY.config.components.map((symbol) => ({ symbol, weight_bps: 0 }));
 function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist: History | null; now: number }) {
   const [quote, setQuote] = useState<bigint | null | undefined>();
   const nav = m?.nav.nav;
@@ -158,12 +162,16 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
     return () => { live = false; };
   }, [nav]);
   const g = m ? guard(m) : null;
+  const notice = m ? marketNotice(m, gapLimit()) : null;
   const price = nav !== undefined ? Number(nav) / 1e8 : null;
   const pts = m && hist ? slice(hist, hist.nav, RANGES["1W"], now - (now % 60), price ?? undefined) : [];
-  const since = nav !== undefined ? Number(((nav - LAUNCH) * 10_000n) / LAUNCH) / 100 : 0;
+  // The change is over the week the sparkline draws, as on the Market tab.
+  const week = pts.length > 1 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null;
   const fee = (PAY * BigInt(DEPLOY.config.fee_bps)) / 10_000n;
   const state = !g ? null : g.tone === "open" ? { cls: "ok", text: "Live" } : g.tone === "closed" ? { cls: "off", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
   const chipTop = !g ? null : g.tone === "open" ? <><Check size={13} /> 2 of 3 prices agree</> : g.tone === "closed" ? <><Moon size={13} /> Opens in {until(g.next, now)}</> : <><Clock3 size={13} /> Waiting for prices to agree</>;
+  // Without a market read, or while buys are paused, no order can be placed: offer the practice run.
+  const practice = err || notice?.state === "paused";
   return (
     <div className="hero-card-wrap">
       {chipTop && <span className="float-chip top">{chipTop}</span>}
@@ -176,14 +184,14 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
           <div>
             <small>sMAG7</small>
             <b>{price === null ? "—" : "$" + price.toFixed(2)}</b>
-            {price !== null && <span className={since >= 0 ? "up" : "down"}>{since >= 0 ? "+" : ""}{since.toFixed(2)}% since launch</span>}
+            <span className={week === null ? "" : week >= 0 ? "up" : "down"}>{week === null ? "\u00a0" : `${week >= 0 ? "+" : "−"}${Math.abs(week).toFixed(2)}% past week`}</span>
           </div>
           {pts.length > 1 && <Spark values={pts.map((p) => p.v)} up={pts[pts.length - 1].v >= pts[0].v} w={150} h={46} />}
         </div>
         <div className="hc-trade">
           <div>
             <small>You pay</small>
-            <b>$100 <i><CircleDollarSign size={15} /> USDC</i></b>
+            <b>$100.00 <i><CircleDollarSign size={15} /> USDC</i></b>
           </div>
           <ArrowRight size={18} className="hc-arrow" />
           <div>
@@ -191,12 +199,11 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
             <b>{quote === undefined ? (err ? "—" : "…") : quote === null ? "—" : fmt(quote, 7, 4)} <i>sMAG7</i></b>
           </div>
         </div>
-        {m && <Fan components={m.components} usd={PAY} fee={fee} />}
-        {/* Without a market read an order cannot be placed, so offer the practice run instead. */}
-        {err
-          ? <a className="home-ghost block" href="#demo"><Play size={15} fill="currentColor" /> Practice a trade</a>
-          : <a className="home-cta block" href={APP}>Buy sMAG7 <ArrowRight size={17} /></a>}
-        <p className="hc-foot">{usd7(fee)} fee · fills at the next confirmed price, {FILL_DELAY} s or more after you order</p>
+        <Fan components={m?.components ?? SEVEN} usd={m ? PAY : null} fee={fee} />
+        {practice
+          ? <a className="home-ghost block" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
+          : <a className="home-ghost block" href={APP}>{m && !m.nav.live ? "Queue a buy" : "Buy sMAG7"} <ArrowRight size={17} /></a>}
+        <p className="hc-foot">{usd7(fee)} fee{m ? " · " + orderNote(m.nav, notice, "buy", false) : err ? "" : ` · Fills at the next confirmed price, ${FILL_DELAY} s or more after you order`}</p>
       </article>
       {m && <span className="float-chip bottom"><BadgeCheck size={13} /> Prices checked on-chain</span>}
     </div>
@@ -332,7 +339,7 @@ function Checks() {
         <div className="checks-copy">
           <span className="home-eyebrow"><ShieldCheck size={14} /> Security</span>
           <h2>Check it yourself.</h2>
-          <p>Testnet and unaudited. Every price the vault stores can be compared with its Chainlink round or Binance candle.</p>
+          <p>Testnet and unaudited. Every price the vault stores can be checked against its Coinbase, Binance or Arbitrum source.</p>
           <a className="home-link" href="#studio/proof">Open the proof center <ArrowUpRight size={15} /></a>
         </div>
         <div className="checks-art" aria-hidden>
@@ -414,18 +421,26 @@ function Orbits() {
           <stop offset="0" stopColor="#000" />
           <stop offset="1" stopColor="#fff" />
         </linearGradient>
+        <linearGradient id="orb-copy" gradientUnits="userSpaceOnUse" x1="-60" y1="0" x2="90" y2="0">
+          <stop offset="0" stopColor="#262626" />
+          <stop offset="1" stopColor="#fff" />
+        </linearGradient>
         <mask id="orb-mask" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
           <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-fade)" />
         </mask>
         <mask id="orb-mask-side" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
           <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-side)" />
         </mask>
+        <mask id="orb-mask-copy" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
+          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-copy)" />
+        </mask>
       </defs>
-      {rings.map((r, i) => (
+      {/* The lines fade to a trace behind the headline and paragraph, so they never cross the text. */}
+      <g mask="url(#orb-mask-copy)">{rings.map((r, i) => (
         <g key={i} transform={`translate(380,-40) rotate(${r.rot})`}>
           <path id={`orb${i}`} d={`M ${-r.rx},0 a ${r.rx},${r.ry} 0 1,0 ${2 * r.rx},0 a ${r.rx},${r.ry} 0 1,0 ${-2 * r.rx},0`} className="orb-path" />
         </g>
-      ))}
+      ))}</g>
       <g mask="url(#orb-mask)"><g mask="url(#orb-mask-side)">
         {rings.map((r, i) => (
           <g key={i} transform={`translate(380,-40) rotate(${r.rot})`}>

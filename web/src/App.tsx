@@ -1,10 +1,10 @@
 // The app shell: five tabs (Market, Portfolio, Guard, Pool, Studio), the header, the bottom tab bar on
-// phones, and the state every tab shares. Prices are Chainlink's (history from
-// web/public/history.json, the live point from the vault); balances, orders, fills and your
-// activity are read from the contracts and their events.
+// phones, and the state every tab shares. Prices come from Coinbase, Binance and Arbitrum, checked
+// by the guard (history from web/public/history.json, the live point from the vault); balances,
+// orders, fills and your activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { Play, Shapes, Check, ExternalLink, KeyRound, Layers, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { Play, Shapes, Check, ExternalLink, KeyRound, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
@@ -37,7 +37,9 @@ export function App() {
   const [tab, setTabState] = useState<Tab>(() => tabOf(location.hash));
   const [m, setM] = useState<Market | null>(null);
   const [mErr, setMErr] = useState<string | null>(null);
-  const [me, setMe] = useState<Account | null>(null);
+  // The account saved on this device, read from storage before the first paint (no network):
+  // undefined while a passkey account is still being connected, null when there is none.
+  const [me, setMe] = useState<Account | null | undefined>(acct.restoreNow);
   const [h, setH] = useState<Holdings | null>(null);
   const [log, setLog] = useState<ActivityLog | null>(null);
   const [logErr, setLogErr] = useState(false);
@@ -64,6 +66,35 @@ export function App() {
     return () => removeEventListener("hashchange", on);
   }, []);
 
+  // A passkey account is checked on chain once (its session may have ended). A failed check keeps
+  // the stored account and tries again: every 5 s and after each good market read. Only repeated
+  // failures while the network answers give up on an account that never connected.
+  const checkMe = useRef(me === undefined || me?.kind === "passkey");
+  const checking = useRef(false);
+  const misses = useRef(0);
+  const restoreMe = useCallback(async (online = false) => {
+    if (!checkMe.current || checking.current) return;
+    checking.current = true;
+    try {
+      const a = await acct.restore();
+      checkMe.current = false;
+      setMe((prev) => (a && prev && prev.kind === a.kind && prev.address === a.address ? prev : a));
+    } catch (e) {
+      console.warn("account restore failed, retrying:", explainError(e));
+      if (online && ++misses.current >= 6) {
+        checkMe.current = false;
+        setMe((prev) => prev ?? null);
+      }
+    } finally {
+      checking.current = false;
+    }
+  }, []);
+  useEffect(() => {
+    void restoreMe();
+    const t = setInterval(() => void restoreMe(), 5_000);
+    return () => clearInterval(t);
+  }, [restoreMe]);
+
   const marketRequest = useRef(0);
   const loadMarket = useCallback(async () => {
     const id = ++marketRequest.current;
@@ -76,6 +107,7 @@ export function App() {
       if (id !== marketRequest.current) return null;
       setM(x);
       setMErr(null);
+      void restoreMe(true);
       return x;
     } catch (e) {
       if (id !== marketRequest.current) return null;
@@ -83,7 +115,7 @@ export function App() {
       setMErr(explainError(e));
       return null;
     }
-  }, []);
+  }, [restoreMe]);
   const loadLog = useCallback(async () => {
     if (!me) return;
     try {
@@ -157,12 +189,13 @@ export function App() {
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
-    acct.restore().then(setMe).catch(() => null);
-  }, []);
-  useEffect(() => {
     setLog(null);
     loadLog();
   }, [loadLog]);
+  // A failed activity read tries again on each good market read (every 10 s while the RPC answers).
+  useEffect(() => {
+    if (logErr && m) void loadLog();
+  }, [m, logErr, loadLog]);
   const hasOrder = !!h?.order;
   useEffect(() => {
     loadMe();
@@ -195,12 +228,14 @@ export function App() {
   const g = m && !offline ? guard(m) : null;
   const forget = () => {
     acct.forget();
+    checkMe.current = false;
     setMe(null);
     hRef.current = null;
     setH(null);
     setLog(null);
   };
   const started = (a: Account) => {
+    checkMe.current = false;
     setMe(a);
     setToast({ kind: "ok", text: "$1,000 ready" });
   };
@@ -208,7 +243,9 @@ export function App() {
   const indexView = tab === "market";
   const notice = m && g ? marketNotice(m, gapLimit()) : null;
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
-  const onboard = m && g ? <Onboard onDone={started} toast={setToast} /> : null;
+  // No sign-up card while a saved account is still connecting.
+  const onboard = m && g && me === null ? <Onboard onDone={started} toast={setToast} /> : null;
+  const restoring = <div className="card center small-card" role="status"><LoaderCircle className="spin-ico" size={22} /> Reading balances…</div>;
 
   return (
     <div className={indexView ? "app index-view" : "app"} data-tab={tab}>
@@ -228,15 +265,15 @@ export function App() {
         <div className="top-end">
           {/* Signed out, an invisible copy of the account button keeps this cluster as wide as when
               signed in, so the tabs do not move when the account appears (theme.css, header block). */}
-          {!me && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
+          {me === null && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
           <span className="market-network"><span />Testnet</span>
           <ThemeToggle />
-          <a className="demo-link" href="#demo" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor"/> Practice</a>
-          {me && <AccountChip me={me} onForget={forget} />}
+          <a className="demo-link" href="#demo" aria-label="Practice" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor" /><span>Practice</span></a>
+          {me ? <AccountChip me={me} onForget={forget} /> : me === undefined && <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>}
         </div>
       </header>
 
-      {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me} onboard={onboard} /></Suspense></Boundary>}
+      {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton />}><Studio market={offline ? null : m} account={me ?? null} onboard={onboard} /></Suspense></Boundary>}
       {tab === "market" && (
         <main className="view mk">
           <div className="mk-main">
@@ -248,7 +285,7 @@ export function App() {
             </> : <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m}/>}
           </div>
           <aside className="mk-side">
-            {m && g ? (me ? trade : <StartPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} start={onboard} />) :
+            {m && g ? (me ? trade : me === undefined ? restoring : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
               <div className="card panel start">
                 <div className="panel-title">Practice trading sMAG7</div>
                 <a className="cta" href="#demo"><Play size={16} fill="currentColor"/> Try with $1,000</a>
@@ -261,7 +298,7 @@ export function App() {
       )}
       {tab !== "studio" && tab !== "market" && offline && (() => {
         // Loading: each page's own skeleton. Offline: what needs no network, with the notice in it.
-        if (!mErr && !m) return tab === "guard" ? <GuardSkeleton /> : tab === "pool" ? <PoolSkeleton /> : <PortfolioSkeleton signedIn={!!me} />;
+        if (!mErr && !m) return tab === "guard" ? <GuardSkeleton /> : tab === "pool" ? <PoolSkeleton /> : <PortfolioSkeleton signedIn={me !== null} />;
         const card = (
           <div className="card center error">
             <Server size={28} />
@@ -270,23 +307,26 @@ export function App() {
             <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>
           </div>
         );
-        return tab === "guard" ? <GuardOffline hist={hist} now={now}>{card}</GuardOffline> : tab === "pool" ? <PoolOffline>{card}</PoolOffline> : <PortfolioOffline me={me}>{card}</PortfolioOffline>;
+        return tab === "guard" ? <GuardOffline hist={hist} now={now}>{card}</GuardOffline> : tab === "pool" ? <PoolOffline>{card}</PoolOffline> : <PortfolioOffline me={me ?? null}>{card}</PortfolioOffline>;
       })()}
       {tab !== "studio" && tab !== "market" && m && g && (
         <main key={tab} className="view">
           {tab === "portfolio" &&
             (me ? (
-              <Portfolio m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} refresh={refresh} toast={setToast} trade={trade} />
+              <Portfolio m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} refresh={refresh} toast={setToast}
+                order={h?.order || done ? trade : null} onTrade={() => setTab("market")} />
+            ) : me === undefined ? (
+              <PortfolioSkeleton signedIn bare />
             ) : (
               <PortfolioWelcome m={m}>{onboard}</PortfolioWelcome>
             ))}
           {tab === "guard" && <GuardTab m={m} g={g} hist={hist} now={now} />}
-          {tab === "pool" && <PoolTab m={m} me={me} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard} />}
+          {tab === "pool" && <PoolTab m={m} me={me ?? null} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard} />}
         </main>
       )}
 
       <footer className="foot">
-        <span>Testnet · Circle test USDC · not shares · prices by Chainlink</span>
+        <span>Testnet · Circle test USDC · not shares · Coinbase, Binance and Arbitrum prices; two of three must agree within 3%.</span>
         {tab !== "market" && <a href="#studio/proof" aria-label="Proof center">Proof</a>}
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
           Vault <ExternalLink size={14} />

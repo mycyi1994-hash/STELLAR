@@ -23,6 +23,7 @@ import { checkTemplate, factoryId } from "./directoryTrust";
 import { ImportPlan, VaultDirectory, VerifiedVault } from "./directoryView";
 
 import { Titled } from "./ui";
+import { StudioHead } from "./ToolRecord";
 const storeKey = "orbit7.studio.basket.v1";
 const initial = { symbol: "sAI", weights: presets[0].allocations as Weights, fee: "30", days: "30", seed: "500" };
 function load() {
@@ -176,11 +177,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
         : "";
   return (
     <div className="o7-factory">
-      <div className="o7-heading">
-        <div>
-          <h1>Build an index</h1>
-        </div>
-        <div className="dir-header">
+      <StudioHead title="Factory" sub="For builders: launch your own stock index on testnet.">
           <button
             className="chip in"
             disabled={pending}
@@ -194,8 +191,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
           <button className="chip in" disabled={pending} onClick={() => open(example.creator, example.symbol)}>
             Open sAI demo vault <ArrowUpRight size={14} />
           </button>
-        </div>
-      </div>
+      </StudioHead>
       {lookupErr && (
         <span className="down" role="alert">
           {lookupErr}
@@ -312,8 +308,8 @@ export default function Factory({ market, account, onboard }: StudioProps) {
             <div className="o7-inputs">
               <label>
                 Ticker
-                <span className="o7-field">
-                  s
+                <span className="o7-field o7-ticker">
+                  <b aria-hidden>s</b>
                   <input
                     aria-label="Ticker"
                     maxLength={9}
@@ -380,7 +376,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
             <div className="o7-split">
               <Titled inline title={review ? "Review launch" : "Allocation"}>
                 <ShieldCheck size={15} /> The buy fee rises with utilization. 20% of fees go to a reserve while
-              claims are open. As prices diverge the issuance limit falls from 80% to 40% of LP equity.
+              claims are open. As prices diverge the issuance limit falls from 80% to 40% of pool value.
               </Titled>
               <ImportPlan disabled={pending || review} apply={importPlan} />
               <button className="chip in" disabled={!!problem} onClick={() => download(plan)}>

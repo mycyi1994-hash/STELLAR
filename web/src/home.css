@@ -33,6 +33,8 @@
   font-weight: 600; font-size: 15px; text-decoration: none; white-space: nowrap; }
 .home-ghost:hover { border-color: var(--muted); }
 .home-ghost.block { display: flex; width: 100%; justify-content: center; }
+/* the header's Launch app: secondary, so each screen has one yellow button */
+.home-ghost.sm { padding: 8px 14px; font-size: 14px; border-radius: 10px; }
 .home-link { display: inline-flex; align-items: center; gap: 5px; color: var(--accent-ink); font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
 .home-eyebrow { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-ink); font-size: 13px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
 
@@ -73,7 +75,8 @@
 .hc-trade > div:last-child { text-align: right; } .hc-trade > div:last-child b { justify-content: flex-end; }
 .hc-arrow { color: var(--muted); }
 .hero-card .fan { margin: 0 0 14px; }
-.hc-foot { margin: 12px 0 0; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.5; }
+/* two lines kept free, so the card does not grow when the market state arrives */
+.hc-foot { margin: 12px 0 0; min-height: 3em; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.5; text-wrap: balance; }
 .float-chip { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 999px;
   background: var(--panel); border: 1px solid var(--hair); box-shadow: 0 10px 30px var(--card-shadow); white-space: nowrap; animation: float 6s ease-in-out 2; }
 .float-chip svg { color: var(--green-ink); }
@@ -172,11 +175,14 @@
 .home-foot > span { display: inline-flex; align-items: center; gap: 8px; }
 .home-foot nav { display: flex; gap: 18px; flex-wrap: wrap; }
 .home-foot a { color: var(--muted); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; } .home-foot a:hover { color: var(--text); }
+@media (pointer: coarse) { .home-foot nav { gap: 0 18px; } .home-foot a { min-height: 44px; } }
 
 @media (max-width: 980px) {
   .h-hero, .steps-sec, .faq-sec, .checks-card { grid-template-columns: minmax(0, 1fr); }
   .h-hero { padding-top: 48px; gap: 54px; min-height: 0; }
-  .hero-card-wrap { justify-self: center; }
+  /* one left edge for the copy and the card */
+  .hero-card-wrap { justify-self: start; }
+  .float-chip.top { left: 12px; }
   .home-strip, .checks-tiles { grid-template-columns: 1fr 1fr; }
   .faq-copy { position: static; }
   .checks-art { display: none; }
@@ -193,6 +199,7 @@
   .hero-sub { font-size: 16px; margin: 18px 0 24px; }
   .hero-actions > a { flex: 1 1 100%; justify-content: center; }
   .float-chip.top { left: 8px; } .float-chip.bottom { right: 8px; }
+  .hc-trade { gap: 6px; } .hc-trade b { font-size: 21px; gap: 5px; }
   .home-strip { grid-template-columns: 1fr 1fr; gap: 22px 16px; padding: 28px 16px; }
   .feature b { font-size: 15px; } .feature p { font-size: 13px; }
   .home-sec { padding: 76px 16px 0; }
@@ -216,5 +223,12 @@
 @media (max-width: 380px) {
   .home-top .brand span { display: none; }
   .hero-card { padding: 18px 16px; }
+  /* the title and the longest state pill stay on one row, so the card does not grow when it loads */
+  .hero-card > header { flex-wrap: nowrap; gap: 6px; }
+  .hc-title { gap: 6px; font-size: 14px; }
+  .hc-pill { padding: 4px 8px; font-size: 11px; gap: 5px; }
   .home-sec h2, .home-final h2 { font-size: 28px; }
+}
+@media (max-width: 340px) {
+  .hc-title img { display: none; }
 }

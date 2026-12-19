@@ -1,4 +1,4 @@
-import { ToolRecord } from "../ToolRecord";
+import { ToolRecord, utcTime } from "../ToolRecord";
 import { useState } from "react";
 import run from "../../../deployments/hedge-testnet.json";
 import { reader, fmt } from "../chain";
@@ -82,7 +82,7 @@ export default function Hedge() {
             ))}
           </div>
           <div className="op-line">
-            <small>{new Date(Number(item.at) * 1000).toUTCString()}</small>
+            <small>{utcTime(Number(item.at), true)}</small>
             <Tx id={item.tx} label="Hedge trade" />
           </div>
         </section>
@@ -151,7 +151,7 @@ export default function Hedge() {
                   {s.halted ? "Halted" : "Enabled"} · Sequence {s.nonce}
                 </b>
                 <small>
-                  Last execution {new Date(s.at * 1000).toUTCString()} · Recorded turnover {fmt(s.turnover, 7)}{" "}
+                  Last execution {utcTime(s.at, true)} · Recorded turnover {fmt(s.turnover, 7)}{" "}
                   H7USD
                 </small>
               </div>

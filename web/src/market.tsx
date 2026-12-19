@@ -5,15 +5,21 @@ import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-re
 import { Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
 import { History, gapLimit, RANGES, Range, SOURCE, age, money, pctText, slice, useNarrow } from "./lib";
 import { IndexName } from "./MarketIntro";
+import { isClosed } from "./marketStatus";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
 
 export const PAST: Record<Range, string> = { "1D": "past day", "1W": "past week", "1M": "past month" };
+export const RECON = "Before the launch line, the index price is rebuilt from the seven stocks' past prices.";
+/** The price chart's height: tall on desktop and tablets, shorter on phones, shortest on short phones. */
+export const chartHeight = (narrow: boolean, short: boolean, tablet: boolean, stock: boolean, signedIn = false) =>
+  !narrow ? 248 : tablet ? 220 : short ? 110 : signedIn ? 120 : stock ? 138 : 162;
 
 export function PriceView(p: { m: Market; hist: History | null; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number }) {
   const { m, hist, range, setRange, focus, setFocus, me, now } = p;
   const [hover, setHover] = useState<Pt | null>(null);
   const narrow = useNarrow();
   const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
+  const tablet = useNarrow("(min-width: 601px) and (max-width: 900px)");
   const comp = focus ? m.components.find((c) => c.symbol === focus) : undefined;
   const live = comp ? Number(comp.price) / 1e8 : Number(m.nav.nav) / 1e8;
   const minute = now - (now % 60);
@@ -63,7 +69,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
       ) : <IndexName />}
       <div className="market-readout">
         <div className="mk-price">{money(shown.v)}
-          {!comp && !m.nav.live && <small>{hover ? "Historical" : "Indicative"}</small>}
+          {!comp && !m.nav.live && <small title="The last price. Orders fill at the next confirmed price, not this one.">{hover ? "Historical" : isClosed(m.nav) ? "Market closed" : "On hold"}</small>}
         </div>
         {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
           {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
@@ -79,7 +85,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
           marks={marks}
           overlay={overlay}
           launch={comp ? undefined : hist.launch}
-          height={narrow ? (shortScreen ? 110 : me ? 120 : comp ? 138 : 162) : 248}
+          height={chartHeight(narrow, shortScreen && !tablet, tablet, !!comp, !!me)}
           priceAxis
           color={comp ? undefined : "var(--yellow)"}
           up={up}
@@ -97,8 +103,8 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
         {ranges}
         {comp ? (
           <div className="legend source-compare" aria-label="Two price sources">
-            <span><i className={`sw ${up ? "up" : "down"}`} />Base <b>{money(shown.v)}</b></span>
-            <span><i className="sw dash" />Arbitrum <b>{checkPrice ? money(checkPrice) : "—"}</b></span>
+            <span title="Chainlink's feed of Coinbase's stock tokens on Base"><i className={`sw ${up ? "up" : "down"}`} />Coinbase <b>{money(shown.v)}</b></span>
+            <span title="Chainlink's US stock feed on Arbitrum"><i className="sw dash" />Arbitrum <b>{checkPrice ? money(checkPrice) : "—"}</b></span>
             {!hover && <span className="source-spread">{(comp.gap_bps/100).toFixed(2)}% gap</span>}
           </div>
         ) : (
@@ -118,7 +124,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
             </div>
           )
         )}
-        {!comp && hist && pts[0].t < hist.launch && <small className="mk-recon">Pre-launch prices reconstructed</small>}
+        {!comp && hist && pts[0].t < hist.launch && <small className="mk-recon" title={RECON}>Before launch: estimated</small>}
       </div>
     </section>
   );
@@ -153,7 +159,7 @@ export function Position({ m, h, onOpen }: { m: Market; h: Holdings | null; onOp
         )}
         {h && h.lpValue > 0n && (
           <div>
-            <dt>Pool</dt>
+            <dt>Pool value</dt>
             <dd>{usd7(h.lpValue)}</dd>
           </div>
         )}
@@ -207,15 +213,15 @@ export function Stats({ m, focus, now }: { m: Market; focus: string | null; now:
   const c = focus ? m.components.find((x) => x.symbol === focus) : undefined;
   const cfg = DEPLOY.config;
   const cap = (m.pool.supply * m.nav.nav) / 100_000_000n;
-  const day = (t: bigint) => (t > 0n ? new Date(Number(t) * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "—");
+  const day = (t: bigint) => (t > 0n ? new Date(Number(t) * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) : "—");
   const rows: [string, string, string?][] = c
     ? stockRows(c, now, m.sources?.[m.components.indexOf(c)])
     : [
-        ["Market cap", usd7(cap, 0), "sMAG7 supply × price"],
-        ["Supply", `${fmt(m.pool.supply, 7, 2)} sMAG7`, "sMAG7 in circulation"],
-        ["Pool", usd7(m.pool.assets, 0), "Dollars in the pool that pays buyers and sellers"],
+        ["Market cap", usd7(cap), "sMAG7 supply × price"],
+        ["Supply", `${fmt(m.pool.supply, 7, 4)} sMAG7`, "sMAG7 in circulation"],
+        ["Pool assets", usd7(m.pool.assets), "All USDC in the pool that pays buyers and sellers"],
         ["Fee", `${(Number(cfg.fee_bps) / 100).toFixed(2)}%`, "Per buy or sell, paid to the pool"],
-        ["Max order", usd7(BigInt(cfg.max_trade), 0)],
+        ["Max order", usd7(BigInt(cfg.max_trade))],
         ["Rebalanced", day(m.pool.last_rebalance), "Back to equal weight every 30 days"],
       ];
   return (
@@ -241,9 +247,9 @@ function stockRows(c: Component, now: number, p?: Pick): [string, string, string
   return [
     ["Weight", `${(c.weight_bps / 100).toFixed(1)}%`, "Share of the index"],
     ["Per sMAG7", usd7(c.value / 10n, 2), "Value of this stock inside one sMAG7"],
-    [`Price · ${by}`, `$${fmt(c.price, 8)}`, "The price in use: Coinbase's NAV on Base, or Binance's if Coinbase is down or outvoted"],
-    [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "A second source must agree: Binance at any hour, Chainlink on Arbitrum in regular hours"],
+    [`Price · ${by}`, `$${fmt(c.price, 8)}`, "The price in use: Coinbase, or Binance if Coinbase is down or outvoted"],
+    [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "A second source must agree: Binance at any hour, Arbitrum in regular hours"],
     ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait unless two sources are within ${gapLimit() / 100}%`],
-    ["Updated", `${age(now - Number(c.source_time))} ago`, "Age of the Chainlink round"],
+    ["Updated", `${age(now - Number(c.source_time))} ago`, "Age of the price in use"],
   ];
 }

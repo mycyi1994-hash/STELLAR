@@ -98,13 +98,10 @@
 .trial .tr-sum small { color: var(--muted); font-size: 12px; font-weight: 600; }
 .trial .tr-sum b { font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
 .trial .tr-sum > svg { color: var(--muted); }
-.trial .tr-feedback { display: grid; gap: 8px; margin-top: 8px; padding-top: 18px; border-top: 1px solid var(--hair); font-size: 14px; font-weight: 600; }
-.trial .tr-feedback textarea { width: 100%; min-height: 76px; resize: vertical; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2);
-  color: var(--text); font: inherit; font-size: 14px; font-weight: 400; }
-.trial .tr-feedback textarea:focus { outline: none; border-color: var(--accent); }
-.trial .tr-save { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; color: var(--muted); }
-.trial .tr-save a { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-ink); font-weight: 700; font-size: 14px; text-decoration: none; }
-.trial .tr-save a:hover { text-decoration: underline; }
+/* after the round trip: the account is the next step; recorded trades are a quiet link */
+.trial .tr-next { margin: -4px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+.trial .tr-next a { color: var(--accent-ink); font-weight: 700; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.trial .tr-next a:hover { text-decoration-thickness: 2px; }
 
 /* guard lab */
 .trial .tr-lab { display: grid; gap: 18px; }
@@ -209,6 +206,7 @@
 /* touch: the disclosure gets a 44 px target without moving the layout */
 @media (pointer: coarse) {
   .trial .tr-assume summary { padding-block: 13px; margin-block: -13px; }
+  .trial .tr-next a, .trial .trial-top .tr-back, .trial .trial-top .tr-restart { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .trial .tr-fig, .trial .tr-body, .trial .tr-ltv i, .trial .tr-done-mark, .trial .tr-verdict.stop, .trial .tr-log li:first-child { animation: none; }

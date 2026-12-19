@@ -10,6 +10,7 @@ import { symbols, validate, type Plan } from "./factoryPlan";
 import "./risk.css";
 
 import { More, Titled } from "./ui";
+import { StudioHead, utcTime } from "./ToolRecord";
 function readDraft(): Plan | null {
   try {
     const raw = sessionStorage.getItem("orbit7.studio.basket.v1");
@@ -37,7 +38,7 @@ const initial = { exposure: 60, hedgePct: 75, frictionBps: 10, carryPct: 5, gap:
 const shocks = [-50, -20, 0, 20, 50, 100, 125, 200];
 const amount = (v: number) => money(v, Math.abs(v) < 100 ? 2 : 0);
 const sign = (v: number) => (v > 0 ? "+" : "") + amount(v);
-const stamp = (t: number) => new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+const stamp = (t: number) => utcTime(t);
 
 function Slider({
   name,
@@ -155,13 +156,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
 
   return (
     <div className="rk">
-      <div className="rk-title">
-        <div>
-          <Titled as="h1" inline title="LP risk simulator">
-            When the index rises, the pool owes holders more. Explore how a separate long hedge changes that
-            exposure.
-          </Titled>
-        </div>
+      <StudioHead title="LP risk" sub="When the index rises, the pool owes holders more. See how a long hedge changes that.">
         <div className="rk-source" aria-label="Simulation inputs" role="group">
           <button aria-pressed={source === "example"} onClick={() => setSource("example")}>
             Example
@@ -175,7 +170,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
             Testnet pool
           </button>
         </div>
-      </div>
+      </StudioHead>
       {plan && (
         <div className="rk-plan">
           <p>
@@ -190,7 +185,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
       )}
       <div className="rk-book">
         <span>
-          LP equity<b>{amount(equity)}</b>
+          Pool value<b>{amount(equity)}</b>
         </span>
         <span>
           Holder claims<b>{amount(claims)}</b>
@@ -263,7 +258,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
             <span>Dec 12</span>
           </div>
           <p>
-            {history.marks.length} hourly {ticker} marks · Chainlink NAV feeds on Base · shaded = weekend
+            {history.marks.length} hourly {ticker} marks · Coinbase prices · shaded = weekend
           </p>
           <div className="rk-worst">
             Lowest P&amp;L{" "}
@@ -312,7 +307,7 @@ export default function Risk({ snap }: { snap?: Market | null }) {
           </div>
           {!fromPool && (
             <Slider
-              name="Claims / LP equity"
+              name="Claims / pool value"
               label={input.exposure + "%"}
               value={input.exposure}
               max={80}

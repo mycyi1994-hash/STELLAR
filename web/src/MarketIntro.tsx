@@ -22,7 +22,7 @@ export function GuardNotice({ notice, onOpen }: { notice: MarketNotice; onOpen: 
         <span aria-live="polite"><b>{notice.title}</b><span>{notice.detail}</span></span>
         <strong>View guard</strong><ChevronRight size={17} />
       </button>
-      {notice.state === "closed" && <a className="text-link market-practice" href="#demo">Practice a trade now, no wallet <ArrowUpRight size={16} /></a>}
+      {notice.state === "closed" && <a className="text-link market-practice" href="#demo">Practice <ArrowUpRight size={16} /></a>}
     </div>
   );
 }
@@ -31,7 +31,7 @@ export function ProofLink() {
   return (
     <a href="#studio/proof" className="market-proof">
       <span><b>Proof center <ArrowUpRight size={16} /></b>
-        <span>Verify all 21 stored prices against Chainlink and Binance.</span>
+        <span>Check all 21 stored prices against Coinbase, Binance and Arbitrum.</span>
       </span>
       <svg aria-hidden="true" viewBox="0 0 180 126" fill="none">
         <defs>

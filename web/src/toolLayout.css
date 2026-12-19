@@ -39,14 +39,8 @@
   .o7-studio .tool-record { padding: 0 17px; }
   .o7-studio .tool-record > summary { padding: 16px 0; font-size: 16px; }
   .o7-studio .tool-record .record-body { margin: 0 0 16px; }
-  .o7-studio .op-panel header nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; }
-  .o7-studio .op-panel header nav a { flex-direction: column; gap: 4px; font-size: 13px; min-height: 56px; padding: 6px 0; }
-  .o7-studio .op-panel header nav a[aria-current] svg { color: var(--yellow); }
-  .o7-studio .op-panel .op-archive { font-size: 13px; }
 }
 @media (max-width: 370px) {
-  .o7-studio .op-panel header nav { grid-template-columns: 1.1fr 1.35fr 1.12fr 1fr; }
-  .o7-studio .op-panel header nav a { font-size: 12px; }
   .op-panel .op-form .lot-picker label { font-size: 14px; }
 }
 

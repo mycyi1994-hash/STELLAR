@@ -1,4 +1,4 @@
-import { ToolRecord } from "../ToolRecord";
+import { ToolRecord, utcTime } from "../ToolRecord";
 import { useState } from "react";
 import { Radio } from "lucide-react";
 import live from "../../../deployments/quorum-live.json";
@@ -11,7 +11,7 @@ import { age } from "../lib";
 
 import { Titled } from "../ui";
 const groups = ["index", "check"] as const;
-const source = { index: "Base · NAV", check: "Arbitrum · USD" };
+const source = { index: "Coinbase · NAV", check: "Arbitrum · USD" };
 async function latest() {
   const [index, check, guard] = await Promise.all(
     [live.contracts.indexRelay, live.contracts.checkRelay, live.contracts.guard].map(reader),
@@ -146,8 +146,8 @@ export default function Quorum() {
           <div className="op-table">
             <div>
               <span>Stock</span>
-              <span>Base</span>
-              <span>Arbitrum</span>
+              <span title="Chainlink's feed of Coinbase's stock tokens on Base">Coinbase</span>
+              <span title="Chainlink's US stock feed on Arbitrum">Arbitrum</span>
             </div>
             {s.feeds.index.quotes.map((q, i) => (
               <div key={q.symbol}>
@@ -160,7 +160,7 @@ export default function Quorum() {
               </div>
             ))}
           </div>
-          <small>Oldest confirmation {new Date(s.verdict.oldestConfirmed * 1000).toUTCString()}</small>
+          <small>Oldest confirmation {utcTime(s.verdict.oldestConfirmed, true)}</small>
         </ToolRecord>
       </aside>
     </div>

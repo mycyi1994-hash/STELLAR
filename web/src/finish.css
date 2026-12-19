@@ -342,9 +342,6 @@ body {
   .tabs button {
     padding-inline: 9px;
   }
-  .demo-link {
-    padding-inline: 10px;
-  }
 }
 @media (max-width: 900px) {
   .top {
@@ -399,9 +396,6 @@ body {
   }
 }
 @media (max-width: 520px) {
-  .brand span {
-    display: inline;
-  }
   .brand {
     font-size: 18px;
     gap: 6px;
@@ -409,12 +403,6 @@ body {
   .brand img {
     width: 30px;
     height: 30px;
-  }
-  .demo-link {
-    font-size: 12px;
-  }
-  .top:has(.acct) .brand span {
-    display: none;
   }
   .market .muted.small {
     font-size: 11px;
@@ -567,9 +555,6 @@ body {
 .proof-board summary {
   font-size: 14px;
 }
-.demo-link {
-  min-height: 40px;
-}
 @media (max-width: 900px) {
   .welcome h1 span {
     white-space: nowrap;
@@ -625,17 +610,9 @@ body {
   .ranges button {
     padding: 9px 12px;
   }
-  .demo-link {
-    padding: 9px;
-  }
-  .top:has(.acct) .demo-link {
-    font-size: 11px;
-    padding-inline: 7px;
-  }
 }
 @media (max-width: 365px) {
-  .grid .light-ico,
-  .top:has(.acct) .demo-link svg {
+  .grid .light-ico {
     display: none;
   }
   .grid .welcome h1 {
@@ -643,15 +620,6 @@ body {
   }
   .grid .market .phead-id .muted {
     font-size: 11px;
-  }
-  .top .brand span {
-    display: none;
-  }
-  .top:has(.acct) .pill {
-    display: none;
-  }
-  .top {
-    gap: 6px;
   }
 }
 @media (min-width: 370px) and (max-width: 520px) {
@@ -696,13 +664,13 @@ body {
   }
 }
 
-/* One yellow call to action per screen: the header Demo link is secondary, Start stays yellow. */
+/* One yellow call to action per screen: the header Practice link is secondary, Start stays yellow.
+   Its size per screen width is set once, in theme.css (header block). */
 .demo-link {
   background: transparent;
   color: var(--text);
   border: 1px solid var(--line);
   padding: 8px 13px;
-  min-height: 36px;
   font-size: 13px;
 }
 .demo-link svg {

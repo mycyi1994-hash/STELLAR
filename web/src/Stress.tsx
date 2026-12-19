@@ -34,7 +34,7 @@ export default function Stress({ equity, claims, nvda }: { equity: number; claim
         <strong>{halted ? "Withdrawals held" : r.allowed ? "Within modeled cap" : "Outside modeled cap"}</strong>
         <span>{halted
           ? (mode === 1 ? "Market closed." : "Feed unavailable.") + " Gains and losses are estimates until prices return."
-          : "Claims must stay within 80% of remaining LP equity."}</span>
+          : "Claims must stay within 80% of remaining pool value."}</span>
       </div>
       <div className="rk-book" aria-live="polite">
         <span>
@@ -52,7 +52,7 @@ export default function Stress({ equity, claims, nvda }: { equity: number; claim
       </div>
       <label className="rk-slider">
         <span>
-          Withdraw {exit}% of LP equity<b>{money(r.requested, 0)}</b>
+          Withdraw {exit}% of pool value<b>{money(r.requested, 0)}</b>
         </span>
         <input
           type="range"

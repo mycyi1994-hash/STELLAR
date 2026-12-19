@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Check,
   Clock,
-  Download,
   Lock,
   RotateCcw,
   ShieldAlert,
@@ -21,7 +20,7 @@ const conditions: [Fault, string][] = [
   ["stale", "Stale feed"],
 ];
 const steps = ["Buy", "Fill", "Borrow", "Repay", "Sell", "Review"];
-// The simulated NVDA quotes: Base stays at $100, Arbitrum moves to $105 in the "Price gap" scenario.
+// The simulated NVDA quotes: Coinbase stays at $100, Arbitrum moves to $105 in the "Price gap" scenario.
 const gapPct = (((105 - 100) / 105) * 100).toFixed(2);
 
 /** A number that briefly highlights when its value changes. */
@@ -35,10 +34,7 @@ function Figure({ value }: { value: string }) {
 
 function Trial({ reset }: { reset: () => void }) {
   const [s, send] = useReducer(advance, initial);
-  const [amount, setAmount] = useState(200 * unit);
-  const [start] = useState(() => performance.now());
-  const [fillTime, setFillTime] = useState<number | null>(null);
-  const [note, setNote] = useState("");
+  const [amount, setAmount] = useState(100 * unit);
   const [tested, setTested] = useState(false);
   const lab = useRef<HTMLElement>(null);
   const blocked = hold(s);
@@ -53,13 +49,6 @@ function Trial({ reset }: { reset: () => void }) {
       <ArrowRight size={17} />
     </button>
   );
-  const receipt = {
-    mode: "simulation",
-    firstFillSeconds: fillTime,
-    heldOrderTested: tested,
-    history: s.history.slice().reverse(),
-    feedback: note,
-  };
   const checks: { name: string; value: string; sub?: string; ok: boolean }[] = [
     { name: "Market", value: s.fault === "closed" ? "Closed" : "Open", ok: s.fault !== "closed" },
     { name: "Feed", value: s.fault === "stale" ? "360 s old" : "Fresh", sub: "Limit 300 s", ok: s.fault !== "stale" },
@@ -67,11 +56,19 @@ function Trial({ reset }: { reset: () => void }) {
     {
       name: "NVDA gap",
       value: s.fault === "gap" ? gapPct + "%" : "0.00%",
-      sub: "Base $100 · Arbitrum $" + (s.fault === "gap" ? 105 : 100),
+      sub: "Coinbase $100 · Arbitrum $" + (s.fault === "gap" ? 105 : 100),
       ok: s.fault !== "gap",
     },
   ];
   const live = step > 0 && step < 5;
+  // A stored account (address and kind, no network needed) changes the last step's action.
+  const [signedIn] = useState(() => {
+    try {
+      return !!localStorage.getItem("orbit7.kind");
+    } catch {
+      return false;
+    }
+  });
   return (
     <main className="trial view">
       <div className="tr-bg" aria-hidden />
@@ -113,7 +110,7 @@ function Trial({ reset }: { reset: () => void }) {
         <section className="tr-lesson">
           <div className="demo-totals">
             <span>
-              Available
+              Cash
               <Figure value={dollars(s.cash)} />
             </span>
             <span>
@@ -133,7 +130,7 @@ function Trial({ reset }: { reset: () => void }) {
               <>
                 <h2>Buy sMAG7</h2>
                 <div className="tr-amounts" role="group" aria-label="Amount">
-                  {[50, 100, 200, 500]
+                  {[25, 50, 100, 250]
                     .map((v) => v * unit)
                     .map((c) => (
                       <button key={c} aria-pressed={amount === c} onClick={() => setAmount(c)}>
@@ -171,10 +168,7 @@ function Trial({ reset }: { reset: () => void }) {
                 )}
                 {ready(
                   "Advance 20 s & fill",
-                  () => {
-                    send({ type: "settle" });
-                    setFillTime((performance.now() - start) / 1000);
-                  },
+                  () => send({ type: "settle" }),
                   !!blocked,
                 )}
                 <button className="tr-link" onClick={() => send({ type: "cancel" })}>
@@ -234,29 +228,13 @@ function Trial({ reset }: { reset: () => void }) {
                     <b>{dollars(s.fees)}</b>
                   </span>
                 </div>
-                <a className="cta" href="#studio/proof">
-                  Explore recorded testnet trades <ArrowRight size={17} />
+                <a className="cta" href="#market">
+                  {signedIn ? "Trade sMAG7" : "Create your test account"} <ArrowRight size={17} />
                 </a>
-                <label className="tr-feedback">
-                  What worked or felt confusing?
-                  <textarea
-                    maxLength={500}
-                    value={note}
-                    placeholder="Optional notes for your test report"
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                </label>
-                <div className="tr-save">
-                  <a
-                    download="orbit7-trial.json"
-                    href={
-                      "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(receipt, null, 2))
-                    }
-                  >
-                    <Download size={15} /> Save test report
-                  </a>
-                  <span>Stays on this device</span>
-                </div>
+                <p className="tr-next">
+                  {!signedIn && "Starts with $1,000 test USDC. "}
+                  <a href="#studio/proof">See recorded trades</a>
+                </p>
               </>
             )}
           </div>

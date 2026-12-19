@@ -11,6 +11,7 @@ import runs from "../../deployments/scenarios-testnet.json";
 import recorded from "../../deployments/lab-testnet.json";
 import blend from "../../deployments/blend-testnet.json";
 import { Titled } from "./ui";
+import { StudioHead } from "./ToolRecord";
 import "./lab.css";
 
 const icons = [CircleDollarSign, Moon, Scale, History, CalendarClock, CloudOff, Landmark, TrendingDown];
@@ -135,12 +136,11 @@ export default function Lab() {
   }, [playing, index, busy]);
 
   return <div className="olab">
-    <div className="olab-intro">
-      <div><h1>Guard lab</h1><p>{playing ? "Auto tour · pause to explore each scenario" : paused ? "Tour paused · resume here or choose a scenario" : "Simulated prices · choose a scenario or play all eight"}</p></div>
+    <StudioHead title="Guard lab" sub={playing ? "Auto tour · pause to explore each scenario" : paused ? "Tour paused · resume here or choose a scenario" : "Simulated prices · choose a scenario or play all eight"}>
       <button disabled={busy} className="olab-tour" onClick={toggleTour}>
         {playing ? <><Pause size={15}/> Pause</> : <><Play size={15}/> {paused ? "Resume" : "Play tour"}</>}
       </button>
-    </div>
+    </StudioHead>
     <div className="olab-body">
       <nav aria-label="Lab scenarios">
         {cases.map(({ id, name }, n) => {
