@@ -33,6 +33,22 @@
 }
 html { color-scheme: dark; }
 
+/* ---------- header: one bar for every tab (these rules used to live in market.css) ---------- */
+.app .top { margin-bottom: 32px; }
+.app .tabs button.on { color: var(--yellow); background: #ffdf5410; }
+.demo-link { background: none; color: var(--text); border: 1px solid var(--line); }
+.demo-link svg { color: var(--yellow); }
+.app .demo-link { color: var(--yellow); border-color: #ffdf5440; background: #ffdf5408; }
+.app .demo-link:hover { background: #ffdf5414; border-color: var(--yellow); }
+.market-network { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; margin-right: 8px; }
+.market-network span { width: 7px; height: 7px; border-radius: 50%; background: #ac96ff; box-shadow: 0 0 0 4px #ad95ff13; }
+@media (min-width: 901px) and (max-width: 1080px) { .app .top:has(.acct) .tabs button svg { display: none; } }
+@media (max-width: 900px) {
+  .app .top { margin-bottom: 19px; }
+  .app .top-end .market-network { margin-right: 0; }
+}
+@media (max-width: 540px) { .app .top { padding-block: 10px; } }
+
 :root[data-theme="light"] {
   color-scheme: light;
   --bg: #f7f6f2;
@@ -91,13 +107,11 @@ html { color-scheme: dark; }
 [data-theme="light"] .app .demo-link { color: var(--accent-ink); border-color: #e6b20055; background: #ffd43b1a; }
 [data-theme="light"] .app .demo-link:hover { background: #ffd43b33; border-color: var(--accent); }
 [data-theme="light"] .demo-link svg { color: var(--accent-ink); }
-[data-theme="light"] .index-view .mk-ranges button.on { background: var(--accent-soft); color: var(--accent-ink); }
 [data-theme="light"] .mk-ranges button.on { background: var(--text); color: var(--panel); }
 [data-theme="light"] .panel .seg { background: var(--panel-2); }
 [data-theme="light"] .panel .seg button.on { background: var(--panel); box-shadow: 0 1px 3px #0000001f; }
 [data-theme="light"] .presets button.on, [data-theme="light"] .preview .presets button[aria-pressed=true] { color: var(--accent-ink); background: #ffd43b22; border-color: var(--accent); }
 [data-theme="light"] .panel .presets button:hover { border-color: var(--line-strong); }
-[data-theme="light"] .index-view .chart .now-dot { stroke: #f2b70540; }
 [data-theme="light"] .preview-field { background: var(--panel-2); }
 [data-theme="light"] .preview-field:focus-within { border-color: var(--accent); }
 [data-theme="light"] .countdown .track-c { stroke: #f1e5bb; }
@@ -203,7 +217,7 @@ html { color-scheme: dark; }
 /* The logo and the Orbit7 wordmark show in every state. What gives way on a narrow screen is
    Practice, which shrinks to its icon (its name stays in aria-label and title), and the theme
    switch, which keeps only the button that changes the theme. Same rules signed in and out.
-   (.top .top-end is repeated so these win over the older per-tab header rules in market.css.) */
+   (.top .top-end is repeated so these win over the base .demo-link rules above and in finish.css.) */
 .app .top .top-end .demo-link { min-height: 40px; padding: 8px 14px; font-size: 13px; gap: 7px; }
 .app .top .top-end .demo-link svg { display: inline-block; flex: none; }
 /* a saved passkey account still connecting: the account button's place, no address yet */
