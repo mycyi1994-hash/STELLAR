@@ -1,7 +1,7 @@
 // Getting started, and buying or selling sMAG7: the order card follows an order from placed to
 // filled, and a fill raises a browser notification when the page is in the background.
 import { ReactNode, RefObject, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Radio, Wallet } from "lucide-react";
+import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Play, Radio, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
@@ -114,6 +114,8 @@ type TicketProps = {
   busy?: string | null;
   place?: (label: string, build: (w: acct.Writers) => Promise<unknown>) => void;
   start?: ReactNode;
+  /** The line above `start` (default: the $1,000 test-USDC offer). */
+  lead?: ReactNode;
   /** False when only the price is known (no market state): the state line is left out, not guessed. */
   known?: boolean;
   /** Signed in but not ready (no market read, or balances still loading): the ticket keeps its shape
@@ -130,7 +132,7 @@ export const grouped = (raw: string) => {
 
 /** One trade panel for everyone: the same head, amount, presets, quote and split. Signed out, only the
  * button changes (account creation instead of Buy). */
-function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, known = true, wait }: TicketProps) {
+function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead, known = true, wait }: TicketProps) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [pct, setPct] = useState(100);
   const [quote, setQuote] = useState<bigint | null | undefined>();
@@ -166,7 +168,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
   const card = useRef<HTMLElement>(null);
   useHandover(card);
   const shown = grouped(amt);
-  const cta = wait ? (
+  const cta = wait && !start ? (
     <button className="cta" disabled>{wait.endsWith("…") ? <LoaderCircle className="spin-ico" size={20} /> : <CloudOff size={20} />} {wait}</button>
   ) : me && place ? (
     <button className="cta" disabled={!!busy || invalid}
@@ -175,13 +177,13 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
     </button>
   ) : (
     <div className="onboard">
-      <p>Start with <b>$1,000 in test USDC</b></p>
+      <p>{lead ?? <>Start with <b>$1,000 in test USDC</b></>}</p>
       {start}
     </div>
   );
   return (
     <>
-      <section ref={card} className={me || wait ? "card trade panel ticket" : "card panel ticket start-ticket"} aria-label="Trade sMAG7">
+      <section ref={card} className={me || (wait && !start) ? "card trade panel ticket" : "card panel ticket start-ticket"} aria-label="Trade sMAG7">
         <div className="trade-actions">
           <div className="trade-context">
             <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> sMAG7</div>
@@ -216,7 +218,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, know
             <Fan components={m.components} usd={buyErr || wait ? null : usdIn} fee={fee} />
             <dl className="panel-kv trade-kv">
               <div><dt>Fee ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{buyErr ? "—" : usd7(fee)}</dd></div>
-              {(h || wait) && <div><dt>Cash</dt><dd>{h ? usd7(h.usd) : "—"}</dd></div>}
+              {(h || (wait && !start)) && <div><dt>Cash</dt><dd>{h ? usd7(h.usd) : "—"}</dd></div>}
             </dl>
           </>
         ) : (
@@ -346,9 +348,31 @@ export function StartPanel(p: {
   amt: string;
   setAmt: (a: string) => void;
   start: ReactNode;
+  wait?: string;
+  lead?: ReactNode;
 }) {
   const m = p.m ?? { nav: { nav: p.nav ?? 0n, live: true } as Market["nav"], components: p.components ?? [] };
-  return <Ticket m={m} notice={p.notice ?? null} amt={p.amt} setAmt={p.setAmt} start={p.start} known={!!p.m} />;
+  return <Ticket m={m} notice={p.notice ?? null} amt={p.amt} setAmt={p.setAmt} start={p.start} lead={p.lead} known={!!p.m} wait={p.wait} />;
+}
+
+/** The sign-up button and links row while the testnet connects: same shape, nothing to press. */
+export function OnboardWait({ wait, offline = false }: { wait: string; offline?: boolean }) {
+  // Testnet unreachable: the same button slot offers Practice, which needs no testnet.
+  if (offline)
+    return (
+      <div className="onboard-inline">
+        <a className="cta" href="#demo"><Play size={16} fill="currentColor" /> Try with $1,000</a>
+        <div className="alt-accounts"><span className="muted small">Simulation · No wallet needed</span></div>
+      </div>
+    );
+  return (
+    <div className="onboard-inline">
+      <button className="cta" disabled>{wait.endsWith("…") ? <LoaderCircle className="spin-ico" size={20} /> : <CloudOff size={20} />} {wait}</button>
+      <div className="alt-accounts" aria-hidden="true" style={{ visibility: "hidden" }}>
+        <button className="link" tabIndex={-1} disabled><Wallet size={15} /> Wallet</button>
+      </div>
+    </div>
+  );
 }
 
 // Whether this browser's account had an open order last time, so the loading shell is the order

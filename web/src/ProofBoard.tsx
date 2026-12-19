@@ -29,7 +29,7 @@ async function timed<T>(read: Promise<T>) {
 const clocks = (t: number) => utcTime(t, true);
 // The two feeds whose rounds are audited, named as everywhere else, with what each one is.
 const FEEDS = [
-  { name: "Coinbase", tip: "Coinbase: Chainlink's feed of Coinbase's stock tokens" },
+  { name: "Coinbase", tip: "Coinbase: Chainlink's feed of Coinbase's stock tokens on Base" },
   { name: "Arbitrum", tip: "Arbitrum: Chainlink's US stock feed on Arbitrum" },
 ];
 type Audit = Awaited<ReturnType<typeof audit>>;

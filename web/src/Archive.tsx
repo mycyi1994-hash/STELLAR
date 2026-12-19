@@ -1,6 +1,6 @@
 // The Market tab while the testnet cannot be read: the same price card and holdings list as the
 // live page, drawn from the last stored prices and marked read-only with their timestamp.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server } from "lucide-react";
 import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
 import { money, nyTime, pctText, RANGES, rangeLabel, rangePoints, useNarrow, type History, type Range } from "./lib";
@@ -17,6 +17,7 @@ export function Archive({
   retry,
   error,
   slow = false,
+  children,
 }: {
   history: History | null;
   range: Range;
@@ -24,6 +25,8 @@ export function Archive({
   retry: () => void;
   error: boolean;
   slow?: boolean;
+  /** Placed between the status row and the stock list, where the live page has it. */
+  children?: ReactNode;
 }) {
   const [source, set] = useState<History | null>(null);
   const [failed, fail] = useState(false);
@@ -38,12 +41,17 @@ export function Archive({
   const h = history ?? source;
   if (!h)
     return (
-      <div className="card center">
+      <>
+      <section className="card center mk-hero-wait" aria-busy={!failed}>
         {failed ? "History unavailable" : "Loading market…"}
-        <button className="chip" onClick={retry}>
-          Retry
-        </button>
-      </div>
+        {failed && (
+          <button className="chip" onClick={retry}>
+            Retry
+          </button>
+        )}
+      </section>
+      {children}
+      </>
     );
   const end = h.t0 + h.step * (h.n - 1);
   const time = asOf(end);
@@ -62,12 +70,13 @@ export function Archive({
           <b>{slow ? "Testnet slow · still trying" : error ? "Testnet unreachable" : "Connecting to testnet"}</b>
           <span>Read-only · prices as of {time}</span>
         </span>
-        {!slow && (
+        {error && !slow && (
           <button onClick={retry}>
             <RefreshCw size={14} /> Retry
           </button>
         )}
       </div>
+      {children}
       <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
         <div className="mk-sec-head">
           <h2>Inside sMAG7</h2>

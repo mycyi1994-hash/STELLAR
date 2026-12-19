@@ -1,6 +1,6 @@
 // The Market tab, laid out like a brokerage's asset page: the price and its chart, your position,
 // what the index holds, and its key numbers. Tap a stock to chart both of its Chainlink prices.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
 import { History, gapLimit, RANGES, Range, SOURCE, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
@@ -20,8 +20,19 @@ const SOURCE_TIP: Record<string, string> = {
   Arbitrum: "Chainlink's US stock feed on Arbitrum",
 };
 
-export function PriceView(p: { m: Market; hist: History | null; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number }) {
-  const { m, hist, range, setRange, focus, setFocus, me, now } = p;
+// Whether the index chart last showed its "Before launch" line, so its room is kept while the
+// history loads (per-viewer hint only).
+const RECON_HINT = "orbit7.recon";
+function reconHint() {
+  try { return localStorage.getItem(RECON_HINT) !== "0"; } catch { return true; }
+}
+function noteRecon(on: boolean) {
+  try { localStorage.setItem(RECON_HINT, on ? "1" : "0"); } catch { /* storage off */ }
+}
+
+export function PriceView(p: { m: Market; hist: History | null; histFailed?: boolean; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number }) {
+  const { m, hist, histFailed = false, range, setRange, focus, setFocus, me, now } = p;
+  const histWait = !hist && !histFailed;
   const [hover, setHover] = useState<Pt | null>(null);
   const [kinds, setKinds] = useState("");
   const narrow = useNarrow();
@@ -36,6 +47,8 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hist, comp?.symbol, range, minute, live],
   );
+  const recon = !comp && hist && pts.length ? pts[0].t < hist.launch : null;
+  useEffect(() => { if (recon !== null) noteRecon(recon); }, [recon]);
   // The dashed line is one source, named the same at rest and on hover: the source the guard checks
   // with now (Binance's recorded trades, or Arbitrum's recorded prices).
   const checkName = src ? SOURCE[src.check] : "Arbitrum";
@@ -91,6 +104,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
           {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
           <span>{hover ? "" : rangeLabel(hist, range, minute)}</span>
         </div>}
+        {histWait && pts.length < 2 && <div className="mk-chg" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</div>}
       </div>
       {hist && pts.length > 1 ? (
         <Chart
@@ -110,6 +124,11 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
           onHover={setHover}
           animKey={focus ?? "index"}
         />
+      ) : histWait ? (
+        <>
+          <div className="chart empty wait" aria-busy="true" style={{ height: chartHeight(narrow, shortScreen && !tablet, tablet) }} />
+          <div className="time-scale" aria-hidden="true"><div className="ticks" /></div>
+        </>
       ) : (
         <div className="chart empty">
           <span className="muted small">Price history unavailable</span>
@@ -132,6 +151,7 @@ export function PriceView(p: { m: Market; hist: History | null; range: Range; se
           )
         )}
         {!comp && hist && pts[0].t < hist.launch && <small className="mk-recon" title={RECON}>Before launch: estimated</small>}
+        {!comp && histWait && reconHint() && <small className="mk-recon" aria-hidden="true" style={{ visibility: "hidden" }}>Before launch: estimated</small>}
       </div>
     </section>
   );

@@ -619,7 +619,7 @@ function Pipeline({ m, now }: { m: Market | null; now: number }) {
     [<Landmark size={16} />, "NavFeed · lenders", BLEND.navfeed],
   ];
   const SRC_TIP = [
-    "Coinbase: Chainlink's feed of Coinbase's stock tokens",
+    "Coinbase: Chainlink's feed of Coinbase's stock tokens on Base",
     "Binance: Binance's stock-token market",
     "Arbitrum: Chainlink's US stock feed on Arbitrum",
   ];

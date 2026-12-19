@@ -227,7 +227,7 @@
 }
 /* touch screens: the signed-out panel is 8 px taller (bigger targets) */
 @media (min-width: 601px) and (pointer: coarse) {
-  .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel:not(.in) { min-height: 295px; }
+  .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel:not(.in) { min-height: 294.5px; }
 }
 @media (min-width: 601px) and (max-width: 720px) {
   .app[data-tab="pool"] .pl-earn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }

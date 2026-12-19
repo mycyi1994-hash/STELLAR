@@ -2,22 +2,22 @@
 // phones, and the state every tab shares. Prices come from Coinbase, Binance and Arbitrum, checked
 // by the guard (history from web/public/history.json, the live point from the vault); balances,
 // orders, fills and your activity are read from the contracts and their events.
-import { lazy, Suspense, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
 import { Play, Shapes, Check, ExternalLink, KeyRound, Layers, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
-import { ActivityLog, C, Fill, Holdings, Market, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
+import { ActivityLog, C, Fill, Holdings, Market, NAMES, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
 import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
-import { GuardNotice, PracticeCard, ProofLink } from "./MarketIntro";
+import { GuardNotice, ProofLink } from "./MarketIntro";
 import { intentAmount, peekIntent, practiced } from "./handover";
 import { readBuyPreset } from "./buyPreset";
 import { Position, PriceView, Stats, Stocks } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
-import { Onboard, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
+import { Onboard, OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
 import { ThemeToggle } from "./theme";
 
@@ -27,7 +27,7 @@ const Studio = lazy(() => import("./Studio"));
 
 type Tab = "studio" | "market" | "portfolio" | "guard" | "pool";
 /** The seven stocks from the stored history, for the waiting ticket's split (no weights: it shows dashes). */
-const archived = (h: History | null) => Object.keys(h?.prices ?? {}).map((symbol) => ({ symbol, weight_bps: 0 })) as unknown as Market["components"];
+const archived = (h: History | null) => Object.keys(h?.prices ?? NAMES).map((symbol) => ({ symbol, weight_bps: 0 })) as unknown as Market["components"];
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "market", label: "Market", icon: <TrendingUp size={20} /> },
   { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
@@ -50,10 +50,35 @@ export function App() {
   // For the first seconds a signed-in account's holdings decide which card heads the side column
   // (ticket or open order): what sits under it stays invisible until then, so it never jumps.
   const [sideGate, setSideGate] = useState(true);
-  useEffect(() => { const t = setTimeout(() => setSideGate(false), 20_000); return () => clearTimeout(t); }, []);
+  const sideRef = useRef<HTMLElement>(null);
+  const [sideLock, setSideLock] = useState<number | null>(null);
+  const lockPending = useRef(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      lockPending.current = true;
+      setSideGate(false);
+    }, 8_000);
+    return () => clearTimeout(t);
+  }, []);
+  useEffect(() => {
+    if (sideLock === null) return;
+    const free = () => setSideLock(null);
+    addEventListener("pointerdown", free, { once: true });
+    addEventListener("keydown", free, { once: true });
+    return () => { removeEventListener("pointerdown", free); removeEventListener("keydown", free); };
+  }, [sideLock]);
+  // The gate opens with the holdings still unknown: hold the side head's height from here on.
+  useLayoutEffect(() => {
+    if (sideGate || !lockPending.current) return;
+    lockPending.current = false;
+    if (!me || h) return;
+    const head = sideRef.current?.firstElementChild as HTMLElement | null;
+    if (head) setSideLock(head.offsetHeight);
+  }, [sideGate, me, h]);
   const [log, setLog] = useState<ActivityLog | null>(null);
   const [logErr, setLogErr] = useState(false);
   const [hist, setHist] = useState<History | null>(null);
+  const [histFailed, setHistFailed] = useState(false);
   const [range, setRange] = useState<Range>("1W");
   const [focus, setFocus] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -65,6 +90,7 @@ export function App() {
   const setTab = useCallback((t: Tab) => {
     if (t === "studio" && tabOf(location.hash) === t) { location.hash = "studio"; return; }
     setTabState(t);
+    setSideLock(null);
     history.replaceState(null, "", `#${t}`);
     scrollTo({ top: 0 });
   }, []);
@@ -229,7 +255,7 @@ export function App() {
     return () => clearInterval(t);
   }, [loadMarket]);
   useEffect(() => {
-    loadHistory().then(setHist);
+    loadHistory().then((x) => { setHist(x); setHistFailed(!x); });
     const t = setInterval(() => loadHistory().then((x) => x && setHist(x)), 15 * 60_000);
     return () => clearInterval(t);
   }, []);
@@ -325,16 +351,17 @@ export function App() {
         <main className="view mk" data-gate={sideGate && me && !h && !(mErr && !mSlow) ? "" : undefined}>
           <div className="mk-main">
             {m && g ? <>
-              <PriceView key={focus ?? "index"} m={m} hist={hist} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
+              <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
               {notice && <GuardNotice notice={notice} practice={me === null} onOpen={() => setTab("guard")} />}
               {me && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
             </> : <>
-              <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}/>
-              {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}
+              <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}>
+                {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}
+              </Archive>
             </>}
           </div>
-          <aside className="mk-side">
+          <aside className={"mk-side" + (sideLock ? " locked" : "")} ref={sideRef} style={sideLock ? { ["--side-lock" as string]: `${sideLock}px` } : undefined}>
             {m && g ? (me ? trade : me === undefined ? <WaitPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} wait="Connecting…" /> : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
               me !== null ? (
                 // signed in (or a saved account still connecting): the ticket keeps its place on the
@@ -342,7 +369,10 @@ export function App() {
                 <WaitPanel nav={m ? m.nav.nav : BigInt(Math.round((hist?.nav.at(-1) ?? 0) * 1e8))} components={m?.components ?? archived(hist)}
                   amt={draft} setAmt={setDraft} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />
               ) :
-              <PracticeCard />}
+              <StartPanel nav={m ? m.nav.nav : BigInt(Math.round((hist?.nav.at(-1) ?? 0) * 1e8))} components={m?.components ?? archived(hist)} amt={draft} setAmt={setDraft}
+                wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"}
+                lead={mErr && !mSlow ? "Testnet unreachable · practice meanwhile" : undefined}
+                start={<OnboardWait offline={!!mErr && !mSlow} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />} />}
             <div className="mk-side-rest" style={{ visibility: sideGate && me && !h && !(mErr && !mSlow) ? "hidden" : undefined }}>
               <Stats m={m && g ? m : null} focus={focus} now={now}/>
               <ProofLink />
