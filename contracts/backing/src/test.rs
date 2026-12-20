@@ -227,7 +227,9 @@ fn fee_on_transfer_and_shortfalls_roll_back_across_all_legs() {
 // Exercise the synthetic leg against the real vault. Only the quote is scripted.
 mod hybrid {
     use super::*;
-    use orbit7_index::{Config, IndexVault, IndexVaultClient, MarketStatus, Verdict, PRICE_SCALE};
+    use orbit7_index::{
+        Config, IndexVault, IndexVaultClient, MarketStatus, Pick, Verdict, PRICE_SCALE,
+    };
     use soroban_sdk::{symbol_short, testutils::Ledger, Symbol};
 
     #[contract]
@@ -255,6 +257,18 @@ mod hybrid {
                     next_open: 2_000,
                 },
             }
+        }
+        /// The vault reads the verdict and the sources that priced it in one call.
+        pub fn verdict_and_sources(env: Env, assets: Vec<Symbol>) -> (Verdict, Vec<Pick>) {
+            let picks = vec![
+                &env,
+                Pick {
+                    price: 0,
+                    check: 1,
+                    fresh: 0b011,
+                },
+            ];
+            (Self::verdict(env, assets), picks)
         }
     }
 
