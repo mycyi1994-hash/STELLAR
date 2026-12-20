@@ -211,13 +211,20 @@ pub const REGULAR_END: u64 = 16 * 60;
 /// Whether `t` falls in regular NYSE hours (09:30 to 16:00 New York, 13:00 on an early close,
 /// trading days only). Pre-market, after-hours and overnight are outside.
 pub fn is_regular(t: u64) -> bool {
+    regular_open(t).is_some()
+}
+
+/// While `t` is in regular NYSE hours: when today's regular session opened (09:30 New York).
+/// `None` outside regular hours. A price set before it is from an earlier session.
+pub fn regular_open(t: u64) -> Option<u64> {
     let (day, minute) = new_york(t);
     let end = if is_early_close(day) {
         EARLY_END
     } else {
         REGULAR_END
     };
-    is_trading_day(day) && (REGULAR_START..end).contains(&minute)
+    (is_trading_day(day) && (REGULAR_START..end).contains(&minute))
+        .then(|| instant(day, REGULAR_START))
 }
 
 pub fn is_open(t: u64) -> bool {
@@ -438,6 +445,34 @@ mod test {
         assert!(!is_regular(utc(2026, 12, 19, 15, 0)));
         assert!(!is_regular(utc(2026, 11, 26, 15, 0)));
         assert!(!is_regular(utc(2036, 1, 8, 15, 0)));
+    }
+
+    #[test]
+    fn regular_open_is_todays_0930() {
+        // Monday 21 Dec 2026, EST: 09:30 New York is 14:30 UTC.
+        let open = utc(2026, 12, 21, 14, 30);
+        assert_eq!(regular_open(open), Some(open));
+        assert_eq!(regular_open(utc(2026, 12, 21, 20, 59)), Some(open));
+        assert_eq!(regular_open(open - 1), None);
+        assert_eq!(regular_open(utc(2026, 12, 21, 21, 0)), None);
+        // Summer time: 13:30 UTC. The early close keeps the 09:30 open.
+        assert_eq!(
+            regular_open(utc(2026, 7, 1, 15, 0)),
+            Some(utc(2026, 7, 1, 13, 30))
+        );
+        assert_eq!(
+            regular_open(utc(2026, 11, 27, 17, 59)),
+            Some(utc(2026, 11, 27, 14, 30))
+        );
+        // The first regular day after a DST change opens at the new offset.
+        assert_eq!(
+            regular_open(utc(2027, 3, 15, 13, 30)),
+            Some(utc(2027, 3, 15, 13, 30))
+        );
+        // No regular session on a weekend, a holiday or outside the verified years.
+        assert_eq!(regular_open(utc(2026, 12, 19, 15, 0)), None);
+        assert_eq!(regular_open(utc(2026, 12, 25, 15, 0)), None);
+        assert_eq!(regular_open(utc(2036, 1, 8, 15, 0)), None);
     }
 
     #[test]
