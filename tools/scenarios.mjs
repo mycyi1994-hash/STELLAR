@@ -51,7 +51,7 @@ const D = 10_000_000n;
 const FILL_DELAY = 5;
 const MAX_AGE = 60;
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
-const REASON = { 4: "market closed", 5: "stale price", 8: "order too large", 9: "sources disagree", 10: "exposure cap", 19: "USDC off peg", 20: "relay changed" };
+const REASON = { 4: "market closed", 5: "stale price", 8: "order too large", 9: "sources disagree", 10: "exposure cap", 19: "USDC off peg", 20: "relay changed", 90: "NAV too large to compute" };
 
 const kp = Keypair.random();
 const me = kp.publicKey();

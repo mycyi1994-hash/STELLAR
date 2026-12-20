@@ -39,7 +39,7 @@ for (const [name, id] of Object.entries(d.contracts).filter(([n]) => WASM[n])) {
   console.log(`  ${tag}${name.padEnd(11)} ${id}  wasm ${onChain.slice(0, 16)}…${local === null ? "  (no local build to compare)" : local === onChain ? "  = local build" : `  local build is ${local.slice(0, 16)}…`}`);
 }
 const STATE = ["open", "weekend", "holiday", "early close", "outside 2026-2035"];
-const BLOCKED = { 4: "the market is closed", 5: "fewer than two sources are live", 9: "no two sources agree", 19: "USDC is off its peg", 20: "a relay changed hands" };
+const BLOCKED = { 4: "the market is closed", 5: "fewer than two sources are live", 9: "no two sources agree", 19: "USDC is off its peg", 20: "a relay changed hands", 90: "the NAV at these prices is too large to compute" };
 
 // Stellar Registry: names resolve to the deployed contracts, published hashes to the deployed code.
 const regFile = new URL("../deployments/registry-testnet.json", import.meta.url);
