@@ -2,6 +2,7 @@
 import { Address, SorobanDataBuilder, Transaction, TransactionBuilder, contract, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json";
 import blend from "../../deployments/blend-testnet.json";
+import specs from "./specs.json";
 
 export const DEPLOY = deploy;
 export const C = deploy.contracts;
@@ -58,7 +59,15 @@ const clients = new Map<string, Promise<Any>>();
 /** A read-only client for one contract (simulations need no account). */
 export function reader(id: string): Promise<Any> {
   if (!clients.has(id)) {
-    clients.set(id, contract.Client.from({ contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl }).catch((error) => {
+    // Deployed contracts ship their interface in specs.json (tools/specs.mjs), so the first read is
+    // one simulation. Any other id (a Studio vault, a launched index) loads its interface from the chain.
+    const spec = (specs as Record<string, string[]>)[id];
+    const opts = { contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl };
+    if (spec) {
+      clients.set(id, Promise.resolve(new contract.Client(new contract.Spec(spec), opts)));
+      return clients.get(id)!;
+    }
+    clients.set(id, contract.Client.from(opts).catch((error) => {
       clients.delete(id);
       throw error;
     }));
@@ -78,7 +87,13 @@ async function readSources(assets: string[]): Promise<Pick[] | undefined> {
 
 export async function readMarket(vault = C.vault): Promise<Market> {
   // The guard's client loads alongside the vault's, so the dollar and source reads start at once.
-  if (vault === C.vault) reader(C.guard).catch(() => undefined);
+  // The main vault's stocks are known from the deployment, so the dollar and source reads run in the
+  // same round as the vault's. The vault already enforces the dollar check; these reads only show it,
+  // so a failure hides them.
+  const main = vault === C.vault;
+  const extra = main
+    ? Promise.all([readDollar(), readSources(deploy.config.components)])
+    : Promise.resolve([null, undefined] as const);
   const v = await reader(vault);
   const [nav, components, pool, fills] = await Promise.all([
     res<NavInfo>(v.nav_info()),
@@ -86,11 +101,7 @@ export async function readMarket(vault = C.vault): Promise<Market> {
     res<Pool>(v.pool()),
     res<Fill[]>(v.recent_fills()),
   ]);
-  // The vault already enforces the dollar check; this read only shows it, so a failure hides it.
-  // Which source priced each stock: shown only, so a failed read hides it. Both reads run together.
-  const [dollar, sources] = vault === C.vault
-    ? await Promise.all([readDollar(), readSources(components.map((c) => c.symbol))])
-    : [null, undefined];
+  const [dollar, sources] = await extra;
   return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000), dollar, sources };
 }
 
