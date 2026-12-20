@@ -11,7 +11,7 @@ Stellar has a tokenized fund that tracks US stocks: JQQQ follows the Nasdaq-100 
 | Piece | What it does | Check it |
 | --- | --- | --- |
 | **MarketClock** | The NYSE calendar as a contract: 24/5 sessions, holidays and early closes for 2026–2035 | `status()` on [`CDURDFNF…Y2Y7`](https://stellar.expert/explorer/testnet/contract/CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7); tested day by day against `exchange_calendars` |
-| **PriceGuard** | A stock price only when the market is open and two of three fresh sources agree within 3%, so one source that is down or wrong cannot stop or move a price alone; USDC must be within 2% of $1 on Reflector, and a relay whose relayer changed loses its vote | [The scripted on-chain run](#the-guard-refusing-on-chain) |
+| **PriceGuard** | A stock price only when the market is open and two of three fresh sources agree within 3%, so one source that is down or wrong cannot stop or move a price alone; USDC must be within 2% of $1 on Reflector, and each relay is pinned to its own relayer key, so one key casts at most one vote | [The scripted on-chain run](#the-guard-refusing-on-chain) |
 | **sMAG7 vault** | Seven stocks in one SEP-41 token from $25, filled at the next confirmed price | `npm run demo` |
 | **NavFeed + Blend** | What the vault pays for one sMAG7 now, as a price for lenders (SEP-40), withheld whenever the guard refuses. A Blend pool lends USDC against sMAG7 | [A recorded loan](docs/blend.md) |
 | **Stellar Registry** | Every market contract named, every wasm published by hash | `npm run verify` resolves each name and compares the code with this repo's build |
@@ -39,14 +39,14 @@ It makes a new testnet account, buys $1,000 of testnet USDC on the Stellar DEX w
 | `npm run e2e` | The app in a browser on the live contracts: every tab; a new passkey account gets USDC, buys, borrows on Blend and repays (or cancels while the market is closed); a Varial (formerly Freighter) wallet connects through Stellar Wallets Kit and trades (a stand-in answers the extension's page messages, the `@stellar/freighter-api` protocol the kit's Varial module uses, and signs; the kit and the app are real). CI places these orders on the weekday schedule and by hand only; on push, `E2E_TRADE=0` checks the pages without trading |
 | `npm run blend -- --demo` | A new account buys sMAG7, posts it on the Blend pool, borrows USDC, is refused more, and repays part |
 | `npm run verify` | Checks the live deployment without trusting us: each contract's wasm equals this repo's build (`npm run build:deployed` first, Stellar CLI 30.0.1; it builds the market contracts first, then Studio's, which also need the CLI's `additional-libs` feature), and every stored price equals its Chainlink round on Base or Arbitrum or its Binance candle |
-| `npm run watchdog` | Is the relayer alive? Reads, with no key, how long ago each of the three relays was confirmed, the market state, the guard's verdict and the relayer's XLM |
+| `npm run watchdog` | Is the relayer alive? Reads, with no key, how long ago each of the three relays was confirmed, the market state, the guard's verdict, each relay's relayer and every relayer key's XLM |
 | `cargo test` | 149 native contract tests, including a 10-year day-by-day calendar check, a 300-step random money-conservation test and every checked-arithmetic overflow path; CI fails under 90% line coverage (`cargo llvm-cov`) |
 | `cd fuzz && cargo +nightly fuzz run vault` | Fuzzing (`cargo-fuzz`, also in CI): the vault's books under any sequence of orders, transfers, price moves, source splits and closures; the guard's gap arithmetic; the market calendar at any time |
 | `npm run test:js` | 98 JavaScript unit tests, also in CI: the SDK, the app's math, and the relayer, watchdog, keeper and hedge tools. No keys |
 | `cargo scout-audit` | CoinFabrik's Scout static analysis, also in CI; every finding class, Studio crates included, explained in [`audits/SCOUT.md`](audits/SCOUT.md) |
 | `npm run stress` | Scripted load test: 100 testnet wallets, 20,000 transactions on the live vault (below) |
 | `npm run deploy` | Your own full deployment on testnet (needs the `stellar` CLI 30.0.1); writes `deployments/testnet.json` |
-| `RELAYER_SECRET=S… npm run relay` | The relayer for your deployment |
+| `RELAYER_SECRET=S… RELAY_SOURCE=primary npm run relay` | The relayer for your deployment: one process per relay (`primary`, `backup`, `check`), each with that relay's own key. Until the backup and check relays are handed to their own keys, the primary process posts them too |
 | `npm run gap` | Recomputes the price guard's limits from two weeks of Chainlink history |
 | `npm run economics` | Measures the pool's rules on 12 days of recorded prices: the fill price against Binance, an LP stepping out and back in, the value of a cancellable order ([the result](docs/economics.md)) |
 | `npm run chart` | Writes the app's 30-day history: both Chainlink sources and the MarketClock's open hours |
@@ -146,7 +146,7 @@ Outside regular hours, steps 3 and 7 wait instead (`held`), because only Coinbas
 Chainlink NAV, Base          Binance bStocks spot           Chainlink US price, Arbitrum
 (Coinbase AAPL … GOOGL)      (AAPLB/USDT … GOOGLB/USDT)     (AAPL / USD … GOOGL / USD)
    24/5                         24/7, last traded minute       regular NYSE hours only
-          └──────── relayer: reads all three every 30 s, posts each round with its id and time ───┘
+          └──── three relayer keys, one per relay: each reads its source every 30 s and posts ────┘
                                      ▼
   Coinbase relay + Binance relay + Arbitrum relay   (a source time only moves forward; ≤ 30% a post)
                                      ▼
@@ -155,8 +155,8 @@ Chainlink NAV, Base          Binance bStocks spot           Chainlink US price, 
     · two sources that vote now agree within 3%: Coinbase+Binance first, then Coinbase+Arbitrum,
       then Binance+Arbitrum; the price is the first of the pair (Coinbase unless it is out)
     · a source votes if its relay confirmed it in the last 5 minutes and it is current: Binance
-      traded in the last hour; Arbitrum only in regular hours, round under 2 days old
-    · its relay still has the relayer and move limit the guard pinned
+      traded in the last hour; Arbitrum only in regular hours, round under 26 hours old
+    · its relay still has its own relayer and the move limit the guard pinned (three different keys)
   and USDC is within 2% of $1 on Reflector, quoted in the last hour
                                      ▼
   Vault.settle (anyone may call) fills an order with the guard's prices, if the index price was
@@ -194,8 +194,8 @@ All IDs and configurations are in [`deployments/testnet.json`](deployments/testn
 
 ## What you trust, and what is not done
 
-- **Our relayer** (`GAEE…XR6U`) copies prices and must stay online. The relays stop it from back-dating a price or moving one more than 30% in a post, and a bad price would have to be faked on two relays to pass. It posts all three, so it could. `npm run verify` audits every stored price against its Chainlink round or Binance candle. Removing this trust needs signed reports verified on-chain (Chainlink Data Streams or Pyth Pro); both need paid access.
-- **The relay admin cannot swap the relayer.** The guard pins the relayer and the move limit. A rotated relay loses its vote; with two rotated, every price stops (`#20`), so the admin can halt prices but not replace their source. Changing the relayer for real means deploying a new guard and vault.
+- **Our relayers** copy prices and must stay online. The relays stop them from back-dating a price or moving one more than 30% in a post, and a bad price would have to be faked on two relays to pass. Each relay has its own key, the guard pins all three and refuses two relays on one key, and each key is a separate CI secret used by its own job, so one leaked key can bias a price only within the 3% gap of a second source, or hold prices while only two sources vote. All three keys are ours: this separates keys, not operators. `npm run verify` audits every stored price against its Chainlink round or Binance candle. Removing this trust needs signed reports verified on-chain (Chainlink Data Streams or Pyth Pro); both need paid access.
+- **The relay admin cannot swap a relayer.** The guard pins each relay's relayer and the move limit. A rotated relay loses only its own vote; with two rotated, every price stops (`#20`), so the admin can halt prices but not replace their source. Changing the relayer for real means deploying a new guard and vault.
 - **Outside regular hours only two sources vote.** From 16:00 to 09:30 New York, Arbitrum's feed is closed, so Coinbase and Binance must both be live and agree. If either is down then, orders wait until it is back or until the regular open. Binance quotes in USDT, not dollars; the 3% band absorbs USDT's normal drift, and a thin Binance market (MSFT and AMZN trade about $0.2M a day there) counts only for an hour after its last trade.
 - **If the relayer stops, orders wait.** It runs in this repository's GitHub Actions: each 55-minute run queues the next, with a five-minute schedule as a fallback. A separate [watchdog workflow](.github/workflows/watchdog.yml) reads the relays every 15 minutes: if none was confirmed in that time it replaces the relayer run, and if a relay is still unconfirmed it opens an issue here. GitHub starts scheduled runs late under load, so this shortens an outage; it does not rule one out. Orders placed while it is down fill when it is back (the app and `npm run demo` call `settle` themselves), or can be cancelled.
 - **The liquidity pool is the other side of every trade.** LPs gain when the index falls and pay when it rises. Buys stop past 80% exposure. Fees are paid per trade, but the risk is carried per day: if the index rises 10% a year, a holder who keeps sMAG7 longer than about 22 days costs an unhedged LP more than the 0.60% they pay. An LP share is a short position in the index that collects fees, not a yield product. Real LPs would hedge with real tokenized shares; nobody does here ([measured](docs/economics.md#what-this-does-not-solve)).

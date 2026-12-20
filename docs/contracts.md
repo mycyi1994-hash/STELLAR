@@ -35,15 +35,15 @@ It stores one relayer's copies of a set of feeds. Each post carries the source's
 | `quote(asset)`, `quotes(assets)` | anyone | the stored `Quote { price, source_time, round, checked_at }` |
 | `lastprice(Other(symbol))`, `assets()`, `base()`, `decimals()`, `resolution()` | anyone | SEP-40 reads |
 | `relayer()`, `admin()`, `source()`, `max_move_bps()` | anyone | configuration |
-| `set_relayer(relayer)`, `set_max_move_bps(bps)` | admin | rotation. The live guard pins both values; a relay that changes either loses its vote |
+| `set_relayer(relayer)`, `set_max_move_bps(bps)` | admin | rotation. The guard pins both values per relay; a relay that changes either loses its vote |
 
 ## PriceGuard
 
 It answers "may this stock price be used now?" for any list of tickers. A price passes only when all of these hold:
 
 1. The market is in session, and the price was set after the session opened.
-2. Two of three sources vote and agree within `max_gap_bps` (3%). The relays are `primary` (Coinbase NAV), `backup` (Binance bStocks) and `check` (Chainlink on Arbitrum). A source votes when its relay confirmed it within `max_age` (300 s) and it is current: the backup's last trade within `backup_max_age` (1 h); the check only in regular NYSE hours, round under `check_max_age` (48 h). Pairs are tried primary+backup, primary+check, backup+check; the price is the first source of the first agreeing pair (`sources()` says which).
-3. Optional: a relay votes only while it has the pinned relayer and move limit (`pins`); if that leaves too few votes, the reason is `#20 RelayChanged`.
+2. Two of three sources vote and agree within `max_gap_bps` (3%). The relays are `primary` (Coinbase NAV), `backup` (Binance bStocks) and `check` (Chainlink on Arbitrum). A source votes when its relay confirmed it within `max_age` (300 s) and it is current: the backup's last trade within `backup_max_age` (1 h); the check only in regular NYSE hours, round under `check_max_age` (26 h: the feed's heartbeat is 24 h). Pairs are tried primary+backup, primary+check, backup+check; the price is the first source of the first agreeing pair (`sources()` says which).
+3. Optional: each relay votes only while it has its own pinned relayer and the pinned move limit (`pins: Pinned { primary_relayer, backup_relayer, check_relayer, max_move_bps }`). The three relayers must be different keys (the constructor refuses otherwise), so one key casts at most one vote. If too few votes remain, the reason is `#20 RelayChanged`.
 4. Optional: USDC is within `max_depeg_bps` (2%) of $1 on a SEP-40 dollar oracle (Reflector), quoted in the last `max_age` (1 h) (`dollar`).
 
 | Function | Returns |
@@ -51,6 +51,7 @@ It answers "may this stock price be used now?" for any list of tickers. A price 
 | `prices(assets)` | the prices in use (the primary's, or the backup's when the primary is out or outvoted), or the reason as a contract error |
 | `verdict(assets)` | never refuses: `reason` (0 if usable), the prices used, the agreeing prices, gaps, ages, market status |
 | `sources(assets)` | per stock: the source that priced it, the one that agreed (0 primary, 1 backup, 2 check, 3 none) and a bit per voting source |
+| `verdict_and_sources(assets)` | both of the above from one read of the relays, so they describe the same prices |
 | `lastprice(Other(symbol))` | SEP-40: a price only while that stock passes, otherwise `None` |
 | `dollar()` | the dollar oracle's quote now: `{ price, time, depeg_bps }`, or `None` without a dollar check |
 | `config()`, `assets()`, `base()`, `decimals()`, `resolution()` | configuration and SEP-40 reads |
@@ -71,14 +72,14 @@ It issues sMAG7, a SEP-41 token whose NAV is the equal-weight basket at the guar
 | --- | --- | --- |
 | `place_buy(user, usd_in)`, `place_sell(user, shares)` | user | queues an order. It fills at a price confirmed at least `fill_delay` (20 s) after it was placed |
 | `cancel(user)` | user | until the order's price has arrived |
-| `settle(max)` | anyone | fills ready orders. While the guard refuses, it emits `held` with the reason |
+| `settle(max)` | anyone | fills ready orders and extends every queued order's storage. While the guard refuses, it emits `held` with the code and its name (`market_closed`, `price_mismatch`, …); before a fill, `priced` with the NAV and the pair of sources behind each stock (`primary_backup`, …); for each refunded buy, `refund` with the code and its name |
 | `lp_deposit(user, usd_in)`, `lp_withdraw(user, lp_shares)` | LP | at the pool's equity per share, less the 0.30% fee on the share of holders' claims the move takes over or hands back, paid to the other LPs (nothing when holders are owed nothing); needs live prices. [Why](economics.md#2-lps-stepping-out-and-back-in-the-gap-this-review-found) |
 | `rebalance()` | anyone | resets equal weights, at most every 30 days |
 | `nav_info()`, `components()`, `pool()`, `order(user)`, `order_ready(user)`, `queue()`, `recent_fills()`, `quote_buy(usd)`, `quote_sell(shares)`, `lp_balance(who)`, `lp_value(who)` | anyone | reads |
 | `set_paused(bool)` | admin | pauses buys and LP deposits only. Sells, cancels and withdrawals cannot be paused |
 | SEP-41 `transfer`, `approve`, `balance`, ... | holder | the token |
 
-Limits: $1,000 per order, buys refunded if holders' claims would pass 80% of LP equity, 0.30% fee each way. `lp_add` and `lp_remove` events carry the fee the move paid.
+Limits: $1 to $1,000 per order (a sell is measured at the current NAV; below $1 is `#21 TooSmall`), buys refunded if holders' claims would pass 80% of LP equity, 0.30% fee each way. `lp_add` and `lp_remove` events carry the fee the move paid.
 
 ## NavFeed
 

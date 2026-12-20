@@ -38,10 +38,11 @@ The live deployment is `deployments/testnet.json`. Fills need the market open (S
 Your own deployment:
 
 ```bash
-npm run deploy                                   # stellar CLI identities orbit7-admin / orbit7-relayer, created if missing
-npm run deploy -- --keep-feeds                   # only a new guard and vault, on the current clock and relays
+npm run deploy                                   # stellar CLI identities orbit7-admin and orbit7-relayer / -relayer-backup / -relayer-check (one key per relay), created if missing
+npm run deploy -- --keep-feeds                   # only a new guard and vault, on the current clock and relays (pins each relay's current relayer)
+npm run deploy -- --keep-feeds --hand-over-backup G… --hand-over-check G…   # and hand those relays to new keys first
 npm run deploy -- --keep-feeds --keep-guard      # only a new vault, on the current guard
-RELAYER_SECRET="$(stellar keys secret orbit7-relayer)" npm run relay
+RELAYER_SECRET="$(stellar keys secret orbit7-relayer)" RELAY_SOURCE=primary npm run relay   # also backup / check, each with its own key
 npm run blend                                    # NavFeed + a Blend pool for sMAG7 (identity orbit7-blend; resumes from deployments/blend-testnet.json)
 ```
 
