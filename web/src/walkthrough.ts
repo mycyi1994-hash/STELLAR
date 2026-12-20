@@ -43,10 +43,24 @@ export const initial: State = {
 export const dollars = (n: number) =>
   "$" + (n / unit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const fee = (amount: number) => Math.floor((amount * 30) / 10000);
-export const loan = (s: State) => Math.floor((s.position * 40) / 100);
+/** The practice loan: 40% of the sMAG7 value, against a 47.5% limit (Blend's 50% collateral factor x 95%). */
+export const LTV = 40;
+export const LIMIT = 47.5;
+/** How far sMAG7 can fall before the loan reaches the limit: 1 - 40 / 47.5, about 16%. */
+export const FALL = Math.round((1 - LTV / LIMIT) * 100);
+export const loan = (s: State) => Math.floor((s.position * LTV) / 100);
+/** The simulated NVDA quotes (Coinbase, Binance, Arbitrum). With a source gap no two are within 3%. */
+export const nvda = (gap: boolean) => (gap ? [100, 104, 108] : [100, 100, 100]);
+/** The smallest gap between any two quotes, in percent of the lower one: the 2-of-3 rule needs it at most 3. */
+export function sourceGap(q: number[]) {
+  let min = Infinity;
+  for (let i = 0; i < q.length; i++)
+    for (let j = i + 1; j < q.length; j++) min = Math.min(min, (Math.abs(q[i] - q[j]) / Math.min(q[i], q[j])) * 100);
+  return min;
+}
 export function hold(s: State) {
   if (s.fault === "closed") return "US market closed.";
-  if (s.fault === "stale") return "Feed 360 s old. Limit 300 s.";
+  if (s.fault === "stale") return "Price 6 min old. Max 5 min.";
   const on = s.online.filter(Boolean).length;
   if (on < 2) return on === 0 ? "No signers on. Need 2." : `Only ${on} of 3 signers on. Need 2.`;
   if (s.fault === "gap") return "No two NVDA prices within 3%.";
@@ -78,21 +92,21 @@ export function advance(s: State, a: Action): State {
         skipped: false,
       });
     case "cancel":
-      if (s.escrow) return record("Order cancelled · full refund", { cash: s.cash + s.escrow, escrow: 0 });
-      if (s.escrowShares) return record("Order cancelled · sMAG7 kept", { position: s.escrowShares, escrowShares: 0 });
+      if (s.escrow) return record("Buy cancelled · " + dollars(s.escrow) + " refunded", { cash: s.cash + s.escrow, escrow: 0 });
+      if (s.escrowShares) return record("Sell cancelled · sMAG7 kept", { position: s.escrowShares, escrowShares: 0 });
       return s;
     case "settle": {
       if (!pending || hold(s)) return s;
       if (s.escrow) {
         const cost = fee(s.escrow);
-        return record("Order filled · " + dollars(cost) + " fee", {
+        return record("Buy filled · " + dollars(cost) + " fee", {
           position: s.escrow - cost,
           fees: s.fees + cost,
           escrow: 0,
         });
       }
       const cost = fee(s.escrowShares);
-      return record("Order filled · " + dollars(cost) + " fee", {
+      return record("Sell filled · " + dollars(cost) + " fee", {
         cash: s.cash + s.escrowShares - cost,
         escrowShares: 0,
         fees: s.fees + cost,
@@ -101,14 +115,14 @@ export function advance(s: State, a: Action): State {
     }
     case "borrow":
       if (!s.position || s.debt || s.repaid || hold(s)) return s;
-      return record(dollars(loan(s)) + " borrowed", { cash: s.cash + loan(s), debt: loan(s) });
+      return record("Borrowed · " + dollars(loan(s)), { cash: s.cash + loan(s), debt: loan(s) });
     case "skip":
       // Borrowing is optional: skipping goes straight to the sell step.
       if (!s.position || s.debt || s.repaid || pending) return s;
       return record("Loan skipped", { repaid: true, skipped: true });
     case "repay":
       if (!s.debt) return s;
-      return record("Debt repaid · sMAG7 unlocked", { cash: s.cash - s.debt, debt: 0, repaid: true });
+      return record("Loan repaid · sMAG7 unlocked", { cash: s.cash - s.debt, debt: 0, repaid: true });
     case "sell":
       // Placing a sell is never held: like a buy, it waits in the queue for a price the guard accepts.
       if (!s.position || s.debt || pending) return s;

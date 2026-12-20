@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advance, dollars, initial, unit, hold } from "../src/walkthrough.ts";
+import { advance, dollars, initial, unit, hold, FALL, LTV, LIMIT, nvda, sourceGap } from "../src/walkthrough.ts";
 
 const run = (s, types, amount = 200 * unit) => types.reduce((x, type) => advance(x, { type, amount }), s);
 const total = (s) => s.cash + s.position + s.escrow + s.escrowShares + s.fees - s.debt;
@@ -51,7 +51,7 @@ test("a sell queues like a buy, the guard can hold its fill, and cancel keeps th
   assert.equal(kept.position, owned.position);
   assert.equal(kept.escrowShares, 0);
   const filled = advance(queued, { type: "settle" });
-  assert.match(filled.history[0], /^Order filled/);
+  assert.match(filled.history[0], /^Sell filled/);
   assert.equal(filled.completed, true);
   // no second order while one is queued
   assert.equal(advance(queued, { type: "buy", amount: 100 * unit }), queued);
@@ -81,4 +81,28 @@ test("the loan is optional: skipping goes straight to the sell step", () => {
   const sold = run(skipped, ["sell", "settle"]);
   assert.equal(sold.completed, true);
   assert.equal(advance(sold, { type: "buy", amount: 100 * unit }).skipped, false);
+});
+
+test("the fall-risk figure and the source gap come from the rules, not from copy", () => {
+  // 1 - 40 / 47.5 = 15.8%: the fall that takes a 40% loan to the 47.5% limit.
+  assert.equal(LTV, 40);
+  assert.equal(LIMIT, 47.5);
+  assert.equal(FALL, 16);
+  assert.equal(sourceGap(nvda(false)), 0);
+  // "Sources disagree": the closest two quotes are 3.8% apart, over the 3% rule.
+  assert.ok(sourceGap(nvda(true)) > 3);
+  assert.equal(sourceGap(nvda(true)).toFixed(1), "3.8");
+});
+test("hold reasons speak in minutes and say how many signers are needed", () => {
+  assert.equal(hold({ ...initial, fault: "stale" }), "Price 6 min old. Max 5 min.");
+  assert.equal(hold({ ...initial, online: [true, false, false] }), "Only 1 of 3 signers on. Need 2.");
+  for (const fault of ["gap", "stale", "closed"]) assert.doesNotMatch(hold({ ...initial, fault }), /Limit 300 s|Feed/);
+});
+test("the activity log names the side of every fill and cancel", () => {
+  const filled = run(initial, ["buy", "settle"], 100 * unit);
+  assert.match(filled.history[0], /^Buy filled · \$0\.30 fee$/);
+  const cancelled = run(initial, ["buy", "cancel"], 100 * unit);
+  assert.equal(cancelled.history[0], "Buy cancelled · $100.00 refunded");
+  const borrowed = run(initial, ["buy", "settle", "borrow"], 100 * unit);
+  assert.equal(borrowed.history[0], "Borrowed · $39.88");
 });
