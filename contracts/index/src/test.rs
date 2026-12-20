@@ -418,6 +418,7 @@ fn the_price_guard_stops_fills_when_the_feeds_disagree_or_go_quiet() {
         reason: 9,
         waiting: 1,
         max_gap_bps: n.max_gap_bps,
+        reason_name: Symbol::new(&t.env, "price_mismatch"),
     };
     assert_eq!(
         t.env.events().all().filter_by_contract(&t.vault.address),
@@ -1237,4 +1238,107 @@ fn a_full_queue_costs_a_dollar_per_order() {
         assert_eq!(t.vault.settle(&MAX_FILLS_PER_CALL), MAX_FILLS_PER_CALL);
     }
     assert_eq!(t.vault.queue().len(), 0);
+}
+
+#[test]
+fn settle_names_the_sources_that_priced_and_the_reason_for_a_refund() {
+    let t = T::new();
+    t.lp(1_000 * D);
+    let u = t.user(1_000 * D);
+    // A buy past the exposure cap: refunded, and the event says why in words.
+    t.vault.place_buy(&u, &(1_000 * D));
+    t.wait(25);
+    t.heartbeat();
+    let nav = t.vault.nav_info().nav;
+    assert_eq!(t.vault.settle(&10), 1);
+    // These tests vote with primary and check (the backup never posts).
+    let mut sources = Vec::new(&t.env);
+    for _ in t.syms.iter() {
+        sources.push_back(Symbol::new(&t.env, "primary_check"));
+    }
+    let priced = PricedBy {
+        nav,
+        stocks: t.syms.clone(),
+        sources: sources.clone(),
+    };
+    let refunded = Refunded {
+        user: u.clone(),
+        buy: true,
+        amount: 1_000 * D,
+        reason: Error::ExposureCap as u32,
+        reason_name: Symbol::new(&t.env, "exposure_cap"),
+    };
+    let ev = t.env.events().all().filter_by_contract(&t.vault.address);
+    let ev = ev.events();
+    assert_eq!(ev.first(), Some(&priced.to_xdr(&t.env, &t.vault.address)));
+    assert_eq!(ev.last(), Some(&refunded.to_xdr(&t.env, &t.vault.address)));
+    // A fill: one `priced` event, then the fill.
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 1);
+    let ev = t.env.events().all().filter_by_contract(&t.vault.address);
+    let names: std::vec::Vec<_> = ev
+        .events()
+        .iter()
+        .filter_map(|e| match &e.body {
+            soroban_sdk::xdr::ContractEventBody::V0(b) => b.topics.first().cloned(),
+        })
+        .collect();
+    let sym = |s: &str| {
+        soroban_sdk::xdr::ScVal::Symbol(soroban_sdk::xdr::ScSymbol(s.try_into().unwrap()))
+    };
+    assert_eq!(names.iter().filter(|n| **n == sym("priced")).count(), 1);
+    assert_eq!(names.last(), Some(&sym("fill")));
+    // With the backup posting too, the first agreeing pair is primary and backup.
+    t.push_backup();
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(25);
+    t.heartbeat();
+    t.push_backup();
+    let nav = t.vault.nav_info().nav;
+    assert_eq!(t.vault.settle(&10), 1);
+    let mut both = Vec::new(&t.env);
+    for _ in t.syms.iter() {
+        both.push_back(Symbol::new(&t.env, "primary_backup"));
+    }
+    let ev = t.env.events().all().filter_by_contract(&t.vault.address);
+    assert_eq!(
+        ev.events().first(),
+        Some(
+            &PricedBy {
+                nav,
+                stocks: t.syms.clone(),
+                sources: both,
+            }
+            .to_xdr(&t.env, &t.vault.address)
+        )
+    );
+}
+
+#[test]
+fn every_error_has_a_name_for_the_explorer() {
+    let env = Env::default();
+    let named = [
+        (Error::MarketClosed, "market_closed"),
+        (Error::StalePrice, "stale_price"),
+        (Error::PriceMismatch, "price_mismatch"),
+        (Error::DollarOffPeg, "dollar_off_peg"),
+        (Error::RelayChanged, "relay_changed"),
+        (Error::ExposureCap, "exposure_cap"),
+        (Error::Insolvent, "insolvent"),
+        (Error::Paused, "paused"),
+        (Error::TradeTooLarge, "trade_too_large"),
+        (Error::ZeroAmount, "zero_amount"),
+        (Error::TooSmall, "too_small"),
+    ];
+    for (e, name) in named {
+        assert_eq!(reason_name(&env, e), Symbol::new(&env, name));
+    }
+    let none = Pick {
+        price: 3,
+        check: 3,
+        fresh: 0,
+    };
+    assert_eq!(pair_name(&env, &none), Symbol::new(&env, "none"));
 }

@@ -19,8 +19,9 @@
 //!   the guard passes all seven: the market is in session (`MarketClock`), every price was set in
 //!   this session (never one frozen across a weekend, holiday or early close) and recently
 //!   confirmed, and the two feeds agree within the guard's limit. Otherwise orders wait, and a
-//!   `settle` that finds them waiting records why (`held`). Orders can be placed any time, and
-//!   every `settle` keeps the queued orders from expiring.
+//!   `settle` that finds them waiting records why (`held`, with the reason's code and name). A
+//!   `settle` that closes orders records which two sources priced each stock (`priced`). Orders
+//!   can be placed any time, and every `settle` keeps the queued orders from expiring.
 //! - **Limits.** One order moves at most `max_trade`. Holder claims (supply x NAV) may not exceed
 //!   `cap_bps` of the LPs' equity; a buy that would pass it is refunded.
 //! - **If the pool runs short** (the index rose more than LPs can pay), buys are refunded and every
@@ -119,10 +120,22 @@ pub struct Verdict {
     pub market: MarketStatus,
 }
 
+/// `PriceGuard`'s per-stock pick: the source whose price is used (0 primary, 1 backup, 2 check,
+/// 3 none), the source that agreed with it, and a bit `1 << source` for each fresh source.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Pick {
+    pub price: u32,
+    pub check: u32,
+    pub fresh: u32,
+}
+
 /// The subset of `PriceGuard` the vault calls.
 #[contractclient(name = "GuardClient")]
 pub trait Guard {
     fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict;
+    /// `verdict` plus each stock's `Pick`, from one read of the relays.
+    fn verdict_and_sources(env: Env, assets: Vec<Symbol>) -> (Verdict, Vec<Pick>);
 }
 
 #[contracttype]
@@ -190,7 +203,8 @@ pub struct NavInfo {
     pub max_gap_bps: u32,
     pub stretch_open: u64,
     pub live: bool,
-    /// 0 live; else the `Error` code that blocks fills (4 closed, 5 stale, 9 mismatch).
+    /// 0 live; else the `Error` code that blocks fills (4 closed, 5 stale, 9 mismatch, 19 dollar
+    /// off its peg, 20 a relay changed).
     pub blocked_by: u32,
     pub state: u32,
     pub next_open: u64,
@@ -256,7 +270,9 @@ pub struct Cancelled {
     pub amount: i128,
 }
 
-/// An order closed without a fill, its dollars or sMAG7 returned. `reason` is an `Error` code.
+/// An order closed without a fill, its dollars or sMAG7 returned. `reason` is an `Error` code and
+/// `reason_name` the same in words (`exposure_cap`, `insolvent`, `paused`, ...), so an explorer
+/// shows why. `reason_name` is last, so readers of the first three fields are unaffected.
 #[contractevent(topics = ["refund"], data_format = "vec")]
 pub struct Refunded {
     #[topic]
@@ -264,15 +280,30 @@ pub struct Refunded {
     pub buy: bool,
     pub amount: i128,
     pub reason: u32,
+    pub reason_name: Symbol,
 }
 
 /// `settle` found orders waiting and the guard refusing the prices. `reason` is an `Error` code
-/// (4 market closed, 5 stale price, 9 the two sources disagree).
+/// (4 market closed, 5 stale price, 9 no two sources agree, 19 dollar off its peg, 20 a relay
+/// changed) and `reason_name` the same in words (`market_closed`, `stale_price`,
+/// `price_mismatch`, `dollar_off_peg`, `relay_changed`). `reason_name` is last, so readers of the
+/// first three fields are unaffected.
 #[contractevent(topics = ["held"], data_format = "vec")]
 pub struct Held {
     pub reason: u32,
     pub waiting: u32,
     pub max_gap_bps: u32,
+    pub reason_name: Symbol,
+}
+
+/// `settle` closed orders at `nav`. For each stock (in `stocks` order), the two sources that
+/// agreed on its price: `primary_backup`, `primary_check` or `backup_check`; the first one's price
+/// is used.
+#[contractevent(topics = ["priced"], data_format = "map")]
+pub struct PricedBy {
+    pub nav: i128,
+    pub stocks: Vec<Symbol>,
+    pub sources: Vec<Symbol>,
 }
 
 #[contractevent(topics = ["lp_add"], data_format = "vec")]
@@ -312,10 +343,11 @@ pub struct IndexVault;
 
 orbit7_sep41::impl_sep41!(IndexVault);
 
-/// The guard's verdict on the components, and NAV at those prices.
+/// The guard's verdict on the components, which sources priced each, and NAV at those prices.
 struct Priced {
     nav: i128,
     v: Verdict,
+    picks: Vec<Pick>,
 }
 
 impl Priced {
@@ -330,6 +362,51 @@ impl Priced {
             _ => Some(Error::PriceMismatch),
         }
     }
+}
+
+/// An `Error` as a word, for events an explorer shows: `market_closed`, `exposure_cap`, ...
+fn reason_name(env: &Env, e: Error) -> Symbol {
+    Symbol::new(
+        env,
+        match e {
+            Error::InvalidConfig => "invalid_config",
+            Error::NotStarted => "not_started",
+            Error::AlreadyStarted => "already_started",
+            Error::MarketClosed => "market_closed",
+            Error::StalePrice => "stale_price",
+            Error::Paused => "paused",
+            Error::ZeroAmount => "zero_amount",
+            Error::TradeTooLarge => "trade_too_large",
+            Error::PriceMismatch => "price_mismatch",
+            Error::ExposureCap => "exposure_cap",
+            Error::Insolvent => "insolvent",
+            Error::InsufficientLp => "insufficient_lp",
+            Error::RebalanceTooSoon => "rebalance_too_soon",
+            Error::BadPrice => "bad_price",
+            Error::OrderOpen => "order_open",
+            Error::NoOrder => "no_order",
+            Error::OrderReady => "order_ready",
+            Error::QueueFull => "queue_full",
+            Error::DollarOffPeg => "dollar_off_peg",
+            Error::RelayChanged => "relay_changed",
+            Error::TooSmall => "too_small",
+            Error::Overflow => "overflow",
+        },
+    )
+}
+
+/// The pair of sources that priced a stock, as a word: `primary_backup`, `primary_check`,
+/// `backup_check` (`none` if no pair agreed).
+fn pair_name(env: &Env, p: &Pick) -> Symbol {
+    Symbol::new(
+        env,
+        match (p.price, p.check) {
+            (0, 1) => "primary_backup",
+            (0, 2) => "primary_check",
+            (1, 2) => "backup_check",
+            _ => "none",
+        },
+    )
 }
 
 // ---- checked arithmetic: an overflow fails with `Error::Overflow`, never wraps ----------------
@@ -395,12 +472,12 @@ fn units(env: &Env) -> Vec<i128> {
 }
 
 fn price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Priced {
-    let v = GuardClient::new(env, &cfg.guard).verdict(&cfg.components);
+    let (v, picks) = GuardClient::new(env, &cfg.guard).verdict_and_sources(&cfg.components);
     let mut nav = 0;
     for (u, p) in units.iter().zip(v.prices.iter()) {
         nav = add(env, nav, mul_div(env, u, p, UNIT_SCALE));
     }
-    Priced { nav, v }
+    Priced { nav, v, picks }
 }
 
 /// Prices for an action that needs the market open and every price live.
@@ -546,6 +623,7 @@ fn refund(env: &Env, cfg: &Config, user: &Address, o: &Order, reason: Error) {
         buy: o.buy,
         amount: o.amount,
         reason: reason as u32,
+        reason_name: reason_name(env, reason),
     });
 }
 
@@ -776,7 +854,8 @@ impl IndexVault {
 
     /// Fill up to `max` ready orders, oldest first, at the current live NAV. Anyone may call it.
     /// Returns how many orders it closed (filled or refunded). While the guard refuses the prices it
-    /// fills nothing and, if orders are waiting, records why (`held`).
+    /// fills nothing and, if orders are waiting, records why (`held`). When it closes orders it
+    /// first records which sources priced each stock (`priced`).
     pub fn settle(env: Env, max: u32) -> u32 {
         let cfg = config(&env);
         let p = price_all(&env, &cfg, &units(&env));
@@ -796,6 +875,7 @@ impl IndexVault {
                     reason: e as u32,
                     waiting: q.len(),
                     max_gap_bps: p.v.max_gap_bps,
+                    reason_name: reason_name(&env, e),
                 });
             }
             return 0;
@@ -809,6 +889,17 @@ impl IndexVault {
             // An account is in the queue exactly while it has an order.
             let o = order(&env, &user).unwrap_or_else(|| panic_with_error!(&env, Error::NoOrder));
             if is_ready(&env, &cfg, &o, &p) {
+                if done == 0 {
+                    let mut sources = Vec::new(&env);
+                    for pick in p.picks.iter() {
+                        sources.push_back(pair_name(&env, &pick));
+                    }
+                    env.events().publish_event(&PricedBy {
+                        nav: p.nav,
+                        stocks: cfg.components.clone(),
+                        sources,
+                    });
+                }
                 fill(&env, &cfg, &user, &o, p.nav);
                 done += 1;
             }
