@@ -4,6 +4,11 @@ import deploy from "../../deployments/testnet.json";
 
 export const DEPLOY = deploy;
 export const C = deploy.contracts;
+/**
+ * How many different keys post the three price relays: 3 once each relay has its own pinned
+ * relayer (`relayers` in the deployment record), 1 for a record from before.
+ */
+export const RELAYER_KEYS = new Set(Object.values((deploy as { relayers?: Record<string, string> }).relayers ?? { primary: deploy.relayer })).size;
 
 export type NavInfo = {
   nav: bigint;

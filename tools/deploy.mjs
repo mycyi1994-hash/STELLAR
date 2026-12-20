@@ -3,20 +3,38 @@
 // first prices, starts the index at 100 and seeds the LP pool with USDC bought on the Stellar DEX.
 // Writes deployments/testnet.json.
 //
-//   node deploy.mjs [--admin <identity>] [--relayer <identity>] [--lp <USDC>] [--keep-feeds]
-//                   [--keep-guard] [--hand-over <G... address>]
+//   node deploy.mjs [--admin <identity>] [--lp <USDC>] [--keep-feeds] [--keep-guard]
+//                   [--relayer-primary <identity>] [--relayer-backup <identity>] [--relayer-check <identity>]
+//                   [--hand-over-primary <G...>] [--hand-over-backup <G...>] [--hand-over-check <G...>]
+//                   [--wait-live <minutes>]
 //
-// --keep-feeds reuses the clock and the relays of the current deployments/testnet.json, so the
-// running relayer carries on, and deploys a new guard and vault on top of them. A relay the record
-// lacks (the Binance backup, added later) is deployed with --relayer, given its first prices, and
-// handed to the running relayer before the guard pins it.
+// One key per relay. The guard pins a relayer for each relay and refuses three that are not all
+// different, so two agreeing sources are always two keys. Each relay's pin is its relayer after
+// this run: the --hand-over-<relay> address if given, else the relay's current relayer (kept
+// relays) or the --relayer-<relay> identity that deploys it (new relays; defaults orbit7-relayer,
+// orbit7-relayer-backup, orbit7-relayer-check; --relayer is the same as --relayer-primary).
+//
+// --keep-feeds reuses the clock and the relays of the current deployments/testnet.json and deploys
+// a new guard and vault on top of them. A relay the record lacks (the Binance backup, added later)
+// is deployed with --relayer-backup and given its first prices.
+//
+// --hand-over-<relay> rotates that relay to another relayer address (its admin's set_relayer), so a
+// relayer whose key lives elsewhere (a GitHub Actions secret: RELAYER_SECRET, RELAYER_BACKUP_SECRET,
+// RELAYER_CHECK_SECRET) takes over without its secret ever coming here, and the new guard pins that
+// address. For the live relays, with the relayer workflow running:
+//
+//   node deploy.mjs --keep-feeds --hand-over-primary G... --hand-over-backup G... --hand-over-check G...
+//
+// Rotating a kept relay ends its vote in every guard that pinned the old key (the previous guard
+// and vault, and any other guard on these relays), so do anything that needs those first. After the
+// hand-over, the LP deposit waits (--wait-live, default 20 minutes) for each relay to be posted by
+// its new key, that is for the relayer workflow's three jobs to run with the three secrets: restart
+// the workflow if its current run started before the hand-over. If prices are not live in time (the
+// market is closed, or the new relays still have to be pushed in deployments/testnet.json), it
+// prints the deposit to run later.
 //
 // --keep-guard (with --keep-feeds) also keeps the guard of the record: only the vault is new. For a
-// vault change that leaves the price rules alone.
-//
-// --hand-over rotates both new relays to another relayer address once the first prices are posted,
-// so a relayer whose key lives elsewhere (the GitHub Actions secret) takes over without its secret
-// ever coming here.
+// vault change that leaves the price rules alone. It does not combine with a hand-over.
 //
 // Identities are stellar CLI keys; missing ones are generated and funded by Friendbot. Their
 // secrets stay in the CLI's keystore and are handed to scripts through the environment only.
@@ -31,20 +49,30 @@ const arg = (name, d) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > 0 ? process.argv[i + 1] : d;
 };
+const G = /^G[A-Z2-7]{55}$/;
 const ADMIN = arg("admin", "orbit7-admin");
-const RELAYER = arg("relayer", "orbit7-relayer");
+const ROLES = ["primary", "backup", "check"];
+// Local identities that deploy and first post new relays.
+const LOCAL = {
+  primary: arg("relayer-primary", arg("relayer", "orbit7-relayer")),
+  backup: arg("relayer-backup", "orbit7-relayer-backup"),
+  check: arg("relayer-check", "orbit7-relayer-check"),
+};
 const LP = Number(arg("lp", "20000"));
+const WAIT_LIVE = Number(arg("wait-live", "20"));
 const KEEP = process.argv.includes("--keep-feeds");
 const KEEP_GUARD = process.argv.includes("--keep-guard");
 if (KEEP_GUARD && !KEEP) throw new Error("--keep-guard goes with --keep-feeds");
-const HAND_OVER = arg("hand-over");
-if (HAND_OVER && !/^G[A-Z2-7]{55}$/.test(HAND_OVER)) throw new Error("--hand-over takes a G... address");
-if (HAND_OVER && KEEP) throw new Error("--hand-over rotates new relays; it does not combine with --keep-feeds");
-// The guard pins the relayer it is deployed with, so a hand-over after this point would stop every
-// price. To hand new relays over, deploy them with --hand-over, then run again with --keep-feeds.
+if (arg("hand-over"))
+  throw new Error("--hand-over gave all three relays one key, which the guard no longer pins: use --hand-over-primary, --hand-over-backup and --hand-over-check");
+const HAND_OVER = Object.fromEntries(ROLES.map((r) => [r, arg(`hand-over-${r}`)]).filter(([, a]) => a));
+for (const [r, a] of Object.entries(HAND_OVER)) if (!G.test(a)) throw new Error(`--hand-over-${r} takes a G... address`);
+// The kept guard pins the keys it was deployed with: handing a relay over would stop its prices.
+if (KEEP_GUARD && Object.keys(HAND_OVER).length) throw new Error("--keep-guard keeps the old pins: it does not combine with a hand-over");
 const NET = ["--network", "testnet"];
 const root = new URL("..", import.meta.url).pathname;
 const out = new URL("../deployments/testnet.json", import.meta.url);
+const net = { rpcUrl: "https://soroban-testnet.stellar.org", passphrase: "Test SDF Network ; September 2015" };
 
 // Circle's USDC on Stellar testnet and its Stellar Asset Contract.
 const USDC = {
@@ -82,36 +110,59 @@ function deploy(wasm, ctor = []) {
 
 const invoke = (id, source, fn, args = []) => stellar(["contract", "invoke", "--id", id, "--source", source, ...NET, "--", fn, ...args]);
 
+// Unoptimized, as `npm run build:deployed` rebuilds the market contracts, so `npm run verify` can
+// match the deployed code. (A CLI with `additional-libs` optimizes by default.)
 console.log("building contracts");
-stellar(["contract", "build"], { stdio: ["ignore", "ignore", "inherit"] });
+stellar(["contract", "build", "--locked", "--optimize=false"], { stdio: ["ignore", "ignore", "inherit"] });
 const admin = identity(ADMIN);
-let clock, indexRelay, backupRelay, checkRelay, relayer, kept;
+let clock, indexRelay, backupRelay, checkRelay, kept;
+// Each relay's relayer now (before any hand-over), and local identities that post first prices.
+const current = {};
+const firstPost = {};
 const relay = (source, by) =>
   deploy("orbit7_oracle", ["--admin", admin, "--relayer", by, "--source", source, "--assets", JSON.stringify(SYMBOLS), "--max_move_bps", "3000"]);
 if (KEEP) {
   if (!existsSync(out)) throw new Error("--keep-feeds needs an existing deployments/testnet.json");
   const old = JSON.parse(readFileSync(out, "utf8"));
   ({ clock, indexRelay, backupRelay, checkRelay } = old.contracts);
-  relayer = old.relayer;
-  if (KEEP_GUARD) kept = { id: old.contracts.guard, cfg: old.guard };
+  if (KEEP_GUARD) {
+    kept = { id: old.contracts.guard, cfg: old.guard };
+    // The vault reads the verdict and the pricing sources in one call, which guards deployed before
+    // it was added do not have: such a vault would fail every settle.
+    if (typeof (await client(net, kept.id)).verdict_and_sources !== "function")
+      throw new Error(`the kept guard ${kept.id} has no verdict_and_sources, which this vault calls: deploy a new guard (drop --keep-guard)`);
+  }
   if (!backupRelay) {
-    const local = identity(RELAYER);
+    const local = identity(LOCAL.backup);
     backupRelay = relay(BINANCE_NAME, local);
-    const secret = stellar(["keys", "secret", RELAYER]);
-    const c = await client(old, backupRelay, secret);
+    const secret = stellar(["keys", "secret", LOCAL.backup]);
+    const c = await client(net, backupRelay, secret);
     const posts = (await readBinance(SYMBOLS)).map((r) => ({ asset: r.symbol, price: r.price, source_time: r.sourceTime, round: r.round }));
     console.log(`first Binance prices ${await send(await c.post({ posts }))}`);
-    if (relayer !== local) invoke(backupRelay, ADMIN, "set_relayer", ["--relayer", relayer]);
   }
+  const ids = { primary: indexRelay, backup: backupRelay, check: checkRelay };
+  for (const r of ROLES) current[r] = (await (await client(net, ids[r])).relayer()).result;
   console.log(`keeping clock ${clock}, relays ${indexRelay} ${backupRelay} ${checkRelay}`);
 } else {
-  relayer = identity(RELAYER);
+  for (const r of ROLES) {
+    current[r] = identity(LOCAL[r]);
+    firstPost[r] = LOCAL[r];
+  }
   clock = deploy("orbit7_clock");
-  indexRelay = relay(SOURCES.index.name, relayer);
-  backupRelay = relay(BINANCE_NAME, relayer);
-  checkRelay = relay(SOURCES.check.name, relayer);
+  indexRelay = relay(SOURCES.index.name, current.primary);
+  backupRelay = relay(BINANCE_NAME, current.backup);
+  checkRelay = relay(SOURCES.check.name, current.check);
 }
-console.log(`admin   ${admin}\nrelayer ${relayer}`);
+const relayIds = { primary: indexRelay, backup: backupRelay, check: checkRelay };
+// What the guard pins: each relay's relayer once the hand-overs below are done.
+const relayers = Object.fromEntries(ROLES.map((r) => [r, HAND_OVER[r] ?? current[r]]));
+console.log(`admin   ${admin}`);
+for (const r of ROLES) console.log(`${r.padEnd(7)} relayer ${relayers[r]}${HAND_OVER[r] && HAND_OVER[r] !== current[r] ? ` (handed over from ${current[r]})` : ""}`);
+if (!kept && new Set(ROLES.map((r) => relayers[r])).size !== 3)
+  throw new Error(
+    "the guard pins one key per relay and refuses two relays on one key: give each relay its own relayer " +
+      "(--hand-over-primary/--hand-over-backup/--hand-over-check for kept relays, --relayer-primary/--relayer-backup/--relayer-check for new ones)",
+  );
 
 // Two of three sources must agree within 3%. Over 30 Nov to 12 Dec (data/gap-history.json and
 // data/backup-history.json), Coinbase and Binance differed by at most 0.66% in 99% of regular-hours
@@ -119,9 +170,16 @@ console.log(`admin   ${admin}\nrelayer ${relayer}`);
 // 40 minutes. With backup_max_age an hour, the rule would have held 0% of regular-hours minutes and
 // 0.01% of the rest (one minute).
 //
-// The guard also pins the relayer and the relays' 30% move limit (a relay whose admin rotates either
-// loses its vote, so the source can never be swapped), and checks that USDC is within 2% of $1 on
-// Reflector's SEP-40 oracle (external exchanges, testnet), which updates every 5 minutes.
+// The check source (Chainlink on Arbitrum, 0.5% deviation, 24 h heartbeat) votes only in regular
+// hours, with a round at most check_max_age old: 26 hours, the heartbeat and two hours for a late
+// one. Over the same window its newest round was never more than 23.0 hours old in regular hours
+// (the heartbeat also runs over weekends), so a tighter limit than the 48 hours used before costs no
+// vote while the feed works, and a stopped feed stops voting a day sooner.
+//
+// The guard also pins each relay's relayer (three different keys) and the relays' 30% move limit (a
+// relay whose admin rotates either loses its vote, so the source can never be swapped), and checks
+// that USDC is within 2% of $1 on Reflector's SEP-40 oracle (external exchanges, testnet), which
+// updates every 5 minutes.
 const REFLECTOR = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 const guardCfg = kept?.cfg ?? {
   clock,
@@ -131,8 +189,15 @@ const guardCfg = kept?.cfg ?? {
   max_gap_bps: 300,
   max_age: 300,
   backup_max_age: 3600,
-  check_max_age: 172800,
-  pins: { Pinned: { relayer, max_move_bps: 3000 } },
+  check_max_age: 93600,
+  pins: {
+    Pinned: {
+      primary_relayer: relayers.primary,
+      backup_relayer: relayers.backup,
+      check_relayer: relayers.check,
+      max_move_bps: 3000,
+    },
+  },
   dollar: { Checked: { oracle: REFLECTOR, asset: "USDC", max_depeg_bps: 200, max_age: 3600 } },
 };
 const guard = kept?.id ?? deploy("orbit7_guard", ["--cfg", JSON.stringify(guardCfg)]);
@@ -154,12 +219,14 @@ const vault = deploy("orbit7_index", ["--cfg", JSON.stringify(cfg)]);
 
 const d = {
   network: "testnet",
-  rpcUrl: "https://soroban-testnet.stellar.org",
-  passphrase: "Test SDF Network ; September 2015",
+  rpcUrl: net.rpcUrl,
+  passphrase: net.passphrase,
   deployedAt: new Date().toISOString(),
   eventsFrom,
   admin,
-  relayer,
+  // The primary relay's relayer, kept under its old name for readers of one relayer.
+  relayer: relayers.primary,
+  relayers,
   usdc: { code: USDC.code, issuer: USDC.issuer },
   contracts: { usd: USDC.contract, clock, indexRelay, backupRelay, checkRelay, guard, vault },
   guard: guardCfg,
@@ -168,9 +235,22 @@ const d = {
 writeFileSync(out, JSON.stringify(d, null, 2) + "\n");
 
 if (!KEEP) {
-  console.log("posting the first prices");
-  const secret = stellar(["keys", "secret", RELAYER]);
-  execFileSync("node", ["relay.mjs"], { cwd: new URL(".", import.meta.url).pathname, stdio: "inherit", env: { ...process.env, RELAYER_SECRET: secret } });
+  // New relays: each local identity posts its own relay's first prices.
+  for (const r of ROLES) {
+    console.log(`posting the first ${r} prices`);
+    const secret = stellar(["keys", "secret", firstPost[r]]);
+    execFileSync("node", ["relay.mjs"], {
+      cwd: new URL(".", import.meta.url).pathname,
+      stdio: "inherit",
+      env: { ...process.env, RELAYER_SECRET: secret, RELAY_SOURCE: r },
+    });
+  }
+}
+
+for (const r of ROLES) {
+  if (!HAND_OVER[r] || HAND_OVER[r] === current[r]) continue;
+  console.log(`handing the ${r} relay over to ${HAND_OVER[r]}`);
+  invoke(relayIds[r], ADMIN, "set_relayer", ["--relayer", HAND_OVER[r]]);
 }
 
 console.log("starting the index");
@@ -187,12 +267,26 @@ if (short > 0) {
   console.log(`buying ${short} USDC on the Stellar DEX`);
   await buyUsdc(d, Keypair.fromSecret(stellar(["keys", "secret", ADMIN])), short);
 }
-console.log(`seeding the pool with ${LP} USDC`);
-invoke(vault, ADMIN, "lp_deposit", ["--user", admin, "--usd_in", String(BigInt(LP) * 10_000_000n)]);
-if (HAND_OVER) {
-  console.log(`handing the relays over to ${HAND_OVER}`);
-  for (const id of [indexRelay, backupRelay, checkRelay]) invoke(id, ADMIN, "set_relayer", ["--relayer", HAND_OVER]);
-  d.relayer = HAND_OVER;
-  writeFileSync(out, JSON.stringify(d, null, 2) + "\n");
+// A deposit needs every price live through the new guard, which needs each relay posted by its
+// pinned key.
+const reader = await client(net, vault);
+const deadline = Date.now() + WAIT_LIVE * 60_000;
+let live = false;
+for (;;) {
+  const n = (await reader.nav_info()).result;
+  live = n.live;
+  if (live || Date.now() > deadline) break;
+  console.log(`waiting for live prices (blocked by ${n.blocked_by}; each relay must be posted by its own pinned key)`);
+  await new Promise((res) => setTimeout(res, 20_000));
+}
+const deposit = ["lp_deposit", "--user", admin, "--usd_in", String(BigInt(LP) * 10_000_000n)];
+if (live) {
+  console.log(`seeding the pool with ${LP} USDC`);
+  invoke(vault, ADMIN, deposit[0], deposit.slice(1));
+} else {
+  console.log(
+    `prices are not live after ${WAIT_LIVE} min (market closed, or the relays are not yet posted by their pinned keys). Seed the pool later:\n` +
+      `  stellar contract invoke --id ${vault} --source ${ADMIN} --network testnet -- ${deposit.join(" ")}`,
+  );
 }
 console.log(`done: ${out.pathname}`);

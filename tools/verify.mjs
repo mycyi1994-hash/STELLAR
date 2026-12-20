@@ -119,10 +119,19 @@ picks.forEach((p, i) => {
 });
 if (g.pins?.tag === "Pinned") {
   const pin = g.pins.values[0];
+  const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
+  // One relayer per relay (`primary_relayer`, ...); a guard from before that pins one for all three.
+  const want = "relayer" in pin ? [pin.relayer, pin.relayer, pin.relayer] : [pin.primary_relayer, pin.backup_relayer, pin.check_relayer];
   const relays = await Promise.all([g.primary, g.backup, g.check].map((id) => client(d, id)));
   const now = await Promise.all(relays.map(async (r) => [(await r.relayer()).result, (await r.max_move_bps()).result]));
-  const changed = now.filter(([who, mv]) => who !== pin.relayer || mv !== pin.max_move_bps).length;
-  console.log(`  pinned: relayer ${pin.relayer.slice(0, 4)}…${pin.relayer.slice(-4)}, move limit ${pin.max_move_bps / 100}%; ${changed ? `${changed} relay(s) CHANGED and lost their vote` : "all three relays still match"}`);
+  let changed = 0;
+  console.log(`  pinned: move limit ${pin.max_move_bps / 100}%, ${new Set(want).size === 3 ? "three different relayer keys" : "ONE relayer key for all three relays"}`);
+  now.forEach(([who, mv], i) => {
+    const ok = who === want[i] && mv === pin.max_move_bps;
+    if (!ok) changed++;
+    console.log(`    ${ok ? "ok  " : "BAD "}${NAMES[i].padEnd(9)} relayer ${short(who)}${who === want[i] ? "" : ` (pinned ${short(want[i])})`}, move limit ${mv / 100}%${ok ? "" : ": CHANGED, this relay lost its vote"}`);
+  });
+  if (!changed) console.log("    all three relays still match their pins");
 }
 if (g.dollar?.tag === "Checked") {
   const rule = g.dollar.values[0];

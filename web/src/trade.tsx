@@ -124,6 +124,7 @@ type TicketProps = {
 };
 
 /** The smallest buy the ticket takes ($1, 7 decimals): smaller orders only block the account. */
+// The vault refuses an order worth under $1 (`TooSmall`): a buy below it, or a sell below it at NAV.
 const MIN_BUY = 10_000_000n;
 /** What the amount field keeps of a keystroke or paste: digits and one point, at most 7 whole digits
  * and 2 decimals (cents). Letters and exponents are refused; signs, commas, spaces and "$" are dropped. */
@@ -171,7 +172,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
   // A mistake (not just an empty field) is said in the error colour, with what would fix it.
   const buyWhy = buyErr === "Not enough cash" && h ? "Not enough cash · you have " + usd7(h.usd) : buyErr === "Minimum $1" ? "Minimum order $1" : buyErr;
   const buyBad = !!buyErr && buyErr !== "Enter amount";
-  const sellErr = shares === 0n ? "No sMAG7" : null;
+  const sellErr = shares === 0n ? "No sMAG7" : sellShares > 0n && nav > 0n && (sellShares * nav) / 100_000_000n < MIN_BUY ? "Minimum $1" : null;
   const waitIco = held ? (isClosed(m.nav) ? <Moon size={18} /> : <Hourglass size={18} />) : null;
   const busyIco = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
   const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;

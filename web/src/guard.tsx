@@ -3,7 +3,7 @@
 // with the closed hours shaded, the guard tested on-chain in a scripted run, and the contracts.
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Landmark, Minus, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, SkipForward, Timer, Undo2, X } from "lucide-react";
-import { BLEND, C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
+import { BLEND, C, DEPLOY, Market, NAMES, RELAYER_KEYS, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
 import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, regularHours, until, useNarrow } from "./lib";
 import { isClosed, marketNotice, type MarketNotice } from "./marketStatus";
@@ -12,6 +12,7 @@ import { Badge, Pt } from "./viz";
 import { GapChart, GapScale } from "./guardChart";
 
 const MAX_AGE = DEPLOY.guard.max_age;
+const RELAYER_LABEL = RELAYER_KEYS === 1 ? "One relayer" : "Three relayer keys";
 const DOLLAR_LIMIT = DEPLOY.guard.dollar.Checked.max_depeg_bps;
 /** A duration that never breaks across lines ("1d 9h"). */
 const nb = (s: string) => s.replace(/ /g, "\u00a0");
@@ -528,7 +529,7 @@ function Sources() {
         <div><dt>Binance</dt><dd>its stock-token market, in USDT</dd></div>
         <div><dt>Arbitrum</dt><dd>Chainlink's US stock feed, regular hours only</dd></div>
       </dl>
-      <p>One relayer, run by us, copies all three.</p>
+      <p>{RELAYER_KEYS === 1 ? "One relayer, run by us, copies all three." : "Three relayer keys, one per source, all run by us, copy them."}</p>
     </div>
   );
 }
@@ -743,7 +744,7 @@ function Pipeline({ m, now }: { m: Market | null; now: number }) {
   // The diagram says what the contract does (guard lib.rs:10-17): three sources, but the vote depends on the hour.
   return (
     <Fold className="gd-how" head={<Head icon={<Server size={18} />} title="How it works" />}>
-      <div className="pipe" role="img" aria-label={`Coinbase, Binance and Arbitrum prices, copied to Stellar by one relayer, then checked by the price guard before an order fills`}>
+      <div className="pipe" role="img" aria-label={`Coinbase, Binance and Arbitrum prices, copied to Stellar by ${RELAYER_KEYS === 1 ? "one relayer" : "three relayer keys"}, then checked by the price guard before an order fills`}>
         <div className="pipe-src">
           {SOURCE.slice(0, 3).map((s, k) => (
             <div key={s} className="node src">
@@ -757,7 +758,7 @@ function Pipeline({ m, now }: { m: Market | null; now: number }) {
         </div>
         <div className="node relay">
           <Server size={18} />
-          <span>{m ? <>One relayer · {ageIn(now - Number(m.nav.oldest_check))}{"\u00a0"}ago</> : "One relayer"}</span>
+          <span>{m ? <>{RELAYER_LABEL} · {ageIn(now - Number(m.nav.oldest_check))}{"\u00a0"}ago</> : RELAYER_LABEL}</span>
         </div>
         <div className="pipe-arrow">
           <i />

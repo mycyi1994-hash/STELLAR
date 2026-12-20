@@ -5,7 +5,7 @@ use orbit7_guard::{DollarCheck, DollarRule, GuardConfig, Pins, PriceGuard, Relay
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Events, Ledger},
+    testutils::{storage::Persistent as _, Address as _, Events, Ledger},
     vec, Env, Event,
 };
 
@@ -418,6 +418,7 @@ fn the_price_guard_stops_fills_when_the_feeds_disagree_or_go_quiet() {
         reason: 9,
         waiting: 1,
         max_gap_bps: n.max_gap_bps,
+        reason_name: Symbol::new(&t.env, "price_mismatch"),
     };
     assert_eq!(
         t.env.events().all().filter_by_contract(&t.vault.address),
@@ -1048,12 +1049,25 @@ fn lp_value_and_quotes_follow_the_pool() {
 fn orders_wait_while_usdc_is_off_its_peg_or_a_relay_was_rotated() {
     let usdc = symbol_short!("USDC");
     let mut dollar = None;
+    let mut keys = None;
     let mut t = T::with(|env, admin, c| {
         let id = relay(env, admin, "dollar", &vec![env, usdc.clone()]);
+        // One relayer key per relay, as a pinned guard requires.
+        let k = [
+            Address::generate(env),
+            Address::generate(env),
+            Address::generate(env),
+        ];
         c.pins = RelayPins::Pinned(Pins {
-            relayer: admin.clone(),
+            primary_relayer: k[0].clone(),
+            backup_relayer: k[1].clone(),
+            check_relayer: k[2].clone(),
             max_move_bps: 2_000,
         });
+        PriceRelayClient::new(env, &c.primary).set_relayer(&k[0]);
+        PriceRelayClient::new(env, &c.backup).set_relayer(&k[1]);
+        PriceRelayClient::new(env, &c.check).set_relayer(&k[2]);
+        keys = Some(k);
         c.dollar = DollarRule::Checked(DollarCheck {
             oracle: id.clone(),
             asset: usdc.clone(),
@@ -1063,6 +1077,7 @@ fn orders_wait_while_usdc_is_off_its_peg_or_a_relay_was_rotated() {
         dollar = Some(PriceRelayClient::new(env, &id));
     });
     let dollar = dollar.unwrap();
+    let keys = keys.unwrap();
     let quote = |t: &T, price: i128| {
         let time = t.env.ledger().timestamp();
         dollar.post(&vec![
@@ -1093,6 +1108,237 @@ fn orders_wait_while_usdc_is_off_its_peg_or_a_relay_was_rotated() {
     // The relay admin rotates the relayer: every price stops until it is put back.
     t.relay.set_relayer(&Address::generate(&t.env));
     assert_eq!(t.vault.nav_info().blocked_by, 20);
-    t.relay.set_relayer(&t.admin);
+    // Handed to the check relay's key instead: one key for two relays still loses the vote.
+    t.relay.set_relayer(&keys[2]);
+    assert_eq!(t.vault.nav_info().blocked_by, 20);
+    t.relay.set_relayer(&keys[0]);
     assert!(t.vault.nav_info().live);
+}
+
+/// The remaining TTL, in ledgers, of `user`'s order.
+fn order_ttl(t: &T, user: &Address) -> u32 {
+    t.env.as_contract(&t.vault.address, || {
+        t.env
+            .storage()
+            .persistent()
+            .get_ttl(&Key::Order(user.clone()))
+    })
+}
+
+#[test]
+fn a_long_refusal_never_archives_a_held_order() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    assert_eq!(order_ttl(&t, &u), TTL_EXTEND);
+    // The check feed puts NVDA 5% above the index feed: every settle is held.
+    t.checks[2] = t.prices[2] * 105 / 100;
+    t.wait(25);
+    t.push_check();
+    t.heartbeat();
+    let start = t.env.ledger().sequence();
+    // Four steps of 400,000 ledgers (about 23 days each at 5 s): together more than three times
+    // the TTL the order got when it was placed. Each settle is held and extends the order back to
+    // the full TTL. (The test environment does not archive expired entries, so the TTL itself is
+    // what is checked: without the extension it would run out after the second step.)
+    for step in 1..=4u32 {
+        t.env.ledger().set_sequence_number(start + step * 400_000);
+        t.heartbeat();
+        assert_eq!(t.vault.settle(&10), 0);
+        assert_eq!(t.vault.nav_info().blocked_by, 9);
+        assert_eq!(order_ttl(&t, &u), TTL_EXTEND);
+    }
+    assert!(t.env.ledger().sequence() > start + 3 * TTL_EXTEND);
+    // The sources agree again: the order that waited fills.
+    t.checks[2] = t.prices[2];
+    t.wait(1);
+    t.push_check();
+    assert_eq!(t.vault.settle(&10), 1);
+    assert!(t.vault.balance(&u) > 0);
+    assert_eq!(t.vault.queue().len(), 0);
+}
+
+#[test]
+fn orders_worth_less_than_a_dollar_are_refused() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(200 * D);
+    // A stroop, or a cent short of a dollar, cannot take a place in the queue.
+    for dust in [1, MIN_ORDER - 1] {
+        assert_eq!(
+            t.vault.try_place_buy(&u, &dust).unwrap_err(),
+            err(Error::TooSmall)
+        );
+    }
+    assert_eq!(t.vault.queue().len(), 0);
+    assert_eq!(t.usd.balance(&u), 200 * D);
+    // A dollar exactly is an order.
+    let s = t.buy(&u, MIN_ORDER);
+    assert!(s > 0);
+    let s = s + t.buy(&u, 100 * D);
+    // A sell is valued at the NAV, as the per-order limit is: under $1 is refused, $1 passes.
+    let nav = t.vault.nav_info().nav;
+    let dollar = (MIN_ORDER * P + nav - 1) / nav;
+    assert_eq!(
+        t.vault.try_place_sell(&u, &(dollar - 1)).unwrap_err(),
+        err(Error::TooSmall)
+    );
+    assert_eq!(
+        t.vault.try_place_sell(&u, &1).unwrap_err(),
+        err(Error::TooSmall)
+    );
+    assert_eq!(t.vault.balance(&u), s);
+    t.vault.place_sell(&u, &dollar);
+    assert_eq!(t.vault.order(&u).unwrap().amount, dollar);
+    // Zero is still `ZeroAmount`, and the order check still comes first.
+    assert_eq!(
+        t.vault.try_place_buy(&t.user(0), &0).unwrap_err(),
+        err(Error::ZeroAmount)
+    );
+    assert_eq!(
+        t.vault.try_place_sell(&u, &1).unwrap_err(),
+        err(Error::OrderOpen)
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_per_order_limit_below_the_minimum_is_refused() {
+    let env = Env::default();
+    let a = Address::generate(&env);
+    let syms = vec![&env, symbol_short!("AAPL")];
+    let mut cfg = base_config(&a, &a, &a, &syms);
+    cfg.max_trade = MIN_ORDER - 1;
+    env.register(IndexVault, (cfg,));
+}
+
+#[test]
+fn a_full_queue_costs_a_dollar_per_order() {
+    let t = T::new();
+    t.lp(100_000 * D);
+    for _ in 0..MAX_OPEN_ORDERS {
+        let o = t.user(MIN_ORDER);
+        t.vault.place_buy(&o, &MIN_ORDER);
+    }
+    assert_eq!(
+        t.vault.pool().pending_usd,
+        MAX_OPEN_ORDERS as i128 * MIN_ORDER
+    );
+    assert_eq!(
+        t.vault
+            .try_place_buy(&t.user(MIN_ORDER), &MIN_ORDER)
+            .unwrap_err(),
+        err(Error::QueueFull)
+    );
+    // At the next live price five settle calls clear it.
+    t.wait(25);
+    t.heartbeat();
+    for _ in 0..MAX_OPEN_ORDERS / MAX_FILLS_PER_CALL {
+        assert_eq!(t.vault.settle(&MAX_FILLS_PER_CALL), MAX_FILLS_PER_CALL);
+    }
+    assert_eq!(t.vault.queue().len(), 0);
+}
+
+#[test]
+fn settle_names_the_sources_that_priced_and_the_reason_for_a_refund() {
+    let t = T::new();
+    t.lp(1_000 * D);
+    let u = t.user(1_000 * D);
+    // A buy past the exposure cap: refunded, and the event says why in words.
+    t.vault.place_buy(&u, &(1_000 * D));
+    t.wait(25);
+    t.heartbeat();
+    let nav = t.vault.nav_info().nav;
+    assert_eq!(t.vault.settle(&10), 1);
+    // These tests vote with primary and check (the backup never posts).
+    let mut sources = Vec::new(&t.env);
+    for _ in t.syms.iter() {
+        sources.push_back(Symbol::new(&t.env, "primary_check"));
+    }
+    let priced = PricedBy {
+        nav,
+        stocks: t.syms.clone(),
+        sources: sources.clone(),
+    };
+    let refunded = Refunded {
+        user: u.clone(),
+        buy: true,
+        amount: 1_000 * D,
+        reason: Error::ExposureCap as u32,
+        reason_name: Symbol::new(&t.env, "exposure_cap"),
+    };
+    let ev = t.env.events().all().filter_by_contract(&t.vault.address);
+    let ev = ev.events();
+    assert_eq!(ev.first(), Some(&priced.to_xdr(&t.env, &t.vault.address)));
+    assert_eq!(ev.last(), Some(&refunded.to_xdr(&t.env, &t.vault.address)));
+    // A fill: one `priced` event, then the fill.
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 1);
+    let ev = t.env.events().all().filter_by_contract(&t.vault.address);
+    let names: std::vec::Vec<_> = ev
+        .events()
+        .iter()
+        .filter_map(|e| match &e.body {
+            soroban_sdk::xdr::ContractEventBody::V0(b) => b.topics.first().cloned(),
+        })
+        .collect();
+    let sym = |s: &str| {
+        soroban_sdk::xdr::ScVal::Symbol(soroban_sdk::xdr::ScSymbol(s.try_into().unwrap()))
+    };
+    assert_eq!(names.iter().filter(|n| **n == sym("priced")).count(), 1);
+    assert_eq!(names.last(), Some(&sym("fill")));
+    // With the backup posting too, the first agreeing pair is primary and backup.
+    t.push_backup();
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(25);
+    t.heartbeat();
+    t.push_backup();
+    let nav = t.vault.nav_info().nav;
+    assert_eq!(t.vault.settle(&10), 1);
+    let mut both = Vec::new(&t.env);
+    for _ in t.syms.iter() {
+        both.push_back(Symbol::new(&t.env, "primary_backup"));
+    }
+    let ev = t.env.events().all().filter_by_contract(&t.vault.address);
+    assert_eq!(
+        ev.events().first(),
+        Some(
+            &PricedBy {
+                nav,
+                stocks: t.syms.clone(),
+                sources: both,
+            }
+            .to_xdr(&t.env, &t.vault.address)
+        )
+    );
+}
+
+#[test]
+fn every_error_has_a_name_for_the_explorer() {
+    let env = Env::default();
+    let named = [
+        (Error::MarketClosed, "market_closed"),
+        (Error::StalePrice, "stale_price"),
+        (Error::PriceMismatch, "price_mismatch"),
+        (Error::DollarOffPeg, "dollar_off_peg"),
+        (Error::RelayChanged, "relay_changed"),
+        (Error::ExposureCap, "exposure_cap"),
+        (Error::Insolvent, "insolvent"),
+        (Error::Paused, "paused"),
+        (Error::TradeTooLarge, "trade_too_large"),
+        (Error::ZeroAmount, "zero_amount"),
+        (Error::TooSmall, "too_small"),
+    ];
+    for (e, name) in named {
+        assert_eq!(reason_name(&env, e), Symbol::new(&env, name));
+    }
+    let none = Pick {
+        price: 3,
+        check: 3,
+        fresh: 0,
+    };
+    assert_eq!(pair_name(&env, &none), Symbol::new(&env, "none"));
 }

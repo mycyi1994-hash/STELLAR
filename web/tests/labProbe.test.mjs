@@ -9,7 +9,7 @@ const [primary, check] = ["CAAPM7F2N5M7XPV4RXPQCPYRMYFSPCNHWPRBRG3YPD3V33RG2HQMG
 const cfg = isolatedConfig(config.guard, primary, check, Networks.TESTNET);
 
 test("the lab guard copy uses only its two fixtures, never the live relays, relayer pin or dollar oracle", () => {
-  const live = new Set([...Object.values(config.contracts), config.relayer, config.guard.dollar.Checked.oracle]);
+  const live = new Set([...Object.values(config.contracts), config.relayer, ...Object.values(config.relayers ?? {}), config.guard.dollar.Checked.oracle]);
   const used = [cfg.clock, cfg.primary, cfg.backup, cfg.check];
   for (const id of used) assert.ok(!live.has(id), id + " is a live contract");
   assert.deepEqual([cfg.clock, cfg.primary, cfg.backup], [primary, primary, check]);

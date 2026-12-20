@@ -2,8 +2,17 @@
 # first queues the next run with workflow_dispatch; the concurrency group holds that run
 # until this one ends, so the relayer hands over with only a short gap. The schedule is a fallback
 # in case a hand-over fails (GitHub can start scheduled runs late; orders wait until prices are
-# back). Needs the secret RELAYER_SECRET: the key of the relayer address in
-# deployments/testnet.json. Without it, runs exit at once and queue nothing.
+# back).
+#
+# The guard pins one relayer key per relay, so each relay is posted by its own job, and each job's
+# environment holds only its own key:
+#   primary  RELAYER_SECRET         the Coinbase NAV relay; settles the vault; queues the next run
+#   backup   RELAYER_BACKUP_SECRET  the Binance relay
+#   check    RELAYER_CHECK_SECRET   the Arbitrum relay
+# Until the backup and check relays are handed to their own keys, the primary job also posts any
+# relay still on its key (tools/relay.mjs logs which), so a repository with only RELAYER_SECRET
+# runs as before. A job whose secret is missing does nothing; a job whose key is not its relay's
+# on-chain relayer fails at once. Without RELAYER_SECRET, runs queue nothing.
 name: relayer
 on:
   schedule:
@@ -28,20 +37,33 @@ permissions:
   actions: write
 jobs:
   relay:
+    name: relay (${{ matrix.source }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      # One relay failing must not cancel the others: two agreeing sources are enough to price.
+      fail-fast: false
+      matrix:
+        include:
+          - source: primary
+            secret: RELAYER_SECRET
+          - source: backup
+            secret: RELAYER_BACKUP_SECRET
+          - source: check
+            secret: RELAYER_CHECK_SECRET
     steps:
-      # The key is only in the environment of the two steps that need it.
-      - name: Check for the relayer key
+      # The key is only in the environment of the two steps that need it, and only this job's own.
+      - name: Check for this relay's key
         id: key
         env:
-          RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
+          RELAYER_SECRET: ${{ secrets[matrix.secret] }}
         run: |
-          if [ -z "$RELAYER_SECRET" ]; then echo "RELAYER_SECRET is not set; nothing to do."; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$RELAYER_SECRET" ]; then echo "${{ matrix.secret }} is not set; nothing to do."; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
       # Queued before anything that can fail, and it needs no checkout: if set-up fails, the next
       # run still starts. On 18 Dec 2026 a push replaced the running relayer and the new run then
       # failed to fetch the repository from GitHub, which left no relayer until the schedule.
-      - if: steps.key.outputs.ok
+      # Only the primary job queues it, so one run follows another.
+      - if: steps.key.outputs.ok && matrix.source == 'primary'
         name: Queue the next run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -78,7 +100,8 @@ jobs:
         name: Relay for about 55 minutes
         # The loop survives tick errors; if it exits early anyway, wait before the queued run starts.
         env:
-          RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
+          RELAYER_SECRET: ${{ secrets[matrix.secret] }}
+          RELAY_SOURCE: ${{ matrix.source }}
         run: timeout 3300 npm run relay || [ $? -eq 124 ] || { sleep 300; exit 1; }
       # Set-up failed: the queued run starts when this one ends, so do not let it start at once.
       - if: failure() && steps.key.outputs.ok && steps.relay.conclusion == 'skipped'

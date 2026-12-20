@@ -39,6 +39,13 @@ export interface MarketStatus {
   closes_at: bigint;
   next_open: bigint;
 }
+/**
+ * A guard's relay pins: one relayer key per relay, all three different, and the move limit. Guards
+ * deployed before that change pin one `relayer` for all three relays.
+ */
+export type RelayPins =
+  | { primary_relayer: string; backup_relayer: string; check_relayer: string; max_move_bps: number }
+  | { relayer: string; max_move_bps: number };
 export interface GuardConfig {
   clock: string;
   /** Coinbase NAV (Base): the price used when it agrees with another source. */
@@ -53,8 +60,8 @@ export interface GuardConfig {
   /** The backup's last trade may be at most this old to vote. */
   backup_max_age: bigint;
   check_max_age: bigint;
-  /** The relayer and move limit a relay must keep to vote; too few votes left is reason 20. */
-  pins?: { tag: "Pinned"; values: [{ relayer: string; max_move_bps: number }] } | { tag: "Unpinned"; values?: void };
+  /** What each relay must keep to vote: its own relayer and the move limit; too few votes left is reason 20. */
+  pins?: { tag: "Pinned"; values: [RelayPins] } | { tag: "Unpinned"; values?: void };
   /** A SEP-40 oracle (Reflector) that must show the dollar within max_depeg_bps of $1 (reason 19). */
   dollar?: { tag: "Checked"; values: [{ oracle: string; asset: string; max_depeg_bps: number; max_age: bigint }] } | { tag: "Unchecked"; values?: void };
 }

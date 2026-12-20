@@ -3,7 +3,7 @@ import { NetStatus } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, FileJson, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative, type rpc } from "@stellar/stellar-sdk";
-import { BLEND, C, DEPLOY, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
+import { BLEND, C, DEPLOY, RELAYER_KEYS, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
 import { age, nyTime } from "./lib";
 import type { audit } from "./roundAudit";
 import blend from "../../deployments/blend-testnet.json";
@@ -67,7 +67,7 @@ function AuditRounds() {
         <ShieldCheck size={20} /> Cross-check the relayer
       </h2>
       <p className="detail-line">
-        Compares the Coinbase and Arbitrum rounds on Stellar with their source chains. One relayer posts both feeds. A
+        Compares the Coinbase and Arbitrum rounds on Stellar with their source chains. {RELAYER_KEYS === 1 ? "One relayer posts both feeds." : "Each feed is posted by its own relayer key."} A
         match shows faithful copies, not that prices agree. Binance has no on-chain rounds to check here;{" "}
         <a href="#guard">Guard compares its prices <ArrowRight size={14} aria-hidden /></a>
       </p>

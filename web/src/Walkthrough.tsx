@@ -15,6 +15,7 @@ import {
 import { advance, dollars, FALL, fee, hold, initial, LIMIT, loan, LTV, nvda, SOURCE_NAMES, sourceGap, unit, type Fault } from "./walkthrough";
 import { createLabel, markPracticed, passkeys, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
+import { RELAYER_KEYS } from "./units";
 import "./tabs/demo.css";
 
 // [id, full name (the button's accessible name), short visible label for narrow phones]
@@ -494,7 +495,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
         <p>
           Prices stay at a fixed $100, so amounts differ a little from Market&apos;s live prices. No interest, and the market is open
           unless you pick Weekend. Real loans charge interest, and part of your sMAG7 can be sold below its value if prices fall. The
-          live vault gets its prices from one relayer. Balances show rounded cents.
+          live vault gets its prices from {RELAYER_KEYS === 1 ? "one relayer" : "three relayer keys, one per source"}. Balances show rounded cents.
         </p>
       </details>
     </main>

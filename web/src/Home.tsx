@@ -7,7 +7,7 @@ import {
   FolderGit2, Minus, Pause, Play, Plus, Scale, ShieldCheck, TestTubes,
 } from "lucide-react";
 import { BUY_DEFAULT, BUY_PRESETS, saveBuyPreset } from "./buyPreset";
-import { DEPLOY, type Market, fmt, savedAccount, usd7 } from "./units";
+import { DEPLOY, RELAYER_KEYS, type Market, fmt, savedAccount, usd7 } from "./units";
 import { FILL_DELAY, History, RANGES, gapLimit, guard, loadHistory, nyTime, orderNote, slice } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { ThemeToggle } from "./theme";
@@ -422,7 +422,7 @@ const FAQ: [string, string][] = [
   ["Who holds my money?", "Your own Stellar account holds your test USDC and sMAG7. Open orders wait in the vault. A filled buy joins the pool that sMAG7 is a claim on. We can pause new buys and pool deposits, not sells or cancels. We run the price relay, and nothing fills without prices."],
   ["When can I buy?", "While the US market is open 24/5: Sun 20:00 to Fri 20:00 New York, NYSE holidays off. When it is closed, you can queue a buy for the next open."],
   ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee each way. You can cancel until that price arrives.`],
-  ["What if one price source is wrong?", `In regular hours, any two of Coinbase, Binance and Arbitrum must agree within ${gapLimit() / 100}%. Outside them, Coinbase and Binance must both agree, so one missing source pauses fills. One relayer posts all three today.`],
+  ["What if one price source is wrong?", `In regular hours, any two of Coinbase, Binance and Arbitrum must agree within ${gapLimit() / 100}%. Outside them, Coinbase and Binance must both agree, so one missing source pauses fills. ${RELAYER_KEYS === 1 ? "One relayer posts all three today." : "Each source has its own relayer key; we run all three."}`],
   ["Who is on the other side?", "A pool of test cash. The people who fund it gain when the index falls and lose when it rises. If the pool ever runs short, buys are refunded and sellers share what is left instead of the full price."],
 ];
 
