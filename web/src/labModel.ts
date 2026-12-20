@@ -3,10 +3,10 @@
 export const cases = [
   { id: "fill", name: "Buy sMAG7", control: "Buy order", min: 25, max: 400, step: 5, start: 50, compare: 250, action: "Exceed the cap", unit: "usd" },
   { id: "closed", name: "Weekend", control: "Sunday, Dec 20 · New York", min: 1080, max: 1320, step: 1, start: 1140, compare: 1205, action: "Reopen the market", unit: "clock" },
-  { id: "gap", name: "Price mismatch", control: "NVDA check price", min: 9600, max: 10800, step: 1, start: 10500, compare: 10200, action: "Bring prices closer", unit: "cents" },
-  { id: "stale", name: "Stale price", control: "Quote time vs. reopening", min: -120, max: 120, step: 1, start: -60, compare: 10, action: "Refresh the quote", unit: "minutes" },
+  { id: "gap", name: "Sources disagree", control: "NVDA check price", min: 9600, max: 10800, step: 1, start: 10500, compare: 10200, action: "Bring prices closer", unit: "cents" },
+  { id: "stale", name: "Old price", control: "Quote time vs. reopening", min: -120, max: 120, step: 1, start: -60, compare: 10, action: "Refresh the quote", unit: "minutes" },
   { id: "early", name: "Early close", control: "Thursday, Dec 24 · New York", min: 660, max: 900, step: 1, start: 795, compare: 765, action: "Before the close", unit: "clock" },
-  { id: "offline", name: "Relayer offline", control: "Time since confirmation", min: 0, max: 600, step: 1, start: 360, compare: 10, action: "Restore the relay", unit: "seconds" },
+  { id: "offline", name: "Relayer offline", control: "Price age", min: 0, max: 600, step: 1, start: 360, compare: 10, action: "Restore the relay", unit: "seconds" },
   { id: "borrow", name: "Borrow on Blend", control: "Loan request", min: 500, max: 12000, step: 1, start: 7976, compare: 9571, action: "Ask for 20% more", unit: "cents" },
   { id: "crash", name: "Market crash", control: "Cumulative index loss", min: 0, max: 75, step: 1, start: 30, compare: 5, action: "Recover to −5%", unit: "loss" },
 ] as const;
@@ -29,6 +29,7 @@ export type Result = {
 
 const cash = (cents: number) => "$" + (cents / 100).toFixed(2);
 const pc = (bps: number) => (bps / 100).toFixed(2) + "%";
+const minutes = (s: number) => (s % 60 ? s + " s" : s / 60 + " min");
 export function display(item: Episode, v: number) {
   switch (item.unit) {
     case "clock": return Math.floor(v / 60) + ":" + String(v % 60).padStart(2, "0");
@@ -36,7 +37,7 @@ export function display(item: Episode, v: number) {
     case "usd": return "$" + v;
     case "loss": return (v > 0 ? "−" : "") + v + "%";
     case "minutes": return (v > 0 ? "+" : "") + v + "m";
-    case "seconds": return v + "s";
+    case "seconds": return v + " s";
   }
 }
 
@@ -62,8 +63,8 @@ export function evaluate(item: Episode, value: number, settings: Settings): Resu
   const scene = { instant, marked_price: 10_000_000_000n, confirm_age, source_age };
   const guard: Result["guard"] = [
     ["Session", open ? "Open" : "Closed", open],
-    ["Freshness", id === "stale" && value < 0 ? "Pre-open" : confirm_age + "s since check", fresh || !open],
-    ["Largest gap", pc(gap), gap <= max_gap_bps],
+    ["Price age", id === "stale" && value < 0 ? "Pre-open" : confirm_age + " s", fresh || !open],
+    ["Source gap", pc(gap), gap <= max_gap_bps],
   ];
   const common = { scene, check: { ...scene, marked_price: BigInt(check) * 1_000_000n }, reason, guard };
   function output(allowed: boolean, decision: string, detail: string, facts: Result["facts"]): Result {
@@ -108,11 +109,11 @@ export function evaluate(item: Episode, value: number, settings: Settings): Resu
     why = "A fresh heartbeat cannot revive a price set before the session opened.";
     facts.splice(1, 2, ["Session opens", "20:00 New York"], ["Price set", display(cases[1], 1200 + value) + " New York"]);
   } else if (id === "offline") {
-    why = "Confirmation is older than the " + max_age + "s limit. The order waits for the relayer.";
-    facts.splice(1, 2, ["Last check", value + "s ago"], ["Limit", max_age + "s"]);
+    why = "The price is over " + minutes(max_age) + " old. The order waits for the relayer.";
+    facts.splice(1, 2, ["Price age", value + " s"], ["Max age", minutes(max_age)]);
   } else {
     why = "NVDA is " + pc(gap) + " from its check price. One stock over " + pc(max_gap_bps) + " holds the basket.";
-    facts.splice(0, 3, ["NVDA primary", "$100.00"], ["NVDA check", cash(check)], ["Gap limit", pc(max_gap_bps)]);
+    facts.splice(0, 3, ["NVDA primary", "$100.00"], ["NVDA check", cash(check)], ["Max source gap", pc(max_gap_bps)]);
   }
   return output(!reason, reason ? "Order held" : "Filled", reason ? why : completed, facts);
 }

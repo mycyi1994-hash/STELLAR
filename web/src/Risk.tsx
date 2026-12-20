@@ -1,8 +1,8 @@
 import Stress from "./Stress";
-import { ReactNode, useMemo, useState } from "react";
+import { CSSProperties, ReactNode, useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, ChevronDown, Download, RotateCcw } from "lucide-react";
 import type { Market } from "./chain";
-import { money, pctText } from "./lib";
+import { money, nyTime } from "./lib";
 import { Chart } from "./viz";
 import { basketReplay, mark } from "./riskMath";
 import history from "./riskHistory.json";
@@ -10,7 +10,7 @@ import { symbols, validate, type Plan } from "./factoryPlan";
 import "./risk.css";
 
 import { More } from "./ui";
-import { StudioHead, utcTime } from "./ToolRecord";
+import { StudioHead, nyStamp } from "./ToolRecord";
 function readDraft(): Plan | null {
   try {
     const raw = sessionStorage.getItem("orbit7.studio.basket.v1");
@@ -40,7 +40,9 @@ const shocks = [-50, -20, 0, 20, 50, 100, 125, 200];
 const amount = (v: number) => money(v, Math.abs(v) < 1000 ? 2 : 0);
 const method = "https://github.com/mycyi1994-hash/STELLAR/blob/2aaaefea3068742dd3fffc1830cb37ab01297523/docs/risk.md";
 const sign = (v: number) => (v > 0 ? "+" : "") + amount(v);
-const stamp = (t: number) => utcTime(t);
+const stamp = (t: number) => nyStamp(t);
+// Four date ticks under the chart (its x axis is time), dated in New York; the fifth slot is the hovered mark.
+const ticks = [0, 1, 2, 3].map((i) => nyTime(start + (i * (end - start)) / 4, { date: true }).split(",")[0]);
 
 function Slider({
   name,
@@ -71,7 +73,8 @@ function Slider({
         value={value}
         aria-label={name}
         aria-valuetext={label}
-        style={{ backgroundImage: `linear-gradient(to right, var(--yellow) ${(value / max) * 100}%, var(--line) 0)` }}
+        className="st-range"
+        style={{ "--p": (value / max) * 100 + "%" } as CSSProperties}
         onChange={(e) => set(e.target.valueAsNumber)}
       />
     </label>
@@ -149,7 +152,7 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
 
   return (
     <div className="rk">
-      <StudioHead title="Simulate" nav={switcher} />
+      <StudioHead title="Simulate" tabTitle sub="What a pool funder (LP) gains or loses as the index moves." nav={switcher} />
       {/* one source row: the input switch, and one line of context for the chosen source */}
       <div className="rk-plan">
         <div className="rk-source st-seg" aria-label="Simulation inputs" role="group">
@@ -161,7 +164,7 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
               {draft.symbol} draft
             </button>
           ) : (
-            <a href="#studio/factory" title="Build a basket to simulate it here">Your draft</a>
+            <a href="#studio/factory">Draft a basket <ArrowRight size={14} aria-hidden /></a>
           )}
           <button disabled={!snap} aria-pressed={fromPool} onClick={() => setSource("testnet")}>
             Testnet pool
@@ -176,12 +179,11 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
               </span>
             </>
           ) : selected ? (
-            <span title={(selected.nav.live ? "Guard passed" : "Guard on hold, indicative marks") + (claims === 0 ? " · no claims, so no directional risk" : "")}>
-              Read {stamp(selected.now)} · exposure {equity > 0 ? ((claims / equity) * 100).toFixed(2) + "%" : "—"}
-            </span>
-          ) : fromPool ? (
-            "Pool read unavailable"
-          ) : (
+            <>
+              Read {stamp(selected.now)} · owed {equity > 0 ? ((claims / equity) * 100).toFixed(2) + "%" : "—"} of pool value
+              {selected.nav.live ? "" : " · prices held, so marks are indicative"}
+            </>
+          ) : fromPool ? null : (
             "Illustrative " + money(equity, 0) + " pool"
           )}
         </p>
@@ -204,14 +206,14 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
         <span>
           Pool value<b>{amount(equity)}</b>
         </span>
-        <span title="When the index rises, the pool owes holders more">
-          Holder claims<b>{amount(claims)}</b>
+        <span>
+          Owed to holders<b>{amount(claims)}</b>
         </span>
         <span>
-          Long hedge<b>{amount(snapshot.hedge)}</b>
+          Long hedge · {input.hedgePct}%<b>{amount(snapshot.hedge)}</b>
         </span>
-        <span title="Holder claims − Long hedge">
-          Unhedged<b>{amount(claims - snapshot.hedge)}</b>
+        <span>
+          Unhedged · owed − hedge<b>{amount(claims - snapshot.hedge)}</b>
         </span>
       </div>
       <Stress key={source} moves={moves} amount={amount} equity={equity} claims={claims} nvda={plan ? (plan.weights_bps[plan.components.indexOf("NVDA")] ?? 0)/10000 : selected ? (selected.components.find(x=>x.symbol==="NVDA")?.weight_bps ?? 0)/10000 : 1/7}/>
@@ -258,16 +260,13 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
             label="Combined and unhedged dollar P&L at historical index marks"
           />
           <div className="rk-dates">
-            <span>Nov 30</span>
-            <span>Dec 3</span>
-            <span>Dec 6</span>
-            <span>Dec 9</span>
+            {ticks.map((d) => <span key={d}>{d}</span>)}
             <span>{stamp(current.t)}</span>
           </div>
           <p>
             {history.marks.length} hourly {ticker} marks ·{" "}
             <a href="https://github.com/mycyi1994-hash/STELLAR/blob/80b6ebb29c390f3bb95e0561ee338a178d11a62d/tools/data/feed-history.json" target="_blank" rel="noreferrer">
-              Coinbase prices
+              Coinbase prices <ArrowUpRight size={14} />
             </a>{" "}
             · shaded = weekend ·{" "}
             <a href={method} target="_blank" rel="noreferrer">
@@ -290,7 +289,7 @@ export default function Risk({ snap, switcher }: { snap?: Market | null; switche
           </div>
           {!fromPool && (
             <Slider
-              name="Claims / pool value"
+              name="Owed / pool value"
               label={input.exposure + "%"}
               value={input.exposure}
               max={80}

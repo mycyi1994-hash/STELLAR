@@ -2,7 +2,7 @@ import run from "../../../deployments/keeper-testnet.json";
 import factory from "../../../deployments/factory-testnet.json";
 import { reader, fmt, server } from "../chain";
 import { nyTime } from "../lib";
-import { utcTime } from "../ToolRecord";
+import { nyStamp } from "../ToolRecord";
 import { Tx, AddressLink, Query } from "./shared";
 import { verifyWasm } from "./receipt";
 
@@ -33,7 +33,7 @@ export default function Keeper() {
     <div className="op-layout">
       <section className="card">
         <div className="tool-status done keeper-banner">
-          <span><strong>Order settled</strong> Keeper stopped</span>
+          <span><strong>Order settled</strong> The keeper stopped after the test</span>
           <Query load={scan} title="Read queue">
             {(s) => (
               <div className="op-stack">
@@ -62,7 +62,7 @@ export default function Keeper() {
           </article>
           <article>
             <small>Received</small>
-            <b>{fmt(BigInt(run.shares), 7, 4)} index</b>
+            <b>{fmt(BigInt(run.shares), 7, 4)} {run.symbol}</b>
           </article>
         </div>
         <div className="op-rows keeper-steps">
@@ -81,7 +81,7 @@ export default function Keeper() {
           ))}
         </div>
         <div className="op-line">
-          <small className="muted">Recorded {utcTime(Date.parse(run.observedAt) / 1000, true)}</small>
+          <small className="muted">Recorded {nyStamp(Date.parse(run.observedAt) / 1000, true)}</small>
           <a className="op-tx" href={"#studio/factory/" + run.creator + "/" + run.symbol}>
             Inspect vault →
           </a>

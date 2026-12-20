@@ -1,4 +1,4 @@
-import { ToolRecord, utcTime } from "../ToolRecord";
+import { ToolRecord, nyStamp } from "../ToolRecord";
 import { useState } from "react";
 import { Radio } from "lucide-react";
 import live from "../../../deployments/quorum-live.json";
@@ -53,7 +53,7 @@ export default function Quorum() {
               <b>{s.workers.length} / 3</b>
             </article>
             <article>
-              <small>Largest gap</small>
+              <small>Largest source gap</small>
               <b>{s.verdict.maxGapBps / 100}%</b>
             </article>
           </div>
@@ -86,7 +86,7 @@ export default function Quorum() {
           </div>
           <div className="op-line">
             <span className="op-check">
-              <Radio size={16} /> {s.verdict.reason === 0 ? "Accepted then" : "Held then"} · {utcTime(s.verdict.oldestConfirmed)}
+              <Radio size={16} /> {s.verdict.reason === 0 ? "Accepted then" : "Held then"} · {nyStamp(s.verdict.oldestConfirmed)}
             </span>
             <Tx id={s.verdict.tx} label="View verdict" />
           </div>
@@ -101,7 +101,7 @@ export default function Quorum() {
             </Titled>
             <AddressLink id={live.contracts.guard} />
           </div>
-          <p title="Signers retired after the test. sMAG7 uses one relayer.">sMAG7 uses one relayer</p>
+          <p>The signers retired after the test. sMAG7 uses one relayer.</p>
           <Query load={latest} title="Check current feed age">
             {(result) => (
               <div className="op-stack">
@@ -167,7 +167,7 @@ export default function Quorum() {
               </div>
             ))}
           </div>
-          <small>Oldest confirmation {utcTime(s.verdict.oldestConfirmed, true)}</small>
+          <small>Oldest confirmation {nyStamp(s.verdict.oldestConfirmed, true)}</small>
         </ToolRecord>
       </div>
     </div>

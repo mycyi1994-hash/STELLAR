@@ -1,16 +1,19 @@
-import { BLEND_STEPS, RUN_LABELS, ToolRecord, utcTime } from "./ToolRecord";
+import { BLEND_STEPS, RUN_LABELS, ToolRecord, nyStamp } from "./ToolRecord";
 import { NetStatus } from "./ui";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, FileJson, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, FileJson, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative, type rpc } from "@stellar/stellar-sdk";
 import { BLEND, C, DEPLOY, contractUrl, fmt, reader, server, txUrl, type Market } from "./chain";
-import { age } from "./lib";
+import { age, nyTime } from "./lib";
 import type { audit } from "./roundAudit";
 import blend from "../../deployments/blend-testnet.json";
 import stress from "../../deployments/stress-testnet.json";
 
 // The Blend loan demo's receipts, named as in Guard lab, and the scripted load run.
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+const day = (iso: string) => nyTime(Date.parse(iso) / 1000, { date: true }).split(",")[0];
+// The load run's span on the New York clock: "00:20–01:30 New York".
+const span = (from: string, to: string) =>
+  [from, to].map((t) => nyTime(Date.parse(t) / 1000).split(" ")[1]).join("–") + " New York";
 const loan = [
   [RUN_LABELS.deploy, blend.poolDeploy],
   [RUN_LABELS.order, BLEND_STEPS.order?.tx],
@@ -27,8 +30,8 @@ async function timed<T>(read: Promise<T>): Promise<Read<T>> {
   return Promise.race([read.then((value) => ({ value, slow: false }), () => ({ value: null, slow: false })), limit])
     .finally(() => clearTimeout(timer));
 }
-// Proof records keep UTC (one format for every raw record in Studio).
-const clocks = (t: number) => utcTime(t, true);
+// Proof shows the one New York clock, to the second for raw rounds and events.
+const clocks = (t: number) => nyStamp(t, true);
 // The two feeds whose rounds are audited, named as everywhere else, with what each one is.
 const FEEDS = [
   { name: "Coinbase", tip: "Coinbase: Chainlink's feed of Coinbase's stock tokens on Base" },
@@ -63,10 +66,14 @@ function AuditRounds() {
       <h2>
         <ShieldCheck size={20} /> Cross-check the relayer
       </h2>
-      <p className="detail-line">One relayer posts both feeds. A match shows faithful copies, not that prices agree.</p>
+      <p className="detail-line">
+        Compares the Coinbase and Arbitrum rounds on Stellar with their source chains. One relayer posts both feeds. A
+        match shows faithful copies, not that prices agree. Binance has no on-chain rounds to check here;{" "}
+        <a href="#guard">Guard compares its prices <ArrowRight size={14} aria-hidden /></a>
+      </p>
       <div className="audit-verdict" role="status">
         <strong className={!busy && rows.length === expected && count === expected ? "up" : ""}>
-          {busy ? "Checking rounds…" : !result ? "Sources not checked" : !rows.length ? (result.slow ? "Sources are slow" : "Sources unavailable") :
+          {busy ? "Checking rounds…" : !result ? expected + " rounds · not checked yet" : !rows.length ? (result.slow ? "Sources are slow" : "Sources unavailable") :
             rows.length !== expected ? count + "/" + rows.length + " match · " + (expected - rows.length) + " unavailable" :
             count + "/" + expected + " source rounds match"}
         </strong>
@@ -180,14 +187,14 @@ type Result = {
 export function RecordedReceipts() {
   return (
     <section className="card proof-receipts">
-      <h3>Blend loan · {day(blend.demo.at)}</h3>
+      <h3>Blend loan · {day(blend.demo.at)} · {nyTime(Date.parse(blend.demo.at) / 1000).split(" ")[1]} New York</h3>
       {loan.map(([name, hash]) => (
         <a key={hash} className="board-line" href={txUrl(hash)} target="_blank" rel="noreferrer">
           {name}
           <ArrowUpRight size={15} />
         </a>
       ))}
-      <h3>Load test · {day(stress.runs[0].from)}</h3>
+      <h3>Load test · {day(stress.runs[0].from)} · {span(stress.runs[0].from, stress.runs.at(-1)!.to)}</h3>
       <a
         className="board-line"
         href="https://github.com/mycyi1994-hash/STELLAR/blob/main/deployments/stress-testnet.json"
@@ -253,24 +260,26 @@ export default function ProofBoard({ market }: { market: Market | null }) {
   const none: [string, Tone] = late ? ["Slow", "held"] : ["Reading…", ""];
   const lost: [string, Tone] = snap?.slow ? ["Slow", "held"] : ["Unavailable", "down"];
   const pool = snap?.blend;
-  const values: [string, string, [string, Tone], string?][] = [
-    ["MarketClock", C.clock, nav ? (nav.state === 0 ? ["Open", "up"] : ["Closed", "held"]) : none],
+  // [plain name, contract name, contract id, value, more]: the plain name on the row, the contract's own name in its tooltip.
+  const values: [string, string, string, [string, Tone], string?][] = [
+    ["Market calendar", "MarketClock", C.clock, nav ? (nav.state === 0 ? ["Open", "up"] : ["Closed", "held"]) : none],
     [
+      "Price guard",
       "PriceGuard",
       C.guard,
-      nav ? (nav.live ? ["Accepted", "up"] : ["Held", "held"]) : none,
-      nav && market
-        ? (nav.live ? "" : "Held: " + (HELD[nav.blocked_by] ?? "code " + nav.blocked_by) + " · ") +
-          "last confirmation " + age(market.now - Number(nav.oldest_check)) + " ago"
-        : undefined,
+      // why it holds, on the row itself (a tooltip never shows on touch)
+      nav ? (nav.live ? ["Accepted", "up"] : ["Held · " + (HELD[nav.blocked_by] ?? "code " + nav.blocked_by), "held"]) : none,
+      nav && market ? "Last confirmation " + age(market.now - Number(nav.oldest_check)) + " ago" : undefined,
     ],
-    ["Vault NAV", C.vault, nav ? ["$" + fmt(nav.nav, 8) + (nav.live ? "" : " indicative"), nav.live ? "up" : "held"] : none],
+    ["sMAG7 NAV", "Vault", C.vault, nav ? ["$" + fmt(nav.nav, 8) + (nav.live ? "" : " indicative"), nav.live ? "up" : "held"] : none],
     [
+      "Blend pool",
       "Blend pool",
       BLEND.pool,
       !snap ? ["Reading…", ""] : pool ? [POOL_STATUS[pool.status] ?? "State " + pool.status, pool.status < 2 ? "up" : pool.status < 4 || pool.status === 6 ? "held" : "down"] : lost,
     ],
     [
+      "Price sent to Blend",
       "NavFeed",
       BLEND.navfeed,
       !snap ? ["Reading…", ""] : pool ? (pool.quote ? ["$" + fmt(pool.quote, 8), "up"] : ["Held", "held"]) : lost,
@@ -285,8 +294,8 @@ export default function ProofBoard({ market }: { market: Market | null }) {
       <AuditRounds />
       <section className={"card proof-checks" + (busy && snap ? " is-refreshing" : "")} aria-busy={busy}>
         <h2>Market checks</h2>
-        {values.map(([name, id, [value, tone], tip]) => (
-          <a className="board-line" key={id} href={contractUrl(id)} target="_blank" rel="noreferrer" title={tip || undefined}>
+        {values.map(([name, contract, id, [value, tone], tip]) => (
+          <a className="board-line" key={id} href={contractUrl(id)} target="_blank" rel="noreferrer" title={contract + " contract" + (tip ? " · " + tip : "")}>
             {name}
             <b>
               {tone && <i className={"proof-dot " + tone} aria-hidden />}
@@ -311,7 +320,7 @@ export default function ProofBoard({ market }: { market: Market | null }) {
           </div>
         )}
         <p className="detail-line proof-read">
-          {at ? "Read " + utcTime(at) : snap?.slow || late ? "Testnet slow" : "Reading…"}
+          {at ? "Read " + nyTime(at) : snap?.slow || late ? "Testnet slow" : "Reading…"}
           <button className="icon-btn sm" aria-label="Refresh snapshot" disabled={busy} onClick={retry}>
             <RefreshCw size={15} className={busy && snap ? "spin-ico" : ""} />
           </button>

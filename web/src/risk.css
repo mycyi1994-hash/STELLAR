@@ -18,14 +18,13 @@
 .stress .rk-book b.up { color: var(--green-ink); }
 /* ---------- light theme: grey text tuned for black, green as ink ---------- */
 [data-theme="light"] .rk { --text-soft: var(--muted); --rk-muted: var(--muted); }
-[data-theme="light"] .rk-slider input { background-color: var(--line); }
 /* ---------- Studio skin ---------- */
 .app[data-tab="studio"] .stress .choices { display: flex; }
 .app[data-tab="studio"] .stress .choices { margin: 16px 0; }
 .app[data-tab="studio"] .rk-book span { margin: 0; padding: 14px 16px; border: 0; border-radius: 0; background: var(--panel); min-width: 0; }
 .app[data-tab="studio"] .rk-book span + span { padding-left: 16px; border: 0; }
-.app[data-tab="studio"] .rk-book span { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-.app[data-tab="studio"] .rk-book b { font-size: 28px; font-weight: 700; letter-spacing: -.03em; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
+.app[data-tab="studio"] .rk-book span { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.app[data-tab="studio"] .rk-book b { font-size: 28px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; color: var(--text); font-variant-numeric: tabular-nums; }
 .app[data-tab="studio"] .rk-book b.up { color: var(--st-ok); }
 .app[data-tab="studio"] .rk-book b.down { color: var(--red); }
 .app[data-tab="studio"] .rk thead th { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -83,7 +82,7 @@
 .app[data-tab="studio"] .rk-plan .rk-edit { white-space: nowrap; }
 .app[data-tab="studio"] .view .rk-source > a {
   display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 14px; margin: 0;
-  border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap;
+  border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 700; text-decoration: none; white-space: nowrap;
 }
 .app[data-tab="studio"] .view .rk-source > a:hover { color: var(--text); background: var(--st-hover); }
 @media (pointer: coarse) { .app[data-tab="studio"] .view .rk-source > a { min-height: 44px; } }
@@ -102,7 +101,9 @@
 .app[data-tab="studio"] .stress .rk-book span { background: var(--panel-2); border-radius: var(--st-r-sm); padding: 10px 12px; }
 .app[data-tab="studio"] .stress .rk-book b { font-size: 19px; }
 .app[data-tab="studio"] .stress .rk-slider em { font-style: normal; }
-.app[data-tab="studio"] .stress .rk-slider input:disabled { opacity: .5; cursor: not-allowed; }
+/* a held withdrawal reads in the held tone of the callout above it, not as an error */
+.app[data-tab="studio"] .stress .rk-slider em.held { color: var(--accent-ink); }
+.app[data-tab="studio"] .stress .stress-head { display: flex; align-items: center; gap: 6px; }
 .app[data-tab="studio"] .stress .stress-pick select {
   width: 100%; min-height: 44px; margin: 14px 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--st-r-sm);
   background: var(--panel); color: var(--text); font: inherit; font-size: 16px;
@@ -125,7 +126,7 @@
 .rk-source button { border: 0; border-radius: 14px; padding: 10px 14px; font-size: 14px; font-weight: 700; color: var(--rk-muted); background: transparent; }
 .rk-source button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .rk button:disabled { opacity: .52; }
-.rk button:focus-visible, .rk input:focus-visible, .rk summary:focus-visible { outline: 2px solid var(--yellow); outline-offset: 4px; }
+.rk button:focus-visible, .rk summary:focus-visible { outline: 2px solid var(--yellow); outline-offset: 4px; }
 .rk-book { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-block: 1px solid var(--line); padding: 17px 0; }
 .rk-book span { display: grid; gap: 5px; color: var(--rk-muted); font-size: 14px; font-weight: 600; }
 .rk-book span + span { border-left: 1px solid var(--line); padding-left: clamp(14px, 2vw, 26px); }
@@ -135,17 +136,14 @@
 .rk-controls { display: flex; flex-direction: column; gap: 15px; }
 .rk-slider { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 .rk-slider b { color: var(--text); }
-.rk-slider input { appearance: none; border: none; height: 44px; width: 100%; border-radius: 999px; margin: 0; cursor: pointer;
-  box-sizing: border-box; padding: 19px 0; background-color: #444553; background-clip: content-box; }
-.rk-slider input::-webkit-slider-thumb { appearance: none; background: var(--yellow); width: 16px; height: 16px; border-radius: 999px; box-shadow: 0 0 0 4px #fdda2414; }
-.rk-slider input::-moz-range-thumb { background: var(--yellow); border: none; border-radius: 999px; height: 16px; width: 16px; }
+/* the sliders are Studio's one slider (.st-range, studio.css) */
 .rk dl { display: grid; gap: 12px; border-block: 1px solid var(--line); padding: 15px 0; color: var(--rk-muted); font-size: 14px; }
 .rk-controls dl { margin-top: auto; }
 .rk dd { color: var(--text); font-weight: 700; }
 .rk-controls dl div:last-child dd { color: var(--text); }
 .rk-gains { display: grid; grid-template-columns: 1fr 1fr .8fr; gap: 8px; margin-top: 16px; }
 .rk-gains div { display: grid; gap: 3px; align-content: start; }
-.rk-gains b { font-size: 28px; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.rk-gains b { font-size: 28px; font-weight: 800; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .rk-gains div:first-child b { color: var(--accent-ink); }
 .rk-gains span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--rk-muted); }
 .rk-gains i { display: inline-block; height: 3px; width: 15px; background: var(--yellow); border-radius: 999px; }
@@ -175,7 +173,6 @@
   .rk table { font-size: 12px; }
   .rk-dates { font-size: 12px; gap: 4px; }
   .rk-slider { gap: 6px; }
-  .rk-slider input::-webkit-slider-thumb { width: 20px; height: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .rk .chart * { animation: none; }
@@ -185,3 +182,14 @@
 .rk-plan { background: var(--panel); padding:12px 16px; border-radius:14px; display:grid; gap:4px; }
 .rk-plan a, .rk-plan b { color:var(--text); }
 @media(max-width:550px) { .rk-source > * { min-width: 0; font-size: 12px; padding: 10px 4px; text-align: center; } }
+
+/* the head under the Studio tabs: the tab names the page (the h1 is for screen readers); the row is the
+   one-line purpose and the Guard lab | LP risk switch */
+.app[data-tab="studio"] .rk > .st-head-tab { align-items: center; }
+.app[data-tab="studio"] .rk > .st-head-tab .st-head-text p { font-size: 14px; }
+@media (max-width: 600px) {
+  .app[data-tab="studio"] .rk > .st-head-tab .st-head-text { flex: 0 0 0; min-width: 0; }
+  .app[data-tab="studio"] .rk > .st-head-tab .st-head-text p { display: none; }
+}
+/* dark: a chosen input or stress case carries a ring (>= 3:1 against the track), not only a slightly lighter fill */
+[data-theme="dark"] .app[data-tab="studio"] .rk :is(.rk-source, .choices) button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--muted); }

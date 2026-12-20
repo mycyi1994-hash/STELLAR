@@ -19,7 +19,7 @@ const tabs = [
   ["build", "Build", Blocks, "factory", ["factory"]],
   ["sdk", "API", Code2, "sdk", ["sdk"]],
   ["sim", "Simulate", FlaskConical, "lab", ["lab", "risk"]],
-  ["proof", "Proof", FileCheck2, "proof", ["proof"]],
+  ["proof", "Proof center", FileCheck2, "proof", ["proof"]],
 ] as const;
 type Page = "factory" | "sdk" | "lab" | "risk" | "proof";
 const pages: readonly string[] = tabs.flatMap((t) => t[4]);
@@ -29,7 +29,7 @@ const tabOf = (page: Page) => tabs.find((t) => (t[4] as readonly string[]).inclu
 function redirect() {
   const [root, page, sub] = location.hash.split("/");
   // The Early close record now lives only as its Guard lab scenario.
-  if (root === "#studio" && page === "proof" && sub === "close") return history.replaceState(history.state, "", "#studio/lab");
+  if (root === "#studio" && page === "proof" && sub === "close") return history.replaceState(history.state, "", "#studio/lab/early");
   if (root !== "#studio" || page !== "ops") return;
   const id = records.some(([key]) => key === sub) ? sub : records[0][0];
   history.replaceState(history.state, "", "#studio/proof/" + id);
@@ -95,7 +95,7 @@ export default function Studio(props: StudioProps) {
       let title: string = tabOf(id)[1];
       if (id === "lab") title = "Guard lab";
       if (id === "risk") title = "LP risk";
-      if (id === "proof") title = records.find(([key]) => key === sub)?.[1] ?? "Proof";
+      if (id === "proof") title = records.find(([key]) => key === sub)?.[1] ?? "Proof center";
       if (id === "factory" && sub === "explore") title = "Vault directory";
       if (id === "factory" && symbol && /^[a-zA-Z0-9_]{1,32}$/.test(symbol)) title = symbol;
       document.title = title + " · Studio · Orbit7";
@@ -120,7 +120,7 @@ export default function Studio(props: StudioProps) {
             aria-current={active === id ? (id !== "build" || hash === "#studio/factory" ? "page" : "true") : undefined}
           >
             <Icon size={16} aria-hidden />
-            {name}
+            {name === "Proof center" ? <span>Proof<span className="st-tab-more"> center</span></span> : name}
           </a>
         ))}
       </nav>

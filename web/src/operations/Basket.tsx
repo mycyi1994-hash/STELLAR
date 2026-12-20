@@ -1,5 +1,5 @@
 import { plainError } from "../ToolRecord";
-import { NetStatus, isNetError } from "../ui";
+import { NetStatus, Titled, isNetError } from "../ui";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUpRight, CheckCircle2, ChevronDown, Minus, Plus, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import type { StudioProps } from "../Studio";
@@ -16,13 +16,14 @@ const id = proof.contract;
 const receiptLabel = (step: string) =>
   step.replace(/^(issue|redeem) (\d+)$/, (_, verb: string, n: string) => verb[0].toUpperCase() + verb.slice(1) + " " + n + (n === "1" ? " lot" : " lots"));
 const display = (n: bigint) => fmt(n, 7, 7).replace(/\.?0+$/, "");
-// Seven recorded receipts, each with its own name: three from the issuer run, four browser checks.
+// Seven recorded receipts, each named by what it did: three from the issuer run, four browser checks.
+const browserLots = receiptLabel("issue " + browser.lots).replace(/^Issue /, "");
 const receipts: [string, string][] = [
   ...proof.transactions.slice(-3).map((t) => [receiptLabel(t.step), t.hash] as [string, string]),
-  ["Issue · test key", browser.testKey[0]],
-  ["Redeem · test key", browser.testKey[1]],
-  ["Issue · passkey", browser.virtualPasskey[0]],
-  ["Redeem · passkey", browser.virtualPasskey[1]],
+  ["Issue " + browserLots + " · test key", browser.testKey[0]],
+  ["Redeem " + browserLots + " · test key", browser.testKey[1]],
+  ["Issue " + browserLots + " · passkey", browser.virtualPasskey[0]],
+  ["Redeem " + browserLots + " · passkey", browser.virtualPasskey[1]],
 ];
 export default function Basket({ account, onboard }: StudioProps) {
   const [side, change] = useState<Trade>("issue");
@@ -111,7 +112,7 @@ export default function Basket({ account, onboard }: StudioProps) {
       <div className="op-stack">
         <section className="card reserve-coverage">
           <div className="op-line">
-            <h2>USDC + XLM</h2>
+            <h2>Test basket · USDC + XLM</h2>
             <AddressLink id={id} />
           </div>
           <p>No stock exposure. The USDC issuer can revoke access.</p>
@@ -128,7 +129,8 @@ export default function Basket({ account, onboard }: StudioProps) {
           </div>
           {snapshot ? (
             <>
-              <div className="op-table">
+              {/* with no lots out, a table of zeros says nothing the line below does not */}
+              {Number(snapshot.supply) > 0 && <div className="op-table">
                 <div>
                   <span>Asset</span>
                   <span>Required</span>
@@ -141,12 +143,12 @@ export default function Basket({ account, onboard }: StudioProps) {
                     <b>{display(r.held)}</b>
                   </div>
                 ))}
-              </div>
+              </div>}
               <div className={"op-line " + (Number(snapshot.supply) ? "op-check" : "op-empty")}>
                 <span>
                   <ShieldCheck size={16} /> Contract &amp; reserves checked
                 </span>
-                <b>{Number(snapshot.supply) ? String(snapshot.supply) + " lots" : "No lots issued"}</b>
+                <b>{Number(snapshot.supply) ? String(snapshot.supply) + " lots" : "No lots out · nothing to back"}</b>
               </div>
             </>
           ) : (
@@ -277,7 +279,10 @@ export default function Basket({ account, onboard }: StudioProps) {
       </div>
       <aside className="op-stack">
         <section className="card proof-receipts reserve-receipts">
-          <h3 title="A disposable wallet issued eight lots with Circle testnet USDC and test XLM, then redeemed them in two transactions. Each browser test wallet issued and returned four lots.">Testnet receipts</h3>
+          <Titled as="h3" title="Testnet receipts">
+            A disposable wallet issued eight lots with Circle testnet USDC and test XLM, then redeemed them in two
+            transactions. Each browser test wallet issued and returned {browserLots}.
+          </Titled>
           {receipts.map(([name, hash]) => (
             <a key={hash} className="board-line" href={txUrl(hash)} target="_blank" rel="noreferrer">
               {name}

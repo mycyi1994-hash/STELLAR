@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { CSSProperties, useState } from "react";
 import { Activity } from "lucide-react";
 import { pctText, useNarrow } from "./lib";
 import { shock } from "./riskMath";
+import { More } from "./ui";
 
 const modes = ["NVDA −30%", "Weekend −20%", "LP exit", "Feed outage", "Rally +50%", "All moves"] as const;
 const ALL = 5;
@@ -24,9 +25,12 @@ export default function Stress({ equity, claims, nvda, moves, amount }: {
     r.allowed ? amount(r.capacity - r.requested) + " under" : amount(r.requested - r.capacity) + " over";
   return (
     <section className="card stress">
-      <h2 title="Uses the sMAG7 cap for all baskets. Excludes hedges, fees and rounding.">
-        <Activity size={19} /> Liquidity under stress
-      </h2>
+      <div className="stress-head">
+        <h2>
+          <Activity size={19} /> Liquidity under stress
+        </h2>
+        <More>Uses the sMAG7 cap (owed to holders at most 80% of pool value) for every basket. Excludes hedges, fees and rounding.</More>
+      </div>
       {narrow ? (
         <label className="stress-pick">
           <select aria-label="Stress case" value={mode} onChange={(e) => pick(Number(e.target.value))}>
@@ -66,27 +70,27 @@ export default function Stress({ equity, claims, nvda, moves, amount }: {
         <strong>{halted ? "Withdrawals held" : r.allowed ? "Within modeled cap" : "Outside modeled cap"}</strong>
         <span>{halted
           ? (mode === 1 ? "Market closed." : "Feed unavailable.") + " Gains and losses are estimates until prices return."
-          : "Claims must stay within 80% of remaining pool value."}</span>
+          : "Owed to holders must stay within 80% of what is left in the pool."}</span>
       </div>
       <div className="rk-book" aria-live="polite">
         <span>
           Basket move<b>{pctText((r.ratio - 1) * 100)}</b>
         </span>
-        <span title="Modeled LP profit and loss">
-          P&amp;L<b className={r.pnl < 0 ? "down" : "up"}>{amount(r.pnl)}</b>
+        <span>
+          LP P&amp;L<b className={r.pnl < 0 ? "down" : "up"}>{amount(r.pnl)}</b>
         </span>
-        <span title="Assets divided by claims">
-          Cover<b>{r.coverage === null ? "—" : r.coverage.toFixed(2) + "×"}</b>
+        <span>
+          Assets ÷ owed<b>{r.coverage === null ? "—" : r.coverage.toFixed(2) + "×"}</b>
         </span>
         <span>
           Withdrawable<b>{amount(r.capacity)}</b>
         </span>
       </div>
-      <label className="rk-slider" title={halted ? "Withdrawals are held" : undefined}>
+      <label className="rk-slider">
         <span>
           Withdraw {exit}% of pool value
           <b>
-            {amount(r.requested)} · <em className={halted || !r.allowed || r.after <= 0 ? "down" : "up"}>{verdict}</em>
+            {amount(r.requested)} · <em className={halted ? "held" : !r.allowed || r.after <= 0 ? "down" : "up"}>{verdict}</em>
           </b>
         </span>
         <input
@@ -95,7 +99,9 @@ export default function Stress({ equity, claims, nvda, moves, amount }: {
           max="100"
           value={exit}
           disabled={halted}
-          aria-label="Exit percentage"
+          aria-label="Withdraw percentage of pool value"
+          className="st-range"
+          style={{ "--p": exit + "%" } as CSSProperties}
           aria-valuetext={exit + "% · " + amount(r.requested) + " · " + verdict}
           onChange={(e) => change(e.target.valueAsNumber)}
         />

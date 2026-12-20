@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import {
   ArrowRight, CalendarClock, Check, ChevronLeft, ChevronRight, CircleDollarSign, CloudOff,
   ExternalLink, History, Landmark, LoaderCircle, Moon, Pause, Play, RotateCcw,
@@ -21,11 +21,15 @@ const archive: Record<string, [string, string | null][]> = {
   fill: [[RUN_LABELS.fill, run(2)], [RUN_LABELS.refund, run(8)]],
   gap: [[RUN_LABELS.outvoted, run(3)], [RUN_LABELS.apart, run(4)], [RUN_LABELS.recovered, run(5)]],
   early: [[RUN_LABELS.early, recorded.tx]],
-  stale: [[RUN_LABELS.fill, run(2)]],
   offline: [[RUN_LABELS.silence, run(6)], [RUN_LABELS.backup, run(7)]],
   borrow: [[RUN_LABELS.borrow, BLEND_STEPS.borrow?.tx ?? null], [RUN_LABELS.repay, BLEND_STEPS.repay?.tx ?? null]],
 };
-const contract: Record<string, [string, string]> = { closed: ["MarketClock", deployment.contracts.clock], crash: ["Blend pool", blend.pool] };
+// No recorded run shows a pre-open price being held (that testnet step was skipped), so Old price links the guard itself.
+const contract: Record<string, [string, string]> = {
+  closed: ["MarketClock", deployment.contracts.clock], stale: ["PriceGuard", deployment.contracts.guard], crash: ["Blend pool", blend.pool],
+};
+// A scenario can be linked: #studio/lab/<id> (e.g. #studio/lab/crash).
+const fromHash = () => Math.max(0, cases.findIndex((c) => c.id === location.hash.split("/")[2]));
 // Each scenario's own default verdict, from the decision function itself.
 const verdicts = cases.map((c) => evaluate(c, c.start, deployment).allowed);
 
@@ -35,7 +39,7 @@ function Evidence({ item, children }: { item: Episode; children?: ReactNode }) {
   const model = contract[item.id];
   return <section className="olab-strip">
     <div className="olab-archive">
-      <span>On testnet:</span>
+      <span>{links ? "Recorded:" : "Contract:"}</span>
       {links
         ? links.map(([title, tx]) => tx && <a key={tx} href={testnet + "tx/" + tx} target="_blank" rel="noreferrer">{title} <ExternalLink size={13}/></a>)
         : model && <a href={testnet + "contract/" + model[1]} target="_blank" rel="noreferrer">{model[0]} <ExternalLink size={13}/></a>}
@@ -102,16 +106,19 @@ function Probe({ result, value, label, lock, busy }: { result: Result; value: nu
       <a href={testnet + "tx/" + receipt.tx} title={"Guard reason " + receipt.reason + " · " + (receipt.gap / 100).toFixed(2) + "% gap"} target="_blank" rel="noreferrer">Transaction <ExternalLink size={13}/></a>
       <a href={testnet + "contract/" + receipt.guard} target="_blank" rel="noreferrer">Guard <ExternalLink size={13}/></a>
     </div>}
-    {(!receipt || stale) && <button disabled={busy} title="Deploys a temporary guard with simulated feeds. No wallet or trade." onClick={run}>
-      {busy && started > 0 ? <><LoaderCircle size={15} className="spin-ico"/>Checking…</> : <>{error ? "Retry on testnet" : "Run on testnet"} <ArrowRight size={15}/></>}
-    </button>}
+    {(!receipt || stale) && <>
+      {!busy && <small className="olab-hint">A temporary test guard · no wallet</small>}
+      <button disabled={busy} onClick={run}>
+        {busy && started > 0 ? <><LoaderCircle size={15} className="spin-ico"/>Checking…</> : <>{error ? "Retry on testnet" : "Run on testnet"} <ArrowRight size={15}/></>}
+      </button>
+    </>}
     {error && !busy && <p role="alert">{stage}</p>}
   </div>;
 }
 
 export default function Lab({ switcher }: { switcher?: ReactNode }) {
-  const [index, select] = useState(0);
-  const [value, change] = useState<number>(cases[0].start);
+  const [index, select] = useState(fromHash);
+  const [value, change] = useState<number>(() => cases[fromHash()].start);
   const [playing, play] = useState(false);
   const [paused, pause] = useState(false);
   const [busy, block] = useState(false);
@@ -126,7 +133,28 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
     play(auto);
     select(n);
     change(cases[n].start);
+    // The address names the scenario on screen, without a history entry per step.
+    history.replaceState(history.state, "", "#studio/lab/" + cases[n].id);
   }
+  // A link to another scenario while the lab is open (#studio/lab/<id>). An unknown id falls back to the first.
+  useEffect(() => {
+    const tidy = () => {
+      const [, , id] = location.hash.split("/");
+      if (id && !cases.some((c) => c.id === id)) history.replaceState(history.state, "", "#studio/lab/" + cases[0].id);
+    };
+    tidy();
+    const follow = () => {
+      if (!location.hash.startsWith("#studio/lab")) return;
+      tidy();
+      const n = fromHash();
+      select((old) => {
+        if (old !== n) { change(cases[n].start); play(false); pause(false); }
+        return n;
+      });
+    };
+    addEventListener("hashchange", follow);
+    return () => removeEventListener("hashchange", follow);
+  }, []);
   function set(v: number) { if (playing) pause(true); play(false); change(v); }
   function toggleTour() {
     if (playing) { pause(true); play(false); }
@@ -143,7 +171,7 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
   }, [playing, index, busy]);
 
   return <div className="olab">
-    <StudioHead title="Simulate" nav={switcher}>
+    <StudioHead title="Simulate" tabTitle sub="Move an input and watch the guard fill, hold or refund." nav={switcher}>
       <button disabled={busy} className="chip in olab-tour" onClick={toggleTour}>
         {playing ? <><Pause size={15}/> Pause</> : <><Play size={15}/> {paused ? "Resume" : "Play tour"}</>}
       </button>
@@ -153,7 +181,8 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
         {cases.map(({ id, name }, n) => {
           const Mark = icons[n];
           return <button key={id} aria-pressed={index === n} disabled={busy} onClick={() => jump(n)}>
-            <Mark size={17}/>{name}<i className={verdicts[n] ? "olab-dot-pass" : "olab-dot-stop"} title={verdicts[n] ? "Passes by default" : "Stops by default"}/>
+            <Mark size={17}/>{name}<i className={verdicts[n] ? "olab-dot-pass" : "olab-dot-stop"} aria-hidden/>
+            <span className="st-sr">{verdicts[n] ? " · passes by default" : " · stops by default"}</span>
           </button>;
         })}
       </nav>
@@ -170,7 +199,8 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
         <div className="olab-ruler">
           <div><label htmlFor="olab-param">{item.control}</label><output htmlFor="olab-param">{display(item, value)}</output></div>
           <Band item={item} value={value}/>
-          <input id="olab-param" type="range" min={item.min} max={item.max} step={item.step} value={value} aria-valuetext={display(item, value)} disabled={busy} onChange={(e) => set(+e.target.value)}/>
+          <input id="olab-param" className="st-range" type="range" min={item.min} max={item.max} step={item.step} value={value} aria-valuetext={display(item, value)} disabled={busy}
+            style={{ "--p": ((value - item.min) / (item.max - item.min)) * 100 + "%" } as CSSProperties} onChange={(e) => set(+e.target.value)}/>
           <div><small>{display(item, item.min)}</small><small><i/>Pass <i/>Stop</small><small>{display(item, item.max)}</small></div>
         </div>
         <div className={"olab-output " + (result.allowed ? "olab-ok" : "")}>

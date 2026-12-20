@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { useNarrow } from "./lib";
 import { explainError } from "./chain";
+import { nyTime } from "./lib";
 import blend from "../../deployments/blend-testnet.json";
 
 /** Proof's recorded runs, in order: [route id, title, one plain line]. The first four ids are the
@@ -31,9 +32,9 @@ export const RUN_LABELS = {
   silence: "65s silence held",
   backup: "Filled on Binance + Arbitrum",
   deploy: "Pool deployed",
-  order: "Buy order",
+  order: ((paid: string) => (paid ? "Buy " + paid + " order" : "Buy order"))(usdc(/order (\$[\d.,]+)/, BLEND_STEPS.order)),
   borrow: "Borrow " + usdc(/borrow ([\d.,]+)/, BLEND_STEPS.borrow) + " USDC",
-  repay: "Repay " + usdc(/repay ([\d.,]+) USDC/, BLEND_STEPS.repay) + " USDC",
+  repay: "Repay " + usdc(/repay ([\d.,]+) USDC/, BLEND_STEPS.repay) + " of " + usdc(/borrow ([\d.,]+)/, BLEND_STEPS.borrow) + " USDC",
 } as const;
 
 /** Every Studio error line, in plain words. */
@@ -56,12 +57,14 @@ export function ToolRecord({ title, children, closed }: { title: string; childre
 }
 
 /** The one Studio page header: the title (the same words as its Studio tab), an optional
- * one-line subtitle, an optional status pill, and on the right the page's own switch (`nav`) and actions. */
-export function StudioHead({ title, sub, status, nav, children }: { title: string; sub?: ReactNode; status?: string; nav?: ReactNode; children?: ReactNode }) {
+ * one-line subtitle, an optional status pill, and on the right the page's own switch (`nav`) and actions.
+ * `tabTitle`: the active Studio tab right above already shows the title, so the h1 is kept for screen
+ * readers and the outline only (.st-sr, studio.css), and the page starts with its subtitle and its own switch. */
+export function StudioHead({ title, sub, status, nav, children, tabTitle }: { title: string; sub?: ReactNode; status?: string; nav?: ReactNode; children?: ReactNode; tabTitle?: boolean }) {
   return (
-    <header className="st-head">
+    <header className={"st-head" + (tabTitle ? " st-head-tab" : "")}>
       <div className="st-head-text">
-        <h1>{title}</h1>
+        <h1 className={tabTitle ? "st-sr" : undefined}>{title}</h1>
         {sub && <p>{sub}</p>}
         {status && <span className="st-pill">{status}</span>}
       </div>
@@ -75,10 +78,10 @@ export function StudioHead({ title, sub, status, nav, children }: { title: strin
   );
 }
 
-/** Raw Studio and Proof records keep UTC, in one format: "Dec 19, 14:24 UTC" (or "14:24:31" with seconds). */
-export function utcTime(t: number, seconds = false) {
+/** Simulate and Proof show one clock, New York: "Dec 19, 09:24 New York" (or "09:24:31" with seconds). */
+export function nyStamp(t: number, seconds = false) {
+  if (!seconds) return nyTime(t, { date: true });
   const d = new Date(t * 1000);
-  const day = d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
-  const time = d.toLocaleTimeString("en-US", { timeZone: "UTC", hour: "2-digit", minute: "2-digit", second: seconds ? "2-digit" : undefined, hour12: false }).replace(/^24:/, "00:");
-  return day + ", " + time + " UTC";
+  const time = d.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).replace(/^24:/, "00:");
+  return d.toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) + ", " + time + " New York";
 }

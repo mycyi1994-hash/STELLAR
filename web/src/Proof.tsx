@@ -20,7 +20,7 @@ import stress from "../../deployments/stress-testnet.json";
 import { BRAND } from "./viz";
 import type { StudioProps } from "./Studio";
 import { Boundary } from "./Boundary";
-import { useSection } from "./operations/shared";
+import { AddressLink, useSection } from "./operations/shared";
 import { StudioHead, records } from "./ToolRecord";
 import "./operations/operations.css";
 
@@ -50,15 +50,20 @@ export function preload(id?: string): Promise<void> {
 }
 // Target weights of the sAI example vault, from the plan the factory created it with.
 const WEIGHTS = plan.components.map((sym, i) => [sym, plan.weights_bps[i] / 100, BRAND[sym] ?? "var(--muted)"] as const);
-// Each record's date and size, from its own deployment file: "Dec 17 · 5 txs".
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+// Each record's New York date and size, from its own deployment file: "Dec 17 · 5 txs".
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" });
+// Two runs on two days read as one range: "Dec 17–18".
+const days = (a: string, b: string) => {
+  const [x, y] = [day(a), day(b)].sort();
+  return x === y ? x : x.split(" ")[0] === y.split(" ")[0] ? x + "–" + y.split(" ")[1] : x + " – " + y;
+};
 const META: Record<(typeof records)[number][0], string> = {
   basket: day(issuer.completedAt) + " · " + issuer.transactions.length + " txs",
-  quorum: day(quorum.startedAt) + " · " + quorum.phases[1].workers.length + "/3 signers",
+  quorum: day(quorum.startedAt) + " · " + quorum.phases.reduce((n, p) => n + p.votes.length, 0) + " votes",
   hedge: day(hedge.completedAt) + " · open and close",
   keeper: day(keeper.observedAt) + " · " + keeper.settledCount + " settled",
   launch: day(factory.deployedAt) + " · 4 txs",
-  receipts: day(blend.demo.at) + " · " + stress.confirmed_total.toLocaleString("en-US") + " load txs",
+  receipts: days(stress.runs[0].from, blend.demo.at) + " · " + stress.confirmed_total.toLocaleString("en-US") + " load txs",
 };
 function Verify({ id, digest }: { id: string; digest: string }) {
   const [status, set] = useState("Check code");
@@ -115,6 +120,10 @@ function Launch() {
   );
   return (
     <section className="card o7-records">
+      <div className="op-line">
+        <h3>{example.symbol} basket</h3>
+        <AddressLink id={example.vault} />
+      </div>
       <div className="o7-weights" aria-label="Target weights">
         {WEIGHTS.map(([sym, pct, color]) => (
           <span key={sym} style={{ flexGrow: pct, background: color }}>
@@ -125,7 +134,7 @@ function Launch() {
       <div className="o7-trip" aria-label="Scripted round trip">
         <span>
           Paid
-          <b>{trip.seed} USDC</b>
+          <b>{Number(trip.seed).toFixed(2)} USDC</b>
         </span>
         {step("Buy", trip.buySettle)}
         <span>
@@ -182,7 +191,10 @@ function Records(props: StudioProps) {
   }, [active]);
   return (
     <section className="proof-runs" aria-labelledby="proof-runs">
-      <h2 id="proof-runs">Recorded runs</h2>
+      <div className="proof-runs-head">
+        <h2 id="proof-runs">Recorded runs</h2>
+        <p>Past testnet runs. Open one for its transactions.</p>
+      </div>
       {records.map(([id, title, line]) => {
         const open = active === id;
         const Icon = ICONS[id];
@@ -235,7 +247,7 @@ export default function Proof(props: StudioProps) {
   }, []);
   return (
     <div className={"o7-factory proof-page" + (open ? " has-run" : "")}>
-      <StudioHead title="Proof" sub={open ? undefined : "Testnet reads · no signature needed"} />
+      <StudioHead title="Proof center" tabTitle sub="Live checks of the testnet contracts, and recorded runs. Nothing to sign." />
       {/* An open record is the whole page; closing it brings the live checks back. */}
       {!open && <ProofBoard market={props.market} />}
       <Records {...props} />
