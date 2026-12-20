@@ -4,8 +4,8 @@ use orbit7_clock::MarketClock;
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Ledger},
-    vec, Env, String,
+    testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke},
+    vec, Env, IntoVal, String,
 };
 
 // Tuesday 15 Dec 2026 15:00 UTC = 10:00 New York: open since Sunday 13 Dec 20:00 New York.
@@ -25,6 +25,8 @@ struct T {
     guard: PriceGuardClient<'static>,
     dollar: PriceRelayClient<'static>,
     admin: Address,
+    /// The relayer of each relay: primary, backup, check.
+    relayers: [Address; 3],
     syms: Vec<Symbol>,
     round: u128,
 }
@@ -34,7 +36,7 @@ fn cfg(
     primary: &Address,
     backup: &Address,
     check: &Address,
-    relayer: &Address,
+    relayers: &[Address; 3],
     dollar: &Address,
 ) -> GuardConfig {
     GuardConfig {
@@ -47,7 +49,9 @@ fn cfg(
         backup_max_age: 3_600,
         check_max_age: 3_600,
         pins: RelayPins::Pinned(Pins {
-            relayer: relayer.clone(),
+            primary_relayer: relayers[0].clone(),
+            backup_relayer: relayers[1].clone(),
+            check_relayer: relayers[2].clone(),
             max_move_bps: 2_000,
         }),
         dollar: DollarRule::Checked(DollarCheck {
@@ -66,13 +70,19 @@ impl T {
         env.cost_estimate().budget().reset_unlimited();
         env.ledger().set_timestamp(OPEN_TS);
         let admin = Address::generate(&env);
+        // One key per relay, as the guard requires when it pins them.
+        let relayers = [
+            Address::generate(&env),
+            Address::generate(&env),
+            Address::generate(&env),
+        ];
         let syms = vec![&env, symbol_short!("AAPL"), symbol_short!("NVDA")];
-        let relay = |name: &str, assets: &Vec<Symbol>| {
+        let relay = |name: &str, relayer: &Address, assets: &Vec<Symbol>| {
             env.register(
                 PriceRelay,
                 (
                     admin.clone(),
-                    admin.clone(),
+                    relayer.clone(),
                     String::from_str(&env, name),
                     assets.clone(),
                     2_000u32,
@@ -80,12 +90,12 @@ impl T {
             )
         };
         let (p, b, c) = (
-            relay("primary", &syms),
-            relay("backup", &syms),
-            relay("check", &syms),
+            relay("primary", &relayers[0], &syms),
+            relay("backup", &relayers[1], &syms),
+            relay("check", &relayers[2], &syms),
         );
-        let d = relay("dollar", &vec![&env, symbol_short!("USDC")]);
-        let guard = env.register(PriceGuard, (cfg(&env, &p, &b, &c, &admin, &d),));
+        let d = relay("dollar", &admin, &vec![&env, symbol_short!("USDC")]);
+        let guard = env.register(PriceGuard, (cfg(&env, &p, &b, &c, &relayers, &d),));
         let t = T {
             primary: PriceRelayClient::new(&env, &p),
             backup: PriceRelayClient::new(&env, &b),
@@ -93,6 +103,7 @@ impl T {
             guard: PriceGuardClient::new(&env, &guard),
             dollar: PriceRelayClient::new(&env, &d),
             admin,
+            relayers,
             env,
             syms,
             round: 0,
@@ -211,6 +222,20 @@ fn passes_live_agreeing_prices() {
     assert_eq!(t.guard.assets().len(), 2);
     let d = t.guard.dollar().unwrap();
     assert_eq!((d.price, d.depeg_bps), (P, 0));
+}
+
+#[test]
+fn verdict_and_sources_is_both_reads_in_one() {
+    let mut t = T::new();
+    t.post(
+        [358 * P, 150 * P],
+        [358 * P, 157_50000000],
+        [358 * P, 157 * P],
+    );
+    let (v, picks) = t.guard.verdict_and_sources(&t.syms);
+    assert_eq!(v, t.guard.verdict(&t.syms));
+    assert_eq!(picks, t.guard.sources(&t.syms));
+    assert_eq!(picks.get(1).unwrap().price, BACKUP);
 }
 
 #[test]
@@ -383,7 +408,7 @@ fn a_relay_without_a_quote_is_a_missing_vote() {
         PriceRelay,
         (
             t.admin.clone(),
-            t.admin.clone(),
+            t.relayers[1].clone(),
             String::from_str(&t.env, "empty"),
             t.syms.clone(),
             2_000u32,
@@ -409,7 +434,7 @@ fn a_rotated_relay_loses_its_vote_and_two_stop_every_price() {
         t.guard.try_prices(&t.syms).unwrap_err(),
         err(Error::RelayChanged)
     );
-    t.check.set_relayer(&t.admin);
+    t.check.set_relayer(&t.relayers[2]);
     assert_eq!(t.reason(), 0);
     t.backup.set_max_move_bps(&2_000);
     assert_eq!(t.nvda_pick().2, ALL);
@@ -516,7 +541,12 @@ fn bad_cfg(change: impl Fn(&mut GuardConfig, &Address)) {
         Address::generate(&env),
         Address::generate(&env),
     );
-    let mut cfg = cfg(&env, &p, &b, &c, &a, &a);
+    let relayers = [
+        Address::generate(&env),
+        Address::generate(&env),
+        Address::generate(&env),
+    ];
+    let mut cfg = cfg(&env, &p, &b, &c, &relayers, &a);
     change(&mut cfg, &p);
     env.register(PriceGuard, (cfg,));
 }
@@ -559,6 +589,151 @@ fn a_zero_depeg_limit_is_refused() {
             d.max_depeg_bps = 0;
         }
     });
+}
+
+/// The pins of a pinned config, to change one field.
+fn pins(c: &mut GuardConfig) -> &mut Pins {
+    match &mut c.pins {
+        RelayPins::Pinned(p) => p,
+        RelayPins::Unpinned => panic!("pinned config expected"),
+    }
+}
+
+#[test]
+fn bad_cfg_accepts_three_distinct_relayers() {
+    // The base config of `bad_cfg` deploys: the refusals below come from the one change each.
+    bad_cfg(|_, _| {});
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn primary_and_backup_need_different_relayer_keys() {
+    bad_cfg(|c, _| {
+        let p = pins(c);
+        p.backup_relayer = p.primary_relayer.clone();
+    });
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn primary_and_check_need_different_relayer_keys() {
+    bad_cfg(|c, _| {
+        let p = pins(c);
+        p.check_relayer = p.primary_relayer.clone();
+    });
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn backup_and_check_need_different_relayer_keys() {
+    bad_cfg(|c, _| {
+        let p = pins(c);
+        p.check_relayer = p.backup_relayer.clone();
+    });
+}
+
+#[test]
+fn an_unpinned_guard_needs_no_relayer_keys() {
+    // Without pins nothing is compared, so there is nothing to keep distinct.
+    let env = Env::default();
+    let a = Address::generate(&env);
+    let mut c = cfg(
+        &env,
+        &Address::generate(&env),
+        &Address::generate(&env),
+        &Address::generate(&env),
+        &[a.clone(), a.clone(), a.clone()],
+        &a,
+    );
+    c.pins = RelayPins::Unpinned;
+    env.register(PriceGuard, (c,));
+}
+
+#[test]
+fn each_relay_is_compared_with_its_own_pin() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    assert_eq!(t.nvda_pick().2, ALL);
+    // The relayers of primary and check swapped: each is a pinned key, but not its relay's.
+    t.primary.set_relayer(&t.relayers[2]);
+    t.check.set_relayer(&t.relayers[0]);
+    assert_eq!(t.reason(), 20);
+    assert_eq!(t.nvda_pick().2, 0b010);
+    t.primary.set_relayer(&t.relayers[0]);
+    t.check.set_relayer(&t.relayers[2]);
+    assert_eq!((t.reason(), t.nvda_pick().2), (0, ALL));
+}
+
+#[test]
+fn a_rotated_relay_loses_only_its_own_vote() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    // The backup relay handed to the primary's key: one key would now post two relays, so the
+    // backup loses its vote. Primary and check still vote and price.
+    t.backup.set_relayer(&t.relayers[0]);
+    assert_eq!(t.reason(), 0);
+    assert_eq!(t.nvda_pick(), (PRIMARY, CHECK, 0b101));
+    // The same for a key nobody pinned: only that relay's vote goes.
+    t.backup.set_relayer(&Address::generate(&t.env));
+    assert_eq!(t.nvda_pick(), (PRIMARY, CHECK, 0b101));
+    // Outside regular hours the check does not vote, so one rotated relay is enough to stop.
+    t.wait(9 * 3600);
+    t.set_dollar(P);
+    t.agree([358 * P, 150 * P]);
+    assert_eq!(t.reason(), 20);
+    t.backup.set_relayer(&t.relayers[1]);
+    assert_eq!((t.reason(), t.nvda_pick()), (0, (PRIMARY, BACKUP, 0b011)));
+}
+
+#[test]
+fn one_compromised_key_cannot_price_alone() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    // The primary key posts NVDA 10% high. Backup and check agree with each other: the stolen
+    // key's price is outvoted and never used.
+    t.wait(1);
+    t.post_one(PRIMARY, [358 * P, 165 * P]);
+    t.post_one(BACKUP, [358 * P, 150 * P]);
+    t.post_one(CHECK, [358 * P, 150 * P]);
+    assert_eq!(t.reason(), 0);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, ALL));
+    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
+    // The other two relays go quiet: the stolen key is the only vote left, and one vote never
+    // prices.
+    t.wait(301);
+    t.set_dollar(P);
+    t.post_one(PRIMARY, [358 * P, 165 * P]);
+    assert_eq!(t.reason(), 5);
+    assert_eq!(t.nvda_pick().2, 0b001);
+    assert_eq!(t.guard.lastprice(&nvda()), None);
+    // Its key cannot post to another relay: each relay takes posts from its own relayer only.
+    let posts = t.posts([358 * P, 165 * P], t.now() - 1, t.round + 1);
+    let signed_by = |key: &Address| {
+        t.env.mock_auths(&[MockAuth {
+            address: key,
+            invoke: &MockAuthInvoke {
+                contract: &t.backup.address,
+                fn_name: "post",
+                args: (posts.clone(),).into_val(&t.env),
+                sub_invokes: &[],
+            },
+        }]);
+    };
+    signed_by(&t.relayers[0]);
+    assert!(t.backup.try_post(&posts).is_err());
+    // The same post signed by the backup's own key is accepted: the refusal above was the key.
+    signed_by(&t.relayers[1]);
+    assert!(t.backup.try_post(&posts).is_ok());
+    t.env.mock_all_auths();
+    // Within the gap of a second source it does count: the residual is a bias of at most
+    // `max_gap_bps` when its relay is the first of the agreeing pair.
+    t.wait(1);
+    t.agree([358 * P, 150 * P]);
+    t.wait(1);
+    t.post_one(PRIMARY, [358 * P, 154 * P]);
+    assert_eq!(t.reason(), 0);
+    assert_eq!(t.nvda_pick(), (PRIMARY, BACKUP, ALL));
+    assert!(t.guard.verdict(&t.syms).gaps.get(1).unwrap() <= 300);
 }
 
 /// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128. The guard

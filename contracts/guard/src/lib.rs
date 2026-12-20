@@ -14,14 +14,30 @@
 //!    `check_max_age`). A stock is priced when two voting sources are within `max_gap_bps`: primary
 //!    and backup first, then primary and check, then backup and check, and the price is the first
 //!    source of the pair. One source that is down, late or wrong cannot stop or move a price alone.
-//!    Outside regular hours only primary and backup vote, so both must be live and agree.
+//!    Outside regular hours only primary and backup vote, so both must be live and agree. With
+//!    pinned relays (point 4), each relay is posted by its own key and the three keys must differ,
+//!    so two agreeing votes always carry two different signatures.
 //! 3. **Is the dollar still a dollar?** Prices are in US dollars, but buyers pay in USDC. A
 //!    separate oracle (Reflector's SEP-40 feed on Stellar) must show USDC within `max_depeg_bps` of
 //!    $1, confirmed within `dollar_max_age`.
-//! 4. **Is each relay still run by the same key?** A relay's admin can rotate its relayer or raise
-//!    its per-post move limit. The guard pins both at deployment, and a relay that differs loses its
-//!    vote, so a relay admin can never swap in a new price source. If too few votes remain, the
-//!    refusal is `RelayChanged`.
+//! 4. **Is each relay still run by its own key?** A relay's admin can rotate its relayer or raise
+//!    its per-post move limit. The guard pins, at deployment, one relayer per relay and the move
+//!    limit, and the constructor refuses three relayers that are not pairwise distinct. A relay
+//!    whose relayer or limit differs from its pin loses its vote, so a relay admin can never swap in
+//!    a new price source, and a relay handed to another relay's key (one key casting two votes)
+//!    stops counting. If too few votes remain, the refusal is `RelayChanged`.
+//!
+//!    What this guarantees: one key can post to one voting relay only, so a leaked or misused key
+//!    can neither price a stock alone nor outvote the other two. The most it can do is (a) bias
+//!    the price by up to `max_gap_bps` while it stays within the gap of a second source, when its
+//!    relay is the first of the agreeing pair, or (b) hold prices (a mismatch) while only two
+//!    sources vote: outside regular hours, or while a third source is down.
+//!
+//!    What it does not guarantee: independent parties. The three keys are held by the same
+//!    operator team (three separate CI secrets, each used by its own job). This is operational
+//!    separation against a single leaked key, not protection against the operator or against
+//!    someone with access to two of the keys. That each relayer copies its feed faithfully is
+//!    checked after the fact (`npm run verify`), not enforced here.
 //!
 //! The limits are fixed when the guard is deployed. It has no admin, no storage beyond that
 //! configuration and no upgrade path, so a consumer can check once what it trusts.
@@ -42,7 +58,8 @@ use soroban_sdk::{
 pub const DECIMALS: u32 = 8;
 pub const BPS: i128 = 10_000;
 
-/// Why a price is refused. The codes match the Orbit7 vault's, so a refusal reads the same in both.
+/// Why a price is refused. The codes match the Orbit7 vault's (which adds its own order errors,
+/// such as 21 `TooSmall`), so a refusal reads the same in both.
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
@@ -54,7 +71,7 @@ pub enum Error {
     BadPrice = 14,
     /// USDC is more than `max_depeg_bps` away from $1 on the dollar oracle.
     DollarOffPeg = 19,
-    /// A relay's relayer or move limit is no longer the one this guard was deployed with.
+    /// A relay's relayer or move limit is no longer the one pinned for it at deployment.
     RelayChanged = 20,
     /// A price gap too large to compute (above about 1.7e26 dollars): refused.
     Overflow = 90,
@@ -118,12 +135,15 @@ pub struct GuardConfig {
     pub backup_max_age: u64,
     /// The check source's own round may be at most this old.
     pub check_max_age: u64,
-    /// The relayer and move limit every relay must keep to vote, if pinned.
+    /// The relayer each relay must keep, and the move limit all three must keep, to vote, if pinned.
     pub pins: RelayPins,
     /// The check that buyers' dollars are still worth $1, if set.
     pub dollar: DollarRule,
 }
 
+// Three addresses make `Pinned` large next to `Unpinned`; a contract type cannot box it, and the
+// value is read once per call.
+#[allow(clippy::large_enum_variant)]
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum RelayPins {
@@ -138,11 +158,19 @@ pub enum DollarRule {
     Checked(DollarCheck),
 }
 
-/// What a relay must still have to vote: a rotated relayer or a raised move limit drops it.
+/// What each relay must still have to vote: its own relayer, and the move limit. A rotated relayer
+/// or a raised move limit drops that relay's vote. The three relayers must be pairwise distinct,
+/// so one key never casts two votes.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Pins {
-    pub relayer: Address,
+    /// The only key that may post to the `primary` relay.
+    pub primary_relayer: Address,
+    /// The only key that may post to the `backup` relay.
+    pub backup_relayer: Address,
+    /// The only key that may post to the `check` relay.
+    pub check_relayer: Address,
+    /// The per-post move limit every relay must keep.
     pub max_move_bps: u32,
 }
 
@@ -303,14 +331,19 @@ pub struct Pick {
     pub fresh: u32,
 }
 
-/// Whether `relay` still has the pinned relayer and move limit. A relay that cannot answer is not
-/// trusted either.
-fn trusted(env: &Env, cfg: &GuardConfig, relay: &Address) -> bool {
+/// Whether source `s`'s `relay` still has its own pinned relayer and the pinned move limit. A relay
+/// that cannot answer is not trusted either.
+fn trusted(env: &Env, cfg: &GuardConfig, s: u32, relay: &Address) -> bool {
     let RelayPins::Pinned(pins) = &cfg.pins else {
         return true;
     };
+    let pin = match s {
+        PRIMARY => &pins.primary_relayer,
+        BACKUP => &pins.backup_relayer,
+        _ => &pins.check_relayer,
+    };
     let r = RelayClient::new(env, relay);
-    matches!(r.try_relayer(), Ok(Ok(a)) if a == pins.relayer)
+    matches!(r.try_relayer(), Ok(Ok(a)) if a == *pin)
         && matches!(r.try_max_move_bps(), Ok(Ok(m)) if m == pins.max_move_bps)
 }
 
@@ -359,7 +392,7 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pi
     let mut usable = [false; 3];
     for (s, relay) in relays.iter().enumerate() {
         quotes[s] = read(env, relay, assets);
-        let ok = trusted(env, cfg, relay);
+        let ok = trusted(env, cfg, s as u32, relay);
         changed |= !ok;
         usable[s] = ok && quotes[s].is_some();
     }
@@ -488,6 +521,11 @@ impl PriceGuard {
             || cfg.backup == cfg.check
             || matches!(&cfg.dollar, DollarRule::Checked(d)
                 if d.max_depeg_bps == 0 || d.max_depeg_bps as i128 > BPS || d.max_age == 0)
+            // One key per relay: two agreeing sources must always be two different keys.
+            || matches!(&cfg.pins, RelayPins::Pinned(p)
+                if p.primary_relayer == p.backup_relayer
+                    || p.primary_relayer == p.check_relayer
+                    || p.backup_relayer == p.check_relayer)
         {
             panic_with_error!(&env, Error::InvalidConfig);
         }
@@ -504,6 +542,12 @@ impl PriceGuard {
     /// Per stock: which source priced it, which agreed, and which were fresh.
     pub fn sources(env: Env, assets: Vec<Symbol>) -> Vec<Pick> {
         judge(&env, &config(&env), &assets).1
+    }
+
+    /// `verdict` and `sources` from one read of the relays, so a consumer that records which
+    /// sources priced each stock (the Orbit7 vault, on every fill) pays for one pass, not two.
+    pub fn verdict_and_sources(env: Env, assets: Vec<Symbol>) -> (Verdict, Vec<Pick>) {
+        judge(&env, &config(&env), &assets)
     }
 
     /// The agreed prices of `assets` (8 decimals), or the reason they cannot be used as a contract

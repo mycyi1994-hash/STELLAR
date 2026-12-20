@@ -1048,12 +1048,25 @@ fn lp_value_and_quotes_follow_the_pool() {
 fn orders_wait_while_usdc_is_off_its_peg_or_a_relay_was_rotated() {
     let usdc = symbol_short!("USDC");
     let mut dollar = None;
+    let mut keys = None;
     let mut t = T::with(|env, admin, c| {
         let id = relay(env, admin, "dollar", &vec![env, usdc.clone()]);
+        // One relayer key per relay, as a pinned guard requires.
+        let k = [
+            Address::generate(env),
+            Address::generate(env),
+            Address::generate(env),
+        ];
         c.pins = RelayPins::Pinned(Pins {
-            relayer: admin.clone(),
+            primary_relayer: k[0].clone(),
+            backup_relayer: k[1].clone(),
+            check_relayer: k[2].clone(),
             max_move_bps: 2_000,
         });
+        PriceRelayClient::new(env, &c.primary).set_relayer(&k[0]);
+        PriceRelayClient::new(env, &c.backup).set_relayer(&k[1]);
+        PriceRelayClient::new(env, &c.check).set_relayer(&k[2]);
+        keys = Some(k);
         c.dollar = DollarRule::Checked(DollarCheck {
             oracle: id.clone(),
             asset: usdc.clone(),
@@ -1063,6 +1076,7 @@ fn orders_wait_while_usdc_is_off_its_peg_or_a_relay_was_rotated() {
         dollar = Some(PriceRelayClient::new(env, &id));
     });
     let dollar = dollar.unwrap();
+    let keys = keys.unwrap();
     let quote = |t: &T, price: i128| {
         let time = t.env.ledger().timestamp();
         dollar.post(&vec![
@@ -1093,6 +1107,9 @@ fn orders_wait_while_usdc_is_off_its_peg_or_a_relay_was_rotated() {
     // The relay admin rotates the relayer: every price stops until it is put back.
     t.relay.set_relayer(&Address::generate(&t.env));
     assert_eq!(t.vault.nav_info().blocked_by, 20);
-    t.relay.set_relayer(&t.admin);
+    // Handed to the check relay's key instead: one key for two relays still loses the vote.
+    t.relay.set_relayer(&keys[2]);
+    assert_eq!(t.vault.nav_info().blocked_by, 20);
+    t.relay.set_relayer(&keys[0]);
     assert!(t.vault.nav_info().live);
 }
