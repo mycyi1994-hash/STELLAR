@@ -41,7 +41,7 @@ function download(plan: Plan) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function Factory({ market, account, onboard }: StudioProps) {
+export default function Factory({ market, account, onboard, down }: StudioProps) {
   const [draft, update] = useState(load);
   const { weights, symbol, days, fee, seed } = draft;
   const [review, setReview] = useState(false);
@@ -174,7 +174,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
   const status = !factoryId
     ? "No testnet factory configured · export the plan"
     : !market
-      ? late ? "Testnet slow · retrying" : "Waiting for a live price check"
+      ? down ? "Testnet unreachable · retrying" : late ? "Testnet slow · retrying" : "Waiting for a live price check"
       : closed
         ? opens ? "Opens " + nyTime(opens) + " · in " + until(opens, now) : "Market closed · save the plan"
         : "";

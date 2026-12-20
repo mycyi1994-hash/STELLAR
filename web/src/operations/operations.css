@@ -398,4 +398,5 @@
 .app[data-tab="studio"] .view .op-layout > .op-span { grid-column: 1 / -1; min-width: 0; display: grid; }
 /* weights in a record: 400 text, 600 labels and values, 800 titles and figures */
 .app[data-tab="studio"] .view .op-panel :is(b, strong, summary, i, .card > summary, .card strong) { font-weight: 600; }
+.app[data-tab="studio"] .view .op-panel .net-status strong { font-weight: 700; }
 .app[data-tab="studio"] .view .op-panel :is(h2, .card > h2:first-child, :is(.titled, .op-line) > h3, .card > :is(.titled, .op-line):first-child :is(h2, h3), .op-stats b) { font-weight: 800; }

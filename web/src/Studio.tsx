@@ -39,7 +39,9 @@ function current(): Page {
   const page = location.hash.split("/")[1];
   return (pages.includes(page) ? page : "factory") as Page;
 }
-export type StudioProps = { market: Market | null; account: Account | null; onboard: ReactNode };
+export type StudioProps = { market: Market | null; account: Account | null; onboard: ReactNode;
+  /** The app's market read failed outright (not just slow). */
+  down?: boolean };
 
 /** Simulate's two tools, as one segmented control under the page title. */
 function SimSwitch({ page }: { page: Page }) {
