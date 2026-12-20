@@ -15,15 +15,23 @@
 //   7. Coinbase silent, the others confirmed   -> in regular hours it fills on Binance and
 //                                                 Arbitrum; outside them it waits (held: stale)
 //   8. a buy that would push holder claims past 80% of the LPs' equity -> refunded (cap)
-//   9. a buy above the per-order limit         -> refused before it is sent
+//   9. a buy above the per-order limit         -> refused before it is sent (and, on a vault with
+//                                                 the $1 minimum, a 50-cent buy is refused too)
 //  10. USDC at $0.96 on the dollar oracle      -> the next order waits (held: USDC off peg)
 //  11. back at $1                              -> it fills
-//  12. one relay's admin rotates its relayer   -> that relay loses its vote; the order still fills
+//  12. one relay's admin hands it to another   -> that relay loses its vote; the order still fills
+//      key (the primary's, when the guard pins
+//      one key per relay)
 //  13. a second relay is rotated               -> the next order waits (held: relay changed)
 //  14. both relayers are put back              -> it fills
 //
 // The live guard reads USDC from Reflector's oracle; here a third scripted relay stands in for it, so
 // the dollar can be moved on purpose.
+//
+// Each relay is posted by its own key, as the live guard requires (one pinned relayer per relay, all
+// different): this account posts the primary, and two generated, Friendbot-funded keys post the
+// backup and the check. A live guard from before that change pins one relayer for all three; the
+// copy then follows it and this account posts all three.
 //
 // The prices are scripted: they are real Chainlink prices copied from the live relay, then changed
 // on purpose. Nothing here touches the live deployment, whose relays take prices only from its
@@ -47,6 +55,10 @@ const REASON = { 4: "market closed", 5: "stale price", 8: "order too large", 9: 
 
 const kp = Keypair.random();
 const me = kp.publicKey();
+// The live guard's pin shape decides the copy's: one relayer per relay, or one for all three.
+const livePins = (await (await client(d, d.contracts.guard)).config()).result.pins;
+const SPLIT = livePins?.tag === "Pinned" && !("relayer" in livePins.values[0]);
+const keys = { primary: kp, backup: SPLIT ? Keypair.random() : kp, check: SPLIT ? Keypair.random() : kp };
 const log = [];
 const record = (step, expect, got, hash) => {
   const ok = expect === got;
@@ -70,8 +82,9 @@ const OLD_SESSION = Date.now() / 1000 - Number(st.stretch_open) > 4 * 86_400 - 3
 
 console.log(`account ${me}`);
 await friendbot(me);
+if (SPLIT) for (const k of [keys.backup, keys.check]) await friendbot(k.publicKey());
 await buyUsdc(d, kp, 950);
-console.log("funded: 10,000 test XLM (Friendbot), 950 USDC bought on the Stellar DEX\n");
+console.log(`funded: 10,000 test XLM (Friendbot), 950 USDC bought on the Stellar DEX${SPLIT ? "; backup and check relayer keys funded" : ""}\n`);
 
 // The live deployment's code, by hash.
 const hashOf = async (id) => createHash("sha256").update(await server.getContractWasmByContractId(id)).digest("hex");
@@ -83,11 +96,16 @@ async function deploy(fromId, args) {
   return sent.result; // a client for the new contract
 }
 
-const relayArgs = (source) => ({ admin: me, relayer: me, source, assets: SYMBOLS, max_move_bps: 3000 });
-const primary = await deploy(d.contracts.indexRelay, relayArgs("scenario: scripted copy of the index prices"));
-const backup = await deploy(d.contracts.indexRelay, relayArgs("scenario: scripted backup prices"));
-const check = await deploy(d.contracts.checkRelay, relayArgs("scenario: scripted check prices"));
-const RELAYS = { primary, backup, check };
+const relayArgs = (source, by = kp) => ({ admin: me, relayer: by.publicKey(), source, assets: SYMBOLS, max_move_bps: 3000 });
+const primary = await deploy(d.contracts.indexRelay, relayArgs("scenario: scripted copy of the index prices", keys.primary));
+const backup = await deploy(d.contracts.indexRelay, relayArgs("scenario: scripted backup prices", keys.backup));
+const check = await deploy(d.contracts.checkRelay, relayArgs("scenario: scripted check prices", keys.check));
+// Each relay posted by its own key.
+const RELAYS = {
+  primary,
+  backup: SPLIT ? await client(d, backup.options.contractId, keys.backup.secret()) : backup,
+  check: SPLIT ? await client(d, check.options.contractId, keys.check.secret()) : check,
+};
 const dollar = await deploy(d.contracts.indexRelay, { ...relayArgs("scenario: scripted USDC/USD, standing in for Reflector"), assets: ["USDC"] });
 const guard = await deploy(d.contracts.guard, {
   cfg: {
@@ -99,7 +117,14 @@ const guard = await deploy(d.contracts.guard, {
     max_age: MAX_AGE,
     backup_max_age: 3600,
     check_max_age: 3600,
-    pins: { tag: "Pinned", values: [{ relayer: me, max_move_bps: 3000 }] },
+    pins: {
+      tag: "Pinned",
+      values: [
+        SPLIT
+          ? { primary_relayer: me, backup_relayer: keys.backup.publicKey(), check_relayer: keys.check.publicKey(), max_move_bps: 3000 }
+          : { relayer: me, max_move_bps: 3000 },
+      ],
+    },
     dollar: { tag: "Checked", values: [{ oracle: dollar.options.contractId, asset: "USDC", max_depeg_bps: 200, max_age: 3600 }] },
   },
 });
@@ -166,7 +191,7 @@ async function events(hash, id) {
 
 const buyer = await client(d, ids.vault, kp.secret());
 /** "accepted" if a call simulates cleanly, else the contract error it is refused with. */
-const ERRORS = { 4: "MarketClosed", 5: "StalePrice", 8: "TradeTooLarge", 9: "PriceMismatch", 19: "DollarOffPeg", 20: "RelayChanged" };
+const ERRORS = { 4: "MarketClosed", 5: "StalePrice", 8: "TradeTooLarge", 9: "PriceMismatch", 19: "DollarOffPeg", 20: "RelayChanged", 21: "TooSmall" };
 async function attempt(call) {
   try {
     const err = (await call).simulation?.error;
@@ -190,6 +215,9 @@ async function settle({ confirm = true, wait = FILL_DELAY + 3, relays } = {}) {
   const sent = await tx.signAndSend({ force: true });
   const hash = sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash;
   const ev = await events(hash, ids.vault);
+  // Which two sources priced each stock, on a vault that records it.
+  const priced = ev.find((e) => e.name === "priced");
+  if (priced) console.log(`    priced by ${[...new Set(priced.data.sources)].join(", ")}`);
   const held = ev.find((e) => e.name === "held");
   if (held) return { hash, got: `held: ${REASON[held.data[0]]}` };
   const refund = ev.find((e) => e.name === "refund");
@@ -281,6 +309,11 @@ record("8. a buy past the exposure cap", "refunded: exposure cap", r.got, r.hash
 // 9. Above the per-order limit ($200 here): refused before anything is sent.
 refused = await attempt(buyer.place_buy({ user: me, usd_in: 250n * D }));
 record("9. a $250 order above the $200 limit", "refused: #8 TradeTooLarge", refused);
+if (SPLIT) {
+  // The live vault with the $1 minimum comes with the guard that pins one key per relay.
+  refused = await attempt(buyer.place_buy({ user: me, usd_in: D / 2n }));
+  record("   a 50-cent order below the $1 minimum", "refused: #21 TooSmall", refused);
+}
 
 // 10. USDC slips to $0.96 on the dollar oracle: prices are in dollars, buyers pay in USDC.
 await setDollar(96_000_000n);
@@ -295,13 +328,14 @@ await setDollar(99_950_000n);
 r = await settle();
 record("11. USDC back at $1", "filled", r.got, r.hash);
 
-// 12. The check relay's admin hands it to another relayer: it loses its vote, two remain.
+// 12. The check relay's admin hands it to another relayer: it loses its vote, two remain. With one
+// key per relay, the other key is the primary's: one key may not cast two votes.
 const checkAdmin = await client(d, ids.check, kp.secret());
 const backupAdmin = await client(d, ids.backup, kp.secret());
 await place(25);
-await send(await checkAdmin.set_relayer({ relayer: Keypair.random().publicKey() }));
+await send(await checkAdmin.set_relayer({ relayer: SPLIT ? me : Keypair.random().publicKey() }));
 r = await settle({ relays: ["primary", "backup"] });
-record("12. the Arbitrum relay is rotated: it loses its vote", "filled", r.got, r.hash);
+record(`12. the Arbitrum relay is handed to ${SPLIT ? "the primary's key" : "another key"}: it loses its vote`, "filled", r.got, r.hash);
 
 // 13. The backup relay is rotated too: one vote left, so every price stops.
 await place(25);
@@ -309,9 +343,9 @@ const rotated = await send(await backupAdmin.set_relayer({ relayer: Keypair.rand
 r = await settle({ relays: ["primary"] });
 record("13. the Binance relay is rotated too", "held: relay changed", r.got, r.hash ?? rotated);
 
-// 14. Put back: the relayer the guard was deployed with.
-await send(await checkAdmin.set_relayer({ relayer: me }));
-await send(await backupAdmin.set_relayer({ relayer: me }));
+// 14. Put back: the relayer the guard pinned for each.
+await send(await checkAdmin.set_relayer({ relayer: keys.check.publicKey() }));
+await send(await backupAdmin.set_relayer({ relayer: keys.backup.publicKey() }));
 r = await settle();
 record("14. both relayers are put back", "filled", r.got, r.hash);
 
