@@ -250,7 +250,7 @@ function FanWait({ off }: { off: boolean }) {
 
 const STEPS = [
   { n: "01", title: "Pay with USDC", text: "Sign in with your face or fingerprint. Pick an amount and confirm once." },
-  { n: "02", title: "The guard checks", text: `Your order waits at least ${FILL_DELAY} s for the next price. It fills only while the market is open and two of three sources agree.` },
+  { n: "02", title: "The guard checks", text: `Your order waits at least ${FILL_DELAY} s for the next price. It fills only while the market is open and two price sources agree.` },
   { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow cash against it." },
 ];
 const STEP_MS = 5000;
@@ -403,10 +403,10 @@ function Checks() {
 
 const FAQ: [string, string][] = [
   ["What is sMAG7?", `A token on Stellar testnet that follows seven US stocks in equal parts, rebalanced every ${DEPLOY.config.rebalance_interval / 86400} days. It is a price exposure, not shares, and nothing here has real value.`],
-  ["Who holds my money?", "You do. Your test USDC and sMAG7 sit in your own Stellar account, opened with your passkey. A buy order parks the USDC in the vault contract until it fills or you cancel. The admin can only pause new buys; cancels and sells cannot be paused."],
+  ["Who holds my money?", "Your test USDC and sMAG7 sit in your own Stellar account. A buy order parks the USDC in the vault contract until it fills or you cancel; once filled, it joins the pool that sMAG7 is a claim on. The admin can pause new buys and pool deposits, not cancels or sells, but the same team runs the price relays, and nothing fills without prices."],
   ["When can I buy?", "While the US market is open 24/5: Sun 20:00 to Fri 20:00 New York, NYSE holidays off. When it is closed, practice trades work at any hour."],
-  ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee. You can cancel until it fills.`],
-  ["What if one price source is wrong?", `Coinbase, Binance and Arbitrum prices; two of three must agree within ${gapLimit() / 100}%. One bad or missing source cannot move or stop the price alone.`],
+  ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee. You can cancel until that price arrives.`],
+  ["What if one price source is wrong?", `Coinbase, Binance and Arbitrum. In regular hours any two must agree within ${gapLimit() / 100}%, so one bad source cannot move or stop the price alone. Outside them Coinbase and Binance must both agree. One relayer posts all three today.`],
   ["Who is on the other side?", "A pool of test cash. The people who fund it gain when the index falls and lose when it rises."],
 ];
 

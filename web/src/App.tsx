@@ -92,7 +92,9 @@ export function App() {
     if (t === "studio" && tabOf(location.hash) === t) { location.hash = "studio"; return; }
     setTabState(t);
     setSideLock(null);
-    history.replaceState(null, "", `#${t}`);
+    // A new history entry per tab, so the browser's and Android's Back step through the tabs
+    // instead of leaving the app (Back fires hashchange, which sets the tab below).
+    if (location.hash !== `#${t}`) history.pushState(null, "", `#${t}`);
     scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
@@ -411,7 +413,7 @@ export function App() {
       )}
 
       <footer className="foot">
-        <span>Testnet · Circle test USDC · not shares · Coinbase, Binance and Arbitrum prices; two of three must agree within 3%.</span>
+        <span>Testnet · Circle test USDC · not shares · Coinbase, Binance and Arbitrum prices; two must agree within 3%.</span>
         {tab !== "market" && <a href="#studio/proof" >Proof center</a>}
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
           Vault <ExternalLink size={14} />
