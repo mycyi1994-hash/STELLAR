@@ -455,3 +455,6 @@
 /* The chart's room while the price history loads (PriceView): same box as the drawn chart. */
 .app[data-tab="market"] .mk-hero .chart.empty.wait { margin-top: 4px; border-radius: 14px; }
 @media (max-width: 900px) { .app[data-tab="market"] .mk-hero .chart.empty.wait { margin-top: 0; } }
+
+/* The order countdown ("Opens in 23h 54m") stays on one line so the card keeps its loading height. */
+.app[data-tab="market"] .card.order .track .lbl { white-space: nowrap; }
