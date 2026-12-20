@@ -40,3 +40,10 @@ test("a low balance is a warning, an unread balance is not", () => {
 test("every status has its own exit code", () => {
   assert.deepEqual(EXIT, { ok: 0, down: 1, degraded: 2, unknown: 3 });
 });
+
+test("one balance per relayer key: each low one is named", () => {
+  const v = assess({ ages: fresh, xlm: { index: 9000, backup: MIN_XLM - 1, check: null } });
+  assert.equal(v.status, "degraded");
+  assert.deepEqual(v.problems, [`Binance relayer holds ${MIN_XLM - 1} XLM, under ${MIN_XLM}`]);
+  assert.equal(assess({ ages: fresh, xlm: { index: 9000, backup: 9000, check: 9000 } }).status, "ok");
+});
