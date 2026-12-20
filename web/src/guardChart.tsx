@@ -1,6 +1,7 @@
 // The Guard page's gap chart. It draws only what was measured, on the app's one clock:
 // - the line breaks wherever two samples are more than two steps apart (no line through hours with no data),
 // - readings from closed hours are drawn in grey under the hatch; only open hours are drawn in yellow,
+// - a stretch with no samples wide enough to read says "No record" instead of staying blank,
 // - the crosshair and the axis read New York 24 h time, the same as the stats above the chart.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { nyMidnight, nyParts, nyTime } from "./lib";
@@ -79,7 +80,14 @@ export function GapChart(p: {
       cur = Math.max(cur, b);
     }
     if (cur < w) shut.push([cur, w]);
-    return { x, y, line, area, dots, openRects, shut, t0, t1, isOpen: (t: number) => checked.some(([a, b]) => t >= a && t < b) };
+    // Stretches with no samples (between the archive's end and now, say) are named, not left blank.
+    const holes: [number, number][] = [];
+    for (let i = 1; i < segs.length; i++) {
+      const a = x(segs[i - 1].at(-1)!.t);
+      const b = x(segs[i][0].t);
+      if (b - a >= 84) holes.push([a, b]);
+    }
+    return { x, y, line, area, dots, openRects, shut, holes, t0, t1, isOpen: (t: number) => checked.some(([a, b]) => t >= a && t < b) };
   }, [pts, w, height, hline, step, open]);
 
   const inspect = (i: number) => {
@@ -147,6 +155,12 @@ export function GapChart(p: {
             </clipPath>
           </defs>
           {geo.shut.map(([a, b], i) => <rect key={i} className="shade" x={a} y={0} width={Math.max(0, b - a)} height={height} fill={`url(#h${id})`} />)}
+          {geo.holes.map(([a, b]) => (
+            <g key={a} className="gd-hole">
+              <line x1={a + 6} x2={b - 6} y1={height - pad} y2={height - pad} />
+              <text x={(a + b) / 2} y={height - pad - 8} textAnchor="middle">No record</text>
+            </g>
+          ))}
           <g className="hline">
             <line x1={0} x2={w} y1={geo.y(hline)} y2={geo.y(hline)} />
             <text x={w - 4} y={geo.y(hline) - 6} textAnchor="end">{hline}%</text>

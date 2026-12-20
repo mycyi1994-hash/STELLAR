@@ -1,15 +1,17 @@
 /* guard tab — scoped as .app[data-tab="guard"]
    Reads like a status page: one verdict, the checks behind it as a meter list, then the evidence
    (gaps now, the calendar, gap over time, the scripted run, the contracts). Theme tokens only.
-   One small system for the page: sizes 12 / 13 / 15 / 19 / 28 / 56 (the page title 34, 28 on phones),
-   weights 400 / 600 / 800, radii 999 / 20 / 12 (9 inside the 12 px segmented control). */
+   One small system for the page: sizes 13 / 15 / 16 / 19 / 28 / 56 (the page title 34, 28 on phones),
+   weights 400 / 600 / 700 (card titles, the range switch) / 800, radii 999 / 22 (cards, as Market, Portfolio and Studio) / 14 (inner panels, the CTA) /
+   12 / 10 (inside the segmented control). Card inset 24 and gap 20 (18 and 16 on phones), as the visual review's shared tokens. */
 
 .app[data-tab="guard"] .guard-tab {
-  --gd-ok: var(--green); --gd-ok-ink: var(--green-ink);
+  /* graphics in green-ink: 3:1 or better on the light panels (plain green is 2.4:1); dark keeps its green */
+  --gd-ok: var(--green-ink); --gd-ok-ink: var(--green-ink);
   --gd-warn: var(--accent); --gd-warn-ink: var(--accent-ink);
   --gd-bad: var(--red); --gd-off: var(--muted);
   --gd-track: color-mix(in srgb, var(--muted) 16%, transparent);
-  gap: 24px; padding-top: 8px;
+  gap: 20px; padding-top: 8px;
 }
 .app[data-tab="guard"] .guard-tab b { font-weight: 800; }
 
@@ -22,12 +24,12 @@
 .app[data-tab="guard"] .guard-tab > .card,
 .app[data-tab="guard"] .guard-tab > .grid2 > .card,
 .app[data-tab="guard"] .guard-tab .guard-panels > .card {
-  background: var(--panel); border: 1px solid var(--hair); border-radius: 20px; padding: 26px 28px;
+  background: var(--panel); border: 1px solid var(--hair); border-radius: 22px; padding: 24px;
   box-shadow: 0 1px 2px #0000000a, 0 18px 50px var(--card-shadow); overflow: visible; align-self: stretch;
 }
-.app[data-tab="guard"] .guard-tab > .grid2 { gap: 24px; }
+.app[data-tab="guard"] .guard-tab > .grid2 { gap: 20px; }
 .app[data-tab="guard"] .guard-tab .head { margin-bottom: 18px; min-height: 36px; flex-wrap: wrap; row-gap: 10px; }
-.app[data-tab="guard"] .guard-tab .head h2 { font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1.25; }
+.app[data-tab="guard"] .guard-tab .head h2 { font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; }
 .app[data-tab="guard"] .guard-tab .head-ico { display: none; }
 .app[data-tab="guard"] .guard-tab .src { background: var(--soft); color: var(--muted); font-size: 13px; font-weight: 600; min-height: 0; padding: 6px 11px; border-radius: 999px; }
 .app[data-tab="guard"] .guard-tab .src:hover { color: var(--text); }
@@ -55,7 +57,7 @@
 
 .app[data-tab="guard"] .guard-tab .hero-word { display: flex; align-items: center; gap: 16px; margin: 0; position: static; grid-area: auto; }
 .app[data-tab="guard"] .guard-tab .hero-word > b { font-size: 56px; font-weight: 800; letter-spacing: -.045em; line-height: 1.02; color: var(--text); text-wrap: balance; }
-.app[data-tab="guard"] .gd-mark { flex: none; display: grid; place-content: center; width: 60px; height: 60px; border-radius: 20px;
+.app[data-tab="guard"] .gd-mark { flex: none; display: grid; place-content: center; width: 60px; height: 60px; border-radius: 14px;
   color: var(--st-ink); background: color-mix(in srgb, var(--st) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st) 30%, transparent); }
 /* held: a soft yellow mark, never a yellow slab that reads as a button (the page keeps one CTA yellow) */
 .app[data-tab="guard"] .gd-hero[data-state="warn"] .gd-mark { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -66,12 +68,13 @@
   text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .app[data-tab="guard"] .guard-tab .gd-verdict .text-link:hover { text-decoration-thickness: 2px; }
 .app[data-tab="guard"] .gd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
-.app[data-tab="guard"] .gd-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px; border-radius: 12px;
-  background: var(--cta); color: var(--cta-ink); box-shadow: 0 8px 24px var(--cta-shadow); font-size: 15px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+/* the app's one CTA shape (visual review F3): 52 tall, radius 14, 16/800; 48 on phones */
+.app[data-tab="guard"] .gd-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border-radius: 14px;
+  background: var(--cta); color: var(--cta-ink); box-shadow: 0 8px 24px var(--cta-shadow); font-size: 16px; font-weight: 800; text-decoration: none; white-space: nowrap; }
 .app[data-tab="guard"] .gd-cta:hover { filter: brightness(1.04); }
 
 /* the checks: a meter list, each against its own limit */
-.app[data-tab="guard"] .gd-checks { list-style: none; margin: 0; padding: 6px 22px; border-radius: 20px; background: var(--panel-2); border: 1px solid var(--hair); min-width: 0; }
+.app[data-tab="guard"] .gd-checks { list-style: none; margin: 0; padding: 6px 22px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--hair); min-width: 0; }
 .app[data-tab="guard"] .gd-check { --c: var(--gd-off); display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; grid-template-areas: "dot k v" ". m m"; align-items: center; column-gap: 12px; padding: 13px 0; }
 .app[data-tab="guard"] .gd-check + .gd-check { border-top: 1px solid var(--hair); }
 /* a row with no meter takes the meter's height as padding, so every row (and the hero) has one height in every state */
@@ -123,13 +126,21 @@
 .app[data-tab="guard"] .guard-tab .gaps.prices .gap-row { min-height: 38px; border-top: 1px solid var(--hair); font-size: 13px; }
 .app[data-tab="guard"] .guard-tab .gaps.prices { gap: 0; }
 .app[data-tab="guard"] .gd-by { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+/* what each source is, said once in visible text (touch has no tooltips) */
+.app[data-tab="guard"] .gd-srcs { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--muted); }
+.app[data-tab="guard"] .gd-srcs dl { display: grid; gap: 4px; margin: 0; }
+.app[data-tab="guard"] .gd-srcs dl { grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; }
+.app[data-tab="guard"] .gd-srcs dl > div { display: contents; }
+.app[data-tab="guard"] .gd-srcs dt { font-weight: 600; color: var(--text); }
+.app[data-tab="guard"] .gd-srcs dd { margin: 0; }
+.app[data-tab="guard"] .gd-srcs p { margin: 8px 0 0; font-weight: 600; color: var(--text); }
 
 /* ---------- market hours ---------- */
 .app[data-tab="guard"] .guard-tab .cal { display: flex; flex-direction: column; }
 .app[data-tab="guard"] .guard-tab .cal-grid { gap: 6px; flex: 1 0 auto; grid-template-rows: auto repeat(3, 1fr); }
 .app[data-tab="guard"] .guard-tab .cal-grid.skel { min-height: 226px; border-radius: 12px; background: var(--panel-2); animation: none; }
 .app[data-tab="guard"] .guard-tab .cal-wd { font-size: 13px; font-weight: 600; color: var(--muted); padding-bottom: 2px; }
-.app[data-tab="guard"] .guard-tab .cal-day { grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 7px; padding: 9px 5px 7px; border-radius: 12px; background: none; border: 1px solid var(--hair); }
+.app[data-tab="guard"] .guard-tab .cal-day { grid-template-columns: minmax(0, 1fr); align-content: center; min-width: 0; gap: 7px; padding: 9px 5px 7px; border-radius: 12px; background: none; border: 1px solid var(--hair); }
 .app[data-tab="guard"] .guard-tab .cal-day.open, .app[data-tab="guard"] .guard-tab .cal-day.early { background: var(--panel-2); border-color: transparent; }
 .app[data-tab="guard"] .guard-tab .cal-day.weekend { opacity: 1; border-color: transparent; }
 .app[data-tab="guard"] .guard-tab .cal-day.weekend b { color: var(--muted); font-weight: 600; }
@@ -162,10 +173,11 @@
 /* ---------- gap over time ---------- */
 /* the range switch: the app's one segmented control, 36 px buttons (44 on touch), one row */
 .app[data-tab="guard"] .guard-tab .ranges { display: inline-flex; flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--soft); border: 1px solid var(--hair); }
-.app[data-tab="guard"] .guard-tab .ranges button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 9px;
-  background: none; color: var(--muted); font-size: 13px; font-weight: 800; }
+.app[data-tab="guard"] .guard-tab .ranges button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px; padding: 0 12px; border: 0; border-radius: 10px;
+  background: none; color: var(--muted); font-size: 13px; font-weight: 700; }
 .app[data-tab="guard"] .guard-tab .ranges button:hover { color: var(--text); }
-.app[data-tab="guard"] .guard-tab .ranges button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f, inset 0 0 0 1px var(--hair); }
+/* the selected range: a muted ring (over 3:1 on the track in both themes), not only a lighter pill */
+.app[data-tab="guard"] .guard-tab .ranges button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f, inset 0 0 0 1px var(--muted); }
 .app[data-tab="guard"] .guard-tab .gaphist-top { display: flex; align-items: flex-end; gap: 14px 40px; flex-wrap: wrap; margin-bottom: 14px; }
 .app[data-tab="guard"] .gd-stat { display: grid; gap: 3px; }
 .app[data-tab="guard"] .gd-stat small { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
@@ -194,6 +206,9 @@
 .app[data-tab="guard"] .guard-tab .chart pattern line { stroke: color-mix(in srgb, var(--muted) 24%, transparent); stroke-width: 1.5; }
 .app[data-tab="guard"] .guard-tab .chart .cross line { stroke: var(--muted); }
 .app[data-tab="guard"] .guard-tab .chart .cross-time { font-size: 13px; font-weight: 600; }
+/* a stretch with no samples is named on the chart, not left blank */
+.app[data-tab="guard"] .guard-tab .gd-hole line { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.app[data-tab="guard"] .guard-tab .gd-hole text { fill: var(--muted); font-size: 13px; font-weight: 600; }
 
 /* ---------- folds ---------- */
 .app[data-tab="guard"] .guard-tab details.fold > summary { align-items: center; }
@@ -214,6 +229,7 @@
 .app[data-tab="guard"] .gd-tally > span.o svg { color: var(--gd-warn-ink); }
 .app[data-tab="guard"] .gd-tally > span.r svg { color: var(--red); }
 .app[data-tab="guard"] .gd-tally > span.m svg { color: var(--muted); }
+.app[data-tab="guard"] .guard-tab .gd-proof-note { margin: -4px 0 14px; }
 .app[data-tab="guard"] .guard-tab .proof { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 8px; }
 .app[data-tab="guard"] .guard-tab .proof li > a, .app[data-tab="guard"] .guard-tab .proof li > .proof-noTx {
   display: grid; grid-template-columns: 18px 28px minmax(0, 1fr) 16px; grid-template-areas: "n ico b go" "n ico er go"; align-items: center; justify-items: start; gap: 2px 10px;
@@ -236,12 +252,19 @@
 .app[data-tab="guard"] .guard-tab .proof li > a:hover .proof-go { color: var(--text); }
 
 /* how it works: a left-to-right flow on wide screens */
-.app[data-tab="guard"] .guard-tab .pipe { display: flex; align-items: center; justify-items: initial; gap: 0; margin: 4px 0 26px; padding: 22px; border-radius: 20px; background: var(--panel-2); }
+.app[data-tab="guard"] .guard-tab .pipe { display: flex; align-items: center; justify-items: initial; gap: 0; margin: 4px 0 26px; padding: 22px; border-radius: 14px; background: var(--panel-2); }
 .app[data-tab="guard"] .guard-tab .pipe-src { display: grid; grid-template-columns: 1fr; gap: 6px; width: auto; flex: 0 0 140px; }
 .app[data-tab="guard"] .guard-tab .pipe .node { width: auto; height: auto; min-width: 0; padding: 9px 13px; border-radius: 12px; border: 1px solid var(--hair); background: var(--panel);
   color: var(--muted); font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px var(--card-shadow); }
 .app[data-tab="guard"] .guard-tab .pipe .node.src { flex-direction: row; justify-content: center; gap: 8px; }
 .app[data-tab="guard"] .guard-tab .pipe .node.src b { font-size: 13px; font-weight: 800; color: var(--text); }
+.app[data-tab="guard"] .guard-tab .pipe .node.src { flex-wrap: wrap; row-gap: 0; }
+.app[data-tab="guard"] .guard-tab .pipe .node.src small { font-size: 13px; font-weight: 600; color: var(--muted); }
+/* the guard's three rules, in words: what the tiles in the diagram mean */
+.app[data-tab="guard"] .guard-tab .gd-rules { list-style: none; display: grid; gap: 10px; margin: -8px 0 22px; padding: 0; font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--muted); }
+.app[data-tab="guard"] .guard-tab .gd-rules li { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 10px; align-items: start; }
+.app[data-tab="guard"] .guard-tab .gd-rules svg { margin-top: 1px; color: var(--text); }
+.app[data-tab="guard"] .guard-tab .gd-rules b { font-weight: 600; color: var(--text); }
 .app[data-tab="guard"] .guard-tab .pipe .node.relay { gap: 8px; white-space: nowrap; }
 /* the guard: a panel with a yellow ring, not a yellow slab (the page keeps one CTA yellow) */
 .app[data-tab="guard"] .guard-tab .pipe .guard3 { gap: 18px; padding: 12px 18px; border: 0; background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent), 0 4px 14px var(--card-shadow); }
@@ -262,10 +285,10 @@
 .app[data-tab="guard"] .card.center.error {
   display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 12px 10px;
   width: min(440px, calc(100% - 32px)); margin: 72px auto 40px; padding: 36px 28px 30px; text-align: center;
-  background: var(--panel); border: 1px solid var(--hair); border-radius: 20px; box-shadow: 0 1px 2px #0000000a, 0 18px 48px var(--card-shadow); color: var(--text);
+  background: var(--panel); border: 1px solid var(--hair); border-radius: 22px; box-shadow: 0 1px 2px #0000000a, 0 18px 48px var(--card-shadow); color: var(--text);
 }
 .app[data-tab="guard"] .card.center.error > svg {
-  grid-column: 1 / -1; justify-self: center; box-sizing: content-box; padding: 14px; border-radius: 20px; color: var(--muted); background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair);
+  grid-column: 1 / -1; justify-self: center; box-sizing: content-box; padding: 14px; border-radius: 14px; color: var(--muted); background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair);
 }
 .app[data-tab="guard"] .card.center.error > p { grid-column: 1 / -1; margin: 6px 0 10px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
 .app[data-tab="guard"] .card.center.error > a {
@@ -282,14 +305,21 @@
 .app[data-tab="guard"] .gd-offline .guard-panels > .card.center.error { width: auto; max-width: none; justify-self: stretch; margin: 0; align-self: stretch; align-content: center; }
 /* loading: the verdict and the live gaps wait at their final heights; the rest is already real */
 .app[data-tab="guard"] .gd-loading .gd-sk { display: grid; gap: 16px; align-content: start; }
-.app[data-tab="guard"] .gd-sk-hero { min-height: 319px; }
-.app[data-tab="guard"] .gd-sk-panel { min-height: 448px; }
+.app[data-tab="guard"] .gd-sk-hero { min-height: 315px; }
 .app[data-tab="guard"] .gd-loading .sk { display: block; height: 14px; border-radius: 999px;
   background: linear-gradient(90deg, var(--panel-2) 30%, color-mix(in srgb, var(--panel-2) 40%, var(--panel)) 50%, var(--panel-2) 70%) 0 0 / 300% 100%;
   animation: gd-sk 1.6s ease-in-out infinite; }
 .app[data-tab="guard"] .gd-loading .sk-label { width: 140px; }
 .app[data-tab="guard"] .gd-loading .sk-big { width: min(360px, 80%); height: 52px; border-radius: 12px; }
 .app[data-tab="guard"] .gd-loading .sk-row { height: 34px; border-radius: 12px; }
+/* a check still waiting for the chain: a short bar in the value's place */
+.app[data-tab="guard"] .gd-loading .gd-v .sk.sk-val { display: inline-block; width: 64px; vertical-align: middle; background: var(--gd-track); animation: none; }
+/* what the wait is: says nothing for 2 s, then names the network, then says it is slow */
+.app[data-tab="guard"] .gd-loading .gd-sub.sk-note { color: var(--muted); }
+.app[data-tab="guard"] .gd-loading .gap-val .sk.sk-val { display: inline-block; width: 40px; height: 12px; vertical-align: middle; background: var(--gd-track); animation: none; }
+.app[data-tab="guard"] .gd-loading .gap-switch:disabled { cursor: default; opacity: .6; }
+/* a note's room in a waiting row: only where notes take their own line (narrow phones) */
+.app[data-tab="guard"] .gd-v .sk-hold { display: none; }
 @keyframes gd-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
 /* without the page skeleton, the app's spinner still holds the page's height so the footer stays put */
 .app[data-tab="guard"] > .skeleton { min-height: max(640px, 100vh); }
@@ -305,7 +335,7 @@
 }
 @media (max-width: 980px) {
   .app[data-tab="guard"] .gd-hero { grid-template-columns: minmax(0, 1fr); gap: 26px; }
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 506px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 534px; }
 }
 @media (max-width: 900px) {
   .app[data-tab="guard"] .gd-hist-wait { height: 231px; }
@@ -321,7 +351,8 @@
   .app[data-tab="guard"] .guard-tab { gap: 16px; padding-top: 4px; }
   .app[data-tab="guard"] .guard-tab > .card,
   .app[data-tab="guard"] .guard-tab > .grid2 > .card,
-  .app[data-tab="guard"] .guard-tab .guard-panels > .card { padding: 20px 16px; border-radius: 20px; }
+  .app[data-tab="guard"] .guard-tab .guard-panels > .card { padding: 18px; border-radius: 22px; }
+  .app[data-tab="guard"] .gd-cta { min-height: 48px; }
   .app[data-tab="guard"] .guard-tab > .grid2 { gap: 16px; }
   .app[data-tab="guard"] .gd-hero { gap: 22px; }
   .app[data-tab="guard"] .guard-tab .hero-word { gap: 12px; margin-top: 14px; }
@@ -334,8 +365,7 @@
   .app[data-tab="guard"] .gd-check.bare { padding-block: 18px; }
   .app[data-tab="guard"] .gd-head h1 { font-size: 28px; }
   .app[data-tab="guard"] .gd-head p { font-size: 13px; }
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 482px; }
-  .app[data-tab="guard"] .gd-sk-panel { min-height: 488px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 486px; }
   .app[data-tab="guard"] .gd-hist-wait { height: 254px; }
   /* the gaps card: title, then the switch on its own line, both left-aligned */
   .app[data-tab="guard"] .gd-agree .head { flex-direction: column; align-items: flex-start; }
@@ -347,7 +377,7 @@
   .app[data-tab="guard"] .gaps:not(.prices) .gap-row .badge { display: none; }
   .app[data-tab="guard"] .guard-tab .cal-grid { gap: 4px; }
   .app[data-tab="guard"] .guard-tab .cal-day { padding: 7px 3px 5px; gap: 6px; }
-  .app[data-tab="guard"] .guard-tab .gaphist-top { gap: 12px 22px; }
+  .app[data-tab="guard"] .guard-tab .gaphist-top { gap: 12px 16px; }
   .app[data-tab="guard"] .gd-stat small { font-size: 13px; }
   .app[data-tab="guard"] .gd-stat b { font-size: 19px; }
   .app[data-tab="guard"] .gaphist-top .legend { margin-left: 0; width: 100%; }
@@ -363,17 +393,20 @@
 @media (max-width: 420px) {
   .app[data-tab="guard"] .guard-tab .cal-mo { display: none; }
 }
-/* 320px: "Today" and "13:00" no longer fit a day cell; the ring, the now-marker and the short bar carry them */
+/* phones: "Today" and "13:00" no longer fit a day cell; the ring, the now-marker and the short bar carry them */
 @media (max-width: 413px) {
   .app[data-tab="guard"] .guard-tab .cal-day.today small, .app[data-tab="guard"] .guard-tab .cal-day.early small { visibility: hidden; }
 }
+/* the plain verdict skeleton (only until the calendar archive is read) at the live hero's height */
+@media (max-width: 414px) {
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 509px; }
+}
 @media (max-width: 370px) {
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 504px; }
-  .app[data-tab="guard"] .gd-sk-panel { min-height: 506px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 543px; }
   .app[data-tab="guard"] .gd-hist-wait { height: 307px; }
 }
-/* narrow phones: a check's note ("Closes in 5h 20m") goes under its value, so the name keeps its room */
-@media (max-width: 360px) {
+/* narrow phones: a check's note ("Closes in 5h 20m", "last check") goes under its value, so the name keeps its room */
+@media (max-width: 370px) {
   .app[data-tab="guard"] .gd-v .gd-note { display: block; line-height: 1.3; }
 }
 /* 320px: a check's name stays on one line; a long note ("Checked at open") wraps on the right instead */
@@ -403,3 +436,7 @@
 /* Closed market: the bars are the last prices, not a live check. */
 .app[data-tab="guard"] .gd-agree.closed .gap-bar > span { background: var(--gd-off, var(--muted)); }
 .app[data-tab="guard"] .gd-agree.closed .gap-val { color: var(--muted); }
+/* 320px: the verdict's two actions stack; the plain skeleton keeps that height (after the 370 px rule) */
+@media (max-width: 340px) {
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 610px; }
+}
