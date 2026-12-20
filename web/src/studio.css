@@ -199,6 +199,10 @@
   background: color-mix(in srgb, var(--accent) 7%, var(--panel));
 }
 .app[data-tab="studio"] .o7-studio .tool-status strong { font-size: 16px; font-weight: 700; color: var(--accent-ink); }
+/* One network notice everywhere: label left, compact Retry right, full width of its box. */
+.app[data-tab="studio"] .o7-studio .net-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; width: 100%; box-sizing: border-box; }
+.app[data-tab="studio"] .o7-studio .net-status .chip { width: auto; flex: none; }
+.app[data-tab="studio"] .o7-studio .dir-caption:has(> .net-status) { display: block; }
 /* .open: market open · .done: a recorded run that completed */
 .app[data-tab="studio"] .o7-studio .tool-status:is(.open, .done) {
   border-color: color-mix(in srgb, var(--green) 30%, var(--line)); border-left-color: var(--green);
@@ -279,7 +283,7 @@
 .app[data-tab="studio"] .proof-dot.down { background: var(--red); }
 .app[data-tab="studio"] .proof-checks.is-refreshing .board-line b { opacity: .5; }
 .app[data-tab="studio"] .o7-studio .proof-checks .proof-read { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; }
-.app[data-tab="studio"] .o7-studio .proof-offline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.app[data-tab="studio"] .o7-studio .proof-offline { display: block; width: 100%; }
 .app[data-tab="studio"] .proof-board .tool-record .record-body > .detail-line:first-child { margin: 12px 0 4px; }
 
 /* ---------- colour and touch fixes ---------- */

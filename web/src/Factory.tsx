@@ -174,7 +174,7 @@ export default function Factory({ market, account, onboard }: StudioProps) {
   const status = !factoryId
     ? "No testnet factory configured · export the plan"
     : !market
-      ? late ? "Price check unavailable · retrying" : "Waiting for a live price check"
+      ? late ? "Testnet slow · retrying" : "Waiting for a live price check"
       : closed
         ? opens ? "Opens " + nyTime(opens) + " · in " + until(opens, now) : "Market closed · save the plan"
         : "";

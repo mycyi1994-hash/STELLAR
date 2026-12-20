@@ -178,7 +178,7 @@ console.log(result);`;
       }
     } catch (e) {
       if (id === requestId.current) {
-        setAnswer(isSlow(e) ? { error: "Testnet is slow", slow: true } : { error: (plainError(e) || "Read failed").replace(/\.$/, "") });
+        setAnswer(isSlow(e) ? { error: "Testnet slow", slow: true } : { error: (plainError(e) || "Read failed").replace(/\.$/, "") });
       }
     } finally {
       if (id === requestId.current) wait(false);

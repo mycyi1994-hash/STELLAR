@@ -41,7 +41,7 @@ import example from "../../deployments/factory-example-testnet.json";
 import "./directory.css";
 import keeper from "../../deployments/keeper-testnet.json";
 import plan from "../../docs/factory-example.json";
-import { CopyButton } from "./ui";
+import { CopyButton, NetStatus } from "./ui";
 import { StudioHead, isSlow, utcTime, plainError } from "./ToolRecord";
 
 type Entry = VaultKey | Launch;
@@ -185,7 +185,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
         if (!done) setResult(r);
       },
       (e) => {
-        if (!done) fail(isSlow(e) ? "Testnet is slow" : "Testnet unreachable");
+        if (!done) fail(isSlow(e) ? "Testnet slow" : "Testnet unreachable");
       },
     );
     return () => {
@@ -240,24 +240,24 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
         <div className="o7-split dir-caption">
           {tab === "Latest" || tab === "Mine" ? (
             <>
-              <small>
-                {result
-                  ? (result.partial ? "First 200 · " : "") + span(result.ledgers).replace(/^last/, "Last")
-                  : problem || "Reading Stellar testnet…"}
-              </small>
               {problem ? (
-                <button className="chip in" onClick={() => reload((x) => x + 1)}>
-                  <RefreshCw size={14} /> Retry
-                </button>
+                <NetStatus slow={problem === "Testnet slow"} retry={() => reload((x) => x + 1)} />
               ) : (
-                <button
-                  className="icon-btn sm"
-                  aria-label="Refresh directory"
-                  disabled={!result}
-                  onClick={() => reload((x) => x + 1)}
-                >
-                  <RefreshCw size={15} />
-                </button>
+                <>
+                  <small>
+                    {result
+                      ? (result.partial ? "First 200 · " : "") + span(result.ledgers).replace(/^last/, "Last")
+                      : "Reading Stellar testnet…"}
+                  </small>
+                  <button
+                    className="icon-btn sm"
+                    aria-label="Refresh directory"
+                    disabled={!result}
+                    onClick={() => reload((x) => x + 1)}
+                  >
+                    <RefreshCw size={15} />
+                  </button>
+                </>
               )}
             </>
           ) : (
