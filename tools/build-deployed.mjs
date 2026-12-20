@@ -4,7 +4,11 @@
 // Studio was deployed from commit STUDIO_COMMIT, optimized. Its binaries are rebuilt from that
 // commit in a temporary git worktree, so later changes to the shared guard do not touch them. The
 // quorum fixture's optimized guard and clock are kept under target/.../quorum/.
-// The market (clock, relays, guard, vault, NavFeed) is built from this checkout, unoptimized.
+// The market (clock, relays, guard, vault, NavFeed) is built unoptimized from MARKET_COMMIT, the
+// commit its testnet contracts were deployed from, in its own worktree; the binaries are copied to
+// target/ for `npm run verify`. When this checkout's market contracts are ahead of the deployment
+// (merged, not yet redeployed), CI still proves the live code. A redeploy moves MARKET_COMMIT and the
+// hashes below to the deploying commit.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, mkdirSync, copyFileSync, rmSync } from "node:fs";
@@ -15,6 +19,8 @@ import quorum from "../deployments/quorum-proof.json" with { type: "json" };
 import backing from "../deployments/backing-testnet.json" with { type: "json" };
 
 const STUDIO_COMMIT = "d31a8bcc7873373a6356e088b2cd3e47098a0b60";
+// The 18 Dec market deployment's code (unchanged in contracts/ from then to this commit).
+const MARKET_COMMIT = "c9d779b919edb80d2ea211f6b8fa9f3f399828ad";
 const root = fileURLToPath(new URL("../", import.meta.url));
 process.chdir(root);
 const dir = "target/wasm32v1-none/release";
@@ -43,14 +49,22 @@ const market = {
   index: "bf10d0d9eef781cda6b1f2f39e4b49b82359aa99083a21095730ea35a5faec2e",
   oracle: "d841c5e2a665c7cf8cf26dce9591a4b1c0c7f5b446ff4519a64235234e477523",
 };
-for (const [name, expected] of Object.entries(market)) {
-  build(root, "--package", "orbit7-" + name, "--optimize=false");
-  compare(name, expected);
+function worktree(commit) {
+  const t = "target/at-" + commit.slice(0, 7);
+  rmSync(t, { recursive: true, force: true });
+  execFileSync("git", ["worktree", "prune"]);
+  execFileSync("git", ["worktree", "add", "--detach", t, commit], { stdio: "inherit" });
+  return t;
 }
-const tree = "target/studio-" + STUDIO_COMMIT.slice(0, 7);
-rmSync(tree, { recursive: true, force: true });
-execFileSync("git", ["worktree", "prune"]);
-execFileSync("git", ["worktree", "add", "--detach", tree, STUDIO_COMMIT], { stdio: "inherit" });
+const marketTree = worktree(MARKET_COMMIT);
+mkdirSync(dir, { recursive: true });
+for (const [name, expected] of Object.entries(market)) {
+  build(marketTree, "--package", "orbit7-" + name, "--optimize=false");
+  compare(name, expected, marketTree);
+  copyFileSync(wasm(name, marketTree), wasm(name));
+}
+execFileSync("git", ["worktree", "remove", "--force", marketTree]);
+const tree = worktree(STUDIO_COMMIT);
 build(tree, "--optimize=true");
 const studio = {
   hedge: hedge.wasmHash,

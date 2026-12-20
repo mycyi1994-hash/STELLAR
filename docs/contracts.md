@@ -1,5 +1,7 @@
 # Contracts
 
+> **Code on `main` vs. what runs on testnet.** This page describes the contracts on `main`. The testnet market deployed on 18 Dec runs the earlier code (commit `c9d779b`, which `npm run build:deployed` rebuilds byte for byte) until the planned redeploy: there, one relayer key (`GAEE…XR6U`) posts all three relays, the Arbitrum age limit is 48 h, orders have no $1 minimum, `settle` does not extend held orders, and refusals are named by code only. Items marked *(after the redeploy)* are not live yet.
+
 Seven contracts run the sMAG7 market: three price relays from one wasm, and four others. Each one is in Stellar Registry under its name, and each wasm is published there (PriceGuard at version 1.2.0, the vault and NavFeed at 1.1.0, the others at 1.0.0) ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)). `npm run verify` checks that each name resolves to the contract below and that the code matches this repository's build.
 
 You can reuse MarketClock, PriceGuard and NavFeed without the vault. MarketClock and NavFeed have no admin. PriceGuard has no admin and fixes its limits at deployment.
@@ -42,8 +44,8 @@ It stores one relayer's copies of a set of feeds. Each post carries the source's
 It answers "may this stock price be used now?" for any list of tickers. A price passes only when all of these hold:
 
 1. The market is in session, and the price was set after the session opened.
-2. Two of three sources vote and agree within `max_gap_bps` (3%). The relays are `primary` (Coinbase NAV), `backup` (Binance bStocks) and `check` (Chainlink on Arbitrum). A source votes when its relay confirmed it within `max_age` (300 s) and it is current: the backup's last trade within `backup_max_age` (1 h); the check only in regular NYSE hours, round under `check_max_age` (26 h: the feed's heartbeat is 24 h). Pairs are tried primary+backup, primary+check, backup+check; the price is the first source of the first agreeing pair (`sources()` says which).
-3. Optional: each relay votes only while it has its own pinned relayer and the pinned move limit (`pins: Pinned { primary_relayer, backup_relayer, check_relayer, max_move_bps }`). The three relayers must be different keys (the constructor refuses otherwise), so one key casts at most one vote. If too few votes remain, the reason is `#20 RelayChanged`.
+2. Two of three sources vote and agree within `max_gap_bps` (3%). The relays are `primary` (Coinbase NAV), `backup` (Binance bStocks) and `check` (Chainlink on Arbitrum). A source votes when its relay confirmed it within `max_age` (300 s) and it is current: the backup's last trade within `backup_max_age` (1 h); the check only in regular NYSE hours, round under `check_max_age` (26 h: the feed's heartbeat is 24 h; the live 18 Dec guard allows 48 h). Pairs are tried primary+backup, primary+check, backup+check; the price is the first source of the first agreeing pair (`sources()` says which).
+3. Optional: each relay votes only while it has its own pinned relayer and the pinned move limit (`pins: Pinned { primary_relayer, backup_relayer, check_relayer, max_move_bps }`; the live 18 Dec guard pins one relayer for all three, *per-relay pins after the redeploy*). The three relayers must be different keys (the constructor refuses otherwise), so one key casts at most one vote. If too few votes remain, the reason is `#20 RelayChanged`.
 4. Optional: USDC is within `max_depeg_bps` (2%) of $1 on a SEP-40 dollar oracle (Reflector), quoted in the last `max_age` (1 h) (`dollar`).
 
 | Function | Returns |
@@ -51,7 +53,7 @@ It answers "may this stock price be used now?" for any list of tickers. A price 
 | `prices(assets)` | the prices in use (the primary's, or the backup's when the primary is out or outvoted), or the reason as a contract error |
 | `verdict(assets)` | never refuses: `reason` (0 if usable), the prices used, the agreeing prices, gaps, ages, market status |
 | `sources(assets)` | per stock: the source that priced it, the one that agreed (0 primary, 1 backup, 2 check, 3 none) and a bit per voting source |
-| `verdict_and_sources(assets)` | both of the above from one read of the relays, so they describe the same prices |
+| `verdict_and_sources(assets)` *(after the redeploy)* | both of the above from one read of the relays, so they describe the same prices |
 | `lastprice(Other(symbol))` | SEP-40: a price only while that stock passes, otherwise `None` |
 | `dollar()` | the dollar oracle's quote now: `{ price, time, depeg_bps }`, or `None` without a dollar check |
 | `config()`, `assets()`, `base()`, `decimals()`, `resolution()` | configuration and SEP-40 reads |
@@ -79,7 +81,7 @@ It issues sMAG7, a SEP-41 token whose NAV is the equal-weight basket at the guar
 | `set_paused(bool)` | admin | pauses buys and LP deposits only. Sells, cancels and withdrawals cannot be paused |
 | SEP-41 `transfer`, `approve`, `balance`, ... | holder | the token |
 
-Limits: $1 to $1,000 per order (a sell is measured at the current NAV; below $1 is `#21 TooSmall`), buys refunded if holders' claims would pass 80% of LP equity, 0.30% fee each way. `lp_add` and `lp_remove` events carry the fee the move paid.
+Limits: $1 *(after the redeploy; live: any amount)* to $1,000 per order (a sell is measured at the current NAV; below $1 is `#21 TooSmall`), buys refunded if holders' claims would pass 80% of LP equity, 0.30% fee each way. `lp_add` and `lp_remove` events carry the fee the move paid.
 
 ## NavFeed
 
