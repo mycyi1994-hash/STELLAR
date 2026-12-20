@@ -252,8 +252,9 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
 
 /** Phones and small tablets: the ticket sits below the chart, so a bar above the tab bar carries its
  * action and takes the reader to it. It hides while the ticket's own button is on screen. It says
- * exactly what the ticket's button says; while that button cannot be pressed (no amount, not enough
- * cash), the bar is grey like it, and a tap still takes you to the field. */
+ * exactly what the ticket's button says, and a tap brings the ticket into view and presses it; while
+ * that button cannot be pressed (no amount, not enough cash), the bar is grey like it, and a tap takes
+ * you to the field. */
 function BuyBar({ target, label, icon, invalid }: { target: RefObject<HTMLElement>; label: string; icon: ReactNode; invalid?: boolean }) {
   const phone = useNarrow("(max-width: 719px), (max-height: 820px)");
   const [seen, setSeen] = useState(false);
@@ -264,17 +265,40 @@ function BuyBar({ target, label, icon, invalid }: { target: RefObject<HTMLElemen
     // On a short laptop screen there is no tab bar: the button counts as seen once it is wholly on screen.
     const desk = matchMedia("(min-width: 720px)").matches;
     const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), desk ? { threshold: 1 } : { rootMargin: "0px 0px -140px 0px" });
-    io.observe(desk ? el.querySelector(".cta") ?? el : el);
+    // The action slot itself is watched: it stays mounted while its button turns into the setup track
+    // or a busy state, so the bar can never wait on a node that is gone.
+    io.observe(el);
     return () => io.disconnect();
-  }, [phone, target, label, invalid]);
+  }, [phone, target]);
   if (!phone) return null;
   const go = () => {
     const el = target.current;
     if (!el) return;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
-    const f = el.querySelector<HTMLElement>(".cta:not(:disabled)") ?? el.closest(".ticket")?.querySelector<HTMLElement>("input");
-    f?.focus({ preventScroll: true });
+    // The bar says what the ticket's button does, so one tap does it (a passkey or wallet still asks
+    // to confirm). With nothing to do yet (no amount, not enough cash) it takes you to the field.
+    const cta = el.querySelector<HTMLElement>(".cta:not(:disabled)");
+    const act = !!cta && !invalid;
+    // An action jumps (a smooth scroll can be cut short when the button turns into the setup track),
+    // so the ticket and its progress are in view at once and the bar steps aside.
+    if (act) {
+      // The ticket sits in a sticky column taller than a short screen, where scrollIntoView stops
+      // early: step the page until the action is centred (or the page can scroll no further).
+      for (let i = 0; i < 6; i++) {
+        const r = el.getBoundingClientRect();
+        const d = Math.round(r.top - (innerHeight - r.height) / 2);
+        const y = scrollY;
+        if (Math.abs(d) < 4) break;
+        scrollBy({ top: d, behavior: "instant" as ScrollBehavior });
+        if (scrollY === y) break;
+      }
+    } else el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    if (cta && act) {
+      cta.focus({ preventScroll: true });
+      cta.click();
+      return;
+    }
+    el.closest(".ticket")?.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
   };
   return (
     <div className={"buy-bar" + (seen ? " off" : "") + (invalid ? " invalid" : "")} aria-hidden={seen || undefined}>
