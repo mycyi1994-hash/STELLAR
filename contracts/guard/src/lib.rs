@@ -9,9 +9,9 @@
 //!    weekend, a holiday or an early close.
 //! 2. **Do two fresh sources agree?** Three relays carry the same stocks: `primary` (the price
 //!    used), `backup` (a second market, trading around the clock) and `check` (a feed that only
-//!    moves in regular NYSE hours, so it votes only then). A source votes when its relayer has
-//!    confirmed it within `max_age` seconds and its own round is recent (`backup_max_age`,
-//!    `check_max_age`). A stock is priced when two voting sources are within `max_gap_bps`: primary
+//!    moves in regular NYSE hours, so it votes only then, and only with a round set since that
+//!    day's 09:30 open). A source votes when its relayer has confirmed it within `max_age` seconds
+//!    and its own round is recent (`backup_max_age`, `check_max_age`). A stock is priced when two voting sources are within `max_gap_bps`: primary
 //!    and backup first, then primary and check, then backup and check, and the price is the first
 //!    source of the pair. One source that is down, late or wrong cannot stop or move a price alone:
 //!    a pair whose gap is too large to compute does not agree, and the other pairs still vote.
@@ -135,7 +135,8 @@ pub struct GuardConfig {
     pub max_age: u64,
     /// The backup's own round may be at most this old (a thin market may not trade every minute).
     pub backup_max_age: u64,
-    /// The check source's own round may be at most this old.
+    /// The check source's own round may be at most this old. It must also be from today's regular
+    /// session (set at or after 09:30 New York).
     pub check_max_age: u64,
     /// The relayer each relay must keep, and the move limit all three must keep, to vote, if pinned.
     pub pins: RelayPins,
@@ -379,8 +380,11 @@ fn fresh(cfg: &GuardConfig, s: u32, q: &Quote, stretch_open: u64, now: u64) -> b
         BACKUP => {
             q.source_time >= stretch_open && now <= q.source_time.saturating_add(cfg.backup_max_age)
         }
+        // The check feed's heartbeat re-stamps the last close with a fresh time, weekends
+        // included, so its age alone cannot say which session a price is from: only a round set
+        // since today's 09:30 open votes.
         _ => {
-            orbit7_session::is_regular(now)
+            orbit7_session::regular_open(now).is_some_and(|open| q.source_time >= open)
                 && now <= q.source_time.saturating_add(cfg.check_max_age)
         }
     }

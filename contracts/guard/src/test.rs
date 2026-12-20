@@ -344,6 +344,80 @@ fn outside_regular_hours_primary_and_backup_must_both_agree() {
     assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
 }
 
+// Monday 21 Dec 2026 09:30 New York (14:30 UTC): the regular session opens.
+const MON_0930: u64 = 1_797_863_400;
+
+/// Review PoC: Chainlink's Arbitrum equity feeds re-stamp the last close with a fresh round on
+/// their 24-hour heartbeat, weekends included. At 09:30 on Monday after an 8% gap down, a leaked
+/// primary key re-posts Friday's close: the backup disagrees, but the check still carries Friday's
+/// close under a fresh time and agreed with the primary, so the primary priced. A check round from
+/// before today's 09:30 open now sits out.
+#[test]
+fn a_heartbeat_of_fridays_close_does_not_vote_on_monday_morning() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    let friday = [358 * P, 150 * P];
+    // 8% lower.
+    let gapped = [329_36000000, 138 * P];
+    // Monday 09:00: the check feed's heartbeat round, still at Friday's close.
+    t.env.ledger().set_timestamp(MON_0930 - 1_800);
+    t.post_one(CHECK, friday);
+    let heartbeat = t.posts(friday, MON_0930 - 1_801, t.round);
+    // 09:30:05: the backup trades 8% lower; the leaked primary key posts Friday's close; the check
+    // relayer confirms its round is still the newest.
+    t.env.ledger().set_timestamp(MON_0930 + 5);
+    t.set_dollar(P);
+    t.post_one(BACKUP, gapped);
+    t.post_one(PRIMARY, friday);
+    t.check.post(&heartbeat);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!(v.reason, 9);
+    assert_eq!(t.nvda_pick().2, 0b011);
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::PriceMismatch)
+    );
+    // 09:31: the first check round of the session carries the real price and outvotes the primary.
+    t.wait(55);
+    t.post_one(CHECK, gapped);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!(v.reason, 0);
+    assert_eq!(v.prices, vec![&t.env, 329_36000000, 138 * P]);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, ALL));
+}
+
+/// The check votes from a round set at today's 09:30 open, not a second earlier.
+#[test]
+fn the_check_votes_only_with_a_round_from_todays_regular_session() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    // Wednesday 16 Dec: the primary is down; backup and check could price alone.
+    let wed_0930 = OPEN_TS + 84_600;
+    t.env.ledger().set_timestamp(wed_0930 - 1);
+    t.post_one(CHECK, [358 * P, 150 * P]); // set 09:29:58
+    let before_open = t.posts([358 * P, 150 * P], wed_0930 - 2, t.round);
+    t.env.ledger().set_timestamp(wed_0930 + 1);
+    t.set_dollar(P);
+    t.post_one(BACKUP, [358 * P, 150 * P]);
+    t.check.post(&before_open);
+    assert_eq!(t.reason(), 5);
+    assert_eq!(t.nvda_pick().2, 0b010);
+    // A round set at 09:30:00 exactly votes.
+    t.wait(1);
+    t.round += 1;
+    t.check
+        .post(&t.posts([358 * P, 150 * P], wed_0930, t.round));
+    assert_eq!(t.reason(), 0);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
+    // On an early-close day the session still opens at 09:30: Thursday 24 Dec, 10:00.
+    let thu_1000 = OPEN_TS + 9 * 86_400;
+    t.env.ledger().set_timestamp(thu_1000);
+    t.set_dollar(P);
+    t.post_one(BACKUP, [358 * P, 150 * P]);
+    t.post_one(CHECK, [358 * P, 150 * P]);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
+}
+
 #[test]
 fn refuses_a_backup_round_older_than_its_limit() {
     let mut t = T::new();

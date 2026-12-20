@@ -179,7 +179,10 @@ if (!kept && new Set(ROLES.map((r) => relayers[r])).size !== 3)
 // hours, with a round at most check_max_age old: 26 hours, the heartbeat and two hours for a late
 // one. Over the same window its newest round was never more than 23.0 hours old in regular hours
 // (the heartbeat also runs over weekends), so a tighter limit than the 48 hours used before costs no
-// vote while the feed works, and a stopped feed stops voting a day sooner.
+// vote while the feed works, and a stopped feed stops voting a day sooner. Because that heartbeat
+// re-stamps the last close with a fresh time, the guard also requires a check round set since the
+// day's 09:30 open (from the redeploy on). Over the same window the check then still voted for all
+// seven stocks in 96.0% of regular-hours minutes (each stock 97.7% or more).
 //
 // The guard also pins each relay's relayer (three different keys) and the relays' 30% move limit (a
 // relay whose admin rotates either loses its vote, so the source can never be swapped), and checks
