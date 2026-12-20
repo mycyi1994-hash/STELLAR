@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import { advance, dollars, FALL, fee, hold, initial, LIMIT, loan, LTV, nvda, sourceGap, unit, type Fault } from "./walkthrough";
+import { advance, dollars, FALL, fee, hold, initial, LIMIT, loan, LTV, nvda, SOURCE_NAMES, sourceGap, unit, type Fault } from "./walkthrough";
 import { createLabel, markPracticed, passkeys, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
 import "./tabs/demo.css";
@@ -62,7 +62,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
   const blocked = hold(s);
   const queued = !!(s.escrow || s.escrowShares);
   const step = s.completed ? 5 : s.debt ? 3 : s.repaid ? 4 : s.position ? 2 : s.escrow ? 1 : 0;
-  // Every action is recorded and scenario or signer changes are not, so the history length names the
+  // Every action is recorded and scenario or source changes are not, so the history length names the
   // current beat of the lesson: a new beat re-keys the lesson body and takes the focus.
   const beat = s.history.length;
   const started = beat > 0;
@@ -116,7 +116,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
   const checks: { name: string; value: string; sub?: string; ok: boolean }[] = [
     { name: "Market", value: s.fault === "closed" ? "Closed" : "Open", ok: s.fault !== "closed" },
     { name: "Price age", value: s.fault === "stale" ? "6 min" : "Fresh", sub: "Max 5 min", ok: s.fault !== "stale" },
-    { name: "Signers", value: votes + " of 3", sub: "2 must sign", ok: votes >= 2 },
+    { name: "Sources", value: votes + " of 3", sub: "2 must agree", ok: votes >= 2 },
     {
       name: "Source gap · max 3%",
       value: pct(sourceGap(quotes)),
@@ -415,7 +415,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                 {live ? (
                   <>
                     <div className="tr-field">
-                      <small>Practice signers</small>
+                      <small>Practice sources</small>
                       <div className="tr-signers">
                         {s.online.map((v, i) => (
                           <button
@@ -425,10 +425,12 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                             onClick={() => send({ type: "switch", index: i })}
                           >
                             <i />
-                            Signer {"ABC"[i]}
+                            {SOURCE_NAMES[i]}
                           </button>
                         ))}
                       </div>
+                      {/* TODO redeploy: after the relays move to one key per source, say so here */}
+                      <small className="tr-src-note">Live, one relayer posts all three.</small>
                     </div>
                     <ul className="tr-checks" aria-label="Guard checks">
                       {checks.map((c) => (
@@ -465,7 +467,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                         </li>
                       ))}
                     </ul>
-                    <p>After you buy, break a price or signer and watch your order wait.</p>
+                    <p>After you buy, break a price or a source and watch your order wait.</p>
                   </>
                 )}
               </div>

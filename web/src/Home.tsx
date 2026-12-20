@@ -109,6 +109,8 @@ export default function Home() {
         <div className="hero-copy">
           <span className="hero-tag"><i />Stellar testnet · no real money</span>
           <h1><span className="nowrap">The Magnificent 7.</span><br />In <u>one token</u>.</h1>
+          {/* right under the headline, so a cropped hero still says what the token is not */}
+          <p className="hero-fine">Synthetic · not shares</p>
           <p className="hero-sub">Tracks seven US tech giants in equal parts. <span className="nowrap">Buy and sell 24/5.</span></p>
           <div className="hero-actions">
             <a className="home-cta" href={APP}>Launch app <ArrowRight size={14} /></a>

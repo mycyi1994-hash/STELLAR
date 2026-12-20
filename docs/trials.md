@@ -5,7 +5,7 @@ The practice route uses a local simulation. The testnet account flow is a separa
 ## Participant tasks
 
 1. Open [practice](https://mycyi1994-hash.github.io/STELLAR/#demo) and place a $200 order. Explain whether the position has changed.
-2. Choose Price gap. Describe what prevents settlement. Restore prices, switch off one signer and then a second. Recover and fill.
+2. Choose Price gap. Describe what prevents settlement. Restore prices, switch off one source (Coinbase, Binance or Arbitrum) and then a second. Recover and fill.
 3. Borrow, repay and sell. Explain why the balance changed with a flat price.
 4. Save the report if you want to share it. Do not include private information. It stays on your device until you choose to share it.
 5. Open [Proof center](https://mycyi1994-hash.github.io/STELLAR/#studio/proof). Identify a recorded transaction and a current reading. Describe whose reports the public vault relies on.

@@ -27,6 +27,7 @@
 .app[data-tab="market"] .stocks-wrap > .mk-sec-head { padding: 0 12px; }
 .app[data-tab="market"] .mk-sec-head h2 { font-size: 19px; font-weight: 700; letter-spacing: -.025em; }
 .app[data-tab="market"] .mk-sec-head > span { font-size: 13px; color: var(--muted); font-weight: 600; }
+.app[data-tab="market"] .stocks-wrap > .mk-period { padding: 0 12px; font-size: 13px; }
 
 /* ---------- price card ---------- */
 .app[data-tab="market"] .mk-hero {

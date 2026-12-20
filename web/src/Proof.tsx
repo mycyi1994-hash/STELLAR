@@ -63,7 +63,7 @@ const META: Record<(typeof records)[number][0], string> = {
   hedge: day(hedge.completedAt) + " · open and close",
   keeper: day(keeper.observedAt) + " · " + keeper.settledCount + " settled",
   launch: day(factory.deployedAt) + " · 4 txs",
-  receipts: days(stress.runs[0].from, blend.demo.at) + " · " + stress.confirmed_total.toLocaleString("en-US") + " load txs",
+  receipts: days(stress.runs[0].from, blend.demo.at) + " · " + stress.confirmed_total.toLocaleString("en-US") + " scripted load txs",
 };
 function Verify({ id, digest }: { id: string; digest: string }) {
   const [status, set] = useState("Check code");

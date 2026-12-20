@@ -5,7 +5,7 @@ import { advance, dollars, initial, unit, hold, FALL, LTV, LIMIT, nvda, sourceGa
 const run = (s, types, amount = 200 * unit) => types.reduce((x, type) => advance(x, { type, amount }), s);
 const total = (s) => s.cash + s.position + s.escrow + s.escrowShares + s.fees - s.debt;
 
-test("escrow can always be recovered and signers cannot override a hold", () => {
+test("escrow can always be recovered and sources cannot override a hold", () => {
   const pending = advance(initial, { type: "buy", amount: 200 * unit });
   for (const fault of ["gap", "stale", "closed"]) {
     const held = advance(pending, { type: "fault", value: fault });
@@ -93,9 +93,9 @@ test("the fall-risk figure and the source gap come from the rules, not from copy
   assert.ok(sourceGap(nvda(true)) > 3);
   assert.equal(sourceGap(nvda(true)).toFixed(1), "3.8");
 });
-test("hold reasons speak in minutes and say how many signers are needed", () => {
+test("hold reasons speak in minutes and say how many sources are needed", () => {
   assert.equal(hold({ ...initial, fault: "stale" }), "Price 6 min old. Max 5 min.");
-  assert.equal(hold({ ...initial, online: [true, false, false] }), "Only 1 of 3 signers on. Need 2.");
+  assert.equal(hold({ ...initial, online: [true, false, false] }), "Only 1 of 3 sources live. Need 2.");
   for (const fault of ["gap", "stale", "closed"]) assert.doesNotMatch(hold({ ...initial, fault }), /Limit 300 s|Feed/);
 });
 test("the activity log names the side of every fill and cancel", () => {

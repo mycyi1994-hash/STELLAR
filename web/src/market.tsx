@@ -292,6 +292,9 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
         <h2>Inside sMAG7</h2>
         <span>Equal-weighted</span>
       </div>
+      {/* each stock's change is over the chart range (the index above may say "since launch"), so
+          the period is on screen, not only in the row's aria-label */}
+      <p className="mk-period">{period.startsWith("past") ? `Change over the ${period}` : `Change on ${period}`}</p>
       <div className="stocks" aria-label="The seven stocks">
         {rows.map(({ c, pts, chg }) => (
           <button key={c.symbol} data-sym={c.symbol} className={`stock ${focus === c.symbol ? "on" : ""}`} onClick={() => pick(c.symbol)} aria-pressed={focus === c.symbol}

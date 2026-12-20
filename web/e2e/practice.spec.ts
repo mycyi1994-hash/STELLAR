@@ -10,7 +10,7 @@ for (const width of [320, 390, 768, 1280]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("./#demo");
     const button = (name: RegExp) => page.getByRole("button", { name });
-    await expect(button(/Signer A/)).toHaveCount(0);
+    await expect(button(/^Coinbase$/)).toHaveCount(0);
     // Practice is local at a fixed $100, and its logo goes home.
     await expect(page.locator(".tr-quote")).toContainText("Fixed practice price $100");
     await expect(page.locator('header.trial-top a[href="./"]')).toBeVisible();
@@ -26,9 +26,9 @@ for (const width of [320, 390, 768, 1280]) {
     await expect(button(/Normal/)).toBeVisible();
     // Phones: the price checks sit in a disclosure under the lesson.
     if (width < 720) await button(/Price checks/).click();
-    await button(/Signer C/).click();
+    await button(/^Arbitrum$/).click();
     await expect(fill).toBeEnabled();
-    await button(/Signer B/).click();
+    await button(/^Binance$/).click();
     await expect(fill).toBeDisabled();
     await button(/Restore normal/).click();
     await fill.click();

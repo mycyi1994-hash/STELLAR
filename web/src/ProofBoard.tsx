@@ -194,14 +194,14 @@ export function RecordedReceipts() {
           <ArrowUpRight size={15} />
         </a>
       ))}
-      <h3>Load test · {day(stress.runs[0].from)} · {span(stress.runs[0].from, stress.runs.at(-1)!.to)}</h3>
+      <h3>Scripted load test · {day(stress.runs[0].from)} · {span(stress.runs[0].from, stress.runs.at(-1)!.to)}</h3>
       <a
         className="board-line"
         href="https://github.com/mycyi1994-hash/STELLAR/blob/main/deployments/stress-testnet.json"
         target="_blank"
         rel="noreferrer"
       >
-        {stress.confirmed_total.toLocaleString("en-US")} confirmed · {stress.wallets.length} wallets · data file
+        {stress.confirmed_total.toLocaleString("en-US")} confirmed · {stress.wallets.length} scripted wallets, not users · data file
         <FileJson size={15} />
       </a>
     </section>

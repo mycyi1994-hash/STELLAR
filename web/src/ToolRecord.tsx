@@ -13,7 +13,7 @@ export const records = [
   ["hedge", "LP hedge", "Test hedge, open and close"],
   ["keeper", "Keeper", "A separate key settles"],
   ["launch", "Factory launch", "sAI created and funded"],
-  ["receipts", "Lending and load runs", "Blend loan and stress test"],
+  ["receipts", "Lending and load runs", "Blend loan and scripted load test"],
 ] as const;
 
 // The Blend loan demo's own steps (npm run blend -- --demo), found by what each one did.

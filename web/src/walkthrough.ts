@@ -49,6 +49,8 @@ export const LIMIT = 47.5;
 /** How far sMAG7 can fall before the loan reaches the limit: 1 - 40 / 47.5, about 16%. */
 export const FALL = Math.round((1 - LTV / LIMIT) * 100);
 export const loan = (s: State) => Math.floor((s.position * LTV) / 100);
+/** The three practice sources, named as in the live guard (the app calls them sources, never signers). */
+export const SOURCE_NAMES = ["Coinbase", "Binance", "Arbitrum"] as const;
 /** The simulated NVDA quotes (Coinbase, Binance, Arbitrum). With a source gap no two are within 3%. */
 export const nvda = (gap: boolean) => (gap ? [100, 104, 108] : [100, 100, 100]);
 /** The smallest gap between any two quotes, in percent of the lower one: the 2-of-3 rule needs it at most 3. */
@@ -62,7 +64,7 @@ export function hold(s: State) {
   if (s.fault === "closed") return "US market closed.";
   if (s.fault === "stale") return "Price 6 min old. Max 5 min.";
   const on = s.online.filter(Boolean).length;
-  if (on < 2) return on === 0 ? "No signers on. Need 2." : `Only ${on} of 3 signers on. Need 2.`;
+  if (on < 2) return on === 0 ? "No sources live. Need 2." : `Only ${on} of 3 sources live. Need 2.`;
   if (s.fault === "gap") return "No two NVDA prices within 3%.";
   return "";
 }

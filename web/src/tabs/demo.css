@@ -231,7 +231,7 @@
   .trial .demo-totals > span { padding: 8px 12px; }
   .trial .demo-totals b { font-size: 16px; }
   .trial .tr-signers { gap: 8px; }
-  .trial .tr-signers button { padding: 4px; }
+  .trial .tr-signers button { padding: 4px; gap: 6px; font-size: 13px; }
   .trial .tr-log { padding: 16px; margin-top: 16px; }
   /* the theme switch keeps only the button that changes the theme (as in the app header) */
   .trial .trial-top .theme-toggle button[aria-pressed="true"] { display: none; }

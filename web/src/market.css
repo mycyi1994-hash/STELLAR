@@ -48,6 +48,7 @@
 .mk-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 0; border: 0; background: none; text-align: left; color: var(--text); }
 .mk-sec-head h2 { margin: 0; font-size: var(--fs-h2); font-weight: 700; letter-spacing: -0.02em; }
 .mk-sec-head > span { color: var(--muted); font-size: var(--fs-sub); font-weight: 600; }
+.mk .mk-period { margin: -8px 0 0; color: var(--muted); font-size: var(--fs-sub); font-weight: 600; }
 .mk-sec-head.link-head { align-items: center; justify-content: flex-start; gap: 4px; }
 .mk-sec-head.link-head svg { color: var(--muted); }
 .mk-sec-head.link-head:hover svg { color: var(--text); }
