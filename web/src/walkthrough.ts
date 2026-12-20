@@ -16,12 +16,14 @@ export type State = {
   online: boolean[];
   history: string[];
   completed: boolean;
+  /** The loan steps were skipped on purpose. */
+  skipped: boolean;
 };
 export type Action =
   | { type: "buy"; amount: number }
   | { type: "fault"; value: Fault }
   | { type: "switch"; index: number }
-  | { type: "settle" | "cancel" | "borrow" | "repay" | "sell" };
+  | { type: "settle" | "cancel" | "borrow" | "repay" | "sell" | "skip" };
 
 export const unit = 10_000_000;
 export const initial: State = {
@@ -36,6 +38,7 @@ export const initial: State = {
   online: [true, true, true],
   history: [],
   completed: false,
+  skipped: false,
 };
 export const dollars = (n: number) =>
   "$" + (n / unit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -72,6 +75,7 @@ export function advance(s: State, a: Action): State {
         escrow: a.amount,
         completed: false,
         repaid: false,
+        skipped: false,
       });
     case "cancel":
       if (s.escrow) return record("Order cancelled · full refund", { cash: s.cash + s.escrow, escrow: 0 });
@@ -98,6 +102,10 @@ export function advance(s: State, a: Action): State {
     case "borrow":
       if (!s.position || s.debt || s.repaid || hold(s)) return s;
       return record(dollars(loan(s)) + " borrowed", { cash: s.cash + loan(s), debt: loan(s) });
+    case "skip":
+      // Borrowing is optional: skipping goes straight to the sell step.
+      if (!s.position || s.debt || s.repaid || pending) return s;
+      return record("Loan skipped", { repaid: true, skipped: true });
     case "repay":
       if (!s.debt) return s;
       return record("Debt repaid · sMAG7 unlocked", { cash: s.cash - s.debt, debt: 0, repaid: true });

@@ -264,3 +264,15 @@
 
 /* the ending: the activity list keeps the centred card's width */
 .trial .tr-stage.end + .tr-log { max-width: 560px; margin-inline: auto; }
+
+/* A skipped loan step: a dash on a plain ring, not a check */
+.trial .tr-steps li.done.skipped i { background: var(--panel); border: 1.5px dashed var(--line); color: var(--muted); }
+.trial .tr-steps li.done.skipped { color: var(--muted); }
+/* What happens if prices fall: plain, one line, above the borrow button */
+.trial .tr-risk { font-size: 14px; color: var(--text); padding: 10px 12px; border-radius: 12px; background: var(--soft); }
+/* The guard test is optional: a fold under the step */
+.trial details.tr-try > summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.trial details.tr-try > summary::-webkit-details-marker { display: none; }
+.trial details.tr-try > summary::before { content: "+"; display: grid; place-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); font-size: 13px; line-height: 1; }
+.trial details.tr-try[open] > summary::before { content: "−"; }
+@media (pointer: coarse) { .trial details.tr-try > summary { min-height: 44px; } }

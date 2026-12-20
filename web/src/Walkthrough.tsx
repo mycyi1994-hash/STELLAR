@@ -12,18 +12,18 @@ import {
   X,
 } from "lucide-react";
 import { advance, dollars, fee, hold, initial, loan, unit, type Fault } from "./walkthrough";
-import { createLabel, markPracticed, saveIntent } from "./handover";
+import { createLabel, markPracticed, passkeys, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
 
 // [id, full name (the button's accessible name), short visible label for narrow phones]
 const conditions: [Fault, string, string][] = [
   ["none", "Normal", "Normal"],
-  ["gap", "Price gap", "Gap"],
+  ["gap", "Sources disagree", "Disagree"],
   ["closed", "Weekend", "Weekend"],
-  ["stale", "Stale feed", "Stale"],
+  ["stale", "Old price", "Old"],
 ];
 const steps = ["Buy", "Fill", "Borrow", "Repay", "Sell", "Done"];
-// The simulated NVDA quotes (Coinbase, Binance, Arbitrum). In "Price gap" no two of the three are
+// The simulated NVDA quotes (Coinbase, Binance, Arbitrum). In "Sources disagree" no two of the three are
 // within 3% of each other, so the 2-of-3 rule holds the order, as the real guard would.
 const nvda = (gap: boolean) => (gap ? [100, 104, 108] : [100, 100, 100]);
 const shares = (n: number) => (n / (100 * unit)).toFixed(4);
@@ -180,11 +180,12 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
         {steps.map((v, i) => (
           <li
             key={v}
-            className={i < step ? "done" : i === step ? "now" : ""}
+            className={i < step ? (s.skipped && (i === 2 || i === 3) ? "done skipped" : "done") : i === step ? "now" : ""}
             aria-current={i === step ? "step" : undefined}
           >
-            <i>{i < step ? <Check size={16} strokeWidth={3} /> : i + 1}</i>
+            <i>{i < step ? (s.skipped && (i === 2 || i === 3) ? "–" : <Check size={16} strokeWidth={3} />) : i + 1}</i>
             <span>{v}</span>
+            {s.skipped && i < step && (i === 2 || i === 3) && <span className="tr-sr"> skipped</span>}
           </li>
         ))}
       </ol>
@@ -234,7 +235,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                   <b>
                     {shares(amount - fee(amount))} <em>sMAG7</em>
                   </b>
-                  <span>At $100 · fee {dollars(fee(amount))}</span>
+                  <span>Price $100 · fee {dollars(fee(amount))}</span>
                 </div>
                 {ready("Place buy order", () => send({ type: "buy", amount }))}
               </>
@@ -249,8 +250,8 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                   blocked ? "tr-state stop" : "tr-state",
                 )}
                 {why("Fills at the next price.")}
-                <div className="tr-field">
-                  <small id="tr-break">Test the guard</small>
+                <details className="tr-field tr-try" open={s.fault !== "none"}>
+                  <summary id="tr-break">What if a price is wrong?</summary>
                   <div className="tr-seg" role="group" aria-labelledby="tr-break">
                     {conditions.map(([id, title, short]) => (
                       <button
@@ -263,7 +264,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
                 {ready("Fill order", () => send({ type: "settle" }), !!blocked)}
                 <button className="tr-link" onClick={() => send({ type: "cancel" })}>
                   {sellQueued ? "Cancel & keep sMAG7" : "Cancel & refund " + dollars(s.escrow)}
@@ -273,7 +274,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
             {step === 2 && (
               <>
                 {h2("Borrow against your sMAG7")}
-                {why("Cash now. Your sMAG7 stays yours.", true)}
+                {why("Cash now. Your sMAG7 is locked until you repay.", true)}
                 <div className="tr-ltv">
                   <span className="tr-ltv-limit">Limit 47.5%</span>
                   <div
@@ -285,7 +286,11 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                   </div>
                   <span className="tr-ltv-now">40% of {dollars(s.position)}</span>
                 </div>
+                <p className="tr-risk">If sMAG7 falls about 16%, the loan hits the limit and Blend can sell part of your sMAG7.</p>
                 {ready("Borrow " + dollars(loan(s)), () => send({ type: "borrow" }), !!blocked)}
+                <button className="tr-link" onClick={() => send({ type: "skip" })}>
+                  Skip the loan
+                </button>
               </>
             )}
             {step === 3 && (
@@ -333,11 +338,11 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                   </p>
                 )}
                 <a className="cta" href="#market" onClick={() => saveIntent(!signedIn, amount / unit)}>
-                  {signedIn ? "Trade sMAG7" : createLabel()}
+                  {signedIn ? "Trade sMAG7" : "Set up a test account"}
                   <ArrowRight size={16} aria-hidden />
                 </a>
                 <p className="tr-next">
-                  {!signedIn && <span>Starts with $1,000 test USDC.</span>}
+                  {!signedIn && <span>{passkeys() ? "On Market, tap Create and confirm with your fingerprint or face." : "On Market, tap " + createLabel() + "."} Starts with $1,000 test USDC.</span>}
                   <a href="#studio/proof">See recorded trades</a>
                 </p>
               </>
@@ -447,10 +452,10 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
         </section>
       )}
       <details className="tr-assume">
-        <summary>Model assumptions</summary>
+        <summary>How practice differs</summary>
         <p>
-          Expired prior votes, flat prices, ample liquidity and no interest. The practice market is open any day. The public vault uses one relayer.
-          Balances show rounded cents.
+          Flat prices, no interest, and the market is always open. Real loans charge interest, and Blend can sell part of your sMAG7 if
+          prices fall. The live vault gets its prices from one relayer. Balances show rounded cents.
         </p>
       </details>
     </main>

@@ -68,3 +68,17 @@ test("the default $100 round trip ends at $999.40 after two 0.3% fees", () => {
 test("hold reasons use one duration style", () => {
   for (const fault of ["gap", "stale", "closed"]) assert.doesNotMatch(hold({ ...initial, fault }), /\d+s\b/);
 });
+
+test("the loan is optional: skipping goes straight to the sell step", () => {
+  const owned = run(initial, ["buy", "settle"]);
+  const skipped = advance(owned, { type: "skip" });
+  assert.equal(skipped.repaid, true);
+  assert.equal(skipped.skipped, true);
+  assert.equal(skipped.debt, 0);
+  assert.equal(skipped.cash, owned.cash);
+  assert.equal(advance(skipped, { type: "borrow" }), skipped);
+  assert.equal(advance(initial, { type: "skip" }), initial);
+  const sold = run(skipped, ["sell", "settle"]);
+  assert.equal(sold.completed, true);
+  assert.equal(advance(sold, { type: "buy", amount: 100 * unit }).skipped, false);
+});

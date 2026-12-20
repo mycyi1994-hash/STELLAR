@@ -13,7 +13,8 @@ for (const width of [320, 390, 768, 1280]) {
     await expect(button(/Signer A/)).toHaveCount(0);
     await button(/Place buy/).click();
     const fill = button(/Fill order/);
-    for (const name of [/Weekend/, /Price gap/, /Stale feed/]) {
+    await page.getByText("What if a price is wrong?").click();
+    for (const name of [/Weekend/, /Sources disagree/, /Old price/]) {
       await button(name).click();
       await expect(fill).toBeDisabled();
     }
@@ -30,7 +31,8 @@ for (const width of [320, 390, 768, 1280]) {
     await button(/Repay \$39.88/).click();
     await button(/Sell all/).click();
     // A sell queues like a buy; the guard can hold its fill.
-    await button(/Price gap/).click();
+    await page.getByText("What if a price is wrong?").click();
+    await button(/Sources disagree/).click();
     await expect(fill).toBeDisabled();
     await button(/Normal/).click();
     await fill.click();
