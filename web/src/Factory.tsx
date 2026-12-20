@@ -1,12 +1,12 @@
 import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
-import { ArrowRight, ArrowUpRight, Check, Clock3, Download, Library, LoaderCircle, Plus, ShieldCheck, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, ArrowUpRight, Check, Clock3, Download, Library, LoaderCircle, Plus, ShieldCheck, X } from "lucide-react";
 import { C, D7, NAMES, contractUrl, reader, txUrl } from "./chain";
 import { short } from "./lib";
-import { nyTime, until } from "./marketStatus";
+import { reopening } from "./marketStatus";
 import { policy } from "./riskMath";
 import { BRAND, Badge } from "./viz";
 import type { StudioProps } from "./Studio";
-import { callArgs, equal, Plan, presets, symbols, validate, Weights } from "./factoryPlan";
+import { callArgs, equal, issues, type Field, Plan, presets, symbols, Weights } from "./factoryPlan";
 import example from "../../deployments/factory-example-testnet.json";
 import { fitWeights, readRoute, registryRoute, vaultRoute, within } from "./directory";
 import { checkTemplate, factoryBehind, factoryId } from "./directoryTrust";
@@ -48,11 +48,11 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState("");
-  // The price check is the app's 10 s market read: "Waiting" until 15 s pass without one.
+  // The price check is the app's 10 s market read: "Waiting" until 20 s pass without one (the app-wide slow notice time).
   const [late, expire] = useState(false);
   useEffect(() => {
     if (market) return;
-    const timer = window.setTimeout(() => expire(true), 15000);
+    const timer = window.setTimeout(() => expire(true), 20000);
     return () => {
       clearTimeout(timer);
       expire(false);
@@ -97,7 +97,8 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
     };
   }, [draft]);
   const total = plan.weights_bps.reduce((a, b) => a + b, 0);
-  const problem = validate(plan);
+  const found = issues(plan);
+  const problem = Object.values(found)[0] ?? null;
   const patch = (changes: Partial<typeof draft>) => update({ ...draft, ...changes });
   function toggle(key: string) {
     const names = new Set(plan.components);
@@ -169,18 +170,37 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
     );
   // One status line above the action, in the app's one clock.
   const now = Date.now() / 1000;
-  const opens = market && Number(market.nav.next_open) > now ? Number(market.nav.next_open) : 0;
+  const opens = market ? reopening(market.nav.next_open, now) : null;
   const closed = !!market && market.nav.state !== 0;
   const status = !factoryId
     ? "No testnet factory configured · export the plan"
     : !market
       ? down ? "Testnet unreachable · retrying" : late ? "Testnet slow · retrying" : "Waiting for a live price check"
       : closed
-        ? opens ? "Opens " + nyTime(opens) + " · in " + until(opens, now) : "Market closed · save the plan"
+        ? opens ? "Opens " + opens : "Market closed · save the plan"
         : "";
-  // The weights' own problem is shown where they are edited; the summary names only the others.
+  // Each problem shows at its own field. The summary only points to the first field to fix, and never
+  // shows a figure computed from a value that is being fixed.
   const weightIssue = total !== 10000 || plan.weights_bps.some((w) => w <= 0);
-  const shown = problem && !problem.startsWith("Weights must") ? problem : "";
+  const names: Record<Field, string> = { ticker: "Ticker", stocks: "Choose your basket", weights: "", fee: "Base fee", days: "Rebalance every", seed: "Seed" };
+  const first = (Object.keys(found) as Field[]).find((f) => f !== "weights");
+  const focus = (f: Field) => {
+    const el = document.getElementById("o7-in-" + f);
+    el?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    el?.focus({ preventScroll: true });
+  };
+  const field = (f: Field) => ({
+    id: "o7-in-" + f,
+    "aria-invalid": found[f] ? true : undefined,
+    "aria-describedby": found[f] ? "o7-err-" + f : undefined,
+  });
+  const err = (f: Field) =>
+    found[f] && (
+      <p id={"o7-err-" + f} className="o7-field-err">
+        <AlertTriangle size={14} aria-hidden /> {found[f]}
+      </p>
+    );
+  const feeOk = !found.fee;
   // While the market is closed the plan file is the next step, so it takes the bright button.
   const saveFirst = closed && !!account && !review && !receipt;
   const cap = (n: number) => Math.round(policy(0n, 0n, n).cap / 100) + "%";
@@ -188,18 +208,17 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
   const equalOn = plan.components.length > 1 && !presets.some((p) => symbols.every((k) => weights[k] === (p.allocations as Weights)[k]))
     && symbols.every((k) => weights[k] === equal(plan.components)[k]);
   return (
-    <div className="o7-factory">
+    <div className="o7-factory o7-build">
       <StudioHead title="Build" sub="Your own index · testnet">
-          <button
+          <a
             className="chip in"
-            disabled={pending}
-            onClick={() => {
-              location.hash = registryRoute;
-            }}
+            href={registryRoute}
+            aria-disabled={pending || undefined}
+            onClick={(e) => pending && e.preventDefault()}
           >
-            <Library size={15} />
+            <Library size={15} aria-hidden />
             Vault directory
-          </button>
+          </a>
           {/* the demo vault is offered once it can be verified (after the factory update at market open) */}
           {!factoryBehind && (
             <button className="chip in" disabled={pending} onClick={() => open(example.creator, example.symbol)}>
@@ -215,7 +234,7 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
       <div className="o7-layout">
         <section className="main">
           <fieldset className="card basket-editor" disabled={pending || review}>
-            <h2>Choose your basket</h2>
+            <h2 id="o7-in-stocks" tabIndex={-1}>Choose your basket</h2>
             <div className="o7-presets st-seg">
               <button aria-pressed={equalOn} disabled={plan.components.length < 2} onClick={() => patch({ weights: equal(plan.components) })}>
                 Equal
@@ -236,7 +255,7 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
               <div role="status" className="o7-split">
                 <span>{plan.components.length} selected</span>
                 <span className="o7-total">
-                  <strong className={!weightIssue ? "up" : "down"}>
+                  <strong id="o7-err-weights" className={!weightIssue ? "up" : "down"}>
                     {total === 10000 ? (weightIssue ? "A stock is at 0%" : "100% allocated") : (total / 100).toFixed(2) + "% of 100%"}
                   </strong>
                   {total !== 10000 && total > 0 && (
@@ -286,11 +305,12 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                     </button>
                     <input
                       type="range"
+                      className="st-range"
                       aria-label={key + " allocation"}
                       aria-valuetext={weights[key] / 100 + "%"}
                       min={0}
                       max={10000}
-                      step={1}
+                      step={100}
                       value={weights[key]}
                       style={{ accentColor: BRAND[key], "--c": BRAND[key], "--p": weights[key] / 100 + "%" } as CSSProperties}
                       onChange={(e) => set(Number(e.target.value))}
@@ -298,6 +318,8 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                     <label className="o7-field">
                       <input
                         aria-label={key + " percent"}
+                        aria-invalid={weightIssue && (weights[key] <= 0 || total !== 10000) ? true : undefined}
+                        aria-describedby={weightIssue ? "o7-err-weights" : undefined}
                         inputMode="decimal"
                         type="number"
                         min="0"
@@ -315,6 +337,7 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                 );
               })}
             </div>
+            {err("stocks")}
           </fieldset>
           <fieldset className="card" disabled={pending || review}>
             <h2>Launch settings</h2>
@@ -324,7 +347,12 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                 <span className="o7-field o7-ticker">
                   <b aria-hidden>s</b>
                   <input
+                    {...field("ticker")}
                     aria-label="Ticker"
+                    autoCapitalize="characters"
+                    autoCorrect="off"
+                    autoComplete="off"
+                    spellCheck={false}
                     maxLength={9}
                     value={symbol.slice(1)}
                     onChange={(e) =>
@@ -332,12 +360,16 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                     }
                   />
                 </span>
+                {err("ticker")}
               </label>
               <label>
                 Seed
                 <span className="o7-field">
                   <input
+                    {...field("seed")}
+                    aria-label="Seed USDC"
                     type="number"
+                    inputMode="numeric"
                     min={25}
                     max={1000000}
                     value={seed}
@@ -345,12 +377,16 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                   />
                   USDC
                 </span>
+                {err("seed")}
               </label>
               <label>
                 Rebalance every
                 <span className="o7-field">
                   <input
+                    {...field("days")}
+                    aria-label="Rebalance every N days"
                     type="number"
+                    inputMode="numeric"
                     min={1}
                     max={365}
                     value={days}
@@ -358,12 +394,16 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                   />
                   days
                 </span>
+                {err("days")}
               </label>
               <label>
                 Base fee
                 <span className="o7-field">
                   <input
+                    {...field("fee")}
+                    aria-label="Base fee bps"
                     type="number"
+                    inputMode="numeric"
                     min={0}
                     max={100}
                     value={fee}
@@ -371,6 +411,7 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                   />
                   bps
                 </span>
+                {err("fee")}
               </label>
             </div>
           </fieldset>
@@ -379,23 +420,21 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
           <div className="card o7-summary">
             <div className="o7-split">
               <Titled inline title={review ? "Review launch" : "Allocation"}>
-                <ShieldCheck size={15} /> Each share is $100 at launch. Buy fees rise from {Number(fee) || 0} to {(Number(fee) || 0) + 100} bps as
-                the pool fills; 20% of fees fund a reserve. Issuance is capped at {cap(0)} of pool value, {cap(50)} at a 0.50% price gap.
+                <ShieldCheck size={15} /> Each {symbol.length > 2 ? symbol : "index token"} starts at $100. Buy fees rise
+                {feeOk ? " from " + Number(fee) + " to " + (Number(fee) + 100) + " bps" : " by 100 bps"} as the pool fills; 20% of fees fund a reserve. Issuance is capped at {cap(0)} of pool value, {cap(50)} at a 0.50% price gap.
               </Titled>
               <ImportPlan disabled={pending || review} apply={importPlan} />
               {!saveFirst && (
                 <button className="chip in" disabled={!!problem} onClick={() => download(plan)}>
-                  <Download size={14} /> JSON
+                  <Download size={14} aria-hidden /> Export
                 </button>
               )}
             </div>
             <dl className="o7-facts">
               <dt>Seed</dt>
-              <dd>{Number(seed).toLocaleString("en-US")} USDC</dd>
+              <dd>{found.seed ? "—" : Number(seed).toLocaleString("en-US") + " USDC"}</dd>
               <dt>Buy fee</dt>
-              <dd>
-                {Number(fee)}–{Number(fee) + 100} bps
-              </dd>
+              <dd>{feeOk ? Number(fee) + "–" + (Number(fee) + 100) + " bps" : "—"}</dd>
               {factoryId && (
                 <>
                   <dt>Factory</dt>
@@ -408,7 +447,7 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
               )}
             </dl>
             <p>
-              No shares bought · the first LP can lose the whole deposit.{" "}
+              The first pool funder can lose the whole deposit.{" "}
               <a href="#studio/risk">
                 Stress test <ArrowRight size={13} />
               </a>
@@ -418,9 +457,13 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
                 <Clock3 size={15} aria-hidden /> {status}
               </p>
             )}
-            {shown && (
+            {first && (
               <p role="alert" className="down">
-                {shown}
+                Fix{" "}
+                <button type="button" className="o7-fixlink" onClick={() => focus(first)}>
+                  {names[first]}
+                </button>{" "}
+                to continue.
               </p>
             )}
             {review && account && (

@@ -22,7 +22,7 @@ for (const width of [320, 390, 1280]) {
     await expect(page.locator(".allocation-track")).toContainText("101.00% of 100%");
     await expect(page.locator(".basket-editor").getByRole("button", { name: "Fix to 100%" })).toBeVisible();
     await expect(page.locator(".o7-summary [role=alert]")).toHaveCount(0);
-    const download = page.getByRole("button", { name: "JSON", exact: true });
+    const download = page.getByRole("button", { name: "Export", exact: true });
     await expect(download).toBeDisabled();
     await page.getByLabel("AMZN percent").fill("40");
     const [file] = await Promise.all([page.waitForEvent("download"), download.click()]);

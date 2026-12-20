@@ -49,7 +49,7 @@ for (const width of [320, 1160]) {
     await page.getByText("Replace draft").click();
     await expect(page.getByLabel("Ticker", { exact: true })).toHaveValue("AI");
     await expect(page.getByLabel("NVDA percent")).toHaveValue("50");
-    await page.getByRole("button", { name: "Vault directory" }).click();
+    await page.getByRole("link", { name: "Vault directory" }).click();
     await expect(page.getByRole("heading", { name: "Vault directory" })).toBeVisible();
     await page.getByRole("button", { name: "Recent", exact: true }).click();
     await page.getByRole("button", { name: "Clear recent" }).click();

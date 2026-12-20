@@ -36,8 +36,26 @@ function redirect() {
 }
 function current(): Page {
   redirect();
-  const page = location.hash.split("/")[1];
-  return (pages.includes(page) ? page : "factory") as Page;
+  // "#Studio/SDK/" reads as "#studio/sdk"; a page Studio does not have lands on Build, not on an error.
+  const tidy = location.hash.replace(/\/+$/, "");
+  const [root, seg, ...rest] = tidy.split("/");
+  const page = (seg ?? "").toLowerCase();
+  if (!pages.includes(page)) {
+    if (location.hash !== "#studio/factory") history.replaceState(history.state, "", "#studio/factory");
+    return "factory";
+  }
+  const clean = [root.toLowerCase(), page, ...rest].join("/");
+  if (clean !== location.hash) history.replaceState(history.state, "", clean);
+  return page as Page;
+}
+// Simulate opens the tool you used last (Guard lab or LP risk), for this tab session.
+const simKey = "orbit7.studio.sim";
+function lastSim(): string {
+  try {
+    return sessionStorage.getItem(simKey) === "risk" ? "risk" : "lab";
+  } catch {
+    return "lab";
+  }
 }
 export type StudioProps = { market: Market | null; account: Account | null; onboard: ReactNode;
   /** The app's market read failed outright (not just slow). */
@@ -58,12 +76,21 @@ function SimSwitch({ page }: { page: Page }) {
 
 export default function Studio(props: StudioProps) {
   const [page, select] = useState(current);
+  const [hash, setHash] = useState(() => location.hash);
   useEffect(() => {
     let last = "";
     function onChange() {
       if (!location.hash.startsWith("#studio")) return;
       const id = current();
       select(id);
+      setHash(location.hash);
+      if (id === "lab" || id === "risk") {
+        try {
+          sessionStorage.setItem(simKey, id);
+        } catch {
+          /* optional */
+        }
+      }
       const [, , sub, symbol] = location.hash.split("/");
       let title: string = tabOf(id)[1];
       if (id === "lab") title = "Guard lab";
@@ -86,8 +113,13 @@ export default function Studio(props: StudioProps) {
     <main className="view o7-studio">
       <nav aria-label="Studio tools" className="o7-switch">
         {tabs.map(([id, name, Icon, href]) => (
-          <a key={id} href={"#studio/" + href} aria-current={active === id ? "page" : undefined}>
-            <Icon size={16} />
+          <a
+            key={id}
+            href={"#studio/" + (id === "sim" ? lastSim() : href)}
+            // "page" only on the tab's own page; on a page below it (directory, a vault) the tab is the section
+            aria-current={active === id ? (id !== "build" || hash === "#studio/factory" ? "page" : "true") : undefined}
+          >
+            <Icon size={16} aria-hidden />
             {name}
           </a>
         ))}

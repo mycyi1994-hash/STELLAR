@@ -64,7 +64,7 @@
 @media (pointer: coarse) { .app[data-tab="studio"] .view .olab .olab-tour { min-height: 44px; } }
 
 /* ---------- Guard lab ---------- */
-.olab { font-variant-numeric: tabular-nums; --text-soft:#b5b5c6; --hold:#ffc577; }
+.olab { font-variant-numeric: tabular-nums; --hold:#ffc577; }
 .olab h1,.olab h2,.olab h3,.olab p,.olab dl,.olab dd { margin:0; }
 .olab button,.olab select { display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:10px 15px; border:1px solid #373748; background:var(--panel-2); color:var(--text); font:inherit; font-weight:700; font-size:14px; border-radius:22px; transition:background-color .18s,border-color .18s; }
 .olab button:enabled:hover,.olab select:enabled:hover { border-color:#77778c; }

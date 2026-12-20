@@ -26,6 +26,9 @@ export function vaultRoute(key: Identity) {
 export function readRoute(h: string): Identity | "directory" | "build" | "invalid" {
   if (h === registryRoute) return "directory";
   if (h === "#studio" || h === builderRoute || h === builderRoute + "/") return "build";
+  // Only #studio/factory/<creator>/<ticker> is a vault link. Any other Studio path is not a broken
+  // vault: Studio sends it to Build (the hash may still read "#studio/xyz" for this one render).
+  if (!/^#studio\/factory\//i.test(h)) return "build";
   const m = /^#studio\/factory\/([A-Z2-7]{56})\/(s[A-Z0-9]{2,9})$/.exec(h);
   if (!m) return "invalid";
   try {

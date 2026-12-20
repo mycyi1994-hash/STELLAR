@@ -19,27 +19,40 @@ export function equal(names: readonly string[]): Weights {
     names.map((name, i) => [name, Math.floor(10000 / names.length) + (i < 10000 % names.length ? 1 : 0)]),
   );
 }
-export function validate(p: Plan): string | null {
+// One message per field, so Build can show each next to its field (validate() keeps the first).
+export const messages = {
+  ticker: "Choose 2–9 uppercase letters or digits after s. MAG7 is reserved.",
+  stocks: "Choose at least two distinct stocks.",
+  weights: "Weights must be positive and add up to 100%.",
+  fee: "Base fee must be 0–100 basis points.",
+  days: "Choose a rebalance interval between 1 and 365 days.",
+  seed: "Seed with 25–1,000,000 whole test USDC.",
+} as const;
+export type Field = keyof typeof messages;
+/** Every problem in the plan, keyed by the field that causes it, in validate() order. */
+export function issues(p: Plan): Partial<Record<Field, string>> {
   const int = (x: number, low: number, high: number) => Number.isInteger(x) && x >= low && x <= high;
-  if (!/^s[A-Z0-9]{2,9}$/.test(p.symbol) || p.symbol === "sMAG7")
-    return "Choose 2–9 uppercase letters or digits after s. MAG7 is reserved.";
+  const out: Partial<Record<Field, string>> = {};
+  if (!/^s[A-Z0-9]{2,9}$/.test(p.symbol) || p.symbol === "sMAG7") out.ticker = messages.ticker;
   if (
     !int(p.components.length, 2, 7) ||
     new Set(p.components).size !== p.components.length ||
     p.components.some((k) => !symbols.some((s) => s === k))
   )
-    return "Choose at least two distinct stocks.";
+    out.stocks = messages.stocks;
   if (
     p.components.length !== p.weights_bps.length ||
     p.weights_bps.some((b) => !int(b, 1, 9999)) ||
     p.weights_bps.reduce((a, b) => a + b, 0) !== 10000
   )
-    return "Weights must be positive and add up to 100%.";
-  if (!int(p.fee_bps, 0, 100)) return "Base fee must be 0–100 basis points.";
-  if (!int(p.rebalance_interval, 86400, 365 * 86400) || p.rebalance_interval % 86400 !== 0)
-    return "Choose a rebalance interval between 1 and 365 days.";
-  if (!int(p.seed_usdc, 25, 1000000)) return "Seed with 25–1,000,000 whole test USDC.";
-  return null;
+    out.weights = messages.weights;
+  if (!int(p.fee_bps, 0, 100)) out.fee = messages.fee;
+  if (!int(p.rebalance_interval, 86400, 365 * 86400) || p.rebalance_interval % 86400 !== 0) out.days = messages.days;
+  if (!int(p.seed_usdc, 25, 1000000)) out.seed = messages.seed;
+  return out;
+}
+export function validate(p: Plan): string | null {
+  return Object.values(issues(p))[0] ?? null;
 }
 export function callArgs(plan: Plan, creator: string) {
   const problem = validate(plan);

@@ -15,8 +15,15 @@
 .app[data-tab="studio"] .o7-directory .dir-tabs { margin: 0; }
 .app[data-tab="studio"] .vault-allocation thead th { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .app[data-tab="studio"] .vault-allocation { font-variant-numeric: tabular-nums; }
-.app[data-tab="studio"] .view :is(.dir-addresses span, .dir-identity code) { font-family: var(--st-mono); font-size: 14px; font-weight: 400; letter-spacing: 0; }
+/* one address face: the label in the UI font, the address itself in mono (directory, vault check, full addresses) */
+.app[data-tab="studio"] .view :is(.dir-addresses code, .dir-identity code, .dir-recorded code) { font-family: var(--st-mono); font-size: 14px; font-weight: 400; letter-spacing: 0; background: none; padding: 0; color: inherit; }
+.app[data-tab="studio"] .view .dir-addresses code { margin-right: auto; margin-left: 6px; }
+.app[data-tab="studio"] .view .dir-recorded dd:has(> code) { display: flex; align-items: center; gap: 8px; }
+.app[data-tab="studio"] .view .dir-recorded dt:has(+ dd > code) { align-self: center; }
+.app[data-tab="studio"] .view .dir-recorded .weight-bar { margin-top: 8px; max-width: 320px; font-weight: 400; }
+.app[data-tab="studio"] .view .dir-symbol small.dir-fail { color: var(--red); font-size: 14px; }
 .app[data-tab="studio"] .o7-open input { border-radius: var(--st-r-sm); border-color: var(--line); }
+.app[data-tab="studio"] .o7-open input[aria-invalid="true"] { border-color: var(--red); }
 .app[data-tab="studio"] .o7-open input:focus { border-color: var(--accent); box-shadow: none; outline: 2px solid var(--st-gold); outline-offset: 2px; }
 .app[data-tab="studio"] .view .o7-directory .dir-open { border-radius: var(--st-r-sm); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); color: var(--accent-ink); font-size: 14px; min-height: 34px; align-items: center; }
 .app[data-tab="studio"] .view .o7-directory .dir-open:hover { background: var(--accent-soft); }
@@ -57,7 +64,7 @@
 .dir-symbol { overflow-wrap: anywhere; font-size: 19px; }
 .dir-symbol em { font-weight: 600; font-style: normal; font-size: 12px; color: var(--muted); background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; vertical-align: 3px; }
 .dir-symbol small { color: var(--muted); display: block; margin-top: 4px; }
-.dir-addresses span { display: flex; align-items: center; justify-content: space-between; font-size: 14px; max-width: 230px; gap: 8px; color: #c5cddb; }
+.dir-addresses span { display: flex; align-items: center; justify-content: space-between; font-size: 14px; max-width: 230px; gap: 8px; color: var(--muted); }
 [data-tab="studio"] .o7-directory .dir-open { display: inline-flex; gap: 5px; padding: 10px 14px; border: 1px solid #ffda3040; border-radius: 14px; color: var(--yellow); text-decoration: none; font-size: 14px; font-weight: 700; justify-self: start; }
 [data-tab="studio"] .dir-open:hover { background: #ffda300a; }
 @media (max-width: 760px) {

@@ -115,7 +115,7 @@
 .app[data-tab="studio"] .rk > .rk-book { border-radius: var(--st-r); }
 
 /* ---------- LP risk ---------- */
-.rk { display: grid; gap: 18px; font-variant-numeric: tabular-nums; --rk-muted: #aaaabc; }
+.rk { display: grid; gap: 18px; font-variant-numeric: tabular-nums; }
 .rk h1, .rk h2, .rk p, .rk dl, .rk dd { margin: 0; }
 .rk h1 { font-size: 34px; letter-spacing: -.04em; font-weight: 800; }
 .rk h2 { font-size: 16px; display: flex; align-items: center; gap: 9px; letter-spacing: -.025em; }
@@ -146,7 +146,7 @@
 .rk-gains { display: grid; grid-template-columns: 1fr 1fr .8fr; gap: 8px; margin-top: 16px; }
 .rk-gains div { display: grid; gap: 3px; align-content: start; }
 .rk-gains b { font-size: 28px; letter-spacing: -.04em; overflow-wrap: anywhere; }
-.rk-gains div:first-child b { color: var(--yellow); }
+.rk-gains div:first-child b { color: var(--accent-ink); }
 .rk-gains span { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--rk-muted); }
 .rk-gains i { display: inline-block; height: 3px; width: 15px; background: var(--yellow); border-radius: 999px; }
 .rk-gains div:nth-child(2) i { background: repeating-linear-gradient(90deg,#a7a7bd 0 4px,transparent 4px 6px); }

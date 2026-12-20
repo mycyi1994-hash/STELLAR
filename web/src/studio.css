@@ -59,21 +59,19 @@
   --st-seg: var(--panel-2);
   --st-seg-on: color-mix(in srgb, var(--text) 11%, var(--panel-2));
   --st-seg-shadow: none;
-  --st-card-shadow: none;
+  /* cards: the app's one card (Market's hairline and lift), in both themes */
+  --st-card-shadow: 0 1px 2px #0000000a, 0 18px 48px var(--card-shadow);
   --st-hover: color-mix(in srgb, var(--text) 6%, transparent);
   --st-border-strong: color-mix(in srgb, var(--text) 22%, var(--line));
   /* text colours: green and gold as ink, readable (>= 4.5:1) on white and on tinted panels */
   --st-ok: var(--green-ink);
-  --st-gold: var(--yellow);
+  --st-gold: var(--accent-ink);
 }
 :root[data-theme="light"] .app[data-tab="studio"] {
   --st-seg: color-mix(in srgb, var(--text) 5%, var(--bg));
   --st-seg-on: var(--panel);
   --st-seg-shadow: 0 1px 2px #2b230b24, 0 0 0 1px #2b230b0f;
-  --st-card-shadow: 0 1px 2px #2b230b0a, 0 8px 24px #2b230b08;
   --st-hover: color-mix(in srgb, var(--text) 5%, transparent);
-  --st-ok: color-mix(in srgb, var(--green-ink) 84%, #000);
-  --st-gold: color-mix(in srgb, var(--accent-ink) 86%, #000);
 }
 .app[data-tab="studio"] .o7-studio { --radius: var(--st-r); padding-top: 0; }
 
@@ -111,7 +109,9 @@
 /* a vault's own page keeps its symbol heading inside the card */
 
 /* ---------- cards ---------- */
-.app[data-tab="studio"] .o7-studio .card { border-radius: var(--st-r); border-color: var(--line); padding: 24px; box-shadow: var(--st-card-shadow); }
+.app[data-tab="studio"] .o7-studio .card { border-radius: var(--st-r); border-color: var(--hair); padding: 24px; box-shadow: var(--st-card-shadow); }
+/* one secondary grey in both themes: the app's --muted, never the old lavender literals */
+:is(.o7-studio, .round-info, .olab, .rk, .sdk-play) { --text-soft: var(--muted); --rk-muted: var(--muted); }
 .app[data-tab="studio"] .o7-studio :is(.card h2, .proof-board h2) {
   font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3;
 }
@@ -136,7 +136,7 @@
 .app[data-tab="studio"] .o7-studio .st-seg button {
   display: inline-flex; align-items: center; justify-content: center; flex: 1 1 auto; white-space: nowrap; text-decoration: none;
   min-height: 36px; padding: 0 12px; gap: 6px; border: 0; border-radius: 10px; background: transparent;
-  color: var(--muted); font-size: 14px; font-weight: 600; box-shadow: none; transition: color .15s, background-color .15s;
+  color: var(--muted); font-size: 14px; font-weight: 700; box-shadow: none; transition: color .15s, background-color .15s;
 }
 .app[data-tab="studio"] .o7-studio .st-seg button:hover:not(:disabled) { color: var(--text); border-color: transparent; }
 .app[data-tab="studio"] .o7-studio .st-seg button[aria-pressed="true"] {
@@ -169,7 +169,8 @@
 .app[data-tab="studio"] .o7-studio .icon-btn:hover:not(:disabled) { border-color: var(--st-border-strong); color: var(--text); }
 
 /* the bright action: same height and radius on every Studio page */
-.app[data-tab="studio"] .o7-studio .cta { min-height: 48px; padding: 11px 16px; border-radius: 14px; font-size: 16px; font-weight: 700; }
+.app[data-tab="studio"] .o7-studio .cta { min-height: 52px; padding: 11px 16px; border-radius: 14px; font-size: 16px; font-weight: 800; }
+@media (max-width: 600px) { .app[data-tab="studio"] .o7-studio .cta { min-height: 48px; } }
 
 /* ---------- stat strip: hairline-separated tiles in one bordered box ----------
    (Proof's .op-stats and Risk's .rk-book take the same box in operations.css and risk.css) */
@@ -213,18 +214,48 @@
 /* ---------- fields and sliders ---------- */
 .app[data-tab="studio"] .o7-field { border-radius: var(--st-r-sm); border-color: var(--line); }
 .app[data-tab="studio"] .o7-field:focus-within { border-color: var(--accent); box-shadow: none; outline: 2px solid var(--st-gold); outline-offset: 2px; }
-.app[data-tab="studio"] .o7-row input[type="range"] { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; }
-.app[data-tab="studio"] .o7-row input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--c, var(--accent)) var(--p, 0%), var(--line) 0);
+/* ---------- the one Studio slider (.st-range) ----------
+   Build's weights, the API gap limit, and (to adopt) Lab's and Risk's sliders. Set --p to the filled
+   share ("42%") and optionally --c to the fill colour. Track: 4 px, the rest in --muted (3:1 on the
+   card). Thumb: 16 px ring on desktop, 28 px inside a 44 px slider on touch. Focus: the app's 2 px ring
+   (#8a6500 light / yellow dark, >= 3:1 on the card). */
+.app[data-tab="studio"] .o7-studio input[type="range"].st-range {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 28px; margin: 0;
+  background: transparent; accent-color: var(--c, var(--yellow)); cursor: pointer;
 }
-.app[data-tab="studio"] .o7-row input[type="range"]::-webkit-slider-thumb {
+.app[data-tab="studio"] .o7-studio input[type="range"].st-range::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--c, var(--yellow)) var(--p, 0%), var(--muted) 0);
+}
+.app[data-tab="studio"] .o7-studio input[type="range"].st-range::-webkit-slider-thumb {
   -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 999px;
-  background: var(--panel); border: 2px solid var(--c, var(--accent)); box-shadow: 0 1px 3px #00000033;
+  background: var(--panel); border: 2px solid var(--c, var(--yellow)); box-shadow: 0 1px 3px #00000033;
 }
-.app[data-tab="studio"] .o7-row input[type="range"]::-moz-range-track { height: 4px; border-radius: 999px; background: var(--line); }
-.app[data-tab="studio"] .o7-row input[type="range"]::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--c, var(--accent)); }
-.app[data-tab="studio"] .o7-row input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius: 999px; background: var(--panel); border: 2px solid var(--c, var(--accent)); }
-.app[data-tab="studio"] .o7-row input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 999px; }
+.app[data-tab="studio"] .o7-studio input[type="range"].st-range::-moz-range-track { height: 4px; border-radius: 999px; background: var(--muted); }
+.app[data-tab="studio"] .o7-studio input[type="range"].st-range::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--c, var(--yellow)); }
+.app[data-tab="studio"] .o7-studio input[type="range"].st-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 999px; background: var(--panel); border: 2px solid var(--c, var(--yellow)); }
+.app[data-tab="studio"] .o7-studio input[type="range"].st-range:focus-visible { outline: 2px solid var(--yellow); outline-offset: 2px; border-radius: 999px; }
+.app[data-tab="studio"] .o7-studio input[type="range"].st-range:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 600px), (pointer: coarse) {
+  .app[data-tab="studio"] .o7-studio input[type="range"].st-range { height: 44px; }
+  .app[data-tab="studio"] .o7-studio input[type="range"].st-range::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -12px; border-width: 3px; }
+  .app[data-tab="studio"] .o7-studio input[type="range"].st-range::-moz-range-thumb { width: 22px; height: 22px; border-width: 3px; }
+}
+
+/* ---------- a field the user must fix: red border, the reason right under it ---------- */
+.app[data-tab="studio"] .o7-studio .o7-field:has(input[aria-invalid="true"]) { border-color: var(--red); }
+.app[data-tab="studio"] .o7-studio .o7-field-err { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--red); font-size: 14px; line-height: 1.45; font-weight: 600; }
+.app[data-tab="studio"] .o7-studio .o7-field-err svg { flex: none; margin-top: 2px; }
+[data-theme="light"] .app[data-tab="studio"] .o7-factory p.o7-field-err { color: var(--red); }
+/* the summary's pointer to the field to fix */
+.app[data-tab="studio"] .o7-studio .o7-fixlink { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ---------- one name per page: the active tab names Build and API, so their h1 is kept for the outline only ---------- */
+.app[data-tab="studio"] .o7-studio :is(.o7-build, .sdk-play) > .st-head h1,
+.app[data-tab="studio"] .o7-studio .st-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.app[data-tab="studio"] .o7-studio :is(.o7-build, .sdk-play) > .st-head { align-items: center; }
+.app[data-tab="studio"] .o7-studio :is(.o7-build, .sdk-play) > .st-head .st-head-text { flex-basis: 240px; }
 
 /* ---------- page fixes ---------- */
 /* Factory */
@@ -314,12 +345,6 @@
 /* bold inside 600-weight text: 700, not the browser's "bolder" (900) */
 .app[data-tab="studio"] .o7-studio .board-line b { font-weight: 700; }
 
-/* ---------- Factory weights: a 28 px thumb on a 44 px slider on phones and touch screens ---------- */
-@media (max-width: 600px), (pointer: coarse) {
-  .app[data-tab="studio"] .o7-row input[type="range"] { height: 44px; }
-  .app[data-tab="studio"] .o7-row input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -12px; border-width: 3px; }
-  .app[data-tab="studio"] .o7-row input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; border-width: 3px; }
-}
 /* phones: name, percent and remove on one row, the slider under them at full width */
 @media (max-width: 600px) {
   .app[data-tab="studio"] .o7-row {
@@ -328,7 +353,6 @@
   }
   .app[data-tab="studio"] .o7-row.is-off { grid-template-areas: "name name x"; }
   .app[data-tab="studio"] .o7-row > .o7-name { grid-area: name; min-height: 44px; }
-  .app[data-tab="studio"] .o7-row > input[type="range"] { grid-area: range; }
   .app[data-tab="studio"] .o7-row > .o7-field { grid-area: pct; padding-inline: 10px; }
   .app[data-tab="studio"] .o7-row > .icon-btn { grid-area: x; justify-self: end; }
   .app[data-tab="studio"] .o7-row .o7-field input { font-size: 16px; }
@@ -460,7 +484,7 @@
 .o7-factory small,
 .o7-factory p {
   font-size: 14px;
-  color: #a7a7b9;
+  color: var(--muted);
   line-height: 1.55;
 }
 .o7-factory p {
@@ -589,7 +613,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #aaaabd;
+  color: var(--muted);
 }
 .o7-facts dd {
   text-align: right;
@@ -714,7 +738,7 @@
   background: var(--panel-2);
   border: 1px solid var(--line);
   font-size: 12px;
-  color: #a6a6b8;
+  color: var(--muted);
 }
 .o7-trip b {
   display: block;
@@ -738,7 +762,7 @@
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  color: #a6a6b8;
+  color: var(--muted);
 }
 .o7-checks > summary::-webkit-details-marker {
   display: none;
@@ -781,7 +805,7 @@
 .o7-studio summary::marker { color: var(--yellow); }
 .o7-studio .tool-status {
   display: grid; gap: 5px; padding: 14px 16px; border-left: 3px solid var(--yellow);
-  background: #ffda300a; border-radius: 0 14px 14px 0; color: #d2d8e1; font-size: 14px; line-height: 1.5;
+  background: #ffda300a; border-radius: 0 14px 14px 0; color: var(--muted); font-size: 14px; line-height: 1.5;
 }
 .tool-status strong { font-size: 16px; color: var(--yellow); line-height: 1.35; }
 .o7-studio .tool-status.open { background: #46ebaa0a; border-color: var(--green); }
@@ -838,9 +862,8 @@
 .o7-studio .audit-cell[aria-pressed] { min-height: 40px; font-family: inherit; cursor: pointer; }
 .o7-studio .audit-cell[aria-pressed=true], .o7-studio .audit-cell[aria-pressed]:hover { border-color: var(--text); }
 .round-info { display: grid; gap: 3px; font-size: 14px; border-radius: 14px; background: var(--bg); padding: 12px; overflow-wrap: anywhere; }
-.round-info span { color: #c5cdd7; }
+.round-info span { color: var(--muted); }
 @media (max-width: 930px) {
-  .o7-studio .o7-row input[type=range] { height: 44px; }
   .o7-studio .o7-row .o7-field { min-height: 42px; }
   .o7-studio .tool-record { padding: 0 17px; }
   .o7-studio .tool-record > summary { padding: 16px 0; font-size: 16px; }
@@ -863,11 +886,6 @@
 }
 .app[data-tab="studio"] .o7-factory .o7-total { display: inline-flex; align-items: center; gap: 10px; }
 .app[data-tab="studio"] .o7-factory .o7-total .chip { min-height: 32px; }
-/* desktop slider track: 3:1 against the card */
-.app[data-tab="studio"] .o7-row input[type="range"]::-webkit-slider-runnable-track {
-  background: linear-gradient(90deg, var(--c, var(--accent)) var(--p, 0%), var(--muted) 0);
-}
-.app[data-tab="studio"] .o7-row input[type="range"]::-moz-range-track { background: var(--muted); }
 /* a stock outside the basket is one button: anywhere on the row adds it */
 .app[data-tab="studio"] .o7-studio button.o7-row.is-off {
   width: 100%; grid-template-columns: minmax(0, 1fr) 32px; grid-template-areas: none; padding: 0 8px 0 0;
@@ -901,3 +919,27 @@
 .app[data-tab="studio"] .o7-studio .tool-record > summary::-webkit-details-marker { display: none; }
 .app[data-tab="studio"] .o7-studio .tool-record[open] > summary > svg { transform: rotate(180deg); }
 @media (max-width: 600px) { .app[data-tab="studio"] .o7-factory .basket-editor .o7-presets { margin-top: 12px; } }
+/* Build head on phones: the subtitle and the directory link share one row (the h1 is in the tab) */
+@media (max-width: 600px) {
+  .app[data-tab="studio"] .o7-studio .o7-build > .st-head { flex-wrap: nowrap; gap: 12px; }
+  .app[data-tab="studio"] .o7-studio .o7-build > .st-head .st-head-text { flex: 1 1 0; }
+  .app[data-tab="studio"] .o7-studio .o7-build > .st-head .st-head-act { flex: none; }
+}
+/* Allocation: Import and Export stay on the title's row down to 390 */
+@media (max-width: 420px) {
+  .app[data-tab="studio"] .o7-studio .o7-summary > .o7-split { gap: 6px; }
+  .app[data-tab="studio"] .o7-studio .o7-summary > .o7-split .chip.in { padding-inline: 9px; }
+}
+/* Launch settings: a field's error grows only its own cell; the other fields keep their height */
+.app[data-tab="studio"] .o7-studio .o7-inputs { align-items: start; }
+.app[data-tab="studio"] .o7-studio .o7-inputs label { align-content: start; }
+/* one spacing rhythm with the app: 20 px between cards (16 on phones) on Build, the directory, a vault and API */
+.app[data-tab="studio"] .o7-studio .o7-layout { gap: 20px; }
+.app[data-tab="studio"] .o7-studio .o7-layout > section.main { display: grid; gap: 20px; align-content: start; }
+.app[data-tab="studio"] .o7-studio .sdk-play, .app[data-tab="studio"] .o7-studio .sdk-play .sdk-grid { gap: 20px; }
+@media (max-width: 760px) {
+  .app[data-tab="studio"] .o7-studio .sdk-play, .app[data-tab="studio"] .o7-studio .sdk-play .sdk-grid { gap: 16px; }
+}
+@media (max-width: 600px) {
+  .app[data-tab="studio"] .o7-studio :is(.o7-factory, .o7-layout, .o7-layout > section.main) { gap: 16px; }
+}

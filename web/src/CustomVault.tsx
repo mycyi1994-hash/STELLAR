@@ -189,7 +189,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
               {m.components.map(c => <i key={c.symbol} style={{background: BRAND[c.symbol], width: c.weight_bps/100 + "%"}}/>)}
             </div>
             <table className="vault-allocation" aria-label="Basket weights">
-              <thead><tr><th>Stock</th><th>Current</th><th>Target</th><th>Diff. (pp)</th></tr></thead>
+              <thead><tr><th>Stock</th><th>Current</th><th>Target</th><th>Drift (pts)</th></tr></thead>
               <tbody>
                 {m.components.map((c, i) => {
                   const delta = (c.weight_bps - weights[i]) / 100;
@@ -291,13 +291,15 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
                 <input
                   inputMode="decimal"
                   placeholder="0.00"
+                  aria-invalid={qty && !allowed ? true : undefined}
+                  aria-describedby={qty && !allowed ? "vault-amount-err" : undefined}
                   disabled={!!review}
                   value={qty}
                   onChange={(e) => edit(e.target.value)}
                 />
               </label>
               {qty && !allowed && (
-                <small role="alert">
+                <small role="alert" id="vault-amount-err" className="down">
                   {amount > (available ?? 0n)
                     ? "Insufficient balance."
                     : action === "Buy" && amount > 10000000000n
@@ -313,7 +315,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
               )}
               <p>
                 {action.endsWith("LP")
-                  ? "LPs bear index gains. Withdrawals require sufficient remaining equity and a live price."
+                  ? "LP units lose value when the index rises. Withdrawals need a live price and enough pool value left."
                   : "Orders settle against the next qualifying price after 20 seconds. Price and fee can change before settlement. Use Settle once ready."}
               </p>
               {review ? (

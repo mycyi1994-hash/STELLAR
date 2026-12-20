@@ -1,12 +1,12 @@
 import { money, short, useNarrow } from "./lib";
 import { NetStatus, isNetError } from "./ui";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Braces, Check, CodeXml, Copy, Download, ExternalLink, LoaderCircle, Play, Terminal } from "lucide-react";
 import { Orbit7, collateralCheck, SYMBOLS, jsonReplacer, reasonName, verifyVerdict, type Verdict, type NavInfo, type PriceData, type Symbol as Ticker } from "../../sdk/src";
 import recording from "../../sdk/test/recording.json";
 import pkg from "../../sdk/package.json";
 import { contractUrl } from "./chain";
-import { StudioHead, isSlow, plainError, utcTime } from "./ToolRecord";
+import { StudioHead, isSlow, plainError } from "./ToolRecord";
 import { nyTime } from "./marketStatus";
 import "./playground.css";
 
@@ -19,9 +19,9 @@ const install = packed
   : "npm pack ./sdk && npm install ./" + file;
 const endpoints = {
   price: ["Price", "guard", "lastprice", "Read one stock in USD. A blank quote (null) means you should wait."],
-  verdict: ["Basket check", "guard", "verdict", "Inspect all seven feed pairs. Use the prices only if reason is zero."],
-  config: ["Limits", "guard", "config", "Discover the clock, the three sources and the freshness and gap limits."],
-  credit: ["Collateral check", "navfeed", "lastprice", "Check seven feed pairs, vault NAV and the lending quote together. A mismatch or stale read blocks the result. This does not grant a loan."],
+  verdict: ["Basket check", "guard", "verdict", "Inspect all seven feed pairs and their source gaps. Use the prices only if reason is zero."],
+  config: ["Limits", "guard", "config", "Read the clock, the three sources, and the price age and source gap limits."],
+  credit: ["Collateral check", "navfeed", "lastprice", "Check seven feed pairs, vault NAV and the lending quote together. Sources that disagree or an old price block the result. This does not grant a loan."],
   nav: ["NAV", "vault", "nav_info", "Check live before using NAV and tradable before placing a new buy."],
   assets: ["Constituents", "vault", "components", "Inspect the basket's weights and paired prices. Check the guard before using quotes."],
   pool: ["Liquidity", "vault", "pool", "Inspect assets, holder claims and pool value. Dollar and share amounts use seven decimals."],
@@ -61,7 +61,7 @@ function describe(method: Method, data: unknown) {
   if (Array.isArray(data)) {
     // The one number a builder wants from the list: the widest gap between paired prices.
     const top = (data as { symbol: string; gap_bps: number }[]).reduce((a, b) => (Number(b.gap_bps) > Number(a.gap_bps) ? b : a), data[0]);
-    return top && "gap_bps" in top ? `${data.length} components · max gap ${(Number(top.gap_bps) / 100).toFixed(2)}% (${top.symbol})` : `${data.length} components`;
+    return top && "gap_bps" in top ? `${data.length} components · largest source gap ${(Number(top.gap_bps) / 100).toFixed(2)}% (${top.symbol})` : `${data.length} components`;
   }
   const d = data as Record<string, unknown>;
   if (method === "credit") return String(d.reason);
@@ -70,7 +70,7 @@ function describe(method: Method, data: unknown) {
   if (method === "verdict") return "Guard · " + reasonName(Number(d.reason));
   if (method === "nav") return d.live ? usd8(d.nav) : reasonName(Number(d.blocked_by));
   if (method === "pool") return `${Number(d.exposure_bps) / 100}% exposure`;
-  return `${Number(d.max_gap_bps) / 100}% gap limit`;
+  return `${Number(d.max_gap_bps) / 100}% source gap limit`;
 }
 
 // These three recordings use decimal strings only for integer fields.
@@ -88,7 +88,7 @@ function CheckResult({ verdict, limit, captured }: { verdict: Verdict; limit: nu
   const result = verifyVerdict(verdict, { max_gap_bps: limit, max_age: 300n, check_max_age: 172800n }, at);
   return <div className="sdk-check">
     <div className="sdk-line">
-      <b>App policy at read time</b>
+      <b>Your limit at read time</b>
       <span className={result.accepted ? "up" : "down"}>{result.reason}</span>
     </div>
     {SYMBOLS.map((s, i) => {
@@ -114,8 +114,8 @@ function CopyText({ text, name }: { text: string; name: string }) {
     }
     setTimeout(() => set("ready"), 2200);
   }}>
-    {state === "done" ? <Check size={15} /> : <Copy size={15} />}
-    {state === "blocked" ? "Select text to copy" : state === "done" ? "Copied" : "Copy"}
+    {state === "done" ? <Check size={15} aria-hidden /> : <Copy size={15} aria-hidden />}
+    <span role="status">{state === "blocked" ? "Select text to copy" : state === "done" ? "Copied" : "Copy"}</span>
   </button>;
 }
 
@@ -186,13 +186,13 @@ console.log(result);`;
   }
   const compact = useNarrow("(max-width: 960px)");
   const switchTo = (key: Method) => { if (key !== method) { reset(); choose(key); } };
-  return <section className="sdk-play" aria-label="Developer playground">
-    <StudioHead title="API" sub="Read-only · no wallet" />
+  return <section className="sdk-play" aria-label="API">
+    <StudioHead title="API" sub="Read-only contract calls · no wallet" />
     <div className="sdk-install" role="group" aria-label="Install SDK">
       <strong>@orbit7/sdk {pkg.version}</strong>
       <code>{install}</code>
       <CopyText name="install command" text={install} />
-      {packed && <a href={`./${file}`} download><Download size={14} /> Download</a>}
+      {packed && <a href={`./${file}`} download><Download size={14} aria-hidden /> Download .tgz</a>}
     </div>
     <div className="sdk-grid">
       {compact ? <label className="sdk-select">
@@ -210,8 +210,9 @@ console.log(result);`;
       </nav>}
       <article className="card sdk-work">
         <div className="sdk-line">
-          <h3><CodeXml size={17} />{name}</h3>
-          <a href={contractUrl(contract)} title={fn + " on " + contract} target="_blank" rel="noreferrer">{short(contract)} <ExternalLink size={13} /></a>
+          <h2><CodeXml size={17} aria-hidden />{name}</h2>
+          {/* the contract function, visible (it was only a tooltip) */}
+          <a href={contractUrl(contract)} title={contract} target="_blank" rel="noreferrer"><code>{fn}()</code> · {short(contract)} <ExternalLink size={13} aria-hidden /></a>
         </div>
         <p>{explanation}</p>
         {method === "price" && <div className="sdk-tickers" role="group" aria-label="Stock ticker">
@@ -220,8 +221,9 @@ console.log(result);`;
           }}>{t}</button>)}
         </div>}
         {method === "verdict" && <label className="sdk-policy">
-          <span>App gap limit</span><strong>{limit} bp · {(limit / 100).toFixed(2)}%</strong>
-          <input type="range" min={1} max={300} step={1} value={limit} aria-label="App gap limit in basis points"
+          <span>Your source gap limit</span><strong>{limit} bp · {(limit / 100).toFixed(2)}%</strong>
+          <input type="range" className="st-range" min={1} max={300} step={1} value={limit} aria-label="Your source gap limit in basis points"
+            aria-valuetext={limit + " bp, " + (limit / 100).toFixed(2) + "%"} style={{ "--p": ((limit - 1) / 299) * 100 + "%" } as CSSProperties}
             onChange={event => setLimit(Number(event.target.value))} />
         </label>}
         <button className="cta" disabled={pending} onClick={() => read()}>
@@ -236,7 +238,7 @@ console.log(result);`;
       </article>
       <article className="card sdk-response" aria-busy={pending}>
         <div className="sdk-line">
-          <h3><Braces size={18} /> Response</h3>
+          <h2><Braces size={18} aria-hidden /> Response</h2>
           {live && <CopyText text={raw} name="response" />}
         </div>
         <div role="status">
@@ -252,7 +254,7 @@ console.log(result);`;
               <b className="up">Testnet read</b>
               <span>{live.duration} ms</span>
             </div>
-            <time dateTime={live.at}>{utcTime(Date.parse(live.at) / 1000, true)}</time>
+            <time dateTime={live.at}>Read {nyTime(Date.parse(live.at) / 1000, { date: true })}</time>
             <div className="sdk-value">{live.closed ? "null" : describe(method, live.data)}</div>
             {live.closed && <div className="tool-status held sdk-closed">
               <span>{live.closed}</span>
@@ -266,12 +268,13 @@ console.log(result);`;
         {method === "verdict" && live &&
           <CheckResult verdict={live.data as Verdict} limit={limit} captured={live.at} />}
         {live && <details className="sdk-payload" open={!compact && lines <= 20}>
-          <summary title={bigints(raw)}>Raw JSON</summary>
+          <summary>Raw JSON</summary>
+          {bigints(raw) && <p className="sdk-sample">{bigints(raw)}</p>}
           <pre tabIndex={0} aria-label="JSON result">{raw}</pre>
         </details>}
         {!live && example && <details className="sdk-payload">
-          <summary title={bigints(sampleRaw)}>Example JSON</summary>
-          <p className="sdk-sample">Recorded {utcTime(Date.parse(recording.capturedAt) / 1000, true)} · {describe(method, sample)}</p>
+          <summary>Example JSON</summary>
+          <p className="sdk-sample">Recorded {nyTime(Date.parse(recording.capturedAt) / 1000, { date: true })} · {describe(method, sample)}{bigints(sampleRaw) ? ". " + bigints(sampleRaw) : ""}</p>
           {method === "verdict" && <CheckResult verdict={recordedVerdict} limit={limit} captured={recording.capturedAt} />}
           <pre tabIndex={0} aria-label="Example JSON">{sampleRaw}</pre>
         </details>}

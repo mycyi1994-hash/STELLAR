@@ -35,16 +35,40 @@ import {
   within,
 } from "./directory";
 import { checkEntry, factoryBehind, factoryId, launches } from "./directoryTrust";
-import { nyTime } from "./marketStatus";
+import { nyTime, reopening } from "./marketStatus";
+import { BRAND } from "./viz";
 import type { StudioProps } from "./Studio";
 import example from "../../deployments/factory-example-testnet.json";
 import "./directory.css";
 import keeper from "../../deployments/keeper-testnet.json";
 import plan from "../../docs/factory-example.json";
-import { CopyButton, NetStatus } from "./ui";
-import { StudioHead, isSlow, utcTime, plainError } from "./ToolRecord";
+import { NetStatus } from "./ui";
+import { StudioHead, isSlow, plainError } from "./ToolRecord";
 
 type Entry = VaultKey | Launch;
+
+/** Copy an address; the result is announced ("Copied") as well as shown on the icon. */
+function CopyAddr({ text, label }: { text: string; label: string }) {
+  const [state, set] = useState<"" | "Copied" | "Copy failed. Select the address to copy it.">("");
+  useEffect(() => {
+    if (!state) return;
+    const t = setTimeout(() => set(""), 2000);
+    return () => clearTimeout(t);
+  }, [state]);
+  return (
+    <>
+      <button
+        className="icon-btn sm"
+        aria-label={label}
+        title={label}
+        onClick={() => navigator.clipboard.writeText(text).then(() => set("Copied"), () => set("Copy failed. Select the address to copy it."))}
+      >
+        {state === "Copied" ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+      </button>
+      <span role="status" className="st-sr">{state}</span>
+    </>
+  );
+}
 const ownerKey = (key: Identity) => key.creator + "/" + key.symbol;
 // A scan window in ledgers, as time: one testnet ledger closes about every 5 s.
 const span = (ledgers: number) => {
@@ -128,15 +152,18 @@ function DirRow({ k, wallet, saved, toggle }: { k: Entry; wallet?: string; saved
           {v.checked ? <><b>Verified</b> · {v.checked}</> : v.recorded ? v.recorded.join(" · ") + " · recorded" : ""}
           {"seed" in k && (v.checked || v.recorded ? " · " : "") + "Seed " + usd7(k.seed, 0)}
         </small>
+        {/* the launch time in the app's one clock (it was a UTC tooltip on the receipt icon) */}
+        {"at" in k && <small>Created {nyTime(Date.parse(k.at) / 1000, { date: true })}</small>}
+        {v.failed && <small className="dir-fail" role="alert">{v.failed}</small>}
       </div>
       <div className="dir-addresses">
-        <span title={k.creator + " · tickers can repeat, so check the creator"}>Creator {short(k.creator)}<CopyButton text={k.creator} label={"Copy creator of "+k.symbol}/></span>
-        <span title={k.vault}>Vault {short(k.vault)}<CopyButton text={k.vault} label={"Copy vault of "+k.symbol}/></span>
+        <span title={k.creator}>Creator <code>{short(k.creator)}</code><CopyAddr text={k.creator} label={"Copy creator of "+k.symbol}/></span>
+        <span title={k.vault}>Vault <code>{short(k.vault)}</code><CopyAddr text={k.vault} label={"Copy vault of "+k.symbol}/></span>
       </div>
       <div className="dir-actions">
         {!v.checked && factoryBehind && <span className="dir-wait">Verifies at market open</span>}
         {!v.checked && !factoryBehind && (
-          <button className="chip in" disabled={v.busy} title={v.failed || undefined} onClick={v.verify}>
+          <button className="chip in" disabled={v.busy} onClick={v.verify}>
             {v.busy ? "Checking…" : v.failed ? <><AlertTriangle size={14} aria-hidden /> Can't verify · Retry</> : "Verify basket"}
           </button>
         )}
@@ -147,7 +174,7 @@ function DirRow({ k, wallet, saved, toggle }: { k: Entry; wallet?: string; saved
           <a
             className="icon-btn sm"
             href={txUrl(k.tx)}
-            title={"Created " + utcTime(Date.parse(k.at) / 1000)}
+            title="Creation transaction"
             target="_blank"
             rel="noreferrer"
             aria-label={"Creation transaction for " + k.symbol + " by " + short(k.creator)}
@@ -214,7 +241,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
   const saved = keys(library.saved);
   return (
     <div className="o7-factory">
-      <StudioHead title="Vault directory" />
+      <StudioHead title="Vault directory" sub="Index vaults launched on testnet" />
       <section className="card o7-directory">
         <div className="o7-split">
           <div className="o7-presets st-seg dir-tabs">
@@ -246,7 +273,7 @@ export function VaultDirectory({ wallet }: { wallet?: string }) {
                 <>
                   <small>
                     {result
-                      ? (result.partial ? "First 200 · " : "") + span(result.ledgers).replace(/^last/, "Last")
+                      ? (result.partial ? "First 200 launches" : "Launches") + " in the " + span(result.ledgers) + " · tickers can repeat, check the creator"
                       : "Reading Stellar testnet…"}
                   </small>
                   <button
@@ -348,8 +375,8 @@ function Bookmark({ item, wallet }: { item: VaultKey; wallet?: string }) {
             {saved ? "Saved" : "Save"}
           </button>
           <button className="chip in" onClick={share}>
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            {copied ? "Copied" : "Copy link"}
+            {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+            <span role="status">{copied ? "Copied" : "Copy link"}</span>
           </button>
           <a className="chip in" href={registryRoute}>
             Vault directory
@@ -406,7 +433,7 @@ export function VerifiedVault({ entry, market, account, onboard, receipt }: Vaul
   // The record's own plan, labelled as such, so a failed check still shows what the vault holds.
   const recordedPlan = entry !== "invalid" && entry.creator === example.creator && entry.symbol === example.symbol;
   const now = Date.now() / 1000;
-  const opens = market && market.nav.state !== 0 && Number(market.nav.next_open) > now ? Number(market.nav.next_open) : 0;
+  const opens = market && market.nav.state !== 0 ? reopening(market.nav.next_open, now) : null;
   if (!item)
     return (
       <div className="o7-factory">
@@ -427,7 +454,7 @@ export function VerifiedVault({ entry, market, account, onboard, receipt }: Vaul
             <span>
               {symbol} verifies after the factory update at market open.
               {/* the second line keeps its room while the market read arrives (or never does) */}
-              <small>{opens ? "Opens " + nyTime(opens) : "\u00a0"}</small>
+              <small>{opens ? "Opens " + opens : "\u00a0"}</small>
             </span>
           </p>
         ) : problem ? (
@@ -451,11 +478,16 @@ export function VerifiedVault({ entry, market, account, onboard, receipt }: Vaul
         {recordedPlan && (
           <dl className="dir-recorded">
             <dt>Recorded plan · not verified</dt>
-            <dd>{plan.components.map((k, i) => k + " " + plan.weights_bps[i] / 100 + "%").join(" · ")}</dd>
+            <dd>
+              {plan.components.map((k, i) => k + " " + plan.weights_bps[i] / 100 + "%").join(" · ")}
+              <span className="weight-bar" aria-hidden>
+                {plan.components.map((k, i) => <i key={k} style={{ background: BRAND[k], width: plan.weights_bps[i] / 100 + "%" }} />)}
+              </span>
+            </dd>
             <dt>Creator</dt>
-            <dd title={example.creator}>{short(example.creator)}</dd>
+            <dd title={example.creator}><code>{short(example.creator)}</code><CopyAddr text={example.creator} label="Copy creator address" /></dd>
             <dt>Vault</dt>
-            <dd title={example.vault}>{short(example.vault)}</dd>
+            <dd title={example.vault}><code>{short(example.vault)}</code><CopyAddr text={example.vault} label="Copy vault address" /></dd>
           </dl>
         )}
       </section>
