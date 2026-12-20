@@ -56,8 +56,9 @@
 .app[data-tab="guard"] .gd-verdict { display: grid; justify-items: start; min-width: 0; }
 
 .app[data-tab="guard"] .guard-tab .hero-word { display: flex; align-items: center; gap: 16px; margin: 0; position: static; grid-area: auto; }
-.app[data-tab="guard"] .guard-tab .hero-word > b { font-size: 56px; font-weight: 800; letter-spacing: -.045em; line-height: 1.02; color: var(--text); text-wrap: balance; }
-.app[data-tab="guard"] .gd-mark { flex: none; display: grid; place-content: center; width: 60px; height: 60px; border-radius: 14px;
+/* the status is set at the page-title size (34 px), so the page reads "Price guard" first */
+.app[data-tab="guard"] .guard-tab .hero-word > b { font-size: 34px; font-weight: 800; letter-spacing: -.045em; line-height: 1.02; color: var(--text); text-wrap: balance; }
+.app[data-tab="guard"] .gd-mark { flex: none; display: grid; place-content: center; width: 52px; height: 52px; border-radius: 14px;
   color: var(--st-ink); background: color-mix(in srgb, var(--st) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st) 30%, transparent); }
 /* held: a soft yellow mark, never a yellow slab that reads as a button (the page keeps one CTA yellow) */
 .app[data-tab="guard"] .gd-hero[data-state="warn"] .gd-mark { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -69,7 +70,7 @@
 .app[data-tab="guard"] .guard-tab .gd-verdict .text-link:hover { text-decoration-thickness: 2px; }
 .app[data-tab="guard"] .gd-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
 /* the app's one CTA shape (visual review F3): 52 tall, radius 14, 16/800; 48 on phones */
-.app[data-tab="guard"] .gd-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border-radius: 14px;
+.app[data-tab="guard"] .gd-cta { display: inline-flex; align-items: center; justify-content: center; min-height: var(--cta-h); padding: 0 24px; border-radius: 14px;
   background: var(--cta); color: var(--cta-ink); box-shadow: 0 8px 24px var(--cta-shadow); font-size: 16px; font-weight: 800; text-decoration: none; white-space: nowrap; }
 .app[data-tab="guard"] .gd-cta:hover { filter: brightness(1.04); }
 
@@ -292,8 +293,8 @@
 }
 .app[data-tab="guard"] .card.center.error > p { grid-column: 1 / -1; margin: 6px 0 10px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
 .app[data-tab="guard"] .card.center.error > a {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 12px; background: var(--cta); color: var(--cta-ink);
-  box-shadow: var(--cta-shadow); font-size: 15px; font-weight: 800; text-decoration: none; white-space: nowrap;
+  display: inline-flex; align-items: center; min-height: var(--cta-h); padding: 0 20px; border-radius: 14px; background: var(--cta); color: var(--cta-ink);
+  box-shadow: var(--cta-shadow); font-size: 16px; font-weight: 800; text-decoration: none; white-space: nowrap;
 }
 .app[data-tab="guard"] .card.center.error > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 12px;
@@ -310,7 +311,7 @@
   background: linear-gradient(90deg, var(--panel-2) 30%, color-mix(in srgb, var(--panel-2) 40%, var(--panel)) 50%, var(--panel-2) 70%) 0 0 / 300% 100%;
   animation: gd-sk 1.6s ease-in-out infinite; }
 .app[data-tab="guard"] .gd-loading .sk-label { width: 140px; }
-.app[data-tab="guard"] .gd-loading .sk-big { width: min(360px, 80%); height: 52px; border-radius: 12px; }
+.app[data-tab="guard"] .gd-loading .sk-big { width: min(360px, 80%); height: 40px; border-radius: 12px; }
 .app[data-tab="guard"] .gd-loading .sk-row { height: 34px; border-radius: 12px; }
 /* a check still waiting for the chain: a short bar in the value's place */
 .app[data-tab="guard"] .gd-loading .gd-v .sk.sk-val { display: inline-block; width: 64px; vertical-align: middle; background: var(--gd-track); animation: none; }
@@ -329,13 +330,9 @@
   .app[data-tab="guard"] .card.center.error > a { justify-content: center; }
 }
 
-/* two columns get tight between 981 and 1200px: the verdict steps down to the page-title size */
-@media (min-width: 981px) and (max-width: 1200px) {
-  .app[data-tab="guard"] .guard-tab .hero-word > b { font-size: 34px; }
-}
 @media (max-width: 980px) {
   .app[data-tab="guard"] .gd-hero { grid-template-columns: minmax(0, 1fr); gap: 26px; }
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 534px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 526px; }
 }
 @media (max-width: 900px) {
   .app[data-tab="guard"] .gd-hist-wait { height: 231px; }
