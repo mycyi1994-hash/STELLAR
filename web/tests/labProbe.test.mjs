@@ -19,6 +19,13 @@ test("the lab guard copy uses only its two fixtures, never the live relays, rela
   assert.equal(cfg.backup_max_age, config.guard.check_max_age);
 });
 
+test("one source wrong gives the guard a third fixture as its check source", () => {
+  const third = "CB2IOIOUKBU44S6YHOLLYDSBTVFIIMXOHEVZB5SJIPVPDXP6LRRLP4TN";
+  const three = isolatedConfig(config.guard, primary, check, Networks.TESTNET, third);
+  assert.deepEqual([three.clock, three.primary, three.backup, three.check], [primary, primary, check, third]);
+  assert.deepEqual([three.pins.tag, three.dollar.tag], ["Unpinned", "Unchecked"]);
+});
+
 // The deployed guard's own contract spec must accept the config: the old `{ ...deployment.guard }`
 // spread passed `{ Pinned: {...} }`, which the SDK encoder refuses ("no such enum entry").
 const guardWasm = new URL("../../target/wasm32v1-none/release/orbit7_guard.wasm", import.meta.url);

@@ -2,10 +2,10 @@ import { CSSProperties, ReactNode, useEffect, useState } from "react";
 import {
   ArrowRight, CalendarClock, Check, ChevronLeft, ChevronRight, CircleDollarSign, CloudOff,
   ExternalLink, History, Landmark, LoaderCircle, Moon, Pause, Play, RotateCcw,
-  Scale, ShieldCheck, ShieldAlert, TrendingDown, Undo2,
+  Scale, ShieldCheck, ShieldAlert, TrendingDown, Undo2, Vote,
 } from "lucide-react";
-import { cases, display, evaluate, type Episode, type Result } from "./labModel";
-import { stepOf, type Receipt } from "./labProbe";
+import { cases, display, evaluate, isRegular, type Episode, type Result } from "./labModel";
+import { matches, stepOf, type Receipt } from "./labProbe";
 import deployment from "../../deployments/testnet.json";
 import runs from "../../deployments/scenarios-testnet.json";
 import recorded from "../../deployments/lab-testnet.json";
@@ -13,12 +13,13 @@ import blend from "../../deployments/blend-testnet.json";
 import { BLEND_STEPS, RUN_LABELS, StudioHead } from "./ToolRecord";
 import "./lab.css";
 
-const icons = [CircleDollarSign, Moon, Scale, History, CalendarClock, CloudOff, Landmark, TrendingDown];
+const icons = [CircleDollarSign, Moon, Vote, Scale, History, CalendarClock, CloudOff, Landmark, TrendingDown];
 const testnet = "https://stellar.expert/explorer/testnet/";
 function run(n: number) { return runs.steps.find((s) => s.step.startsWith(n + "."))?.tx ?? null; }
 // Recorded testnet runs per scenario, named as on Proof. Scenarios without one link the contract they model.
 const archive: Record<string, [string, string | null][]> = {
   fill: [[RUN_LABELS.fill, run(2)], [RUN_LABELS.refund, run(8)]],
+  outvoted: [[RUN_LABELS.outvoted, run(3)], [RUN_LABELS.apart, run(4)]],
   gap: [[RUN_LABELS.outvoted, run(3)], [RUN_LABELS.apart, run(4)], [RUN_LABELS.recovered, run(5)]],
   early: [[RUN_LABELS.early, recorded.tx]],
   offline: [[RUN_LABELS.silence, run(6)], [RUN_LABELS.backup, run(7)]],
@@ -30,6 +31,10 @@ const contract: Record<string, [string, string]> = {
 };
 // A scenario can be linked: #studio/lab/<id> (e.g. #studio/lab/crash).
 const fromHash = () => Math.max(0, cases.findIndex((c) => c.id === location.hash.split("/")[2]));
+// The three-source scene's second control: Binance wrong too, the other way.
+const TWIN = "outvoted";
+const REASONS: Record<number, string> = { 4: "market closed", 5: "stale price", 9: "sources disagree", 19: "dollar off peg", 20: "relay changed" };
+const cash = (cents: number) => "$" + (cents / 100).toFixed(2);
 // Each scenario's own default verdict, from the decision function itself.
 const verdicts = cases.map((c) => evaluate(c, c.start, deployment).allowed);
 
@@ -50,12 +55,12 @@ function Evidence({ item, children }: { item: Episode; children?: ReactNode }) {
 
 // Show the accepted range for each scenario. Each segment samples the actual decision function.
 // Pass is a full-height bar and Stop a short one, so the band reads without colour.
-function Band({ item, value }: { item: Episode; value: number }) {
+function Band({ item, value, both }: { item: Episode; value: number; both: boolean }) {
   const count = 60;
   const at = (v: number) => (v - item.min) / (item.max - item.min);
   const range = Array.from({ length: count }, (_, i) => {
     const sample = item.min + Math.round(((i + .5) / count) * ((item.max - item.min) / item.step)) * item.step;
-    return evaluate(item, sample, deployment).allowed;
+    return evaluate(item, sample, deployment, { both }).allowed;
   });
   return <div className="olab-band" aria-hidden>
     {range.map((ok, i) => <i key={i} className={ok ? "olab-pass" : "olab-stop"}/>)}
@@ -97,17 +102,21 @@ function Probe({ result, value, label, lock, busy }: { result: Result; value: nu
         : "Testnet verification stopped. Check Friendbot and Stellar RPC, then try again.");
     } finally { begin(0); lock(false); }
   };
-  const same = receipt && receipt.reason === receipt.expected;
-  const stale = receipt && receipt.value !== value;
+  const same = receipt && matches(receipt);
+  const stale = receipt && (receipt.value !== value || receipt.label !== label);
+  // The check source votes only while the testnet ledger is in regular NYSE hours.
+  const offHours = !!result.third && !isRegular(Date.now() / 1000);
   return <div className="olab-verify">
     {busy && started > 0 && <p role="status">Step {stepOf(stage)} of 3 · {stage || "Funding accounts"} · {Math.max(0, Math.round((now - started) / 1000))} s</p>}
     {receipt && <div role="status" className={stale ? "olab-stale" : ""}>
       <strong>{same ? "Matched" : "Different result"} {stale ? "for" : "at"} {receipt.label}</strong>
-      <a href={testnet + "tx/" + receipt.tx} title={"Guard reason " + receipt.reason + " · " + (receipt.gap / 100).toFixed(2) + "% gap"} target="_blank" rel="noreferrer">Transaction <ExternalLink size={14}/></a>
+      {receipt.third && <span className="olab-priced">{receipt.reason ? "Held · " + (REASONS[receipt.reason] ?? "reason " + receipt.reason) : "NVDA priced at " + cash(receipt.price ?? 0)}{!receipt.regular && " · Arbitrum off-hours"}</span>}
+      <a href={testnet + "tx/" + receipt.tx} title={"Guard reason " + receipt.reason + " · " + (receipt.gap / 100).toFixed(2) + "% gap"} target="_blank" rel="noreferrer">{receipt.pricesTx ? "Verdict" : "Transaction"} <ExternalLink size={14}/></a>
+      {receipt.pricesTx && <a href={testnet + "tx/" + receipt.pricesTx} target="_blank" rel="noreferrer">Price <ExternalLink size={14}/></a>}
       <a href={testnet + "contract/" + receipt.guard} target="_blank" rel="noreferrer">Guard <ExternalLink size={14}/></a>
     </div>}
     {(!receipt || stale) && <>
-      {!busy && <small className="olab-hint">A temporary test guard · no wallet</small>}
+      {!busy && <small className="olab-hint">{offHours ? "Arbitrum votes in NYSE hours only · no wallet" : "Temporary copy of the live guard · no wallet"}</small>}
       <button disabled={busy} onClick={run}>
         {busy && started > 0 ? <><LoaderCircle size={15} className="spin-ico"/>Checking…</> : <>{error ? "Retry on testnet" : "Run on testnet"} <ArrowRight size={15}/></>}
       </button>
@@ -122,8 +131,10 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
   const [playing, play] = useState(false);
   const [paused, pause] = useState(false);
   const [busy, block] = useState(false);
+  const [both, setBoth] = useState(false);
   const item = cases[index];
-  const result = evaluate(item, value, deployment);
+  const twin = item.id === TWIN;
+  const result = evaluate(item, value, deployment, { both: twin && both });
   const loan = item.id === "borrow" || item.id === "crash";
   const Icon = result.allowed ? ShieldCheck : result.reason ? ShieldAlert : item.id === "fill" ? Undo2 : icons[index];
 
@@ -133,6 +144,7 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
     play(auto);
     select(n);
     change(cases[n].start);
+    setBoth(false);
     // The address names the scenario on screen, without a history entry per step.
     history.replaceState(history.state, "", "#studio/lab/" + cases[n].id);
   }
@@ -148,7 +160,7 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
       tidy();
       const n = fromHash();
       select((old) => {
-        if (old !== n) { change(cases[n].start); play(false); pause(false); }
+        if (old !== n) { change(cases[n].start); setBoth(false); play(false); pause(false); }
         return n;
       });
     };
@@ -189,7 +201,7 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
       <section className="card olab-console">
         <div className="olab-pager">
           <button aria-label="Previous scenario" disabled={busy} onClick={() => jump((index + cases.length - 1) % cases.length)}><ChevronLeft size={17}/></button>
-          <b>{index + 1} / 8</b>
+          <b>{index + 1} / {cases.length}</b>
           <h2>{item.name}</h2>
           <select aria-label="Choose scenario" value={index} disabled={busy} onChange={(e) => jump(+e.target.value)}>
             {cases.map((c, i) => <option key={c.id} value={i}>{c.name}</option>)}
@@ -198,7 +210,7 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
         </div>
         <div className="olab-ruler">
           <div><label htmlFor="olab-param">{item.control}</label><output htmlFor="olab-param">{display(item, value)}</output></div>
-          <Band item={item} value={value}/>
+          <Band item={item} value={value} both={twin && both}/>
           <input id="olab-param" className="st-range" type="range" min={item.min} max={item.max} step={item.step} value={value} aria-valuetext={display(item, value)} disabled={busy}
             style={{ "--p": ((value - item.min) / (item.max - item.min)) * 100 + "%" } as CSSProperties} onChange={(e) => set(+e.target.value)}/>
           <div><small>{display(item, item.min)}</small><small><i/>Pass <i/>Stop</small><small>{display(item, item.max)}</small></div>
@@ -208,12 +220,17 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
             <span><Icon size={30}/></span>
             <strong>{result.decision}</strong>
           </div>
-          <button disabled={busy} onClick={() => set(value === item.start ? item.compare : item.start)}>
-            {value === item.start ? <>{item.action} <ArrowRight size={15}/></> : <><RotateCcw size={15}/> Reset inputs</>}
-          </button>
+          {twin
+            ? <button disabled={busy} onClick={() => { if (both) set(item.start); setBoth(!both); }}>
+              {!both ? <>{item.action} <ArrowRight size={15}/></> : <><RotateCcw size={15}/> Reset inputs</>}
+            </button>
+            : <button disabled={busy} onClick={() => set(value === item.start ? item.compare : item.start)}>
+              {value === item.start ? <>{item.action} <ArrowRight size={15}/></> : <><RotateCcw size={15}/> Reset inputs</>}
+            </button>}
         </div>
         <p className="lab-reason">{result.detail}</p>
-        {value === item.start && <p className="lab-compare">At {display(item, item.compare)} · {evaluate(item, item.compare, deployment).decision}</p>}
+        {twin ? !both && <p className="lab-compare">{item.action} · {evaluate(item, value, deployment, { both: true }).decision}</p>
+          : value === item.start && <p className="lab-compare">At {display(item, item.compare)} · {evaluate(item, item.compare, deployment).decision}</p>}
         <dl>{result.facts.map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {!loan && <div className="olab-checks">{result.guard.map(([name, label, ok], i) => {
           const skip = i > 0 && result.reason === 4 || i === 2 && result.reason === 5;
@@ -223,7 +240,7 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
         })}</div>}
       </section>
       <Evidence item={item}>
-        {!loan && <Probe key={item.id} result={result} value={value} label={display(item, value)} busy={busy} lock={(v) => { block(v); play(false); }}/>}
+        {!loan && <Probe key={item.id} result={result} value={value} label={display(item, value) + (twin && both ? " · Binance " + display(item, 20000 - value) : "")} busy={busy} lock={(v) => { block(v); play(false); }}/>}
       </Evidence>
     </div>
   </div>;
