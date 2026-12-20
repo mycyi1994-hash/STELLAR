@@ -211,20 +211,13 @@ pub const REGULAR_END: u64 = 16 * 60;
 /// Whether `t` falls in regular NYSE hours (09:30 to 16:00 New York, 13:00 on an early close,
 /// trading days only). Pre-market, after-hours and overnight are outside.
 pub fn is_regular(t: u64) -> bool {
-    regular_open(t).is_some()
-}
-
-/// While `t` is in regular NYSE hours: when today's regular session opened (09:30 New York).
-/// `None` outside regular hours. A price set before it is from an earlier session.
-pub fn regular_open(t: u64) -> Option<u64> {
     let (day, minute) = new_york(t);
     let end = if is_early_close(day) {
         EARLY_END
     } else {
         REGULAR_END
     };
-    (is_trading_day(day) && (REGULAR_START..end).contains(&minute))
-        .then(|| instant(day, REGULAR_START))
+    is_trading_day(day) && (REGULAR_START..end).contains(&minute)
 }
 
 pub fn is_open(t: u64) -> bool {
@@ -288,6 +281,22 @@ pub fn status(t: u64) -> Status {
         closes_at: 0,
         next_open,
     }
+}
+
+/// While `t` is in regular NYSE hours: when today's regular session opened (09:30 New York).
+/// `None` outside regular hours. A price set before it is from an earlier session.
+pub fn regular_open(t: u64) -> Option<u64> {
+    let (day, minute) = new_york(t);
+    let end = if is_early_close(day) {
+        EARLY_END
+    } else {
+        REGULAR_END
+    };
+    if !is_trading_day(day) || !(REGULAR_START..end).contains(&minute) {
+        return None;
+    }
+    // New York is a whole number of hours from UTC, and no offset change falls in regular hours.
+    Some(t - t % 60 - (minute - REGULAR_START) * 60)
 }
 
 #[cfg(test)]
