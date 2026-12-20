@@ -5,7 +5,7 @@ import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
-import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
+import { FILL_DELAY, Guard, Toast, orderNote, until, useNarrow } from "./lib";
 import { isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
 import { Fan } from "./viz";
@@ -92,15 +92,6 @@ const BUY_PRESETS = [25, 50, 100, 250];
 const SELL_PRESETS = [25, 50, 100];
 export type Act = (label: string, build: (w: acct.Writers) => Promise<unknown>, ok: string) => Promise<boolean>;
 
-/** The line under the order button: when an order placed now fills. Home's order card uses it too,
- * without the countdown (its chip shows it). */
-export function orderNote(nav: Market["nav"], notice: MarketNotice | null, side: "buy" | "sell" = "buy", countdown = true) {
-  if (side === "buy" && notice?.state === "paused") return "The vault has paused new buys.";
-  if (nav.live) return "Fills at the next confirmed price, " + FILL_DELAY + " s or more after you order";
-  if (!isClosed(nav)) return "Queued until prices recover.";
-  const opens = countdown ? reopening(nav.next_open) : Number(nav.next_open) > Date.now() / 1000 ? nyTime(Number(nav.next_open)) : null;
-  return opens ? "Fills " + opens + "." : "Fills when the market opens.";
-}
 
 
 type TicketProps = {

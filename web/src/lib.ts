@@ -1,6 +1,6 @@
 // Shared helpers: time and money formatting, the chart history file, and the guard's state.
 import { useEffect, useState } from "react";
-import { DEPLOY, Market } from "./chain";
+import { DEPLOY, Market } from "./units";
 import type { Pt } from "./viz";
 
 export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
@@ -29,7 +29,7 @@ export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M
 /* ---------- time and money ---------- */
 /** One duration style everywhere ("1d 12h", "5h 20m", "45m"); kept in marketStatus.ts so node tests can load it. */
 export { until, nyTime } from "./marketStatus";
-import { nyTime } from "./marketStatus";
+import { isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
 import { inSessions, tradingFrom, tradingPoints } from "./chartTime";
 export function age(s: number) {
   s = Math.max(0, s);
@@ -177,4 +177,14 @@ export function nyMidnight(y: number, m: number, d: number) {
     if (p.h === 0 && p.d === d) return t;
   }
   return Date.UTC(y, m - 1, d, 5) / 1000;
+}
+
+/** The line under the order button: when an order placed now fills. Home's order card uses it too,
+ * without the countdown (its chip shows it). */
+export function orderNote(nav: Market["nav"], notice: MarketNotice | null, side: "buy" | "sell" = "buy", countdown = true) {
+  if (side === "buy" && notice?.state === "paused") return "The vault has paused new buys.";
+  if (nav.live) return "Fills at the next confirmed price, " + FILL_DELAY + " s or more after you order";
+  if (!isClosed(nav)) return "Queued until prices recover.";
+  const opens = countdown ? reopening(nav.next_open) : Number(nav.next_open) > Date.now() / 1000 ? nyTime(Number(nav.next_open)) : null;
+  return opens ? "Fills " + opens + "." : "Fills when the market opens.";
 }

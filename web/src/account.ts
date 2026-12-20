@@ -12,15 +12,15 @@
 // (Friendbot gives 10,000, about twenty refills of $1,000) and hands it to the user.
 import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import type { SmartAccountKit } from "smart-account-kit";
-import { BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
+import { ACCOUNT_KEYS, BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
 
 // Smart Account Kit testnet deployment (stellar-accounts v0.8.0 account, WebAuthn verifier),
 // from the kit's demo/.env.example.
 const ACCOUNT_WASM_HASH = "c514d35ea67eaea9bfc1fb3327854c0c06111bc1ddebd4fe217c504c1004b9e1";
 const WEBAUTHN_VERIFIER = "CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F";
 
-const FEE_KEY = "orbit7.fee";
-const KIND_KEY = "orbit7.kind";
+const FEE_KEY = ACCOUNT_KEYS.fee;
+const KIND_KEY = ACCOUNT_KEYS.kind;
 const WALLET_KEY = "orbit7.wallet";
 /** A passkey account's contract id, so a reload knows the account before the network answers. */
 const PASSKEY_KEY = "orbit7.passkey";

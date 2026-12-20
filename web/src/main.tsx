@@ -13,9 +13,11 @@ import "./tabs/portfolio.css";
 import "./tabs/guard.css";
 import "./tabs/pool.css";
 import "./tabs/demo.css";
+import "./shell.css";
 import { applyTheme } from "./theme";
 applyTheme();
 import { Boundary } from "./Boundary";
+import { AppShell } from "./AppShell";
 
 const Walkthrough = lazy(() => import("./Walkthrough"));
 const Home = lazy(() => import("./Home"));
@@ -31,9 +33,11 @@ function Root() {
     <Boundary>
     <Suspense
       fallback={
-        <div className="center-pad" role="status">
-          Loading Orbit7…
-        </div>
+        route === "app" ? <AppShell /> : (
+          <div className="center-pad" role="status">
+            Loading Orbit7…
+          </div>
+        )
       }
     >
       {route === "demo" ? <Walkthrough /> : route === "home" ? <Home /> : <Dashboard />}

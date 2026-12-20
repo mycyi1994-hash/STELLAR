@@ -1,4 +1,4 @@
-import type { Market } from "./chain";
+import type { Market } from "./units";
 
 type Snapshot = Pick<Market, "nav" | "pool" | "components">;
 export type MarketNotice = {

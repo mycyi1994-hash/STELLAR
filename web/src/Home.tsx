@@ -6,14 +6,15 @@ import {
   ArrowRight, ArrowUpRight, Check, CircleDollarSign, FileCheck2, FileCode2, FingerprintPattern,
   FolderGit2, Minus, Pause, Play, Plus, Scale, ShieldCheck, TestTubes,
 } from "lucide-react";
-import { restoreNow } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS, saveBuyPreset } from "./buyPreset";
-import { DEPLOY, Market, fmt, quoteBuy, readNav, usd7 } from "./chain";
-import { FILL_DELAY, History, RANGES, gapLimit, guard, loadHistory, nyTime, slice } from "./lib";
+import { DEPLOY, type Market, fmt, savedAccount, usd7 } from "./units";
+import { FILL_DELAY, History, RANGES, gapLimit, guard, loadHistory, nyTime, orderNote, slice } from "./lib";
 import { marketNotice } from "./marketStatus";
-import { orderNote } from "./trade";
 import { ThemeToggle } from "./theme";
 import { BRAND, Fan, Spark } from "./viz";
+
+// The network code (Stellar SDK) loads after the page paints; the page itself needs none of it.
+const chain = () => import("./chain");
 
 const REPO = "https://github.com/mycyi1994-hash/STELLAR";
 const APP = "#market";
@@ -29,7 +30,7 @@ function useMarket() {
     const load = () => {
       if (busy) return;
       busy = true;
-      readNav().then((x) => { if (live) { setM(x); setErr(false); } }).catch(() => live && setErr(true)).finally(() => { busy = false; });
+      chain().then((c) => c.readNav()).then((x) => { if (live) { setM(x); setErr(false); } }).catch(() => live && setErr(true)).finally(() => { busy = false; });
     };
     load();
     const t = setInterval(load, 15_000);
@@ -73,7 +74,7 @@ export default function Home() {
   const [hist, setHist] = useState<History | null>(null);
   const now = useNow();
   // An account saved on this device, read from storage before the first paint (no network).
-  const [back] = useState(() => restoreNow() !== null);
+  const [back] = useState(savedAccount);
   useEffect(() => { loadHistory().then(setHist); }, []);
   useEffect(() => { document.title = "Orbit7: the Magnificent Seven in one token, on Stellar"; }, []);
 
@@ -153,7 +154,7 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
   useEffect(() => {
     if (nav === undefined) return;
     let live = true;
-    quoteBuy(BigInt(usd) * 10_000_000n).then((q) => live && setQuote({ usd, q })).catch(() => live && setQuote({ usd, q: null }));
+    chain().then((c) => c.quoteBuy(BigInt(usd) * 10_000_000n)).then((q) => live && setQuote({ usd, q })).catch(() => live && setQuote({ usd, q: null }));
     return () => { live = false; };
   }, [nav, usd]);
   const pay = BigInt(usd) * 10_000_000n;
