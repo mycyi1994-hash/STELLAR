@@ -110,6 +110,7 @@ export function App() {
   const setTab = useCallback((t: Tab) => {
     if (t === "studio" && tabOf(location.hash) === t) { location.hash = "studio"; return; }
     setTabState(t);
+    if (t === "market") setFocus(null); // tapping Market again returns to the index
     setSideLock(null);
     // A new history entry per tab, so the browser's and Android's Back step through the tabs
     // instead of leaving the app (Back fires hashchange, which sets the tab below).

@@ -28,6 +28,19 @@ export function PracticeCard() {
   );
 }
 
+/** Keyboard users reach the ticket in one step: the chart, ranges, status and seven stocks come
+ * first in the page order. Shown only while focused; its words come from CSS (`.skip-trade`), so
+ * the page's text stays the same. */
+export function SkipToTrade() {
+  const go = () => {
+    const tab = document.querySelector<HTMLElement>(".ticket [role=tab][aria-selected=true], .ticket .cta, .card.order .order-btn");
+    if (!tab) return;
+    tab.focus({ preventScroll: true });
+    tab.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  return <button className="skip-trade" aria-label="Skip to trade" onClick={go} />;
+}
+
 export function IndexName() {
   return (
     <div className="index-name">
@@ -62,7 +75,7 @@ export function ProofLink() {
   return (
     <a href="#studio/proof" className="market-proof">
       <span><b>Proof center <ArrowRight size={16} /></b>
-        <span>Check 21 prices against Coinbase, Binance and Arbitrum.</span>
+        <span>Live testnet checks.</span>
       </span>
       <svg aria-hidden="true" viewBox="0 0 180 126" fill="none">
         <defs>

@@ -1,15 +1,13 @@
 // The Market tab, laid out like a brokerage's asset page: the price and its chart, your position,
 // what the index holds, and its key numbers. Tap a stock to chart both of its Chainlink prices.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
-import { History, gapLimit, RANGES, Range, SOURCE, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
-import { IndexName } from "./MarketIntro";
-import { isClosed } from "./marketStatus";
+import { History, LAUNCH, gapLimit, RANGES, Range, SOURCE, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
+import { IndexName, SkipToTrade } from "./MarketIntro";
 import { pnl } from "./portfolio";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
 
-export const RECON = "Before the launch line, the index price is rebuilt from the seven stocks' past prices.";
 /** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
  * the action, so phones keep a real chart; short phones a little less. */
 export const chartHeight = (narrow: boolean, short: boolean, tablet: boolean) => (!narrow ? 248 : tablet ? 240 : short ? 168 : 200);
@@ -19,6 +17,69 @@ const SOURCE_TIP: Record<string, string> = {
   Binance: "Binance's stock-token market",
   Arbitrum: "Chainlink's US stock feed on Arbitrum",
 };
+
+/* ---------- a stock's detail is its own address (#market/AAPL), so Back closes it ---------- */
+const STOCK_HASH = /^#market\/([a-z]{1,6})$/i;
+/** The stock the address opens, or null (the index). */
+export function stockInHash(): string | null {
+  const s = STOCK_HASH.exec(location.hash)?.[1].toUpperCase();
+  return s && NAMES[s] ? s : null;
+}
+// Where the list was when a stock was opened, and which stock is open, so closing it returns to the
+// same row with focus on it; opening one moves focus to its h1.
+let listY = 0;
+let openSym: string | null = null;
+function afterPaint(f: () => void) { requestAnimationFrame(() => requestAnimationFrame(f)); }
+function toDetail() { afterPaint(() => document.querySelector<HTMLElement>("main h1.mk-asset-name")?.focus({ preventScroll: true })); }
+function toList(sym: string | null) {
+  const y = listY;
+  listY = 0;
+  afterPaint(() => {
+    if (y) scrollTo({ top: y });
+    if (sym) document.querySelector<HTMLElement>(`main .stock[data-sym="${sym}"]`)?.focus({ preventScroll: true });
+  });
+}
+/** Open a stock's detail as a new history entry, or close it: Back when that entry is ours, else the
+ * address is replaced (a shared link to a stock then closes to #market, not out of the app). */
+export function openStock(sym: string | null, set: (s: string | null) => void) {
+  const cur = stockInHash();
+  if (sym) {
+    if (!cur) listY = scrollY;
+    if (cur !== sym) history[cur ? "replaceState" : "pushState"]({ stock: true }, "", "#market/" + sym);
+    openSym = sym;
+    set(sym);
+    toDetail();
+    return;
+  }
+  // Back fires hashchange, and useStockRoute returns to the list; a replaced address does not.
+  if (cur && (history.state as { stock?: boolean } | null)?.stock) return history.back();
+  if (cur) history.replaceState(null, "", "#market");
+  const was = openSym;
+  openSym = null;
+  set(null);
+  toList(was);
+}
+/** Keeps the open stock equal to the address: on mount (a shared link, or a return from another
+ * tab), on Back/Forward, and after the Market tab was tapped while a stock was open. */
+export function useStockRoute(focus: string | null, set: (s: string | null) => void) {
+  useLayoutEffect(() => {
+    const sync = () => {
+      if (location.hash && !location.hash.startsWith("#market")) return;
+      const s = stockInHash();
+      const was = openSym;
+      openSym = s;
+      set(s);
+      // App scrolls to the top on every address change; back on the index, return to the row.
+      if (!s && was) toList(was);
+    };
+    sync();
+    addEventListener("hashchange", sync);
+    addEventListener("popstate", sync);
+    return () => { removeEventListener("hashchange", sync); removeEventListener("popstate", sync); };
+  }, [set]);
+  // The Market tab pushes #market without an event: follow the address on the next render.
+  useEffect(() => { if ((location.hash === "#market" || !location.hash) && focus) { openSym = null; set(null); } });
+}
 
 // Whether the index chart last showed its "Before launch" line, so its room is kept while the
 // history loads (per-viewer hint only).
@@ -66,7 +127,10 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
     () => (comp || !me ? [] : m.fills.filter((f) => f.user === me).map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: true }))),
     [m.fills, comp, me],
   );
-  const first = pts[0].v;
+  // Home's rule: while the range reaches back before the launch (estimated prices), the index's
+  // change is measured from the $100 launch price and says "since launch".
+  const since = !!recon;
+  const first = since ? Number(LAUNCH) / 1e8 : pts[0].v;
   const shown = hover ?? pts[pts.length - 1];
   const diff = shown.v - first;
   const pct = first ? (diff / first) * 100 : 0;
@@ -86,23 +150,22 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   );
   return (
     <section className="mk-hero" aria-label="Price">
+      <SkipToTrade />
       {comp ? (
         <div className="mk-id asset-detail">
-          <button className="mk-back" onClick={() => setFocus(null)} aria-label="Back to sMAG7" title="Back to sMAG7">
+          <button className="mk-back" onClick={() => openStock(null, setFocus)} aria-label="Back to sMAG7" title="Back to sMAG7">
             <ArrowLeft size={19} />
           </button>
           <Badge sym={comp.symbol} size={44} />
-          <span><b>{NAMES[comp.symbol]} · {comp.symbol}</b><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7</small></span>
+          <span><h1 className="mk-asset-name" tabIndex={-1}>{NAMES[comp.symbol]} · {comp.symbol}</h1><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7</small></span>
         </div>
       ) : <IndexName />}
       <div className="market-readout">
-        <div className="mk-price">{money(shown.v)}
-          {!comp && !m.nav.live && !hover && <small title="The last price. Orders fill at the next confirmed price, not this one.">{isClosed(m.nav) ? "Market closed" : "On hold"}</small>}
-        </div>
+        <div className="mk-price">{money(shown.v)}</div>
         {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
           {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
           {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
-          <span>{hover ? "" : rangeLabel(hist, range, minute)}</span>
+          <span>{hover ? "" : since ? "since launch" : rangeLabel(hist, range, minute)}</span>
         </div>}
         {histWait && pts.length < 2 && <div className="mk-chg" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</div>}
       </div>
@@ -130,7 +193,8 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
           <div className="time-scale" aria-hidden="true"><div className="ticks" /></div>
         </>
       ) : (
-        <div className="chart empty">
+        // With history but no prices in the chosen range (1D before a stored session), the ranges stay.
+        <div className={"chart empty" + (hist ? " range" : "")}>
           <span className="muted small">Price history unavailable</span>
         </div>
       )}
@@ -150,7 +214,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
             </div>
           )
         )}
-        {!comp && hist && pts[0].t < hist.launch && <small className="mk-recon" title={RECON}>Before launch: estimated</small>}
+        {!comp && hist && pts[0].t < hist.launch && <small className="mk-recon">Before launch: estimated</small>}
         {!comp && histWait && reconHint() && <small className="mk-recon" aria-hidden="true" style={{ visibility: "hidden" }}>Before launch: estimated</small>}
       </div>
     </section>
@@ -186,7 +250,7 @@ export function Position({ m, h, log, logDone = true, onOpen }: { m: Market | nu
         </div>
         {pending > 0n && (
           <div>
-            <dt>In order</dt>
+            <dt>Open order</dt>
             <dd>{usd7(pending)}</dd>
           </div>
         )}
@@ -216,8 +280,10 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     const chg = pts.length > 1 ? ((live - pts[0].v) / pts[0].v) * 100 : 0;
     return { c, pts, chg };
   });
+  useStockRoute(focus, setFocus);
+  const period = rangeLabel(hist, range, now - (now % 60));
   const pick = (s: string) => {
-    setFocus(focus === s ? null : s);
+    openStock(focus === s ? null : s, setFocus);
     scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
   return (
@@ -228,7 +294,8 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
       </div>
       <div className="stocks" aria-label="The seven stocks">
         {rows.map(({ c, pts, chg }) => (
-          <button key={c.symbol} className={`stock ${focus === c.symbol ? "on" : ""}`} onClick={() => pick(c.symbol)} aria-pressed={focus === c.symbol}>
+          <button key={c.symbol} data-sym={c.symbol} className={`stock ${focus === c.symbol ? "on" : ""}`} onClick={() => pick(c.symbol)} aria-pressed={focus === c.symbol}
+            aria-label={`${NAMES[c.symbol]}, ${c.symbol}, $${fmt(c.price, 8)}, ${pctText(chg)} ${period}, ${(c.weight_bps / 100).toFixed(1)}% of sMAG7`}>
             <Badge sym={c.symbol} size={40} />
             <span className="stock-id">
               <b>{c.symbol}</b>
@@ -256,12 +323,11 @@ export function Stats({ m, focus, now }: { m: Market | null; focus: string | nul
   const rows: [string, string, string?][] = c
     ? stockRows(c, now, m!.sources?.[m!.components.indexOf(c)])
     : [
-        ["Market cap", m ? usd7(cap) : "—", "sMAG7 supply × price"],
-        ["Supply", m ? `${fmt(m.pool.supply, 7, 4)} sMAG7` : "—", "sMAG7 in circulation"],
         ["Pool assets", m ? usd7(m.pool.assets) : "—", "All USDC in the pool that pays buyers and sellers"],
-        ["Fee", `${(Number(cfg.fee_bps) / 100).toFixed(2)}%`, "Per buy or sell, paid to the pool"],
+        ["Owed to holders", m ? usd7(cap) : "—"],
+        ["Supply", m ? `${fmt(m.pool.supply, 7, 4)} sMAG7` : "—"],
         ["Max order", usd7(BigInt(cfg.max_trade))],
-        ["Rebalanced", m ? day(m.pool.last_rebalance) : "—", "Back to equal weight every 30 days"],
+        ["Rebalanced", m ? day(m.pool.last_rebalance) : "—"],
       ];
   return (
     <section className="mk-sec" aria-label="Stats">

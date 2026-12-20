@@ -1,7 +1,7 @@
 // Getting started, and buying or selling sMAG7: the order card follows an order from placed to
 // filled, and a fill raises a browser notification when the page is in the background.
 import { ReactNode, RefObject, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel, Hourglass, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Play, Radio, Wallet } from "lucide-react";
+import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel, Hourglass, Info, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Play, Radio, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
@@ -66,7 +66,7 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
   }
   const alt = (
     <div className="alt-accounts">
-      <button className="link" onClick={() => go("wallet")} title="Varial (formerly Freighter), LOBSTR, xBull, MetaMask and more">
+      <button className="link" onClick={() => go("wallet")}>
         <Wallet size={15} /> Wallet
       </button>
       {passkeys && (
@@ -78,11 +78,12 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
   );
   return (
       <div className="onboard-inline">
-        <button className="cta" onClick={() => go(passkeys ? "passkey" : "key")} title="Get a testnet account with $1,000 of test USDC. Fees are paid for you.">
+        <button className="cta" onClick={() => go(passkeys ? "passkey" : "key")}>
           {passkeys ? <FingerprintPattern size={20} /> : <KeyRound size={20} />}
           {createLabel()}
         </button>
         {alt}
+        <small className="onboard-note">Fees are paid for you.</small>
       </div>
     );
 }
@@ -92,6 +93,14 @@ const BUY_PRESETS = [25, 50, 100, 250];
 const SELL_PRESETS = [25, 50, 100];
 export type Act = (label: string, build: (w: acct.Writers) => Promise<unknown>, ok: string) => Promise<boolean>;
 
+/** The ticket's line under the order button. While the market is closed or prices are held it says
+ * the order fills at the next confirmed price (not the one shown); other states use lib's orderNote. */
+function ticketNote(nav: Market["nav"], notice: MarketNotice | null, side: "buy" | "sell") {
+  if ((side === "buy" && notice?.state === "paused") || nav.live) return orderNote(nav, notice, side);
+  if (!isClosed(nav)) return "Queued; fills at the next confirmed price.";
+  const opens = reopening(nav.next_open);
+  return (opens ? "Fills from " + opens : "Fills when the market opens") + ", at the next confirmed price.";
+}
 
 
 type TicketProps = {
@@ -113,6 +122,17 @@ type TicketProps = {
    * and its button says why it waits ("Connecting…"). */
   wait?: string;
 };
+
+/** The smallest buy the ticket takes ($1, 7 decimals): smaller orders only block the account. */
+const MIN_BUY = 10_000_000n;
+/** What the amount field keeps of a keystroke or paste: digits and one point, at most 7 whole digits
+ * and 2 decimals (cents). Letters and exponents are refused; signs, commas, spaces and "$" are dropped. */
+export function cleanAmount(raw: string, prev: string) {
+  const s = raw.replace(/[,\s$+\-\u2212]/g, "");
+  if (!/^\d*\.?\d*$/.test(s)) return prev;
+  const [int, dec] = s.split(".");
+  return int.replace(/^0+(?=\d)/, "").slice(0, 7) + (dec === undefined ? "" : "." + dec.slice(0, 2));
+}
 
 /** The amount as typed, with thousands separators: "123456.78" shows as "123,456.78". */
 export const grouped = (raw: string) => {
@@ -147,7 +167,10 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
 
   const held = known && !m.nav.live;
   const max = BigInt(DEPLOY.config.max_trade);
-  const buyErr = notice?.state === "paused" ? "Buys paused" : usdIn === 0n ? "Enter amount" : h && usdIn > h.usd ? "Not enough cash" : usdIn > max ? "Max " + usd7(max, 0) : null;
+  const buyErr = notice?.state === "paused" ? "Buys paused" : amt === "" || amt === "." ? "Enter amount" : usdIn < MIN_BUY ? "Minimum $1" : h && usdIn > h.usd ? "Not enough cash" : usdIn > max ? "Max " + usd7(max, 0) : null;
+  // A mistake (not just an empty field) is said in the error colour, with what would fix it.
+  const buyWhy = buyErr === "Not enough cash" && h ? "Not enough cash · you have " + usd7(h.usd) : buyErr === "Minimum $1" ? "Minimum order $1" : buyErr;
+  const buyBad = !!buyErr && buyErr !== "Enter amount";
   const sellErr = shares === 0n ? "No sMAG7" : null;
   const waitIco = held ? (isClosed(m.nav) ? <Moon size={18} /> : <Hourglass size={18} />) : null;
   const busyIco = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
@@ -196,10 +219,11 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
           <>
             <label className={`amount big${shown.length > 7 ? " long" : ""}`}>
               <span>$</span>
-              <input inputMode="decimal" maxLength={16} value={shown} onChange={(e) => setAmt(e.target.value.replace(/[,\s]/g, ""))} aria-label="Dollars to spend" aria-invalid={!!buyErr} style={{ width: `${Math.max(1, shown.length) + 0.2}ch` }} />
+              <input inputMode="decimal" maxLength={12} value={shown} onChange={(e) => setAmt(cleanAmount(e.target.value, amt))} aria-label="Dollars to spend" aria-invalid={buyBad} aria-describedby="ticket-quote" style={{ width: `${Math.max(1, shown.length) + 0.2}ch` }} />
             </label>
-            <p className="quote" role="status">
-              {buyErr || (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : "≈ " + fmt(quote, 7, 4) + " sMAG7")}
+            <p className={"quote" + (buyBad ? " is-err" : "")} id="ticket-quote" role="status">
+              {buyBad && <Info size={15} aria-hidden="true" />}
+              {buyWhy || (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : "≈ " + fmt(quote, 7, 4) + " sMAG7")}
             </p>
             <div className="presets">
               {BUY_PRESETS.map((v) => (
@@ -211,7 +235,6 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
             <Fan components={m.components} usd={buyErr || wait ? null : usdIn} fee={fee} />
             <dl className="panel-kv trade-kv">
               <div><dt>Fee ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{buyErr ? "—" : usd7(fee)}</dd></div>
-              {(h || (wait && !start)) && <div><dt>Cash</dt><dd>{h ? usd7(h.usd) : "—"}</dd></div>}
             </dl>
           </>
         ) : (
@@ -227,11 +250,13 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
             </div>
             <dl className="panel-kv trade-kv">
               <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} sMAG7</dd></div>
+              <div><dt>Fee ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{sellShares > 0n && quote ? usd7((quote * BigInt(DEPLOY.config.fee_bps)) / (10000n - BigInt(DEPLOY.config.fee_bps))) : "—"}</dd></div>
             </dl>
           </>
         )}
         <div ref={action} className="ticket-action">{cta}</div>
-        {known ? <p className="order-explainer">{orderNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
+        <p className="ticket-risk">Not shares. You can lose money.</p>
+        {known ? <p className="order-explainer">{ticketNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
       </section>
       <BuyBar target={action} direct={practiceOnly || (!me && !wait)}
         label={practiceOnly ? "Try with $1,000" : wait ?? (me ? (busy ? "Signing…" : label) : createLabel())}
@@ -272,19 +297,30 @@ function BuyBar({ target, label, icon, invalid, direct }: { target: RefObject<HT
     // placed from the bar: it brings the ticket into view so the amount and fee are seen first.
     const cta = el.querySelector<HTMLElement>(".cta:not(:disabled)");
     const act = !!direct && !!cta && !invalid;
-    // An action jumps (a smooth scroll can be cut short when the button turns into the setup track),
-    // so the ticket and its progress are in view at once and the bar steps aside.
-    {
-      // The ticket sits in a sticky column taller than a short screen, where scrollIntoView stops
-      // early: step the page until the action is centred (or the page can scroll no further).
+    const input = el.closest(".ticket")?.querySelector<HTMLElement>("input") ?? null;
+    // The ticket sits in a sticky column taller than a short screen, where scrollIntoView stops
+    // early: step the page until `off()` is 0 (or the page can scroll no further).
+    const settle = (off: () => number) => {
       for (let i = 0; i < 6; i++) {
-        const r = el.getBoundingClientRect();
-        const d = Math.round(r.top - (innerHeight - r.height) / 2);
+        const d = Math.round(off());
         const y = scrollY;
         if (Math.abs(d) < 4) break;
         scrollBy({ top: d, behavior: "instant" as ScrollBehavior });
         if (scrollY === y) break;
       }
+    };
+    if (act || !input) {
+      // An action jumps (a smooth scroll can be cut short when the button turns into the setup
+      // track), so the ticket and its progress are centred at once and the bar steps aside.
+      settle(() => { const r = el.getBoundingClientRect(); return r.top - (innerHeight - r.height) / 2; });
+    } else {
+      // The amount and the button together, the amount just under the sticky header. When both do
+      // not fit (short phones): the field first if it needs typing, else the button and what is above it.
+      const head = document.querySelector("header.top")?.getBoundingClientRect().bottom ?? 0;
+      const floor = innerHeight - 140;
+      const span = el.getBoundingClientRect().bottom - input.getBoundingClientRect().top;
+      if (invalid || span <= floor - head - 8) settle(() => input.getBoundingClientRect().top - head - 8);
+      else settle(() => el.getBoundingClientRect().bottom - floor);
     }
     if (cta && act) {
       cta.focus({ preventScroll: true });
@@ -292,7 +328,7 @@ function BuyBar({ target, label, icon, invalid, direct }: { target: RefObject<HT
       return;
     }
     if (cta && !invalid) return cta.focus({ preventScroll: true });
-    el.closest(".ticket")?.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
+    input?.focus({ preventScroll: true });
   };
   return (
     <div className={"buy-bar" + (seen ? " off" : "") + (invalid ? " invalid" : "")} aria-hidden={seen || undefined}>
@@ -383,6 +419,7 @@ export function OnboardWait({ wait, offline = false }: { wait: string; offline?:
       <div className="onboard-inline">
         <a className="cta" href="#demo"><Play size={16} fill="currentColor" /> Try with $1,000</a>
         <div className="alt-accounts"><span className="muted small">Simulation · No wallet needed</span></div>
+        <small className="onboard-note" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</small>
       </div>
     );
   return (
@@ -391,6 +428,7 @@ export function OnboardWait({ wait, offline = false }: { wait: string; offline?:
       <div className="alt-accounts" aria-hidden="true" style={{ visibility: "hidden" }}>
         <button className="link" tabIndex={-1} disabled><Wallet size={15} /> Wallet</button>
       </div>
+      <small className="onboard-note" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</small>
     </div>
   );
 }
@@ -449,7 +487,6 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
     { icon: mid, label: closed ? "Opens in " + until(Number(m.nav.next_open), now) : "Price", state: priceIn ? "done" : "now" },
     { icon: <OrbitIcon size={20} />, label: "Filled", state: priceIn ? "now" : "todo" },
   ];
-  // Cancelling takes two taps: the first asks, the second signs. Keep is the default focus.
   const cancel = async () => {
     if (await act("cancel", (w) => w.vault.cancel({ user: me.address }), "Cancelled")) return;
     setAsking(false);
@@ -470,7 +507,8 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
       </div>
       {(est !== null || opens) && (
         <p className="order-est" style={{ visibility: est === undefined ? "hidden" : undefined }}>
-          {[est != null && (o.buy ? "≈ " + fmt(est!, 7, 4) + " sMAG7" : "≈ " + usd7(est!)), opens && "fills from\u00a0" + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
+          {/* Until the quote lands, a same-length stand-in keeps the line's wrap (and the card's height). */}
+          {[est === undefined ? (o.buy ? "≈ 0.0000 sMAG7" : "≈ $00.00") : est != null && (o.buy ? "≈ " + fmt(est, 7, 4) + " sMAG7" : "≈ " + usd7(est)), opens && "priced\u00a0" + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
         </p>
       )}
       <Track steps={steps} />
