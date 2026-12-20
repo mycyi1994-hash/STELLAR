@@ -4,7 +4,7 @@
 
    One system for the whole page:
    - type sizes: 12 (caps labels, phone action labels), 14 (meta), 16 (body, rows, buttons),
-     20 (card titles), 34 / 28 on phones (page title, big amounts, balance cents), 56 / 44 / 40 (balance)
+     19 (card titles), 34 / 28 on phones (page title, big amounts, balance cents), 56 / 44 / 40 (balance)
    - weights: 500 (text), 700 (labels, numbers, buttons), 800 (page title, balance, big amounts)
    - one card inset (24px; 18px on phones), one gap (20px; 16px on phones) */
 
@@ -32,7 +32,7 @@
   box-shadow: 0 1px 2px #0000000a, 0 18px 48px var(--card-shadow); overflow: visible;
 }
 .app[data-tab="portfolio"] .portfolio-grid .head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; min-height: 32px; }
-.app[data-tab="portfolio"] .portfolio-grid .head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; flex: 1; }
+.app[data-tab="portfolio"] .portfolio-grid .head h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; flex: 1; }
 .app[data-tab="portfolio"] .portfolio-grid .head-ico { color: var(--accent-ink); }
 
 /* the page title: one scale on Pool, Portfolio and Studio (34px, 28px on phones) */
@@ -44,13 +44,13 @@
 .app[data-tab="portfolio"] .portfolio-grid > .main > .worth { display: grid; gap: 22px;
   background: radial-gradient(90% 120% at 100% 0%, var(--glow), transparent 60%), var(--panel); }
 .app[data-tab="portfolio"] .worth-num { display: grid; gap: 8px; justify-items: start; min-width: 0; }
-.app[data-tab="portfolio"] .worth-label { color: var(--muted); font-size: 14px; font-weight: 700; }
+.app[data-tab="portfolio"] .worth-label { margin: 0; color: var(--muted); font-size: 14px; font-weight: 700; line-height: inherit; letter-spacing: inherit; }
 .app[data-tab="portfolio"] .worth-num > b { font-size: 56px; font-weight: 800; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
 .app[data-tab="portfolio"] .worth-num > b small { font-size: 34px; font-weight: 700; letter-spacing: -.03em; color: var(--muted); margin-left: 1px; }
 
 /* the account's actions: buy or trade (the page's one yellow button), add cash, send, receive */
 .app[data-tab="portfolio"] .pf-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.app[data-tab="portfolio"] .pf-act { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 999px;
+.app[data-tab="portfolio"] .pf-act { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 14px;
   border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; white-space: nowrap;
   transition: border-color .15s, background .15s, box-shadow .15s; }
 .app[data-tab="portfolio"] .pf-act:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
@@ -58,7 +58,7 @@
 .app[data-tab="portfolio"] .pf-act-ico { display: grid; place-content: center; color: var(--accent-ink); }
 .app[data-tab="portfolio"] .pf-act-sub { color: var(--muted); font-size: 14px; font-weight: 500; }
 .app[data-tab="portfolio"] .pf-act-sub:empty { display: none; }
-.app[data-tab="portfolio"] .pf-act.cta { width: auto; min-height: 44px; padding: 0 20px 0 16px; gap: 8px; border: 0; border-radius: 999px; font-size: 16px; font-weight: 700;
+.app[data-tab="portfolio"] .pf-act.cta { width: auto; min-height: 44px; padding: 0 20px 0 16px; gap: 8px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 700;
   background: var(--cta); color: var(--cta-ink); box-shadow: 0 6px 18px var(--cta-shadow); }
 .app[data-tab="portfolio"] .pf-act.cta .pf-act-ico { color: inherit; }
 .app[data-tab="portfolio"] .pf-act.cta:hover:not(:disabled) { background: var(--cta); filter: brightness(1.03); box-shadow: 0 8px 24px var(--cta-shadow); }
@@ -69,6 +69,7 @@
 .app[data-tab="portfolio"] .k-pool { --c: var(--lp, #9aa1ad); }
 .app[data-tab="portfolio"] .k-order { --c: var(--blue); }
 .app[data-tab="portfolio"] .k-loan { --c: var(--red); }
+.app[data-tab="portfolio"] .k-blendUsd { --c: var(--purple); }
 .app[data-tab="portfolio"] .worth .stack { display: flex; gap: 3px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--panel-2); }
 .app[data-tab="portfolio"] .worth .stack span { min-width: 6px; border-radius: 999px; background: var(--c); }
 .app[data-tab="portfolio"] .breakdown { list-style: none; margin: -6px 0 0; padding: 0; display: grid; }
@@ -89,14 +90,15 @@
 
 /* ---------- the first buy: four amounts, $100 (the default) is the yellow one ---------- */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-first { display: grid; gap: 14px; }
-.app[data-tab="portfolio"] .pf-first h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
+.app[data-tab="portfolio"] .pf-first h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
 .app[data-tab="portfolio"] .pf-first > small { color: var(--muted); font-size: 14px; font-weight: 500; }
 .app[data-tab="portfolio"] .pf-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.app[data-tab="portfolio"] .pf-presets button { width: auto; min-height: 48px; padding: 0 4px; border-radius: 14px; font: inherit; font-size: 16px; font-weight: 700;
+.app[data-tab="portfolio"] .pf-presets button { width: auto; min-height: 44px; padding: 0 4px; border-radius: 12px; font: inherit; font-size: 16px; font-weight: 700;
   font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
 .app[data-tab="portfolio"] .pf-presets .pf-preset { border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: border-color .15s, background .15s; }
 .app[data-tab="portfolio"] .pf-presets .pf-preset:hover { border-color: var(--accent); background: var(--accent-soft); }
-.app[data-tab="portfolio"] .pf-presets .cta { background: var(--cta); color: var(--cta-ink); box-shadow: 0 6px 18px var(--cta-shadow); }
+/* the default amount is marked, not filled: the page keeps one yellow action (Buy, in the balance card) */
+.app[data-tab="portfolio"] .pf-presets .pf-preset.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 
 /* ---------- holdings: the seven stocks inside your sMAG7 ---------- */
 .app[data-tab="portfolio"] .under-total { color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -155,7 +157,7 @@
 .app[data-tab="portfolio"] .borrow-top { display: flex; align-items: center; gap: 10px; }
 .app[data-tab="portfolio"] .borrow-ico { display: grid; place-content: center; width: 34px; height: 34px; border-radius: 11px; flex: none;
   color: var(--purple); background: color-mix(in srgb, var(--purple) 12%, transparent); }
-.app[data-tab="portfolio"] .borrow-title { flex: 1; margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.app[data-tab="portfolio"] .borrow-title { flex: 1; margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .app[data-tab="portfolio"] .borrow .tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-color: var(--line); background: var(--panel); font-size: 12px; font-weight: 700; }
 .app[data-tab="portfolio"] .borrow-line { margin: -6px 0 0; color: var(--muted); font-size: 14px; font-weight: 500; }
 .app[data-tab="portfolio"] .borrow-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
@@ -186,7 +188,7 @@
   justify-self: center; padding: 5px 11px; border-radius: 999px; background: var(--soft); color: var(--muted);
   font-size: 14px; font-weight: 700; letter-spacing: .01em; line-height: 1.2;
 }
-.app[data-tab="portfolio"] .order-amt { font-size: 34px; font-weight: 800; letter-spacing: -.035em; margin-top: -2px; }
+.app[data-tab="portfolio"] .order-amt { font-size: 28px; font-weight: 800; letter-spacing: -.035em; margin-top: -2px; }
 .app[data-tab="portfolio"] .order-amt svg { flex: none; }
 .app[data-tab="portfolio"] .order-amt > svg:first-of-type { color: var(--muted); }
 .app[data-tab="portfolio"] .order .track { margin-top: 4px; }
@@ -208,7 +210,7 @@
 .app[data-tab="portfolio"] .pf-sheet-body { display: grid; gap: 18px; padding: var(--pf-pad); border-radius: 22px; background: var(--panel); border: 1px solid var(--line);
   box-shadow: var(--pop-shadow); max-height: calc(100dvh - 32px); overflow: auto; animation: pf-pop .18s ease-out; }
 .app[data-tab="portfolio"] .pf-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.app[data-tab="portfolio"] .pf-sheet-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+.app[data-tab="portfolio"] .pf-sheet-head h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .app[data-tab="portfolio"] .pf-sheet .seg { margin: 0; padding: 4px; border-radius: 14px; background: var(--panel-2); }
 .app[data-tab="portfolio"] .pf-sheet .seg button { min-height: 36px; padding: 6px 9px; border-radius: 10px; font-size: 16px; font-weight: 700; color: var(--muted); }
 .app[data-tab="portfolio"] .pf-sheet .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f; }
@@ -236,7 +238,7 @@
 .app[data-tab="portfolio"] .pf-loading .sk-big { width: min(260px, 70%); height: 56px; border-radius: 14px; }
 .app[data-tab="portfolio"] .pf-loading .sk-word { display: inline-block; width: 72px; height: 14px; vertical-align: middle; }
 .app[data-tab="portfolio"] .pf-loading .sk-badge { width: 36px; height: 36px; border-radius: 50%; }
-.app[data-tab="portfolio"] .pf-loading .sk-preset { height: 48px; border-radius: 14px; }
+.app[data-tab="portfolio"] .pf-loading .sk-preset { height: 44px; border-radius: 12px; }
 .app[data-tab="portfolio"] .pf-loading .sk-row { height: 34px; border-radius: 11px; }
 .app[data-tab="portfolio"] .pf-loading .sk-btn { height: 50px; border-radius: 14px; }
 .app[data-tab="portfolio"] .pf-loading .sk-act { width: 128px; cursor: default; }
@@ -247,8 +249,15 @@
 .app[data-tab="portfolio"] .pf-loading .stack, .app[data-tab="portfolio"] .pf-loading .under-mix { background: var(--panel-2); }
 /* the order card and the Borrow card come from other code; their placeholders hold the final heights */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-order { min-height: 293px; }
-.app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow { min-height: 160px; }
-.app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow.has-debt { min-height: 286px; }
+/* the Borrow card's measured heights: explainer, before a loan, with a loan (1440; phones below) */
+.app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow { min-height: 249px; }
+.app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow.is-pre { min-height: 315px; }
+.app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow.has-debt { min-height: 397px; }
+@media (max-width: 600px) {
+  .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow { min-height: 235px; }
+  .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow.is-pre { min-height: 301px; }
+  .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow.has-debt { min-height: 383px; }
+}
 .app[data-tab="portfolio"] .pf-sk-welcome { min-height: 475px; }
 .app[data-tab="portfolio"] .pf-sk-welcome .account-copy { display: grid; gap: 14px; align-content: start; max-width: 424px; }
 .app[data-tab="portfolio"] .pf-sk-welcome .sk-btn { height: 56px; }
@@ -312,6 +321,9 @@
   .app[data-tab="portfolio"] .portfolio-grid .acts-card { order: 5; }
   .app[data-tab="portfolio"] .portfolio-grid .borrow:not(.has-debt) { order: 6; }
   .app[data-tab="portfolio"] .portfolio-grid .xfer { order: 7; }
+  /* the Borrow placeholder sits under Activity here: it waits for Activity's real height, or the
+     saved row count (stale after a new trade) would move it when the list arrives */
+  .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow.wait-acts { display: none; }
 }
 @media (max-width: 600px) {
   .app[data-tab="portfolio"] { --pf-pad: 18px; }
@@ -355,7 +367,7 @@
   .app[data-tab="portfolio"] .acts-wait { min-height: max(110px, calc(var(--days, 1) * 39px + var(--rows, 2) * 65px - 10px)); }
   .app[data-tab="portfolio"] .card.center.error { grid-template-columns: minmax(0, 1fr); margin-top: 40px; padding: 30px 20px 22px; }
   .app[data-tab="portfolio"] .card.center.error > a { justify-content: center; }
-  .app[data-tab="portfolio"] .pf-sk-welcome { min-height: 690px; }
+  .app[data-tab="portfolio"] .pf-sk-welcome { min-height: 660px; }
   /* the sheet rises from the bottom edge */
   .app[data-tab="portfolio"] .pf-sheet { width: 100%; max-width: 100%; max-height: 100%; margin: auto 0 0; }
   .app[data-tab="portfolio"] .pf-sheet-body { border-radius: 22px 22px 0 0; border-bottom: 0; padding-bottom: calc(var(--pf-pad) + env(safe-area-inset-bottom)); max-height: 92dvh; animation-name: pf-up; animation-duration: .22s; }
@@ -437,3 +449,25 @@
 /* What a fall does to a loan: plain, always next to the borrow action */
 .app[data-tab="portfolio"] .borrow-risk { display: block; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.45; }
 .app[data-tab="portfolio"] .borrow-meter .borrow-risk { margin-top: 10px; padding: 0; background: none; color: var(--muted); font-size: 13px; }
+
+/* ---------- box pass (P2–P9) ---------- */
+/* P3b: why the seven shares are not exactly equal */
+.app[data-tab="portfolio"] .under-note { margin: -6px 0 8px; color: var(--muted); font-size: 14px; font-weight: 500; line-height: 1.4; }
+/* P4: the rate line under the loan figures; the rate itself in tabular figures, its width held while read */
+.app[data-tab="portfolio"] .borrow-rate { margin: 0; }
+.app[data-tab="portfolio"] .borrow-apr { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+/* P4 before the Blend read: the card's own height, so nothing below it moves when it lands */
+.app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow { display: grid; align-content: start; gap: 14px; }
+.app[data-tab="portfolio"] .pf-sk-borrow .sk { display: block; height: 14px; border-radius: 8px; background: var(--panel-2); }
+.app[data-tab="portfolio"] .pf-sk-borrow .sk-word { width: 140px; height: 24px; }
+/* P8: the full address in the sheet, in groups of four, so it can be checked by eye */
+.app[data-tab="portfolio"] .receive.big .receive-id code { max-width: 300px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; line-height: 1.55; word-spacing: 2px; overflow-wrap: anywhere; text-align: center; }
+.app[data-tab="portfolio"] .receive.big .addr-line { flex-direction: column; }
+/* P9: what the skeleton is doing, said in words after 2 s (same line box as what it replaces) */
+.app[data-tab="portfolio"] .pf-loading .sk-note { margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; line-height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app[data-tab="portfolio"] .pf-loading .worth-label.sk-note { line-height: inherit; }
+:root[data-theme="light"] .app[data-tab="portfolio"] .under-mix span { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
+/* P8: the copy button says what it does; its result is read out by the status line beside it */
+.app[data-tab="portfolio"] .pf-copy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.app[data-tab="portfolio"] .pf-copy:hover { border-color: var(--accent); background: var(--accent-soft); }
+.app[data-tab="portfolio"] .pf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -410,7 +410,7 @@ export function App() {
         // Loading, or a first read that is slow but still running: each page's own skeleton, so a slow
         // read never swaps layouts twice. Offline: what needs no network, with the notice in it.
         // (Tab skeletons take slow={mSlow}, and GuardSkeleton hist/now, once their pages accept them.)
-        if (!m && (!mErr || mSlow)) return tab === "guard" ? <GuardSkeleton hist={hist} now={now} /> : tab === "pool" ? <PoolSkeleton slow={mSlow} /> : <PortfolioSkeleton signedIn={me !== null} since={meSince.current} />;
+        if (!m && (!mErr || mSlow)) return tab === "guard" ? <GuardSkeleton hist={hist} now={now} /> : tab === "pool" ? <PoolSkeleton slow={mSlow} /> : <PortfolioSkeleton signedIn={me !== null} since={meSince.current} slow={mSlow} />;
         const card = (
           <div className={"card center error" + (mSlow ? " slow" : "")} role="status">
             {mSlow ? <LoaderCircle size={28} className="spin-ico" /> : <Server size={28} />}

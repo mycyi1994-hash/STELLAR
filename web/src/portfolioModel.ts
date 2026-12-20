@@ -42,7 +42,7 @@ export function tenths(values: bigint[]): number[] {
 /** "25.0" from 250 tenths. */
 export const pctOf = (t: number) => (t / 10).toFixed(1);
 
-export type PartKey = "smag7" | "usd" | "pool" | "order" | "loan";
+export type PartKey = "smag7" | "usd" | "blendUsd" | "pool" | "order" | "loan";
 export type Part = { key: PartKey; v: bigint; tenths: number | null };
 export type Worth = {
   /** sMAG7 in the wallet plus sMAG7 posted on Blend (7 decimals). */
@@ -59,21 +59,25 @@ export type Worth = {
 };
 
 /**
- * Account value and its split. sMAG7 counts whether it sits in the wallet or is posted on Blend;
- * Cash is the test USDC plus any Blend USDC held; an open buy is the cash it locked, an open sell
- * the sMAG7 it locked; the Blend loan is a negative row and is not part of the percentages.
+ * Account value and its split. sMAG7 counts whether it sits in the wallet or is posted on Blend.
+ * Cash is Circle's test USDC only, the same figure as the Market ticket's, because the vault takes
+ * nothing else; the Blend test USDC a loan pays out is its own row. An open buy is the cash it
+ * locked, an open sell the sMAG7 it locked; the Blend loan is a negative row and is not part of the
+ * percentages.
  */
 export function worth(h: Holdings, loan: Loan | null, nav: bigint): Worth {
   const posted = loan?.collateral ?? 0n;
   const shares = h.shares + posted;
   const smag7 = (shares * nav) / P8;
-  const usd = h.usd + (loan?.cash ?? 0n);
+  const usd = h.usd;
+  const blendUsd = loan?.cash ?? 0n;
   const pool = h.lpValue;
   const order = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * nav) / P8) : 0n;
   const debt = loan?.debt ?? 0n;
   const held = ([
     ["smag7", smag7],
     ["usd", usd],
+    ["blendUsd", blendUsd],
     ["pool", pool],
     ["order", order],
   ] as [PartKey, bigint][]).filter(([, v]) => v > 0n);
@@ -81,7 +85,7 @@ export function worth(h: Holdings, loan: Loan | null, nav: bigint): Worth {
   const parts: Part[] = held.map(([key, v], i) => ({ key, v, tenths: t[i] }));
   // Interest leaves a sliver of debt after a repay; under a cent is not a loan worth a row.
   if (debt >= 100_000n) parts.push({ key: "loan", v: -debt, tenths: null });
-  const assets = smag7 + usd + pool + order;
+  const assets = smag7 + usd + blendUsd + pool + order;
   return { shares, posted, assets, total: assets - debt, debt, parts };
 }
 
@@ -165,8 +169,8 @@ export type Shape = {
   under: boolean;
   /** The first-buy card is shown (no sMAG7, no order). */
   first: boolean;
-  /** The Borrow card: none, before a loan, or with a loan. */
-  borrow: "none" | "pre" | "loan";
+  /** The Borrow card: none, the explainer before any sMAG7, before a loan, or with a loan. */
+  borrow: "none" | "ahead" | "pre" | "loan";
   /** An order card or the fill card sits in the side column. */
   order: boolean;
 };
@@ -179,10 +183,43 @@ export function parseShape(s: string | null): Shape {
       rows: Number.isInteger(x.rows) && x.rows >= 0 && x.rows <= 6 ? x.rows : 0,
       under: x.under === true,
       first: x.first !== false,
-      borrow: x.borrow === "pre" || x.borrow === "loan" ? x.borrow : "none",
+      borrow: x.borrow === "ahead" || x.borrow === "pre" || x.borrow === "loan" ? x.borrow : "none",
       order: x.order === true,
     };
   } catch {
     return NEW_SHAPE;
   }
+}
+
+/* ---------- Blend's borrow rate, from the reserve the pool returns ---------- */
+/** The parts of a Blend v2 `get_reserve` result the rate needs (config in 7 decimals, rates in 12). */
+export type BlendReserve = {
+  config: { util: number; r_base: number; r_one: number; r_two: number; r_three: number };
+  data: { b_rate: bigint; d_rate: bigint; b_supply: bigint; d_supply: bigint; ir_mod: bigint };
+};
+/**
+ * The yearly interest rate a borrower pays now, as a fraction (0.0005 = 0.05%), by Blend v2's own
+ * curve (`pool/src/pool/interest.rs` calc_accrual): below target use it rises by r_one, up to 95% by
+ * r_two, past 95% by r_three, all scaled by the reserve's rate modifier. It moves as people borrow
+ * and repay, so it is a rate "now", not a promise.
+ */
+export function borrowApr(r: BlendReserve): number {
+  const S7 = 1e7;
+  const R12 = 1_000_000_000_000n;
+  const debt = Number((r.data.d_supply * r.data.d_rate) / R12);
+  const supply = Number((r.data.b_supply * r.data.b_rate) / R12);
+  const util = debt <= 0 ? 0 : supply <= debt ? 1 : debt / supply;
+  const c = r.config;
+  const target = c.util / S7;
+  const mod = Number(r.data.ir_mod) / S7;
+  const [base, one, two, three] = [c.r_base / S7, c.r_one / S7, c.r_two / S7, c.r_three / S7];
+  if (util <= target) return (base + (target > 0 ? util / target : 0) * one) * mod;
+  if (util <= 0.95) return (base + one + ((util - target) / (0.95 - target)) * two) * mod;
+  return (base + one + two) * mod + ((util - 0.95) / 0.05) * three;
+}
+/** "0.05%", "4.20%", "12.5%": two decimals under 10%, one above; never "0.00%" for a positive rate. */
+export function aprText(f: number) {
+  const p = f * 100;
+  if (p > 0 && p < 0.01) return "under 0.01%";
+  return (p < 10 ? p.toFixed(2) : p.toFixed(1)) + "%";
 }

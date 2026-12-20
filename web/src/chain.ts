@@ -201,7 +201,7 @@ export type Activity = {
   buy?: boolean;
   /** Dollars (7 decimals): paid or received, order amount for a buy, pool deposit or withdrawal. */
   usd?: bigint;
-  /** sMAG7 (7 decimals), or pool shares for lp_*. */
+  /** sMAG7 (7 decimals), or pool units for lp_*. */
   shares?: bigint;
   fee?: bigint;
   nav?: bigint;
@@ -318,7 +318,7 @@ const VAULT_ERRORS: Record<number, string> = {
   9: "No two price sources agree, so orders wait.",
   10: "The pool cannot take that much right now. Try less.",
   11: "The pool is short. Buys are off.",
-  12: "You do not have that many pool shares.",
+  12: "You do not have that many pool units.",
   15: "You already have an order waiting. Cancel it or let it fill first.",
   16: "There is no order to cancel.",
   17: "Too late to cancel: your price has arrived and it fills in a moment.",

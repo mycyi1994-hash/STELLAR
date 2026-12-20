@@ -427,6 +427,9 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
   const { m, g, me, h, now, busy, act } = p;
   const [asking, setAsking] = useState(false);
   const back = useRef(false);
+  // When the confirm appeared: a second tap that lands within 400 ms is the first tap repeated, not a yes.
+  const shownAt = useRef(0);
+  const keep = () => { back.current = true; setAsking(false); };
   const o = h.order!;
   const waited = now - Number(o.placed_at);
   // What the order roughly gets at today's price, and when a closed market opens (one clock).
@@ -472,15 +475,17 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
       )}
       <Track steps={steps} />
       {asking && !(priceIn && !closed) ? (
-        <div className="order-confirm" role="group" aria-label="Cancel this order?">
+        <div className="order-confirm" role="group" aria-label="Cancel this order?"
+          onKeyDown={(e) => { if (e.key === "Escape" && !busy) { e.stopPropagation(); keep(); } }}>
           <span>Cancel this order?</span>
-          <button className="order-btn" autoFocus disabled={!!busy} onClick={() => { back.current = true; setAsking(false); }}>Keep</button>
-          <button className="order-btn danger cancel-yes" disabled={!!busy} onClick={() => void cancel()}>
+          {/* Yes on the left, Keep on the right: a quick second tap on the right of "Cancel order" lands on Keep */}
+          <button className="order-btn danger cancel-yes" disabled={!!busy} onClick={() => { if (performance.now() - shownAt.current >= 400) void cancel(); }}>
             {busy === "cancel" ? <LoaderCircle className="spin-ico" size={18} aria-label="Cancelling" /> : "Yes, cancel"}
           </button>
+          <button className="order-btn" autoFocus disabled={!!busy} onClick={keep}>Keep</button>
         </div>
       ) : (
-        <button className="order-btn cancel" disabled={locked} onClick={() => setAsking(true)}
+        <button className="order-btn cancel" disabled={locked} onClick={() => { shownAt.current = performance.now(); setAsking(true); }}
           ref={(el) => { if (el && back.current) { back.current = false; el.focus(); } }}>
           Cancel order
         </button>

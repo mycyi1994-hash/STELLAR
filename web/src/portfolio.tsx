@@ -9,8 +9,10 @@ import {
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
+  Check,
   CircleDollarSign,
   CloudOff,
+  Copy,
   ExternalLink,
   FingerprintPattern,
   History as HistoryIcon,
@@ -31,7 +33,7 @@ import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
 import { ActivityLog, Holdings, Loan, Market, NAMES, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
 import { Toast, age, nyTime, pctText, short } from "./lib";
-import { Avatar, CopyButton, Head } from "./ui";
+import { Avatar, Head } from "./ui";
 import { BRAND, Badge, Qr } from "./viz";
 import { Orbit } from "./Orbit";
 import { LAUNCH, gapLimit } from "./lib";
@@ -66,17 +68,16 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
   return (
     <section className="welcome-account">
       <div className="account-copy">
-        <span className="eyebrow"><Wallet size={16} /> Portfolio</span>
         <h1>Your test portfolio</h1>
         <p>Track your sMAG7, borrow on Blend and review past trades.</p>
         <div className="onboard">
           <div className="starter-funds">
             <CircleDollarSign size={27} />
-            <span>Test account funding<b>$1,000 test USDC</b></span>
+            <span>Free test funding · no real money<b>$1,000 test USDC</b></span>
           </div>
           {children}
         </div>
-        <a href="#demo" className="text-link">Practice <ArrowRight size={16} /></a>
+        <a href="#demo" className="text-link">Practice first, no account needed <ArrowRight size={16} /></a>
       </div>
       <div className="account-art">
         <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
@@ -165,18 +166,22 @@ export function Portfolio(p: {
   const { m, me, h, log, logErr, reloadLog, now, refresh, toast, order, onTrade, since = 0 } = p;
   const { known, loan, reload } = useLoan(me.address);
   const nav = m.nav.nav;
-  const w = h && known ? worth(h, loan, nav) : null;
+  // The Blend read is slow (three clients, five simulations). Only an account this device last saw
+  // with a loan waits for it, because there the loan changes the total; otherwise the balances paint
+  // now and the Blend rows follow.
+  const waitBlend = !known && recall(me.address)?.shape.borrow === "loan";
+  const w = h && !waitBlend ? worth(h, known ? loan : null, nav) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
   const first = !!h && !!w && !holds && !h.order && !order;
   const blend = !!loan && onBlend(loan, nav);
   const showList = !!w && (w.parts.length > 1 || !!r || blend);
-  const borrowState: Shape["borrow"] = !h || !loan ? "none" : blend ? "loan" : h.shares > 0n ? "pre" : "none";
+  const borrowState: Shape["borrow"] = !h || !loan ? "none" : blend ? "loan" : h.shares > 0n ? "pre" : "ahead";
   const feed = log ? trades(log.items, !!h?.order).slice(0, 8) : [];
   const rowsCount = feed.length;
   const daysCount = byDay(feed, (x) => x.a.at, now).length;
   const total = w?.total;
-  const shapeKey = w ? JSON.stringify({ rows: showList ? w.parts.length : 0, under: holds, first, borrow: borrowState, order: !!order }) : "";
+  const shapeKey = w && known ? JSON.stringify({ rows: showList ? w.parts.length : 0, under: holds, first, borrow: borrowState, order: !!order }) : "";
 
   // Each good read: remember the page's shape and the balance, for the next skeleton and for offline.
   useEffect(() => {
@@ -198,10 +203,10 @@ export function Portfolio(p: {
       <section className="main">
         <div className="card worth">
           <div className="worth-num">
-            <span className="worth-label" title={m.nav.live ? undefined : "At the last confirmed sMAG7 price"}>Account value</span>
+            <h2 className="worth-label">Account value{!m.nav.live && w.shares > 0n && <> · last confirmed price</>}</h2>
             <b>{money(usd7(w.total))}</b>
           </div>
-          <Actions me={me} h={h} trade={!first} label={holds || h.order ? "Trade" : "Buy"} onTrade={onTrade} refresh={refresh} toast={toast} onDone={reloadLog} />
+          <Actions me={me} h={h} trade label={holds || h.order ? "Trade" : "Buy"} onTrade={onTrade} refresh={refresh} toast={toast} onDone={reloadLog} />
           {showList && <Allocation parts={w.parts} r={r} posted={blend ? w.posted : 0n} />}
         </div>
 
@@ -223,7 +228,8 @@ export function Portfolio(p: {
       <aside className="side">
         {order}
         {first && <FirstBuy onTrade={onTrade} />}
-        <Borrow me={me} h={h} loan={loan} nav={nav} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} />
+        {known ? <Borrow me={me} h={h} loan={loan} nav={nav} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} />
+          : <div className={`card borrow pf-sk-borrow is-${h.shares > 0n ? "pre" : "ahead"}${!log && !logErr ? " wait-acts" : ""}`} aria-hidden><span className="sk sk-word" /><span className="sk" /><span className="sk" /></div>}
       </aside>
     </div>
   );
@@ -242,10 +248,11 @@ function PageHead({ children }: { children?: ReactNode }) {
 /** The allocation under the balance: one bar, then a row per holding with its share, then the loan. */
 function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof pnl>; posted: bigint }) {
   const held = parts.filter((x) => x.tenths !== null);
-  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", usd: "Cash", pool: "In pool", order: "Open order", loan: "Blend loan" };
+  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "In pool", order: "Open order", loan: "Blend loan" };
   const ICON: Record<Part["key"], ReactNode> = {
     smag7: <OrbitIcon size={16} />,
     usd: <CircleDollarSign size={16} />,
+    blendUsd: <Landmark size={16} />,
     pool: <Layers size={16} />,
     order: <Hourglass size={16} />,
     loan: <Landmark size={16} />,
@@ -269,10 +276,10 @@ function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof 
             {x.key === "smag7" && (r || posted > 0n) && (
               <small className="bd-sub">
                 {r && (
-                  <span className={`ret ${r.pl >= 0n ? "up" : "down"}`} title="sMAG7 return since your first buy, fees included">
+                  <span className={`ret ${r.pl >= 0n ? "up" : "down"}`}>
                     {r.pl >= 0n ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
                     {r.pl >= 0n ? "+" : "−"}
-                    {usd7(r.pl < 0n ? -r.pl : r.pl)} ({pctText(r.pct)}) return
+                    {usd7(r.pl < 0n ? -r.pl : r.pl)} ({pctText(r.pct)}) after fees
                   </span>
                 )}
                 {posted > 0n && <span className="bd-tag">{fmt(posted, 7, 4)} on Blend</span>}
@@ -289,7 +296,7 @@ function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof 
 function Actions(p: {
   me: Account;
   h: Holdings;
-  /** Show the buy/trade button (the empty page has the first-buy card instead). */
+  /** Show the buy/trade button: the one yellow action on the page. */
   trade: boolean;
   label: "Buy" | "Trade";
   onTrade: (amount?: string) => void;
@@ -328,11 +335,11 @@ function Actions(p: {
           <span className="pf-act-label">{label}<span className="pf-wide"> sMAG7</span></span>
         </button>
       )}
-      <button className="pf-act" onClick={refill} disabled={busy || left === 0} aria-describedby="pf-refills"
-        title="Circle's testnet USDC, bought on the Stellar DEX with test XLM from Friendbot">
+      <button className="pf-act" onClick={refill} disabled={busy || left === 0} aria-describedby="pf-refills">
         <span className="pf-act-ico" aria-hidden>{busy ? <LoaderCircle className="spin-ico" size={20} /> : <Plus size={20} />}</span>
         <span className="pf-act-label">Add cash</span>
-        <small id="pf-refills" className={`pf-act-sub ${left !== null && left <= 3 ? "low" : ""}`}>{left === null ? "" : left === 0 ? "None left" : `${left} left`}</small>
+        <small id="pf-refills" className={`pf-act-sub ${left !== null && left <= 3 ? "low" : ""}`}>{/* while the count is read, a hidden stand-in holds its width so Receive does not move */}
+          {left === null ? <span style={{ visibility: "hidden" }}>20 refills left</span> : left === 0 ? "No refills left" : `${left} refill${left === 1 ? "" : "s"} left`}</small>
       </button>
       {h.shares > 0n && (
         <button className="pf-act" onClick={(e) => { back.current = e.currentTarget; setSheet("send"); }} aria-haspopup="dialog">
@@ -354,14 +361,32 @@ function Actions(p: {
   );
 }
 
-/** Send and Receive, in a modal sheet (a bottom sheet on phones). Escape, the close button and a tap
- * outside close it; focus goes back to the button that opened it. */
+/** Send and Receive, in a modal sheet (a bottom sheet on phones). Escape, the close button, a tap
+ * outside and the phone's Back close it; focus goes back to the button that opened it. Opening adds
+ * one history entry (same URL), so Back closes the sheet instead of leaving the page; any other close
+ * takes that entry back off, so none is left behind. */
 function Sheet(p: { mode: "send" | "receive"; setMode: (m: "send" | "receive") => void; canSend: boolean; onClose: () => void; children: ReactNode }) {
   const { mode, setMode, canSend, onClose, children } = p;
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) d.showModal();
+    let pushed = false;
+    try {
+      history.pushState({ ...(history.state ?? {}), pfSheet: 1 }, "");
+      pushed = true;
+    } catch {
+      /* sandboxed frame: Back keeps its usual meaning */
+    }
+    const onPop = () => {
+      pushed = false;
+      ref.current?.close();
+    };
+    addEventListener("popstate", onPop);
+    return () => {
+      removeEventListener("popstate", onPop);
+      if (pushed && history.state?.pfSheet) history.back();
+    };
   }, []);
   return (
     <dialog ref={ref} className="pf-sheet" aria-labelledby="pf-sheet-title" onClose={onClose}
@@ -394,7 +419,7 @@ function SendForm(p: { me: Account; h: Holdings; refresh: () => Promise<unknown>
   const [busy, setBusy] = useState(false);
   const v = parse7(amt);
   const valid = StrKey.isValidEd25519PublicKey(to.trim()) || StrKey.isValidContract(to.trim());
-  const err = !to ? null : !valid ? "Address?" : to.trim() === me.address ? "That is you" : v === 0n ? null : v > h.shares ? "Not enough sMAG7" : null;
+  const err = !to ? null : !valid ? "Not a Stellar address" : to.trim() === me.address ? "That's your own address" : v === 0n ? null : v > h.shares ? "Not enough sMAG7" : null;
   const send = async () => {
     setBusy(true);
     try {
@@ -438,11 +463,36 @@ function Receive({ me, big = false }: { me: Account; big?: boolean }) {
       <div className="receive-id">
         <small>Your testnet address</small>
         <div className="addr-line">
-          <code title={me.address}>{short(me.address)}</code>
-          <CopyButton text={me.address} label="Copy address" />
+          <code>{big ? me.address.match(/.{1,4}/g)!.join(" ") : short(me.address)}</code>
+          <CopyAddress text={me.address} />
         </div>
       </div>
     </div>
+  );
+}
+
+/** "Copy address", with the result said in a status line (a changed button name is not announced). */
+function CopyAddress({ text }: { text: string }) {
+  const [state, setState] = useState<"" | "done" | "blocked">("");
+  const timer = useRef<number>();
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setState("done");
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setState(""), 2000);
+    } catch {
+      setState("blocked");
+    }
+  };
+  return (
+    <>
+      <button className="pf-copy" onClick={copy}>
+        {state === "done" ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />} {state === "done" ? "Copied" : "Copy address"}
+      </button>
+      <span className="pf-sr" role="status">{state === "done" ? "Copied" : state === "blocked" ? "Clipboard blocked. Select the address to copy." : ""}</span>
+    </>
   );
 }
 
@@ -453,12 +503,12 @@ function FirstBuy({ onTrade }: { onTrade: (amount?: string) => void }) {
       <h2>Buy your first sMAG7</h2>
       <div className="pf-presets" role="group" aria-label="Amount to buy">
         {[25, 50, 100, 250].map((v) => (
-          <button key={v} className={v === 100 ? "cta" : "pf-preset"} onClick={() => onTrade(String(v))} aria-label={`Buy $${v} of sMAG7`}>
+          <button key={v} className={v === 100 ? "pf-preset on" : "pf-preset"} onClick={() => onTrade(String(v))} aria-label={`Review a $${v} buy of sMAG7`}>
             ${v}
           </button>
         ))}
       </div>
-      <small>Seven stocks, equal weight.</small>
+      <small>Seven stocks, equal weight. You review first.</small>
     </div>
   );
 }
@@ -473,9 +523,10 @@ function Underneath({ m, shares }: { m: Market; shares: bigint }) {
       <div className="under-mix" aria-hidden>
         {rows.map(({ c, v }) => <span key={c.symbol} style={{ flexGrow: Number(v), background: BRAND[c.symbol] }} />)}
       </div>
+      <p className="under-note">Equal weight at each rebalance; prices move it in between.</p>
       <ul className="bars">
         {rows.map(({ c, v }, i) => (
-          <li className="bar-row" key={c.symbol} title={`${NAMES[c.symbol]}: ${usd7(v)} of your sMAG7`}>
+          <li className="bar-row" key={c.symbol}>
             <Badge sym={c.symbol} size={36} />
             <span className="bar-id">
               <b className="bar-sym">{c.symbol}</b>
@@ -506,7 +557,7 @@ function describe(row: Row): Line {
     const placed = a.buy ? usd7((o.usd ?? a.usd)!) : sm(o.shares ?? a.shares);
     switch (row.state) {
       case "queued":
-        return { icon: <Hourglass size={18} />, tone: "b", title: `${side} sMAG7`, amount: placed, detail: "Queued" };
+        return { icon: <Hourglass size={18} />, tone: "b", title: `${side} sMAG7`, amount: placed, detail: "Open order" };
       case "open":
         return { icon: a.buy ? <ArrowDown size={18} /> : <ArrowUp size={18} />, tone: "n", title: `${side} order`, amount: placed };
       case "filled":
@@ -543,7 +594,7 @@ function describe(row: Row): Line {
 }
 
 function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; err: boolean; now: number; open: boolean; acts?: [number, number] }) {
-  if (err && !log) return <p className="acts-empty muted small">Stellar RPC unreachable</p>;
+  if (err && !log) return <p className="acts-empty muted small">Activity unavailable · Stellar testnet unreachable</p>;
   if (!log)
     return (
       <div className="center-pad acts-wait" style={acts ? ({ ["--rows" as string]: acts[0], ["--days" as string]: acts[1] }) : undefined}>
@@ -575,7 +626,7 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
               const a = row.a;
               const d = describe(row);
               const when = g.label === "Today" ? `${age(now - a.at)} ago` : nyClock(a.at);
-              let name = `${d.title}, ${d.amount}, ${g.label === "Today" ? when : `${g.label} ${when}`}`;
+              let name = `${d.title}, ${d.amount}${d.detail ? `, ${d.detail}` : ""}${d.why ? `, ${d.why}` : ""}, ${g.label === "Today" ? when : `${g.label} ${when}`}`;
               if (names.has(name)) name += `, ${a.tx.slice(0, 6)}`;
               names.add(name);
               return (
@@ -584,7 +635,7 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
                     <span className={`act-ico ${d.tone}`}>{d.icon}</span>
                     <span className="act-main">
                       <b>{d.title}</b>
-                      <small title={nyTime(a.at, { date: true })}>{when}</small>
+                      <small>{when}</small>
                     </span>
                     <span className="act-amt">
                       <b className={d.amount.startsWith("+") ? "up" : d.quiet ? "struck" : ""}>{d.amount}</b>
@@ -604,25 +655,41 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
 }
 
 /* ---------- reading balances: the page's own cards, in the shape this account had last time ---------- */
-function Loading({ shape, acts, known = true, last = null, since = 0 }: { shape: Shape; acts?: [number, number]; known?: boolean; last?: Saved | null; since?: number }) {
+/** Seconds since this account's read began have passed `ms` (so a skeleton that remounts keeps its place in time). */
+function useAfter(ms: number, since: number) {
+  const [past, setPast] = useState(() => performance.now() - since > ms);
+  useEffect(() => {
+    if (past) return;
+    const t = setTimeout(() => setPast(true), Math.max(0, ms - (performance.now() - since)));
+    return () => clearTimeout(t);
+  }, [ms, since, past]);
+  return past;
+}
+/** What the skeleton says while it waits: nothing for 2 s, then that it is connecting, then that the
+ * testnet is slow (the app's own slow signal, or 8 s here). */
+function useWaitNote(since: number, slow: boolean) {
+  const talk = useAfter(2000, since);
+  const late = useAfter(8000, since);
+  return slow || late ? "Stellar testnet is slow · still trying" : talk ? "Connecting to Stellar testnet…" : null;
+}
+
+function Loading({ shape, acts, known = true, last = null, since = 0, slow = false }: { shape: Shape; acts?: [number, number]; known?: boolean; last?: Saved | null; since?: number; slow?: boolean }) {
   const sk = (c: string) => <span className={`sk ${c}`} />;
-  // A slow read is never silent: after 8 s one line says it is still going.
-  // counted from when this account's read began, so a skeleton that remounts keeps its place in time
-  const [slow, setSlow] = useState(() => performance.now() - since > 8000);
-  useEffect(() => { const t = setTimeout(() => setSlow(true), Math.max(0, 8000 - (performance.now() - since))); return () => clearTimeout(t); }, [since]);
+  // A slow read is never silent: after 2 s one line says what is happening.
+  const note = useWaitNote(since, slow);
   return (
     <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
       <PageHead />
       <section className="main">
         <div className="card worth">
           <div className="worth-num">
-            {/* a slow read: the total saved on this device stands in, muted, its time on the label's line */}
-            <span className="worth-label">{slow && last ? <><RefreshCw size={13} className="spin-ico" aria-hidden /> As of {nyTime(last.at)}{NB}·{NB}reading</> : slow ? "Still reading Stellar testnet…" : "Account value"}</span>
-            {slow && last ? <b className="pf-stale-num">{money(usd7(BigInt(last.total)))}</b> : sk("sk-big")}
+            {/* the total saved on this device stands in at once, muted, its time on the label's line */}
+            <span className={`worth-label${!last && note ? " sk-note" : ""}`}>{last ? <><RefreshCw size={13} className="spin-ico" aria-hidden /> As of {nyTime(last.at)}{NB}·{NB}reading</> : note ?? "Account value"}</span>
+            {last ? <b className="pf-stale-num">{money(usd7(BigInt(last.total)))}</b> : sk("sk-big")}
           </div>
           <div className="pf-actions" aria-hidden>
-            {[...Array(shape.first ? 2 : shape.under ? 4 : 3)].map((_, i) => (
-              <span className={`pf-act sk-act ${i === 0 && !shape.first ? "lead" : ""}`} key={i}>
+            {[...Array(shape.under ? 4 : 3)].map((_, i) => (
+              <span className={`pf-act sk-act ${i === 0 ? "lead" : ""}`} key={i}>
                 <span className="pf-act-ico" /><span className="pf-act-label">{sk("sk-word")}</span>
               </span>
             ))}
@@ -661,10 +728,10 @@ function Loading({ shape, acts, known = true, last = null, since = 0 }: { shape:
             {/* no saved shape on this device: nothing is known yet, so the card says nothing */}
             {known ? <h2>Buy your first sMAG7</h2> : <h2>{sk("sk-word")}</h2>}
             <div className="pf-presets">{[0, 1, 2, 3].map((i) => <span key={i} className="sk sk-preset" />)}</div>
-            {known ? <small>Seven stocks, equal weight.</small> : <small>{sk("sk-word")}</small>}
+            {known ? <small>Seven stocks, equal weight. You review first.</small> : <small>{sk("sk-word")}</small>}
           </div>
         )}
-        {shape.borrow !== "none" && <div className={`card borrow pf-sk-borrow ${shape.borrow === "loan" ? "has-debt" : ""}`} />}
+        {shape.borrow !== "none" && <div className={`card borrow pf-sk-borrow is-${shape.borrow} ${shape.borrow === "loan" ? "has-debt" : "wait-acts"}`} />}
       </aside>
     </div>
   );
@@ -672,24 +739,24 @@ function Loading({ shape, acts, known = true, last = null, since = 0 }: { shape:
 
 /** Before the first read: with an account saved on this device, the balance page's cards; without
  * one, the welcome card. `bare`: already inside the page's main element. */
-export function PortfolioSkeleton({ signedIn, bare = false, since = 0 }: { signedIn: boolean; bare?: boolean; since?: number }) {
+export function PortfolioSkeleton({ signedIn, bare = false, since = 0, slow = false }: { signedIn: boolean; bare?: boolean; since?: number; slow?: boolean }) {
   const addr = signedIn ? lastAddr() : null;
   useEffect(() => {
     // The market read comes first; start the Blend read now so it does not wait behind it.
     if (addr) void readLoanOnce(addr);
   }, [addr]);
   const saved = recall(addr);
-  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} last={saved} since={since} />;
+  const note = useWaitNote(since, slow);
+  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} last={saved} since={since} slow={slow} />;
   if (bare) return body;
   return (
     <main className="view" aria-busy="true" aria-label="Loading">
       {signedIn ? body : (
         <section className="welcome-account pf-sk-welcome pf-loading">
           <div className="account-copy">
-            <span className="eyebrow"><Wallet size={16} /> Portfolio</span>
             <h1>Your test portfolio</h1>
             <p>Track your sMAG7, borrow on Blend and review past trades.</p>
-            <span className="sk sk-row" />
+            {note ? <p className="sk-note sk-row" role="status">{note}</p> : <span className="sk sk-row" />}
             <span className="sk sk-btn" />
           </div>
         </section>
@@ -711,7 +778,7 @@ export function PortfolioOffline({ me, children }: { me: Account | null; childre
           {last ? (
             <div className="card worth pf-stale">
               <div className="worth-num">
-                <span className="worth-label">Account value</span>
+                <h2 className="worth-label">Account value</h2>
                 <b>{money(usd7(BigInt(last.total)))}</b>
                 <span className="pf-stale-at"><CloudOff size={14} /> As of {nyTime(last.at)}</span>
               </div>

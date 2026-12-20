@@ -37,8 +37,7 @@ export function Orbit({ nav, launch, components, maxGap, live, center }: Props) 
             style={{ ...TWICE, left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%`, ["--b" as string]: BRAND[c.symbol] }}
             onClick={() => setPick(pick === c.symbol ? null : c.symbol)}
             aria-pressed={pick === c.symbol}
-            aria-label={`${c.symbol} ${NAMES[c.symbol]}: gap ${(c.gap_bps / 100).toFixed(2)}%`}
-            title={`${NAMES[c.symbol]} · gap ${(c.gap_bps / 100).toFixed(2)}%`}
+            aria-label={`${c.symbol} ${NAMES[c.symbol]}: source gap ${(c.gap_bps / 100).toFixed(2)}%`}
           >
             <svg viewBox="0 0 100 100" aria-hidden>
               <circle className="track" cx="50" cy="50" r={R} />
@@ -54,7 +53,7 @@ export function Orbit({ nav, launch, components, maxGap, live, center }: Props) 
             <div className="core-label">{NAMES[sel.symbol]}</div>
             <div className="core-num small">${fmt(sel.price, 8)}</div>
             <div className="core-sub">
-              <Scale size={13} /> {(sel.gap_bps / 100).toFixed(2)}%
+              <Scale size={13} /> Source gap {(sel.gap_bps / 100).toFixed(2)}%
             </div>
           </>
         ) : center ? (

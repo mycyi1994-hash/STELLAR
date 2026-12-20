@@ -156,7 +156,8 @@ export function Track({ steps }: { steps: Step[] }) {
   return (
     <ol className="track">
       {steps.map((s, i) => (
-        <li key={i} className={s.state}>
+        <li key={i} className={s.state} aria-current={s.state === "now" ? "step" : undefined}>
+          <span className="sr-only">{s.state === "done" ? "Done: " : s.state === "now" ? "Current: " : "Next: "}</span>
           <span className="node">{s.state === "done" ? <Check size={20} /> : s.icon}</span>
           <span className="lbl">{s.label}</span>
         </li>

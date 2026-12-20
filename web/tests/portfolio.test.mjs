@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { byDay, nyClock, nyDay, parseShape, pctOf, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
+import { aprText, borrowApr, byDay, nyClock, nyDay, parseShape, pctOf, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
 
 const D = 10_000_000n;
 const NAV = 10_000_000_000n; // $100.00, 8 decimals
@@ -24,13 +24,16 @@ test("allocation shares always add up to exactly 100.0%", () => {
   assert.equal(pctOf(1000), "100.0");
 });
 
-test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan", () => {
+test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan; Cash stays Circle's USDC", () => {
   const h = { usd: 750n * D, shares: 0n, lp: 0n, lpValue: 0n, order: null, ready: false };
   const loan = { collateral: 25n * D / 10n, debt: 80n * D, cash: 80n * D, price: NAV, limit: 0n };
   const w = worth(h, loan, NAV);
   assert.equal(w.shares, 25n * D / 10n);
   assert.equal(w.total, 250n * D + 830n * D - 80n * D);
-  assert.deepEqual(w.parts.map((p) => p.key), ["smag7", "usd", "loan"]);
+  assert.deepEqual(w.parts.map((p) => p.key), ["smag7", "usd", "blendUsd", "loan"]);
+  // Cash is the test USDC the vault takes (the Market ticket's figure); the borrowed Blend USDC is its own row.
+  assert.equal(w.parts.find((p) => p.key === "usd").v, h.usd);
+  assert.equal(w.parts.find((p) => p.key === "blendUsd").v, 80n * D);
   assert.equal(w.parts.find((p) => p.key === "loan").v, -80n * D);
   assert.equal(w.parts.find((p) => p.key === "loan").tenths, null);
   assert.equal(sum(w.parts.filter((p) => p.tenths !== null).map((p) => p.tenths)), 1000);
@@ -93,6 +96,27 @@ test("a saved page shape is read defensively", () => {
   assert.deepEqual(parseShape(null), NEW_SHAPE);
   assert.deepEqual(parseShape("{bad"), NEW_SHAPE);
   assert.deepEqual(parseShape(JSON.stringify({ rows: 3, under: true, first: false, borrow: "loan", order: false })), { rows: 3, under: true, first: false, borrow: "loan", order: false });
+  assert.equal(parseShape(JSON.stringify({ borrow: "ahead" })).borrow, "ahead");
   assert.equal(parseShape(JSON.stringify({ rows: 99 })).rows, 0);
   assert.equal(parseShape(JSON.stringify({ borrow: "x" })).borrow, "none");
+});
+
+test("Blend's borrow rate follows the v2 curve, read from the live USDC reserve", () => {
+  // get_reserve for Blend USDC on the testnet pool, 20 Dec 2026 (utilisation ~0.2%, under the 80% target).
+  const r = {
+    config: { util: 8_000_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000 },
+    data: { b_rate: 1_000_000_003_745n, d_rate: 1_000_002_091_304n, b_supply: 200_000_000_000n, d_supply: 397_603_602n, ir_mod: 8_243_642n },
+  };
+  const apr = borrowApr(r);
+  assert.ok(Math.abs(apr - 0.000494) < 0.000002, String(apr));
+  assert.equal(aprText(apr), "0.05%");
+  // At the target, base + r_one; at 95%, + r_two; full, + r_three (modifier 1).
+  const at = (debt) => borrowApr({ ...r, data: { b_rate: 1_000_000_000_000n, d_rate: 1_000_000_000_000n, b_supply: 1000n, d_supply: debt, ir_mod: 10_000_000n } });
+  assert.ok(Math.abs(at(800n) - 0.0405) < 1e-9);
+  assert.ok(Math.abs(at(950n) - 0.2405) < 1e-9);
+  assert.ok(Math.abs(at(1000n) - 1.2405) < 1e-9);
+  assert.equal(at(0n), 0.0005);
+  assert.equal(aprText(0.042), "4.20%");
+  assert.equal(aprText(0.125), "12.5%");
+  assert.equal(aprText(0.00001), "under 0.01%");
 });
