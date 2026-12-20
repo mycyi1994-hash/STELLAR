@@ -286,7 +286,9 @@
   /* six stress cases: a 3 x 2 grid of choices, so a label may take two lines */
 }
 @media (max-width: 370px) {
-  .app[data-tab="studio"] .o7-studio .o7-presets button { padding: 0 8px; }
+  /* five choices do not fit one row of a 320 px card: they wrap into even columns instead of spilling out */
+  .app[data-tab="studio"] .o7-studio .o7-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); width: 100%; }
+  .app[data-tab="studio"] .o7-studio .o7-presets button { min-width: 0; padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .app[data-tab="studio"] .o7-studio * { transition: none !important; }
