@@ -839,24 +839,90 @@ fn raw_guard(t: &T, prices: [[i128; 2]; 3]) -> PriceGuardClient<'static> {
     PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)))
 }
 
-/// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128. The guard
-/// fails such a price with `Error::Overflow`, which refuses the fill; `gap_bps` saturates.
+/// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128. Such a
+/// pair simply does not agree: it never stops the guard, so the other pairs still vote.
+/// (It used to fail every read with `Overflow`; see `one_key_pumping_its_relay_cannot_halt_the_guard`.)
 #[test]
-fn a_gap_too_large_to_compute_panics_and_refuses() {
+fn a_gap_too_large_to_compute_is_a_disagreement() {
     assert_eq!(crate::gap_bps(103 * 100_000_000, 100 * 100_000_000), 300);
     assert_eq!(crate::gap_bps(i128::MAX / 2, 1), u32::MAX);
     assert_eq!(crate::gap_bps(1, 0), u32::MAX);
     assert_eq!(checked_gap_bps(i128::MAX / 2, 1), None);
     assert_eq!(checked_gap_bps(i128::MIN, 1), None);
     let t = T::new();
-    let g = raw_guard(&t, [[i128::MAX / 2, 150 * P], [1, 150 * P], [1, 150 * P]]);
-    let syms = t.syms.clone();
-    assert_eq!(g.try_verdict(&syms).unwrap_err(), err(Error::Overflow));
-    assert_eq!(g.try_prices(&syms).unwrap_err(), err(Error::Overflow));
+    let huge = [[i128::MAX / 2, 150 * P], [1, 150 * P], [1, 150 * P]];
+    let g = raw_guard(&t, huge);
+    // Regular hours: backup and check agree on AAPL and price it; the primary is outvoted.
+    let v = g.verdict(&t.syms);
+    assert_eq!(v.reason, 0);
+    assert_eq!(v.prices, vec![&t.env, 1, 150 * P]);
+    assert_eq!(g.sources(&t.syms).get(0).unwrap().price, BACKUP);
+    assert_eq!(g.prices(&t.syms), v.prices);
     let aapl = Asset::Other(symbol_short!("AAPL"));
-    assert_eq!(g.try_lastprice(&aapl).unwrap_err(), err(Error::Overflow));
-    // The other stock is unaffected.
+    assert_eq!(g.lastprice(&aapl).unwrap().price, 1);
     assert_eq!(g.lastprice(&nvda()).unwrap().price, 150 * P);
+    // After hours only primary and backup vote: no pair agrees, so AAPL is held, not a failure.
+    t.wait(9 * 3600);
+    t.set_dollar(P);
+    let g = raw_guard(&t, huge);
+    let v = g.verdict(&t.syms);
+    assert_eq!((v.reason, v.max_gap_bps), (9, u32::MAX));
+    assert_eq!(
+        g.try_prices(&t.syms).unwrap_err(),
+        err(Error::PriceMismatch)
+    );
+    assert_eq!(g.lastprice(&aapl), None);
+    assert_eq!(g.lastprice(&nvda()).unwrap().price, 150 * P);
+}
+
+/// A SEP-40 dollar oracle with a fixed price and any number of decimals.
+#[soroban_sdk::contract]
+struct OddDollar;
+
+#[soroban_sdk::contractimpl]
+impl OddDollar {
+    pub fn __constructor(env: Env, decimals: u32) {
+        env.storage().instance().set(&0u32, &decimals);
+    }
+
+    pub fn lastprice(env: Env, _asset: Asset) -> Option<PriceData> {
+        Some(PriceData {
+            price: 100_000_000,
+            timestamp: env.ledger().timestamp(),
+        })
+    }
+
+    pub fn decimals(env: Env) -> u32 {
+        env.storage().instance().get(&0u32).unwrap()
+    }
+}
+
+/// A dollar oracle that fails, or answers a price that cannot be scaled, holds every price
+/// (`StalePrice`). It never makes the guard itself fail.
+#[test]
+fn a_broken_dollar_oracle_holds_prices_and_never_fails_the_guard() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    let with_dollar = |oracle: Address| {
+        let mut c = t.guard.config();
+        if let DollarRule::Checked(d) = &mut c.dollar {
+            d.oracle = oracle;
+        }
+        PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)))
+    };
+    // A contract with no `lastprice` at all.
+    let g = with_dollar(t.env.register(MarketClock, ()));
+    assert_eq!(g.verdict(&t.syms).reason, 5);
+    assert_eq!(g.try_prices(&t.syms).unwrap_err(), err(Error::StalePrice));
+    assert_eq!(g.lastprice(&nvda()), None);
+    assert_eq!(g.dollar().unwrap().depeg_bps, u32::MAX);
+    // 60 decimals: the price does not fit once scaled.
+    let g = with_dollar(t.env.register(OddDollar, (60u32,)));
+    assert_eq!(g.verdict(&t.syms).reason, 5);
+    assert_eq!(g.dollar().unwrap().price, 0);
+    // 8 decimals: the same oracle is fine.
+    let g = with_dollar(t.env.register(OddDollar, (8u32,)));
+    assert_eq!(g.verdict(&t.syms).reason, 0);
 }
 
 /// A gap that fits in i128 but not in u32 saturates and is refused as a mismatch.

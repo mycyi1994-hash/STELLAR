@@ -2,8 +2,8 @@
 //!
 //! Found by this target: when |price - check| * 10_000 overflows i128 (a price gap above about
 //! 1.7e26 dollars) `gap_bps` used to panic on the overflow check. It now saturates to `u32::MAX`,
-//! which every limit refuses, and the guard contract fails such a price with `Error::Overflow`
-//! (`a_gap_too_large_to_compute_panics_and_refuses`). Past that bound this target checks the
+//! which every limit refuses, and the guard contract counts such a pair as not agreeing
+//! (`a_gap_too_large_to_compute_is_a_disagreement`). Past that bound this target checks the
 //! saturation; below it, the exact value.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
