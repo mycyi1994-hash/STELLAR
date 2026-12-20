@@ -101,7 +101,32 @@ jobs:
       - name: SDK, app and tools unit tests
         run: npm run test:js
 
+  # The app in a browser, in two jobs (changed 20 Dec 2026). Before, one job ran every spec on every
+  # push, including app.spec.ts, which reads (and on the schedule trades on) the shared live testnet
+  # vault; a public RPC hiccup, a paused vault during a redeploy or a closed market turned pushes red
+  # (e2e failed on 29 of 30 pushes to main). Now:
+  #   e2e       every push and PR: the specs that block all network requests (practice, Studio,
+  #             directory, lab, operations), so a red run means the code broke, not testnet.
+  #   e2e-live  weekdays at 15:17 UTC (10:17 New York, regular hours) and by hand: app.spec.ts on the
+  #             live contracts, with real orders (E2E_TRADE=1). On a holiday the order cannot fill,
+  #             so the spec places and cancels it. Run it by hand during US hours to see a fill.
   e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: The app with every network request blocked (no testnet, no orders)
+        env:
+          E2E_TRADE: "0"
+        run: npm run e2e -w web -- e2e/practice.spec.ts e2e/studio.spec.ts e2e/directory.spec.ts e2e/lab.spec.ts e2e/operations.spec.ts
+
+  e2e-live:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,11 +141,10 @@ jobs:
         continue-on-error: true
         run: npm run chart
       - name: The app on the live testnet contracts (new passkey account, USDC, buy or cancel)
-        # Real orders on the shared vault only on the weekday schedule and by hand, so pushes
-        # do not fill the public Fills strip with test buys. Pushes still check every page.
+        # Real orders on the shared vault, so only on the weekday schedule and by hand.
         env:
-          E2E_TRADE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
-        run: npm run e2e -w web
+          E2E_TRADE: "1"
+        run: npm run e2e -w web -- e2e/app.spec.ts
 
   scenarios:
     # Needs the market in session, so only on the weekday schedule or by hand.
