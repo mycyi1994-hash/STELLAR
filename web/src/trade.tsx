@@ -242,7 +242,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
         <div ref={action} className="ticket-action">{cta}</div>
         {known ? <p className="order-explainer">{orderNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
       </section>
-      <BuyBar target={action}
+      <BuyBar target={action} direct={practiceOnly || (!me && !wait)}
         label={practiceOnly ? "Try with $1,000" : wait ?? (me ? (busy ? "Signing…" : label) : createLabel())}
         invalid={!practiceOnly && (!!wait || (!!me && !busy && invalid))}
         icon={practiceOnly ? <Play size={17} fill="currentColor" /> : wait ? null : me ? (busy ? busyIco : invalid ? null : waitIco) : acct.passkeysSupported() ? <FingerprintPattern size={19} /> : <KeyRound size={19} />} />
@@ -252,10 +252,13 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
 
 /** Phones and small tablets: the ticket sits below the chart, so a bar above the tab bar carries its
  * action and takes the reader to it. It hides while the ticket's own button is on screen. It says
- * exactly what the ticket's button says, and a tap brings the ticket into view and presses it; while
- * that button cannot be pressed (no amount, not enough cash), the bar is grey like it, and a tap takes
- * you to the field. */
-function BuyBar({ target, label, icon, invalid }: { target: RefObject<HTMLElement>; label: string; icon: ReactNode; invalid?: boolean }) {
+ * exactly what the ticket's button says. Creating an account takes one tap; an order tap brings the
+ * ticket into view and focuses its button, so the amount and fee are seen before signing. While that
+ * button cannot be pressed (no amount, not enough cash), the bar is grey like it, and a tap takes you
+ * to the field. */
+function BuyBar({ target, label, icon, invalid, direct }: { target: RefObject<HTMLElement>; label: string; icon: ReactNode; invalid?: boolean;
+  /** One tap presses the ticket's button: only where no money moves (create an account, practice). */
+  direct?: boolean }) {
   const phone = useNarrow("(max-width: 719px), (max-height: 820px)");
   const [seen, setSeen] = useState(false);
   useEffect(() => {
@@ -274,14 +277,13 @@ function BuyBar({ target, label, icon, invalid }: { target: RefObject<HTMLElemen
   const go = () => {
     const el = target.current;
     if (!el) return;
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // The bar says what the ticket's button does, so one tap does it (a passkey or wallet still asks
-    // to confirm). With nothing to do yet (no amount, not enough cash) it takes you to the field.
+    // Creating an account or opening Practice moves no money, so one tap does it. An order is never
+    // placed from the bar: it brings the ticket into view so the amount and fee are seen first.
     const cta = el.querySelector<HTMLElement>(".cta:not(:disabled)");
-    const act = !!cta && !invalid;
+    const act = !!direct && !!cta && !invalid;
     // An action jumps (a smooth scroll can be cut short when the button turns into the setup track),
     // so the ticket and its progress are in view at once and the bar steps aside.
-    if (act) {
+    {
       // The ticket sits in a sticky column taller than a short screen, where scrollIntoView stops
       // early: step the page until the action is centred (or the page can scroll no further).
       for (let i = 0; i < 6; i++) {
@@ -292,12 +294,13 @@ function BuyBar({ target, label, icon, invalid }: { target: RefObject<HTMLElemen
         scrollBy({ top: d, behavior: "instant" as ScrollBehavior });
         if (scrollY === y) break;
       }
-    } else el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    }
     if (cta && act) {
       cta.focus({ preventScroll: true });
       cta.click();
       return;
     }
+    if (cta && !invalid) return cta.focus({ preventScroll: true });
     el.closest(".ticket")?.querySelector<HTMLElement>("input")?.focus({ preventScroll: true });
   };
   return (
@@ -473,7 +476,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
       </div>
       {(est !== null || opens) && (
         <p className="order-est" style={{ visibility: est === undefined ? "hidden" : undefined }}>
-          {[est != null && (o.buy ? "≈ " + fmt(est!, 7, 4) + " sMAG7" : "≈ " + usd7(est!)), opens && "fills\u00a0" + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
+          {[est != null && (o.buy ? "≈ " + fmt(est!, 7, 4) + " sMAG7" : "≈ " + usd7(est!)), opens && "fills from\u00a0" + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
         </p>
       )}
       <Track steps={steps} />
