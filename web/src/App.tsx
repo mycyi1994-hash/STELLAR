@@ -72,10 +72,10 @@ export function App() {
   useLayoutEffect(() => {
     if (sideGate || !lockPending.current) return;
     lockPending.current = false;
-    if (!me || h) return;
+    if (!me || (h && m)) return;
     const head = sideRef.current?.firstElementChild as HTMLElement | null;
     if (head) setSideLock(head.offsetHeight);
-  }, [sideGate, me, h]);
+  }, [sideGate, me, h, m]);
   const [log, setLog] = useState<ActivityLog | null>(null);
   const [logErr, setLogErr] = useState(false);
   const [hist, setHist] = useState<History | null>(null);
@@ -349,7 +349,7 @@ export function App() {
 
       {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton page />}><Studio market={offline ? null : m} account={me ?? null} onboard={onboard} /></Suspense></Boundary>}
       {tab === "market" && (
-        <main className="view mk" data-gate={sideGate && me && !h && !(mErr && !mSlow) ? "" : undefined}>
+        <main className="view mk" data-gate={sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "" : undefined}>
           <div className="mk-main">
             {m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
@@ -374,7 +374,7 @@ export function App() {
                 wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"}
                 lead={mErr && !mSlow ? "Testnet unreachable · practice meanwhile" : undefined}
                 start={<OnboardWait offline={!!mErr && !mSlow} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />} />}
-            <div className="mk-side-rest" style={{ visibility: sideGate && me && !h && !(mErr && !mSlow) ? "hidden" : undefined }}>
+            <div className="mk-side-rest" style={{ visibility: sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "hidden" : undefined }}>
               <Stats m={m && g ? m : null} focus={focus} now={now}/>
               <ProofLink />
             </div>
