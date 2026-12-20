@@ -282,7 +282,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .amount:focus-within { border-color: var(--yellow); }
 .quote { display: flex; align-items: center; gap: 5px; margin: 10px 4px 12px; color: var(--muted); font-size: 15px; min-height: 22px; font-variant-numeric: tabular-nums; }
 .quote.big { font-size: 19px; color: var(--text); font-weight: 700; }
-.cta { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; min-height: 56px; border-radius: 18px; border: 0; background: var(--yellow); color: #0b0b10; font-weight: 800; font-size: 17px; transition: transform .1s, opacity .2s, box-shadow .2s; }
+.cta { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; min-height: var(--cta-h); border-radius: 14px; border: 0; background: var(--yellow); color: #0b0b10; font-weight: 800; font-size: 16px; transition: transform .1s, opacity .2s, box-shadow .2s; }
 .cta:hover:not(:disabled) { box-shadow: 0 8px 30px rgba(253,218,36,.25); }
 .cta:active { transform: scale(.98); }
 .cta:disabled { opacity: .45; }

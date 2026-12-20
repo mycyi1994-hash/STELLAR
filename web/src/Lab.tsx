@@ -4,7 +4,7 @@ import {
   ExternalLink, History, Landmark, LoaderCircle, Moon, Pause, Play, RotateCcw,
   Scale, ShieldCheck, ShieldAlert, TrendingDown, Undo2, Vote,
 } from "lucide-react";
-import { cases, display, evaluate, isRegular, type Episode, type Result } from "./labModel";
+import { cases, display, evaluate, isRegular, sceneWhen, type Episode, type Result } from "./labModel";
 import { matches, stepOf, type Receipt } from "./labProbe";
 import deployment from "../../deployments/testnet.json";
 import runs from "../../deployments/scenarios-testnet.json";
@@ -116,7 +116,7 @@ function Probe({ result, value, label, lock, busy }: { result: Result; value: nu
       <a href={testnet + "contract/" + receipt.guard} target="_blank" rel="noreferrer">Guard <ExternalLink size={14}/></a>
     </div>}
     {(!receipt || stale) && <>
-      {!busy && <small className="olab-hint">{offHours ? "Arbitrum votes in NYSE hours only · no wallet" : "Temporary copy of the live guard · no wallet"}</small>}
+      {!busy && <small className="olab-hint">{offHours ? "Testnet is off-hours now: Arbitrum sits out · no wallet" : "Temporary copy of the live guard · no wallet"}</small>}
       <button disabled={busy} onClick={run}>
         {busy && started > 0 ? <><LoaderCircle size={15} className="spin-ico"/>Checking…</> : <>{error ? "Retry on testnet" : "Run on testnet"} <ArrowRight size={15}/></>}
       </button>
@@ -203,6 +203,8 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
           <button aria-label="Previous scenario" disabled={busy} onClick={() => jump((index + cases.length - 1) % cases.length)}><ChevronLeft size={17}/></button>
           <b>{index + 1} / {cases.length}</b>
           <h2>{item.name}</h2>
+          {/* the three-source scene is set on a weekday morning, not now: say so next to its title */}
+          {result.third && <span className="olab-when">Simulated · {sceneWhen(result.scene.instant)}</span>}
           <select aria-label="Choose scenario" value={index} disabled={busy} onChange={(e) => jump(+e.target.value)}>
             {cases.map((c, i) => <option key={c.id} value={i}>{c.name}</option>)}
           </select>
@@ -229,8 +231,9 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
             </button>}
         </div>
         <p className="lab-reason">{result.detail}</p>
-        {twin ? !both && <p className="lab-compare">{item.action} · {evaluate(item, value, deployment, { both: true }).decision}</p>
-          : value === item.start && <p className="lab-compare">At {display(item, item.compare)} · {evaluate(item, item.compare, deployment).decision}</p>}
+        {/* a forecast of the other input, set apart from the result above */}
+        {twin ? !both && <p className="lab-compare"><span>What if</span>{item.action} <ArrowRight size={14} aria-label="gives"/> {evaluate(item, value, deployment, { both: true }).decision}</p>
+          : value === item.start && <p className="lab-compare"><span>What if</span>{display(item, item.compare)} <ArrowRight size={14} aria-label="gives"/> {evaluate(item, item.compare, deployment).decision}</p>}
         <dl>{result.facts.map(([k,v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {!loan && <div className="olab-checks">{result.guard.map(([name, label, ok], i) => {
           const skip = i > 0 && result.reason === 4 || i === 2 && result.reason === 5;

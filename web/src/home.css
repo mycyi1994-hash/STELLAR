@@ -29,10 +29,10 @@
 
 /* a mouse gets 32 px buttons in the two top bars (touch gets 44 px, finish.css) */
 
-.home-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 22px; border-radius: 14px; background: var(--cta); color: var(--cta-ink);
+.home-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--cta-h); padding: 0 22px; border-radius: 14px; background: var(--cta); color: var(--cta-ink);
   font-weight: 800; font-size: var(--t-m); text-decoration: none; border: 0; box-shadow: 0 6px 20px var(--cta-shadow); transition: transform .15s, box-shadow .15s; white-space: nowrap; }
 .home-cta:hover { transform: translateY(-1px); box-shadow: 0 10px 26px var(--cta-shadow); }
-.home-cta.sm { padding: 9px 15px; font-size: var(--t-s); border-radius: 10px; }
+.home-cta.sm { min-height: 0; padding: 9px 15px; font-size: var(--t-s); border-radius: 10px; }
 .home-ghost { display: inline-flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text);
   font-weight: 600; font-size: var(--t-m); text-decoration: none; white-space: nowrap; }
 .home-ghost:hover { border-color: var(--muted); }

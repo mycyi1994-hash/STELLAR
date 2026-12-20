@@ -107,7 +107,7 @@
 .app[data-tab="pool"] .pl-start h2 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
 .app[data-tab="pool"] .pl-start p { margin: -8px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 .app[data-tab="pool"] .pl-start .onboard-inline { width: 100%; gap: 10px; margin-top: 4px; }
-.app[data-tab="pool"] .pl-start .cta { border-radius: 14px; min-height: 52px; height: 52px; padding-inline: 12px; font-size: 16px; font-weight: 800; white-space: nowrap; }
+.app[data-tab="pool"] .pl-start .cta { border-radius: 14px; min-height: var(--cta-h); height: var(--cta-h); padding-inline: 12px; font-size: 16px; font-weight: 800; white-space: nowrap; }
 .app[data-tab="pool"] .pl-start .alt-accounts .link { font-size: 13px; font-weight: 600; border-radius: 12px; }
 
 /* loading */
@@ -154,7 +154,7 @@
 /* an amount that cannot go: the same plain line as Market's ticket ("Not enough cash", 13/600, muted), repeated on the button */
 .app[data-tab="pool"] .pl-err { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.5; }
 /* the closed label carries its countdown ("Opens Sun 20:00 New York (in 22h 24m)"): one line from 390, two within the same 54 px at 320 */
-.app[data-tab="pool"] .pl-panel .cta { border-radius: 14px; min-height: 52px; height: 52px; padding: 6px 12px; font-size: 16px; font-weight: 800; line-height: 1.25; text-wrap: balance; }
+.app[data-tab="pool"] .pl-panel .cta { border-radius: 14px; min-height: var(--cta-h); height: var(--cta-h); padding: 6px 12px; font-size: 16px; font-weight: 800; line-height: 1.25; text-wrap: balance; }
 /* a reason, not an action: the quieter 15/600 keeps "Opens Sun 20:00 New York (in 22h 24m)" on one line from 390 */
 .app[data-tab="pool"] .pl-panel .cta:disabled { opacity: 1; background: var(--panel-2); color: var(--muted); box-shadow: none; filter: none; font-size: 15px; font-weight: 600; }
 .app[data-tab="pool"] .pl-foot { margin: -4px 0 0; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.5; }
@@ -180,8 +180,8 @@
 }
 .app[data-tab="pool"] .card.center.error > p { grid-column: 1 / -1; margin: 6px 0 10px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; color: var(--text); }
 .app[data-tab="pool"] .card.center.error > a {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 12px; background: var(--cta); color: var(--cta-ink);
-  box-shadow: var(--cta-shadow); font-size: 15px; font-weight: 600; text-decoration: none; white-space: nowrap;
+  display: inline-flex; align-items: center; min-height: var(--cta-h); padding: 0 20px; border-radius: 14px; background: var(--cta); color: var(--cta-ink);
+  box-shadow: var(--cta-shadow); font-size: 16px; font-weight: 800; text-decoration: none; white-space: nowrap;
 }
 .app[data-tab="pool"] .card.center.error > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 12px;

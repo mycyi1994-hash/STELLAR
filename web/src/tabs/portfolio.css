@@ -50,7 +50,7 @@
 
 /* the account's actions: buy or trade (the page's one yellow button), add cash, send, receive */
 .app[data-tab="portfolio"] .pf-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.app[data-tab="portfolio"] .pf-act { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 14px;
+.app[data-tab="portfolio"] .pf-act { display: inline-flex; align-items: center; gap: 8px; min-height: var(--cta-h); padding: 0 18px 0 14px; border-radius: 14px;
   border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; white-space: nowrap;
   transition: border-color .15s, background .15s, box-shadow .15s; }
 .app[data-tab="portfolio"] .pf-act:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
@@ -58,7 +58,7 @@
 .app[data-tab="portfolio"] .pf-act-ico { display: grid; place-content: center; color: var(--accent-ink); }
 .app[data-tab="portfolio"] .pf-act-sub { color: var(--muted); font-size: 14px; font-weight: 500; }
 .app[data-tab="portfolio"] .pf-act-sub:empty { display: none; }
-.app[data-tab="portfolio"] .pf-act.cta { width: auto; min-height: 44px; padding: 0 20px 0 16px; gap: 8px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 800;
+.app[data-tab="portfolio"] .pf-act.cta { width: auto; min-height: var(--cta-h); padding: 0 20px 0 16px; gap: 8px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 800;
   background: var(--cta); color: var(--cta-ink); box-shadow: 0 6px 18px var(--cta-shadow); }
 .app[data-tab="portfolio"] .pf-act.cta .pf-act-ico { color: inherit; }
 .app[data-tab="portfolio"] .pf-act.cta:hover:not(:disabled) { background: var(--cta); filter: brightness(1.03); box-shadow: 0 8px 24px var(--cta-shadow); }
@@ -276,8 +276,8 @@
 }
 .app[data-tab="portfolio"] .card.center.error > p { grid-column: 1 / -1; margin: 6px 0 10px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
 .app[data-tab="portfolio"] .card.center.error > a {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: 14px; background: var(--cta); color: var(--cta-ink);
-  box-shadow: var(--cta-shadow); font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; min-height: var(--cta-h); padding: 0 20px; border-radius: 14px; background: var(--cta); color: var(--cta-ink);
+  box-shadow: var(--cta-shadow); font-size: 16px; font-weight: 800; text-decoration: none; white-space: nowrap;
 }
 .app[data-tab="portfolio"] .card.center.error > button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 14px;

@@ -262,7 +262,7 @@
 /* Shared account and market controls. */
 
 .app .alt-accounts { gap: 18px; }
-.app .alt-accounts .link { min-height: 36px; color: #b8c1cf; font-size: 14px; }
+.app .alt-accounts .link { min-height: 36px; color: var(--muted); font-size: 14px; }
 .app .onboard-inline { width: 100%; }
 .trade-name, .text-link, .eyebrow { display: inline-flex; align-items: center; gap: 8px; }
 .trade-name { font-weight: 700; margin-bottom: 13px; }

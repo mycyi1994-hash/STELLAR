@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { money, nyTime } from "./lib";
-import { type Span, linePath, mergeMarks, nyClock, nyDay, timeAxis, timeScale, timeTicks, BREAK_PX } from "./chartTime";
+import { type Hold, type Span, linePath, mergeMarks, nyClock, nyDay, timeAxis, timeScale, timeTicks, BREAK_PX, HOLD_CSS, holdPx } from "./chartTime";
 
 export type Pt = { t: number; v: number };
 export type Mark = { t: number; v: number; buy: boolean; you: boolean };
@@ -108,7 +108,11 @@ const fmtTime = (t: number, long: boolean) => nyTime(t, { date: long });
  *  `hline` draws a dashed level (a limit); `floor` keeps zero in view. With `sessions`, the x axis
  *  is trading time: closed hours take no width and the line breaks at each session break.
  *  `view` names what is shown (a range): changing it swaps the line in place, without replaying
- *  the first draw. `onMarks` hears which fill colours ("b", "s") are drawn, after merging. */
+ *  the first draw. `onMarks` hears which fill colours ("b", "s") are drawn, after merging.
+ *  With `hold`, the last point (the live price) sits at the right edge after a fixed-width tail:
+ *  hatched and named "Closed" when the market was closed since the last record, "No record" when
+ *  trading time went by unrecorded; a dashed line, not the price line, crosses it. Session breaks
+ *  are hatched the same way. `caption` names what the chart shows (the trading day of a 1D). */
 export function Chart(p: {
   pts: Pt[];
   marks?: Mark[];
@@ -129,8 +133,10 @@ export function Chart(p: {
   sessions?: Span[];
   view?: string;
   onMarks?: (drawn: string) => void;
+  hold?: Hold | null;
+  caption?: string;
 }) {
-  const { pts, marks = [], launch, height, up, long, onHover, animKey, overlay, shade, hline, floor, label = "Price chart", sessions, view, onMarks } = p;
+  const { pts, marks = [], launch, height, up, long, onHover, animKey, overlay, shade, hline, floor, label = "Price chart", sessions, view, onMarks, hold, caption } = p;
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hi, setHi] = useState<number | null>(null);
   // The first line draws in; after the view changes, a new line fades in fast instead (.swap).
@@ -159,11 +165,20 @@ export function Chart(p: {
     const span = hiV - lo || hiV * 0.001 || 1;
     if (!floor) lo -= span * 0.08;
     hiV += span * 0.08;
-    const sc = timeScale(t0, t1, sessions, w);
-    const x = sc.x;
+    // with a hold, the recorded points fill the width left of the tail and the live point is its right edge
+    const rec = hold && pts.length > 2 ? pts.slice(0, -1) : pts;
+    const tEnd = rec[rec.length - 1].t;
+    const tail = rec === pts ? 0 : holdPx(w);
+    const sc = timeScale(t0, tEnd, sessions, w - tail);
+    const x = (t: number) => (tail && t > tEnd ? w : sc.x(t));
     const y = (v: number) => pad + (1 - (v - lo) / (hiV - lo)) * (height - 2 * pad);
     const inView = (q: Pt[]) => q.filter((r) => r.t >= t0 && r.t <= t1);
-    const line = linePath(pts, x, y, sc.part);
+    const line = linePath(rec, x, y, sc.part);
+    const last = rec[rec.length - 1];
+    const holdLine = tail ? `M${x(last.t).toFixed(1)},${y(last.v).toFixed(1)}L${w},${y(pts[pts.length - 1].v).toFixed(1)}` : null;
+    // closed hours: each break between two sessions, and the tail when the market is closed
+    const shut: [number, number][] = sc.segs.slice(1).map(([a], i) => [sc.x(sc.segs[i][1]), sc.x(a)]);
+    if (tail && hold === "closed") shut.push([w - tail, w]);
     // one closed area per session run, so the fill breaks with the line
     const area = line.split("M").filter(Boolean).map((run) => {
       const first = run.split(/[L]/)[0];
@@ -172,8 +187,8 @@ export function Chart(p: {
     }).join("");
     const { ticks, step } = niceTicks(lo, hiV, height < 180 ? 4 : 5);
     const xs = pts.map((q) => x(q.t));
-    return { x, y, xs, line, area, t0, t1, ticks, step, over: overlay ? linePath(inView(overlay), x, y, sc.part) : null };
-  }, [pts, w, height, overlay, hline, floor, sessions]);
+    return { x, y, xs, line, area, t0, t1, ticks, step, over: overlay ? linePath(inView(overlay), x, y, sc.part) : null, holdLine, shut, tail };
+  }, [pts, w, height, overlay, hline, floor, sessions, hold]);
   const drawnMarks = useMemo(() => (geo ? mergeMarks(marks.filter((m) => m.t >= geo.t0 && m.t <= geo.t1), geo.x, 8) : []), [geo, marks]);
   const markKinds = [...new Set(drawnMarks.map((m) => (m.buy ? "b" : "s")))].sort().join("");
   useEffect(() => onMarks?.(markKinds), [markKinds, onMarks]);
@@ -256,6 +271,10 @@ export function Chart(p: {
               const x0 = geo.x(Math.max(a, geo.t0));
               return <rect key={i} className="shade" x={x0} y={0} width={Math.max(0, geo.x(Math.min(b, geo.t1)) - x0)} height={height} fill={`url(#h${id})`} />;
             })}
+          {geo.shut.map(([a, b], i) => <rect key={"c" + i} className="shade closed" x={a} y={0} width={Math.max(0, b - a)} height={height} fill={`url(#h${id})`} />)}
+          {geo.tail > 0 && (
+            <text className="hold-label" x={w - geo.tail / 2} y={12} textAnchor="middle">{hold === "closed" ? "Closed" : "No record"}</text>
+          )}
           {hline !== undefined && (
             <g className="hline">
               <line x1={0} x2={w} y1={geo.y(hline)} y2={geo.y(hline)} />
@@ -267,7 +286,7 @@ export function Chart(p: {
           {launch !== undefined && launch > geo.t0 && launch < geo.t1 && (
             <g className="launch">
               <line x1={geo.x(launch)} x2={geo.x(launch)} y1={0} y2={height} />
-              <text x={geo.x(launch) + (geo.x(launch) > w - 56 ? -6 : 6)} y={12} textAnchor={geo.x(launch) > w - 56 ? "end" : "start"}>
+              <text x={geo.x(launch) + (geo.x(launch) > w - geo.tail - 56 ? -6 : 6)} y={12} textAnchor={geo.x(launch) > w - geo.tail - 56 ? "end" : "start"}>
                 launch
               </text>
             </g>
@@ -276,6 +295,7 @@ export function Chart(p: {
             <path key={`a${animKey}`} className="area" d={geo.area} fill={`url(#g${id})`} />
             {geo.over && <path key={`o${animKey}`} className="over" d={geo.over} />}
             <path key={`l${animKey}`} className="line" d={geo.line} stroke={color} pathLength={1} />
+            {geo.holdLine && <path className="hold" d={geo.holdLine} stroke={color} />}
           </g>
           {drawnMarks.map((m, i) => (
             <circle key={i} className={`mark ${m.buy ? "b" : "s"} ${m.you ? "you" : ""}`} cx={geo.x(m.t)} cy={geo.y(m.v)} r={m.you ? 5.5 : 4} />
@@ -289,6 +309,7 @@ export function Chart(p: {
           {!h && <circle className="now-dot" cx={geo.x(pts[pts.length - 1].t)} cy={geo.y(pts[pts.length - 1].v)} r={4} fill={color} />}
         </svg>
       )}
+      {caption && !h && <span className="chart-cap">{caption}</span>}
       {h && geo && (
         <span className="cross-time" style={{ left: Math.min(Math.max(geo.x(h.t), long ? 84 : 74), w - (long ? 84 : 74)) }}>
           {fmtTime(h.t, long)}
@@ -298,22 +319,47 @@ export function Chart(p: {
   );
 }
 
-export function Spark({ values, up, w = 76, h = 30 }: { values: number[]; up: boolean; w?: number; h?: number }) {
-  if (values.length < 2) return <span style={{ width: w }} />;
+/** A sparkline. Given `pts` with times and `sessions`, x is trading time like the price chart, a
+ *  dotted line marks the first value (so the end reads above or below it, as the change does), and
+ *  with `hold` the live price is joined by a dashed stub instead of a jump in the line. */
+export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30 }: { values?: number[]; pts?: Pt[]; sessions?: Span[]; hold?: Hold | null; up: boolean; w?: number; h?: number }) {
+  const vals = pts ? pts.map((q) => q.v) : values ?? [];
+  if (vals.length < 2) return <span style={{ width: w }} />;
   let lo = Infinity;
   let hiV = -Infinity;
-  for (const v of values) {
+  for (const v of vals) {
     if (v < lo) lo = v;
     if (v > hiV) hiV = v;
   }
   const span = hiV - lo || 1;
-  const step = Math.max(1, Math.floor(values.length / 60));
-  const pts: string[] = [];
-  for (let i = 0; i < values.length; i += step) pts.push(`${((i / (values.length - 1)) * w).toFixed(1)},${(2 + (1 - (values[i] - lo) / span) * (h - 4)).toFixed(1)}`);
-  pts.push(`${w},${(2 + (1 - (values[values.length - 1] - lo) / span) * (h - 4)).toFixed(1)}`);
+  const y = (v: number) => (2 + (1 - (v - lo) / span) * (h - 4)).toFixed(1);
+  const stroke = up ? "var(--green)" : "var(--red)";
+  const common = { fill: "none", stroke, strokeWidth: 1.6, strokeLinejoin: "round" as const, strokeLinecap: "round" as const, vectorEffect: "non-scaling-stroke" as const };
+  if (!pts) {
+    const step = Math.max(1, Math.floor(vals.length / 60));
+    const out: string[] = [];
+    for (let i = 0; i < vals.length; i += step) out.push(`${((i / (vals.length - 1)) * w).toFixed(1)},${y(vals[i])}`);
+    out.push(`${w},${y(vals[vals.length - 1])}`);
+    return (
+      <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height={h} aria-hidden>
+        <polyline points={out.join(" ")} {...common} />
+      </svg>
+    );
+  }
+  const tail = hold && pts.length > 2 ? Math.round(w * 0.12) : 0;
+  const rec = tail ? pts.slice(0, -1) : pts;
+  const sc = timeScale(rec[0].t, rec[rec.length - 1].t, sessions, w - tail, 0);
+  const step = Math.max(1, Math.floor(rec.length / 80));
+  const out: string[] = [];
+  for (let i = 0; i < rec.length; i += step) out.push(`${sc.x(rec[i].t).toFixed(1)},${y(rec[i].v)}`);
+  const end = rec[rec.length - 1];
+  out.push(`${sc.x(end.t).toFixed(1)},${y(end.v)}`);
+  const live = pts[pts.length - 1];
   return (
     <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height={h} aria-hidden>
-      <polyline points={pts.join(" ")} fill="none" stroke={up ? "var(--green)" : "var(--red)"} strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+      <line className="spark-base" x1={0} x2={w} y1={y(vals[0])} y2={y(vals[0])} vectorEffect="non-scaling-stroke" />
+      <polyline points={out.join(" ")} {...common} />
+      {tail > 0 && <polyline className="spark-hold" points={`${(w - tail).toFixed(1)},${y(end.v)} ${w},${y(live.v)}`} {...common} />}
     </svg>
   );
 }
@@ -384,18 +430,24 @@ export function Qr({ text, size = 168 }: { text: string; size?: number }) {
 export { timeTicks };
 
 /** The time axis under a chart: the same ticks and the same trading-time mapping as Chart, so a
- *  label sits over the point it names. Positions are CSS, so they follow the chart's width. */
-export function TimeScale({ pts, launch, day, sessions }: { pts: Pt[]; launch?: number; day: boolean; sessions?: Span[] }) {
+ *  label sits over the point it names. Positions are CSS, so they follow the chart's width. With
+ *  `hold`, the ticks stop before the chart's tail and "Now" names the live point at the right edge. */
+export function TimeScale({ pts, launch, day, sessions, hold }: { pts: Pt[]; launch?: number; day: boolean; sessions?: Span[]; hold?: Hold | null }) {
   if (pts.length < 2) return <div className="small muted">No history in this range</div>;
-  const first = pts[0].t, last = pts[pts.length - 1].t;
+  const tail = !!hold && pts.length > 2;
+  const first = pts[0].t, last = pts[tail ? pts.length - 2 : pts.length - 1].t;
   const ax = timeAxis(first, last, sessions);
+  const left = (f: number, px: number) => {
+    const fixed = px ? ` + ${px.toFixed(2)}px` : "";
+    return tail ? `calc(${(f * 100).toFixed(3)}%${fixed} - ${f.toFixed(4)} * ${HOLD_CSS})` : px ? `calc(${(f * 100).toFixed(3)}%${fixed})` : `${(f * 100).toFixed(3)}%`;
+  };
   return <div className="time-scale">
     <div className="ticks">{timeTicks(first, last, day, 5, sessions).map((t) => [t, ax.at(t)] as const)
       // on a trading-time axis a midnight just after the session opens sits on the edge: leave it out
-      .filter(([, { f }]) => !sessions?.length || (f > 0.05 && f < 0.97)).map(([t, { f, k }]) => {
+      .filter(([, { f }]) => !sessions?.length || (f > 0.05 && f < (tail ? 0.9 : 0.97))).map(([t, { f, k }]) => {
       const px = (k - f * ax.breaks) * BREAK_PX;
-      return <span key={t} className={f < 0.08 ? "lead" : f > 0.92 ? "tail" : undefined} style={{ left: px ? `calc(${(f * 100).toFixed(3)}% + ${px.toFixed(2)}px)` : `${(f * 100).toFixed(3)}%` }}>{day ? nyClock(t) : nyDay(t)}</span>;
-    })}</div>
+      return <span key={t} className={f < 0.08 ? "lead" : !tail && f > 0.92 ? "tail" : undefined} style={{ left: left(f, px) }}>{day ? nyClock(t) : nyDay(t)}</span>;
+    })}{tail && <span key="now" className="tail now" style={{ left: "100%" }}>Now</span>}</div>
     {launch && first < launch && <small>Before launch · reconstructed from historical prices</small>}
   </div>;
 }

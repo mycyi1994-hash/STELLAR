@@ -6,8 +6,27 @@
 export type Span = [number, number];
 type Pt = { t: number; v: number };
 
-/** Pixels between two sessions on the chart. */
-export const BREAK_PX = 3;
+/** Pixels between two sessions on the chart: wide enough to show the closed-hours hatch. */
+export const BREAK_PX = 7;
+
+/** The live point more than this after the last recorded one is a hold, not part of the line. */
+export const HOLD_AFTER = 3 * 3600;
+export type Hold = "closed" | "gap";
+/** What lies between the last recorded point and the live one (the last point), when they are more
+ *  than HOLD_AFTER apart: "closed" when no session time falls after the record (the market is
+ *  closed, the price holds), "gap" when trading time went by with no record. Null: no hold. */
+export function holdKind(pts: Pt[], sessions: Span[] | undefined, step: number): Hold | null {
+  if (pts.length < 3) return null;
+  const a = pts[pts.length - 2].t + step;
+  const b = pts[pts.length - 1].t;
+  if (b - pts[pts.length - 2].t <= HOLD_AFTER) return null;
+  if (!sessions?.length) return "gap";
+  const open = sessions.reduce((sum, [x, y]) => sum + Math.max(0, Math.min(y, b) - Math.max(x, a)), 0);
+  return open > 0 ? "gap" : "closed";
+}
+/** The width a hold takes at the right end of a chart `w` px wide (the same as CSS clamp(36px, 10%, 64px)). */
+export const holdPx = (w: number) => Math.min(64, Math.max(36, w * 0.1));
+export const HOLD_CSS = "clamp(36px, 10%, 64px)";
 
 /** Whether `t` falls inside one of the sessions (start inclusive, end exclusive). */
 export const inSessions = (sessions: Span[], t: number) => sessions.some(([a, b]) => t >= a && t < b);
@@ -106,6 +125,18 @@ const DAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", mon
 function ny(t: number) {
   const p = Object.fromEntries(NY.formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
   return { wd: p.weekday as string, y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, min: +p.minute };
+}
+const WDAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
+/** "Fri, Dec 18" in New York. */
+export const nyWeekday = (t: number) => WDAY.format(new Date(t * 1000));
+/** The last recorded time inside a session, at or before `now`, of a series sampled every `step`
+ *  seconds from `t0` (`n` samples). Null when there is none. */
+export function lastRecord(t0: number, step: number, n: number, now: number, sessions?: Span[]): number | null {
+  for (let i = Math.min(n - 1, Math.floor((now - t0) / step)); i >= 0; i--) {
+    const t = t0 + i * step;
+    if (!sessions?.length || inSessions(sessions, t)) return t;
+  }
+  return null;
 }
 /** "Dec 15" in New York. */
 export const nyDay = (t: number) => DAY.format(new Date(t * 1000));

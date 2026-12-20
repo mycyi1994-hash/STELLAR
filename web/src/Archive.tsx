@@ -5,6 +5,7 @@ import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server } from "luci
 import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
 import { LAUNCH, money, nyTime, pctText, RANGES, rangeLabel, rangePoints, useNarrow, type History, type Range } from "./lib";
 import { NAMES } from "./chain";
+import { holdKind } from "./chartTime";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 import { chartHeight, openStock, stockInHash, useStockRoute } from "./market";
 
@@ -68,7 +69,9 @@ export function Archive({
   });
   return (
     <>
-      <ArchivedPrice key={symbol} {...{ h, end, symbol, range, setRange }} choose={pickStock} />
+      {/* while the first read runs, the price is a placeholder bar, not a stored number; offline, the
+          stored price is greyed with its time right under it */}
+      <ArchivedPrice key={symbol} {...{ h, end, symbol, range, setRange }} choose={pickStock} wait={!error || slow} stale={error && !slow ? time : undefined} />
       <div className="mk-status archive-note" role="status">
         <i className="mk-status-ico">
           <Server size={19} />
@@ -137,6 +140,8 @@ function ArchivedPrice({
   range,
   setRange,
   choose,
+  wait = false,
+  stale,
 }: {
   h: History;
   end: number;
@@ -144,6 +149,10 @@ function ArchivedPrice({
   range: Range;
   setRange: (r: Range) => void;
   choose: (s: string | null) => void;
+  /** The first read is still running: no number yet. */
+  wait?: boolean;
+  /** Offline: the stored prices' time ("As of …"). */
+  stale?: string;
 }) {
   const narrow = useNarrow();
   const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
@@ -180,20 +189,30 @@ function ArchivedPrice({
   const shown = hover ?? pts[pts.length - 1];
   const diff = shown.v - first;
   const up = pts[pts.length - 1].v >= first;
+  // the last stored price after the close is held at the right edge, as on the live page
+  const hold = holdKind(pts, h.sessions, h.step);
   return (
     <section className="mk-hero mk-archive" aria-label="Price">
       <SkipToTrade />
       {/* .phead: the e2e reads the open stock's name from here */}
       <div className="phead">
         {head}
-        <div className="market-readout">
-          <div className="mk-price">{money(shown.v)}</div>
-          <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
-            {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
-            {money(Math.abs(diff))} ({Math.abs(first ? (diff / first) * 100 : 0).toFixed(2)}%)
-            <span>{hover ? "" : since ? "since launch" : rangeLabel(h, range, Math.floor(Date.now() / 1000))}</span>
+        {wait && !hover ? (
+          <div className="market-readout" aria-busy="true" aria-label="Loading price">
+            <div className="mk-price"><span className="sk-bar" /></div>
+            <div className="mk-chg"><span className="sk-bar" /></div>
           </div>
-        </div>
+        ) : (
+          <div className="market-readout">
+            <div className={"mk-price" + (stale && !hover ? " stale" : "")}>{money(shown.v)}</div>
+            <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
+              {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+              {money(Math.abs(diff))} ({Math.abs(first ? (diff / first) * 100 : 0).toFixed(2)}%)
+              <span>{hover ? "" : since ? "since launch" : rangeLabel(h, range, Math.floor(Date.now() / 1000))}</span>
+            </div>
+            {stale && <small className="mk-asof">{stale} · offline</small>}
+          </div>
+        )}
       </div>
       <Chart
         label={(symbol || "sMAG7") + " price history"}
@@ -208,8 +227,9 @@ function ArchivedPrice({
         long={range !== "1D"}
         onHover={show}
         animKey={symbol || "index"}
+        hold={hold}
       />
-      <TimeScale pts={pts} day={range === "1D"} sessions={h.sessions} />
+      <TimeScale pts={pts} day={range === "1D"} sessions={h.sessions} hold={hold} />
       <div className="mk-chart-foot">
         {rangeTabs(range, setRange)}
         {!symbol && pts[0].t < h.launch && <small className="mk-recon">Before launch: estimated</small>}
