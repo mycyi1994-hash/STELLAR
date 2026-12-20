@@ -86,6 +86,19 @@
 .app[data-tab="market"] .mk-hero .source-compare { display: flex; align-items: center; flex-wrap: wrap; width: auto; flex: 1 1 260px; justify-content: flex-end; gap: 6px 16px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 1100px) { .app[data-tab="market"] .mk-chart-foot .legend:not(.source-compare) { gap: 10px; } }
 .app[data-tab="market"] .mk-recon { flex-basis: 100%; color: var(--muted); font-size: 12px; margin-top: -4px; }
+/* closed hours: hatched (session breaks, and the tail after the last close), named in the foot */
+.app[data-tab="market"] .mk-notes { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: -4px; }
+.app[data-tab="market"] .mk-notes .mk-recon { flex-basis: auto; margin: 0; }
+.app[data-tab="market"] .mk-closed { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.sw.hatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
+  background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--muted) 40%, transparent) 0 1.5px, transparent 1.5px 4px); }
+.chart .shade.closed { opacity: 1; }
+.chart .hold { fill: none; stroke-width: 1.8; stroke-dasharray: 3 4; stroke-linecap: round; opacity: .75; }
+.chart .hold-label { fill: var(--muted); font-size: 11px; font-weight: 700; }
+.app[data-tab="market"] .mk-hero .chart-cap { position: absolute; top: 4px; left: 0; padding: 3px 8px; border-radius: 10px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; pointer-events: none; }
+.time-scale .ticks span.now { display: block; color: var(--text); }
+.spark .spark-base { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 1 3; opacity: .55; }
+.spark .spark-hold { stroke-dasharray: 2 2.5; opacity: .8; }
 
 /* ---------- market status: one quiet row, the colour only on the icon ---------- */
 .app[data-tab="market"] .mk-status { --sig: var(--accent-ink); display: grid; overflow: hidden; border-radius: var(--mk-radius); }

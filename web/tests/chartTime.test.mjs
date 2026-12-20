@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeMarks, nyClock, nyDay, timeAxis, timeScale, timeTicks, tradingFrom, tradingPoints, linePath } from "../src/chartTime.ts";
+import { holdKind, lastRecord, mergeMarks, nyClock, nyDay, nyWeekday, timeAxis, timeScale, timeTicks, tradingFrom, tradingPoints, linePath } from "../src/chartTime.ts";
 
 // Two sessions of the 24/5 clock in history.json: Sun 20:00 New York to Fri 20:00 New York.
 const H = 3600;
@@ -90,4 +90,30 @@ test("fill markers closer than 8 px merge into the latest", () => {
   const m = mergeMarks([{ t: 10, buy: true }, { t: 3, buy: false }, { t: 5, buy: true }, { t: 30, buy: false }], x, 8);
   assert.deepEqual(m.map((k) => k.t), [10, 30]);
   assert.equal(m[0].buy, true);
+});
+
+test("a live price after the close is a closed hold; after unrecorded trading time, a gap", () => {
+  const step = 900;
+  // recorded up to the last step of Friday's session, live on Saturday: closed
+  const fri = [{ t: s2[1] - 2 * step, v: 1 }, { t: s2[1] - step, v: 1 }, { t: sat, v: 1 }];
+  assert.equal(holdKind(fri, sessions, step), "closed");
+  // the record stops on Wednesday, live on Saturday: trading time went by with no record
+  const wed = [{ t: s2[0] + 48 * H, v: 1 }, { t: s2[0] + 48 * H + step, v: 1 }, { t: sat, v: 2 }];
+  assert.equal(holdKind(wed, sessions, step), "gap");
+  // live within the hold limit of the record: no hold
+  const fresh = [{ t: s2[0] + 48 * H, v: 1 }, { t: s2[0] + 49 * H, v: 1 }, { t: s2[0] + 50 * H, v: 2 }];
+  assert.equal(holdKind(fresh, sessions, step), null);
+  assert.equal(holdKind(fri.slice(1), sessions, step), null);
+});
+
+test("the last record inside a session names the trading day a weekend 1D shows", () => {
+  const step = 3600;
+  const t0 = s1[0];
+  const n = Math.floor((sat - t0) / step) + 1;
+  // Saturday's samples are outside the sessions: the last record is Friday 19:00 New York
+  assert.equal(lastRecord(t0, step, n, sat, sessions), s2[1] - step);
+  assert.equal(nyWeekday(s2[1] - step), "Fri, Dec 18");
+  // a shorter series ends earlier
+  assert.equal(lastRecord(t0, step, 10, sat, sessions), t0 + 9 * step);
+  assert.equal(lastRecord(sat, step, 1, sat, sessions), null);
 });

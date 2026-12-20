@@ -30,7 +30,7 @@ export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M
 /** One duration style everywhere ("1d 12h", "5h 20m", "45m"); kept in marketStatus.ts so node tests can load it. */
 export { until, nyTime } from "./marketStatus";
 import { isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
-import { inSessions, tradingFrom, tradingPoints } from "./chartTime";
+import { inSessions, lastRecord, nyWeekday, tradingFrom, tradingPoints } from "./chartTime";
 export function age(s: number) {
   s = Math.max(0, s);
   if (s < 60) return `${s}s`;
@@ -97,7 +97,10 @@ export function slice(h: History | null, values: number[] | undefined, range: nu
  * point stays last. */
 export function rangePoints(h: History | null, values: number[] | undefined, range: Range, now: number, live?: number): Pt[] {
   const s = h?.sessions;
-  const from = range === "1D" ? tradingFrom(s, now, RANGES["1D"]) : now - RANGES[range];
+  let from = range === "1D" ? tradingFrom(s, now, RANGES["1D"]) : now - RANGES[range];
+  // A 1D with no record in it (the history ends before the last trading day): the last trading day on record.
+  const last = h ? lastRecord(h.t0, h.step, h.n, now, s) : null;
+  if (range === "1D" && h && values && last !== null && last < from) from = tradingFrom(s, last + h.step, RANGES["1D"]);
   return tradingPoints(slice(h, values, now - from, now, live), s);
 }
 const PAST: Record<Range, string> = { "1D": "past day", "1W": "past week", "1M": "past month" };
@@ -107,7 +110,10 @@ export function rangeLabel(h: History | null, range: Range, now: number) {
   const s = h?.sessions;
   if (range !== "1D" || !s?.length || inSessions(s, now)) return PAST[range];
   const end = s.filter(([, b]) => b <= now).reduce((a, [, b]) => Math.max(a, b), 0);
-  return end ? nyTime(end - 1).split(" ")[0] : PAST[range];
+  // the trading day the 1D shows: the last session's, or the last one on record
+  const last = h ? lastRecord(h.t0, h.step, h.n, now, s) : null;
+  const day = last !== null && last < end - RANGES["1D"] ? last : end - 1;
+  return end ? nyWeekday(day) : PAST[range];
 }
 /** Largest gap between the two sources across the seven stocks at each history point, in %. */
 export function gapSeries(h: History): number[] {
