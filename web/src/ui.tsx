@@ -122,7 +122,7 @@ export function AccountChip({ me, onForget }: { me: Account; onForget: () => voi
           <a className="menu-row" href={explorerOf(me.address)} target="_blank" rel="noreferrer">
             <ExternalLink size={16} /> Explorer
           </a>
-          <button className="menu-row danger" onClick={() => confirm("Forget this account on this device?") && onForget()}>
+          <button className="menu-row danger" onClick={() => confirm("Forget this account on this device? Its test funds stay on Stellar; only the same passkey, wallet or key can reach them again.") && onForget()}>
             <LogOut size={16} /> Forget
           </button>
         </div>

@@ -12,6 +12,11 @@ const P8 = 100_000_000n;
 const D7 = 10_000_000n;
 /** One tap borrows up to this share of the collateral's value (Blend allows cFactor x lFactor = 47.5%). */
 const TARGET_BPS = 4_000n;
+/** Blend's limit as a fraction of the collateral's value, and how far sMAG7 can fall from a one-tap
+ * loan before that limit is reached and Blend may sell collateral. */
+const LIMIT = (BLEND.cFactor * BLEND.lFactor) / 1e14;
+const FALL = Math.round((1 - Number(TARGET_BPS) / 10_000 / LIMIT) * 100);
+const RISK = `If sMAG7 falls about ${FALL}% after you borrow, Blend can sell part of it to repay.`;
 const ask = (type: number, address: string, amount: bigint) => ({ request_type: type, address, amount });
 
 /** Something is on Blend: a debt of a cent or more, or ten cents or more of sMAG7 posted. A repay
@@ -35,7 +40,6 @@ export function Borrow(p: {
 
   if (!loan) return null;
   const posted = onBlend(loan, nav);
-  if (!posted && h.shares === 0n) return null;
 
   const live = loan.price !== null;
   const price = loan.price ?? nav;
@@ -106,12 +110,23 @@ export function Borrow(p: {
     </div>
   );
 
+  // Nothing to borrow against yet: say what borrowing is and what it risks, with no button.
+  if (!posted && h.shares === 0n)
+    return (
+      <div className="card borrow ahead">
+        {head}
+        <p className="borrow-line">Once you own sMAG7: up to {Number(TARGET_BPS) / 100}% of its value in cash.</p>
+        <p className="borrow-risk">{RISK}</p>
+      </div>
+    );
+
   // Before a loan: one line and one button; the numbers come once there is something to watch.
   if (!posted)
     return (
       <div className="card borrow">
         {head}
         {paused || <p className="borrow-line">Against your sMAG7. Repay any time.</p>}
+        <p className="borrow-risk">{RISK}</p>
         <div className="borrow-acts">{borrowBtn}</div>
       </div>
     );
@@ -139,6 +154,7 @@ export function Borrow(p: {
             <span>{pct}% used</span>
             <span>Limit {usd7(max)}</span>
           </span>
+          <span className="borrow-risk">At 100%, Blend can sell part of your sMAG7 to repay.</span>
         </div>
       )}
       {paused}

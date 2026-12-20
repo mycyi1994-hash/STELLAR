@@ -57,7 +57,7 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
       kind === "passkey" ? <FingerprintPattern size={20} /> : kind === "wallet" ? <Wallet size={20} /> : <KeyRound size={20} />,
       <CircleDollarSign size={20} />,
     ];
-    const labels = ["Fee", kind === "passkey" ? "Passkey" : kind === "wallet" ? "Wallet" : "Key", "$1,000"];
+    const labels = ["Free setup", kind === "passkey" ? "Passkey" : kind === "wallet" ? "Wallet" : "Key", "$1,000"];
     return (
       <div className="setup-inline" aria-live="polite">
         <Track steps={icons.map((icon, i) => ({ icon, label: labels[i], state: i < step ? "done" : i === step ? "now" : "todo" }))} />
@@ -449,7 +449,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
       </div>
       {(est !== null || opens) && (
         <p className="order-est" style={{ visibility: est === undefined ? "hidden" : undefined }}>
-          {[est != null && (o.buy ? "≈ " + fmt(est!, 7, 4) + " sMAG7" : "≈ " + usd7(est!)), opens && "fills " + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
+          {[est != null && (o.buy ? "≈ " + fmt(est!, 7, 4) + " sMAG7" : "≈ " + usd7(est!)), opens && "fills\u00a0" + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
         </p>
       )}
       <Track steps={steps} />

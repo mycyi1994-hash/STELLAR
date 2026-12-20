@@ -433,3 +433,7 @@
   .app[data-tab="portfolio"] .pf-act:has(.spin-ico) .pf-act-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 @media (min-width: 1081px) { .app[data-tab="portfolio"] .act-amt small { max-width: 14em; } }
+
+/* What a fall does to a loan: plain, always next to the borrow action */
+.app[data-tab="portfolio"] .borrow-risk { display: block; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.45; }
+.app[data-tab="portfolio"] .borrow-meter .borrow-risk { margin-top: 10px; padding: 0; background: none; color: var(--muted); font-size: 13px; }

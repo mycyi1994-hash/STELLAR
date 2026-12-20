@@ -124,7 +124,7 @@ function verdict(m: Market, now: number): MarketNotice {
     case "closed": {
       const t = Number(n.next_open ?? 0);
       const opens = t > now ? `Opens ${nyTime(t).replace(" New York", "\u00a0New\u00a0York")} (in\u00a0${nb(until(t, now))}). ` : "";
-      return { ...notice, detail: `${opens}Queued buys fill then.` };
+      return { ...notice, detail: `${opens}Queued buys fill then, if two sources agree within ${limit}.` };
     }
     case "open":
       return { ...notice, title: "Orders fill now", detail: `All ${m.components.length} stocks priced within ${limit} by two sources.` };
@@ -159,8 +159,8 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
       ? { k: "US market", v: "Open", note: `Closes in ${nb(until(Number(n.closes_at), now))}`, tone: "ok", tip: "US market hours, from the MarketClock contract" }
       : { k: "US market", v: "Closed", tone: "off", dot: "Closed", tip: "US market hours, from the MarketClock contract" },
     g.open
-      ? { k: "Largest gap", v: `${(gap / 100).toFixed(2)}%`, of: `${limit / 100}%`, tone: g.gap, meter: gap / limit, tip: `Largest gap between the two sources that price a stock · limit ${limit / 100}%` }
-      : { k: "Largest gap", v: "", note: "Checked at open", tone: "off", tip: "The guard checks prices while the market is open" },
+      ? { k: "Sources differ", v: `${(gap / 100).toFixed(2)}%`, of: `${limit / 100}%`, tone: g.gap, meter: gap / limit, tip: `Largest gap between the two sources that price a stock · limit ${limit / 100}%` }
+      : { k: "Sources differ", v: `${(gap / 100).toFixed(2)}%`, note: "last check", tone: "off", tip: "Largest gap at the last check. The guard checks again when the market opens" },
     g.open
       ? { k: "Price age", v: age(fresh), of: `${MAX_AGE / 60}m`, tone: g.fresh, meter: fresh / MAX_AGE, tip: `Age of the last confirmed price · limit ${MAX_AGE / 60}m` }
       : { k: "Price age", v: "", note: "Checked at open", tone: "off", tip: "The guard checks prices while the market is open" },
@@ -374,7 +374,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
       } />
       {shared && (
         <p className="gd-sub">
-          {closed && <>Last prices · checked at open · </>}{SOURCE[shared.price]} vs {SOURCE[shared.check]}
+          {closed && <>Last prices · </>}{SOURCE[shared.price]} vs {SOURCE[shared.check]} · two must agree
           {shared.spare !== undefined && !closed && <> · {SOURCE[shared.spare]} on standby</>}
         </p>
       )}
@@ -479,7 +479,7 @@ function GapHistory({ hist: given, now, live }: { hist: History | null; now: num
         <>
           <div className="gaphist-top">
             <div className="gd-stat">
-              <small>{hover || live === null ? nyTime(shown.t, { date: true }) : shownOpen ? "Now" : "Last"}</small>
+              <small>{hover || live === null ? nyTime(shown.t, { date: true }) : shownOpen ? "Now" : "After close"}</small>
               <b className={!shownOpen ? "off" : shown.v > limit ? "down" : ""}>{shown.v.toFixed(2)}%</b>
             </div>
             <div className="gd-stat" title="Largest gap while the market was open, in this range">

@@ -100,7 +100,7 @@ export default function Home() {
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
-          <span className="hero-tag"><i />Stellar testnet · test USDC</span>
+          <span className="hero-tag" title="Test USDC has no real value"><i />Stellar testnet · no real money</span>
           <h1><span className="nowrap">The Magnificent 7.</span><br />In <u>one token</u>.</h1>
           <p className="hero-sub">Seven US tech giants in equal parts. <span className="nowrap">Buy and sell 24/5.</span></p>
           <div className="hero-actions">
@@ -403,6 +403,7 @@ function Checks() {
 
 const FAQ: [string, string][] = [
   ["What is sMAG7?", `A token on Stellar testnet that follows seven US stocks in equal parts, rebalanced every ${DEPLOY.config.rebalance_interval / 86400} days. It is a price exposure, not shares, and nothing here has real value.`],
+  ["Who holds my money?", "You do. Your test USDC and sMAG7 sit in your own Stellar account, opened with your passkey. A buy order parks the USDC in the vault contract until it fills or you cancel. The admin can only pause new buys; cancels and sells cannot be paused."],
   ["When can I buy?", "While the US market is open 24/5: Sun 20:00 to Fri 20:00 New York, NYSE holidays off. When it is closed, practice trades work at any hour."],
   ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee. You can cancel until it fills.`],
   ["What if one price source is wrong?", `Coinbase, Binance and Arbitrum prices; two of three must agree within ${gapLimit() / 100}%. One bad or missing source cannot move or stop the price alone.`],
