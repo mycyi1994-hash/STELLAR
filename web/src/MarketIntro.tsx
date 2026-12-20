@@ -62,7 +62,7 @@ export function GuardNotice({ notice, onOpen, practice = false }: { notice: Mark
   return (
     <div className={"mk-status " + notice.state}>
       <button className={"market-check " + notice.state} onClick={onOpen} aria-label={notice.title + " · View guard"}>
-        <i className="mk-status-ico"><Icon size={19} /></i>
+        <i className="mk-status-ico"><Icon size={18} /></i>
         <span aria-live="polite"><b>{notice.title}</b>{why && <span>{why}</span>}</span>
         <ChevronRight size={17} />
       </button>

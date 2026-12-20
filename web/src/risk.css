@@ -66,11 +66,11 @@
 }
 
 /* Studio skin for Risk (scoped as .app[data-tab="studio"], like studio.css) */
-.app[data-tab="studio"] .rk { gap: 20px; grid-template-columns: minmax(0, 1fr); }
+.app[data-tab="studio"] .rk { gap: var(--card-gap); grid-template-columns: minmax(0, 1fr); }
 /* the stat strip, as in studio.css */
 .app[data-tab="studio"] div.rk-book {
   display: grid; gap: 1px; padding: 0; overflow: hidden;
-  background: var(--line); border: 1px solid var(--line); border-radius: var(--st-r-in);
+  background: var(--hair); border: 1px solid var(--hair); border-radius: var(--st-r-in);
 }
 .app[data-tab="studio"] .rk-book { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* the source row: input switch left, one line of context right */
@@ -132,7 +132,7 @@
 .rk-book span + span { border-left: 1px solid var(--line); padding-left: clamp(14px, 2vw, 26px); }
 .rk-book b { font-size: 28px; line-height: 1.15; letter-spacing: -.04em; color: var(--text); overflow-wrap: anywhere; }
 .rk-book span:last-child b { color: var(--text); }
-.rk-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(330px,34%); gap: 18px; }
+.rk-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(330px,34%); gap: 20px; }
 .rk-controls { display: flex; flex-direction: column; gap: 15px; }
 .rk-slider { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 .rk-slider b { color: var(--text); }
@@ -164,7 +164,7 @@
   .rk-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 550px) {
-  .rk, .rk-grid { gap: 14px; }
+  .rk, .rk-grid { gap: 16px; }
   .rk-book { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 17px; }
   .rk-book span:nth-child(3) { border: 0; padding: 0; }
   .rk-gains span { font-size: 12px; gap: 4px; }

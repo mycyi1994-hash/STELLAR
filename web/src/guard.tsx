@@ -389,7 +389,7 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
         title="Market hours"
         right={
           <a className="src" href={contractUrl(C.clock)} target="_blank" rel="noreferrer" aria-label="Calendar contract">
-            <span className="dot-live" aria-hidden style={live ? undefined : { visibility: "hidden" }} /> Contract <ExternalLink size={12} aria-hidden />
+            <span className="dot-live" aria-hidden style={live ? undefined : { visibility: "hidden" }} /> Contract <ExternalLink size={14} aria-hidden />
           </a>
         }
       />
@@ -681,7 +681,7 @@ function Proof() {
     >
       <div className="gd-proof-top">
         <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer">
-          Scripted guard · {nyTime(Date.parse(scenarios.ranAt) / 1000, { date: true })} <ExternalLink size={13} />
+          Scripted guard · {nyTime(Date.parse(scenarios.ranAt) / 1000, { date: true })} <ExternalLink size={14} />
         </a>
         <span className="gd-tally" aria-label={[...tally].filter(([, t]) => t.n).map(([w, t]) => `${t.n} ${w}`).join(", ")}>
           {[...tally].filter(([, t]) => t.n).map(([w, t]) => (

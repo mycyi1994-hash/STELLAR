@@ -8,7 +8,7 @@ export function Tx({ id, label, name }: { id: string; label: string; name?: stri
   return (
     <a className="op-tx" href={txUrl(id)} target="_blank" rel="noreferrer" aria-label={name}>
       {label}
-      <ExternalLink size={13} />
+      <ExternalLink size={14} />
     </a>
   );
 }
@@ -17,7 +17,7 @@ const accountUrl = (id: string) => contractUrl(id).replace("/contract/", "/accou
 export function AddressLink({ id }: { id: string }) {
   return (
     <a className="op-tx" title={id} href={id.startsWith("G") ? accountUrl(id) : contractUrl(id)} target="_blank" rel="noreferrer">
-      {short(id)} <ExternalLink size={13} />
+      {short(id)} <ExternalLink size={14} />
     </a>
   );
 }

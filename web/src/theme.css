@@ -1,5 +1,13 @@
 /* Theme tokens. Dark keeps the original look; light is the default (html[data-theme]).
    The light block also rewrites the few rules that hard-code a dark colour. */
+/* Shared geometry (visual review F1–F11): one card, one CTA, one chip, one icon chip, one title and label. */
+:root {
+  --card-r: 22px; --card-r-in: 14px; --card-pad: 24px; --card-gap: 20px;
+  --cta-h: 52px; --chip-h: 26px; --ico-chip: 32px; --ico-chip-r: 10px;
+  --t-title: 19px; --t-label: 13px;
+}
+@media (max-width: 600px) { :root { --card-pad: 18px; --card-gap: 16px; --cta-h: 48px; } }
+
 :root {
   --soft: #ffffff0a;
   --accent: #ffdf54;
@@ -76,7 +84,7 @@ html { color-scheme: dark; }
   --glow: #ffd84d3d;
   --grid: #1d1a100b;
   --orbit-line: #d1a52a45;
-  --green-ink: #0a7a55;
+  --green-ink: #08714f;
   --lp: #9aa1ad;
   --top-bg: color-mix(in srgb, var(--bg) 92%, transparent);
   --tabbar-bg: color-mix(in srgb, var(--panel) 96%, transparent);

@@ -41,8 +41,8 @@ function Evidence({ item, children }: { item: Episode; children?: ReactNode }) {
     <div className="olab-archive">
       <span>{links ? "Recorded:" : "Contract:"}</span>
       {links
-        ? links.map(([title, tx]) => tx && <a key={tx} href={testnet + "tx/" + tx} target="_blank" rel="noreferrer">{title} <ExternalLink size={13}/></a>)
-        : model && <a href={testnet + "contract/" + model[1]} target="_blank" rel="noreferrer">{model[0]} <ExternalLink size={13}/></a>}
+        ? links.map(([title, tx]) => tx && <a key={tx} href={testnet + "tx/" + tx} target="_blank" rel="noreferrer">{title} <ExternalLink size={14}/></a>)
+        : model && <a href={testnet + "contract/" + model[1]} target="_blank" rel="noreferrer">{model[0]} <ExternalLink size={14}/></a>}
     </div>
     {children}
   </section>;
@@ -103,8 +103,8 @@ function Probe({ result, value, label, lock, busy }: { result: Result; value: nu
     {busy && started > 0 && <p role="status">Step {stepOf(stage)} of 3 · {stage || "Funding accounts"} · {Math.max(0, Math.round((now - started) / 1000))} s</p>}
     {receipt && <div role="status" className={stale ? "olab-stale" : ""}>
       <strong>{same ? "Matched" : "Different result"} {stale ? "for" : "at"} {receipt.label}</strong>
-      <a href={testnet + "tx/" + receipt.tx} title={"Guard reason " + receipt.reason + " · " + (receipt.gap / 100).toFixed(2) + "% gap"} target="_blank" rel="noreferrer">Transaction <ExternalLink size={13}/></a>
-      <a href={testnet + "contract/" + receipt.guard} target="_blank" rel="noreferrer">Guard <ExternalLink size={13}/></a>
+      <a href={testnet + "tx/" + receipt.tx} title={"Guard reason " + receipt.reason + " · " + (receipt.gap / 100).toFixed(2) + "% gap"} target="_blank" rel="noreferrer">Transaction <ExternalLink size={14}/></a>
+      <a href={testnet + "contract/" + receipt.guard} target="_blank" rel="noreferrer">Guard <ExternalLink size={14}/></a>
     </div>}
     {(!receipt || stale) && <>
       {!busy && <small className="olab-hint">A temporary test guard · no wallet</small>}

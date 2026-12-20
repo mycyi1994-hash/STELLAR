@@ -44,7 +44,7 @@
 .app[data-tab="portfolio"] .portfolio-grid > .main > .worth { display: grid; gap: 22px;
   background: radial-gradient(90% 120% at 100% 0%, var(--glow), transparent 60%), var(--panel); }
 .app[data-tab="portfolio"] .worth-num { display: grid; gap: 8px; justify-items: start; min-width: 0; }
-.app[data-tab="portfolio"] .worth-label { margin: 0; color: var(--muted); font-size: 14px; font-weight: 700; line-height: inherit; letter-spacing: inherit; }
+.app[data-tab="portfolio"] .worth-label { margin: 0; color: var(--muted); font-size: var(--t-label); font-weight: 600; line-height: inherit; letter-spacing: inherit; }
 .app[data-tab="portfolio"] .worth-num > b { font-size: 56px; font-weight: 800; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
 .app[data-tab="portfolio"] .worth-num > b small { font-size: 34px; font-weight: 700; letter-spacing: -.03em; color: var(--muted); margin-left: 1px; }
 
@@ -58,7 +58,7 @@
 .app[data-tab="portfolio"] .pf-act-ico { display: grid; place-content: center; color: var(--accent-ink); }
 .app[data-tab="portfolio"] .pf-act-sub { color: var(--muted); font-size: 14px; font-weight: 500; }
 .app[data-tab="portfolio"] .pf-act-sub:empty { display: none; }
-.app[data-tab="portfolio"] .pf-act.cta { width: auto; min-height: 44px; padding: 0 20px 0 16px; gap: 8px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 700;
+.app[data-tab="portfolio"] .pf-act.cta { width: auto; min-height: 44px; padding: 0 20px 0 16px; gap: 8px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 800;
   background: var(--cta); color: var(--cta-ink); box-shadow: 0 6px 18px var(--cta-shadow); }
 .app[data-tab="portfolio"] .pf-act.cta .pf-act-ico { color: inherit; }
 .app[data-tab="portfolio"] .pf-act.cta:hover:not(:disabled) { background: var(--cta); filter: brightness(1.03); box-shadow: 0 8px 24px var(--cta-shadow); }
@@ -75,7 +75,7 @@
 .app[data-tab="portfolio"] .breakdown { list-style: none; margin: -6px 0 0; padding: 0; display: grid; }
 .app[data-tab="portfolio"] .breakdown li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 0 12px; padding: 11px 0; border-top: 1px solid var(--hair); }
 .app[data-tab="portfolio"] .breakdown li:first-child { border-top: 0; }
-.app[data-tab="portfolio"] .bd-ico { display: grid; place-content: center; width: 34px; height: 34px; border-radius: 11px; color: var(--text);
+.app[data-tab="portfolio"] .bd-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); color: var(--text);
   background: color-mix(in srgb, var(--c) 22%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
 .app[data-tab="portfolio"] .bd-label { min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the sMAG7 row's second line (its return, what is on Blend) runs under the label, full width */
@@ -93,7 +93,7 @@
 .app[data-tab="portfolio"] .pf-first h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
 .app[data-tab="portfolio"] .pf-first > small { color: var(--muted); font-size: 14px; font-weight: 500; }
 .app[data-tab="portfolio"] .pf-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.app[data-tab="portfolio"] .pf-presets button { width: auto; min-height: 44px; padding: 0 4px; border-radius: 12px; font: inherit; font-size: 16px; font-weight: 700;
+.app[data-tab="portfolio"] .pf-presets button { width: auto; min-height: 44px; padding: 0 4px; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700;
   font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
 .app[data-tab="portfolio"] .pf-presets .pf-preset { border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: border-color .15s, background .15s; }
 .app[data-tab="portfolio"] .pf-presets .pf-preset:hover { border-color: var(--accent); background: var(--accent-soft); }
@@ -126,7 +126,7 @@
   padding: 12px 8px; margin: 0 -8px; border-radius: 12px; color: inherit; text-decoration: none; transition: background .15s; }
 .app[data-tab="portfolio"] .act-row:hover { background: var(--hover-tint); }
 .app[data-tab="portfolio"] .act-row:hover .act-go { color: var(--accent-ink); }
-.app[data-tab="portfolio"] .act-ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-content: center; background: var(--panel-2); color: var(--muted); }
+.app[data-tab="portfolio"] .act-ico { width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); display: grid; place-content: center; background: var(--panel-2); color: var(--muted); }
 .app[data-tab="portfolio"] .act-ico.g { color: var(--green-ink); background: color-mix(in srgb, var(--green) 13%, transparent); }
 .app[data-tab="portfolio"] .act-ico.r { color: var(--red-ink); background: color-mix(in srgb, var(--red) 11%, transparent); }
 .app[data-tab="portfolio"] .act-ico.y { color: var(--accent-ink); background: var(--accent-soft); }
@@ -155,7 +155,7 @@
 /* ---------- borrow on Blend ---------- */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .borrow { display: grid; gap: 16px; }
 .app[data-tab="portfolio"] .borrow-top { display: flex; align-items: center; gap: 10px; }
-.app[data-tab="portfolio"] .borrow-ico { display: grid; place-content: center; width: 34px; height: 34px; border-radius: 11px; flex: none;
+.app[data-tab="portfolio"] .borrow-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); flex: none;
   color: var(--purple); background: color-mix(in srgb, var(--purple) 12%, transparent); }
 .app[data-tab="portfolio"] .borrow-title { flex: 1; margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .app[data-tab="portfolio"] .borrow .tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-color: var(--line); background: var(--panel); font-size: 12px; font-weight: 700; }
@@ -305,9 +305,9 @@
 .app[data-tab="portfolio"] .account-copy h1 { font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.12; }
 .app[data-tab="portfolio"] .account-copy p { font-size: 16px; line-height: 1.5; color: var(--muted); }
 
-/* ---------- dark: a hairline reads better than a shadow on near-black */
+/* ---------- dark: no shadow on near-black; the hairline is the shared card line (--hair) */
 :root:not([data-theme="light"]) .app[data-tab="portfolio"] .portfolio-grid > .main > .card,
-:root:not([data-theme="light"]) .app[data-tab="portfolio"] .portfolio-grid > .side > .card { border-color: var(--line); box-shadow: none; }
+:root:not([data-theme="light"]) .app[data-tab="portfolio"] .portfolio-grid > .side > .card { box-shadow: none; }
 
 /* ---------- tablet and phone: one column, title → balance → (order in flight | first buy | loan) →
    holdings → activity → borrow */
@@ -328,7 +328,7 @@
 @media (max-width: 600px) {
   .app[data-tab="portfolio"] { --pf-pad: 18px; }
   .app[data-tab="portfolio"] .portfolio-grid > .main > .card,
-  .app[data-tab="portfolio"] .portfolio-grid > .side > .card { border-radius: 20px; }
+  .app[data-tab="portfolio"] .portfolio-grid > .side > .card { border-radius: 22px; }
   .app[data-tab="portfolio"] .pf-head h1, .app[data-tab="portfolio"] .account-copy h1 { font-size: 28px; }
   .app[data-tab="portfolio"] .pf-head p, .app[data-tab="portfolio"] .account-copy p { font-size: 14px; }
   .app[data-tab="portfolio"] .portfolio-grid > .main > .worth { gap: 16px; }
@@ -361,7 +361,6 @@
   .app[data-tab="portfolio"] .under .bar-row { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 10px 0; }
   .app[data-tab="portfolio"] .under .bar-row:nth-child(2) { border-top: 1px solid var(--hair); }
   .app[data-tab="portfolio"] .act-row { grid-template-columns: 36px minmax(0, 1fr) auto 14px; column-gap: 10px; }
-  .app[data-tab="portfolio"] .act-ico { width: 36px; height: 36px; }
   .app[data-tab="portfolio"] .act-amt small { max-width: 10em; }
   .app[data-tab="portfolio"] .act-main b { white-space: normal; overflow: visible; }
   .app[data-tab="portfolio"] .acts-wait { min-height: max(110px, calc(var(--days, 1) * 39px + var(--rows, 2) * 65px - 10px)); }
@@ -381,7 +380,6 @@
   .app[data-tab="portfolio"] .act-main b { white-space: normal; overflow: visible; }
   .app[data-tab="portfolio"] .act-amt small { max-width: 9em; overflow-wrap: anywhere; }
   .app[data-tab="portfolio"] .act-row { grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; }
-  .app[data-tab="portfolio"] .act-ico { width: 32px; height: 32px; }
   .app[data-tab="portfolio"] .under .head { flex-wrap: wrap; }
   .app[data-tab="portfolio"] .under .head-right { flex-basis: 100%; margin: -8px 0 0 0; }
   .app[data-tab="portfolio"] .borrow-ico { display: none; }

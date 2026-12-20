@@ -57,7 +57,7 @@
 .app[data-tab="studio"] .olab .olab-ruler small i { width: 4px; height: 12px; border-radius: 999px; background: var(--olab-pass); }
 .app[data-tab="studio"] .olab .olab-ruler small i + i { height: 5px; background: var(--olab-stop); }
 .app[data-tab="studio"] .olab .olab-console { padding: 22px 24px 20px; }
-@media (max-width: 660px) { .app[data-tab="studio"] .olab .olab-console { padding: 16px; } }
+@media (max-width: 660px) { .app[data-tab="studio"] .olab .olab-console { padding: 18px; } }
 @media (pointer: coarse) { .app[data-tab="studio"] .view .olab .olab-tour { min-height: 44px; } }
 
 /* ---------- Guard lab ---------- */
@@ -138,7 +138,7 @@
  .olab-pager select { display:block; flex:1; min-width:0; border-radius:10px; padding:9px; cursor:pointer; }
 }
 @media(max-width:600px) {
- .olab .olab-console { padding:16px; }
+ .olab .olab-console { padding:18px; }
  .olab-verify > div { flex-wrap:wrap; }
  .olab-pager { gap:6px; }
  .olab-pager b { margin:0; font-size:12px; white-space:nowrap; }

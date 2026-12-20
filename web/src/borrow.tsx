@@ -135,7 +135,7 @@ export function Borrow(p: {
       <span className="borrow-ico" aria-hidden><Landmark size={18} /></span>
       <h2 className="borrow-title">Borrow cash</h2>
       <a className="tag" href={contractUrl(BLEND.pool)} target="_blank" rel="noreferrer" aria-label="Blend pool contract">
-        Blend <ExternalLink size={12} />
+        Blend <ExternalLink size={14} />
       </a>
     </div>
   );

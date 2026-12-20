@@ -212,7 +212,7 @@ console.log(result);`;
         <div className="sdk-line">
           <h2><CodeXml size={17} aria-hidden />{name}</h2>
           {/* the contract function, visible (it was only a tooltip) */}
-          <a href={contractUrl(contract)} title={contract} target="_blank" rel="noreferrer"><code>{fn}()</code> · {short(contract)} <ExternalLink size={13} aria-hidden /></a>
+          <a href={contractUrl(contract)} title={contract} target="_blank" rel="noreferrer"><code>{fn}()</code> · {short(contract)} <ExternalLink size={14} aria-hidden /></a>
         </div>
         <p>{explanation}</p>
         {method === "price" && <div className="sdk-tickers" role="group" aria-label="Stock ticker">

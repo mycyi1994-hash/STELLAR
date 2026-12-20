@@ -70,7 +70,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 28px; align-items: start; }
 .main { display: grid; gap: 18px; min-width: 0; }
 .side { display: grid; gap: 14px; min-width: 0; position: sticky; top: 84px; }
-.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .solo { max-width: 420px; margin: 24px auto; }
 .card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; min-width: 0; }
 .card.center { display: grid; place-items: center; gap: 10px; min-height: 160px; color: var(--muted); }
@@ -363,7 +363,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
   .tape-wrap { order: 6; }
   .studio-link { order: 6; }
   .share { order: 2; }
-  .grid2 { grid-template-columns: minmax(0, 1fr); }
+  .grid2 { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .onboard-orbit { display: none; }
   .gift { display: flex; }
   .card { padding: 18px; }

@@ -69,7 +69,7 @@
 .hero-card > header .sk { height: 22px; border-radius: 999px; }
 .hc-title, .hc-pill { white-space: nowrap; }
 .hc-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 800; font-size: var(--t-m); }
-.hc-pill { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-xs); font-weight: 600; padding: 4px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+.hc-pill { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-xs); font-weight: 600; height: var(--chip-h); padding: 0 10px; border-radius: 999px; background: var(--soft); color: var(--muted); border: 1px solid var(--hair); }
 .hc-pill i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .hc-pill.ok { color: var(--green-ink); background: color-mix(in srgb, var(--green) 14%, transparent); }
 .hc-pill.ok i { animation: pulse-dot 1.6s 3; }
@@ -187,7 +187,7 @@
 .check-row:hover { border-color: var(--line-strong, var(--line)); }
 .check-row b { font-size: var(--t-m); font-weight: 600; }
 .check-row > svg { color: var(--muted); }
-.check-ico { display: inline-grid; place-content: center; width: 32px; height: 32px; border-radius: 10px; color: var(--text); background: var(--panel); border: 1px solid var(--hair); }
+.check-ico { display: inline-grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); color: var(--text); background: var(--panel); border: 1px solid var(--hair); }
 
 /* FAQ: one column on the page's left edge */
 .faq-sec > .faq-list { max-width: 760px; margin-top: 28px; }
