@@ -23,6 +23,7 @@ npm run e2e          # the app in Chromium (Playwright; npx playwright install c
 npm run build:deployed && npm run verify   # deployed wasm = this repo's build; every stored price = its Chainlink round or Binance candle
 npm run watchdog     # is the relayer alive? age of each relay's last confirmation, no key (exit 0 ok, 1 down, 2 degraded, 3 unreadable)
 npm run refusal -- <tx hash>   # decode a transaction's held / refund / fill events, reason as a sentence, no key
+npm run closures     # every closure since 5 Aug 2026: reopen gap on the NAV feeds vs a 24/7 Binance price, plus a Yahoo daily proxy since 2012 (tools/data/closure-history.json), no key
 npm run weekend      # Friday-close to Sunday-reopen move in the recorded NAV history, no network
 npm run blend -- --demo   # new account: buy sMAG7, post it on the Blend pool, borrow USDC, get refused more, repay
 npm run stress       # scripted load test: 100 testnet wallets, 20,000 transactions (--unwind, --report)

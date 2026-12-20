@@ -2,7 +2,8 @@
 // (tools/data/feed-history.json, every Chainlink round on Base, 30 Nov to 12 Dec 2026): the last
 // round before Friday 20:00 New York against the first round after the Sunday 20:00 reopening.
 // This is the jump a lender that withholds the price over the weekend takes at once at the reopen.
-// No network.
+// No network. For every closure since 5 Aug 2026 (and a 24/7 price to compare with), see
+// closures.mjs (npm run closures); this one stays for the recorded 12-day file.
 //
 //   node tools/weekend.mjs
 import { readFileSync } from "node:fs";
