@@ -325,6 +325,7 @@ const VAULT_ERRORS: Record<number, string> = {
   18: "Too many orders are waiting. Try again in a minute.",
   19: "USDC is more than 2% off $1 on Reflector, so orders wait.",
   20: "A price relay changed hands, so every price is stopped.",
+  21: "Orders start at $1.",
   90: "That amount is too large to compute. Try less.",
   102: "Not enough balance.",
 };

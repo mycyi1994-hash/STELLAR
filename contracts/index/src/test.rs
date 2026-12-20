@@ -1157,3 +1157,84 @@ fn a_long_refusal_never_archives_a_held_order() {
     assert!(t.vault.balance(&u) > 0);
     assert_eq!(t.vault.queue().len(), 0);
 }
+
+#[test]
+fn orders_worth_less_than_a_dollar_are_refused() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(200 * D);
+    // A stroop, or a cent short of a dollar, cannot take a place in the queue.
+    for dust in [1, MIN_ORDER - 1] {
+        assert_eq!(
+            t.vault.try_place_buy(&u, &dust).unwrap_err(),
+            err(Error::TooSmall)
+        );
+    }
+    assert_eq!(t.vault.queue().len(), 0);
+    assert_eq!(t.usd.balance(&u), 200 * D);
+    // A dollar exactly is an order.
+    let s = t.buy(&u, MIN_ORDER);
+    assert!(s > 0);
+    let s = s + t.buy(&u, 100 * D);
+    // A sell is valued at the NAV, as the per-order limit is: under $1 is refused, $1 passes.
+    let nav = t.vault.nav_info().nav;
+    let dollar = (MIN_ORDER * P + nav - 1) / nav;
+    assert_eq!(
+        t.vault.try_place_sell(&u, &(dollar - 1)).unwrap_err(),
+        err(Error::TooSmall)
+    );
+    assert_eq!(
+        t.vault.try_place_sell(&u, &1).unwrap_err(),
+        err(Error::TooSmall)
+    );
+    assert_eq!(t.vault.balance(&u), s);
+    t.vault.place_sell(&u, &dollar);
+    assert_eq!(t.vault.order(&u).unwrap().amount, dollar);
+    // Zero is still `ZeroAmount`, and the order check still comes first.
+    assert_eq!(
+        t.vault.try_place_buy(&t.user(0), &0).unwrap_err(),
+        err(Error::ZeroAmount)
+    );
+    assert_eq!(
+        t.vault.try_place_sell(&u, &1).unwrap_err(),
+        err(Error::OrderOpen)
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_per_order_limit_below_the_minimum_is_refused() {
+    let env = Env::default();
+    let a = Address::generate(&env);
+    let syms = vec![&env, symbol_short!("AAPL")];
+    let mut cfg = base_config(&a, &a, &a, &syms);
+    cfg.max_trade = MIN_ORDER - 1;
+    env.register(IndexVault, (cfg,));
+}
+
+#[test]
+fn a_full_queue_costs_a_dollar_per_order() {
+    let t = T::new();
+    t.lp(100_000 * D);
+    for _ in 0..MAX_OPEN_ORDERS {
+        let o = t.user(MIN_ORDER);
+        t.vault.place_buy(&o, &MIN_ORDER);
+    }
+    assert_eq!(
+        t.vault.pool().pending_usd,
+        MAX_OPEN_ORDERS as i128 * MIN_ORDER
+    );
+    assert_eq!(
+        t.vault
+            .try_place_buy(&t.user(MIN_ORDER), &MIN_ORDER)
+            .unwrap_err(),
+        err(Error::QueueFull)
+    );
+    // At the next live price five settle calls clear it.
+    t.wait(25);
+    t.heartbeat();
+    for _ in 0..MAX_OPEN_ORDERS / MAX_FILLS_PER_CALL {
+        assert_eq!(t.vault.settle(&MAX_FILLS_PER_CALL), MAX_FILLS_PER_CALL);
+    }
+    assert_eq!(t.vault.queue().len(), 0);
+}

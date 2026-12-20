@@ -11,7 +11,8 @@
 //!   held by the vault) and fills only at a price the relayer confirmed at least `fill_delay` after
 //!   the order. Nobody, the relayer included, can trade against a price they already know is old.
 //!   Anyone may call `settle`. An order can be cancelled until a live price for it has arrived.
-//!   One open order per account.
+//!   One open order per account, and every order is worth at least `MIN_ORDER` ($1): a buy pays
+//!   at least $1, a sell is worth at least $1 at the NAV when it is placed (`TooSmall`).
 //! - **Price guard.** Every price comes through `PriceGuard` (`orbit7-guard`), a separate contract
 //!   any protocol can call. NAV uses the Chainlink tokenized-stock NAV feeds; every stock is checked
 //!   against a second, independent feed (the US stock price). Fills and LP moves happen only while
@@ -49,6 +50,9 @@ pub const BPS: i128 = 10_000;
 pub const LAUNCH_MAX_AGE: u64 = 4 * 86_400;
 /// Open orders across all accounts.
 pub const MAX_OPEN_ORDERS: u32 = 50;
+/// The smallest order, in dollars (7 decimals): $1. A buy pays at least this; a sell is worth at
+/// least this at the NAV when it is placed. Filling the queue takes real money, not dust.
+pub const MIN_ORDER: i128 = 10_000_000;
 /// Orders one `settle` call processes at most.
 pub const MAX_FILLS_PER_CALL: u32 = 10;
 /// Fills kept for anyone to read.
@@ -82,6 +86,8 @@ pub enum Error {
     DollarOffPeg = 19,
     /// A price relay's relayer or move limit changed since the guard was deployed.
     RelayChanged = 20,
+    /// An order worth less than `MIN_ORDER` ($1).
+    TooSmall = 21,
     /// An arithmetic result does not fit its integer type (or a division by zero).
     Overflow = 90,
 }
@@ -638,7 +644,7 @@ impl IndexVault {
             || cfg.launch_nav <= 0
             || cfg.fee_bps > 500
             || cfg.fill_delay == 0
-            || cfg.max_trade <= 0
+            || cfg.max_trade < MIN_ORDER
             || cfg.cap_bps == 0
             || cfg.cap_bps > 10_000
         {
@@ -694,6 +700,9 @@ impl IndexVault {
         if usd_in <= 0 {
             panic_with_error!(&env, Error::ZeroAmount);
         }
+        if usd_in < MIN_ORDER {
+            panic_with_error!(&env, Error::TooSmall);
+        }
         if usd_in > cfg.max_trade {
             panic_with_error!(&env, Error::TradeTooLarge);
         }
@@ -723,8 +732,14 @@ impl IndexVault {
             panic_with_error!(&env, Error::OrderOpen);
         }
         let nav = price_all(&env, &cfg, &units(&env)).nav;
-        if mul_div(&env, shares, nav, PRICE_SCALE) > cfg.max_trade {
+        let value = mul_div(&env, shares, nav, PRICE_SCALE);
+        if value > cfg.max_trade {
             panic_with_error!(&env, Error::TradeTooLarge);
+        }
+        // Valued at the same NAV as the limit above. A position worth less than $1 is sold by
+        // topping it up first.
+        if value < MIN_ORDER {
+            panic_with_error!(&env, Error::TooSmall);
         }
         orbit7_sep41::transfer(&env, &user, &env.current_contract_address(), None, shares);
         let o = Order {
