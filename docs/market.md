@@ -24,7 +24,7 @@ We found no survey of how many of these people cannot open a US brokerage accoun
 ## Why the problem is real
 
 - **One bad price has already cost money on Stellar.** On 22 Feb 2026 an attacker pushed one asset's oracle price from about $1.06 to $107 and borrowed over $10M of USDC and XLM against it ([RedStone Research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)). SDF says the ecosystem "returned 100% of lost funds" ([SDF](https://stellar.org/blog/ecosystem/what-the-defi-is-happening-on-stellar)). This hackathon's [Resources tab](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/resources): "Never trust a single price feed for anything that moves money. Check freshness and the liquidity behind it."
-- **Weekend stock-token prices barely predict Monday's.** Over 13 weekends from July to October 2026, tokens had covered about 10% of Monday's opening move by Sunday 18:00 New York, and got its direction right 56% of the time; with four more weekends, 54%, against 55% for guessing that every stock opens higher ([Bitquery, updated 3 Nov 2026](https://bitquery.io/investigations/tokenized-stocks-weekend-trading)).
+- **Weekend stock-token prices barely predict Monday's.** Over 13 weekends from July to October 2026, tokens had covered about 10% of Monday's opening move by Sunday 18:00 New York, and got its direction right 56% of the time; with four more weekends, 54%, against 55% for guessing that every stock opens higher ([Bitquery, updated 3 Nov 2026](https://bitquery.io/investigations/tokenized-stocks-weekend-trading)). Against the 24/5 reopening at Sunday 20:00, which is earlier, we measured the opposite: Binance's last price before the reopening had the right sign in 19 of 20 closures ([below](#withhold-the-price-or-price-it-247)).
 - **One off-hours print can liquidate.** On 28 Jul 2026 a single pre-market SK Hynix print reached a Hyperliquid perp's oracle as it switched sessions, and more than $50M of longs were liquidated ([Galaxy Research](https://www.galaxy.com/insights/research/hyperliquid-tradexyz-oracle-liquidations)). That was a Korean stock on a perp, not a US stock token, but it is the failure a session clock and a two-of-three check stop.
 
 We found no recorded weekend liquidation cascade on a US stock token, and do not claim one.
@@ -33,16 +33,73 @@ We found no recorded weekend liquidation cascade on a US stock token, and do not
 
 **What the competition does.** On 29 Oct 2026 Chainlink launched 24/7 pricing for stocks and other traditional assets, with Aave as launch partner: when the exchanges close, the price comes from aggregated perpetual-futures quotes, and Aave plans to use it on Horizon, its institutional lending platform, so collateral keeps a price through weekends and holidays ([Crypto Briefing, 29 Oct 2026](https://cryptobriefing.com/chainlink-24-7-weekend-pricing-aave/)). A lender on that feed can liquidate on a Saturday.
 
-**What NavFeed does instead.** It returns no price while the market is closed or the sources disagree, so Blend stops borrowing, collateral withdrawals and liquidations until the reopening. Both choices are defensible; they put the weekend risk in different places:
+**What NavFeed does instead.** It returns no price while the market is closed or the sources disagree, so Blend stops borrowing, collateral withdrawals and liquidations until the reopening. That is the cost: for the whole closure a borrower cannot take collateral out and a lender cannot liquidate. Both choices are defensible; they put the closure risk in different places:
 
 | | Price 24/7 (Chainlink 24/7 on Aave Horizon) | Withhold (NavFeed on our Blend pool) |
 | --- | --- | --- |
-| Weekend liquidations | Possible, at a perp-derived price | None. Friday 20:00 to Sunday 20:00 New York, and on holidays (25 Dec, 1 Jan), the loan is frozen |
-| What the risk rests on | That the weekend price is right. Weekend token prices covered about 10% of Monday's opening move and got its direction right about as often as a guess (Bitquery, above) | That the reopening gap is smaller than the collateral margin. A loan at Blend's limit is 47.5% of its collateral (collateral factor 50% × USDC liability factor 95%), so the collateral still covers it after any fall under 52.5% |
-| Failure mode | A liquidation at a weekend price the reopen does not confirm | The whole weekend gap lands at once at the reopen; a fall over 52.5% leaves bad debt that nobody could act on for two days |
+| Weekend liquidations | Possible, at the closed-market price | None. Friday 20:00 to Sunday 20:00 New York, and on holidays (25 Dec, 1 Jan), the loan is frozen |
+| What the risk rests on | That the closed-market price is right all the way through the closure. In our 20 closures the 24/7 price we can observe went more than 1% below where the reopening landed in 6, on thin trading (below) | That the reopening gap is smaller than the collateral margin. A loan at Blend's limit is 47.5% of its collateral (collateral factor 50% × USDC liability factor 95%), so the collateral still covers it after any fall under 52.5%. The largest of our 20 reopening gaps was 1.71% |
+| Failure mode | A liquidation at a closed-market price the reopening does not confirm | The whole closure's gap lands at once at the reopening; a fall over 52.5% leaves bad debt that nobody could act on for two days |
 | Available on Stellar today | No: Chainlink's Stellar feeds (checked 19 Dec 2026) list none of these seven stocks | Yes, on testnet |
 
-**Our own weekend data.** The recorded Coinbase NAV history ([`tools/data/feed-history.json`](../tools/data/feed-history.json), 30 Nov to 12 Dec 2026) holds one weekend. From the last round before Friday 4 Dec 20:00 New York to the first round after the Sunday 6 Dec 20:00 reopening, the equal-weight index moved **+0.85%**, and single stocks between +0.22% (AAPL) and +2.18% (NVDA). `npm run weekend` recomputes it. One weekend is one observation, not a distribution, and we do not claim it bounds the next gap; it is the size of jump the 52.5% margin is built for, by a wide margin. The gap history over the same window, regular and off-hours, is in [`tools/data/gap-history.json`](../tools/data/gap-history.json) and [`tools/data/backup-history.json`](../tools/data/backup-history.json).
+**Every closure we can observe.** `npm run closures` ([`tools/closures.mjs`](../tools/closures.mjs), no key) reads every round of the seven Coinbase NAV feeds on Base since their current Chainlink phase began (5 Aug 2026). It takes each closure of the 24/5 session from the same NYSE rules as MarketClock (weekends, Labor Day, Thanksgiving and the 13:00 early close after it, daylight saving included) and reads Binance bStocks one-minute klines through each closure. It writes [`tools/data/closure-history.json`](../tools/data/closure-history.json): each closure's rows, the Chainlink rounds used, and the summary.
+
+- **Reopen gap** (what withholding takes at once): the equal-weight move of the seven from the last Coinbase round before the closure to the first round after the reopening.
+- **24/7 price:** Binance's bStocks spot market, the round-the-clock market for these stocks we can read without a key. Each stock is its last traded one-minute close, the way our relayer posts it, as an equal-weight index against the same pre-closure Coinbase price, so it includes the Binance–Coinbase basis (median 0.12% at the close). It is not Chainlink's perp-derived 24/7 feed, whose history we did not measure.
+- **Below the reopening:** the reopen gap minus the 24/7 low. This is how far below the reopening price a lender marking to the 24/7 price would have marked the collateral, at worst.
+
+| Closed (New York, to the 20:00 reopening) | Kind | Reopen gap (withheld) | 24/7 low (when, New York) | 24/7 high | 24/7 just before the reopening | 24/7 low below the reopening (points) | Binance volume in the closure, MSFT / AMZN / META |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 7–9 Aug | weekend | +0.02% | −0.18% (Sat 03:49) | +0.61% | +0.20% | 0.20 | $57k / $29k / $80k |
+| 14–16 Aug | weekend | +0.23% | +0.12% (Fri 20:05) | +0.50% | +0.46% | 0.10 | $120k / $40k / $45k |
+| 21–23 Aug | weekend | +0.30% | −0.62% (Sat 01:12) | +0.51% | +0.51% | 0.92 | $297k / $116k / $228k |
+| 28–30 Aug | weekend | −0.40% | −0.43% (Sun 19:49) | +0.60% | −0.34% | 0.03 | $189k / $133k / $87k |
+| 4–7 Sep | weekend + Labor Day | +0.09% | −0.06% (Mon 11:44) | +0.53% | +0.13% | 0.14 | $250k / $190k / $269k |
+| 11–13 Sep | weekend | −0.96% | −1.04% (Sun 19:59) | +0.24% | −1.04% | 0.09 | $128k / $103k / $135k |
+| 18–20 Sep | weekend | +0.12% | −0.52% (Sun 07:27) | +0.18% | +0.13% | 0.65 | $61k / $122k / $130k |
+| 25–27 Sep | weekend | −0.14% | −0.28% (Fri 21:24) | +0.18% | −0.15% | 0.15 | $79k / $208k / $195k |
+| 2–4 Oct | weekend | +0.24% | +0.01% (Fri 20:45) | +0.38% | +0.32% | 0.23 | $74k / $245k / $79k |
+| 9–11 Oct | weekend | +0.12% | −0.18% (Sun 00:03) | +0.29% | +0.29% | 0.29 | $39k / $53k / $28k |
+| 16–18 Oct | weekend | +0.75% | −0.74% (Sun 16:17) | +1.07% | +1.05% | 1.49 | $95k / $61k / $426k |
+| 23–25 Oct | weekend | +0.09% | −0.47% (Sat 11:20) | +0.59% | 0.00% | 0.56 | $48k / $96k / $214k |
+| 30 Oct – 1 Nov | weekend | +0.46% | −0.01% (Sat 09:26) | +0.58% | +0.58% | 0.47 | $114k / $78k / $311k |
+| 6–8 Nov | weekend | −0.34% | −1.42% (Sun 17:48) | +0.22% | −0.48% | 1.08 | $131k / $386k / $237k |
+| 13–15 Nov | weekend | +0.92% | −1.52% (Sat 15:55) | +1.38% | +0.95% | 2.44 | $132k / $221k / $484k |
+| 20–22 Nov | weekend | +1.71% | −1.17% (Fri 23:29) | +2.51% | +2.42% | 2.88 | $858k / $353k / $1.28M |
+| 25–26 Nov | Thanksgiving | +0.20% | −0.18% (Thu 05:53) | +0.94% | +0.26% | 0.38 | $188k / $177k / $93k |
+| 27–29 Nov (from 13:00) | early close + weekend | +0.87% | −0.47% (Sat 08:55) | +1.22% | +1.20% | 1.34 | $160k / $259k / $207k |
+| 4–6 Dec | weekend | +0.85% | −1.05% (Sat 08:10) | +2.31% | +1.00% | 1.90 | $125k / $132k / $152k |
+| 11–13 Dec | weekend | +0.32% | +0.03% (Sat 19:06) | +0.60% | +0.38% | 0.30 | $79k / $50k / $182k |
+
+| Across the 20 closures, 7 Aug to 13 Dec 2026 | |
+| --- | --- |
+| Reopen gap, median absolute | 0.31% |
+| Reopen gap, largest | +1.71% (20–22 Nov); worst fall −0.96% (11–13 Sep); worst single stock NVDA −2.62% (6–8 Nov) |
+| Largest gap as a share of the 52.5% cushion | 3% |
+| 24/7 low, worst | −1.52% (Saturday 14 Nov), on a closure that reopened at +0.92% |
+| 24/7 low more than 1 / 2 points below the reopening | 6 / 2 closures; at worst 2.88 points (20–22 Nov: −1.17% on Friday night, reopened at +1.71%) |
+| 24/7 high more than 1 / 2 points above the reopening | 2 / 0 closures |
+| A loan that a 1% fall liquidates: liquidated by the 24/7 price, not by the reopening | 5 closures (0 for a 2% fall) |
+| Closures where the reopening itself fell 1% or more, so a 24/7 price would have let the lender act first | 0 |
+| 24/7 price just before the reopening had the gap's sign | 19 of 20 |
+| 24/7 price just before the reopening was closer to the reopening than the withheld price | 16 of 20 (median miss 0.11%, against 0.31%) |
+| Binance volume per closure, median (lowest) | MSFT $123k ($39k), AMZN $127k ($29k), META $189k ($28k); AAPL $0.79M, TSLA $1.06M, GOOGL $1.12M, NVDA $4.3M; all seven $9.5M ($2.9M) |
+
+**What it says.** The largest reopening jump that withholding left to land at once was 1.71% (up), and the largest fall 0.96%. Both are under a thirtieth of the margin a loan at the limit has. Marking to the 24/7 price would have marked collateral more than a point below where the reopening landed in 6 of 20 closures. That price rested on weekend trading of about $0.1M to $0.2M per closure in three of the seven stocks, which also makes it cheap to push. A loan within 1% of its limit would have been liquidated in 5 closures that the reopening did not justify. In no closure did the reopening fall 1% or more, the case where liquidating before the reopening would have helped the lender.
+
+The 24/7 price was not useless. By the last minute before the reopening it pointed the right way 19 times in 20 and was closer to the reopening than the withheld price in 16: as a forecast at the end of the closure it was better. It was its path before then that would have liquidated loans. The Bitquery figure above (about 10% of the move, direction near a guess) is against Monday's 09:30 open, which includes the Sunday-night and Monday pre-market hours. The 24/5 feeds reopen at Sunday 20:00, so it is not evidence against a 24/7 price at this reopening; our case rests on the path and the thin volume.
+
+**A longer proxy: an upper estimate, not Orbit7's closure.** Twenty closures are four months of one market, and no sample bounds the next gap. For a longer view the same script reads Yahoo Finance's free daily bars for the seven since 18 May 2012 (META's first trading day). It takes every closure of two or more calendar days, from the previous regular close to the next regular open, equal weight, with split-adjusted prices and dividends left in. Only the per-closure rows are stored. That window also holds Friday 16:00 to 20:00 and the Sunday-night and Monday pre-market hours, which the 24/5 feeds do price, so it overstates the gap NavFeed withholds through. Over the same 20 closures its median was 0.53% against the 0.31% measured. For 20–23 Nov it shows +9.36% against +1.71% measured, because NVDA jumped in Monday's pre-market, after the 24/5 reopening. Over 801 closures:
+
+| Since 18 May 2012, close to next open, equal weight | |
+| --- | --- |
+| Median absolute move | 0.49% |
+| 99th percentile of the absolute move | 4.88% |
+| Closures beyond −5% / −10% | 6 / 1 |
+| Worst five | −11.37% (13–16 Mar 2020), −8.79% (2–5 Aug 2024), −8.44% (6–9 Mar 2020), −8.23% (21–24 Aug 2015), −6.22% (4–8 Sep 2020) |
+| Worst single stock | TSLA −14.9% (4–8 Sep 2020) |
+
+Even the worst, March 2020, is about a fifth of the 52.5% cushion. A loan at the limit is liquidated by any fall at the reopening. What the cushion bounds is bad debt, and none of these gaps would have left any. The earlier single-weekend figure (`npm run weekend`, 4–6 Dec 2026, +0.85%) is one row of the table above.
 
 **Where withholding is weaker.** Outside regular hours only Coinbase and Binance vote, and they must agree within 3% on every stock. If either stops, or one Binance trade on a thin market (MSFT and AMZN trade about $0.2M a day there) lands more than 3% from Coinbase, every fill and the NavFeed price stop until the two agree again. An underwater borrower could do that on purpose to delay a liquidation. In the 12-day replay that rule stopped 0.01% of off-hours minutes (one minute, [`backup-history.json`](../tools/data/backup-history.json)), but nobody was trying. We have not built a fix; [SECURITY.md](../SECURITY.md) lists it.
 

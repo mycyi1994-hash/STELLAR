@@ -46,6 +46,10 @@ A recorded loan on the Blend pool: [docs/blend.md](blend.md): 1.99 sMAG7 posted 
 
 100 scripted wallets sent 20,075 transactions to an earlier vault on 17 Dec 2026: [docs/stress.md](stress.md). These wallets are not users.
 
+## Market closures, measured (no key)
+
+Not transactions, but the evidence behind withholding the price over closures. `npm run closures` reads every Chainlink round of the seven Coinbase NAV feeds on Base since 5 Aug 2026, Binance bStocks one-minute klines through each closure, and Yahoo daily bars since 2012, and writes [`tools/data/closure-history.json`](../tools/data/closure-history.json). Every closure row names the Chainlink round ids it used, so each reopen gap can be checked against Base with `getRoundData`. Results and caveats: [market.md](market.md#withhold-the-price-or-price-it-247).
+
 ## Checking every hash
 
 `npm run verify` compares every deployed contract's wasm with this repo's build (`npm run build:deployed` first), resolves every Stellar Registry name and compares every stored price with its Chainlink round on Base or Arbitrum or its Binance one-minute candle. In the browser, [Proof center](https://mycyi1994-hash.github.io/STELLAR/#studio/proof) → **Check source rounds** does the price part.
