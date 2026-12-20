@@ -52,6 +52,11 @@ const REOPEN = 1_797_814_800; // Sunday, Dec 20 2026 at 20:00 New York
 const EARLY = 1_798_135_200; // Thursday, Dec 24 2026 at 13:00 New York
 const MONDAY = REOPEN + 52_200; // Monday, Dec 21 2026 at 10:30 New York: regular hours
 const BUY = 5000;
+const WHEN = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+/** When a scene is set, as shown next to its title: "Mon, Dec 21, 10:30 New York (regular hours)". */
+export function sceneWhen(instant: number) {
+  return `${WHEN.format(new Date(instant * 1000))} New York (${isRegular(instant) ? "regular hours" : "outside regular hours"})`;
+}
 const SOURCES = ["Coinbase", "Binance", "Arbitrum"] as const;
 // The guard's pairs, in its order: the first fresh pair within the gap limit prices with its first source.
 const PAIRS = [[0, 1], [0, 2], [1, 2]] as const;
