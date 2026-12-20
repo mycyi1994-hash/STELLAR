@@ -503,6 +503,7 @@ fn refuses_while_the_market_is_closed_and_prices_from_before_the_reopening() {
     heartbeat(&t);
     assert_eq!(t.reason(), 5);
     // The first round of the new session passes, with a dollar price from this session too.
+    t.wait(1);
     t.set_dollar(P);
     t.agree([359 * P, 151 * P]);
     assert_eq!(t.reason(), 0);
@@ -736,6 +737,108 @@ fn one_compromised_key_cannot_price_alone() {
     assert!(t.guard.verdict(&t.syms).gaps.get(1).unwrap() <= 300);
 }
 
+/// Review PoC: the primary's key alone pumped NVDA into the range where the guard's gap no
+/// longer fits an i128, and every `verdict`, `prices` and `lastprice` then failed with `Overflow`
+/// although backup and check were fresh and agreed. A relay now changes a price once per ledger
+/// and never above `MAX_PRICE`, and the other two sources keep pricing.
+#[test]
+fn one_key_pumping_its_relay_cannot_halt_the_guard() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    let mut price = 150 * P;
+    let mut ledgers = 0;
+    // +20% (the relays' limit) in every ledger, until the primary's relay refuses.
+    while ledgers < 1_000 {
+        t.wait(5);
+        t.round += 1;
+        let next = price * 12 / 10;
+        let pump = vec![
+            &t.env,
+            Post {
+                asset: symbol_short!("NVDA"),
+                price: next,
+                source_time: t.now() - 1,
+                round: t.round,
+            },
+        ];
+        if t.primary.try_post(&pump).is_err() {
+            break;
+        }
+        price = next;
+        ledgers += 1;
+    }
+    assert!(
+        price <= orbit7_oracle::MAX_PRICE && ledgers > 50,
+        "{price} {ledgers}"
+    );
+    // The honest relays stay fresh and agree.
+    t.post_one(BACKUP, [358 * P, 150 * P]);
+    t.post_one(CHECK, [358 * P, 150 * P]);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!(v.reason, 0);
+    assert_eq!(v.prices, vec![&t.env, 358 * P, 150 * P]);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, ALL));
+    assert_eq!(t.guard.prices(&t.syms), v.prices);
+    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
+}
+
+/// A relay that serves whatever quotes it was given, including prices a real relay refuses
+/// (above `orbit7_oracle::MAX_PRICE`): the guard must stand on its own against any input.
+#[soroban_sdk::contract]
+struct RawRelay;
+
+#[soroban_sdk::contractimpl]
+impl RawRelay {
+    /// `prices`: AAPL's and NVDA's.
+    pub fn __constructor(env: Env, relayer: Address, prices: Vec<i128>) {
+        env.storage().instance().set(&0u32, &relayer);
+        env.storage().instance().set(&1u32, &prices);
+    }
+
+    pub fn quotes(env: Env, assets: Vec<Symbol>) -> Vec<Quote> {
+        let prices: Vec<i128> = env.storage().instance().get(&1u32).unwrap();
+        let now = env.ledger().timestamp();
+        let mut out = Vec::new(&env);
+        for a in assets.iter() {
+            out.push_back(Quote {
+                price: prices.get((a == symbol_short!("NVDA")) as u32).unwrap(),
+                source_time: now - 1,
+                round: 1,
+                checked_at: now,
+            });
+        }
+        out
+    }
+
+    pub fn assets(env: Env) -> Vec<Asset> {
+        vec![&env, Asset::Other(symbol_short!("AAPL"))]
+    }
+
+    pub fn relayer(env: Env) -> Address {
+        env.storage().instance().get(&0u32).unwrap()
+    }
+
+    pub fn max_move_bps(_env: Env) -> u32 {
+        2_000
+    }
+}
+
+/// A guard over three `RawRelay`s holding these prices for AAPL and NVDA, in regular hours.
+fn raw_guard(t: &T, prices: [[i128; 2]; 3]) -> PriceGuardClient<'static> {
+    let mut c = t.guard.config();
+    let relays = prices.map(|p| {
+        t.env.register(
+            RawRelay,
+            (Address::generate(&t.env), vec![&t.env, p[0], p[1]]),
+        )
+    });
+    c.primary = relays[0].clone();
+    c.backup = relays[1].clone();
+    c.check = relays[2].clone();
+    c.pins = RelayPins::Unpinned;
+    PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)))
+}
+
 /// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128. The guard
 /// fails such a price with `Error::Overflow`, which refuses the fill; `gap_bps` saturates.
 #[test]
@@ -745,38 +848,33 @@ fn a_gap_too_large_to_compute_panics_and_refuses() {
     assert_eq!(crate::gap_bps(1, 0), u32::MAX);
     assert_eq!(checked_gap_bps(i128::MAX / 2, 1), None);
     assert_eq!(checked_gap_bps(i128::MIN, 1), None);
-    let mut t = T::new();
-    t.post([i128::MAX / 2, 150 * P], [1, 150 * P], [1, 150 * P]);
-    assert_eq!(
-        t.guard.try_verdict(&t.syms).unwrap_err(),
-        err(Error::Overflow)
-    );
-    assert_eq!(
-        t.guard.try_prices(&t.syms).unwrap_err(),
-        err(Error::Overflow)
-    );
+    let t = T::new();
+    let g = raw_guard(&t, [[i128::MAX / 2, 150 * P], [1, 150 * P], [1, 150 * P]]);
+    let syms = t.syms.clone();
+    assert_eq!(g.try_verdict(&syms).unwrap_err(), err(Error::Overflow));
+    assert_eq!(g.try_prices(&syms).unwrap_err(), err(Error::Overflow));
     let aapl = Asset::Other(symbol_short!("AAPL"));
-    assert_eq!(
-        t.guard.try_lastprice(&aapl).unwrap_err(),
-        err(Error::Overflow)
-    );
+    assert_eq!(g.try_lastprice(&aapl).unwrap_err(), err(Error::Overflow));
     // The other stock is unaffected.
-    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
+    assert_eq!(g.lastprice(&nvda()).unwrap().price, 150 * P);
 }
 
 /// A gap that fits in i128 but not in u32 saturates and is refused as a mismatch.
 #[test]
 fn a_huge_but_computable_gap_saturates_and_refuses() {
-    let mut t = T::new();
-    t.post(
-        [100_000_000_000_000 * P, 150 * P],
-        [1, 150 * P],
-        [2, 150 * P],
+    let t = T::new();
+    let g = raw_guard(
+        &t,
+        [
+            [100_000_000_000_000 * P, 150 * P],
+            [1, 150 * P],
+            [2, 150 * P],
+        ],
     );
-    let v = t.guard.verdict(&t.syms);
+    let v = g.verdict(&t.syms);
     assert_eq!((v.reason, v.max_gap_bps), (9, u32::MAX));
     assert_eq!(
-        t.guard.try_prices(&t.syms).unwrap_err(),
+        g.try_prices(&t.syms).unwrap_err(),
         err(Error::PriceMismatch)
     );
 }

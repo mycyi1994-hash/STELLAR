@@ -449,6 +449,8 @@ fn an_old_check_round_blocks_fills() {
     t.push();
     t.heartbeat();
     assert_eq!(t.vault.nav_info().blocked_by, 5);
+    // A new round in the next ledger: a relay changes a price at most once per ledger.
+    t.wait(1);
     t.push_check();
     assert_eq!(t.vault.nav_info().blocked_by, 0);
 }

@@ -57,6 +57,7 @@ fn gap_blocks_new_claims_and_refunds_the_entire_order_without_taking_fees() {
     assert_eq!(t.usd.balance(&user), 1_000 * D);
     assert_eq!(t.vault.risk_info().reserve_usd, 0);
     t.checks = t.prices.clone();
+    t.wait(1);
     t.push_check();
     let bought = t.buy(&user, 600 * D);
     assert!(bought > 0);

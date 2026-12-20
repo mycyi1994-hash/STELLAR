@@ -7,7 +7,9 @@
 //! does not trust the relayer's clock: every price carries the source time, which must move forward
 //! and may not be in the future, so a consumer can bound staleness against the source, not the post.
 //! A single post may not move a price by more than `max_move_bps` from the last one, so a bad read or
-//! a compromised relayer cannot jump the index in one step.
+//! a compromised relayer cannot jump the index in one step. A post names each asset at most once,
+//! and a price changes at most once per ledger, so the limit cannot be compounded inside one
+//! transaction or one ledger. No price may exceed `MAX_PRICE` (a billion dollars a share).
 //!
 //! Chainlink's tokenized-stock feeds update on deviation, so a price can be hours old and still be the
 //! latest. The relayer re-posts an unchanged round as a heartbeat: that refreshes `checked_at`, the
@@ -24,6 +26,8 @@ use soroban_sdk::{
 };
 
 pub const DECIMALS: u32 = 8;
+/// The highest price a post may carry: one billion dollars a share, with `DECIMALS`.
+pub const MAX_PRICE: i128 = 100_000_000_000_000_000;
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND: u32 = 500_000;
 
@@ -39,6 +43,12 @@ pub enum Error {
     MoveTooLarge = 6,
     LengthMismatch = 7,
     InvalidConfig = 8,
+    /// A post that names the same asset twice.
+    DuplicateAsset = 9,
+    /// A second price change for an asset in the same ledger.
+    OneChangePerLedger = 10,
+    /// A price above `MAX_PRICE`.
+    PriceTooHigh = 11,
     Overflow = 90,
 }
 
@@ -154,22 +164,33 @@ impl PriceRelay {
         s.set(&Key::Source, &source);
     }
 
-    /// Post a batch of prices. Relayer only. Each price must be positive, its source time must be
-    /// later than the stored one and not ahead of the ledger, and it may not move more than
-    /// `max_move_bps` from the stored price. A post that repeats the stored round only refreshes
-    /// `checked_at`.
+    /// Post a batch of prices. Relayer only. Each asset appears at most once. Each price must be
+    /// positive and at most `MAX_PRICE`, its source time must be later than the stored one and
+    /// not ahead of the ledger, and it may not move more than `max_move_bps` from the stored price.
+    /// A price that already changed in this ledger cannot change again until the next one. A post
+    /// that repeats the stored round only refreshes `checked_at`.
     pub fn post(env: Env, posts: Vec<Post>) {
         let relayer: Address = setting(&env, &Key::Relayer);
         relayer.require_auth();
         let assets: Vec<Symbol> = setting(&env, &Key::Assets);
         let max_move: u32 = setting(&env, &Key::MaxMoveBps);
         let now = env.ledger().timestamp();
+        let mut seen: Vec<Symbol> = Vec::new(&env);
         for p in posts.iter() {
             if !assets.contains(&p.asset) {
                 panic_with_error!(&env, Error::UnknownAsset);
             }
+            // Each entry's move is measured from the stored price, which the entry before it may
+            // have just set: a repeated asset would compound the limit.
+            if seen.contains(&p.asset) {
+                panic_with_error!(&env, Error::DuplicateAsset);
+            }
+            seen.push_back(p.asset.clone());
             if p.price <= 0 {
                 panic_with_error!(&env, Error::NonPositivePrice);
+            }
+            if p.price > MAX_PRICE {
+                panic_with_error!(&env, Error::PriceTooHigh);
             }
             if p.source_time > now {
                 panic_with_error!(&env, Error::SourceTimeInFuture);
@@ -193,6 +214,11 @@ impl PriceRelay {
                 }
                 if p.source_time <= last.source_time {
                     panic_with_error!(&env, Error::SourceTimeNotIncreasing);
+                }
+                // Stored in this ledger already (ledger times only move forward): a second change
+                // now, from another transaction, would compound the move limit.
+                if last.checked_at >= now {
+                    panic_with_error!(&env, Error::OneChangePerLedger);
                 }
                 let diff = sub(&env, p.price, last.price).abs();
                 if mul(&env, diff, 10_000) > mul(&env, last.price, max_move as i128) {
