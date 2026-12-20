@@ -126,6 +126,7 @@
 .olab-strip a:hover { text-decoration:underline; }
 .olab-verify p { flex-basis:100%; margin:0; text-align:right; color:var(--muted); font-size:14px; }
 .olab-verify .olab-hint { color:var(--muted); font-size:14px; }
+.olab-verify .olab-priced { font-weight:600; white-space:nowrap; }
 .olab-verify p[role=alert] { color:var(--hold); }
 .olab-verify .olab-stale strong { color:var(--muted); }
 @media(max-width:930px) {

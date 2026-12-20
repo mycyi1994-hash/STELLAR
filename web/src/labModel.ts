@@ -3,6 +3,7 @@
 export const cases = [
   { id: "fill", name: "Buy sMAG7", control: "Buy order", min: 25, max: 400, step: 5, start: 50, compare: 250, action: "Exceed the cap", unit: "usd" },
   { id: "closed", name: "Weekend", control: "Sunday, Dec 20 · New York", min: 1080, max: 1320, step: 1, start: 1140, compare: 1205, action: "Reopen the market", unit: "clock" },
+  { id: "outvoted", name: "One source wrong", control: "Coinbase NVDA price", min: 8500, max: 11500, step: 1, start: 11000, compare: 11000, action: "Binance wrong too", unit: "cents" },
   { id: "gap", name: "Sources disagree", control: "NVDA check price", min: 9600, max: 10800, step: 1, start: 10500, compare: 10200, action: "Bring prices closer", unit: "cents" },
   { id: "stale", name: "Old price", control: "Quote time vs. reopening", min: -120, max: 120, step: 1, start: -60, compare: 10, action: "Refresh the quote", unit: "minutes" },
   { id: "early", name: "Early close", control: "Thursday, Dec 24 · New York", min: 660, max: 900, step: 1, start: 795, compare: 765, action: "Before the close", unit: "clock" },
@@ -19,6 +20,12 @@ export type Settings = {
 export type Result = {
   scene: Scene;
   check: Scene;
+  /** A third voting input (the Arbitrum check source), only in the three-source scene. */
+  third?: Scene;
+  /** NVDA's price in cents when it is priced, else null (three-source scene only). */
+  price?: number | null;
+  /** The chain's answer when the testnet ledger is outside regular NYSE hours and the check sits out. */
+  offHours?: { reason: number; price: number | null };
   reason: number;
   allowed: boolean;
   decision: string;
@@ -43,15 +50,69 @@ export function display(item: Episode, v: number) {
 
 const REOPEN = 1_797_814_800; // Sunday, Dec 20 2026 at 20:00 New York
 const EARLY = 1_798_135_200; // Thursday, Dec 24 2026 at 13:00 New York
+const MONDAY = REOPEN + 52_200; // Monday, Dec 21 2026 at 10:30 New York: regular hours
 const BUY = 5000;
-export function evaluate(item: Episode, value: number, settings: Settings): Result {
+const SOURCES = ["Coinbase", "Binance", "Arbitrum"] as const;
+// The guard's pairs, in its order: the first fresh pair within the gap limit prices with its first source.
+const PAIRS = [[0, 1], [0, 2], [1, 2]] as const;
+// Soroban truncates the ratio with the second price of the pair as denominator.
+const gapBps = (x: number, y: number) => Math.floor(Math.abs(x - y) * 10000 / y);
+/** PriceGuard's two-of-three vote for one stock (`judge` in contracts/guard). Prices in cents. */
+export function vote(prices: number[], fresh: boolean[], maxGap: number) {
+  for (const [a, b] of PAIRS) {
+    const g = gapBps(prices[a], prices[b]);
+    if (fresh[a] && fresh[b] && g <= maxGap) return { reason: 0, pair: [a, b], gap: g, price: prices[a] };
+  }
+  const order = [0, 1, 2].filter((s) => fresh[s]);
+  if (order.length < 2) return { reason: 5, pair: [] as number[], gap: 0, price: null };
+  return { reason: 9, pair: [] as number[], gap: gapBps(prices[order[0]], prices[order[1]]), price: null };
+}
+
+// --- Regular NYSE hours, ported from contracts/session (`is_regular`), so the probe can tell whether
+// the testnet ledger lets the check source vote. Integer day numbers since 1970-01-01.
+const BEFORE = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+const div = (a: number, b: number) => Math.floor(a / b);
+const leaps = (y: number) => div(y, 4) - div(y, 100) + div(y, 400);
+const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+const date = (y: number, m: number, d: number) =>
+  (y - 1970) * 365 + leaps(y - 1) - leaps(1969) + BEFORE[m - 1] + (m > 2 && isLeap(y) ? 1 : 0) + d - 1;
+function yearOf(day: number) { let y = 1970 + div(day, 366); while (date(y + 1, 1, 1) <= day) y++; return y; }
+const weekday = (day: number) => (day + 4) % 7;
+const nth = (y: number, m: number, wd: number, n: number) => { const f = date(y, m, 1); return f + (wd + 7 - weekday(f)) % 7 + 7 * (n - 1); };
+const observed = (day: number) => weekday(day) === 6 ? day - 1 : weekday(day) === 0 ? day + 1 : day;
+function easter(y: number) {
+  const a = y % 19, b = div(y, 100), c = y % 100;
+  const h = (19 * a + b - div(b, 4) - div(b - div(b + 8, 25) + 1, 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * div(c, 4) - h - c % 4) % 7;
+  const n = h + l - 7 * div(a + 11 * h + 22 * l, 451) + 114;
+  return date(y, div(n, 31), n % 31 + 1);
+}
+function holiday(day: number) {
+  const y = yearOf(day), ny = date(y, 1, 1), last = date(y, 5, 31);
+  return (weekday(ny) !== 6 && day === observed(ny)) || day === nth(y, 1, 1, 3) || day === nth(y, 2, 1, 3)
+    || day === easter(y) - 2 || day === last - (weekday(last) + 6) % 7 || day === observed(date(y, 6, 19))
+    || day === observed(date(y, 7, 4)) || day === nth(y, 9, 1, 1) || day === nth(y, 11, 4, 4)
+    || day === observed(date(y, 12, 25));
+}
+/** Whether a unix time falls in regular NYSE hours (09:30 to 16:00 New York, 13:00 on an early close). */
+export function isRegular(t: number) {
+  const y = yearOf(div(t, 86400));
+  const dst = t >= nth(y, 3, 0, 2) * 86400 + 7 * 3600 && t < nth(y, 11, 0, 1) * 86400 + 6 * 3600;
+  const local = t - (dst ? 4 : 5) * 3600, day = div(local, 86400), minute = div(local % 86400, 60);
+  const early = day === nth(yearOf(day), 11, 4, 4) + 1
+    || (weekday(day) >= 1 && weekday(day) <= 4 && (day === date(yearOf(day), 7, 3) || day === date(yearOf(day), 12, 24)));
+  const trading = day >= date(2026, 1, 1) && day < date(2036, 1, 1) && weekday(day) % 6 !== 0 && !holiday(day);
+  return trading && minute >= 570 && minute < (early ? 780 : 960);
+}
+
+export function evaluate(item: Episode, value: number, settings: Settings, opts: { both?: boolean } = {}): Result {
   const { id } = item;
   if (!Number.isInteger(value) || value < item.min || value > item.max || (value - item.min) % item.step)
     throw new RangeError("Outside the scenario range.");
   const { fill_delay, fee_bps, cap_bps } = settings.config;
   const { max_age, max_gap_bps, check_max_age } = settings.guard;
   const instant = id === "closed" ? REOPEN + (value - 1200) * 60
-    : id === "early" ? EARLY + (value - 780) * 60 : REOPEN + 7200;
+    : id === "early" ? EARLY + (value - 780) * 60 : id === "outvoted" ? MONDAY : REOPEN + 7200;
   const open = instant >= REOPEN && instant < EARLY;
   const confirm_age = id === "offline" ? value : 0;
   const source_age = id === "stale" ? 7200 - value * 60 : confirm_age;
@@ -69,6 +130,31 @@ export function evaluate(item: Episode, value: number, settings: Settings): Resu
   const common = { scene, check: { ...scene, marked_price: BigInt(check) * 1_000_000n }, reason, guard };
   function output(allowed: boolean, decision: string, detail: string, facts: Result["facts"]): Result {
     return { ...common, allowed, decision, detail, facts };
+  }
+
+  if (id === "outvoted") {
+    // Coinbase (primary) moves; Binance (backup) stays at $100 or, when also wrong, moves the other way.
+    // Arbitrum (check) stays at $100 and votes in regular hours only.
+    const prices = [value, opts.both ? 20000 - value : 10000, 10000];
+    const v = vote(prices, [true, true, true], max_gap_bps);
+    const off = vote(prices, [true, true, false], max_gap_bps);
+    const [a, b] = v.pair;
+    const at = (cents: number) => ({ ...scene, marked_price: BigInt(cents) * 1_000_000n });
+    return {
+      scene: at(prices[0]), check: at(prices[1]), third: at(prices[2]), reason: v.reason, price: v.price,
+      offHours: { reason: off.reason, price: off.price },
+      allowed: !v.reason,
+      decision: v.reason ? "Price held" : "NVDA at " + cash(v.price!),
+      detail: v.reason ? "No two sources agree within " + pc(max_gap_bps) + ", so NVDA is held."
+        : a ? "Binance and Arbitrum agree, so they outvote Coinbase."
+        : SOURCES[a] + " and " + SOURCES[b] + " agree within " + pc(max_gap_bps) + ", so " + SOURCES[a] + " prices NVDA.",
+      facts: SOURCES.map((name, i) => [name, cash(prices[i])]),
+      guard: [
+        ["Session", "Regular hours", true],
+        ["Agreeing pair", v.reason ? "None" : SOURCES[a] + " + " + SOURCES[b], !v.reason],
+        ["Source gap", pc(v.gap), v.gap <= max_gap_bps],
+      ],
+    };
   }
 
   if (id === "borrow" || id === "crash") {

@@ -125,8 +125,9 @@ export default function Studio(props: StudioProps) {
           </a>
         ))}
       </nav>
-      {/* Studio is secondary to the market: say which guard it runs on, so it is never read as the live one */}
-      {factoryBehind && <p className="st-guard-note" role="note">{STUDIO_GUARD.banner}</p>}
+      {/* Studio is secondary to the market: say which guard it runs on, so it is never read as the live one.
+          Not on Guard lab, which copies the live market guard's code, not the factory's older guard. */}
+      {factoryBehind && page !== "lab" && <p className="st-guard-note" role="note">{STUDIO_GUARD.banner}</p>}
       <Boundary key={page} area={page}>
         <Suspense
           fallback={

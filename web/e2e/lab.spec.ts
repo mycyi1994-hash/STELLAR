@@ -15,6 +15,7 @@ for (const width of [390, 1160]) {
     for (const [before, after] of [
       ["Filled", "Refunded"],
       ["Order held", "Filled"],
+      ["NVDA at $100.00", "Price held"],
       ["Order held", "Filled"],
       ["Order held", "Filled"],
       ["Order held", "Filled"],
@@ -45,3 +46,34 @@ for (const width of [390, 1160]) {
     expect(funded).toBe(false);
   });
 }
+
+test("one source wrong is outvoted offline, and the Lab carries no older-guard banner", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 920 });
+  let sent = false;
+  await page.route("https://friendbot.stellar.org/**", (route) => { sent = true; return route.abort(); });
+  await page.route("https://soroban-testnet.stellar.org/**", (route) => route.abort());
+  await page.goto("./#studio/lab/outvoted");
+  const verdict = page.locator(".olab-verdict strong");
+  const slider = page.locator("#olab-param");
+  await expect(page.locator(".olab-pager b")).toHaveText("3 / 9");
+  await expect(verdict).toHaveText("NVDA at $100.00");
+  await expect(page.locator(".olab dl")).toContainText("Coinbase$110.00");
+  await expect(page.locator(".olab-checks")).toContainText("Binance + Arbitrum");
+  // Within 3% Coinbase's own price is used, with Binance as its pair.
+  await slider.fill("10200");
+  await expect(verdict).toHaveText("NVDA at $102.00");
+  await expect(page.locator(".olab-checks")).toContainText("Coinbase + Binance");
+  await slider.fill("8500");
+  await expect(verdict).toHaveText("NVDA at $100.00");
+  // Binance wrong too: no two sources agree, the price is held.
+  await page.getByRole("button", { name: "Binance wrong too" }).click();
+  await expect(verdict).toHaveText("Price held");
+  await expect(page.locator(".olab dl")).toContainText("Binance$115.00");
+  await page.getByRole("button", { name: "Reset inputs" }).click();
+  await expect(verdict).toHaveText("NVDA at $100.00");
+  await expect(slider).toHaveValue("11000");
+  await expect(page.locator(".st-guard-note")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Run on testnet" })).toBeEnabled();
+  await expect(page.locator(".olab-hint")).toContainText("no wallet");
+  expect(sent).toBe(false);
+});
