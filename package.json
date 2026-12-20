@@ -35,6 +35,7 @@
     "economics": "npm run economics -w tools --",
     "chart": "npm run chart -w tools --",
     "weekend": "node tools/weekend.mjs",
-    "refusal": "node tools/refusal.mjs"
+    "refusal": "node tools/refusal.mjs",
+    "median": "node tools/median.mjs"
   }
 }

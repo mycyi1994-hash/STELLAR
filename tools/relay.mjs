@@ -30,7 +30,7 @@
 //   node relay.mjs --dry     read and print, send nothing
 import { SOURCES } from "./feeds.mjs";
 import { checkFeeds, clientFor, readLatest } from "./chainlink.mjs";
-import { readBinance, BINANCE_NAME } from "./binance.mjs";
+import { binanceMode, readBinance } from "./binance.mjs";
 import { Keypair } from "@stellar/stellar-sdk";
 import { client, deployment, send } from "./stellar.mjs";
 
@@ -52,13 +52,19 @@ const chainlink = (key) => {
   return { key, ...SOURCES[key], evm, load: () => readLatest(evm, SOURCES[key].feeds) };
 };
 const symbols = SOURCES.index.feeds.map((f) => f.symbol);
-const make = { index: () => chainlink("index"), backup: () => ({ key: "backup", name: BINANCE_NAME, load: () => readBinance(symbols) }), check: () => chainlink("check") };
+// The Binance rule is the one the relay's source() states, read once at start.
+const binance = async () => {
+  const label = (await (await client(d, d.contracts.backupRelay)).source()).result;
+  const mode = binanceMode(label);
+  return { key: "backup", name: label, load: () => readBinance(symbols, { mode }) };
+};
+const make = { index: () => chainlink("index"), backup: binance, check: () => chainlink("check") };
 // The sources this process may post: its own, and for the primary also the others while they are
 // still on its key (decided on-chain at every tick). A dry run with no source named reads all.
 const mine = SOURCE === "primary" || (DRY && !process.env.RELAY_SOURCE && !process.argv.some((a) => a.startsWith("--source=")))
   ? ["index", "backup", "check"]
   : [OWN];
-const sources = mine.map((k) => make[k]());
+const sources = await Promise.all(mine.map((k) => make[k]()));
 for (const s of sources) if (s.evm) await checkFeeds(s.evm, s.feeds);
 const RELAY = { index: "indexRelay", backup: "backupRelay", check: "checkRelay" };
 console.log(`deployment ${d.deployedAt}: ${SOURCE} relayer, vault ${d.contracts.vault}, relays ${sources.map((s) => d.contracts[RELAY[s.key]]).join(" ")}`);

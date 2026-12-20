@@ -3,7 +3,7 @@
 // first prices, starts the index at 100 and seeds the LP pool with USDC bought on the Stellar DEX.
 // Writes deployments/testnet.json.
 //
-//   node deploy.mjs [--admin <identity>] [--lp <USDC>] [--keep-feeds] [--keep-guard]
+//   node deploy.mjs [--admin <identity>] [--lp <USDC>] [--keep-feeds] [--keep-guard] [--new-backup]
 //                   [--relayer-primary <identity>] [--relayer-backup <identity>] [--relayer-check <identity>]
 //                   [--hand-over-primary <G...>] [--hand-over-backup <G...>] [--hand-over-check <G...>]
 //                   [--wait-live <minutes>]
@@ -16,7 +16,9 @@
 //
 // --keep-feeds reuses the clock and the relays of the current deployments/testnet.json and deploys
 // a new guard and vault on top of them. A relay the record lacks (the Binance backup, added later)
-// is deployed with --relayer-backup and given its first prices.
+// is deployed with --relayer-backup and given its first prices. --new-backup does the same for a
+// recorded Binance relay: a new one replaces it, so its source() states the median rule
+// (tools/binance.mjs) that relay.mjs and verify.mjs then apply.
 //
 // --hand-over-<relay> rotates that relay to another relayer address (its admin's set_relayer), so a
 // relayer whose key lives elsewhere (a GitHub Actions secret: RELAYER_SECRET, RELAYER_BACKUP_SECRET,
@@ -43,7 +45,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { buyUsdc, client, send } from "./stellar.mjs";
-import { BINANCE_NAME, readBinance } from "./binance.mjs";
+import { BINANCE_NAME, binanceMode, readBinance } from "./binance.mjs";
 
 const arg = (name, d) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -62,6 +64,8 @@ const LP = Number(arg("lp", "20000"));
 const WAIT_LIVE = Number(arg("wait-live", "20"));
 const KEEP = process.argv.includes("--keep-feeds");
 const KEEP_GUARD = process.argv.includes("--keep-guard");
+const NEW_BACKUP = process.argv.includes("--new-backup");
+if (NEW_BACKUP && (!KEEP || KEEP_GUARD)) throw new Error("--new-backup goes with --keep-feeds and a new guard");
 if (KEEP_GUARD && !KEEP) throw new Error("--keep-guard goes with --keep-feeds");
 if (arg("hand-over"))
   throw new Error("--hand-over gave all three relays one key, which the guard no longer pins: use --hand-over-primary, --hand-over-backup and --hand-over-check");
@@ -132,7 +136,8 @@ if (KEEP) {
     if (typeof (await client(net, kept.id)).verdict_and_sources !== "function")
       throw new Error(`the kept guard ${kept.id} has no verdict_and_sources, which this vault calls: deploy a new guard (drop --keep-guard)`);
   }
-  if (!backupRelay) {
+  if (!backupRelay || NEW_BACKUP) {
+    if (backupRelay) console.log(`replacing Binance relay ${backupRelay} (its rule: ${binanceMode((await (await client(net, backupRelay)).source()).result)})`);
     const local = identity(LOCAL.backup);
     backupRelay = relay(BINANCE_NAME, local);
     const secret = stellar(["keys", "secret", LOCAL.backup]);

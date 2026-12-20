@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { SOURCES } from "./feeds.mjs";
 import { clientFor, lastAt, roundsSince } from "./chainlink.mjs";
 import { client, deployment } from "./stellar.mjs";
-import { BINANCE_API, BINANCE_NAME, pair } from "./binance.mjs";
+import { BINANCE_API, pair } from "./binance.mjs";
 
 const DAYS = Number(process.env.CHART_DAYS ?? 30);
 const STEP = Number(process.env.CHART_STEP ?? 900);
@@ -130,7 +130,7 @@ const out = {
   prices: Object.fromEntries(symbols.map((s) => [s, prices[s].map((v) => round(v, 2))])),
   checkSource: hasCheck ? SOURCES.check.name : null,
   checks: hasCheck ? Object.fromEntries(symbols.map((s) => [s, checks[s].map((v) => round(v, 2))])) : null,
-  backupSource: hasBackup ? BINANCE_NAME : null,
+  backupSource: hasBackup ? "Binance bStocks spot (<SYM>BUSDT), last traded 5m close" : null,
   backups: hasBackup ? Object.fromEntries(symbols.map((s) => [s, backups[s].map((v) => (v === null ? null : round(v, 2)))])) : null,
   sessions,
 };

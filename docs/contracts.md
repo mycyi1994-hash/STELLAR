@@ -27,7 +27,7 @@ The NYSE calendar as a contract: 24/5 sessions (Sunday 20:00 to Friday 20:00 New
 
 ## PriceRelay
 
-It stores one relayer's copies of a set of feeds. Each post carries the source's own round id and time: a Chainlink round and its `updatedAt`, or a Binance one-minute candle's open and close. A source time only moves forward, and one post can move a price at most `max_move_bps`.
+It stores one relayer's copies of a set of feeds. Each post carries the source's own round id and time: a Chainlink round and its `updatedAt`, or, for Binance, the newest traded one-minute candle's open and close (the price is that candle's close, or the median close of the last five traded candles: the rule each relay's `source()` states, `tools/binance.mjs`). A source time only moves forward, and one post can move a price at most `max_move_bps`.
 
 | Function | Who | What |
 | --- | --- | --- |

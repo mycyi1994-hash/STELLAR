@@ -5,7 +5,7 @@ Moved here from the README on 20 Dec 2026. The contract-by-contract reference is
 ```
 Chainlink NAV, Base          Binance bStocks spot           Chainlink US price, Arbitrum
 (Coinbase AAPL … GOOGL)      (AAPLB/USDT … GOOGLB/USDT)     (AAPL / USD … GOOGL / USD)
-   24/5                         24/7, last traded minute       regular NYSE hours only
+   24/5                         24/7, traded 1m closes         regular NYSE hours only
           └──────── relayer: reads all three every 30 s, posts each round with its id and time ───┘
                                      ▼
   Coinbase relay + Binance relay + Arbitrum relay   (a source time only moves forward; ≤ 30% a post)

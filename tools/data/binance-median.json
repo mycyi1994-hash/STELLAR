@@ -1,0 +1,84 @@
+{
+ "window": {
+  "from": "2026-12-06T13:03:00.000Z",
+  "to": "2026-12-20T13:03:00.000Z"
+ },
+ "rule": "median close of the last 5 traded 1m candles vs the newest traded close; bps = |newest / median - 1|",
+ "stocks": {
+  "AAPL": {
+   "minutes": 20160,
+   "medianBps": 1.2,
+   "p99Bps": 18.2,
+   "maxBps": 70.1,
+   "over3pct": 0
+  },
+  "MSFT": {
+   "minutes": 20160,
+   "medianBps": 2.5,
+   "p99Bps": 26.9,
+   "maxBps": 110,
+   "over3pct": 0
+  },
+  "NVDA": {
+   "minutes": 20160,
+   "medianBps": 3.2,
+   "p99Bps": 44,
+   "maxBps": 363.6,
+   "over3pct": 1
+  },
+  "AMZN": {
+   "minutes": 20160,
+   "medianBps": 2.4,
+   "p99Bps": 23.9,
+   "maxBps": 113.1,
+   "over3pct": 0
+  },
+  "META": {
+   "minutes": 20160,
+   "medianBps": 2.5,
+   "p99Bps": 31.1,
+   "maxBps": 138.7,
+   "over3pct": 0
+  },
+  "TSLA": {
+   "minutes": 20160,
+   "medianBps": 2.3,
+   "p99Bps": 35.1,
+   "maxBps": 1085.8,
+   "over3pct": 2
+  },
+  "GOOGL": {
+   "minutes": 20160,
+   "medianBps": 1.9,
+   "p99Bps": 22.7,
+   "maxBps": 141.4,
+   "over3pct": 0
+  }
+ },
+ "over3pct": [
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-09T21:41:00.000Z",
+   "newest": 128,
+   "median": 132.83,
+   "trades": 17432,
+   "quoteVolume": 3743734
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-07T11:47:00.000Z",
+   "newest": 366.08,
+   "median": 410.67,
+   "trades": 5318,
+   "quoteVolume": 381691
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-07T11:48:00.000Z",
+   "newest": 377.83,
+   "median": 410.67,
+   "trades": 2090,
+   "quoteVolume": 171296
+  }
+ ]
+}

@@ -5,7 +5,8 @@
 //     deployed binary and leaves the market ones in target/.
 //  2. Prices: for every price stored in the Chainlink relays, it reads the same round on Base or
 //     Arbitrum and confirms the price and time are identical; for the Binance relay, it reads the
-//     same one-minute candle from Binance's public klines and confirms its close and close time.
+//     one-minute candles up to that round from Binance's public klines and recomputes the post by the
+//     rule the relay's source() states (the median of the last five traded closes, or the newest one).
 //  3. Guard: what the price guard sees right now, including USDC on Reflector's oracle. (USDC is
 //     Circle's contract, not ours: not compared.)
 //  4. Names: every name in deployments/registry-testnet.json resolves in Stellar Registry to the
@@ -17,7 +18,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { rpc } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { AGG_ABI, checkFeeds, clientFor } from "./chainlink.mjs";
-import { candleAt, pair, toUnits } from "./binance.mjs";
+import { binanceMode, expectedAt, pair } from "./binance.mjs";
 import { client, deployment } from "./stellar.mjs";
 
 const d = deployment();
@@ -76,13 +77,15 @@ if (d.contracts.backupRelay) {
   console.log(`
 backup relay ${d.contracts.backupRelay}
   "${(await relay.source()).result}"`);
+  const mode = binanceMode((await relay.source()).result);
   const quotes = (await relay.quotes({ assets: SYMBOLS })).result;
   for (let i = 0; i < SYMBOLS.length; i++) {
     const q = quotes[i];
-    const k = await candleAt(SYMBOLS[i], q.round);
-    const ok = !!k && toUnits(k[4]) === BigInt(q.price) && BigInt(Math.floor(Number(k[6]) / 1000)) === BigInt(q.source_time) && Number(k[8]) > 0;
+    const want = await expectedAt(SYMBOLS[i], q.round, mode);
+    const ok = !!want && want.price === BigInt(q.price) && want.sourceTime === BigInt(q.source_time);
     if (!ok) bad++;
-    console.log(line(ok, SYMBOLS[i], q, ok ? "" : k ? `  ${pair(SYMBOLS[i])} closed ${k[4]}` : "  no such candle"));
+    const what = mode === "median" && want ? `  median of ${want.minutes} traded minutes` : "";
+    console.log(line(ok, SYMBOLS[i], q, ok ? what : want ? `  ${pair(SYMBOLS[i])} gives ${(Number(want.price) / 1e8).toFixed(2)}` : "  no such traded candle"));
   }
 }
 
