@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NetStatus, isNetError } from "../ui";
 import { plainError } from "../ToolRecord";
 import { ExternalLink, RefreshCw } from "lucide-react";
 import { contractUrl, txUrl } from "../chain";
@@ -46,6 +47,7 @@ export function Query<T>({
   }
   return (
     <section className="op-live">
+      {error && !busy && isNetError(error) ? <NetStatus slow={/slow/i.test(error)} retry={sync} /> : <>
       <button className="chip in" onClick={sync} disabled={busy}>
         <RefreshCw size={14} className={busy ? "spin-ico" : ""} />
         {busy ? "Reading testnet…" : error ? "Retry · " + title : title}
@@ -55,6 +57,7 @@ export function Query<T>({
           {error}
         </p>
       )}
+      </>}
       {value !== null && children(value)}
     </section>
   );

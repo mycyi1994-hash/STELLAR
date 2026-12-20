@@ -1,4 +1,5 @@
 import { BLEND_STEPS, RUN_LABELS, ToolRecord, utcTime } from "./ToolRecord";
+import { NetStatus } from "./ui";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, FileJson, RefreshCw, ShieldCheck } from "lucide-react";
 import { scValToNative, type rpc } from "@stellar/stellar-sdk";
@@ -207,6 +208,9 @@ export default function ProofBoard({ market }: { market: Market | null }) {
   const [snap, set] = useState<Result>();
   const [revision, refresh] = useState(0);
   const [busy, wait] = useState(true);
+  // Every read failed (not timed out): the board becomes one banner and stays so until Retry,
+  // so a late answer never swaps the page back on its own.
+  const [down, setDown] = useState(false);
   // The vault read belongs to the app. Until it arrives say "Reading…"; only after the same 18 s
   // limit as every other read does a missing value become "Unavailable", with Retry.
   const [late, expire] = useState(false);
@@ -222,7 +226,9 @@ export default function ProofBoard({ market }: { market: Market | null }) {
       wait(true);
       const [events, blend] = await Promise.all([timed(activity()), timed(lending())]);
       if (active) {
-        set({ events: events.value, blend: blend.value, slow: events.slow || blend.slow, at: Date.now() / 1000 });
+        const slow = events.slow || blend.slow;
+        set({ events: events.value, blend: blend.value, slow, at: Date.now() / 1000 });
+        if (!events.value && !blend.value && !slow) setDown(true);
         wait(false);
       }
     }
@@ -233,21 +239,19 @@ export default function ProofBoard({ market }: { market: Market | null }) {
       clearInterval(timer);
     };
   }, [revision]);
-  const retry = () => refresh(revision + 1);
+  const retry = () => {
+    setDown(false);
+    refresh(revision + 1);
+  };
   // One cause, one message: with every testnet read failing, the board is a single banner. A read that
-  // ran out of time says the testnet is slow; one that failed says it is unreachable.
-  if (!market && snap && !snap.events && !snap.blend && !busy)
+  // only ran out of time keeps the board and says so in its "Read" line.
+  if (!market && down)
     return (
-      <div className="tool-status held proof-offline" role="status">
-        <strong>{snap.slow ? "Testnet is slow" : "Testnet unreachable"}</strong>
-        <button className="chip in" onClick={retry}>
-          <RefreshCw size={14} /> Retry
-        </button>
-      </div>
+      <div className="proof-offline"><NetStatus retry={retry} /></div>
     );
   const nav = market?.nav;
-  const none: [string, Tone] = late ? ["Unavailable", "down"] : ["Reading…", ""];
-  const lost: [string, Tone] = ["Unavailable", "down"];
+  const none: [string, Tone] = late ? ["Slow", "held"] : ["Reading…", ""];
+  const lost: [string, Tone] = snap?.slow ? ["Slow", "held"] : ["Unavailable", "down"];
   const pool = snap?.blend;
   const values: [string, string, [string, Tone], string?][] = [
     ["MarketClock", C.clock, nav ? (nav.state === 0 ? ["Open", "up"] : ["Closed", "held"]) : none],
@@ -297,17 +301,17 @@ export default function ProofBoard({ market }: { market: Market | null }) {
             <b>None in last {WINDOW_MIN} min</b>
           </div>
         )}
-        {snap && !events && (
+        {!events && (
           <div className="board-line">
             Events
             <b>
-              <i className="proof-dot down" aria-hidden />
-              Unavailable
+              {snap && <i className={"proof-dot " + lost[1]} aria-hidden />}
+              {snap ? lost[0] : "Reading…"}
             </b>
           </div>
         )}
         <p className="detail-line proof-read">
-          {at ? "Read " + utcTime(at) : "Reading…"}
+          {at ? "Read " + utcTime(at) : snap?.slow || late ? "Testnet slow" : "Reading…"}
           <button className="icon-btn sm" aria-label="Refresh snapshot" disabled={busy} onClick={retry}>
             <RefreshCw size={15} className={busy && snap ? "spin-ico" : ""} />
           </button>

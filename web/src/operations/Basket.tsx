@@ -1,4 +1,5 @@
 import { plainError } from "../ToolRecord";
+import { NetStatus, isNetError } from "../ui";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUpRight, CheckCircle2, ChevronDown, Minus, Plus, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import type { StudioProps } from "../Studio";
@@ -150,12 +151,7 @@ export default function Basket({ account, onboard }: StudioProps) {
             </>
           ) : (
             <div className="op-line">
-              <p>{loading ? "Verifying on-chain reserves…" : "No verified snapshot available."}</p>
-              {!loading && (
-                <button className="chip in" disabled={!!busy} onClick={() => trigger((n) => n + 1)}>
-                  <RefreshCw size={14} /> Retry
-                </button>
-              )}
+              {loading ? <p>Verifying on-chain reserves…</p> : isNetError(error) ? <NetStatus slow={/slow/i.test(error)} /> : <p>No verified snapshot available.</p>}
             </div>
           )}
           <button className="chip in reserve-try" aria-expanded={trying} onClick={() => tryIt((x) => !x)}>
@@ -232,7 +228,7 @@ export default function Basket({ account, onboard }: StudioProps) {
             </>
           )}
           {problem && <p className="down">{problem}</p>}
-          {error && (
+          {error && snapshot && (
             <p className="down" role="alert">
               {error}
             </p>

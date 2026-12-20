@@ -1,10 +1,27 @@
 // Small shared pieces: account chip, sheet, progress track, countdown ring.
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, FingerprintPattern, Info, KeyRound, LoaderCircle, LogOut, Wallet, X } from "lucide-react";
+import { Check, Copy, ExternalLink, FingerprintPattern, Info, KeyRound, LoaderCircle, LogOut, RefreshCw, Wallet, X } from "lucide-react";
 import type { Account } from "./account";
 import { short } from "./lib";
 
 /** `page` holds a full screen, for a tab whose page is taller than the spinner (the footer stays below the fold). */
+/** A testnet read that failed: one voice everywhere in Studio ("Testnet slow" or "Testnet unreachable",
+ * with Retry where nothing retries on its own). */
+export function NetStatus({ slow = false, retry, busy = false }: { slow?: boolean; retry?: () => void; busy?: boolean }) {
+  return (
+    <div className="tool-status held net-status" role="status">
+      <strong>{slow ? "Testnet slow" : "Testnet unreachable"}</strong>
+      {retry && (
+        <button className="chip in" onClick={retry} disabled={busy}>
+          <RefreshCw size={14} className={busy ? "spin-ico" : undefined} /> Retry
+        </button>
+      )}
+    </div>
+  );
+}
+/** Whether an explained error is the network, not the contract. */
+export const isNetError = (msg: string) => /^Testnet (unreachable|is slow|slow)/i.test(msg);
+
 export function Skeleton({ page = false }: { page?: boolean }) {
   return (
     <div className={page ? "skeleton skeleton-page" : "skeleton"} aria-label="Loading">

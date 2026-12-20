@@ -13,7 +13,7 @@
 [data-theme="light"] .olab-ok .olab-verdict > span { background: #ddf6ec; }
 /* ---------- Studio skin ---------- */
 .app[data-tab="studio"] .olab > header { margin-bottom: 20px; }
-.app[data-tab="studio"] .olab-pager h2 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; }
+.app[data-tab="studio"] .olab-pager h2 { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .app[data-tab="studio"] .olab-body nav { padding: 6px; gap: 2px; border: 1px solid var(--line); border-radius: var(--st-r-in); background: var(--panel); box-shadow: var(--st-card-shadow); }
 .app[data-tab="studio"] .olab-body nav button[aria-pressed="true"] svg { color: var(--accent-ink); }
 .app[data-tab="studio"] .view :is(.olab-output > button, .olab-verify button) { height: auto; min-height: 34px; padding: 0 12px; gap: 6px; border: 1px solid var(--line); border-radius: var(--st-r-sm); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 600; box-shadow: 0 1px 1px #0000000a; }

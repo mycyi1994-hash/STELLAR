@@ -1,4 +1,5 @@
 import { money, short, useNarrow } from "./lib";
+import { NetStatus, isNetError } from "./ui";
 import { useRef, useState } from "react";
 import { Braces, Check, CodeXml, Copy, Download, ExternalLink, LoaderCircle, Play, Terminal } from "lucide-react";
 import { Orbit7, collateralCheck, SYMBOLS, jsonReplacer, reasonName, verifyVerdict, type Verdict, type NavInfo, type PriceData, type Symbol as Ticker } from "../../sdk/src";
@@ -240,10 +241,12 @@ console.log(result);`;
         </div>
         <div role="status">
           {pending ? <p>Waiting for a Soroban simulation…</p> : error ? (
+            slow || isNetError(error) ? <NetStatus slow={slow} retry={() => read()} /> : (
             <div className="sdk-line">
-              <strong className={slow ? undefined : "down"}>{error}</strong>
+              <strong className="down">{error}</strong>
               <button className="chip in" onClick={() => read()}>Retry</button>
             </div>
+            )
           ) : live ? <>
             <div className="sdk-line sdk-stamp">
               <b className="up">Testnet read</b>

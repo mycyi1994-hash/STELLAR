@@ -53,7 +53,7 @@ for (const width of [320, 390, 1280]) {
     // offline, the live board is one banner
     await expect(page.locator(".proof-offline")).toContainText("Testnet unreachable");
     await page.getByText("Reserves", { exact: true }).click();
-    await expect(page.getByText("No verified snapshot available.")).toBeVisible();
+    await expect(page.locator(".net-status").filter({ hasText: "Testnet unreachable" })).toBeVisible();
     await checkWidth();
     expect(errors).toEqual([]);
   });

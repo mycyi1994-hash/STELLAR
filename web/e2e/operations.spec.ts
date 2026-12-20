@@ -37,7 +37,8 @@ for (const width of [320, 390, 1024, 1280]) {
     await lots.fill("101");
     await expect(quote.locator("strong")).toHaveText(["—", "—"]);
     await expect(page.getByText("Use 1–100 whole lots.")).toBeVisible();
-    await expect(page.getByText("No verified snapshot available.")).toBeVisible();
+    // offline, the reserve snapshot says so in the shared testnet voice
+    await expect(page.locator(".net-status").filter({ hasText: "Testnet unreachable" })).toBeVisible();
     await widthOk();
     await tab.getByText("Price relays").click();
     const verdict = page.getByText("View verdict", { exact: true });
@@ -45,7 +46,7 @@ for (const width of [320, 390, 1024, 1280]) {
     await page.getByRole("button", { name: "All signers" }).click();
     await expect(verdict).toHaveAttribute("href", new RegExp(q.phases[0].verdict.tx + "$"));
     await page.getByText("Check current feed age").click();
-    await expect(page.locator(".op-live [role=alert]")).toBeVisible({ timeout: 15000 });
+    await expect(page.locator(".op-live .net-status")).toContainText("Testnet unreachable", { timeout: 15000 });
     await widthOk();
     await tab.getByText("LP hedge").click();
     await page.getByText("Close hedge", { exact: true }).click();

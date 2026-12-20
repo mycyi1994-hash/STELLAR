@@ -11,7 +11,7 @@
 [data-theme="light"] .sdk-play .sdk-work pre { color: #9fe3c2; }
 [data-theme="light"] .sdk-play .sdk-tickers button { border-color: var(--line); }
 /* ---------- Studio skin ---------- */
-.app[data-tab="studio"] .view .sdk-play h3 { font-size: 19px; font-weight: 750; letter-spacing: -.02em; line-height: 1.3; }
+.app[data-tab="studio"] .view .sdk-play h3 { font-size: 19px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; }
 .app[data-tab="studio"] .sdk-play .sdk-methods { padding: 6px; gap: 2px; }
 .app[data-tab="studio"] .view .sdk-install code { font-family: var(--st-mono); font-size: 14px; font-weight: 400; letter-spacing: 0; }
 .app[data-tab="studio"] .sdk-play pre { border-radius: 14px; font-family: var(--st-mono); font-size: 14px; }
@@ -103,7 +103,7 @@
 .sdk-play .sdk-tickers button[aria-pressed=true] { color:var(--text); border-color:currentColor; background:#ffffff0a; }
 .sdk-play .sdk-meta, .sdk-play .sdk-stamp, .sdk-play time { font-size:12px; color:#aaaabc; }
 .sdk-play .sdk-sample { color:var(--muted); font-size:12px; margin:10px 0 8px; }
-.sdk-play .sdk-value { font-size:28px; font-weight:750; margin-top:7px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.sdk-play .sdk-value { font-size:28px; font-weight:700; margin-top:7px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .sdk-play pre { display:block; background:var(--bg); border-radius:14px; padding:16px; color:#dcdcf3; font:14px/1.7 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; max-height:380px; overflow:auto; }
 .sdk-play .sdk-work pre { color:#b5dfca; margin-top:-9px; }
 .sdk-play .sdk-response p { font-size:14px; }

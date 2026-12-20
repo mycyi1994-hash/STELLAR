@@ -18,7 +18,7 @@
 .stress .rk-book b.up { color: var(--green-ink); }
 /* ---------- light theme: grey text tuned for black, green as ink ---------- */
 [data-theme="light"] .rk { --text-soft: var(--muted); --rk-muted: var(--muted); }
-[data-theme="light"] .rk-slider input { background-color: #d6d3c9; }
+[data-theme="light"] .rk-slider input { background-color: var(--line); }
 /* ---------- Studio skin ---------- */
 .app[data-tab="studio"] .stress .choices { display: flex; }
 .app[data-tab="studio"] .stress .choices { margin: 16px 0; }
