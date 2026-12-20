@@ -5,7 +5,7 @@ use orbit7_guard::{DollarCheck, DollarRule, GuardConfig, Pins, PriceGuard, Relay
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Events, Ledger},
+    testutils::{storage::Persistent as _, Address as _, Events, Ledger},
     vec, Env, Event,
 };
 
@@ -1112,4 +1112,48 @@ fn orders_wait_while_usdc_is_off_its_peg_or_a_relay_was_rotated() {
     assert_eq!(t.vault.nav_info().blocked_by, 20);
     t.relay.set_relayer(&keys[0]);
     assert!(t.vault.nav_info().live);
+}
+
+/// The remaining TTL, in ledgers, of `user`'s order.
+fn order_ttl(t: &T, user: &Address) -> u32 {
+    t.env.as_contract(&t.vault.address, || {
+        t.env
+            .storage()
+            .persistent()
+            .get_ttl(&Key::Order(user.clone()))
+    })
+}
+
+#[test]
+fn a_long_refusal_never_archives_a_held_order() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    assert_eq!(order_ttl(&t, &u), TTL_EXTEND);
+    // The check feed puts NVDA 5% above the index feed: every settle is held.
+    t.checks[2] = t.prices[2] * 105 / 100;
+    t.wait(25);
+    t.push_check();
+    t.heartbeat();
+    let start = t.env.ledger().sequence();
+    // Four steps of 400,000 ledgers (about 23 days each at 5 s): together more than three times
+    // the TTL the order got when it was placed. Each settle is held and extends the order back to
+    // the full TTL. (The test environment does not archive expired entries, so the TTL itself is
+    // what is checked: without the extension it would run out after the second step.)
+    for step in 1..=4u32 {
+        t.env.ledger().set_sequence_number(start + step * 400_000);
+        t.heartbeat();
+        assert_eq!(t.vault.settle(&10), 0);
+        assert_eq!(t.vault.nav_info().blocked_by, 9);
+        assert_eq!(order_ttl(&t, &u), TTL_EXTEND);
+    }
+    assert!(t.env.ledger().sequence() > start + 3 * TTL_EXTEND);
+    // The sources agree again: the order that waited fills.
+    t.checks[2] = t.prices[2];
+    t.wait(1);
+    t.push_check();
+    assert_eq!(t.vault.settle(&10), 1);
+    assert!(t.vault.balance(&u) > 0);
+    assert_eq!(t.vault.queue().len(), 0);
 }

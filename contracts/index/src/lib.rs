@@ -18,7 +18,8 @@
 //!   the guard passes all seven: the market is in session (`MarketClock`), every price was set in
 //!   this session (never one frozen across a weekend, holiday or early close) and recently
 //!   confirmed, and the two feeds agree within the guard's limit. Otherwise orders wait, and a
-//!   `settle` that finds them waiting records why (`held`). Orders can be placed any time.
+//!   `settle` that finds them waiting records why (`held`). Orders can be placed any time, and
+//!   every `settle` keeps the queued orders from expiring.
 //! - **Limits.** One order moves at most `max_trade`. Holder claims (supply x NAV) may not exceed
 //!   `cap_bps` of the LPs' equity; a buy that would pass it is refunded.
 //! - **If the pool runs short** (the index rose more than LPs can pay), buys are refunded and every
@@ -478,6 +479,13 @@ fn order(env: &Env, user: &Address) -> Option<Order> {
     env.storage().persistent().get(&Key::Order(user.clone()))
 }
 
+/// Extend a queued order's TTL, so an order waiting through a long refusal is never archived.
+fn keep_order(env: &Env, user: &Address) {
+    env.storage()
+        .persistent()
+        .extend_ttl(&Key::Order(user.clone()), TTL_THRESHOLD, TTL_EXTEND);
+}
+
 fn queue(env: &Env) -> Vec<Address> {
     env.storage()
         .instance()
@@ -757,12 +765,21 @@ impl IndexVault {
     pub fn settle(env: Env, max: u32) -> u32 {
         let cfg = config(&env);
         let p = price_all(&env, &cfg, &units(&env));
+        let q = queue(&env);
+        // Orders live in persistent storage and the queue in the instance. Every settle call,
+        // filled or held, extends both, so a long refusal cannot archive an order and stall the
+        // queue.
+        for user in q.iter() {
+            keep_order(&env, &user);
+        }
+        if !q.is_empty() {
+            bump(&env);
+        }
         if let Some(e) = p.blocked() {
-            let waiting = queue(&env).len();
-            if waiting > 0 {
+            if !q.is_empty() {
                 env.events().publish_event(&Held {
                     reason: e as u32,
-                    waiting,
+                    waiting: q.len(),
                     max_gap_bps: p.v.max_gap_bps,
                 });
             }
@@ -770,7 +787,7 @@ impl IndexVault {
         }
         let limit = max.min(MAX_FILLS_PER_CALL);
         let mut done = 0;
-        for user in queue(&env).iter() {
+        for user in q.iter() {
             if done >= limit {
                 break;
             }
@@ -780,9 +797,6 @@ impl IndexVault {
                 fill(&env, &cfg, &user, &o, p.nav);
                 done += 1;
             }
-        }
-        if done > 0 {
-            bump(&env);
         }
         done
     }
