@@ -86,6 +86,8 @@
 .app[data-tab="studio"] .o7-switch a:hover { color: var(--text); border-color: transparent; }
 .app[data-tab="studio"] .o7-switch a[aria-current] { color: var(--text); border-color: var(--accent); }
 .app[data-tab="studio"] .o7-switch a svg { opacity: .75; }
+/* which guard Studio reads, under the tabs: quiet, but on every Studio page */
+.app[data-tab="studio"] .st-guard-note { margin: -16px 0 24px; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.45; }
 .app[data-tab="studio"] .o7-switch a[aria-current] svg { opacity: 1; color: var(--accent-ink); }
 
 /* ---------- page header (StudioHead): the same pattern as Guard and Pool ----------
@@ -276,6 +278,7 @@
 @media (max-width: 600px) {
   /* phones: the same underline tabs as desktop, four equal 44 px cells, scrolling with the page */
   .app[data-tab="studio"] .o7-switch { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0 0 16px; position: static; }
+  .app[data-tab="studio"] .st-guard-note { margin: -4px 0 16px; font-size: 12px; }
   .app[data-tab="studio"] .o7-switch a { min-height: 44px; margin: 0 0 -1px; padding: 0 4px; border-radius: 0; font-size: 14px; justify-content: center; }
   .app[data-tab="studio"] .o7-switch a svg { display: none; }
   .app[data-tab="studio"] .st-head h1 { font-size: 28px; }

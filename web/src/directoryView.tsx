@@ -34,8 +34,8 @@ import {
   parseLookup,
   within,
 } from "./directory";
-import { checkEntry, factoryBehind, factoryId, launches } from "./directoryTrust";
-import { nyTime, reopening } from "./marketStatus";
+import { checkEntry, factoryBehind, factoryId, launches, STUDIO_GUARD } from "./directoryTrust";
+import { nyTime } from "./marketStatus";
 import { BRAND } from "./viz";
 import type { StudioProps } from "./Studio";
 import example from "../../deployments/factory-example-testnet.json";
@@ -161,7 +161,7 @@ function DirRow({ k, wallet, saved, toggle }: { k: Entry; wallet?: string; saved
         <span title={k.vault}>Vault <code>{short(k.vault)}</code><CopyAddr text={k.vault} label={"Copy vault of "+k.symbol}/></span>
       </div>
       <div className="dir-actions">
-        {!v.checked && factoryBehind && <span className="dir-wait">Verifies at market open</span>}
+        {!v.checked && factoryBehind && <span className="dir-wait">{STUDIO_GUARD.chip}</span>}
         {!v.checked && !factoryBehind && (
           <button className="chip in" disabled={v.busy} onClick={v.verify}>
             {v.busy ? "Checking…" : v.failed ? <><AlertTriangle size={14} aria-hidden /> Can't verify · Retry</> : "Verify basket"}
@@ -412,7 +412,7 @@ export function VerifiedVault({ entry, market, account, onboard, receipt }: Vaul
   const [seq, reload] = useState(0);
   const creator = entry === "invalid" ? "" : entry.creator;
   const symbol = entry === "invalid" ? "" : entry.symbol;
-  // While the factory waits for its update, no check can pass: the page says when it can, and asks nothing.
+  // While the factory reads an older guard, no check can pass: the page says so, and asks nothing.
   const behind = factoryBehind && !!creator && !!symbol;
   useEffect(() => {
     if (!creator || !symbol || behind) return;
@@ -432,8 +432,6 @@ export function VerifiedVault({ entry, market, account, onboard, receipt }: Vaul
   }, [creator, symbol, seq, behind]);
   // The record's own plan, labelled as such, so a failed check still shows what the vault holds.
   const recordedPlan = entry !== "invalid" && entry.creator === example.creator && entry.symbol === example.symbol;
-  const now = Date.now() / 1000;
-  const opens = market && market.nav.state !== 0 ? reopening(market.nav.next_open, now) : null;
   if (!item)
     return (
       <div className="o7-factory">
@@ -451,11 +449,7 @@ export function VerifiedVault({ entry, market, account, onboard, receipt }: Vaul
         ) : behind ? (
           <p className="dir-later" role="status">
             <Clock3 size={16} aria-hidden />
-            <span>
-              {symbol} verifies after the factory update at market open.
-              {/* the second line keeps its room while the market read arrives (or never does) */}
-              <small>{opens ? "Opens " + opens : "\u00a0"}</small>
-            </span>
+            <span>{STUDIO_GUARD.vault(symbol)}</span>
           </p>
         ) : problem ? (
           <p className="down" role="alert" title={problem}>

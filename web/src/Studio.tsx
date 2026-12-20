@@ -4,6 +4,7 @@ import { Blocks, FileCheck2, Code2, FlaskConical, LoaderCircle } from "lucide-re
 import type { Market } from "./chain";
 import type { Account } from "./account";
 import { records } from "./ToolRecord";
+import { factoryBehind, STUDIO_GUARD } from "./studioGuard";
 import "./studio.css";
 
 const Factory = lazy(() => import("./Factory"));
@@ -124,6 +125,8 @@ export default function Studio(props: StudioProps) {
           </a>
         ))}
       </nav>
+      {/* Studio is secondary to the market: say which guard it runs on, so it is never read as the live one */}
+      {factoryBehind && <p className="st-guard-note" role="note">{STUDIO_GUARD.banner}</p>}
       <Boundary key={page} area={page}>
         <Suspense
           fallback={

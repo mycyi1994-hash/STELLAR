@@ -3,14 +3,13 @@ import { Orbit7 } from "../../sdk/src";
 import record from "../../deployments/factory-testnet.json";
 import { C, DEPLOY } from "./chain";
 import { identity, type Launch, within } from "./directory";
+import { factoryBehind, STUDIO_GUARD } from "./studioGuard";
 
 export const factoryId = record.factory;
 const sdk = new Orbit7({ rpcUrl: DEPLOY.rpcUrl, factory: record });
 const server = new rpc.Server(DEPLOY.rpcUrl, { timeout: 12_000 });
 
-/** Studio's factory record still names the previous price guard. The factory is replaced when the
- *  market next opens; until then no vault it made can be verified, so the UI says so without asking. */
-export const factoryBehind = record.guard !== C.guard;
+export { factoryBehind, STUDIO_GUARD };
 
 function assertDeployment() {
   if (
@@ -19,7 +18,7 @@ function assertDeployment() {
     record.usd !== C.usd ||
     factoryBehind
   )
-    throw Error("Studio's factory still reads the previous price guard. It is replaced when the market next opens. No signature requested.");
+    throw Error(STUDIO_GUARD.error);
 }
 
 export async function checkTemplate() {
