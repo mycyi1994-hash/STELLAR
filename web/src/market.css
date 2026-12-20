@@ -1,13 +1,6 @@
 /* The Market tab and the shared trade panel, after brokerage asset pages (Coinbase, Kraken, Gemini
    on the web; Wealthsimple, Revolut on phones): one price, a bare chart, flat sections with plain
    headings, and a single trade panel. One accent (yellow) for actions; green and red only for moves. */
-:root {
-  --fs-cap: 13px;
-  --fs-sub: 14px;
-  --fs-body: 16px;
-  --fs-h2: 19px;
-  --hair: #ffffff12;
-}
 
 /* ---------- header: one quiet bar, so the trade button is the only yellow on the page ---------- */
 
@@ -185,7 +178,6 @@
   .hero-word b { font-size: 34px; }
   .worth-num b { font-size: 34px; }
 }
-:root { --lp: #6b7280; }
 
 /* Index overview. The asset detail and other tabs keep their own layout. */
 
@@ -351,7 +343,6 @@
 .app .guard-tab .fold > a.src { margin-block: 12px; font-size: 14px; }
 
 /* Keep chart inspection, controls and account totals readable at phone widths. */
-html { scroll-padding: 96px 0 24px; }
 .app .chart[role=slider] { cursor: crosshair; touch-action: pan-y; }
 .app .chart:focus-visible, .app .amount.big:focus-within {
   outline: 2px solid var(--yellow); outline-offset: 3px; border-radius: 10px;
@@ -372,7 +363,6 @@ html { scroll-padding: 96px 0 24px; }
 .guard-tab .gaps.prices .gap-sym, .guard-tab .gap-labels :first-child { text-align: left; }
 .guard-tab .gap-labels { color: var(--muted); font-size: 13px; margin: 5px 0 10px; }
 @media (max-width: 900px) {
-  html { scroll-padding: 75px 0 calc(78px + env(safe-area-inset-bottom)); }
   .app .panel.ticket { padding: 16px 18px; }
   .trade-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .app .panel.ticket .trade-name { margin: 0; font-size: 15px; }
@@ -419,36 +409,6 @@ html { scroll-padding: 96px 0 24px; }
   .app .panel.ticket .trade-name img { display: none; }
 }
 
-/* One order fanning out into the seven stocks (order preview and Buy). */
-.fan { margin: 4px 0 14px; padding: 14px 14px 12px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff03; container-type: inline-size; }
-.fan-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
-.fan-head b { font-weight: 700; }
-.fan-head span { color: var(--muted); }
-.fan svg { display: block; width: 100%; height: 54px; margin: 8px 0 4px; overflow: visible; }
-.fan path { fill: none; stroke: var(--b); stroke-width: 2.2; stroke-linecap: round; opacity: .75; vector-effect: non-scaling-stroke;
-  animation: fan-draw .6s ease-out backwards; }
-.fan circle { fill: var(--yellow); }
-.fan ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; text-align: center; }
-.fan li { display: grid; gap: 2px; min-width: 0; }
-.fan li { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; }
-.fan li b { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--b) 72%, #fff); letter-spacing: -.01em; white-space: nowrap; }
-.fan li span { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-/* light: deep enough for 4.5:1 on the card for every brand colour (MSFT, NVDA and AMZN were under) */
-:root[data-theme="light"] .fan li b { color: color-mix(in srgb, var(--b) 60%, #000); }
-/* Seven columns are too narrow for "GOOGL" or "$142.86" in a phone-width card: every other stock
-   drops to a second row, so each label has two columns of room. */
-@container (max-width: 520px) {
-  .fan ol { row-gap: 0; }
-  .fan li { position: relative; }
-  .fan li:nth-child(even) { padding-top: 40px; }
-  .fan li:nth-child(even)::before {
-    content: ""; position: absolute; top: 2px; left: 50%; width: 1px; height: 34px; background: var(--b); opacity: .8;
-  }
-}
-/* A fade, not a dash draw: with a non-scaling stroke the dash is measured on screen, so a stretched
-   SVG (tablet widths) stopped each line part-way. */
-@keyframes fan-draw { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .fan path { animation: none; } }
 
 /* Order in flight (Market and Portfolio): cancel is a labelled button under the tracker, and it asks
    once before it signs. Overrides the old corner "×" (styles.css .order .cancel). */

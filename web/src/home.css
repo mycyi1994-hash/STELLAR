@@ -27,11 +27,7 @@
 .home-top nav button, .home-top nav a { background: none; border: 0; color: var(--muted); font: inherit; font-size: var(--t-s); font-weight: 600; padding: 8px 12px; border-radius: 10px; cursor: pointer; text-decoration: none; }
 .home-top nav button:hover, .home-top nav a:hover { color: var(--text); background: var(--soft); }
 
-.theme-toggle { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--soft); border: 1px solid var(--hair); }
-.theme-toggle button { display: grid; place-content: center; width: 28px; height: 28px; border-radius: 50%; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0; }
-.theme-toggle button[aria-pressed="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f; }
 /* a mouse gets 32 px buttons in the two top bars (touch gets 44 px, finish.css) */
-.home-top .theme-toggle button, .app .top .theme-toggle button { width: 32px; height: 32px; }
 
 .home-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 22px; border-radius: 14px; background: var(--cta); color: var(--cta-ink);
   font-weight: 800; font-size: var(--t-m); text-decoration: none; border: 0; box-shadow: 0 6px 20px var(--cta-shadow); transition: transform .15s, box-shadow .15s; white-space: nowrap; }

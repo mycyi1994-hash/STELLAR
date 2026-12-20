@@ -22,6 +22,13 @@ import { AccountChip, Skeleton } from "./ui";
 import { ThemeToggle } from "./theme";
 
 import { Archive } from "./Archive";
+// App styles load with the app chunk, not on Home or Practice.
+import "./app.css";
+import "./market.css";
+import "./tabs/market.css";
+import "./tabs/portfolio.css";
+import "./tabs/guard.css";
+import "./tabs/pool.css";
 
 const Studio = lazy(() => import("./Studio"));
 

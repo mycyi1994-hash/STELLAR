@@ -15,6 +15,7 @@ import {
 import { advance, dollars, FALL, fee, hold, initial, LIMIT, loan, LTV, nvda, sourceGap, unit, type Fault } from "./walkthrough";
 import { createLabel, markPracticed, passkeys, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
+import "./tabs/demo.css";
 
 // [id, full name (the button's accessible name), short visible label for narrow phones]
 const conditions: [Fault, string, string][] = [

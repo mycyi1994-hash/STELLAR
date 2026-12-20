@@ -11,6 +11,7 @@ import { DEPLOY, type Market, fmt, savedAccount, usd7 } from "./units";
 import { FILL_DELAY, History, RANGES, gapLimit, guard, loadHistory, nyTime, orderNote, slice } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { ThemeToggle } from "./theme";
+import "./home.css";
 import { BRAND, Fan, Spark } from "./viz";
 
 // The network code (Stellar SDK) loads after the page paints; the page itself needs none of it.

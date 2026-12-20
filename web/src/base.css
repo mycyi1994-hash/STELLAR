@@ -1,0 +1,45 @@
+/* Shared by every page (Home, Practice and the app tabs): type tokens, scroll padding and the
+   order fan (viz.tsx). Split out of market.css so Home and Practice do not load the app styles. */
+:root {
+  --fs-cap: 13px;
+  --fs-sub: 14px;
+  --fs-body: 16px;
+  --fs-h2: 19px;
+  --hair: #ffffff12;
+}
+:root { --lp: #6b7280; }
+html { scroll-padding: 96px 0 24px; }
+@media (max-width: 900px) {
+  html { scroll-padding: 75px 0 calc(78px + env(safe-area-inset-bottom)); }
+}
+
+/* One order fanning out into the seven stocks (order preview and Buy). */
+.fan { margin: 4px 0 14px; padding: 14px 14px 12px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff03; container-type: inline-size; }
+.fan-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; }
+.fan-head b { font-weight: 700; }
+.fan-head span { color: var(--muted); }
+.fan svg { display: block; width: 100%; height: 54px; margin: 8px 0 4px; overflow: visible; }
+.fan path { fill: none; stroke: var(--b); stroke-width: 2.2; stroke-linecap: round; opacity: .75; vector-effect: non-scaling-stroke;
+  animation: fan-draw .6s ease-out backwards; }
+.fan circle { fill: var(--yellow); }
+.fan ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; text-align: center; }
+.fan li { display: grid; gap: 2px; min-width: 0; }
+.fan li { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; }
+.fan li b { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--b) 72%, #fff); letter-spacing: -.01em; white-space: nowrap; }
+.fan li span { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* light: deep enough for 4.5:1 on the card for every brand colour (MSFT, NVDA and AMZN were under) */
+:root[data-theme="light"] .fan li b { color: color-mix(in srgb, var(--b) 60%, #000); }
+/* Seven columns are too narrow for "GOOGL" or "$142.86" in a phone-width card: every other stock
+   drops to a second row, so each label has two columns of room. */
+@container (max-width: 520px) {
+  .fan ol { row-gap: 0; }
+  .fan li { position: relative; }
+  .fan li:nth-child(even) { padding-top: 40px; }
+  .fan li:nth-child(even)::before {
+    content: ""; position: absolute; top: 2px; left: 50%; width: 1px; height: 34px; background: var(--b); opacity: .8;
+  }
+}
+/* A fade, not a dash draw: with a non-scaling stroke the dash is measured on screen, so a stretched
+   SVG (tablet widths) stopped each line part-way. */
+@keyframes fan-draw { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fan path { animation: none; } }
