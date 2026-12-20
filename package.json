@@ -1,7 +1,7 @@
 {
   "name": "orbit7",
   "private": true,
-  "description": "An equal-weight Magnificent Seven index on Stellar testnet with a two-source price guard and a market-hours clock",
+  "description": "MarketClock, PriceGuard and NavFeed: NYSE hours and a two-of-three stock price check as Soroban contracts, shown on a synthetic MAG7 index vault and a Blend pool (testnet)",
   "workspaces": ["tools", "web"],
   "engines": { "node": ">=22.12" },
   "scripts": {
@@ -33,6 +33,8 @@
     "gap": "npm run gap -w tools --",
     "backup-history": "npm run backup-history -w tools --",
     "economics": "npm run economics -w tools --",
-    "chart": "npm run chart -w tools --"
+    "chart": "npm run chart -w tools --",
+    "weekend": "node tools/weekend.mjs",
+    "refusal": "node tools/refusal.mjs"
   }
 }
