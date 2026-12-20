@@ -218,6 +218,14 @@ html { color-scheme: dark; }
 @media (max-width: 400px) {
   .app .top .top-end .theme-toggle button[aria-pressed="true"] { display: none; }
 }
+/* Under 360 px the account button keeps only its avatar (44 px round) and the gaps tighten, so the
+   bar fits a 320 px screen without cutting the account off; Practice keeps its word. */
+@media (max-width: 359px) {
+  .app .top, .app .top:has(.acct) { gap: 4px; }
+  .app .top .top-end .demo-link { padding: 0 10px; }
+  .app .top .acct .addr { width: 44px; padding: 0; justify-content: center; }
+  .app .top .acct .addr > svg { display: none; }
+}
 @media (pointer: coarse) {
   .app .top .top-end .demo-link { min-height: 44px; }
   .app .top .acct .addr { height: 44px; }
