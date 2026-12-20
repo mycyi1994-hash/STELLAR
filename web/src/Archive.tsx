@@ -12,6 +12,7 @@ const asOf = (t: number) => nyTime(t, { date: true });
 
 export function Archive({
   history,
+  histFailed = false,
   range,
   setRange,
   retry,
@@ -20,6 +21,8 @@ export function Archive({
   children,
 }: {
   history: History | null;
+  /** The full history file failed: fall back to the smaller stored archive. */
+  histFailed?: boolean;
   range: Range;
   setRange: (r: Range) => void;
   retry: () => void;
@@ -32,12 +35,12 @@ export function Archive({
   const [failed, fail] = useState(false);
   const [symbol, choose] = useState("");
   useEffect(() => {
-    if (history) return;
+    if (history || !histFailed) return;
     fetch("./market-archive.json")
       .then((r) => r.json())
       .then(set)
       .catch(() => fail(true));
-  }, [history]);
+  }, [history, histFailed]);
   const h = history ?? source;
   if (!h)
     return (

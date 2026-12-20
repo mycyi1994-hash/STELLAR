@@ -451,7 +451,7 @@
 @media (max-width: 600px) and (max-height: 740px) { .app[data-tab="market"] .mk-hero-wait { --hw: 424px; } }
 @media (max-width: 355px) { .app[data-tab="market"] .mk-hero-wait { --hw: 442px; } }
 /* Holdings that land after the gate opened keep the side head's height until the first tap. */
-.app[data-tab="market"] .mk-side.locked > :first-child { min-height: var(--side-lock); }
+.app[data-tab="market"] .mk-side.locked > :first-child { min-height: var(--side-lock); align-content: start; }
 /* The chart's room while the price history loads (PriceView): same box as the drawn chart. */
 .app[data-tab="market"] .mk-hero .chart.empty.wait { margin-top: 4px; border-radius: 14px; }
 @media (max-width: 900px) { .app[data-tab="market"] .mk-hero .chart.empty.wait { margin-top: 0; } }

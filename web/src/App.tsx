@@ -63,9 +63,10 @@ export function App() {
   useEffect(() => {
     if (sideLock === null) return;
     const free = () => setSideLock(null);
-    addEventListener("pointerdown", free, { once: true });
+    // click, not pointerdown: a touch that starts a scroll must not collapse the card under the finger
+    addEventListener("click", free, { once: true });
     addEventListener("keydown", free, { once: true });
-    return () => { removeEventListener("pointerdown", free); removeEventListener("keydown", free); };
+    return () => { removeEventListener("click", free); removeEventListener("keydown", free); };
   }, [sideLock]);
   // The gate opens with the holdings still unknown: hold the side head's height from here on.
   useLayoutEffect(() => {
@@ -356,7 +357,7 @@ export function App() {
               {me && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
             </> : <>
-              <Archive history={hist} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}>
+              <Archive history={hist} histFailed={histFailed} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}>
                 {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}
               </Archive>
             </>}

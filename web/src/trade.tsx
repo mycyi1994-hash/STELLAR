@@ -168,6 +168,8 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
   const card = useRef<HTMLElement>(null);
   useHandover(card);
   const shown = grouped(amt);
+  // Signed out with the testnet unreachable: the ticket's button is Practice, and so is the bar.
+  const practiceOnly = !!(wait && start && lead);
   const cta = wait && !start ? (
     <button className="cta" disabled>{wait.endsWith("…") ? <LoaderCircle className="spin-ico" size={20} /> : <CloudOff size={20} />} {wait}</button>
   ) : me && place ? (
@@ -241,9 +243,9 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
         {known ? <p className="order-explainer">{orderNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
       </section>
       <BuyBar target={action}
-        label={wait ?? (me ? (busy ? "Signing…" : label) : createLabel())}
-        invalid={!!wait || (!!me && !busy && invalid)}
-        icon={wait ? null : me ? (busy ? busyIco : invalid ? null : waitIco) : acct.passkeysSupported() ? <FingerprintPattern size={19} /> : <KeyRound size={19} />} />
+        label={practiceOnly ? "Try with $1,000" : wait ?? (me ? (busy ? "Signing…" : label) : createLabel())}
+        invalid={!practiceOnly && (!!wait || (!!me && !busy && invalid))}
+        icon={practiceOnly ? <Play size={17} fill="currentColor" /> : wait ? null : me ? (busy ? busyIco : invalid ? null : waitIco) : acct.passkeysSupported() ? <FingerprintPattern size={19} /> : <KeyRound size={19} />} />
     </>
   );
 }
@@ -264,7 +266,7 @@ function BuyBar({ target, label, icon, invalid }: { target: RefObject<HTMLElemen
     const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), desk ? { threshold: 1 } : { rootMargin: "0px 0px -140px 0px" });
     io.observe(desk ? el.querySelector(".cta") ?? el : el);
     return () => io.disconnect();
-  }, [phone, target]);
+  }, [phone, target, label, invalid]);
   if (!phone) return null;
   const go = () => {
     const el = target.current;
