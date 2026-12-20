@@ -163,7 +163,7 @@
 .app[data-tab="studio"] .o7-studio .chip.in:hover:not(:disabled) { border-color: var(--st-border-strong); background: var(--panel); }
 .app[data-tab="studio"] .o7-studio .chip.in svg { color: var(--muted); }
 /* the one bright action on Proof stays bright */
-.app[data-tab="studio"] .o7-studio .audit > button.chip { min-height: 48px; padding: 0 18px; margin: 4px 0 16px; border: 0; border-radius: 14px; background: var(--cta); color: var(--cta-ink); font-size: 16px; font-weight: 700; }
+.app[data-tab="studio"] .o7-studio .audit > button.chip { min-height: var(--cta-h); padding: 0 18px; margin: 4px 0 16px; border: 0; border-radius: 14px; background: var(--cta); color: var(--cta-ink); font-size: 16px; font-weight: 800; }
 /* after the first check the audit button is a plain bordered secondary button */
 .app[data-tab="studio"] .o7-studio .audit > button.chip.audit-again { min-height: 36px; border: 1px solid var(--line); border-radius: var(--st-r-sm); background: var(--panel); color: var(--text); font-size: 14px; font-weight: 600; }
 .app[data-tab="studio"] .o7-studio .audit > button.chip svg { color: inherit; }
@@ -344,7 +344,7 @@
   .app[data-tab="studio"] .o7-studio .o7-field { padding-block: 0; }
   .app[data-tab="studio"] .o7-studio .o7-field input { min-height: 44px; }
   .app[data-tab="studio"] .o7-row { grid-template-columns: 136px minmax(0, 1fr) 102px 44px; }
-  .app[data-tab="studio"] .o7-studio .audit > button.chip { min-height: 44px; }
+  .app[data-tab="studio"] .o7-studio .audit > button.chip { min-height: var(--cta-h); }
   .app[data-tab="studio"] .o7-studio :is(.o7-verify a, .alt-accounts .link) { display: inline-flex; align-items: center; min-height: 44px; }
 }
 /* bold inside 600-weight text: 700, not the browser's "bolder" (900) */
