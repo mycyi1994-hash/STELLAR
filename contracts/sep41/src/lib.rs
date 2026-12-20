@@ -279,3 +279,6 @@ macro_rules! impl_sep41 {
         }
     };
 }
+
+#[cfg(test)]
+mod test;
