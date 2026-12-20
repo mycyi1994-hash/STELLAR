@@ -9,6 +9,7 @@
 //!   PriceGuard accepts the prices: the market is in session, every price is fresh and a second
 //!   source agrees. Otherwise it answers `None`, and a pool that needs the price (to borrow, or to
 //!   withdraw collateral) refuses the action instead of lending against a stale or disputed price.
+//!   A vault read that fails, or a price too large to scale, is `None` too: the feed never fails.
 //!   The timestamp is the oldest confirmation among the seven prices.
 //! - **dollars**: the stablecoins given at deployment, at exactly $1.
 //!
@@ -78,6 +79,7 @@ enum Key {
 pub enum Error {
     /// A setting the constructor writes is missing.
     InvalidConfig = 1,
+    /// Kept so the codes stay stable; a price too large to scale is now `None`.
     Overflow = 90,
 }
 
@@ -99,16 +101,20 @@ impl NavFeed {
         };
         let vault = Self::vault(env.clone());
         if token == vault {
+            // A vault read that fails (a broken price feed behind it) is no price, never a
+            // failure: a lending pool keeps working on its other reserves.
             let v = VaultClient::new(&env, &vault);
-            let info = v.nav_info();
+            let Ok(Ok(info)) = v.try_nav_info() else {
+                return None;
+            };
             if !info.live {
                 return None;
             }
             // Dollars for one sMAG7 (7 decimals), as a price (8 decimals).
-            let price = v
-                .quote_sell(&ONE_SHARE)
-                .checked_mul(ONE / ONE_SHARE)
-                .unwrap_or_else(|| panic_with_error!(&env, Error::Overflow));
+            let Ok(Ok(pays)) = v.try_quote_sell(&ONE_SHARE) else {
+                return None;
+            };
+            let price = pays.checked_mul(ONE / ONE_SHARE)?;
             if price <= 0 {
                 return None;
             }

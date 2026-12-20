@@ -1344,3 +1344,172 @@ fn every_error_has_a_name_for_the_explorer() {
     };
     assert_eq!(pair_name(&env, &none), Symbol::new(&env, "none"));
 }
+
+/// A guard in front of the real one: it forwards (mode 0), fails every call (mode 1), or answers
+/// live prices too large for NAV to fit an i128 (mode 2). What a broken feed can do to a vault.
+#[soroban_sdk::contract]
+struct SwitchGuard;
+
+#[soroban_sdk::contractimpl]
+impl SwitchGuard {
+    pub fn __constructor(env: Env, inner: Address) {
+        env.storage().instance().set(&0u32, &inner);
+        env.storage().instance().set(&1u32, &0u32);
+    }
+
+    pub fn set_mode(env: Env, mode: u32) {
+        env.storage().instance().set(&1u32, &mode);
+    }
+
+    pub fn verdict_and_sources(env: Env, assets: Vec<Symbol>) -> (Verdict, Vec<Pick>) {
+        let inner: Address = env.storage().instance().get(&0u32).unwrap();
+        let mode: u32 = env.storage().instance().get(&1u32).unwrap();
+        if mode == 1 {
+            panic_with_error!(&env, Error::Overflow);
+        }
+        let (mut v, picks): (Verdict, Vec<Pick>) = env.invoke_contract(
+            &inner,
+            &Symbol::new(&env, "verdict_and_sources"),
+            vec![&env, assets.into_val(&env)],
+        );
+        if mode == 2 {
+            let mut huge = Vec::new(&env);
+            for _ in v.prices.iter() {
+                huge.push_back(i128::MAX / 2);
+            }
+            v.prices = huge;
+            v.reason = 0;
+        }
+        (v, picks)
+    }
+
+    pub fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict {
+        Self::verdict_and_sources(env, assets).0
+    }
+}
+
+/// A second vault, started and funded, priced through a `SwitchGuard` over `t`'s guard.
+fn switched(t: &T) -> (IndexVaultClient<'static>, SwitchGuardClient<'static>) {
+    let g = t.env.register(SwitchGuard, (t.vault.config().guard,));
+    let cfg = base_config(&t.admin, &t.usd.token.address, &g, &t.syms);
+    let v = IndexVaultClient::new(&t.env, &t.env.register(IndexVault, (cfg,)));
+    v.start();
+    let lp = t.user(10_000 * D);
+    v.lp_deposit(&lp, &(10_000 * D));
+    (v, SwitchGuardClient::new(&t.env, &g))
+}
+
+/// Review PoC: a guard that fails every call made `cancel` fail too, so escrowed dollars and
+/// sMAG7 could not be taken back. `settle` and `nav_info` still fail (they need prices), but
+/// `cancel` lets every order go: before the fill delay and after it.
+#[test]
+fn a_broken_guard_never_traps_an_order() {
+    let t = T::new();
+    let (v, g) = switched(&t);
+    let (a, b, c) = (t.user(10 * D), t.user(10 * D), t.user(10 * D));
+    v.place_buy(&c, &(10 * D));
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(v.settle(&10), 1);
+    let shares = v.balance(&c);
+    v.place_sell(&c, &shares);
+    v.place_buy(&a, &(10 * D));
+    v.place_buy(&b, &(10 * D));
+    g.set_mode(&1);
+    assert!(v.try_settle(&10).is_err());
+    assert!(v.try_nav_info().is_err());
+    // Within the fill delay no price for the order can exist yet.
+    v.cancel(&a);
+    // After it, the guard cannot answer: the order goes back as well.
+    t.wait(25);
+    v.cancel(&b);
+    v.cancel(&c);
+    assert_eq!((t.usd.balance(&a), t.usd.balance(&b)), (10 * D, 10 * D));
+    assert_eq!(v.balance(&c), shares);
+    assert_eq!(v.queue().len(), 0);
+    // `pool` values holders at NAV, so it waits for the guard like `nav_info`.
+    g.set_mode(&0);
+    assert_eq!(v.pool().pending_usd, 0);
+}
+
+/// An order nobody settled for `CANCEL_ANY_TIME_AFTER` after it could first fill is stuck: its
+/// owner can cancel it without any price read, even while prices are live.
+#[test]
+fn a_stuck_order_can_always_be_cancelled() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    // Ready and live for almost the whole window, and nobody calls settle.
+    t.wait(CANCEL_ANY_TIME_AFTER - 6);
+    t.heartbeat();
+    assert!(t.vault.order_ready(&u));
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    t.wait(1);
+    t.heartbeat();
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+}
+
+/// Live prices whose NAV does not fit an i128 hold orders (`held` with `overflow`) instead of
+/// failing `settle`, `nav_info` says why, and the order can be cancelled.
+#[test]
+fn a_nav_too_large_to_compute_holds_orders_instead_of_failing() {
+    let t = T::new();
+    let (v, g) = switched(&t);
+    let u = t.user(10 * D);
+    v.place_buy(&u, &(10 * D));
+    t.wait(25);
+    t.heartbeat();
+    g.set_mode(&2);
+    assert_eq!(v.settle(&10), 0);
+    let events = t.env.events().all().filter_by_contract(&v.address);
+    let n = v.nav_info();
+    assert_eq!((n.live, n.blocked_by, n.nav), (false, 90, 0));
+    let held = Held {
+        reason: 90,
+        waiting: 1,
+        max_gap_bps: n.max_gap_bps,
+        reason_name: Symbol::new(&t.env, "overflow"),
+    };
+    assert_eq!(events, [held.to_xdr(&t.env, &v.address)]);
+    assert!(!v.order_ready(&u));
+    assert_eq!(v.try_quote_buy(&D).unwrap_err(), err(Error::Overflow));
+    v.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 10 * D);
+}
+
+/// Review PoC through the real relays: the primary relay's key pumps NVDA as far as its relay
+/// lets it. Orders are held (the sources disagree), `nav_info` answers, and cancel works.
+#[test]
+fn a_relay_key_pumping_a_price_cannot_trap_orders() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(10 * D);
+    t.vault.place_buy(&u, &(10 * D));
+    for _ in 0..1_000 {
+        t.wait(5);
+        let mut pumped = t.prices.clone();
+        pumped[2] = pumped[2] * 12 / 10;
+        let round = t.round.max(t.now() - 1) + 1;
+        if t.relay
+            .try_post(&t.posts(&pumped, round - 1, round))
+            .is_err()
+        {
+            break;
+        }
+        t.round = round;
+        t.prices = pumped;
+    }
+    assert!(t.prices[2] > 1_000_000 * P);
+    t.wait(1);
+    t.push_check();
+    assert_eq!(t.vault.settle(&10), 0);
+    let n = t.vault.nav_info();
+    assert_eq!((n.live, n.blocked_by), (false, 9));
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 10 * D);
+}

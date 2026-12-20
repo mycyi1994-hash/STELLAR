@@ -10,7 +10,9 @@
 //! - **Orders fill at the next live price.** A buy or sell is placed as an order (dollars or sMAG7
 //!   held by the vault) and fills only at a price the relayer confirmed at least `fill_delay` after
 //!   the order. Nobody, the relayer included, can trade against a price they already know is old.
-//!   Anyone may call `settle`. An order can be cancelled until a live price for it has arrived.
+//!   Anyone may call `settle`. An order can be cancelled until a live price for it has arrived,
+//!   and always once it has waited `CANCEL_ANY_TIME_AFTER` past its fill delay. `cancel` never
+//!   fails because of a price feed: if the guard cannot answer, the order goes back.
 //!   One open order per account, and every order is worth at least `MIN_ORDER` ($1): a buy pays
 //!   at least $1, a sell is worth at least $1 at the NAV when it is placed (`TooSmall`).
 //! - **Price guard.** Every price comes through `PriceGuard` (`orbit7-guard`), a separate contract
@@ -56,6 +58,9 @@ pub const MAX_OPEN_ORDERS: u32 = 50;
 pub const MIN_ORDER: i128 = 10_000_000;
 /// Orders one `settle` call processes at most.
 pub const MAX_FILLS_PER_CALL: u32 = 10;
+/// Seconds after an order could first fill (`placed_at + fill_delay`) from which `cancel` reads no
+/// price at all: an order still open then is stuck, and its owner can always take it back.
+pub const CANCEL_ANY_TIME_AFTER: u64 = 900;
 /// Fills kept for anyone to read.
 pub const RECENT_FILLS: u32 = 10;
 const TTL_THRESHOLD: u32 = 100_000;
@@ -343,17 +348,20 @@ pub struct IndexVault;
 
 orbit7_sep41::impl_sep41!(IndexVault);
 
-/// The guard's verdict on the components, which sources priced each, and NAV at those prices.
+/// The guard's verdict on the components, which sources priced each, and NAV at those prices
+/// (`None` if it does not fit an i128).
 struct Priced {
-    nav: i128,
+    nav: Option<i128>,
     v: Verdict,
     picks: Vec<Pick>,
 }
 
 impl Priced {
-    /// Why the prices cannot be used now, or None if they can.
+    /// Why the prices cannot be used now, or None if they can. Prices whose NAV does not fit are
+    /// held with `Overflow`, never filled at.
     fn blocked(&self) -> Option<Error> {
         match self.v.reason {
+            0 if self.nav.is_none() => Some(Error::Overflow),
             0 => None,
             4 => Some(Error::MarketClosed),
             5 => Some(Error::StalePrice),
@@ -361,6 +369,12 @@ impl Priced {
             20 => Some(Error::RelayChanged),
             _ => Some(Error::PriceMismatch),
         }
+    }
+
+    /// NAV, failing with `Overflow` if it does not fit.
+    fn nav(&self, env: &Env) -> i128 {
+        self.nav
+            .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
     }
 }
 
@@ -471,13 +485,27 @@ fn units(env: &Env) -> Vec<i128> {
     }
 }
 
-fn price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Priced {
-    let (v, picks) = GuardClient::new(env, &cfg.guard).verdict_and_sources(&cfg.components);
-    let mut nav = 0;
+/// NAV of `units` at the verdict's prices, `None` if it does not fit: any price a guard may hold,
+/// however absurd, gives a verdict the vault can read.
+fn priced(units: &Vec<i128>, v: Verdict, picks: Vec<Pick>) -> Priced {
+    let mut nav = Some(0i128);
     for (u, p) in units.iter().zip(v.prices.iter()) {
-        nav = add(env, nav, mul_div(env, u, p, UNIT_SCALE));
+        nav = nav.and_then(|n| n.checked_add(u.checked_mul(p)?.checked_div(UNIT_SCALE)?));
     }
     Priced { nav, v, picks }
+}
+
+fn price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Priced {
+    let (v, picks) = GuardClient::new(env, &cfg.guard).verdict_and_sources(&cfg.components);
+    priced(units, v, picks)
+}
+
+/// `price_all`, or None if the guard cannot answer.
+fn try_price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Option<Priced> {
+    match GuardClient::new(env, &cfg.guard).try_verdict_and_sources(&cfg.components) {
+        Ok(Ok((v, picks))) => Some(priced(units, v, picks)),
+        _ => None,
+    }
 }
 
 /// Prices for an action that needs the market open and every price live.
@@ -809,7 +837,7 @@ impl IndexVault {
         if order(&env, &user).is_some() {
             panic_with_error!(&env, Error::OrderOpen);
         }
-        let nav = price_all(&env, &cfg, &units(&env)).nav;
+        let nav = price_all(&env, &cfg, &units(&env)).nav(&env);
         let value = mul_div(&env, shares, nav, PRICE_SCALE);
         if value > cfg.max_trade {
             panic_with_error!(&env, Error::TradeTooLarge);
@@ -830,7 +858,9 @@ impl IndexVault {
     }
 
     /// Cancel `user`'s open order and return its dollars or sMAG7. Not possible once a live price
-    /// for the order has arrived: then it fills (anyone can call `settle`).
+    /// for the order has arrived: then it fills (anyone can call `settle`). Always possible when
+    /// the guard cannot answer, and once the order has waited `CANCEL_ANY_TIME_AFTER` past its
+    /// fill delay (a stuck order); before the fill delay and after that wait, no price is read.
     pub fn cancel(env: Env, user: Address) {
         user.require_auth();
         let cfg = config(&env);
@@ -838,9 +868,16 @@ impl IndexVault {
             Some(o) => o,
             None => panic_with_error!(&env, Error::NoOrder),
         };
-        let p = price_all(&env, &cfg, &units(&env));
-        if is_ready(&env, &cfg, &o, &p) && p.blocked().is_none() {
-            panic_with_error!(&env, Error::OrderReady);
+        let now = env.ledger().timestamp();
+        let earliest = o.placed_at.saturating_add(cfg.fill_delay);
+        if now >= earliest && now < earliest.saturating_add(CANCEL_ANY_TIME_AFTER) {
+            // A price for the order may have arrived. A guard that fails is no price: a broken
+            // feed never keeps an order from its owner.
+            if let Some(p) = try_price_all(&env, &cfg, &units(&env)) {
+                if is_ready(&env, &cfg, &o, &p) && p.blocked().is_none() {
+                    panic_with_error!(&env, Error::OrderReady);
+                }
+            }
         }
         close_order(&env, &user);
         give_back(&env, &cfg, &user, &o);
@@ -895,12 +932,12 @@ impl IndexVault {
                         sources.push_back(pair_name(&env, &pick));
                     }
                     env.events().publish_event(&PricedBy {
-                        nav: p.nav,
+                        nav: p.nav(&env),
                         stocks: cfg.components.clone(),
                         sources,
                     });
                 }
-                fill(&env, &cfg, &user, &o, p.nav);
+                fill(&env, &cfg, &user, &o, p.nav(&env));
                 done += 1;
             }
         }
@@ -921,7 +958,7 @@ impl IndexVault {
         }
         let p = live_prices(&env, &cfg);
         let assets = pool_assets(&env, &cfg);
-        let liab = liability(&env, orbit7_sep41::total_supply(&env), p.nav);
+        let liab = liability(&env, orbit7_sep41::total_supply(&env), p.nav(&env));
         let equity = sub(&env, assets, liab);
         let total = lp_supply(&env);
         let (minted, fee) = if total == 0 {
@@ -974,7 +1011,7 @@ impl IndexVault {
         }
         let p = live_prices(&env, &cfg);
         let assets = pool_assets(&env, &cfg);
-        let liab = liability(&env, orbit7_sep41::total_supply(&env), p.nav);
+        let liab = liability(&env, orbit7_sep41::total_supply(&env), p.nav(&env));
         let equity = sub(&env, assets, liab);
         if equity <= 0 {
             panic_with_error!(&env, Error::Insolvent);
@@ -1019,10 +1056,10 @@ impl IndexVault {
             panic_with_error!(&env, Error::RebalanceTooSoon);
         }
         let p = live_prices(&env, &cfg);
-        let u = equal_units(&env, cfg.components.len(), p.nav, &p.v.prices);
+        let u = equal_units(&env, cfg.components.len(), p.nav(&env), &p.v.prices);
         env.storage().instance().set(&Key::Units, &u);
         env.storage().instance().set(&Key::LastRebalance, &now);
-        let nav = price_all(&env, &cfg, &u).nav;
+        let nav = price_all(&env, &cfg, &u).nav(&env);
         env.events().publish_event(&Rebalanced { nav, units: u });
         bump(&env);
         nav
@@ -1052,7 +1089,8 @@ impl IndexVault {
         let b = p.blocked();
         let st = p.v.market;
         NavInfo {
-            nav: p.nav,
+            // 0 when it does not fit; `live` is false then.
+            nav: p.nav.unwrap_or(0),
             oldest_source_time: p.v.oldest_source,
             oldest_check: p.v.oldest_confirmed,
             max_gap_bps: p.v.max_gap_bps,
@@ -1070,6 +1108,7 @@ impl IndexVault {
         let cfg = config(&env);
         let u = units(&env);
         let p = price_all(&env, &cfg, &u);
+        let nav = p.nav(&env);
         let mut out = Vec::new(&env);
         for (i, units) in u.iter().enumerate() {
             let i = i as u32;
@@ -1083,8 +1122,8 @@ impl IndexVault {
                 check_price: check,
                 gap_bps: nth(&env, &p.v.gaps, i),
                 value,
-                weight_bps: if p.nav > 0 {
-                    mul_div(&env, value, BPS, p.nav) as u32
+                weight_bps: if nav > 0 {
+                    mul_div(&env, value, BPS, nav) as u32
                 } else {
                     0
                 },
@@ -1099,7 +1138,7 @@ impl IndexVault {
         let assets = pool_assets(&env, &cfg);
         let supply = orbit7_sep41::total_supply(&env);
         let liab = match env.storage().instance().has(&Key::Units) {
-            true => liability(&env, supply, price_all(&env, &cfg, &units(&env)).nav),
+            true => liability(&env, supply, price_all(&env, &cfg, &units(&env)).nav(&env)),
             false => 0,
         };
         let equity = sub(&env, assets, liab);
@@ -1158,7 +1197,7 @@ impl IndexVault {
     /// sMAG7 a buy of `usd_in` would get at the current NAV (an estimate: orders fill later).
     pub fn quote_buy(env: Env, usd_in: i128) -> i128 {
         let cfg = config(&env);
-        let nav = price_all(&env, &cfg, &units(&env)).nav;
+        let nav = price_all(&env, &cfg, &units(&env)).nav(&env);
         let fee = mul_div(&env, usd_in, cfg.fee_bps as i128, BPS);
         mul_div(&env, sub(&env, usd_in, fee), PRICE_SCALE, nav)
     }
@@ -1166,7 +1205,7 @@ impl IndexVault {
     /// Dollars a sale of `shares` would get at the current NAV (an estimate: orders fill later).
     pub fn quote_sell(env: Env, shares: i128) -> i128 {
         let cfg = config(&env);
-        let nav = price_all(&env, &cfg, &units(&env)).nav;
+        let nav = price_all(&env, &cfg, &units(&env)).nav(&env);
         let assets = pool_assets(&env, &cfg);
         let supply = orbit7_sep41::total_supply(&env);
         let mut gross = mul_div(&env, shares, nav, PRICE_SCALE);
