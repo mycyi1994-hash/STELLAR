@@ -3,7 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-  # Refresh the price chart every hour.
+  # Refresh the price chart every hour. Once the tag `submission` exists, every run builds the
+  # app from that tag (below), so the hourly run refreshes only the chart data, never the code.
   schedule:
     - cron: "23 * * * *"
 permissions:
@@ -16,6 +17,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # tags too
+      - name: Freeze at the deadline (docs/freeze.md)
+        # After the submission deadline the tag `submission` marks the judged commit. The site is
+        # built from it whatever the event, so a later push to main cannot change what judges open.
+        run: |
+          if git rev-parse -q --verify refs/tags/submission >/dev/null; then git checkout -q --detach submission; fi
+          git log -1 --format='Building %h %s'
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
