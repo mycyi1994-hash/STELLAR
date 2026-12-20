@@ -1,13 +1,14 @@
 //! The vault under any sequence of orders, cancels, transfers, settles, price moves, source
 //! splits, waits across closures and LP moves. After every step: no dollar is created or lost,
 //! escrowed dollars and sMAG7 equal the open orders exactly, the supply adds up, and no call dies
-//! on anything but a contract error other than Overflow (no overflow, no unwrap of nothing).
+//! on anything but a contract error other than Overflow (no overflow, no unwrap of nothing). An
+//! open order can always be cancelled, unless its price has arrived (`OrderReady`).
 #![no_main]
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
 use orbit7_clock::MarketClock;
 use orbit7_guard::{DollarRule, GuardConfig, PriceGuard, RelayPins};
-use orbit7_index::{Config, IndexVault, IndexVaultClient, PRICE_SCALE};
+use orbit7_index::{Config, Error, IndexVault, IndexVaultClient, PRICE_SCALE};
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
     symbol_short, testutils::Address as _, testutils::Ledger, token, vec, Address, Env,
@@ -238,7 +239,22 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
                     (),
                 );
             }
-            Step::Cancel { who } => ok_or_refused(w.vault.try_cancel(user(who)), ()),
+            Step::Cancel { who } => {
+                let open = w.vault.order(user(who)).is_some();
+                let r = w.vault.try_cancel(user(who));
+                // An open order always goes back to its owner, unless its price has arrived and
+                // it fills.
+                if open {
+                    let ready: soroban_sdk::Error = Error::OrderReady.into();
+                    let ok = match &r {
+                        Ok(_) => true,
+                        Err(Ok(e)) => *e == ready,
+                        Err(Err(_)) => false,
+                    };
+                    assert!(ok, "cancel of an open order failed: {r:?}");
+                }
+                ok_or_refused(r, ())
+            }
             Step::Send { from, to, pct } => {
                 let b = w.vault.balance(user(from));
                 ok_or_refused(

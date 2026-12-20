@@ -96,7 +96,9 @@ fn same_round_is_a_heartbeat() {
 #[test]
 fn rejects_bad_posts() {
     let (env, c, _) = setup();
+    env.ledger().set_timestamp(999_500);
     c.post(&post(&env, symbol_short!("NVDA"), 100_00000000, 999_000, 1));
+    env.ledger().set_timestamp(1_000_000);
     let cases = [
         (
             post(&env, symbol_short!("MSFT"), 1, 999_100, 2),
@@ -126,8 +128,10 @@ fn rejects_bad_posts() {
     for (p, e) in cases {
         assert_eq!(c.try_post(&p), Err(Ok(e.into())));
     }
-    // Exactly 20% is allowed.
+    // Exactly 20% is allowed (in the next ledger: one change per ledger).
+    env.ledger().set_timestamp(1_000_005);
     c.post(&post(&env, symbol_short!("NVDA"), 120_00000000, 999_100, 2));
+    env.ledger().set_timestamp(1_000_010);
     // A real 50% move is refused until the admin widens the limit.
     let jump = post(&env, symbol_short!("NVDA"), 180_00000000, 999_200, 3);
     assert_eq!(c.try_post(&jump), Err(Ok(Error::MoveTooLarge.into())));
@@ -190,11 +194,12 @@ fn checked_arithmetic_is_exact_and_fails_with_overflow() {
 }
 
 #[test]
-fn a_move_too_large_to_compute_fails_with_overflow() {
+fn an_absurd_price_is_refused_before_any_arithmetic() {
     let (env, c, _) = setup();
     c.post(&post(&env, symbol_short!("NVDA"), 1, 999_000, 1));
+    env.ledger().set_timestamp(1_000_005);
     let absurd = post(&env, symbol_short!("NVDA"), i128::MAX, 999_100, 2);
-    assert_eq!(c.try_post(&absurd), Err(Ok(Error::Overflow.into())));
+    assert_eq!(c.try_post(&absurd), Err(Ok(Error::PriceTooHigh.into())));
     assert_eq!(c.quote(&symbol_short!("NVDA")).unwrap().price, 1);
 }
 
@@ -230,4 +235,83 @@ fn every_change_emits_an_event_and_a_heartbeat_none() {
         env.events().all().filter_by_contract(&c.address),
         [relayer.to_xdr(&env, &c.address)]
     );
+}
+
+/// Review PoC: one `post` that repeated NVDA 20 times, +20% each, took it from 150 to 5,750 (38x)
+/// in one transaction, because each entry's move was measured from the entry before it.
+#[test]
+fn one_post_cannot_name_an_asset_twice() {
+    let (env, c, _) = setup();
+    let nvda = symbol_short!("NVDA");
+    c.post(&post(&env, nvda.clone(), 150_00000000, 999_000, 1));
+    env.ledger().set_timestamp(1_000_100);
+    let mut pump = Vec::new(&env);
+    let mut price = 150_00000000i128;
+    for i in 0..20u64 {
+        price = price * 12 / 10;
+        pump.push_back(Post {
+            asset: nvda.clone(),
+            price,
+            source_time: 999_001 + i,
+            round: 2 + i as u128,
+        });
+    }
+    assert_eq!(c.try_post(&pump), Err(Ok(Error::DuplicateAsset.into())));
+    assert_eq!(c.quote(&nvda).unwrap().price, 150_00000000);
+    // A repeated heartbeat is refused too: a post names each asset at most once.
+    let mut twice = post(&env, nvda.clone(), 150_00000000, 999_000, 1);
+    twice.push_back(twice.get(0).unwrap());
+    assert_eq!(c.try_post(&twice), Err(Ok(Error::DuplicateAsset.into())));
+    // Two different assets in one post are fine.
+    let mut both = post(&env, nvda.clone(), 180_00000000, 999_100, 2);
+    both.push_back(Post {
+        asset: symbol_short!("AAPL"),
+        price: 358_00000000,
+        source_time: 999_100,
+        round: 2,
+    });
+    c.post(&both);
+    assert_eq!(c.quote(&nvda).unwrap().price, 180_00000000);
+}
+
+/// Several transactions signed by the relayer can land in one ledger. Only the first may change a
+/// price, so the move limit holds per ledger, not per transaction.
+#[test]
+fn one_price_change_per_asset_per_ledger() {
+    let (env, c, _) = setup();
+    let nvda = symbol_short!("NVDA");
+    c.post(&post(&env, nvda.clone(), 150_00000000, 999_000, 1));
+    let second = post(&env, nvda.clone(), 180_00000000, 999_100, 2);
+    assert_eq!(
+        c.try_post(&second),
+        Err(Ok(Error::OneChangePerLedger.into()))
+    );
+    // A heartbeat of the same round in the same ledger is harmless, and so is another asset.
+    c.post(&post(&env, nvda.clone(), 150_00000000, 999_000, 1));
+    c.post(&post(&env, symbol_short!("AAPL"), 358_00000000, 999_000, 1));
+    // The next ledger takes the change.
+    env.ledger().set_timestamp(1_000_005);
+    c.post(&second);
+    assert_eq!(c.quote(&nvda).unwrap().price, 180_00000000);
+    // A heartbeat followed by a change in one ledger is refused as well.
+    env.ledger().set_timestamp(1_000_010);
+    c.post(&second);
+    assert_eq!(
+        c.try_post(&post(&env, nvda.clone(), 190_00000000, 999_200, 3)),
+        Err(Ok(Error::OneChangePerLedger.into()))
+    );
+}
+
+/// No share is worth a billion dollars: a price above `MAX_PRICE` is refused, which also keeps
+/// every gap a consumer computes far from overflowing.
+#[test]
+fn refuses_a_price_above_the_ceiling() {
+    let (env, c, _) = setup();
+    let nvda = symbol_short!("NVDA");
+    assert_eq!(
+        c.try_post(&post(&env, nvda.clone(), MAX_PRICE + 1, 999_000, 1)),
+        Err(Ok(Error::PriceTooHigh.into()))
+    );
+    c.post(&post(&env, nvda.clone(), MAX_PRICE, 999_000, 1));
+    assert_eq!(c.quote(&nvda).unwrap().price, MAX_PRICE);
 }

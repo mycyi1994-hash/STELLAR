@@ -344,6 +344,80 @@ fn outside_regular_hours_primary_and_backup_must_both_agree() {
     assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
 }
 
+// Monday 21 Dec 2026 09:30 New York (14:30 UTC): the regular session opens.
+const MON_0930: u64 = 1_797_863_400;
+
+/// Review PoC: Chainlink's Arbitrum equity feeds re-stamp the last close with a fresh round on
+/// their 24-hour heartbeat, weekends included. At 09:30 on Monday after an 8% gap down, a leaked
+/// primary key re-posts Friday's close: the backup disagrees, but the check still carries Friday's
+/// close under a fresh time and agreed with the primary, so the primary priced. A check round from
+/// before today's 09:30 open now sits out.
+#[test]
+fn a_heartbeat_of_fridays_close_does_not_vote_on_monday_morning() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    let friday = [358 * P, 150 * P];
+    // 8% lower.
+    let gapped = [329_36000000, 138 * P];
+    // Monday 09:00: the check feed's heartbeat round, still at Friday's close.
+    t.env.ledger().set_timestamp(MON_0930 - 1_800);
+    t.post_one(CHECK, friday);
+    let heartbeat = t.posts(friday, MON_0930 - 1_801, t.round);
+    // 09:30:05: the backup trades 8% lower; the leaked primary key posts Friday's close; the check
+    // relayer confirms its round is still the newest.
+    t.env.ledger().set_timestamp(MON_0930 + 5);
+    t.set_dollar(P);
+    t.post_one(BACKUP, gapped);
+    t.post_one(PRIMARY, friday);
+    t.check.post(&heartbeat);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!(v.reason, 9);
+    assert_eq!(t.nvda_pick().2, 0b011);
+    assert_eq!(
+        t.guard.try_prices(&t.syms).unwrap_err(),
+        err(Error::PriceMismatch)
+    );
+    // 09:31: the first check round of the session carries the real price and outvotes the primary.
+    t.wait(55);
+    t.post_one(CHECK, gapped);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!(v.reason, 0);
+    assert_eq!(v.prices, vec![&t.env, 329_36000000, 138 * P]);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, ALL));
+}
+
+/// The check votes from a round set at today's 09:30 open, not a second earlier.
+#[test]
+fn the_check_votes_only_with_a_round_from_todays_regular_session() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    // Wednesday 16 Dec: the primary is down; backup and check could price alone.
+    let wed_0930 = OPEN_TS + 84_600;
+    t.env.ledger().set_timestamp(wed_0930 - 1);
+    t.post_one(CHECK, [358 * P, 150 * P]); // set 09:29:58
+    let before_open = t.posts([358 * P, 150 * P], wed_0930 - 2, t.round);
+    t.env.ledger().set_timestamp(wed_0930 + 1);
+    t.set_dollar(P);
+    t.post_one(BACKUP, [358 * P, 150 * P]);
+    t.check.post(&before_open);
+    assert_eq!(t.reason(), 5);
+    assert_eq!(t.nvda_pick().2, 0b010);
+    // A round set at 09:30:00 exactly votes.
+    t.wait(1);
+    t.round += 1;
+    t.check
+        .post(&t.posts([358 * P, 150 * P], wed_0930, t.round));
+    assert_eq!(t.reason(), 0);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
+    // On an early-close day the session still opens at 09:30: Thursday 24 Dec, 10:00.
+    let thu_1000 = OPEN_TS + 9 * 86_400;
+    t.env.ledger().set_timestamp(thu_1000);
+    t.set_dollar(P);
+    t.post_one(BACKUP, [358 * P, 150 * P]);
+    t.post_one(CHECK, [358 * P, 150 * P]);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
+}
+
 #[test]
 fn refuses_a_backup_round_older_than_its_limit() {
     let mut t = T::new();
@@ -503,6 +577,7 @@ fn refuses_while_the_market_is_closed_and_prices_from_before_the_reopening() {
     heartbeat(&t);
     assert_eq!(t.reason(), 5);
     // The first round of the new session passes, with a dollar price from this session too.
+    t.wait(1);
     t.set_dollar(P);
     t.agree([359 * P, 151 * P]);
     assert_eq!(t.reason(), 0);
@@ -736,47 +811,210 @@ fn one_compromised_key_cannot_price_alone() {
     assert!(t.guard.verdict(&t.syms).gaps.get(1).unwrap() <= 300);
 }
 
-/// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128. The guard
-/// fails such a price with `Error::Overflow`, which refuses the fill; `gap_bps` saturates.
+/// Review PoC: the primary's key alone pumped NVDA into the range where the guard's gap no
+/// longer fits an i128, and every `verdict`, `prices` and `lastprice` then failed with `Overflow`
+/// although backup and check were fresh and agreed. A relay now changes a price once per ledger
+/// and never above `MAX_PRICE`, and the other two sources keep pricing.
 #[test]
-fn a_gap_too_large_to_compute_panics_and_refuses() {
+fn one_key_pumping_its_relay_cannot_halt_the_guard() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    let mut price = 150 * P;
+    let mut ledgers = 0;
+    // +20% (the relays' limit) in every ledger, until the primary's relay refuses.
+    while ledgers < 1_000 {
+        t.wait(5);
+        t.round += 1;
+        let next = price * 12 / 10;
+        let pump = vec![
+            &t.env,
+            Post {
+                asset: symbol_short!("NVDA"),
+                price: next,
+                source_time: t.now() - 1,
+                round: t.round,
+            },
+        ];
+        if t.primary.try_post(&pump).is_err() {
+            break;
+        }
+        price = next;
+        ledgers += 1;
+    }
+    assert!(
+        price <= orbit7_oracle::MAX_PRICE && ledgers > 50,
+        "{price} {ledgers}"
+    );
+    // The honest relays stay fresh and agree.
+    t.post_one(BACKUP, [358 * P, 150 * P]);
+    t.post_one(CHECK, [358 * P, 150 * P]);
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!(v.reason, 0);
+    assert_eq!(v.prices, vec![&t.env, 358 * P, 150 * P]);
+    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, ALL));
+    assert_eq!(t.guard.prices(&t.syms), v.prices);
+    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
+}
+
+/// A relay that serves whatever quotes it was given, including prices a real relay refuses
+/// (above `orbit7_oracle::MAX_PRICE`): the guard must stand on its own against any input.
+#[soroban_sdk::contract]
+struct RawRelay;
+
+#[soroban_sdk::contractimpl]
+impl RawRelay {
+    /// `prices`: AAPL's and NVDA's.
+    pub fn __constructor(env: Env, relayer: Address, prices: Vec<i128>) {
+        env.storage().instance().set(&0u32, &relayer);
+        env.storage().instance().set(&1u32, &prices);
+    }
+
+    pub fn quotes(env: Env, assets: Vec<Symbol>) -> Vec<Quote> {
+        let prices: Vec<i128> = env.storage().instance().get(&1u32).unwrap();
+        let now = env.ledger().timestamp();
+        let mut out = Vec::new(&env);
+        for a in assets.iter() {
+            out.push_back(Quote {
+                price: prices.get((a == symbol_short!("NVDA")) as u32).unwrap(),
+                source_time: now - 1,
+                round: 1,
+                checked_at: now,
+            });
+        }
+        out
+    }
+
+    pub fn assets(env: Env) -> Vec<Asset> {
+        vec![&env, Asset::Other(symbol_short!("AAPL"))]
+    }
+
+    pub fn relayer(env: Env) -> Address {
+        env.storage().instance().get(&0u32).unwrap()
+    }
+
+    pub fn max_move_bps(_env: Env) -> u32 {
+        2_000
+    }
+}
+
+/// A guard over three `RawRelay`s holding these prices for AAPL and NVDA, in regular hours.
+fn raw_guard(t: &T, prices: [[i128; 2]; 3]) -> PriceGuardClient<'static> {
+    let mut c = t.guard.config();
+    let relays = prices.map(|p| {
+        t.env.register(
+            RawRelay,
+            (Address::generate(&t.env), vec![&t.env, p[0], p[1]]),
+        )
+    });
+    c.primary = relays[0].clone();
+    c.backup = relays[1].clone();
+    c.check = relays[2].clone();
+    c.pins = RelayPins::Unpinned;
+    PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)))
+}
+
+/// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128. Such a
+/// pair simply does not agree: it never stops the guard, so the other pairs still vote.
+/// (It used to fail every read with `Overflow`; see `one_key_pumping_its_relay_cannot_halt_the_guard`.)
+#[test]
+fn a_gap_too_large_to_compute_is_a_disagreement() {
     assert_eq!(crate::gap_bps(103 * 100_000_000, 100 * 100_000_000), 300);
     assert_eq!(crate::gap_bps(i128::MAX / 2, 1), u32::MAX);
     assert_eq!(crate::gap_bps(1, 0), u32::MAX);
     assert_eq!(checked_gap_bps(i128::MAX / 2, 1), None);
     assert_eq!(checked_gap_bps(i128::MIN, 1), None);
-    let mut t = T::new();
-    t.post([i128::MAX / 2, 150 * P], [1, 150 * P], [1, 150 * P]);
-    assert_eq!(
-        t.guard.try_verdict(&t.syms).unwrap_err(),
-        err(Error::Overflow)
-    );
-    assert_eq!(
-        t.guard.try_prices(&t.syms).unwrap_err(),
-        err(Error::Overflow)
-    );
+    let t = T::new();
+    let huge = [[i128::MAX / 2, 150 * P], [1, 150 * P], [1, 150 * P]];
+    let g = raw_guard(&t, huge);
+    // Regular hours: backup and check agree on AAPL and price it; the primary is outvoted.
+    let v = g.verdict(&t.syms);
+    assert_eq!(v.reason, 0);
+    assert_eq!(v.prices, vec![&t.env, 1, 150 * P]);
+    assert_eq!(g.sources(&t.syms).get(0).unwrap().price, BACKUP);
+    assert_eq!(g.prices(&t.syms), v.prices);
     let aapl = Asset::Other(symbol_short!("AAPL"));
+    assert_eq!(g.lastprice(&aapl).unwrap().price, 1);
+    assert_eq!(g.lastprice(&nvda()).unwrap().price, 150 * P);
+    // After hours only primary and backup vote: no pair agrees, so AAPL is held, not a failure.
+    t.wait(9 * 3600);
+    t.set_dollar(P);
+    let g = raw_guard(&t, huge);
+    let v = g.verdict(&t.syms);
+    assert_eq!((v.reason, v.max_gap_bps), (9, u32::MAX));
     assert_eq!(
-        t.guard.try_lastprice(&aapl).unwrap_err(),
-        err(Error::Overflow)
+        g.try_prices(&t.syms).unwrap_err(),
+        err(Error::PriceMismatch)
     );
-    // The other stock is unaffected.
-    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
+    assert_eq!(g.lastprice(&aapl), None);
+    assert_eq!(g.lastprice(&nvda()).unwrap().price, 150 * P);
+}
+
+/// A SEP-40 dollar oracle with a fixed price and any number of decimals.
+#[soroban_sdk::contract]
+struct OddDollar;
+
+#[soroban_sdk::contractimpl]
+impl OddDollar {
+    pub fn __constructor(env: Env, decimals: u32) {
+        env.storage().instance().set(&0u32, &decimals);
+    }
+
+    pub fn lastprice(env: Env, _asset: Asset) -> Option<PriceData> {
+        Some(PriceData {
+            price: 100_000_000,
+            timestamp: env.ledger().timestamp(),
+        })
+    }
+
+    pub fn decimals(env: Env) -> u32 {
+        env.storage().instance().get(&0u32).unwrap()
+    }
+}
+
+/// A dollar oracle that fails, or answers a price that cannot be scaled, holds every price
+/// (`StalePrice`). It never makes the guard itself fail.
+#[test]
+fn a_broken_dollar_oracle_holds_prices_and_never_fails_the_guard() {
+    let mut t = T::new();
+    t.agree([358 * P, 150 * P]);
+    let with_dollar = |oracle: Address| {
+        let mut c = t.guard.config();
+        if let DollarRule::Checked(d) = &mut c.dollar {
+            d.oracle = oracle;
+        }
+        PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)))
+    };
+    // A contract with no `lastprice` at all.
+    let g = with_dollar(t.env.register(MarketClock, ()));
+    assert_eq!(g.verdict(&t.syms).reason, 5);
+    assert_eq!(g.try_prices(&t.syms).unwrap_err(), err(Error::StalePrice));
+    assert_eq!(g.lastprice(&nvda()), None);
+    assert_eq!(g.dollar().unwrap().depeg_bps, u32::MAX);
+    // 60 decimals: the price does not fit once scaled.
+    let g = with_dollar(t.env.register(OddDollar, (60u32,)));
+    assert_eq!(g.verdict(&t.syms).reason, 5);
+    assert_eq!(g.dollar().unwrap().price, 0);
+    // 8 decimals: the same oracle is fine.
+    let g = with_dollar(t.env.register(OddDollar, (8u32,)));
+    assert_eq!(g.verdict(&t.syms).reason, 0);
 }
 
 /// A gap that fits in i128 but not in u32 saturates and is refused as a mismatch.
 #[test]
 fn a_huge_but_computable_gap_saturates_and_refuses() {
-    let mut t = T::new();
-    t.post(
-        [100_000_000_000_000 * P, 150 * P],
-        [1, 150 * P],
-        [2, 150 * P],
+    let t = T::new();
+    let g = raw_guard(
+        &t,
+        [
+            [100_000_000_000_000 * P, 150 * P],
+            [1, 150 * P],
+            [2, 150 * P],
+        ],
     );
-    let v = t.guard.verdict(&t.syms);
+    let v = g.verdict(&t.syms);
     assert_eq!((v.reason, v.max_gap_bps), (9, u32::MAX));
     assert_eq!(
-        t.guard.try_prices(&t.syms).unwrap_err(),
+        g.try_prices(&t.syms).unwrap_err(),
         err(Error::PriceMismatch)
     );
 }

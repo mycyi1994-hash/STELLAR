@@ -174,7 +174,7 @@ async function lending() {
   return { status: Number(cfg.result.status), quote: quote.result?.price as bigint | undefined };
 }
 // Why the guard holds, by the vault error it reports (MarketClosed, StalePrice, PriceMismatch).
-const HELD: Record<number, string> = { 4: "market closed", 5: "price not confirmed", 9: "sources disagree", 19: "USDC off peg", 20: "relay changed" };
+const HELD: Record<number, string> = { 4: "market closed", 5: "price not confirmed", 9: "sources disagree", 19: "USDC off peg", 20: "relay changed", 90: "NAV too large to compute" };
 // Blend v2 PoolStatus: the admin-set and backstop-set variants of each state.
 const POOL_STATUS = ["Active", "Active", "On ice", "On ice", "Frozen", "Frozen", "Setup"];
 type Result = {

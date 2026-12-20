@@ -18,10 +18,17 @@ impl FakeVault {
     pub fn set_pays(env: Env, usd_per_share: i128) {
         env.storage().instance().set(&1u32, &usd_per_share);
     }
+    /// Make `quote_sell` fail.
+    pub fn set_fails(env: Env, fails: bool) {
+        env.storage().instance().set(&2u32, &fails);
+    }
     /// Dollars for one sMAG7 (all NavFeed asks for): NAV less a 0.30% fee, unless the test set
     /// what the pool pays.
     pub fn quote_sell(env: Env, shares: i128) -> i128 {
         assert_eq!(shares, ONE_SHARE);
+        if env.storage().instance().get(&2u32).unwrap_or(false) {
+            panic_with_error!(&env, Error::Overflow);
+        }
         let nav: NavInfo = env.storage().instance().get(&0u32).unwrap();
         env.storage()
             .instance()
@@ -116,15 +123,43 @@ fn no_price_for_a_non_positive_nav() {
 }
 
 #[test]
-fn a_price_too_large_to_scale_fails_with_a_contract_error() {
+fn a_price_too_large_to_scale_is_no_price() {
     let t = setup(info(true, 100 * ONE, 0));
     FakeVaultClient::new(&t.env, &t.vault).set_pays(&i128::MAX);
-    assert_eq!(
-        t.feed
-            .try_lastprice(&Asset::Stellar(t.vault.clone()))
-            .unwrap_err(),
-        Ok(Error::Overflow.into())
+    assert_eq!(t.feed.lastprice(&Asset::Stellar(t.vault.clone())), None);
+}
+
+/// A vault whose reads fail (a broken guard behind it) gives a lender no price; the feed itself
+/// never fails, so a lending pool can still act on its other reserves.
+#[test]
+fn a_failing_vault_is_no_price() {
+    let t = setup(info(true, 100 * ONE, 0));
+    // `nav_info` fails: no storage behind a fresh contract of the fake.
+    let broken = t.env.register(FakeVault, ());
+    let feed = NavFeedClient::new(
+        &t.env,
+        &t.env
+            .register(NavFeed, (broken.clone(), vec![&t.env, t.usdc.clone()])),
     );
+    assert_eq!(feed.lastprice(&Asset::Stellar(broken)), None);
+    assert_eq!(
+        feed.lastprice(&Asset::Stellar(t.usdc.clone()))
+            .unwrap()
+            .price,
+        ONE
+    );
+    // `quote_sell` fails although `nav_info` answers live.
+    let failing_quote = t.env.register(FakeVault, ());
+    FakeVaultClient::new(&t.env, &failing_quote).set(&info(true, 100 * ONE, 0));
+    FakeVaultClient::new(&t.env, &failing_quote).set_fails(&true);
+    let feed = NavFeedClient::new(
+        &t.env,
+        &t.env.register(
+            NavFeed,
+            (failing_quote.clone(), vec![&t.env, t.usdc.clone()]),
+        ),
+    );
+    assert_eq!(feed.lastprice(&Asset::Stellar(failing_quote)), None);
 }
 
 #[test]

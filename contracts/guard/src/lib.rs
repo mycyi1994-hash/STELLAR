@@ -9,11 +9,12 @@
 //!    weekend, a holiday or an early close.
 //! 2. **Do two fresh sources agree?** Three relays carry the same stocks: `primary` (the price
 //!    used), `backup` (a second market, trading around the clock) and `check` (a feed that only
-//!    moves in regular NYSE hours, so it votes only then). A source votes when its relayer has
-//!    confirmed it within `max_age` seconds and its own round is recent (`backup_max_age`,
-//!    `check_max_age`). A stock is priced when two voting sources are within `max_gap_bps`: primary
+//!    moves in regular NYSE hours, so it votes only then, and only with a round set since that
+//!    day's 09:30 open). A source votes when its relayer has confirmed it within `max_age` seconds
+//!    and its own round is recent (`backup_max_age`, `check_max_age`). A stock is priced when two voting sources are within `max_gap_bps`: primary
 //!    and backup first, then primary and check, then backup and check, and the price is the first
-//!    source of the pair. One source that is down, late or wrong cannot stop or move a price alone.
+//!    source of the pair. One source that is down, late or wrong cannot stop or move a price alone:
+//!    a pair whose gap is too large to compute does not agree, and the other pairs still vote.
 //!    Outside regular hours only primary and backup vote, so both must be live and agree. With
 //!    pinned relays (point 4), each relay is posted by its own key and the three keys must differ,
 //!    so two agreeing votes always carry two different signatures.
@@ -73,7 +74,8 @@ pub enum Error {
     DollarOffPeg = 19,
     /// A relay's relayer or move limit is no longer the one pinned for it at deployment.
     RelayChanged = 20,
-    /// A price gap too large to compute (above about 1.7e26 dollars): refused.
+    /// Kept so the codes stay stable. The guard no longer raises it: a gap too large to compute
+    /// is a disagreement, and a dollar price too large to scale is no dollar price.
     Overflow = 90,
 }
 
@@ -133,7 +135,8 @@ pub struct GuardConfig {
     pub max_age: u64,
     /// The backup's own round may be at most this old (a thin market may not trade every minute).
     pub backup_max_age: u64,
-    /// The check source's own round may be at most this old.
+    /// The check source's own round may be at most this old. It must also be from today's regular
+    /// session (set at or after 09:30 New York).
     pub check_max_age: u64,
     /// The relayer each relay must keep, and the move limit all three must keep, to vote, if pinned.
     pub pins: RelayPins,
@@ -261,23 +264,29 @@ fn checked_gap_bps(price: i128, check: i128) -> Option<u32> {
 }
 
 /// Gap between a price and its check, in basis points of the check (saturating). A gap too large
-/// to compute is `u32::MAX` as well, so any limit refuses it; the guard itself fails such a price
-/// with `Error::Overflow`.
+/// to compute is `u32::MAX` as well, so any limit refuses it, and the guard counts such a pair as
+/// not agreeing.
 pub fn gap_bps(price: i128, check: i128) -> u32 {
     checked_gap_bps(price, check).unwrap_or(u32::MAX)
 }
 
+/// The dollar oracle's price now. An oracle that fails, has no price, or answers one that cannot
+/// be scaled to `DECIMALS` gives price 0, which `dollar_check` refuses as stale: a broken dollar
+/// oracle holds prices but never makes the guard fail.
 fn dollar_quote(env: &Env, check: &DollarCheck) -> DollarQuote {
-    let oracle = Sep40Client::new(env, &check.oracle);
-    let Some(p) = oracle.lastprice(&Asset::Other(check.asset.clone())) else {
-        return DollarQuote {
-            price: 0,
-            time: 0,
-            depeg_bps: u32::MAX,
-        };
+    let none = DollarQuote {
+        price: 0,
+        time: 0,
+        depeg_bps: u32::MAX,
     };
-    let d = oracle.decimals();
-    let price = if d >= DECIMALS {
+    let oracle = Sep40Client::new(env, &check.oracle);
+    let Ok(Ok(Some(p))) = oracle.try_lastprice(&Asset::Other(check.asset.clone())) else {
+        return none;
+    };
+    let Ok(Ok(d)) = oracle.try_decimals() else {
+        return none;
+    };
+    let scaled = if d >= DECIMALS {
         10i128
             .checked_pow(d - DECIMALS)
             .and_then(|f| p.price.checked_div(f))
@@ -285,8 +294,13 @@ fn dollar_quote(env: &Env, check: &DollarCheck) -> DollarQuote {
         10i128
             .checked_pow(DECIMALS - d)
             .and_then(|f| p.price.checked_mul(f))
-    }
-    .unwrap_or_else(|| panic_with_error!(env, Error::Overflow));
+    };
+    let Some(price) = scaled else {
+        return DollarQuote {
+            time: p.timestamp,
+            ..none
+        };
+    };
     let depeg_bps = if price > 0 {
         gap_bps(price, 10i128.pow(DECIMALS))
     } else {
@@ -356,11 +370,6 @@ fn read(env: &Env, relay: &Address, assets: &Vec<Symbol>) -> Option<Vec<Quote>> 
     }
 }
 
-/// Gap in basis points, failing closed with `Overflow` when it cannot be computed.
-fn gap(env: &Env, price: i128, check: i128) -> u32 {
-    checked_gap_bps(price, check).unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
-}
-
 /// Whether source `s`'s quote `q` may vote at `now`.
 fn fresh(cfg: &GuardConfig, s: u32, q: &Quote, stretch_open: u64, now: u64) -> bool {
     if q.price <= 0 || now > q.checked_at.saturating_add(cfg.max_age) {
@@ -371,8 +380,11 @@ fn fresh(cfg: &GuardConfig, s: u32, q: &Quote, stretch_open: u64, now: u64) -> b
         BACKUP => {
             q.source_time >= stretch_open && now <= q.source_time.saturating_add(cfg.backup_max_age)
         }
+        // The check feed's heartbeat re-stamps the last close with a fresh time, weekends
+        // included, so its age alone cannot say which session a price is from: only a round set
+        // since today's 09:30 open votes.
         _ => {
-            orbit7_session::is_regular(now)
+            orbit7_session::regular_open(now).is_some_and(|open| q.source_time >= open)
                 && now <= q.source_time.saturating_add(cfg.check_max_age)
         }
     }
@@ -380,7 +392,7 @@ fn fresh(cfg: &GuardConfig, s: u32, q: &Quote, stretch_open: u64, now: u64) -> b
 
 /// The two-of-three vote: pairs are tried in the order (primary, backup), (primary, check),
 /// (backup, check), and the first pair of fresh sources within `max_gap_bps` prices the stock with
-/// its first source.
+/// its first source. A pair whose gap does not fit an i128 does not agree.
 const PAIRS: [(u32, u32); 3] = [(PRIMARY, BACKUP), (PRIMARY, CHECK), (BACKUP, CHECK)];
 
 fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pick>) {
@@ -429,9 +441,13 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pi
             let (Some(x), Some(y)) = (&q[a as usize], &q[b as usize]) else {
                 continue;
             };
-            let g = gap(env, x.price, y.price);
-            if chosen.is_none() && g <= cfg.max_gap_bps {
+            // Checked, never a panic: one key posting an absurd price must not stop every read.
+            let Some(g) = checked_gap_bps(x.price, y.price) else {
+                continue;
+            };
+            if g <= cfg.max_gap_bps {
                 chosen = Some((a, b, g));
+                break;
             }
         }
         let (a, b, g) = match chosen {
@@ -534,7 +550,7 @@ impl PriceGuard {
     }
 
     /// Everything the guard sees for `assets`, with `reason` 0 if every price may be used. Never
-    /// refuses, except with `Overflow` for a gap between two voting sources too large to compute.
+    /// refuses: whatever the relays or the dollar oracle hold, the answer is a verdict.
     pub fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict {
         judge(&env, &config(&env), &assets).0
     }

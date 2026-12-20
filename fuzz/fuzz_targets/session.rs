@@ -1,5 +1,6 @@
 //! MarketClock's calendar at any unix time: never panics, and what it reports is consistent with
-//! itself one second either side of every boundary it names.
+//! itself one second either side of every boundary it names, regular hours (`regular_open`)
+//! included.
 //!
 //! Found by this target: `status` at a time millions of years out (above about 2^40 s) is slow,
 //! because the year is found by counting up from an estimate that drifts by a day every 180
@@ -7,7 +8,11 @@
 //! out of budget and fails; `status` uses the ledger's time. Inputs above 2^40 s are skipped.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
-use orbit7_session::{status, State};
+use orbit7_session::{is_regular, regular_open, status, State};
+
+fn s_open(t: u64) -> bool {
+    status(t).state == State::Open
+}
 
 fuzz_target!(|t: u64| {
     // Bias half the inputs into the verified years, where the interesting answers are.
@@ -16,6 +21,16 @@ fuzz_target!(|t: u64| {
     } else {
         t >> 24
     };
+    // Regular hours: today's 09:30 open is a regular instant, the second before it is not, and
+    // regular hours always fall inside the 24/5 session.
+    if let Some(open) = regular_open(t) {
+        assert!(open <= t && t - open < 6 * 3_600 + 1_800, "{t}: {open}");
+        assert_eq!(regular_open(open), Some(open), "{t}: {open}");
+        assert_eq!(regular_open(open - 1), None, "{t}: {open}");
+        assert!(is_regular(t) && s_open(t), "{t}");
+    } else {
+        assert!(!is_regular(t), "{t}");
+    }
     let s = status(t);
     match s.state {
         State::Open => {

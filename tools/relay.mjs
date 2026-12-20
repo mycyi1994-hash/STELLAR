@@ -35,7 +35,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { client, deployment, send } from "./stellar.mjs";
 
 const MAX_READ_AGE = 15;
-const WAITING = { 4: "market closed", 5: "stale price", 9: "sources disagree", 19: "USDC off peg", 20: "relay changed" };
+const WAITING = { 4: "market closed", 5: "stale price", 9: "sources disagree", 19: "USDC off peg", 20: "relay changed", 90: "NAV too large to compute" };
 const args = new Set(process.argv.slice(2));
 const DRY = args.has("--dry");
 const LOOP = args.has("--loop");
