@@ -4,7 +4,7 @@
 // orders, fills and your activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { Play, Shapes, Check, ExternalLink, KeyRound, Layers, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { CircleAlert, Play, Shapes, Check, ExternalLink, KeyRound, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, NAMES, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
@@ -35,10 +35,27 @@ const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "pool", label: "Pool", icon: <Layers size={20} /> },
   { id: "studio", label: "Studio", icon: <Shapes size={20} /> },
 ];
-const tabOf = (h: string): Tab => (h.startsWith("#studio/") ? "studio" : TABS.some((t) => `#${t.id}` === h) ? (h.slice(1) as Tab) : "market");
+/** The tab a route names, read by its first part and in any case: "#guard/", "#Guard" and "#guard/x"
+ * open Guard. Anything unknown opens Market. */
+const tabOf = (h: string): Tab => {
+  const first = h.slice(1).toLowerCase().split("/")[0];
+  return TABS.some((t) => t.id === first) ? (first as Tab) : "market";
+};
+/** A route that only reached its tab by that loose reading is rewritten to the tab's own, so the
+ * address bar, the highlighted tab and the page agree. Studio and Market's sub-routes are left to them. */
+function canonRoute() {
+  const h = location.hash, t = tabOf(h);
+  if (t === "studio" ? /^#studio(\/|$)/.test(h) : h === `#${t}` || h.startsWith("#market/")) return;
+  // Studio: the page name is lowercased, anything after it (a contract id) is kept as typed.
+  const studio = () => { const [page = "", ...rest] = h.slice(8).split("/"); return ["#studio", page.toLowerCase(), ...rest].filter((x, i) => i < 2 || x !== "").join("/").replace(/\/$/, ""); };
+  history.replaceState(history.state, "", t === "studio" ? studio() : `#${t}`);
+}
 
 export function App() {
   const [tab, setTabState] = useState<Tab>(() => tabOf(location.hash));
+  // The route itself, for what depends on a Studio sub-page (the footer's Proof center link).
+  const [route, setRoute] = useState(location.hash);
+  useLayoutEffect(() => { canonRoute(); setRoute(location.hash); }, []);
   const [m, setM] = useState<Market | null>(null);
   const [mErr, setMErr] = useState<string | null>(null);
   // The 20 s notice while a read is still running: the testnet is slow, not gone.
@@ -83,6 +100,8 @@ export function App() {
   const [range, setRange] = useState<Range>("1W");
   const [focus, setFocus] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast>(null);
+  // A pointer or focus on the toast holds it until it leaves (WCAG 2.2.1), then the full time runs again.
+  const [toastHold, setToastHold] = useState(false);
   const [done, setDone] = useState<Fill | null>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   // Practice's amount first, then the preset picked on Home, else $100.
@@ -95,11 +114,14 @@ export function App() {
     // A new history entry per tab, so the browser's and Android's Back step through the tabs
     // instead of leaving the app (Back fires hashchange, which sets the tab below).
     if (location.hash !== `#${t}`) history.pushState(null, "", `#${t}`);
+    setRoute(location.hash);
     scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
     const on = () => {
+      canonRoute();
       setTabState(tabOf(location.hash));
+      setRoute(location.hash);
       window.scrollTo(0, 0);
     };
     addEventListener("hashchange", on);
@@ -281,10 +303,11 @@ export function App() {
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), toast.kind === "err" ? 7000 : 4000);
+    if (!toast || toastHold) return;
+    // An error, or a toast that carries its transaction link, stays 10 s; a plain success 4 s.
+    const t = setTimeout(() => setToast(null), toast.kind === "err" || toast.href ? 10_000 : 4000);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, toastHold]);
   useEffect(() => {
     if (tab === "studio") return;
     const name = TABS.find(t => t.id === tab)?.label;
@@ -326,7 +349,7 @@ export function App() {
   return (
     <div className="app" data-tab={tab}>
       <header className="top">
-        <a className="brand" href="./" aria-label="Orbit7">
+        <a className="brand" href="./" aria-label="Orbit7 home">
           <img src="./logo.svg" alt="" width={28} height={28} />
           <span>Orbit7</span>
         </a>
@@ -342,9 +365,9 @@ export function App() {
           {/* Signed out, an invisible copy of the account button keeps this cluster as wide as when
               signed in, so the tabs do not move when the account appears (theme.css, header block). */}
           {me === null && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
-          <span className="market-network"><span />Testnet</span>
+          <span className="market-network"><span />Testnet<em>· no real money</em></span>
           <ThemeToggle />
-          <a className={"demo-link" + (practiced() ? " done" : "")} href="#demo" aria-label="Practice" title="Practice with $1,000 in a simulation. No wallet."><Play size={13} fill="currentColor" /><span>Practice</span></a>
+          <a className={"demo-link" + (practiced() ? " done" : "")} href="#demo" aria-label="Practice"><Play size={13} fill="currentColor" /><span>Practice</span></a>
           {me ? <AccountChip me={me} onForget={forget} /> : me === undefined && <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>}
         </div>
       </header>
@@ -384,12 +407,14 @@ export function App() {
         </main>
       )}
       {tab !== "studio" && tab !== "market" && offline && (() => {
-        // Loading: each page's own skeleton. Offline: what needs no network, with the notice in it.
-        if (!mErr && !m) return tab === "guard" ? <GuardSkeleton /> : tab === "pool" ? <PoolSkeleton /> : <PortfolioSkeleton signedIn={me !== null} since={meSince.current} />;
+        // Loading, or a first read that is slow but still running: each page's own skeleton, so a slow
+        // read never swaps layouts twice. Offline: what needs no network, with the notice in it.
+        // (Tab skeletons take slow={mSlow}, and GuardSkeleton hist/now, once their pages accept them.)
+        if (!m && (!mErr || mSlow)) return tab === "guard" ? <GuardSkeleton hist={hist} now={now} /> : tab === "pool" ? <PoolSkeleton slow={mSlow} /> : <PortfolioSkeleton signedIn={me !== null} since={meSince.current} />;
         const card = (
-          <div className="card center error">
-            <Server size={28} />
-            <p>{mSlow ? "Stellar testnet is slow · still trying" : "Stellar testnet unreachable"}</p>
+          <div className={"card center error" + (mSlow ? " slow" : "")} role="status">
+            {mSlow ? <LoaderCircle size={28} className="spin-ico" /> : <Server size={28} />}
+            <p>{mSlow ? "Testnet slow · still trying" : "Testnet unreachable"}</p>
             <a href="#demo">Practice</a>
             {!mSlow && <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>}
           </div>
@@ -413,8 +438,9 @@ export function App() {
       )}
 
       <footer className="foot">
-        <span>Testnet · Circle test USDC · not shares · Coinbase, Binance and Arbitrum prices; two must agree within 3%.</span>
-        {tab !== "market" && <a href="#studio/proof" >Proof center</a>}
+        <span>Testnet · no real money · not shares · unaudited · Coinbase, Binance and Arbitrum prices; two must agree within {gapLimit() / 100}% (Coinbase and Binance outside regular hours).</span>
+        {/* not where the page already links to it (Market's side card, the Guard hero) or is it */}
+        {tab !== "market" && tab !== "guard" && !route.startsWith("#studio/proof") && <a href="#studio/proof">Proof center</a>}
         <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
           Vault <ExternalLink size={14} />
         </a>
@@ -422,7 +448,7 @@ export function App() {
 
       <nav className="tabbar" aria-label="Sections">
         {TABS.map((t) => (
-          <button key={t.id} aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+          <button key={t.id} aria-label={t.id === "portfolio" && h?.order ? "Portfolio, open order" : t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
             {t.icon}
             <span>{t.label}</span>
             {t.id === "portfolio" && h?.order && <i className="badge-dot" />}
@@ -430,9 +456,17 @@ export function App() {
         ))}
       </nav>
 
+      {/* Always-mounted live regions read the toast out (a region mounted with its text is often
+          skipped): success politely, errors at once. The visible toast below carries no role. */}
+      <div className="sr-only" role="status" aria-atomic="true">{toast?.kind === "ok" ? toast.text : ""}</div>
+      {/* assertive live region, not role="alert": a page's own inline alert stays the only alert */}
+      <div className="sr-only" aria-live="assertive" aria-atomic="true">{toast?.kind === "err" ? toast.text : ""}</div>
       {toast && (
-        <div className={`toast ${toast.kind}`} role="status">
-          {toast.kind === "ok" ? <Check size={18} /> : <X size={18} />}
+        <div className={`toast ${toast.kind}`}
+          onMouseEnter={() => setToastHold(true)} onMouseLeave={() => setToastHold(false)}
+          onFocus={() => setToastHold(true)} onBlur={() => setToastHold(false)}>
+          {/* an alert sign, not an X: the toast has no close button to mistake it for */}
+          {toast.kind === "ok" ? <Check size={18} /> : <CircleAlert size={18} />}
           <span>{toast.text}</span>
           {toast.href && (
             <a href={toast.href} target="_blank" rel="noreferrer" aria-label="View transaction" title="View transaction">

@@ -83,6 +83,8 @@ export function CopyButton({ text, label = "Copy" }: { text: string; label?: str
       }}
     >
       {done ? <Check size={16} /> : failed ? <X className="down" size={16}/> : <Copy size={16} />}
+      {/* the result is said, not only shown: a changed aria-label is not announced */}
+      <span className="sr-only" role="status">{done ? "Copied" : failed ? "Clipboard unavailable. Select and copy the address." : ""}</span>
     </button>
   );
 }
@@ -109,7 +111,7 @@ export function AccountChip({ me, onForget }: { me: Account; onForget: () => voi
         root.current?.querySelector("button")?.focus();
       }
     }}>
-      <button className="addr" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account" title={me.address}>
+      <button className="addr" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account">
         <Avatar addr={me.address} />
         {me.kind === "passkey" ? <FingerprintPattern size={15} /> : me.kind === "wallet" ? <Wallet size={15} /> : <KeyRound size={15} />}
       </button>

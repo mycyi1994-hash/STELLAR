@@ -19,6 +19,11 @@ const chain = () => import("./chain");
 const REPO = "https://github.com/mycyi1994-hash/STELLAR";
 const APP = "#market";
 const SYMBOLS = DEPLOY.config.components;
+// Where passkeys cannot work (an IP host, an old browser) the app makes a local test key instead,
+// so the page never promises a face or fingerprint sign-in it cannot give. The same test as
+// account.ts passkeysSupported(), kept here so Home needs no account code to say it.
+const PASSKEY = typeof window !== "undefined" && !!window.PublicKeyCredential && window.isSecureContext &&
+  !/^(?:\d+\.){3}\d+$/.test(location.hostname) && !location.hostname.includes(":");
 
 function useMarket() {
   const [m, setM] = useState<Market | null>(null);
@@ -94,18 +99,18 @@ export default function Home() {
         </nav>
         <ThemeToggle />
         {back
-          ? <a className="home-ghost sm" href="#portfolio">Account value <ArrowRight size={15} /></a>
-          : <a className="home-ghost sm" href={APP}>Launch app <ArrowRight size={15} /></a>}
+          ? <a className="home-ghost sm" href="#portfolio">Portfolio <ArrowRight size={14} /></a>
+          : <a className="home-ghost sm" href={APP}>Launch app <ArrowRight size={14} /></a>}
       </header>
 
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
-          <span className="hero-tag" title="Test USDC has no real value"><i />Stellar testnet · no real money</span>
+          <span className="hero-tag"><i />Stellar testnet · no real money</span>
           <h1><span className="nowrap">The Magnificent 7.</span><br />In <u>one token</u>.</h1>
-          <p className="hero-sub">Seven US tech giants in equal parts. <span className="nowrap">Buy and sell 24/5.</span></p>
+          <p className="hero-sub">Tracks seven US tech giants in equal parts. <span className="nowrap">Buy and sell 24/5.</span></p>
           <div className="hero-actions">
-            <a className="home-cta" href={APP}>Launch app <ArrowRight size={17} /></a>
+            <a className="home-cta" href={APP}>Launch app <ArrowRight size={14} /></a>
             <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
           </div>
         </div>
@@ -118,27 +123,25 @@ export default function Home() {
 
       <section className="home-final">
         <div>
-          <span className="home-eyebrow">Testnet</span>
+          <span className="home-eyebrow">Testnet · no real money</span>
           <h2>{back ? "Pick up where you left off." : "Start with $1,000 in test USDC."}</h2>
-          <p>No wallet needed. Sign in with your face or fingerprint.</p>
+          <p>{back ? "Your account is saved on this device." : PASSKEY ? "No wallet needed. Sign in with your face or fingerprint." : "No wallet needed. A local test account is made in this browser."}</p>
         </div>
         <div className="hero-actions">
-          <a className="home-cta" href={APP}>Launch app <ArrowRight size={17} /></a>
+          <a className="home-cta" href={APP}>Launch app <ArrowRight size={14} /></a>
           <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
         </div>
       </section>
       </main>
 
       <footer className="home-foot">
-        <span><img src="./logo.svg" alt="" width={18} height={18} /> Orbit7 · Stellar testnet · not shares · unaudited</span>
+        <span><img src="./logo.svg" alt="" width={18} height={18} /> Orbit7 · Stellar testnet · no real money · not shares · unaudited</span>
         <nav aria-label="Links">
           <a href={REPO} target="_blank" rel="noreferrer"><FolderGit2 size={15} /> GitHub</a>
           <a href="#studio/proof">Proof center</a>
-          <a href={`${REPO}/blob/main/docs/contracts.md`} target="_blank" rel="noreferrer">Contracts</a>
-          <a href={`${REPO}/blob/main/SECURITY.md`} target="_blank" rel="noreferrer">Security</a>
+          <a href={`${REPO}/blob/main/docs/contracts.md`} target="_blank" rel="noreferrer">Contracts <ArrowUpRight size={14} /></a>
+          <a href={`${REPO}/blob/main/SECURITY.md`} target="_blank" rel="noreferrer">Security policy <ArrowUpRight size={14} /></a>
         </nav>
-        {/* phones: the theme switch lives here, so the header keeps only the brand and one button */}
-        <ThemeToggle />
       </footer>
     </div>
   );
@@ -161,7 +164,7 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
   const fee = (pay * BigInt(DEPLOY.config.fee_bps)) / 10_000n;
   // A quote counts only for the amount on screen; until the new one is back it reads "…".
   const q = quote && quote.usd === usd ? quote.q : undefined;
-  // A slow testnet: after 4 s the recorded price stands in (with its time) instead of grey bars.
+  // A slow testnet: after 4 s the card says it is still connecting and shows its button (disabled).
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (m) return;
@@ -172,15 +175,21 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
   const g = m ? guard(m) : null;
   const notice = m ? marketNotice(m, gapLimit()) : null;
   const live = nav !== undefined ? Number(nav) / 1e8 : null;
-  // Offline: the last price the history recorded, with its time. Never shown as a live price.
+  // Until the vault answers (or when it cannot): the last price the history recorded, at once and
+  // with its time. Never shown as a live price.
   const lastT = hist && hist.n > 0 ? hist.t0 + (hist.n - 1) * hist.step : null;
-  const last = live === null && (err || late) && hist && lastT !== null ? { v: hist.nav[hist.n - 1], t: lastT } : null;
+  const last = live === null && hist && lastT !== null ? { v: hist.nav[hist.n - 1], t: lastT } : null;
   const price = live ?? last?.v ?? null;
   const pts = hist && live !== null ? slice(hist, hist.nav, RANGES["1W"], now - (now % 60), live)
     : hist && last ? slice(hist, hist.nav, RANGES["1W"], last.t + 1) : [];
-  // The change is over the week the sparkline draws, as on the Market tab.
-  const week = live !== null && pts.length > 1 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null;
-  const state = err ? { cls: "off", text: "Testnet unreachable" } : !g ? null : g.tone === "open" ? { cls: "ok", text: "Live" } : g.tone === "closed" ? { cls: "off", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
+  // The change is over the week the sparkline draws. Before the launch the history is rebuilt from
+  // the stocks' past prices, so while the week reaches back past it, the card measures from the
+  // launch price instead (the contract's launch NAV) and says so.
+  const launch = hist ? hist.launch : 0;
+  const since = pts.length > 1 && pts[0].t < launch;
+  const span = since ? [{ t: launch, v: Number(DEPLOY.config.launch_nav) / 1e8 }, ...pts.filter((p) => p.t > launch)] : pts;
+  const week = live !== null && span.length > 1 ? (span[span.length - 1].v / span[0].v - 1) * 100 : null;
+  const state = err ? { cls: "off", text: "Testnet unreachable" } : !g ? (late ? { cls: "warn", text: "Connecting…" } : null) : g.tone === "open" ? { cls: "ok", text: "Live" } : g.tone === "closed" ? { cls: "off", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
   // Without a market read, or while buys are paused, no order can be placed: offer the practice run.
   const practice = err || notice?.state === "paused";
   return (
@@ -194,11 +203,11 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
           <div>
             <small>sMAG7</small>
             <b>{price === null ? <Sk w="128px" off={err} /> : "$" + price.toFixed(2)}</b>
-            {last ? <span className="hc-stamp">Last price · {nyTime(last.t)}</span>
-              : week !== null ? <span className={week >= 0 ? "up" : "down"}>{`${week >= 0 ? "+" : "−"}${Math.abs(week).toFixed(2)}% past week`}</span>
+            {last ? <span className="hc-stamp">As of {nyTime(last.t)}</span>
+              : week !== null ? <span className={week >= 0 ? "up" : "down"}>{`${week >= 0 ? "+" : "−"}${Math.abs(week).toFixed(2)}% ${since ? "since launch" : "past week"}`}</span>
               : <Sk w="120px" off={err} />}
           </div>
-          {pts.length > 1 && <Spark values={pts.map((p) => p.v)} up={pts[pts.length - 1].v >= pts[0].v} w={150} h={46} />}
+          {span.length > 1 && <Spark values={span.map((p) => p.v)} up={span[span.length - 1].v >= span[0].v} w={150} h={46} />}
         </div>
         <div className="hc-pay">
           <small id="hc-pay-l">You pay in USDC</small>
@@ -214,10 +223,10 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
         </div>
         {m ? <Fan components={m.components} usd={pay} fee={fee} /> : <FanWait off={err} />}
         {loading
-          ? <span className="sk sk-btn" aria-hidden />
+          ? late ? <button type="button" className="home-ghost block" disabled>Queue a buy <ArrowRight size={14} /></button> : <span className="sk sk-btn" aria-hidden />
           : practice
             ? <a className="home-ghost block" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
-            : <a className="home-ghost block" href={APP} onClick={() => saveBuyPreset(usd)}>{m && !m.nav.live ? "Queue a buy" : "Buy sMAG7"} <ArrowRight size={17} /></a>}
+            : <a className="home-ghost block" href={APP} onClick={() => saveBuyPreset(usd)}>{m && !m.nav.live ? "Queue a buy" : "Buy sMAG7"} <ArrowRight size={14} /></a>}
         <p className="hc-foot">{usd7(fee)} fee{m ? " · " + keepTogether(orderNote(m.nav, notice, "buy")) : ""}</p>
       </article>
     </div>
@@ -250,9 +259,9 @@ function FanWait({ off }: { off: boolean }) {
 }
 
 const STEPS = [
-  { n: "01", title: "Pay with USDC", text: "Sign in with your face or fingerprint. Pick an amount and confirm once." },
+  { n: "01", title: "Pay with USDC", text: `${PASSKEY ? "Sign in with your face or fingerprint." : "Create a local test account."} Pick an amount and confirm once.` },
   { n: "02", title: "The guard checks", text: `Your order waits at least ${FILL_DELAY} s for the next price. It fills only while the market is open and two price sources agree.` },
-  { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow cash against it." },
+  { n: "03", title: "Hold sMAG7", text: "One token for seven stocks. Sell it while the market is open, or borrow test USDC on Blend against it." },
 ];
 const STEP_MS = 5000;
 
@@ -305,7 +314,7 @@ function Steps({ m, err }: { m: Market | null; err: boolean }) {
           ))}
         </ol>
         <div className="steps-foot">
-          <a className="home-cta sm" href={APP}>Launch app <ArrowRight size={15} /></a>
+          <a className="home-cta sm" href={APP}>Launch app <ArrowRight size={14} /></a>
           <button className="steps-play" onClick={() => setPlay(!play)} aria-label={play ? "Pause steps" : "Play steps"} title={play ? "Pause" : "Play"}>
             {play ? <Pause size={15} /> : <Play size={15} />}
           </button>
@@ -323,7 +332,9 @@ function Steps({ m, err }: { m: Market | null; err: boolean }) {
 function ArtPay() {
   return (
     <div className="art art-pay">
-      <div className="art-tile"><FingerprintPattern size={22} /><span><b>Face or fingerprint</b><small>No password</small></span></div>
+      {PASSKEY
+        ? <div className="art-tile"><FingerprintPattern size={22} /><span><b>Face or fingerprint</b><small>No password</small></span></div>
+        : <div className="art-tile"><ShieldCheck size={22} /><span><b>Local test key</b><small>No password</small></span></div>}
       <div className="art-dots"><i /><i /><i /></div>
       <div className="art-tile big"><CircleDollarSign size={26} /><span><b>$1,000</b><small>Test USDC</small></span></div>
       <div className="art-dots"><i /><i /><i /></div>
@@ -345,7 +356,7 @@ function ArtGuard({ m, err }: { m: Market | null; err: boolean }) {
       </svg>
       <div className="art-shield"><ShieldCheck size={40} /></div>
       <div className="art-read">
-        <span><small>Largest gap now</small><b>{gap === null ? <Sk w="52px" off={err} /> : gap.toFixed(2) + "%"}</b></span>
+        <span><small>Source gap</small><b>{gap === null ? <Sk w="52px" off={err} /> : gap.toFixed(2) + "%"}</b></span>
         <span><small>Limit</small><b>{gapLimit() / 100}%</b></span>
         <span><small>Market</small><b>{!g ? <Sk w="52px" off={err} /> : g.tone === "closed" ? "Closed" : "Open"}</b></span>
       </div>
@@ -370,10 +381,11 @@ function ArtHold() {
 
 function Checks() {
   const rows = [
-    { icon: <FileCheck2 size={20} />, title: "See every price check", href: "#studio/proof" },
-    { icon: <FileCode2 size={20} />, title: "Code matches the chain", href: `${REPO}#three-minutes-try-it-and-verify-it` },
-    { icon: <TestTubes size={20} />, title: "Tested and stress-tested", href: `${REPO}#how-to-run` },
-    { icon: <Scale size={20} />, title: "Watch the guard refuse", href: `${REPO}#the-guard-refusing-on-chain` },
+    // Each row opens the page that shows what its words promise, inside the app.
+    { icon: <FileCheck2 size={18} />, title: "See the live price check", href: "#guard" },
+    { icon: <FileCode2 size={18} />, title: "Code matches the chain", href: "#studio/proof" },
+    { icon: <TestTubes size={18} />, title: "Tested and stress-tested", href: "#studio/proof/receipts" },
+    { icon: <Scale size={18} />, title: "Watch the guard refuse", href: "#studio/lab/gap" },
   ];
   return (
     <section className="home-sec checks-sec" id="check">
@@ -391,7 +403,7 @@ function Checks() {
                 <a className="check-row" href={t.href} {...(ext ? { target: "_blank", rel: "noreferrer" } : {})}>
                   <span className="check-ico">{t.icon}</span>
                   <b>{t.title}</b>
-                  {ext ? <ArrowUpRight size={16} /> : <ArrowRight size={16} />}
+                  {ext ? <ArrowUpRight size={14} /> : <ArrowRight size={14} />}
                 </a>
               </li>
             );
@@ -404,11 +416,11 @@ function Checks() {
 
 const FAQ: [string, string][] = [
   ["What is sMAG7?", `A token on Stellar testnet that follows seven US stocks in equal parts, rebalanced every ${DEPLOY.config.rebalance_interval / 86400} days. It is a price exposure, not shares, and nothing here has real value.`],
-  ["Who holds my money?", "Your test USDC and sMAG7 sit in your own Stellar account. A buy order parks the USDC in the vault contract until it fills or you cancel; once filled, it joins the pool that sMAG7 is a claim on. The admin can pause new buys and pool deposits, not cancels or sells, but the same team runs the price relays, and nothing fills without prices."],
-  ["When can I buy?", "While the US market is open 24/5: Sun 20:00 to Fri 20:00 New York, NYSE holidays off. When it is closed, practice trades work at any hour."],
-  ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee. You can cancel until that price arrives.`],
-  ["What if one price source is wrong?", `Coinbase, Binance and Arbitrum. In regular hours any two must agree within ${gapLimit() / 100}%, so one bad source cannot move or stop the price alone. Outside them Coinbase and Binance must both agree. One relayer posts all three today.`],
-  ["Who is on the other side?", "A pool of test cash. The people who fund it gain when the index falls and lose when it rises."],
+  ["Who holds my money?", "Your own Stellar account holds your test USDC and sMAG7. Open orders wait in the vault. A filled buy joins the pool that sMAG7 is a claim on. We can pause new buys and pool deposits, not sells or cancels. We run the price relay, and nothing fills without prices."],
+  ["When can I buy?", "While the US market is open 24/5: Sun 20:00 to Fri 20:00 New York, NYSE holidays off. When it is closed, you can queue a buy for the next open."],
+  ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee each way. You can cancel until that price arrives.`],
+  ["What if one price source is wrong?", `In regular hours, any two of Coinbase, Binance and Arbitrum must agree within ${gapLimit() / 100}%. Outside them, Coinbase and Binance must both agree, so one missing source pauses fills. One relayer posts all three today.`],
+  ["Who is on the other side?", "A pool of test cash. The people who fund it gain when the index falls and lose when it rises. If the pool ever runs short, buys are refunded and sellers share what is left instead of the full price."],
 ];
 
 function Faq() {
@@ -420,11 +432,11 @@ function Faq() {
       <div className="faq-list">
         {FAQ.map(([q, a], i) => (
           <div key={q} className={`faq-item ${open === i ? "on" : ""}`}>
-            <button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i}>
+            <button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} aria-controls={`faq-a${i}`}>
               <span>{q}</span>
               <i>{open === i ? <Minus size={15} /> : <Plus size={15} />}</i>
             </button>
-            {open === i && <p>{a}</p>}
+            {open === i && <p id={`faq-a${i}`}>{a}</p>}
           </div>
         ))}
       </div>

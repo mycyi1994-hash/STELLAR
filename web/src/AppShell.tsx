@@ -10,10 +10,9 @@ const TABS = [
   { id: "studio", label: "Studio", icon: <Shapes size={20} /> },
 ];
 const current = () => {
-  const h = location.hash;
-  if (h.startsWith("#studio")) return "studio";
-  const t = TABS.find((x) => h === `#${x.id}` || h.startsWith(`#${x.id}/`));
-  return t ? t.id : "market";
+  // Same reading as App's tabOf: the first part of the route, in any case.
+  const first = location.hash.slice(1).toLowerCase().split("/")[0];
+  return TABS.some((t) => t.id === first) ? first : "market";
 };
 
 export function AppShell() {
@@ -27,12 +26,12 @@ export function AppShell() {
   return (
     <div className="app app-shell" data-tab={tab}>
       <header className="top">
-        <a className="brand" href="./" aria-label="Orbit7">
+        <a className="brand" href="./" aria-label="Orbit7 home">
           <img src="./logo.svg" alt="" width={28} height={28} />
           <span>Orbit7</span>
         </a>
         <nav className="tabs" aria-label="Sections">{items}</nav>
-        <div className="top-end"><span className="market-network"><span />Testnet</span></div>
+        <div className="top-end"><span className="market-network"><span />Testnet<em>· no real money</em></span></div>
       </header>
       <main className="view" aria-busy="true">
         <p className="shell-note" role="status">Opening {TABS.find((t) => t.id === tab)!.label}…</p>
