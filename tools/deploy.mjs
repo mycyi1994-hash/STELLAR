@@ -125,7 +125,13 @@ if (KEEP) {
   if (!existsSync(out)) throw new Error("--keep-feeds needs an existing deployments/testnet.json");
   const old = JSON.parse(readFileSync(out, "utf8"));
   ({ clock, indexRelay, backupRelay, checkRelay } = old.contracts);
-  if (KEEP_GUARD) kept = { id: old.contracts.guard, cfg: old.guard };
+  if (KEEP_GUARD) {
+    kept = { id: old.contracts.guard, cfg: old.guard };
+    // The vault reads the verdict and the pricing sources in one call, which guards deployed before
+    // it was added do not have: such a vault would fail every settle.
+    if (typeof (await client(net, kept.id)).verdict_and_sources !== "function")
+      throw new Error(`the kept guard ${kept.id} has no verdict_and_sources, which this vault calls: deploy a new guard (drop --keep-guard)`);
+  }
   if (!backupRelay) {
     const local = identity(LOCAL.backup);
     backupRelay = relay(BINANCE_NAME, local);
