@@ -77,7 +77,8 @@ export async function buyUsdc(d, kp, dollars, maxXlm = dollars * 2.5) {
   const me = kp.publicKey();
   const horizon = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${me}`)).json();
   const trusted = (horizon.balances ?? []).some((b) => b.asset_code === d.usdc.code && b.asset_issuer === d.usdc.issuer);
-  const b = new TransactionBuilder(await server.getAccount(me), { fee: "10000", networkPassphrase: d.passphrase });
+  // A max fee of 0.2 XLM: testnet fees surge (on 21 Dec a purchase at 0.001 XLM was never included).
+  const b = new TransactionBuilder(await server.getAccount(me), { fee: "2000000", networkPassphrase: d.passphrase });
   if (!trusted) b.addOperation(Operation.changeTrust({ asset: usdc }));
   b.addOperation(
     Operation.pathPaymentStrictReceive({

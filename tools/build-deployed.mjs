@@ -19,8 +19,8 @@ import quorum from "../deployments/quorum-proof.json" with { type: "json" };
 import backing from "../deployments/backing-testnet.json" with { type: "json" };
 
 const STUDIO_COMMIT = "d31a8bcc7873373a6356e088b2cd3e47098a0b60";
-// The 18 Dec market deployment's code (unchanged in contracts/ from then to this commit).
-const MARKET_COMMIT = "c9d779b919edb80d2ea211f6b8fa9f3f399828ad";
+// The 21 Dec market deployment's code.
+const MARKET_COMMIT = "896a29a8d2d77cec6ac4ff3c249328cdc77c468f";
 const root = fileURLToPath(new URL("../", import.meta.url));
 process.chdir(root);
 const dir = "target/wasm32v1-none/release";
@@ -44,10 +44,10 @@ if (!/^stellar 30\.0\.1\b/m.test(version))
   throw Error("Use Stellar CLI 30.0.1 with additional-libs");
 const market = {
   clock: "88f764fb6e2814aeb7564ba70b88b20d426731f4da2d9b7b4abdb5272a95389f",
-  guard: "0f9c0a46e6655dc84de29a62fede8a94eb459ec10daeaa16dec2f54c8ca7127d",
-  navfeed: "bdb3a95f67c125678868e9548303dc497d0235666a6e423c299558730276c0a6",
-  index: "bf10d0d9eef781cda6b1f2f39e4b49b82359aa99083a21095730ea35a5faec2e",
-  oracle: "d841c5e2a665c7cf8cf26dce9591a4b1c0c7f5b446ff4519a64235234e477523",
+  guard: "af45f681bb317e74be0316a877b430968cd0fd591b7cefa5086917c275318e4a",
+  navfeed: "bff78a25a067e5083d2d06fc1f6c6a9b2bfee809e922032812a1d9dc6f5ce3b2",
+  index: "75df64ee024430be7cb959186882be811c8d018ef247af984ae4860a4be50cf6",
+  oracle: "bae8e0720cfbe768496b813e486fee5ec76ff4550ab0b8a15989315f2f642d54",
 };
 function worktree(commit) {
   const t = "target/at-" + commit.slice(0, 7);
