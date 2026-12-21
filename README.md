@@ -10,12 +10,12 @@ We found no contract on Stellar that says whether the US market is open, and Cha
 
 | Piece | What it does | Check it |
 | --- | --- | --- |
-| **MarketClock** | The NYSE calendar as a contract: 24/5 sessions, holidays and early closes for 2026–2035. `status()` and `status_at(t)`; no admin, no storage | [`CDURDFNF…Y2Y7`](https://stellar.expert/explorer/testnet/contract/CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7); tested day by day against `exchange_calendars` |
-| **PriceGuard** | A stock price only when the market is open and two fresh sources agree within 3%: Coinbase's Chainlink NAV on Base, Binance's tokenized-stock market, Chainlink on Arbitrum (regular hours only). In regular hours one source that is down or wrong cannot stop or move a price alone. **Outside regular hours only Coinbase and Binance vote, and both must be live and agree.** USDC must be within 2% of $1 on Reflector; a relay whose relayer or move limit changed loses its vote. `prices()` refuses with a named error; `verdict()` says why | [`CCOOHQG7…VQ2U`](https://stellar.expert/explorer/testnet/contract/CCOOHQG7WGRIT3R7NAII3MEJDSSNJCSMX5GL2UYLTGWT5I66OCKQVQ2U); [refusals on-chain](docs/evidence.md) |
+| **MarketClock** | The NYSE calendar as a contract: 24/5 sessions, holidays and early closes for 2026–2035. `status()` and `status_at(t)`; no admin, no storage | [`CBOGTZQE…HYMA`](https://stellar.expert/explorer/testnet/contract/CBOGTZQEKSZYD6EJMTPUW724BUIAMOWJP6RFCGB47VCJHIVFUYQVHYMA); tested day by day against `exchange_calendars` |
+| **PriceGuard** | A stock price only when the market is open and two fresh sources agree within 3%: Coinbase's Chainlink NAV on Base, Binance's tokenized-stock market, Chainlink on Arbitrum (regular hours only). In regular hours one source that is down or wrong cannot stop or move a price alone. **Outside regular hours only Coinbase and Binance vote, and both must be live and agree.** USDC must be within 2% of $1 on Reflector; a relay whose relayer or move limit changed loses its vote. `prices()` refuses with a named error; `verdict()` says why | [`CB4PBHIU…MIIL`](https://stellar.expert/explorer/testnet/contract/CB4PBHIUEHTOB5AFZ5XJQJI3LJURSRKYKYT4W76WPLAZGQ3QWAAPMIIL); [refusals on-chain](docs/evidence.md) |
 | **NavFeed** | What the vault pays for one sMAG7 now, as a SEP-40 price, and nothing while the guard refuses. Our Blend v2 pool uses it as its oracle, so Blend stops borrowing against a closed or disputed price | [`CC5SNXIP…4A52`](https://stellar.expert/explorer/testnet/contract/CC5SNXIPDFOD74KKID2LLDLVDA7R6RZ6TPZ3PVEESXWIQNRPBZPY4A52); [a recorded loan](docs/blend.md) |
 | **sMAG7 vault** (the demo) | Apple, Microsoft, NVIDIA, Amazon, Meta, Tesla and Alphabet in equal parts, in one SEP-41 token from $25. Orders fill at the next price the guard passes; liquidity providers take the other side | `npm run demo` |
 
-Also used: [Reflector](https://reflector.network) (USDC/USD), [Blend](https://blend.capital) v2 through its own factory and backstop, Stellar Registry (each contract named, each wasm published by hash), the Stellar DEX, Smart Account Kit passkeys and Stellar Wallets Kit. How an order moves through all of it: [docs/design.md](docs/design.md).
+Also used: [Reflector](https://reflector.network) (USDC/USD), [Blend](https://blend.capital) v2 through its own factory and backstop, Stellar Registry (names and wasm hashes for the 18 Dec contracts, [not the 21 Dec ones](#on-testnet)), the Stellar DEX, Smart Account Kit passkeys and Stellar Wallets Kit. How an order moves through all of it: [docs/design.md](docs/design.md).
 
 ## Judge path (5 minutes)
 
@@ -29,7 +29,7 @@ Also used: [Reflector](https://reflector.network) (USDC/USD), [Blend](https://bl
 
 **If the market is open** (Sunday 20:00 to Friday 20:00 New York, outside holidays): `npm run demo` makes a testnet account, buys $100 of sMAG7, waits for the fill at the next confirmed price, sells it back and links every transaction (about two minutes). Or in the [app](https://mycyi1994-hash.github.io/STELLAR/#market): **Create test account** (a passkey, no seed phrase), buy $100, and Portfolio links the fill. *Proves:* the whole loop on the live vault. A recorded fill after the regular close: [order](https://stellar.expert/explorer/testnet/tx/d61f354d7c555da2597ccca83568e6417aff65d70730195d2380bbaf85e6983e), [fill](https://stellar.expert/explorer/testnet/tx/15d7c03d4931311bf9150229c8fe34f8efc4eaffa26ee513784b53a4cd92b018).
 
-**Longer:** `npm run build:deployed && npm run verify` (Rust and Stellar CLI 30.0.1) checks every deployed wasm against this repo's build, resolves every Registry name and compares all stored prices with their source rounds. Every command: [docs/app.md](docs/app.md).
+**Longer:** `npm run build:deployed && npm run verify` (Rust and Stellar CLI 30.0.1) checks every deployed wasm against this repo's build, checks the 18 Dec Registry names and compares all stored prices with their source rounds. Every command: [docs/app.md](docs/app.md).
 
 ## Who it is for
 
@@ -48,34 +48,35 @@ Also used: [Reflector](https://reflector.network) (USDC/USD), [Blend](https://bl
 
 ## What you trust, and what is not done
 
-- **One relayer today.** Our relayer (`GAEE…XR6U`) copies prices to the three relays and must stay online. It posts all three, so two-of-three protects against a bad *source*, not a bad *relayer*: it could fake two prices. A relay refuses a back-dated price or a move over 30% in one post, but repeated posts can compound. `npm run verify` audits every stored price against its Chainlink round or Binance candle.
-- **Planned, not done:** after the 21 Dec redeploy, each relay will have its own relayer key and the guard will require the pinned key per relay, so one key can no longer post two votes. <!-- TODO redeploy: replace with what was deployed, the three keys and the guard id -->
+- **Three relayer keys, one operator.** Our relayer copies prices to the three relays and must stay online. Each relay has its own key (Coinbase `GAEE…XR6U`, Binance `GC36…ITRO`, Arbitrum `GB2C…MB2L`), each a separate GitHub Actions secret used only by that relay's job, and the guard pins all three, so one leaked key casts one vote and cannot price a stock alone. We hold all three keys: two-of-three protects against a bad source or one leaked key, not against us. A relay refuses a back-dated price, a move over 30% in one post and a second change in one ledger. `npm run verify` audits every stored price against its Chainlink round or Binance candle.
 - **The relay admin cannot swap the relayer.** The guard pins it with the move limit. A rotated relay loses its vote; with two rotated, every price stops (`#20`), so the admin can halt prices but not replace their source.
-- **Outside regular hours (about 73% of the 24/5 week) only Coinbase and Binance vote, and both must agree.** If either is down, or one Binance trade lands more than 3% from Coinbase on any stock, every order and the NavFeed price wait until they agree again. Binance's MSFT and AMZN markets trade about $0.2M a day, so a borrower could do that on purpose to delay a liquidation. *With the redeploy*, the Binance relay posts the median close of the last five traded minutes, so one trade moves one candle, not the price: it takes trades in three separate minutes. Over 6–20 Dec the newest close was more than 3% from that median in 3 minutes, all real moves on thousands of trades (TSLA −11% before the 7 Dec open), which the median followed within three minutes (`npm run median`). A sustained push still holds prices ([SECURITY.md](SECURITY.md)).
+- **Outside regular hours (about 73% of the 24/5 week) only Coinbase and Binance vote, and both must agree.** If either is down, or Binance trades more than 3% from Coinbase on any stock, every order and the NavFeed price wait until they agree again. The Binance relay posts the median close of the last five traded minutes, so one trade moves one candle, not the price: it takes trades in three separate minutes. Binance's MSFT and AMZN markets trade about $0.2M a day, so a borrower could still do that on purpose to delay a liquidation. Over 6–20 Dec the newest close was more than 3% from that median in 3 minutes, all real moves on thousands of trades (TSLA −11% before the 7 Dec open), which the median followed within three minutes (`npm run median`). A sustained push still holds prices ([SECURITY.md](SECURITY.md)).
 - **MarketClock knows the scheduled calendar only.** An unscheduled closure (such as a national day of mourning) reads as open; the guard then still needs two live sources that agree.
 - **If the relayer stops, orders wait.** It runs in this repository's GitHub Actions, each run queuing the next, with a [watchdog](.github/workflows/watchdog.yml) every 15 minutes that restarts it and opens an issue if that fails. Orders can be cancelled while they wait.
 - **This is not legal to offer as is.** A synthetic stock exposure is a regulated product in most countries; a real launch needs a licensed operator. The vault takes no fee, and LPs are unhedged.
 - **Unaudited.** Scout static analysis, fuzzing and the contract tests, not an audit. The vault admin can pause buys and LP deposits; sells, cancels and withdrawals cannot be paused. The sMAG7 token is our own SEP-41 code, not a library's.
-- **Studio** (the app's fourth tab) is a builder playground deployed separately, on the previous 17 Dec guard, not the live one ([docs/studio.md](docs/studio.md)). Nothing above depends on it.
+- **Studio** (the app's fourth tab) is a builder playground deployed separately, on an older 17 Dec guard, not the live one ([docs/studio.md](docs/studio.md)). That guard's relays have not been posted since 21 Dec, so Studio vaults fill no orders. Nothing above depends on it.
 
 [SECURITY.md](SECURITY.md) has the threat model; [docs/evidence.md](docs/evidence.md) every recorded transaction.
 
 ## On testnet
 
-| Contract | ID | Stellar Registry |
-| --- | --- | --- |
-| Vault and sMAG7 token (SEP-41) | [`CCQOOWDV…NV2Z`](https://stellar.expert/explorer/testnet/contract/CCQOOWDVIDRA4SRN7CGD2ZUCWGX262KK7AOK5FMFU6MMVA2MYLNUNV2Z) | `unverified/orbit7-smag7` |
-| PriceGuard | [`CCOOHQG7…VQ2U`](https://stellar.expert/explorer/testnet/contract/CCOOHQG7WGRIT3R7NAII3MEJDSSNJCSMX5GL2UYLTGWT5I66OCKQVQ2U) | `unverified/orbit7-price-guard` |
-| MarketClock | [`CDURDFNF…Y2Y7`](https://stellar.expert/explorer/testnet/contract/CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7) | `unverified/orbit7-market-clock` |
-| Coinbase price relay, Chainlink NAV on Base (SEP-40) | [`CANBACWN…SVSL`](https://stellar.expert/explorer/testnet/contract/CANBACWNDI3GIWZ6BGT7RO6S55HWBYZURVG34NTHCC7TOBEO3VS3SVSL) | `unverified/orbit7-index-relay` |
-| Binance price relay, bStocks last traded minute (SEP-40) | [`CAD4SQCF…QGZG`](https://stellar.expert/explorer/testnet/contract/CAD4SQCFSOLV4LL3CEP4HKURZ6U22OEOMN27DWXJJMHE5YJXKKECQGZG) | `unverified/orbit7-binance-relay` |
-| Arbitrum price relay, Chainlink price on Arbitrum (SEP-40) | [`CCEGMZ5F…WCDE`](https://stellar.expert/explorer/testnet/contract/CCEGMZ5FDSKCNWMFTEZVN6W6ZKK2XMDO6DE4YY54NFCOWSFC3UWUWCDE) | `unverified/orbit7-check-relay` |
-| NavFeed, sMAG7's price for lenders (SEP-40) | [`CC5SNXIP…4A52`](https://stellar.expert/explorer/testnet/contract/CC5SNXIPDFOD74KKID2LLDLVDA7R6RZ6TPZ3PVEESXWIQNRPBZPY4A52) | `unverified/orbit7-navfeed` |
-| Blend pool "Orbit7 sMAG7" (Blend's code, our pool) | [`CAG7FR6J…WJB3`](https://stellar.expert/explorer/testnet/contract/CAG7FR6JUVQ5JRI26XO7RBJNMDII444KTHSJWON6OWAVGA6R2EK7WJB3) | — |
-| Reflector USDC/USD oracle (not ours) | [`CCYOZJCO…RN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) | — |
-| USDC, Circle's testnet issuer (not ours) | [`CBIELTK6…DAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) | — |
+| Contract | ID |
+| --- | --- |
+| Vault and sMAG7 token (SEP-41) | [`CAOQYHXJ…NBMJ`](https://stellar.expert/explorer/testnet/contract/CAOQYHXJ3I62BFO4LXKVIQYICJHZONXEG3UYTVLQZXULGF35V4GRNBMJ) |
+| PriceGuard | [`CB4PBHIU…MIIL`](https://stellar.expert/explorer/testnet/contract/CB4PBHIUEHTOB5AFZ5XJQJI3LJURSRKYKYT4W76WPLAZGQ3QWAAPMIIL) |
+| MarketClock | [`CBOGTZQE…HYMA`](https://stellar.expert/explorer/testnet/contract/CBOGTZQEKSZYD6EJMTPUW724BUIAMOWJP6RFCGB47VCJHIVFUYQVHYMA) |
+| Coinbase price relay, Chainlink NAV on Base (SEP-40) | [`CBJFL5SD…SOB3`](https://stellar.expert/explorer/testnet/contract/CBJFL5SDCPH7DZBI3CKVBIDVU7CTJEVROZ5RWNSLFKVVDGLIVTMJSOB3) |
+| Binance price relay, bStocks median of the last five traded minutes (SEP-40) | [`CCPHB7PE…KV62`](https://stellar.expert/explorer/testnet/contract/CCPHB7PETS7WI2MJURD3I2RDF3ZXQFT4Z4OCCE5O62BRH6MERUOBKV62) |
+| Arbitrum price relay, Chainlink price on Arbitrum (SEP-40) | [`CCRGSUCJ…KOGM`](https://stellar.expert/explorer/testnet/contract/CCRGSUCJ2OW2CGSETAMKNKUCI3KORTCWKXLHPFCPQ2TBWTZ5MZEAKOGM) |
+| NavFeed, sMAG7's price for lenders (SEP-40) | [`CC5SNXIP…4A52`](https://stellar.expert/explorer/testnet/contract/CC5SNXIPDFOD74KKID2LLDLVDA7R6RZ6TPZ3PVEESXWIQNRPBZPY4A52) |
+| Blend pool "Orbit7 sMAG7" (Blend's code, our pool) | [`CAG7FR6J…WJB3`](https://stellar.expert/explorer/testnet/contract/CAG7FR6JUVQ5JRI26XO7RBJNMDII444KTHSJWON6OWAVGA6R2EK7WJB3) |
+| Reflector USDC/USD oracle (not ours) | [`CCYOZJCO…RN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
+| USDC, Circle's testnet issuer (not ours) | [`CBIELTK6…DAMA`](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA) |
 
-All IDs and configurations are in [`deployments/testnet.json`](deployments/testnet.json), Registry names and transactions in [`deployments/registry-testnet.json`](deployments/registry-testnet.json). `unverified/` is the Registry's open testnet namespace, usable without a governance vote; `npm run verify` checks each name's wasm against this repo's build. This is the eighth vault; earlier ones were replaced on 15, 17 and 18 Dec 2026 as the guard and the pool's rules changed, are paused for buys, and still let holders sell.
+All IDs and configurations are in [`deployments/testnet.json`](deployments/testnet.json). This is the ninth vault; earlier ones were replaced on 15, 17, 18 and 21 Dec 2026 as the guard and the pool's rules changed. Their relays are no longer posted, so they fill no orders (checked on 21 Dec: each holds with `#5`, stale price). The 18 Dec contracts can no longer be administered: their admin key was lost when a dev container was replaced, so the 21 Dec market has a new admin (`GCC3…DZIW`).
+
+**Stellar Registry.** The `unverified/orbit7-*` names and wasm versions ([`deployments/registry-testnet.json`](deployments/registry-testnet.json)) were published by the 18 Dec admin and still point to the 18 Dec contracts and code. Only that lost key can move them, so they do not name the 21 Dec contracts. `npm run verify` checks them as the record of the 18 Dec deployment. `unverified/` is the Registry's open testnet namespace, usable without a governance vote.
 
 ## Timeline
 
