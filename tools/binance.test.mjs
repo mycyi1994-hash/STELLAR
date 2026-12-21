@@ -43,3 +43,24 @@ test("the relay's label names its rule", () => {
   assert.equal(binanceMode(BINANCE_LAST_NAME), "last");
   assert.throws(() => binanceMode("Chainlink"), /not a Binance relay label/);
 });
+
+test("after a reopening the median takes nothing from the closure", () => {
+  const open = Date.UTC(2026, 11, 21, 1, 0); // Sunday 20 Dec, 20:00 New York
+  const c = (min, close, trades = 3) => [open + min * 60_000, "1", "1", "1", String(close), "1", open + min * 60_000 + 59_999, "1", trades];
+  const weekend = [c(-90, 90), c(-40, 90), c(-12, 91), c(-2, 91)];
+  const at = (klines) => postFrom(klines, open + 60 * 60_000);
+  // Still closed: the weekend's own median, as before.
+  assert.equal(at(weekend).price, usd(90));
+  // One, then two traded minutes of the new session, then five.
+  assert.deepEqual([at([...weekend, c(0, 100)]).price, at([...weekend, c(0, 100)]).minutes], [usd(100), 1]);
+  assert.deepEqual([at([...weekend, c(0, 100), c(3, 101)]).price, at([...weekend, c(0, 100), c(3, 101)]).minutes], [usd(100), 2]);
+  assert.equal(at([...weekend, c(0, 100), c(3, 101), c(4, 102), c(6, 103), c(9, 104)]).price, usd(102));
+});
+
+test("09:30 and 16:00 New York do not cut the window: the session runs on", () => {
+  for (const [h, m] of [[14, 30], [21, 0], [1, 0]]) {
+    const t = Date.UTC(2026, 11, 22, h, m);
+    const c = (min, close) => [t + min * 60_000, "1", "1", "1", String(close), "1", t + min * 60_000 + 59_999, "1", 3];
+    assert.equal(postFrom([c(-4, 1), c(-3, 2), c(-2, 3), c(-1, 4), c(0, 5)], t + 120_000).minutes, 5);
+  }
+});
