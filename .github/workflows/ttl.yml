@@ -1,0 +1,40 @@
+# Extends the time to live of every contract in deployments/*.json (tools/ttl.mjs): instances, code,
+# and the balances, LP shares and quotes that nothing else renews. Without it a contract nobody
+# calls is archived, and the app and the read-only checks find nothing. Anyone may extend an entry,
+# so it uses no secret: it funds a throwaway account with Friendbot. It extends to about 115 days
+# whatever has less than about 104 left, so a missed or late week costs nothing.
+name: ttl
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+  # New contracts start with a few days of life.
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ttl.yml
+      - tools/ttl.mjs
+      - deployments/*.json
+concurrency:
+  group: ttl
+permissions:
+  contents: read
+jobs:
+  extend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts -w tools
+      - name: Extend
+        run: |
+          set +e
+          node tools/ttl.mjs > ttl.txt 2>&1
+          code=$?
+          cat ttl.txt
+          { echo '```'; cat ttl.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

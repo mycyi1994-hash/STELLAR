@@ -5,10 +5,12 @@
   "description": "Relayer, verifier, demo and deploy scripts for Orbit7 on Stellar testnet",
   "scripts": {
     "relay": "node relay.mjs --loop",
+    "relay:keep": "node keep-relaying.mjs",
     "relay:once": "node relay.mjs",
     "relay:dry": "node relay.mjs --dry",
     "verify": "node verify.mjs",
     "watchdog": "node watchdog.mjs",
+    "ttl": "node ttl.mjs",
     "demo": "node demo.mjs",
     "scenarios": "node scenarios.mjs",
     "blend": "node blend.mjs",
