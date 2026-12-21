@@ -4,7 +4,9 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "17 15 * * 1-5" # weekdays during US hours: check the live deployment too
+    # Weekdays, 10:17 New York in winter: check the live deployment too. GitHub can start it hours
+    # late (on 21 Dec 2026 it ran at 17:35 New York), so a job that needs regular hours checks them.
+    - cron: "17 15 * * 1-5"
 
 jobs:
   contracts:
@@ -107,9 +109,9 @@ jobs:
   # (e2e failed on 29 of 30 pushes to main). Now:
   #   e2e       every push and PR: the specs that block all network requests (practice, Studio,
   #             directory, lab, operations), so a red run means the code broke, not testnet.
-  #   e2e-live  weekdays at 15:17 UTC (10:17 New York, regular hours) and by hand: app.spec.ts on the
-  #             live contracts, with real orders (E2E_TRADE=1). On a holiday the order cannot fill,
-  #             so the spec places and cancels it. Run it by hand during US hours to see a fill.
+  #   e2e-live  on the weekday schedule and by hand: app.spec.ts on the live contracts, with real
+  #             orders (E2E_TRADE=1). It needs no particular hour: while the market is closed the
+  #             order cannot fill, so the spec places and cancels it.
   e2e:
     runs-on: ubuntu-latest
     steps:
@@ -147,7 +149,9 @@ jobs:
         run: npm run e2e -w web -- e2e/app.spec.ts
 
   scenarios:
-    # Needs the market in session, so only on the weekday schedule or by hand.
+    # On the weekday schedule or by hand. Steps 3 and 7 fill only while all three sources vote, so
+    # outside regular NYSE hours (09:30 to 16:00 New York) it does not run and says so: a warning on
+    # the run and "skipped" on the step, not a pass. A scheduled run that starts late ends up here.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -156,8 +160,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
+      - name: Is it regular NYSE hours?
+        id: hours
+        run: |
+          code=0; node tools/session.mjs --regular || code=$?
+          case $code in
+            0) echo "regular=1" >> "$GITHUB_OUTPUT" ;;
+            3)
+              note="Guard scenarios NOT run: started $(TZ=America/New_York date '+%a %H:%M') New York, outside regular NYSE hours. Start ci by hand between 09:30 and 15:50."
+              echo "::warning title=Scenarios not run::$note"
+              echo "$note" >> "$GITHUB_STEP_SUMMARY" ;;
+            *) exit $code ;;
+          esac
+      - if: steps.hours.outputs.regular
+        run: npm ci
       - name: The guard refuses on-chain (private copy, scripted prices)
+        if: steps.hours.outputs.regular
         run: npm run scenarios
 
   live:
