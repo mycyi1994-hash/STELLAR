@@ -10,6 +10,7 @@ import { isClosed, marketNotice, type MarketNotice } from "./marketStatus";
 import { Head } from "./ui";
 import { Badge, Pt } from "./viz";
 import { GapChart, GapScale } from "./guardChart";
+import { stepLabel } from "./stepLabel.ts";
 
 const MAX_AGE = DEPLOY.guard.max_age;
 const RELAYER_LABEL = RELAYER_KEYS === 1 ? "One relayer" : "Three relayer keys";
@@ -637,13 +638,7 @@ function Fold({ head, children, className = "" }: { head: ReactNode; children: R
 }
 
 /* ---------- the guard tested on-chain (npm run scenarios) ---------- */
-// What each scripted step did, in plain words; the outcome is the icon. Every fact the raw step
-// carries (regular hours, the unit test, the $200 limit, which app call) is in the visible label.
-const STEP_LABEL = [
-  "Price from before the open (unit test)", "All sources agree", "Coinbase 10% off, regular hours", "All three apart", "An app asks: sources apart", "Back within 3%",
-  "No price for 65 s", "Coinbase down, regular hours", "Over the holding cap", "$250 order, $200 max", "USDC at $0.96", "An app asks: USDC at $0.96", "USDC back at $1",
-  "Arbitrum feed swapped", "Binance feed swapped", "Feeds restored",
-];
+// What each step did is its label (stepLabel.ts); the outcome is the icon.
 
 type Outcome = { icon: ReactNode; tone: string; word: string };
 function outcome(got: string): Outcome {
@@ -704,7 +699,7 @@ function Proof() {
             <>
               <span className="proof-n">{i + 1}</span>
               <span className={`proof-ico ${o.tone}`}>{o.icon}</span>
-              <b>{STEP_LABEL[i] ?? st.step}</b>
+              <b>{stepLabel(st) ?? st.step.trim()}</b>
               <small className="proof-er">
                 <span>Expected {want.word.toLowerCase()}</span> → <span className={st.ok ? "hit" : "miss"}>{o.word} {st.ok ? <Check size={13} strokeWidth={3} aria-label="as expected" /> : <X size={13} strokeWidth={3} aria-label="not as expected" />}</span>
               </small>

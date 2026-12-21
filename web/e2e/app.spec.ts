@@ -7,6 +7,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Keypair, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json" with { type: "json" };
+import scenarios from "../../deployments/scenarios-testnet.json" with { type: "json" };
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -53,7 +54,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".gap-bar")).toHaveCount(7);
   await expect(page.locator(".hero-word")).toBeVisible();
   await expect(page.locator(".cal-grid:not(.skel)")).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".proof li")).toHaveCount(16);
+  await expect(page.locator(".proof li")).toHaveCount(scenarios.steps.length);
   await expect(page.locator(".contracts li")).toHaveCount(8);
 
   await tab(page, "Pool");
