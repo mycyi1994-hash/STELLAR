@@ -1,9 +1,12 @@
 // sMAG7 as collateral on Blend (testnet): a Blend v2 pool, deployed through Blend's own pool factory
 // and backstop, that lends Blend's testnet USDC against sMAG7 priced by NavFeed (the vault's NAV,
-// only while PriceGuard accepts the prices).
+// only while PriceGuard accepts the prices). The same pool also takes a tokenized stock: a test
+// AAPL token that this script issues itself (no real token, no backing), to show that NavFeed can
+// price any issuer's stock token as Blend collateral.
 //
 //   node blend.mjs            set up the pool (resumes; state in deployments/blend-testnet.json)
-//   node blend.mjs --demo     a new account buys sMAG7, posts it as collateral and borrows USDC
+//   node blend.mjs --demo     a new account buys sMAG7, posts it as collateral and borrows USDC, then
+//                             borrows against test AAPL the script's issuer gives it
 //
 // What a Blend pool needs before it lends: a backstop of BLND:USDC LP tokens large enough that
 // blnd^4 * usdc >= 100k^5 (Blend's threshold). Blend's testnet faucet gives 5,000 BLND and 1,000
@@ -27,6 +30,7 @@ const BLEND = {
 const S7 = 10_000_000n; // 7 decimals, Blend's scalar and both tokens'
 const LP_TARGET = 23_000n * S7; // about 185k BLND + 14k USDC underlying: over Blend's threshold
 const SUPPLY_USDC = 20_000n * S7;
+const STOCK = { code: "AAPLtest", ticker: "AAPL" };
 
 const d = deployment();
 const server = new rpc.Server(d.rpcUrl);
@@ -149,13 +153,32 @@ async function setup() {
   state.admin = A;
   state.blend = BLEND;
   state.vault = d.contracts.vault;
-  // NavFeed prices this vault's sMAG7 for Blend and both testnet USDCs at $1.
+  // The stand-in for an issuer's stock token: one test unit counts as one AAPL share.
+  if (!state.stock) {
+    const issuer = localKey("stock-issuer.json");
+    await friendbot(issuer.publicKey()).catch(() => {});
+    const asset = new Asset(STOCK.code, issuer.publicKey());
+    const token = asset.contractId(d.passphrase);
+    const built = new TransactionBuilder(await server.getAccount(issuer.publicKey()), { fee: "10000", networkPassphrase: d.passphrase })
+      .addOperation(Operation.createStellarAssetContract({ asset }))
+      .setTimeout(60)
+      .build();
+    const tx = await server.prepareTransaction(built);
+    tx.sign(issuer);
+    const sent = await server.sendTransaction(tx);
+    const res = await server.pollTransaction(sent.hash, { attempts: 30 });
+    if (res.status !== "SUCCESS") throw new Error(`stock token contract ${res.status}`);
+    state.stock = { ...STOCK, issuer: issuer.publicKey(), token, deploy: sent.hash, note: "issued by tools/blend.mjs for this test; not a real security and not backed by one" };
+    save();
+  }
+  // NavFeed prices this vault's sMAG7 and the test stock for Blend, and both testnet USDCs at $1.
   state.navfeed ??=
     process.env.NAVFEED_ID ||
     execFileSync(
       "stellar",
       ["contract", "deploy", "--wasm", "target/wasm32v1-none/release/orbit7_navfeed.wasm", "--source", "orbit7-blend",
-        "--network", "testnet", "--", "--vault", d.contracts.vault, "--dollars", JSON.stringify([BLEND.USDC, d.contracts.usd])],
+        "--network", "testnet", "--", "--vault", JSON.stringify(d.contracts.vault), "--dollars", JSON.stringify([BLEND.USDC, d.contracts.usd]),
+        "--guard", d.contracts.guard, "--stocks", JSON.stringify([{ token: state.stock.token, ticker: STOCK.ticker }])],
       { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
     ).trim();
   save();
@@ -194,10 +217,12 @@ async function setup() {
   console.log(`pool ${state.pool}`);
   const pool = await sign(state.pool);
 
-  // 3. Reserves: sMAG7 is collateral only (counts at 50% of its value); USDC can be borrowed.
+  // 3. Reserves: sMAG7 and the test stock are collateral only (each counts at 50% of its value); USDC
+  // can be borrowed.
   const reserves = [
     [d.contracts.vault, { index: 0, decimals: 7, c_factor: 5_000_000, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap: 1_000_000n * S7, enabled: true }],
     [BLEND.USDC, { index: 1, decimals: 7, c_factor: 0, l_factor: 9_500_000, util: 8_000_000, max_util: 9_500_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000, reactivity: 20, supply_cap: 10_000_000n * S7, enabled: true }],
+    [state.stock.token, { index: 2, decimals: 7, c_factor: 5_000_000, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap: 10_000n * S7, enabled: true }],
   ];
   state.reserves ??= {};
   for (const [asset, metadata] of reserves) {
@@ -312,6 +337,30 @@ async function demo() {
     requests: [{ request_type: 5, address: BLEND.USDC, amount: borrow / 2n }],
   });
   step(`repay ${usd(borrow / 2n)} USDC`, repay.hash);
+  // The same loan against a tokenized stock: the issuer gives this account 2 test AAPL.
+  const issuer = localKey("stock-issuer.json");
+  const stock = new Asset(state.stock.code, state.stock.issuer);
+  const trust = new TransactionBuilder(await server.getAccount(me), { fee: "10000", networkPassphrase: d.passphrase })
+    .addOperation(Operation.changeTrust({ asset: stock }))
+    .setTimeout(60)
+    .build();
+  trust.sign(kp);
+  await server.pollTransaction((await server.sendTransaction(trust)).hash, { attempts: 30 });
+  step(`receive 2 ${stock.code} from the test issuer`, await pay(issuer, me, [[stock, "2"]]));
+  const px = big((await (await client(d, state.navfeed)).lastprice({ asset: { tag: "Stellar", values: [state.stock.token] } })).result?.price ?? 0);
+  if (px === 0n) throw new Error("NavFeed has no AAPL price now");
+  const worth = (2n * S7 * px) / 100_000_000n;
+  const lend = (worth * 40n) / 100n;
+  const s = await send(pool, "submit", {
+    from: me,
+    spender: me,
+    to: me,
+    requests: [
+      { request_type: 2, address: state.stock.token, amount: 2n * S7 },
+      { request_type: 4, address: BLEND.USDC, amount: lend },
+    ],
+  });
+  step(`post 2 ${stock.code} ($${usd(worth)} at the guard's AAPL price) and borrow ${usd(lend)} USDC`, s.hash);
   const positions = (await pool.get_positions({ address: me })).result;
   out.positions = JSON.parse(JSON.stringify(positions, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
   state.demo = { at: new Date().toISOString(), ...out };

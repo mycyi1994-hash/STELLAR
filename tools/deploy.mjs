@@ -169,11 +169,13 @@ if (!kept && new Set(ROLES.map((r) => relayers[r])).size !== 3)
       "(--hand-over-primary/--hand-over-backup/--hand-over-check for kept relays, --relayer-primary/--relayer-backup/--relayer-check for new ones)",
   );
 
-// Two of three sources must agree within 3%. Over 30 Nov to 12 Dec (data/gap-history.json and
-// data/backup-history.json), Coinbase and Binance differed by at most 0.66% in 99% of regular-hours
-// minutes and 0.64% outside them, and the oldest last Binance trade across the seven stocks was
-// 40 minutes. With backup_max_age an hour, the rule would have held 0% of regular-hours minutes and
-// 0.01% of the rest (one minute).
+// Two of three sources must agree within 1%. Replayed over 10 Aug to 18 Dec 2026, the rule would have
+// held 0.02% of regular-hours minutes and 0.34% of the rest; at 3% it would have held 0% and 0.09%,
+// and let one wrong source move a two-vote price three times as far. The oldest last Binance trade
+// across the seven stocks from 30 Nov to 12 Dec was 40 minutes, so backup_max_age is an hour.
+//
+// The Coinbase NAV round may be at most primary_max_age old: 26 hours, its 24-hour heartbeat and two
+// hours for a late one. Over the same replay it was never more than 23.7 hours old in regular hours.
 //
 // The check source (Chainlink on Arbitrum, 0.5% deviation, 24 h heartbeat) votes only in regular
 // hours, with a round at most check_max_age old: 26 hours, the heartbeat and two hours for a late
@@ -194,8 +196,9 @@ const guardCfg = kept?.cfg ?? {
   primary: indexRelay,
   backup: backupRelay,
   check: checkRelay,
-  max_gap_bps: 300,
+  max_gap_bps: 100,
   max_age: 300,
+  primary_max_age: 93600,
   backup_max_age: 3600,
   check_max_age: 93600,
   pins: {

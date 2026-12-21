@@ -116,7 +116,7 @@ for (const [key, relayId] of [["index", d.contracts.indexRelay], ["check", d.con
 const guard = await client(d, d.contracts.guard);
 const g = (await guard.config()).result;
 console.log(`\nguard ${d.contracts.guard}`);
-console.log(`  rule: two of three sources within ${(g.max_gap_bps / 100).toFixed(2)}%, each confirmed within ${g.max_age}s; Binance's last trade within ${Number(g.backup_max_age) / 60} min; Arbitrum votes in regular hours, round within ${Number(g.check_max_age) / 3600}h`);
+console.log(`  rule: two of three sources within ${(g.max_gap_bps / 100).toFixed(2)}%, each confirmed within ${g.max_age}s${g.primary_max_age ? `; Coinbase's round within ${Number(g.primary_max_age) / 3600}h` : ""}; Binance's last trade within ${Number(g.backup_max_age) / 60} min; Arbitrum votes in regular hours, round within ${Number(g.check_max_age) / 3600}h`);
 const NAMES = ["Coinbase", "Binance", "Arbitrum", "none"];
 const picks = (await guard.sources({ assets: SYMBOLS })).result;
 picks.forEach((p, i) => {

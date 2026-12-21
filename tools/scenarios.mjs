@@ -7,10 +7,10 @@
 //   1. a price from before the session opened  -> the order waits (held: stale)
 //   2. fresh prices, all three agree           -> it fills
 //   3. Coinbase 10% away on NVDA               -> in regular hours Binance and Arbitrum outvote it and
-//                                                 the order fills at Binance's price; outside them
+//                                                 the order fills at the middle price; outside them
 //                                                 only two vote, so it waits (held: disagree)
 //   4. all three apart on NVDA                 -> the next order waits (held: sources disagree)
-//   5. back within 3%                          -> it fills
+//   5. back within 1%                          -> it fills
 //   6. no relayer confirmation for 60 s        -> the next order waits (held: stale)
 //   7. Coinbase silent, the others confirmed   -> in regular hours it fills on Binance and
 //                                                 Arbitrum; outside them it waits (held: stale)
@@ -67,6 +67,14 @@ const record = (step, expect, got, hash) => {
   if (!ok) console.log(`    expected: ${expect}`);
 };
 
+// Whether the Arbitrum feed votes now (regular NYSE hours; the guard's own calendar decides).
+const NY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+const regular = () => {
+  const p = Object.fromEntries(NY.formatToParts(new Date()).map((x) => [x.type, x.value]));
+  const m = Number(p.hour) * 60 + Number(p.minute);
+  return !["Sat", "Sun"].includes(p.weekday) && m >= 570 && m < 960;
+};
+
 const clock = await client(d, d.contracts.clock);
 const st = (await clock.status()).result;
 if (st.state !== 0) {
@@ -113,8 +121,9 @@ const guard = await deploy(d.contracts.guard, {
     primary: primary.options.contractId,
     backup: backup.options.contractId,
     check: check.options.contractId,
-    max_gap_bps: 300,
+    max_gap_bps: 100,
     max_age: MAX_AGE,
+    primary_max_age: 93600,
     backup_max_age: 3600,
     check_max_age: 3600,
     pins: {
@@ -226,13 +235,6 @@ async function settle({ confirm = true, wait = FILL_DELAY + 3, relays } = {}) {
   return { hash, got: "nothing" };
 }
 
-// Whether the Arbitrum feed votes now (regular NYSE hours; the guard's own calendar decides).
-const NY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "numeric", hourCycle: "h23" });
-const regular = () => {
-  const p = Object.fromEntries(NY.formatToParts(new Date()).map((x) => [x.type, x.value]));
-  const m = Number(p.hour) * 60 + Number(p.minute);
-  return !["Sat", "Sun"].includes(p.weekday) && m >= 570 && m < 960;
-};
 const NAMES = ["Coinbase", "Binance", "Arbitrum", "none"];
 const all = async (prices, t) => {
   for (const w of ["primary", "backup", "check"]) await post(w, prices, t);
@@ -273,19 +275,19 @@ record(`3. Coinbase 10% away on NVDA (${reg ? "regular hours" : "outside regular
 const pick = (await guard.sources({ assets: SYMBOLS })).result[nvda];
 console.log(`    guard: NVDA priced by ${NAMES[pick.price]}, agreed by ${NAMES[pick.check]}`);
 
-// 4. All three apart on NVDA: no pair within 3%.
+// 4. All three apart on NVDA: no pair within 1%.
 await post("backup", scale(5));
 await post("check", scale(-5));
 await place(50);
 r = await settle();
 record("4. all three sources apart on NVDA", "held: sources disagree", r.got, r.hash);
-let refused = await attempt(guard.prices({ assets: SYMBOLS }));
-record("   guard.prices(), as any app would call it", "refused: #9 PriceMismatch", refused);
+let refused = await attempt(guard.checked_prices({ assets: SYMBOLS }));
+record("   guard.checked_prices(), as any app would call it", "refused: #9 PriceMismatch", refused);
 
-// 5. Back within 3%.
+// 5. Back within 1%.
 await all(scale(1));
 r = await settle();
-record("5. sources back within 3%", "filled", r.got, r.hash);
+record("5. sources back within 1%", "filled", r.got, r.hash);
 
 // 6. The relayer goes quiet for longer than the guard allows.
 await place(50);
@@ -320,8 +322,8 @@ await setDollar(96_000_000n);
 await place(50);
 r = await settle();
 record("10. USDC at $0.96 on the dollar oracle", "held: USDC off peg", r.got, r.hash);
-refused = await attempt(guard.prices({ assets: SYMBOLS }));
-record("   guard.prices(), as any app would call it", "refused: #19 DollarOffPeg", refused);
+refused = await attempt(guard.checked_prices({ assets: SYMBOLS }));
+record("   guard.checked_prices(), as any app would call it", "refused: #19 DollarOffPeg", refused);
 
 // 11. Back at $1.
 await setDollar(99_950_000n);

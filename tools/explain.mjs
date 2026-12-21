@@ -15,7 +15,7 @@ export const ERRORS = {
   6: "New buys are paused. Selling, cancelling and withdrawing still work.",
   7: "The amount is zero.",
   8: "The order is over the vault's per-order limit.",
-  9: "No two price sources agree within 3%, so orders wait.",
+  9: "No two price sources agree within 1%, so orders wait.",
   10: "The pool cannot take that much: holders' claims would pass 80% of LP equity.",
   11: "The pool is short, so buys are off and sellers are paid pro rata.",
   12: "You do not have that many pool shares.",
@@ -23,11 +23,12 @@ export const ERRORS = {
   14: "A source reported an invalid price.",
   15: "You already have an order waiting. Cancel it or let it fill first.",
   16: "There is no order to cancel.",
-  17: "Too late to cancel: the order's price has arrived and it fills at the next settle.",
+  17: "The order is about to fill, so it cannot be cancelled. It can be whenever the guard holds prices, or once it has waited 15 minutes.",
   18: "Too many orders are waiting. Try again in a minute.",
   19: "USDC is more than 2% off $1 on Reflector, so every price is refused.",
   20: "A price relay's relayer or move limit changed since the guard was deployed, so that relay lost its vote.",
   21: "Order below the $1 minimum.",
+  22: "The dollars could not be delivered (no USDC trustline?), so the order was closed and the index tokens returned.",
   90: "A number was too large to compute.",
 };
 
