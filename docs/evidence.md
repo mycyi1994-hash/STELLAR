@@ -3,32 +3,32 @@
 Every transaction below is on Stellar testnet. A refusal shows on stellar.expert only as `settle(10u32) → 0u32`: the reason is in the vault's `held` event. `npm run refusal -- <hash>` prints it as a sentence, with no key, from the transaction's result meta:
 
 ```console
-$ npm run -s refusal -- 7a2a7bb968f3770f7733e3d1aae7a625520fabf1dcdba44183abc6e0fda9ff1b
-7a2a7bb9…  held, reason #9: No two price sources agree within 3%, so orders wait.
+$ npm run -s refusal -- 1ccb94447b4fefff6f770d20654c1b9268ffc3042968c88cf19b34f043f37b82
+1ccb9444…  held, reason #9: No two price sources agree within 3%, so orders wait.
 ```
 
 `VERBOSE=1` also prints every raw event (the `held` event above is `[9, 1, 476]`: the reason code first).
 
 ## The guard refusing, on-chain (scripted)
 
-`npm run scenarios` deploys a private copy of the guard and the vault from the same wasm as the live ones (no Rust needed), on three price relays the script controls (standing in for Coinbase, Binance and Arbitrum), and plays scripted prices through it: real Chainlink prices copied from the live relay, then changed on purpose. The live deployment is never touched. The last run, on 2026-12-18 at 15:00 New York (regular hours), against the guard and vault code live on 20 Dec 2026 ([`deployments/scenarios-testnet.json`](../deployments/scenarios-testnet.json), guard [`CAJ2Y3QZ…QM2D`](https://stellar.expert/explorer/testnet/contract/CAJ2Y3QZWXXDHVZBXPC4PKYWXVDC6KJ3MSI7VIGI7YDDVMD3LDQ4QM2D), vault [`CCTA5QDE…3NIT`](https://stellar.expert/explorer/testnet/contract/CCTA5QDENMLBNHG5WR2KJRV5KFKTG5KD3M7WARQOXA2LGQMZV2ZS3NIT)). The last column is what `npm run refusal` printed for each transaction on 20 Dec 2026.
+`npm run scenarios` deploys a private copy of the guard and the vault from the same wasm as the live ones (no Rust needed), on three price relays the script controls (standing in for Coinbase, Binance and Arbitrum), and plays scripted prices through it: real Chainlink prices copied from the live relay, then changed on purpose. The live deployment is never touched. The last run, on 2026-12-21 at 10:10 New York (regular hours), against the guard and vault code live since the 21 Dec redeploy ([`deployments/scenarios-testnet.json`](../deployments/scenarios-testnet.json), guard [`CB3XVYEV…LR46`](https://stellar.expert/explorer/testnet/contract/CB3XVYEVLUQNQPG4OQL6WDEU5JFVXY4NSLJMQOPCJABQZF2PRRMXLR46), vault [`CBSJKME5…ABI2`](https://stellar.expert/explorer/testnet/contract/CBSJKME5VI4KB75HTJRSON453CFLSJEAJQOW5ID4JAB3REQXWQROABI2)). The last column is what `npm run refusal` printed for each transaction on 20 Dec 2026.
 
 | | Scripted | What the contracts did | Transaction | Decoded event |
 | --- | --- | --- | --- | --- |
-| 1 | Prices from before the session opened | Skipped on Fridays: the session is over 4 days old, past the vault's launch limit. Unit test: `weekend_orders_wait_for_a_price_from_after_the_reopening` | — | — |
-| 2 | Fresh prices, all three sources agree | Filled | [settle](https://stellar.expert/explorer/testnet/tx/bd67a26adadd6bf98b9d436dd38f9aec6318d45852c75f31f77740728cc2b7ea) | `fill` |
-| 3 | Coinbase puts NVDA 10% higher; Binance and Arbitrum do not | Filled at Binance's price: Coinbase is outvoted (`sources()`: priced by Binance, agreed by Arbitrum) | [settle](https://stellar.expert/explorer/testnet/tx/776cf0b438887a5466e11bcc2454bfb8a8cf3e0d6dd6dee655dab15dd24ba829) | `fill` |
-| 4 | All three apart on NVDA (+10%, +5%, −5%) | Order waits; `guard.prices()` refuses with `#9 PriceMismatch` | [settle](https://stellar.expert/explorer/testnet/tx/7a2a7bb968f3770f7733e3d1aae7a625520fabf1dcdba44183abc6e0fda9ff1b) | `held` #9, sources disagree |
-| 5 | Back within 3% | Filled | [settle](https://stellar.expert/explorer/testnet/tx/09d35834daa15c7251c531781fdd72b84a9258508f08bb42daec7329b7744c88) | `fill` |
-| 6 | No relayer confirmation for 65 s (limit 60 s here) | Order waits | [settle](https://stellar.expert/explorer/testnet/tx/70d8e38c7885b362822ff4c876a6862ded9be05e318726dfb00b443da494bdeb) | `held` #5, stale |
-| 7 | Coinbase silent; Binance and Arbitrum confirmed (regular hours) | Filled on Binance and Arbitrum | [settle](https://stellar.expert/explorer/testnet/tx/0587daa4a74880655e61a2e784a0858539dd422fa2e471aedde833abc0a7e11e) | `fill` |
-| 8 | A buy that would push holders' claims past 80% of LP equity | Refunded | [settle](https://stellar.expert/explorer/testnet/tx/a97b805cbe238e0090bad6a5f2e6e700cb270a9e3fd92c03b45bc83dd9429d01) | `refund` #10, exposure cap |
-| 9 | A $250 order above this copy's $200 limit (the live vault's is $1,000) | Refused before sending: `#8 TradeTooLarge` | — | — |
-| 10 | USDC at $0.96 on a stand-in dollar oracle | Order waits; `guard.prices()` refuses with `#19 DollarOffPeg` | [settle](https://stellar.expert/explorer/testnet/tx/27738b755310e52a3c112f32bfaf74ff31581fd18a5426159c4b027c208d39d7) | `held` #19, USDC off peg |
-| 11 | USDC back at $1 | Filled | [settle](https://stellar.expert/explorer/testnet/tx/c9d3bf9371d001ce91ad8c8ac9a4aca0e487d6fef0261ecef037a31ee3cb273d) | `fill` |
-| 12 | The Arbitrum relay's admin rotates its relayer | Filled: that relay lost its vote, two remain | [settle](https://stellar.expert/explorer/testnet/tx/5675643562d04b6a110bc0041d89989003688ba557c5f8e2073eb46a72e71d16) | `fill` |
-| 13 | The Binance relay is rotated too | Order waits | [settle](https://stellar.expert/explorer/testnet/tx/ddbd5a06c5ab4f4e55a61232742cb340eb192b012f4df11f9bd9102731bbe192) | `held` #20, relay changed |
-| 14 | Both relayers put back | Filled | [settle](https://stellar.expert/explorer/testnet/tx/b98fa5bbf72120051e474bf26e8625aeef14ea035bc1fa55b2892c0870571118) | `fill` |
+| 1 | Prices from before the 09:30 open | Order waits: a price must be from today's session | [settle](https://stellar.expert/explorer/testnet/tx/ce68e4d4e9808e0e51fd6a6c1cdd79588dcfe45ba92f7634d59d34a92d39a0d2) | `held` #5, stale_price |
+| 2 | Fresh prices, all three sources agree | Filled | [settle](https://stellar.expert/explorer/testnet/tx/91a09d3c017a4823367ce0f3e010a2d431c25fd266720cada7b16c8bb224f13e) | `fill` |
+| 3 | Coinbase puts NVDA 10% higher; Binance and Arbitrum do not | Filled at Binance's price: Coinbase is outvoted | [settle](https://stellar.expert/explorer/testnet/tx/2a8ae0bf17fa7a313133f3df1a635563f60ec13f3a212e020e6202d12ebd3c46) | `fill` |
+| 4 | All three apart on NVDA (+10%, +5%, −5%) | Order waits; `guard.prices()` refuses with `#9 PriceMismatch` | [settle](https://stellar.expert/explorer/testnet/tx/1ccb94447b4fefff6f770d20654c1b9268ffc3042968c88cf19b34f043f37b82) | `held` #9, price_mismatch |
+| 5 | Back within 3% | Filled | [settle](https://stellar.expert/explorer/testnet/tx/5c9d69acdc47ca8b238208fa14e7952774b32b4529e39a05fe5eb144465d2b12) | `fill` |
+| 6 | No relayer confirmation for 65 s (limit 60 s here) | Order waits | [settle](https://stellar.expert/explorer/testnet/tx/38b1cef3243ecea5d71b8f42680d3a4349c5ce29c1668ea568029d19d3ae34b3) | `held` #5, stale_price |
+| 7 | Coinbase silent; Binance and Arbitrum confirmed (regular hours) | Filled on Binance and Arbitrum | [settle](https://stellar.expert/explorer/testnet/tx/62c6eea36e5934b42dbd438ac669152baa2aa0ad9237b541c0a1efc5079764a3) | `fill` |
+| 8 | A buy that would push holders' claims past 80% of LP equity | Refunded | [settle](https://stellar.expert/explorer/testnet/tx/ea9bb38ac21996edf3fc95506951630185c5af5045bc68e8333f82fae17ebcce) | `refund`, exposure cap |
+| 9 | A $250 order above this copy's $200 limit (the live vault's is $1,000); a 50-cent order | Refused before sending: `#8 TradeTooLarge`; `#21 TooSmall` below the $1 minimum | — | — |
+| 10 | USDC at $0.96 on a stand-in dollar oracle | Order waits; `guard.prices()` refuses with `#19 DollarOffPeg` | [settle](https://stellar.expert/explorer/testnet/tx/f66f088478632b707570fdfb11a02675db9297266c3e4a7f0cae41560d10b5b2) | `held` #19, dollar_off_peg |
+| 11 | USDC back at $1 | Filled | [settle](https://stellar.expert/explorer/testnet/tx/62d48f2a30b36ec05cf875874d0a32e1239158a7ce89ceccf8065db34e9794f6) | `fill` |
+| 12 | The Arbitrum relay's admin rotates its relayer | Filled: that relay lost its vote, two remain | [settle](https://stellar.expert/explorer/testnet/tx/101d2af922b4f648bcb38423a6935698c4f471bc000b496dd9d364764977f6e0) | `fill` |
+| 13 | The Binance relay is rotated too | Order waits | [settle](https://stellar.expert/explorer/testnet/tx/bf0b5827686a236b05b06b40bf54468f79745aa1f710f82e663abe532d0f1744) | `held` #20, relay_changed |
+| 14 | Both relayers put back | Filled | [settle](https://stellar.expert/explorer/testnet/tx/ca9a6d9195eb246669e7860dd8c459301257974b69d5e6b50f550d408b663d57) | `fill` |
 
 Outside regular hours, steps 3 and 7 wait instead (`held`), because only Coinbase and Binance vote then. The `ci` workflow runs the script every weekday during US hours; on Fridays, when the session is over four days old, step 1 is skipped, and on a closed day the script exits without sending anything.
 
