@@ -6,7 +6,7 @@ That makes NavFeed a safe oracle for sMAG7. It answers with what the vault pays 
 
 ## The pool
 
-`npm run blend` built the pool on 18 Dec 2026 for the current vault, with Blend's testnet contracts (from Blend's [`testnet.contracts.json`](https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json)). Everything is in [`deployments/blend-testnet.json`](../deployments/blend-testnet.json), including the pools of the retired vaults.
+`npm run blend` built the current pool on 21 Dec 2026 for the current vault (earlier pools, one per vault, are under `previous`), with Blend's testnet contracts (from Blend's [`testnet.contracts.json`](https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json)). Everything is in [`deployments/blend-testnet.json`](../deployments/blend-testnet.json), including the pools of the retired vaults.
 
 | Step | Transaction |
 | --- | --- |
@@ -18,14 +18,14 @@ That makes NavFeed a safe oracle for sMAG7. It answers with what the vault pays 
 
 ## A recorded loan
 
-`npm run blend -- --demo` on 18 Dec 2026, a new account:
+`npm run blend -- --demo` on 21 Dec 2026, a new account, on the 21 Dec vault and pool (the 18 Dec run is in git history):
 
 | Step | Transaction |
 | --- | --- |
-| Buys $200 of sMAG7, filled at the next confirmed price (14:51 New York, regular hours) | [order](https://stellar.expert/explorer/testnet/tx/b479c5d39f5add9243381e9e65a9a1254d5385a7feb74babf8f6198eb1907192), [fill](https://stellar.expert/explorer/testnet/tx/88abdb4cc29a65e052ca85e013e665103252d7d108d7b807e8ac14981ae59ac8) |
-| Posts 1.99 sMAG7 ($198.80: NAV $100.00 less the 0.30% fee) and borrows 79.52 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/1e4025a660dcd41e131859e9c1545d012def8a98802470e736798c2385329bd5) |
+| Buys $200 of sMAG7, filled at the next confirmed price (about 07:50 New York, before the open: Coinbase and Binance agreed) | [order](https://stellar.expert/explorer/testnet/tx/d05da57642ad68f7d5e56c7b8eef2fd8a580aa09a79ec8ad661eb3d5d9f16cde), [fill](https://stellar.expert/explorer/testnet/tx/217d19d7607d621f9a237ca3613d262fb3b44075dc847cd6d17c76b6a46f7e02) |
+| Posts 1.99 sMAG7 ($198.80: NAV less the 0.30% fee) and borrows 79.52 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/fc1064874cbced7d70e8882f4126c109633178dda7a86bd39352eb22a08a8623) |
 | Asks for 20% more: Blend refuses (`#1205`, health factor) | — |
-| Repays 39.76 USDC | [repay](https://stellar.expert/explorer/testnet/tx/bce79f591f36aff21513fa223cea3d3ea0da30a812a7249df0cd55f5d87b1f04) |
+| Repays 39.76 USDC | [repay](https://stellar.expert/explorer/testnet/tx/6081a3f22e3376943651f4ec9fdabf361c20724b55453e7da5b296e6074a855a) |
 
 In the app, the Portfolio tab has a Borrow card. One tap posts your sMAG7 and borrows 40% of its value (Blend allows 47.5%). One tap repays and takes the sMAG7 back. The end-to-end test does both on every scheduled CI run while the market is open.
 
