@@ -134,7 +134,7 @@ mod tests {
             components: vec![&e, symbol_short!("AAPL")],
             fee_bps: 30,
             fill_delay: 20,
-            max_trade: 100,
+            max_trade: crate::MIN_ORDER,
             cap_bps: 8_000,
             rebalance_interval: 86_400,
         };

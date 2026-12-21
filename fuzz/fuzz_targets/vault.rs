@@ -1,8 +1,10 @@
 //! The vault under any sequence of orders, cancels, transfers, settles, price moves, source
 //! splits, waits across closures and LP moves. After every step: no dollar is created or lost,
 //! escrowed dollars and sMAG7 equal the open orders exactly, the supply adds up, and no call dies
-//! on anything but a contract error other than Overflow (no overflow, no unwrap of nothing). An
-//! open order can always be cancelled, unless its price has arrived (`OrderReady`).
+//! on anything but a contract error other than Overflow (no overflow, no unwrap of nothing).
+//! `settle` never fails because of an account that cannot be paid: one user can lose the right to
+//! hold the dollar at any time, and one is a classic account without a trustline. An open order
+//! can be cancelled unless the guard passes (`OrderReady`) or its owner cannot take the dollars.
 #![no_main]
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
@@ -11,8 +13,8 @@ use orbit7_guard::{DollarRule, GuardConfig, PriceGuard, RelayPins};
 use orbit7_index::{Config, Error, IndexVault, IndexVaultClient, PRICE_SCALE};
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
-    symbol_short, testutils::Address as _, testutils::Ledger, token, vec, Address, Env,
-    InvokeError, String, Symbol, Vec,
+    symbol_short, testutils::Address as _, testutils::IssuerFlags, testutils::Ledger, token, vec,
+    Address, Env, InvokeError, String, Symbol, Vec,
 };
 
 const OPEN_TS: u64 = 1_797_346_800; // Tuesday 15 Dec 2026, 10:00 New York
@@ -62,6 +64,18 @@ enum Step {
     },
     LpOut {
         pct: u8,
+    },
+    /// The dollar's issuer freezes or unfreezes a user.
+    Freeze {
+        who: u8,
+        frozen: bool,
+    },
+    /// The admin announces a split, or withdraws the announcement.
+    Announce {
+        asset: u8,
+        num: u8,
+        den: u8,
+        cancel: bool,
     },
 }
 
@@ -144,9 +158,9 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
         symbol_short!("TSLA"),
         symbol_short!("GOOGL"),
     ];
-    let usd_id = env
-        .register_stellar_asset_contract_v2(admin.clone())
-        .address();
+    let usd = env.register_stellar_asset_contract_v2(admin.clone());
+    usd.issuer().set_flag(IssuerFlags::RevocableFlag);
+    let usd_id = usd.address();
     let sac = token::StellarAssetClient::new(&env, &usd_id);
     let relay = |name: &str| {
         env.register(
@@ -168,8 +182,9 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
             primary: relay_id.clone(),
             backup: backup_id,
             check: check_id.clone(),
-            max_gap_bps: 300,
+            max_gap_bps: 100,
             max_age: 300,
+            primary_max_age: 93_600,
             backup_max_age: 3_600,
             check_max_age: 2 * 86_400,
             pins: RelayPins::Unpinned,
@@ -222,10 +237,17 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
     for u in &users {
         sac.mint(u, &(3_000 * D));
     }
+    // A classic account that never opened a trustline to the dollar: it can hold sMAG7 that users
+    // send it and sell them, and nothing can be paid to it.
+    let mut users = users;
+    users.push(Address::from_str(
+        &env,
+        "GADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOZPI",
+    ));
     let minted = 20_000 * D + USERS as i128 * 3_000 * D;
 
     for step in steps {
-        let user = |i: u8| &users[i as usize % USERS];
+        let user = |i: u8| &users[i as usize % users.len()];
         match step {
             Step::Buy { who, usd } => ok_or_refused(
                 w.vault.try_place_buy(user(who), &(usd as i128 * D / 50)),
@@ -240,11 +262,12 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
                 );
             }
             Step::Cancel { who } => {
-                let open = w.vault.order(user(who)).is_some();
+                let open = w.vault.order(user(who));
+                let payable = who as usize % users.len() < USERS && sac.authorized(user(who));
                 let r = w.vault.try_cancel(user(who));
-                // An open order always goes back to its owner, unless its price has arrived and
-                // it fills.
-                if open {
+                // An open order goes back to its owner, unless it is about to fill or the owner
+                // cannot take the dollars.
+                if open.is_some_and(|o| payable || !o.buy) {
                     let ready: soroban_sdk::Error = Error::OrderReady.into();
                     let ok = match &r {
                         Ok(_) => true,
@@ -263,7 +286,32 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
                     (),
                 );
             }
-            Step::Settle { max } => ok_or_refused(w.vault.try_settle(&(max as u32 % 12)), ()),
+            Step::Settle { max } => {
+                // An empty queue, a refusing guard: 0 filled. Never an error.
+                let r = w.vault.try_settle(&(max as u32 % 12));
+                assert!(r.is_ok(), "settle failed: {r:?}");
+            }
+            Step::Freeze { who, frozen } => {
+                sac.set_authorized(&users[who as usize % USERS], &!frozen)
+            }
+            Step::Announce {
+                asset,
+                num,
+                den,
+                cancel,
+            } => {
+                if cancel {
+                    ok_or_refused(w.vault.try_cancel_split(), ());
+                } else {
+                    let s = w.syms.get(asset as u32 % 7).unwrap();
+                    let at = w.now() + 86_400;
+                    ok_or_refused(
+                        w.vault
+                            .try_schedule_split(&s, &(num as u32), &(den as u32), &at),
+                        (),
+                    );
+                }
+            }
             Step::Move { pct } => {
                 // Both sources move by the same percent and keep any split between them: setting
                 // the check to the new main price could move it past the relay's 20% post limit.
@@ -312,7 +360,9 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
         let (mut pending, mut held, mut open) = (0, 0, 0u32);
         let mut supply = w.vault.balance(&vault_id);
         for u in &users {
-            total += w.usd.balance(u);
+            if *u != users[USERS] {
+                total += w.usd.balance(u);
+            }
             supply += w.vault.balance(u);
             if let Some(o) = w.vault.order(u) {
                 open += 1;

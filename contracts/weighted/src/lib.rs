@@ -10,8 +10,12 @@
 //! - **Orders fill at the next live price.** A buy or sell is placed as an order (dollars or sMAG7
 //!   held by the vault) and fills only at a price the relayer confirmed at least `fill_delay` after
 //!   the order. Nobody, the relayer included, can trade against a price they already know is old.
-//!   Anyone may call `settle`. An order can be cancelled until a live price for it has arrived.
-//!   One open order per account.
+//!   Anyone may call `settle`. While the guard passes, an order is about to fill and cannot be
+//!   cancelled; it can whenever the guard refuses the prices or cannot answer, and always once it
+//!   has waited `CANCEL_ANY_TIME_AFTER` past its fill delay. One open order per account, worth at
+//!   least `MIN_ORDER` ($1).
+//! - **One order never blocks the others.** A seller who cannot be paid gets its tokens back and
+//!   `settle` moves on. Dollars that cannot be refunded wait, out of the queue, for `cancel`.
 //! - **Price guard.** Every price comes through `PriceGuard` (`orbit7-guard`), a separate contract
 //!   any protocol can call. NAV uses the Chainlink tokenized-stock NAV feeds; every stock is checked
 //!   against a second, independent feed (the US stock price). Fills and LP moves happen only while
@@ -49,6 +53,13 @@ pub const MAX_OPEN_ORDERS: u32 = 50;
 pub const MAX_FILLS_PER_CALL: u32 = 10;
 /// Fills kept for anyone to read.
 pub const RECENT_FILLS: u32 = 10;
+/// The smallest order, in dollars (7 decimals): $1.
+pub const MIN_ORDER: i128 = 10_000_000;
+/// Seconds after an order could first fill from which `cancel` reads no price at all.
+pub const CANCEL_ANY_TIME_AFTER: u64 = 900;
+/// LP shares the first deposit leaves locked for good ($0.10 of it), so no one can hold the whole
+/// pool in a single share and round a later deposit down to it.
+pub const LP_LOCKED: i128 = 1_000_000;
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND: u32 = 500_000;
 
@@ -74,6 +85,14 @@ pub enum Error {
     NoOrder = 16,
     OrderReady = 17,
     QueueFull = 18,
+    /// USDC is off its $1 peg on the guard's dollar oracle.
+    DollarOffPeg = 19,
+    /// A price relay's relayer or move limit changed since the guard was deployed.
+    RelayChanged = 20,
+    /// An order worth less than `MIN_ORDER` ($1).
+    TooSmall = 21,
+    /// The dollars for a sell or a refund could not be delivered (no USDC trustline, usually).
+    PayoutFailed = 22,
     /// An arithmetic result does not fit its integer type (or a division by zero).
     Overflow = 90,
 }
@@ -254,6 +273,16 @@ pub struct Refunded {
     pub reason: u32,
 }
 
+/// A buy was refunded but its dollars could not be delivered. The order is out of the queue and
+/// keeps its dollars until its owner calls `cancel`, once the account can hold them again.
+#[contractevent(topics = ["unpaid"], data_format = "vec")]
+pub struct Unpaid {
+    #[topic]
+    pub user: Address,
+    pub amount: i128,
+    pub reason: u32,
+}
+
 /// `settle` found orders waiting and the guard refusing the prices. `reason` is an `Error` code
 /// (4 market closed, 5 stale price, 9 the two sources disagree).
 #[contractevent(topics = ["held"], data_format = "vec")]
@@ -308,6 +337,8 @@ impl Priced {
             0 => None,
             4 => Some(Error::MarketClosed),
             5 => Some(Error::StalePrice),
+            19 => Some(Error::DollarOffPeg),
+            20 => Some(Error::RelayChanged),
             _ => Some(Error::PriceMismatch),
         }
     }
@@ -389,11 +420,25 @@ fn units(env: &Env) -> Vec<i128> {
 
 fn price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Priced {
     let v = GuardClient::new(env, &cfg.guard).verdict(&cfg.components);
-    let mut nav = 0;
-    for (u, p) in units.iter().zip(v.prices.iter()) {
-        nav = add(env, nav, mul_div(env, u, p, UNIT_SCALE));
-    }
+    let nav = nav_of(units, &v).unwrap_or_else(|| overflow(env));
     Priced { nav, v }
+}
+
+/// NAV of `units` at the verdict's prices, `None` if it does not fit.
+fn nav_of(units: &Vec<i128>, v: &Verdict) -> Option<i128> {
+    let mut nav = 0i128;
+    for (u, p) in units.iter().zip(v.prices.iter()) {
+        nav = nav.checked_add(u.checked_mul(p)?.checked_div(UNIT_SCALE)?)?;
+    }
+    Some(nav)
+}
+
+/// Whether the guard passes prices the vault can use now. A guard that fails does not.
+fn passes(env: &Env, cfg: &Config) -> bool {
+    match GuardClient::new(env, &cfg.guard).try_verdict(&cfg.components) {
+        Ok(Ok(v)) => v.reason == 0 && nav_of(&units(env), &v).is_some(),
+        _ => false,
+    }
 }
 
 /// Prices for an action that needs the market open and every price live.
@@ -517,6 +562,10 @@ fn open_order(env: &Env, user: &Address, o: &Order) {
 
 fn close_order(env: &Env, user: &Address) {
     env.storage().persistent().remove(&Key::Order(user.clone()));
+    leave_queue(env, user);
+}
+
+fn leave_queue(env: &Env, user: &Address) {
     let mut q = queue(env);
     if let Some(i) = q.first_index_of(user) {
         q.remove(i);
@@ -524,20 +573,37 @@ fn close_order(env: &Env, user: &Address) {
     env.storage().instance().set(&Key::Queue, &q);
 }
 
-/// Return an order's dollars or sMAG7 to its owner.
-fn give_back(env: &Env, cfg: &Config, user: &Address, o: &Order) {
-    let me = env.current_contract_address();
-    if o.buy {
-        set_pending_usd(env, sub(env, pending_usd(env), o.amount));
-        token::Client::new(env, &cfg.usd).transfer(&me, user, &o.amount);
-    } else {
-        orbit7_sep41::transfer(env, &me, user, None, o.amount);
-    }
+/// Pay dollars to `to`, or false if the dollar contract refuses (an account with no trustline, a
+/// frozen one). `settle` uses this, so one account that cannot be paid never stops the others.
+fn try_pay(env: &Env, cfg: &Config, to: &Address, amount: i128) -> bool {
+    matches!(
+        token::Client::new(env, &cfg.usd).try_transfer(
+            &env.current_contract_address(),
+            to,
+            &amount
+        ),
+        Ok(Ok(()))
+    )
 }
 
+/// Close an order without a fill and return what it holds. Tokens always go back. Dollars that
+/// cannot be delivered stay with the order, out of the queue, for its owner to `cancel`.
 fn refund(env: &Env, cfg: &Config, user: &Address, o: &Order, reason: Error) {
+    if o.buy {
+        if !try_pay(env, cfg, user, o.amount) {
+            leave_queue(env, user);
+            env.events().publish_event(&Unpaid {
+                user: user.clone(),
+                amount: o.amount,
+                reason: reason as u32,
+            });
+            return;
+        }
+        set_pending_usd(env, sub(env, pending_usd(env), o.amount));
+    } else {
+        orbit7_sep41::transfer(env, &env.current_contract_address(), user, None, o.amount);
+    }
     close_order(env, user);
-    give_back(env, cfg, user, o);
     env.events().publish_event(&Refunded {
         user: user.clone(),
         buy: o.buy,
@@ -620,9 +686,11 @@ fn fill(env: &Env, cfg: &Config, user: &Address, o: &Order, nav: i128, gap: u32)
             return refund(env, cfg, user, o, Error::TradeTooLarge);
         }
         let (fee, usd_out) = take_fee(env, gross, cfg.fee_bps);
+        if !try_pay(env, cfg, user, usd_out) {
+            return refund(env, cfg, user, o, Error::PayoutFailed);
+        }
         close_order(env, user);
         orbit7_sep41::burn_unchecked(env, &me, o.amount);
-        token::Client::new(env, &cfg.usd).transfer(&me, user, &usd_out);
         let remaining = sub(env, supply, o.amount);
         let left = sub(env, assets, usd_out);
         policy.settle(
@@ -682,7 +750,7 @@ impl IndexVault {
             || cfg.launch_nav <= 0
             || cfg.fee_bps > 500
             || cfg.fill_delay == 0
-            || cfg.max_trade <= 0
+            || cfg.max_trade < MIN_ORDER
             || cfg.cap_bps == 0
             || cfg.cap_bps > 10_000
         {
@@ -749,6 +817,9 @@ impl IndexVault {
         if usd_in <= 0 {
             panic_with_error!(&env, Error::ZeroAmount);
         }
+        if usd_in < MIN_ORDER {
+            panic_with_error!(&env, Error::TooSmall);
+        }
         if usd_in > cfg.max_trade {
             panic_with_error!(&env, Error::TradeTooLarge);
         }
@@ -778,8 +849,12 @@ impl IndexVault {
             panic_with_error!(&env, Error::OrderOpen);
         }
         let nav = price_all(&env, &cfg, &units(&env)).nav;
-        if mul_div(&env, shares, nav, PRICE_SCALE) > cfg.max_trade {
+        let value = mul_div(&env, shares, nav, PRICE_SCALE);
+        if value > cfg.max_trade {
             panic_with_error!(&env, Error::TradeTooLarge);
+        }
+        if value < MIN_ORDER {
+            panic_with_error!(&env, Error::TooSmall);
         }
         orbit7_sep41::transfer(&env, &user, &env.current_contract_address(), None, shares);
         let o = Order {
@@ -791,8 +866,10 @@ impl IndexVault {
         bump(&env);
     }
 
-    /// Cancel `user`'s open order and return its dollars or sMAG7. Not possible once a live price
-    /// for the order has arrived: then it fills (anyone can call `settle`).
+    /// Cancel `user`'s open order and return its dollars or tokens. Not while the guard passes: the
+    /// order is then about to fill (anyone can call `settle`). Always possible when the guard
+    /// refuses the prices or cannot answer, once the order has waited `CANCEL_ANY_TIME_AFTER` past
+    /// its fill delay (no price is read then), and for a refund that could not be delivered.
     pub fn cancel(env: Env, user: Address) {
         user.require_auth();
         let cfg = config(&env);
@@ -800,12 +877,21 @@ impl IndexVault {
             Some(o) => o,
             None => panic_with_error!(&env, Error::NoOrder),
         };
-        let p = price_all(&env, &cfg, &units(&env));
-        if is_ready(&env, &cfg, &o, &p) && p.blocked().is_none() {
+        let stuck = o
+            .placed_at
+            .saturating_add(cfg.fill_delay)
+            .saturating_add(CANCEL_ANY_TIME_AFTER);
+        if env.ledger().timestamp() < stuck && queue(&env).contains(&user) && passes(&env, &cfg) {
             panic_with_error!(&env, Error::OrderReady);
         }
         close_order(&env, &user);
-        give_back(&env, &cfg, &user, &o);
+        let me = env.current_contract_address();
+        if o.buy {
+            set_pending_usd(&env, sub(&env, pending_usd(&env), o.amount));
+            token::Client::new(&env, &cfg.usd).transfer(&me, &user, &o.amount);
+        } else {
+            orbit7_sep41::transfer(&env, &me, &user, None, o.amount);
+        }
         env.events().publish_event(&Cancelled {
             user,
             buy: o.buy,
@@ -843,7 +929,7 @@ impl IndexVault {
             if done >= limit {
                 break;
             }
-            // The queue holds exactly the accounts with an open order.
+            // Every account in the queue has an order.
             let o = order(&env, &user).unwrap_or_else(|| panic_with_error!(&env, Error::NoOrder));
             if is_ready(&env, &cfg, &o, &p) {
                 fill(&env, &cfg, &user, &o, p.nav, p.v.max_gap_bps);
@@ -878,7 +964,10 @@ impl IndexVault {
             if gross < 0 {
                 panic_with_error!(&env, Error::Insolvent);
             }
-            usd_in
+            if usd_in < MIN_ORDER {
+                panic_with_error!(&env, Error::TooSmall);
+            }
+            sub(&env, usd_in, LP_LOCKED)
         } else {
             if gross <= 0 {
                 panic_with_error!(&env, Error::Insolvent);
@@ -891,9 +980,10 @@ impl IndexVault {
         let me = env.current_contract_address();
         token::Client::new(&env, &cfg.usd).transfer(&user, &me, &usd_in);
         set_lp_balance(&env, &user, add(&env, lp_balance(&env, &user), minted));
-        env.storage()
-            .instance()
-            .set(&Key::LpSupply, &add(&env, total, minted));
+        env.storage().instance().set(
+            &Key::LpSupply,
+            &add(&env, if total == 0 { LP_LOCKED } else { total }, minted),
+        );
         env.events().publish_event(&LpAdded {
             user,
             usd_in,
@@ -1087,7 +1177,7 @@ impl IndexVault {
             None => false,
             Some(o) => {
                 let p = price_all(&env, &cfg, &units(&env));
-                is_ready(&env, &cfg, &o, &p) && p.blocked().is_none()
+                is_ready(&env, &cfg, &o, &p) && p.blocked().is_none() && queue(&env).contains(&user)
             }
         }
     }

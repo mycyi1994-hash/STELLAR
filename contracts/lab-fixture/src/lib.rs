@@ -136,8 +136,9 @@ mod test {
                 primary,
                 backup: fixture(price),
                 check: fixture(price),
-                max_gap_bps: 300,
+                max_gap_bps: 100,
                 max_age: 300,
+                primary_max_age: 172800,
                 backup_max_age: 172800,
                 check_max_age: 172800,
                 pins: RelayPins::Unpinned,
@@ -214,8 +215,9 @@ mod test {
                 primary,
                 backup: fixture(backup),
                 check: fixture(10_000_000_000),
-                max_gap_bps: 300,
+                max_gap_bps: 100,
                 max_age: 300,
+                primary_max_age: 172800,
                 backup_max_age: 172800,
                 check_max_age: 172800,
                 pins: RelayPins::Unpinned,
@@ -226,9 +228,9 @@ mod test {
         let assets = vec![&e, symbol_short!("AAPL"), symbol_short!("NVDA")];
         let v = guard.verdict(&assets);
         if v.reason == 0 {
-            assert_eq!(guard.prices(&assets), v.prices);
+            assert_eq!(guard.checked_prices(&assets), v.prices);
         } else {
-            assert!(guard.try_prices(&assets).is_err());
+            assert!(guard.try_checked_prices(&assets).is_err());
         }
         (v.reason, v.prices.get(1).unwrap())
     }
@@ -239,17 +241,18 @@ mod test {
         const MONDAY: u64 = 1_797_867_000;
         const SATURDAY: u64 = 1_797_692_400;
         let p = |cents: i128| cents * USD;
-        // Within 3% Coinbase and Binance agree and Coinbase prices; beyond, Binance and Arbitrum do.
-        assert_eq!(vote(MONDAY, p(10_200), p(10_000)), (0, p(10_200)));
-        assert_eq!(vote(MONDAY, p(10_300), p(10_000)), (0, p(10_300)));
-        assert_eq!(vote(MONDAY, p(10_301), p(10_000)), (0, p(10_000)));
+        // Arbitrum stays at $100. With three votes the price is the middle one, whatever one wrong
+        // source says.
+        assert_eq!(vote(MONDAY, p(10_100), p(10_000)), (0, p(10_000)));
         assert_eq!(vote(MONDAY, p(8_500), p(10_000)), (0, p(10_000)));
         assert_eq!(vote(MONDAY, p(11_500), p(10_000)), (0, p(10_000)));
+        assert_eq!(vote(MONDAY, p(9_950), p(10_050)), (0, p(10_000)));
         // Two wrong sources that disagree hold the price.
         assert_eq!(vote(MONDAY, p(11_000), p(9_000)).0, 9);
-        assert_eq!(vote(MONDAY, p(9_700), p(10_300)), (0, p(9_700)));
-        // On a Saturday ledger the check sits out, whatever the fixtures replay: one wrong source holds.
-        assert_eq!(vote(SATURDAY, p(10_200), p(10_000)), (0, p(10_200)));
-        assert_eq!(vote(SATURDAY, p(11_000), p(10_000)).0, 9);
+        assert_eq!(vote(MONDAY, p(9_700), p(10_300)).0, 9);
+        // On a Saturday ledger the check sits out, whatever the fixtures replay: two votes, and the
+        // price is the first one within 1%.
+        assert_eq!(vote(SATURDAY, p(10_100), p(10_000)), (0, p(10_100)));
+        assert_eq!(vote(SATURDAY, p(10_101), p(10_000)).0, 9);
     }
 }

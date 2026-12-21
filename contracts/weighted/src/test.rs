@@ -5,7 +5,7 @@ use orbit7_guard::{DollarRule, GuardConfig, PriceGuard, RelayPins};
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Events, Ledger},
+    testutils::{Address as _, Events, IssuerFlags, Ledger},
     vec, Env, Event,
 };
 
@@ -69,6 +69,7 @@ fn guard_config(env: &Env, relay: &Address, backup: &Address, check: &Address) -
         check: check.clone(),
         max_gap_bps: 300,
         max_age: 300,
+        primary_max_age: 93_600,
         backup_max_age: 3_600,
         check_max_age: 2 * 86_400,
         pins: RelayPins::Unpinned,
@@ -113,9 +114,9 @@ impl T {
             symbol_short!("GOOGL"),
         ];
         // Dollars are a Stellar Asset Contract, as USDC is on Stellar.
-        let usd_id = env
-            .register_stellar_asset_contract_v2(admin.clone())
-            .address();
+        let usd = env.register_stellar_asset_contract_v2(admin.clone());
+        usd.issuer().set_flag(IssuerFlags::RevocableFlag);
+        let usd_id = usd.address();
         let relay_id = relay(&env, &admin, "index feeds", &syms);
         let check_id = relay(&env, &admin, "check feeds", &syms);
         // A backup relay that never posts: these tests vote with primary and check only.
@@ -316,24 +317,99 @@ fn a_buy_fills_only_at_a_price_confirmed_after_the_fill_delay() {
 }
 
 #[test]
-fn an_order_can_be_cancelled_until_its_price_arrives() {
+fn an_order_about_to_fill_cannot_be_cancelled_and_a_waiting_one_can() {
     let t = T::new();
     t.lp(10_000 * D);
     let u = t.user(100 * D);
     t.vault.place_buy(&u, &(100 * D));
-    t.wait(10);
-    t.heartbeat();
-    t.vault.cancel(&u);
-    assert_eq!(t.usd.balance(&u), 100 * D);
-    assert_eq!(t.vault.queue().len(), 0);
-    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::NoOrder));
-    // Once a live price for it has arrived it must fill: no cancelling after seeing the price.
-    t.vault.place_buy(&u, &(100 * D));
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
     t.wait(25);
     t.heartbeat();
     assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
     assert_eq!(t.vault.settle(&10), 1);
-    assert!(t.vault.balance(&u) > 0);
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::NoOrder));
+    // Prices go quiet: the order goes back.
+    let w = t.user(100 * D);
+    t.vault.place_buy(&w, &(100 * D));
+    t.wait(301);
+    t.vault.cancel(&w);
+    assert_eq!(t.usd.balance(&w), 100 * D);
+    // Live for the whole wait and nobody settled: past the limit no price is read.
+    t.heartbeat();
+    t.vault.place_buy(&w, &(100 * D));
+    t.wait(20 + CANCEL_ANY_TIME_AFTER - 1);
+    t.heartbeat();
+    assert_eq!(t.vault.try_cancel(&w).unwrap_err(), err(Error::OrderReady));
+    t.wait(1);
+    t.heartbeat();
+    t.vault.cancel(&w);
+    assert_eq!((t.vault.queue().len(), t.vault.pool().pending_usd), (0, 0));
+}
+
+#[test]
+fn a_seller_who_cannot_be_paid_does_not_block_the_others() {
+    let t = T::new();
+    t.lp(100_000 * D);
+    let (buyer, holder) = (t.user(200 * D), t.user(500 * D));
+    let got = t.buy(&buyer, 10 * D);
+    let shares = t.buy(&holder, 500 * D);
+    // A classic account that never opened a trustline to the dollar.
+    let g = Address::from_str(
+        &t.env,
+        "GADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOZPI",
+    );
+    t.vault.transfer(&buyer, &g, &got);
+    t.vault.place_sell(&g, &got);
+    t.vault.place_sell(&holder, &shares);
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 2);
+    assert_eq!((t.vault.balance(&g), t.vault.order(&g)), (got, None));
+    assert!(t.usd.balance(&holder) > 496 * D);
+}
+
+#[test]
+fn a_refund_that_cannot_be_paid_waits_for_its_owner() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    t.usd.sac.set_authorized(&u, &false);
+    t.vault.set_paused(&true);
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 1);
+    assert_eq!(t.vault.queue().len(), 0);
+    let pool = t.vault.pool();
+    assert_eq!((pool.pending_usd, pool.assets), (100 * D, 10_000 * D));
+    assert!(t.vault.try_cancel(&u).is_err());
+    t.usd.sac.set_authorized(&u, &true);
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+    assert_eq!(t.vault.pool().pending_usd, 0);
+}
+
+#[test]
+fn dust_orders_and_a_dust_first_deposit_are_refused() {
+    let t = T::new();
+    let u = t.user(100 * D);
+    let small = MIN_ORDER - 1;
+    assert_eq!(
+        t.vault.try_lp_deposit(&u, &small).unwrap_err(),
+        err(Error::TooSmall)
+    );
+    assert_eq!(t.vault.lp_deposit(&u, &MIN_ORDER), MIN_ORDER - LP_LOCKED);
+    assert_eq!(t.vault.pool().lp_supply, MIN_ORDER);
+    t.lp(1_000 * D);
+    assert_eq!(
+        t.vault.try_place_buy(&u, &small).unwrap_err(),
+        err(Error::TooSmall)
+    );
+    t.buy(&u, 10 * D);
+    assert_eq!(
+        t.vault.try_place_sell(&u, &(small / 100)).unwrap_err(),
+        err(Error::TooSmall)
+    );
 }
 
 #[test]
@@ -558,13 +634,14 @@ fn lps_cannot_take_dollars_held_for_open_orders() {
     let u = t.user(50 * D);
     t.vault.place_buy(&u, &(50 * D));
     assert_eq!(t.vault.pool().assets, 100 * D);
-    assert_eq!(t.vault.lp_withdraw(&lp, &(100 * D)), 100 * D);
+    let all = 100 * D - LP_LOCKED;
+    assert_eq!(t.vault.lp_withdraw(&lp, &all), all);
     t.wait(25);
     t.heartbeat();
-    // The pool is empty now, so the buy is refunded in full.
+    // The pool is empty now but for the locked ten cents, so the buy is refunded in full.
     assert_eq!(t.vault.settle(&10), 1);
     assert_eq!(t.usd.balance(&u), 50 * D);
-    assert_eq!(t.usd.balance(&t.vault.address), 0);
+    assert_eq!(t.usd.balance(&t.vault.address), LP_LOCKED);
 }
 
 #[test]
@@ -704,13 +781,15 @@ fn random_sequences_never_lose_track_of_money() {
 
 #[test]
 fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
-    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient};
+    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient, Stock};
     let mut t = T::new();
     let feed_id = t.env.register(
         NavFeed,
         (
-            t.vault.address.clone(),
+            Some(t.vault.address.clone()),
             vec![&t.env, t.usd.token.address.clone()],
+            t.vault.config().guard,
+            Vec::<Stock>::new(&t.env),
         ),
     );
     let feed = NavFeedClient::new(&t.env, &feed_id);
@@ -865,7 +944,6 @@ fn arithmetic_overflow_reverts_with_its_own_code() {
     v.place_buy(&u, &D);
     // Times: an order's fill time and the next rebalance pass u64::MAX.
     assert_eq!(v.try_order_ready(&u).unwrap_err(), err(Error::Overflow));
-    assert_eq!(v.try_cancel(&u).unwrap_err(), err(Error::Overflow));
     assert_eq!(v.try_settle(&10).unwrap_err(), err(Error::Overflow));
     assert_eq!(v.try_rebalance().unwrap_err(), err(Error::Overflow));
     // Amounts: far past any balance, they overflow before a token moves.

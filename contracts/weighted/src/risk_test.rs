@@ -28,7 +28,9 @@ fn weighted_fees_are_quoted_held_and_released() {
     // LP equity is gross: the reserve is part of it, locked while claims are open.
     assert_eq!(p.assets, p.liability + p.lp_equity);
     assert!(after.reserve_usd > 0 && after.reserve_usd < p.lp_equity);
-    assert_eq!(t.vault.lp_value(&lp), p.lp_equity);
+    // All of it is the LP's but for the locked shares' ten-thousandth.
+    let locked = p.lp_equity * LP_LOCKED / p.lp_supply;
+    assert!((p.lp_equity - locked - t.vault.lp_value(&lp)).abs() <= 1);
     assert_eq!(after.buy_fee_bps, 54);
     assert_eq!(after.sell_fee_bps, 30);
     let quote = t.vault.quote_buy(&(100 * D));
@@ -39,8 +41,10 @@ fn weighted_fees_are_quoted_held_and_released() {
     t.sell(&user, t.vault.balance(&user));
     assert_eq!(t.vault.risk_info().reserve_usd, 0);
     let assets = t.vault.pool().assets;
-    assert_eq!(t.vault.lp_withdraw(&lp, &(1_000 * D)), assets);
-    assert_eq!(t.usd.balance(&t.vault.address), 0);
+    let out = t.vault.lp_withdraw(&lp, &t.vault.lp_balance(&lp));
+    let locked = t.usd.balance(&t.vault.address);
+    assert_eq!(out + locked, assets);
+    assert!(locked > LP_LOCKED && locked < LP_LOCKED * 101 / 100);
 }
 
 #[test]

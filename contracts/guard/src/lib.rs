@@ -7,17 +7,18 @@
 //! 1. **Is the market in session?** `MarketClock` says whether the US equity feeds are live, and
 //!    every price must have been set during the current session: never a price frozen across a
 //!    weekend, a holiday or an early close.
-//! 2. **Do two fresh sources agree?** Three relays carry the same stocks: `primary` (the price
-//!    used), `backup` (a second market, trading around the clock) and `check` (a feed that only
-//!    moves in regular NYSE hours, so it votes only then, and only with a round set since that
-//!    day's 09:30 open). A source votes when its relayer has confirmed it within `max_age` seconds
-//!    and its own round is recent (`backup_max_age`, `check_max_age`). A stock is priced when two voting sources are within `max_gap_bps`: primary
-//!    and backup first, then primary and check, then backup and check, and the price is the first
-//!    source of the pair. One source that is down, late or wrong cannot stop or move a price alone:
-//!    a pair whose gap is too large to compute does not agree, and the other pairs still vote.
-//!    Outside regular hours only primary and backup vote, so both must be live and agree. With
-//!    pinned relays (point 4), each relay is posted by its own key and the three keys must differ,
-//!    so two agreeing votes always carry two different signatures.
+//! 2. **Do two fresh sources agree?** Three relays carry the same stocks: `primary`, `backup` (a
+//!    second market, trading around the clock) and `check` (a feed that only moves in regular NYSE
+//!    hours, so it votes only then, and only with a round set since that day's 09:30 open). A
+//!    source votes when its relayer has confirmed it within `max_age` seconds and its own round is
+//!    recent (`primary_max_age`, `backup_max_age`, `check_max_age`). With three votes the price is
+//!    the median, and the nearer of the other two must be within `max_gap_bps` of it. With two
+//!    votes they must be within `max_gap_bps`, and the price is the first of primary, backup,
+//!    check. One source that is down, late or wrong cannot stop a price while the other two vote,
+//!    and cannot set one: a gap too large to compute counts as disagreement. Outside regular hours
+//!    only primary and backup vote, so both must be live and agree. With pinned relays (point 4),
+//!    each relay is posted by its own key and the three keys must differ, so two agreeing votes
+//!    always carry two different signatures.
 //! 3. **Is the dollar still a dollar?** Prices are in US dollars, but buyers pay in USDC. A
 //!    separate oracle (Reflector's SEP-40 feed on Stellar) must show USDC within `max_depeg_bps` of
 //!    $1, confirmed within `dollar_max_age`.
@@ -29,10 +30,10 @@
 //!    stops counting. If too few votes remain, the refusal is `RelayChanged`.
 //!
 //!    What this guarantees: one key can post to one voting relay only, so a leaked or misused key
-//!    can neither price a stock alone nor outvote the other two. The most it can do is (a) bias
-//!    the price by up to `max_gap_bps` while it stays within the gap of a second source, when its
-//!    relay is the first of the agreeing pair, or (b) hold prices (a mismatch) while only two
-//!    sources vote: outside regular hours, or while a third source is down.
+//!    can neither price a stock alone nor outvote the other two. While all three vote, the median
+//!    keeps the price between the two honest sources whatever that key posts. While only two vote
+//!    (outside regular hours, or while a third source is down) it can (a) move the price by up to
+//!    `max_gap_bps`, if its relay is the first of the two, or (b) hold prices by disagreeing.
 //!
 //!    What it does not guarantee: independent parties. The three keys are held by the same
 //!    operator team (three separate CI secrets, each used by its own job). This is operational
@@ -45,7 +46,7 @@
 //!
 //! ```ignore
 //! let guard = PriceGuardClient::new(&env, &guard_id);
-//! let prices = guard.prices(&assets);          // or the reason as a contract error
+//! let prices = guard.checked_prices(&assets);  // or the reason as a contract error
 //! let v = guard.verdict(&assets);              // never refuses: reason, gaps, ages, market
 //! let p = guard.lastprice(&Asset::Other(sym)); // SEP-40: None unless this stock passes
 //! ```
@@ -123,9 +124,9 @@ pub trait Clock {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GuardConfig {
     pub clock: Address,
-    /// The relay whose prices are used when it agrees with another source.
+    /// The first source: its price is used when only two sources vote and it is one of them.
     pub primary: Address,
-    /// A second market for the same stocks: confirms `primary`, and prices when `primary` cannot.
+    /// A second market for the same stocks, trading around the clock.
     pub backup: Address,
     /// A feed that moves in regular NYSE hours only: a third vote then.
     pub check: Address,
@@ -133,6 +134,8 @@ pub struct GuardConfig {
     pub max_gap_bps: u32,
     /// A source votes only if its relayer confirmed it within this many seconds.
     pub max_age: u64,
+    /// The primary's own round may be at most this old: a feed that stopped does not vote on.
+    pub primary_max_age: u64,
     /// The backup's own round may be at most this old (a thin market may not trade every minute).
     pub backup_max_age: u64,
     /// The check source's own round may be at most this old. It must also be from today's regular
@@ -376,7 +379,10 @@ fn fresh(cfg: &GuardConfig, s: u32, q: &Quote, stretch_open: u64, now: u64) -> b
         return false;
     }
     match s {
-        PRIMARY => q.source_time >= stretch_open,
+        PRIMARY => {
+            q.source_time >= stretch_open
+                && now <= q.source_time.saturating_add(cfg.primary_max_age)
+        }
         BACKUP => {
             q.source_time >= stretch_open && now <= q.source_time.saturating_add(cfg.backup_max_age)
         }
@@ -390,10 +396,39 @@ fn fresh(cfg: &GuardConfig, s: u32, q: &Quote, stretch_open: u64, now: u64) -> b
     }
 }
 
-/// The two-of-three vote: pairs are tried in the order (primary, backup), (primary, check),
-/// (backup, check), and the first pair of fresh sources within `max_gap_bps` prices the stock with
-/// its first source. A pair whose gap does not fit an i128 does not agree.
-const PAIRS: [(u32, u32); 3] = [(PRIMARY, BACKUP), (PRIMARY, CHECK), (BACKUP, CHECK)];
+/// The vote on one stock among its fresh sources (`mask`): the source whose price is used, the one
+/// that agrees with it, and their gap; `None` if fewer than two vote or no two agree.
+///
+/// The price used is the median of three votes, or the first of two. The other source is the one
+/// nearest to it. Its gap must be within `max_gap_bps`; one that does not fit an i128 is no
+/// agreement, never a panic: one key posting an absurd price must not stop every read.
+fn vote(cfg: &GuardConfig, q: &[Option<Quote>; 3], mask: u32) -> Option<(u32, u32, u32)> {
+    let price = |s: u32| match q.get(s as usize) {
+        Some(Some(x)) if mask & (1 << s) != 0 => Some(x.price),
+        _ => None,
+    };
+    let sources = [PRIMARY, BACKUP, CHECK];
+    let middle = match (price(PRIMARY), price(BACKUP), price(CHECK)) {
+        (Some(a), Some(b), Some(c)) => a.max(b).min(a.min(b).max(c)),
+        (a, b, c) => a.or(b).or(c)?,
+    };
+    // The first source at that price, so equal prices are always credited the same way.
+    let used = sources.into_iter().find(|s| price(*s) == Some(middle))?;
+    let mut best: Option<(u32, u32)> = None;
+    for s in sources {
+        if s == used {
+            continue;
+        }
+        let Some(g) = price(s).and_then(|x| checked_gap_bps(middle, x)) else {
+            continue;
+        };
+        if best.is_none_or(|(_, b)| g < b) {
+            best = Some((s, g));
+        }
+    }
+    best.filter(|(_, g)| *g <= cfg.max_gap_bps)
+        .map(|(s, g)| (used, s, g))
+}
 
 fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pick>) {
     let market = ClockClient::new(env, &cfg.clock).status();
@@ -433,24 +468,7 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pi
                 }
             }
         }
-        let mut chosen = None;
-        for (a, b) in PAIRS {
-            if mask & (1 << a) == 0 || mask & (1 << b) == 0 {
-                continue;
-            }
-            let (Some(x), Some(y)) = (&q[a as usize], &q[b as usize]) else {
-                continue;
-            };
-            // Checked, never a panic: one key posting an absurd price must not stop every read.
-            let Some(g) = checked_gap_bps(x.price, y.price) else {
-                continue;
-            };
-            if g <= cfg.max_gap_bps {
-                chosen = Some((a, b, g));
-                break;
-            }
-        }
-        let (a, b, g) = match chosen {
+        let (a, b, g) = match vote(cfg, &q, mask) {
             Some(c) => c,
             None => {
                 if mask.count_ones() < 2 {
@@ -530,6 +548,7 @@ impl PriceGuard {
         if cfg.max_gap_bps == 0
             || cfg.max_gap_bps as i128 > BPS
             || cfg.max_age == 0
+            || cfg.primary_max_age == 0
             || cfg.backup_max_age == 0
             || cfg.check_max_age == 0
             || cfg.primary == cfg.backup
@@ -568,7 +587,7 @@ impl PriceGuard {
 
     /// The agreed prices of `assets` (8 decimals), or the reason they cannot be used as a contract
     /// error: `MarketClosed`, `RelayChanged`, `StalePrice`, `PriceMismatch` or `DollarOffPeg`.
-    pub fn prices(env: Env, assets: Vec<Symbol>) -> Vec<i128> {
+    pub fn checked_prices(env: Env, assets: Vec<Symbol>) -> Vec<i128> {
         let v = judge(&env, &config(&env), &assets).0;
         if v.reason != 0 {
             panic_with_error!(&env, reason_error(v.reason));
@@ -590,6 +609,7 @@ impl PriceGuard {
 
     // ---- SEP-40 -----------------------------------------------------------------------------
     // A SEP-40 consumer gets a price only while this stock passes the guard, and None otherwise.
+    // The guard keeps no history: `price` and `prices` answer from the current price only.
 
     pub fn lastprice(env: Env, asset: Asset) -> Option<PriceData> {
         let sym = match asset {
@@ -610,6 +630,22 @@ impl PriceGuard {
                 .get(0)
                 .unwrap_or_else(|| panic_with_error!(&env, Error::BadPrice)),
         })
+    }
+
+    /// The price at `timestamp`: the current one if its source time falls in the same
+    /// `resolution` period, else None.
+    pub fn price(env: Env, asset: Asset, timestamp: u64) -> Option<PriceData> {
+        let step = Self::resolution(env.clone()).max(1) as u64;
+        let at = |t: u64| t.checked_div(step);
+        Self::lastprice(env, asset).filter(|p| at(p.timestamp) == at(timestamp))
+    }
+
+    /// The last `records` prices: at most the current one, and None when there is none to give.
+    pub fn prices(env: Env, asset: Asset, records: u32) -> Option<Vec<PriceData>> {
+        if records == 0 {
+            return None;
+        }
+        Self::lastprice(env.clone(), asset).map(|p| vec![&env, p])
     }
 
     /// The stocks the primary relay carries.

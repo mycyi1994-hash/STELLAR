@@ -53,11 +53,70 @@ fn info(live: bool, nav: i128, blocked_by: u32) -> NavInfo {
     }
 }
 
+/// A guard that passes AAPL at $150 and NVDA at $200, or answers what the test set: a reason, or a
+/// failure (mode 1).
+#[contract]
+struct FakeGuard;
+
+#[contractimpl]
+impl FakeGuard {
+    pub fn set(env: Env, reason: u32, fails: bool) {
+        env.storage().instance().set(&0u32, &(reason, fails));
+    }
+    pub fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict {
+        let (reason, fails) = env.storage().instance().get(&0u32).unwrap_or((0u32, false));
+        if fails {
+            panic_with_error!(&env, Error::Overflow);
+        }
+        assert_eq!(assets.len(), 1);
+        let aapl = assets.get(0) == Some(Symbol::new(&env, "AAPL"));
+        Verdict {
+            reason,
+            prices: vec![&env, if aapl { 150 * ONE } else { 200 * ONE }],
+            checks: vec![&env, 150 * ONE],
+            gaps: vec![&env, 0],
+            source_times: vec![&env, 700],
+            max_gap_bps: 0,
+            oldest_source: 700,
+            primary_confirmed: 1_015,
+            oldest_confirmed: 1_012,
+            check_oldest_source: 700,
+            market: MarketStatus {
+                state: 0,
+                stretch_open: 600,
+                closes_at: 5_000,
+                next_open: 0,
+            },
+        }
+    }
+}
+
 struct T {
     env: Env,
     vault: Address,
+    guard: Address,
+    aapl: Address,
+    nvda: Address,
     usdc: Address,
     feed: NavFeedClient<'static>,
+}
+
+fn stock(env: &Env, token: &Address, ticker: &str) -> Stock {
+    Stock {
+        token: token.clone(),
+        ticker: Symbol::new(env, ticker),
+    }
+}
+
+/// A feed for `vault` and dollars only.
+fn feed_for(t: &T, vault: &Address) -> NavFeedClient<'static> {
+    let args = (
+        Some(vault.clone()),
+        vec![&t.env, t.usdc.clone()],
+        t.guard.clone(),
+        Vec::<Stock>::new(&t.env),
+    );
+    NavFeedClient::new(&t.env, &t.env.register(NavFeed, args))
 }
 
 fn setup(i: NavInfo) -> T {
@@ -66,11 +125,25 @@ fn setup(i: NavInfo) -> T {
     let vault = env.register(FakeVault, ());
     FakeVaultClient::new(&env, &vault).set(&i);
     let usdc = Address::generate(&env);
-    let feed_id = env.register(NavFeed, (vault.clone(), vec![&env, usdc.clone()]));
+    let guard = env.register(FakeGuard, ());
+    let (aapl, nvda) = (Address::generate(&env), Address::generate(&env));
+    let stocks = vec![&env, stock(&env, &aapl, "AAPL"), stock(&env, &nvda, "NVDA")];
+    let feed_id = env.register(
+        NavFeed,
+        (
+            Some(vault.clone()),
+            vec![&env, usdc.clone()],
+            guard.clone(),
+            stocks,
+        ),
+    );
     let feed = NavFeedClient::new(&env, &feed_id);
     T {
         env,
         vault,
+        guard,
+        aapl,
+        nvda,
         usdc,
         feed,
     }
@@ -136,11 +209,7 @@ fn a_failing_vault_is_no_price() {
     let t = setup(info(true, 100 * ONE, 0));
     // `nav_info` fails: no storage behind a fresh contract of the fake.
     let broken = t.env.register(FakeVault, ());
-    let feed = NavFeedClient::new(
-        &t.env,
-        &t.env
-            .register(NavFeed, (broken.clone(), vec![&t.env, t.usdc.clone()])),
-    );
+    let feed = feed_for(&t, &broken);
     assert_eq!(feed.lastprice(&Asset::Stellar(broken)), None);
     assert_eq!(
         feed.lastprice(&Asset::Stellar(t.usdc.clone()))
@@ -152,13 +221,7 @@ fn a_failing_vault_is_no_price() {
     let failing_quote = t.env.register(FakeVault, ());
     FakeVaultClient::new(&t.env, &failing_quote).set(&info(true, 100 * ONE, 0));
     FakeVaultClient::new(&t.env, &failing_quote).set_fails(&true);
-    let feed = NavFeedClient::new(
-        &t.env,
-        &t.env.register(
-            NavFeed,
-            (failing_quote.clone(), vec![&t.env, t.usdc.clone()]),
-        ),
-    );
+    let feed = feed_for(&t, &failing_quote);
     assert_eq!(feed.lastprice(&Asset::Stellar(failing_quote)), None);
 }
 
@@ -193,7 +256,106 @@ fn describes_itself() {
         vec![
             &t.env,
             Asset::Stellar(t.vault.clone()),
-            Asset::Stellar(t.usdc.clone())
+            Asset::Stellar(t.usdc.clone()),
+            Asset::Stellar(t.aapl.clone()),
+            Asset::Stellar(t.nvda.clone())
         ]
     );
+}
+
+/// A lender lists a stock token by its address and gets the guard's price for its ticker, stamped
+/// with the time the relayers last confirmed it.
+#[test]
+fn a_stock_token_is_priced_by_its_ticker() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let price = |a: &Address| t.feed.lastprice(&Asset::Stellar(a.clone()));
+    assert_eq!(
+        price(&t.aapl),
+        Some(PriceData {
+            price: 150 * ONE,
+            timestamp: 1_012
+        })
+    );
+    assert_eq!(price(&t.nvda).unwrap().price, 200 * ONE);
+}
+
+#[test]
+fn a_stock_token_has_no_price_while_the_guard_refuses_or_fails() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let guard = FakeGuardClient::new(&t.env, &t.guard);
+    for code in [4u32, 5, 9, 19, 20] {
+        guard.set(&code, &false);
+        assert_eq!(t.feed.lastprice(&Asset::Stellar(t.aapl.clone())), None);
+    }
+    guard.set(&0, &true);
+    assert_eq!(t.feed.lastprice(&Asset::Stellar(t.aapl.clone())), None);
+    // The lender's other reserves keep their prices.
+    assert!(t.feed.lastprice(&Asset::Stellar(t.usdc.clone())).is_some());
+}
+
+/// SEP-40 asks for `price` and `prices` too: they answer from the current price.
+#[test]
+fn sep40_price_and_prices_answer_from_the_current_price() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let aapl = Asset::Stellar(t.aapl.clone());
+    let now = t.feed.lastprice(&aapl).unwrap();
+    assert_eq!(t.feed.prices(&aapl, &3), Some(vec![&t.env, now.clone()]));
+    assert_eq!(t.feed.prices(&aapl, &0), None);
+    assert_eq!(t.feed.price(&aapl, &1_012), Some(now));
+    assert_eq!(t.feed.price(&aapl, &900), None);
+    FakeGuardClient::new(&t.env, &t.guard).set(&4, &false);
+    assert_eq!(t.feed.prices(&aapl, &3), None);
+    assert_eq!(t.feed.price(&aapl, &1_012), None);
+}
+
+/// A lender that does not take sMAG7 needs no vault.
+#[test]
+fn a_feed_without_a_vault_prices_stocks_only() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let args = (
+        None::<Address>,
+        vec![&t.env, t.usdc.clone()],
+        t.guard.clone(),
+        vec![&t.env, stock(&t.env, &t.aapl, "AAPL")],
+    );
+    let feed = NavFeedClient::new(&t.env, &t.env.register(NavFeed, args));
+    assert_eq!(feed.vault(), None);
+    assert_eq!(feed.assets().len(), 2);
+    assert!(feed.lastprice(&Asset::Stellar(t.aapl.clone())).is_some());
+    assert_eq!(feed.lastprice(&Asset::Stellar(t.vault.clone())), None);
+}
+
+fn register_with(pick: impl Fn(&T) -> Vec<Stock>) {
+    let t = setup(info(true, 100 * ONE, 0));
+    let args = (
+        Some(t.vault.clone()),
+        vec![&t.env, t.usdc.clone()],
+        t.guard.clone(),
+        pick(&t),
+    );
+    t.env.register(NavFeed, args);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_token_listed_twice_is_refused() {
+    register_with(|t| {
+        vec![
+            &t.env,
+            stock(&t.env, &t.aapl, "AAPL"),
+            stock(&t.env, &t.aapl, "NVDA"),
+        ]
+    });
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_dollar_is_not_a_stock() {
+    register_with(|t| vec![&t.env, stock(&t.env, &t.usdc, "AAPL")]);
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn the_vault_is_not_a_stock() {
+    register_with(|t| vec![&t.env, stock(&t.env, &t.vault, "AAPL")]);
 }

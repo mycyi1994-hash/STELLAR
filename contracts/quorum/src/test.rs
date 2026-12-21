@@ -178,6 +178,7 @@ fn real_guard_stops_on_outage_and_only_recovers_after_both_sources_reconfirm() {
             check,
             max_gap_bps: 300,
             max_age: 300,
+            primary_max_age: 93600,
             backup_max_age: 3600,
             check_max_age: 3600,
             pins: RelayPins::Unpinned,
@@ -198,7 +199,7 @@ fn real_guard_stops_on_outage_and_only_recovers_after_both_sources_reconfirm() {
         vote(&q, key, 101, 1);
         vote(&c, key, 100, 1);
     }
-    assert_eq!(guard.prices(&syms), vec![&env, 101i128, 300]);
+    assert_eq!(guard.checked_prices(&syms), vec![&env, 101i128, 300]);
     env.ledger().set_timestamp(TS + 301);
     vote(&q, 0, 102, 2);
     vote(&q, 1, 102, 2);

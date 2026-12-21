@@ -5,7 +5,7 @@ use orbit7_guard::{DollarCheck, DollarRule, GuardConfig, Pins, PriceGuard, Relay
 use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{storage::Persistent as _, Address as _, Events, Ledger},
+    testutils::{storage::Persistent as _, Address as _, Events, IssuerFlags, Ledger},
     vec, Env, Event,
 };
 
@@ -18,7 +18,7 @@ const REOPEN_TS: u64 = 1_797_814_800;
 const D: i128 = 10_000_000; // one dollar / one share, 7 decimals
 const P: i128 = PRICE_SCALE;
 
-/// The dollar token: transfers and balances, plus minting by the issuer for the tests.
+/// The dollar token: transfers and balances, plus minting and freezing by the issuer for the tests.
 struct Usd {
     token: token::TokenClient<'static>,
     sac: token::StellarAssetClient<'static>,
@@ -69,6 +69,7 @@ fn guard_config(env: &Env, relay: &Address, backup: &Address, check: &Address) -
         check: check.clone(),
         max_gap_bps: 300,
         max_age: 300,
+        primary_max_age: 93_600,
         backup_max_age: 3_600,
         check_max_age: 2 * 86_400,
         pins: RelayPins::Unpinned,
@@ -113,9 +114,9 @@ impl T {
             symbol_short!("GOOGL"),
         ];
         // Dollars are a Stellar Asset Contract, as USDC is on Stellar.
-        let usd_id = env
-            .register_stellar_asset_contract_v2(admin.clone())
-            .address();
+        let usd = env.register_stellar_asset_contract_v2(admin.clone());
+        usd.issuer().set_flag(IssuerFlags::RevocableFlag);
+        let usd_id = usd.address();
         let relay_id = relay(&env, &admin, "index feeds", &syms);
         let check_id = relay(&env, &admin, "check feeds", &syms);
         // A backup relay that never posts: these tests vote with primary and check only.
@@ -315,25 +316,38 @@ fn a_buy_fills_only_at_a_price_confirmed_after_the_fill_delay() {
     assert_eq!((f.user, f.buy, f.usd, f.shares), (u, true, 100 * D, shares));
 }
 
+/// The free option a review found: an order fills 20 to 50 seconds after it is placed, and its
+/// owner could watch the market and cancel only when the price moved against it. While the guard
+/// passes there is no cancelling, before the fill price arrives or after.
 #[test]
-fn an_order_can_be_cancelled_until_its_price_arrives() {
+fn an_order_about_to_fill_cannot_be_cancelled() {
     let t = T::new();
     t.lp(10_000 * D);
     let u = t.user(100 * D);
     t.vault.place_buy(&u, &(100 * D));
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
     t.wait(10);
     t.heartbeat();
-    t.vault.cancel(&u);
-    assert_eq!(t.usd.balance(&u), 100 * D);
-    assert_eq!(t.vault.queue().len(), 0);
-    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::NoOrder));
-    // Once a live price for it has arrived it must fill: no cancelling after seeing the price.
-    t.vault.place_buy(&u, &(100 * D));
-    t.wait(25);
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    t.wait(15);
     t.heartbeat();
     assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
     assert_eq!(t.vault.settle(&10), 1);
     assert!(t.vault.balance(&u) > 0);
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::NoOrder));
+}
+
+#[test]
+fn an_order_can_be_cancelled_while_the_guard_refuses() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.at(SAT_TS);
+    t.vault.place_buy(&u, &(100 * D));
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+    assert_eq!(t.vault.queue().len(), 0);
+    assert_eq!(t.vault.pool().pending_usd, 0);
 }
 
 #[test]
@@ -556,13 +570,14 @@ fn lps_cannot_take_dollars_held_for_open_orders() {
     let u = t.user(50 * D);
     t.vault.place_buy(&u, &(50 * D));
     assert_eq!(t.vault.pool().assets, 100 * D);
-    assert_eq!(t.vault.lp_withdraw(&lp, &(100 * D)), 100 * D);
+    let all = 100 * D - LP_LOCKED;
+    assert_eq!(t.vault.lp_withdraw(&lp, &all), all);
     t.wait(25);
     t.heartbeat();
-    // The pool is empty now, so the buy is refunded in full.
+    // The pool is empty now but for the locked ten cents, so the buy is refunded in full.
     assert_eq!(t.vault.settle(&10), 1);
     assert_eq!(t.usd.balance(&u), 50 * D);
-    assert_eq!(t.usd.balance(&t.vault.address), 0);
+    assert_eq!(t.usd.balance(&t.vault.address), LP_LOCKED);
 }
 
 /// An LP who joins takes over part of what holders are owed, and one who leaves hands it back.
@@ -614,10 +629,10 @@ fn an_lp_move_pays_the_trade_fee_on_the_exposure_it_shifts() {
     );
     assert_eq!(out, owed - fee_out);
     // The round trip cost b what a trader pays to buy and sell that $249: about $1.50. It went to
-    // the LP who stayed.
+    // the LP who stayed, but for the ten-thousandth that the locked shares own.
     let cost = 1_000 * D - out;
     assert!(cost > 14 * D / 10 && cost < 16 * D / 10);
-    assert!((t.vault.lp_value(&a) - before - cost).abs() <= 2);
+    assert!((t.vault.lp_value(&a) - before - cost).abs() <= cost / 5_000);
 }
 
 /// LP moves are instant, and orders wait in public. Without the fee an LP could deposit just
@@ -626,6 +641,7 @@ fn an_lp_move_pays_the_trade_fee_on_the_exposure_it_shifts() {
 fn an_lp_cannot_step_in_for_one_fill_and_out_again_for_the_fee() {
     let t = T::new();
     let a = t.lp(1_000 * D);
+    let before = t.vault.lp_value(&a);
     let u = t.user(300 * D);
     t.vault.place_buy(&u, &(300 * D));
     // The order is visible and fills in 20 seconds: a passer-by brings ten times the pool.
@@ -638,7 +654,7 @@ fn an_lp_cannot_step_in_for_one_fill_and_out_again_for_the_fee() {
     // of the new claims it handed back: under a cent is left of the $0.82.
     assert!(out - 10_000 * D < D / 100);
     // The LP who stayed keeps the trade fee.
-    assert!(t.vault.lp_value(&a) > 1_000 * D + 89 * D / 100);
+    assert!(t.vault.lp_value(&a) > before + 89 * D / 100);
 }
 
 /// The price the vault uses can lag the market by a few tenths of a percent. An LP who sees the
@@ -805,13 +821,22 @@ fn random_sequences_never_lose_track_of_money() {
 
 #[test]
 fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
-    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient};
+    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient, Stock};
     let mut t = T::new();
+    let stock_token = Address::generate(&t.env);
     let feed_id = t.env.register(
         NavFeed,
         (
-            t.vault.address.clone(),
+            Some(t.vault.address.clone()),
             vec![&t.env, t.usd.token.address.clone()],
+            t.vault.config().guard,
+            vec![
+                &t.env,
+                Stock {
+                    token: stock_token.clone(),
+                    ticker: symbol_short!("NVDA"),
+                },
+            ],
         ),
     );
     let feed = NavFeedClient::new(&t.env, &feed_id);
@@ -828,28 +853,42 @@ fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
             .price,
         P
     );
-    // The sources disagree by 5%: a lender gets no price, so it lends nothing against sMAG7.
+    // A token that stands for one NVDA share, at the price the real guard passes.
+    let nvda = FeedAsset::Stellar(stock_token);
+    assert_eq!(feed.lastprice(&nvda).unwrap().price, 150 * P);
+    // The sources disagree by 5%: a lender gets no price, so it lends nothing against either.
     t.checks[2] = t.prices[2] * 105 / 100;
     t.wait(1);
     t.push_check();
     assert_eq!(t.vault.nav_info().blocked_by, 9);
     assert_eq!(feed.lastprice(&smag7), None);
+    assert_eq!(feed.lastprice(&nvda), None);
     // Weekend: closed, so no price either.
     t.at(SAT_TS);
     assert_eq!(feed.lastprice(&smag7), None);
+    assert_eq!(feed.lastprice(&nvda), None);
 }
 
 /// If the index ever outruns the pool, sellers are paid pro rata, below NAV. A lender must value
 /// sMAG7 at what it can be redeemed for, not at a NAV the pool cannot pay.
 #[test]
 fn navfeed_values_smag7_at_what_the_pool_can_pay() {
-    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient};
+    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient, Stock};
     let mut t = T::new();
+    let stock_token = Address::generate(&t.env);
     let feed_id = t.env.register(
         NavFeed,
         (
-            t.vault.address.clone(),
+            Some(t.vault.address.clone()),
             vec![&t.env, t.usd.token.address.clone()],
+            t.vault.config().guard,
+            vec![
+                &t.env,
+                Stock {
+                    token: stock_token.clone(),
+                    ticker: symbol_short!("NVDA"),
+                },
+            ],
         ),
     );
     let feed = NavFeedClient::new(&t.env, &feed_id);
@@ -1031,7 +1070,10 @@ fn lp_value_and_quotes_follow_the_pool() {
         t.vault.lp_value(&a),
         t.vault.lp_balance(&a) * pool.lp_equity / pool.lp_supply
     );
-    assert_eq!(t.vault.lp_value(&b), 3 * t.vault.lp_value(&a));
+    assert_eq!(
+        (t.vault.lp_value(&a), t.vault.lp_value(&b)),
+        (250 * D - LP_LOCKED, 750 * D)
+    );
     assert_eq!(t.vault.lp_value(&nobody), 0);
     // The index runs far past what the pool can pay: LP shares are worth nothing and a sale is
     // quoted at a pro-rata share of the pool.
@@ -1333,6 +1375,7 @@ fn every_error_has_a_name_for_the_explorer() {
         (Error::TradeTooLarge, "trade_too_large"),
         (Error::ZeroAmount, "zero_amount"),
         (Error::TooSmall, "too_small"),
+        (Error::PayoutFailed, "payout_failed"),
     ];
     for (e, name) in named {
         assert_eq!(reason_name(&env, e), Symbol::new(&env, name));
@@ -1343,6 +1386,20 @@ fn every_error_has_a_name_for_the_explorer() {
         fresh: 0,
     };
     assert_eq!(pair_name(&env, &none), Symbol::new(&env, "none"));
+    let names = ["primary", "backup", "check"];
+    for (a, first) in names.iter().enumerate() {
+        for (b, second) in names.iter().enumerate() {
+            if a != b {
+                let p = Pick {
+                    price: a as u32,
+                    check: b as u32,
+                    fresh: 7,
+                };
+                let want = std::format!("{first}_{second}");
+                assert_eq!(pair_name(&env, &p), Symbol::new(&env, &want));
+            }
+        }
+    }
 }
 
 /// A guard in front of the real one: it forwards (mode 0), fails every call (mode 1), or answers
@@ -1512,4 +1569,218 @@ fn a_relay_key_pumping_a_price_cannot_trap_orders() {
     assert_eq!((n.live, n.blocked_by), (false, 9));
     t.vault.cancel(&u);
     assert_eq!(t.usd.balance(&u), 10 * D);
+}
+
+/// Review PoC: sMAG7 needs no trustline, so anyone could send $1 of it to an account that cannot
+/// hold USDC and place a sell. The payout failed, and with it every `settle`, for as long as the
+/// order stayed. Now that order alone goes back and the queue moves on.
+#[test]
+fn a_seller_who_cannot_be_paid_does_not_block_the_others() {
+    let t = T::new();
+    t.lp(100_000 * D);
+    let (buyer, holder) = (t.user(200 * D), t.user(500 * D));
+    let got = t.buy(&buyer, 10 * D);
+    let shares = t.buy(&holder, 500 * D);
+    // A classic account that never opened a trustline to the dollar.
+    let g = Address::from_str(
+        &t.env,
+        "GADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOZPI",
+    );
+    t.vault.transfer(&buyer, &g, &got);
+    t.vault.place_sell(&g, &got);
+    t.vault.place_sell(&holder, &shares);
+    let late = t.user(100 * D);
+    t.vault.place_buy(&late, &(100 * D));
+    t.wait(25);
+    t.heartbeat();
+    let (supply, assets) = (t.vault.total_supply(), t.vault.pool().assets);
+    assert_eq!(t.vault.settle(&1), 1);
+    // Checked before any other call: it lists the last one's events.
+    let refund = Refunded {
+        user: g.clone(),
+        buy: false,
+        amount: got,
+        reason: Error::PayoutFailed as u32,
+        reason_name: Symbol::new(&t.env, "payout_failed"),
+    }
+    .to_xdr(&t.env, &t.vault.address);
+    assert!(t
+        .env
+        .events()
+        .all()
+        .filter_by_contract(&t.vault.address)
+        .events()
+        .contains(&refund));
+    // Nothing was burned or paid, and its sMAG7 is back.
+    assert_eq!(
+        (t.vault.total_supply(), t.vault.pool().assets),
+        (supply, assets)
+    );
+    assert_eq!((t.vault.balance(&g), t.vault.order(&g)), (got, None));
+    assert_eq!(t.vault.settle(&10), 2);
+    assert!(t.usd.balance(&holder) > 496 * D); // $500 less two fees
+    assert!(t.vault.balance(&late) > 0);
+}
+
+/// A buyer whose account can no longer hold the dollar when the refund comes: the order leaves the
+/// queue, its dollars stay apart from the pool, and it can be cancelled once the account can hold
+/// them again.
+#[test]
+fn a_refund_that_cannot_be_paid_waits_for_its_owner() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let (u, w) = (t.user(100 * D), t.user(100 * D));
+    t.vault.place_buy(&u, &(100 * D));
+    t.vault.place_buy(&w, &(100 * D));
+    t.usd.sac.set_authorized(&u, &false);
+    t.vault.set_paused(&true);
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(t.vault.settle(&10), 2);
+    assert_eq!((t.usd.balance(&w), t.usd.balance(&u)), (100 * D, 0));
+    assert_eq!(t.vault.queue().len(), 0);
+    let pool = t.vault.pool();
+    assert_eq!((pool.pending_usd, pool.assets), (100 * D, 10_000 * D));
+    assert!(t.vault.order(&u).is_some() && !t.vault.order_ready(&u));
+    // Still frozen: the cancel fails and nothing changes. Then it works, though prices are live.
+    assert!(t.vault.try_cancel(&u).is_err());
+    assert_eq!(t.vault.pool().pending_usd, 100 * D);
+    t.usd.sac.set_authorized(&u, &true);
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+    assert_eq!((t.vault.pool().pending_usd, t.vault.order(&u)), (0, None));
+}
+
+/// Review PoC: a first LP deposits the least it can, gives the pool dollars to make its share
+/// dear, and a later deposit rounds down. With shares locked for good the most a later LP loses is
+/// a few cents, and the donor loses its donation to the locked shares and to them.
+#[test]
+fn a_first_lp_cannot_inflate_the_share_price() {
+    let t = T::new();
+    let a = t.user(100_000 * D);
+    assert_eq!(
+        t.vault.try_lp_deposit(&a, &(MIN_ORDER - 1)).unwrap_err(),
+        err(Error::TooSmall)
+    );
+    assert_eq!(t.vault.lp_deposit(&a, &MIN_ORDER), MIN_ORDER - LP_LOCKED);
+    assert_eq!(t.vault.pool().lp_supply, MIN_ORDER);
+    // It keeps one share and gives the pool $1,000.
+    t.vault.lp_withdraw(&a, &(MIN_ORDER - LP_LOCKED - 1));
+    t.usd.token.transfer(&a, &t.vault.address, &(1_000 * D));
+    let b = t.user(1_990 * D);
+    t.vault.lp_deposit(&b, &(1_990 * D));
+    assert!(t.vault.lp_value(&b) > 1_990 * D - D / 100);
+    assert!(t.vault.lp_value(&a) < D / 100);
+}
+
+/// A vault whose relays accept a halved price, as they do once their admin lifts the move limit
+/// for a split.
+fn split_vault() -> (T, u64) {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let at = t.now() + SPLIT_NOTICE;
+    t.vault.schedule_split(&symbol_short!("NVDA"), &2, &1, &at);
+    t.at(at);
+    t.push();
+    t.push_check();
+    (t, at)
+}
+
+/// NVDA's price on both feeds, moved in steps the relays accept.
+fn set_nvda(t: &mut T, price: i128) {
+    while t.prices[2] != price {
+        t.prices[2] = price.max(t.prices[2] * 81 / 100);
+        t.checks = t.prices.clone();
+        t.wait(1);
+        t.push();
+        t.push_check();
+    }
+}
+
+#[test]
+fn a_split_doubles_the_units_when_the_price_halves_and_nav_does_not_move() {
+    let (mut t, _) = split_vault();
+    let u = t.user(100 * D);
+    let shares = t.buy(&u, 100 * D);
+    let (nav, before) = (t.vault.nav_info().nav, t.vault.components().get(2).unwrap());
+    // The time has come but the sources still quote the old shares: nothing changes.
+    assert!(t.vault.pending_split().is_some());
+    set_nvda(&mut t, 75 * P);
+    // Every read uses the new units at once, before any transaction stores them.
+    let c = t.vault.components().get(2).unwrap();
+    assert_eq!((c.units, c.price), (2 * before.units, 75 * P));
+    assert!((t.vault.nav_info().nav - nav).abs() <= 2);
+    assert_eq!(c.weight_bps, before.weight_bps);
+    assert!(t.vault.pending_split().is_some());
+    // The next fill stores them.
+    let got = t.sell(&u, shares);
+    assert!(got > 99 * D && got < 100 * D);
+    assert_eq!(t.vault.pending_split(), None);
+    assert_eq!(t.vault.components().get(2).unwrap().units, 2 * before.units);
+    assert!((t.vault.nav_info().nav - nav).abs() <= 2);
+}
+
+/// Announcing a split that does not happen leaves the units alone, whatever the ordinary moves of
+/// the stock, until it is withdrawn.
+#[test]
+fn an_announced_split_that_does_not_happen_changes_nothing() {
+    let (mut t, _) = split_vault();
+    let units = t.vault.components().get(2).unwrap().units;
+    set_nvda(&mut t, 100 * P); // a third lower: 33% from the 75 a split would give
+    t.vault.lp_deposit(&t.user(D), &D);
+    assert_eq!(t.vault.components().get(2).unwrap().units, units);
+    // A second one waits until the first has lapsed or is withdrawn.
+    let later = |t: &T| t.now() + SPLIT_NOTICE;
+    let again = |t: &T| {
+        t.vault
+            .try_schedule_split(&symbol_short!("AAPL"), &3, &2, &later(t))
+    };
+    assert_eq!(again(&t).unwrap_err(), err(Error::AlreadyStarted));
+    t.vault.cancel_split();
+    assert_eq!(
+        t.vault.try_cancel_split().unwrap_err(),
+        err(Error::NotStarted)
+    );
+    assert!(again(&t).is_ok());
+}
+
+/// The announcement lapses a week after its time: a price that halves later is a price move.
+#[test]
+fn an_announced_split_lapses() {
+    let (mut t, at) = split_vault();
+    let units = t.vault.components().get(2).unwrap().units;
+    t.at(at + SPLIT_WINDOW);
+    set_nvda(&mut t, 75 * P);
+    assert!(t.vault.nav_info().live);
+    assert_eq!(t.vault.components().get(2).unwrap().units, units);
+    let next = t.now() + SPLIT_NOTICE;
+    t.vault
+        .schedule_split(&symbol_short!("NVDA"), &2, &1, &next);
+    assert_eq!(t.vault.pending_split().unwrap().price_before, 75 * P);
+}
+
+#[test]
+fn a_split_needs_notice_a_known_stock_and_a_clear_ratio() {
+    let t = T::new();
+    let nvda = symbol_short!("NVDA");
+    let ok = t.now() + SPLIT_NOTICE;
+    for (sym, num, den, at) in [
+        (nvda.clone(), 2, 1, ok - 1),
+        (nvda.clone(), 2, 1, t.now() + SPLIT_WINDOW + 1),
+        (nvda.clone(), 5, 4, ok),
+        (nvda.clone(), 4, 5, ok),
+        (nvda.clone(), 1, 1, ok),
+        (nvda.clone(), 0, 1, ok),
+        (nvda.clone(), 1, 0, ok),
+        (symbol_short!("ORCL"), 2, 1, ok),
+    ] {
+        assert_eq!(
+            t.vault
+                .try_schedule_split(&sym, &num, &den, &at)
+                .unwrap_err(),
+            err(Error::InvalidConfig)
+        );
+    }
+    t.vault.schedule_split(&nvda, &1, &10, &ok);
+    assert_eq!(t.vault.pending_split().unwrap().price_before, 150 * P);
 }
