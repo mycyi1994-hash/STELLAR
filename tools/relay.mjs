@@ -21,7 +21,10 @@
 //            in the log. A relay handed over is no longer posted by it, from the next tick on.
 //   backup   posts only the Binance relay.
 //   check    posts only the Arbitrum relay.
-// It refuses to start when its key is not the on-chain relayer() of the relay it is for.
+// It refuses to start (exit code 2) when its key is not the on-chain relayer() of the relay it is for.
+//
+// In GitHub Actions each relay has its own job, and keep-relaying.mjs runs this script there: it
+// starts it again when it stops or hangs, and starts another relay's job when that relay goes quiet.
 //
 // Env: RELAYER_SECRET (never logged), RELAY_SOURCE. Optional: BASE_RPC_URL, ARBITRUM_RPC_URL,
 //      STELLAR_RPC_URL, BINANCE_API_URL, INTERVAL_SECONDS (default 30).
@@ -193,7 +196,7 @@ if (!DRY) {
     } catch (e) {
       if (e?.wrongKey || i >= 5) {
         console.error(new Date().toISOString(), "not starting:", short(e));
-        process.exit(1);
+        process.exit(e?.wrongKey ? 2 : 1);
       }
       await new Promise((r) => setTimeout(r, 10_000));
     }

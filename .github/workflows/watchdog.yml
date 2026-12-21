@@ -1,9 +1,14 @@
-# Watches the relayer from outside it. Every 15 minutes it reads, with no key, when each price
-# relay was last confirmed on-chain (tools/watchdog.mjs). If no relay was confirmed in 15 minutes
-# the relayer is down: it stops the running relayer run, starts a new one and reads again five
-# minutes later. If a relay is still unconfirmed, it opens an issue labelled relayer-alert (one at
-# a time) and this run fails; a later run that finds every relay confirmed closes the issue.
-# GitHub can start scheduled runs late, so this is a check, not a guarantee.
+# Watches the relayer from outside it. It reads, with no key, when each price relay was last
+# confirmed on-chain (tools/watchdog.mjs). For a relay not confirmed in 15 minutes it starts that
+# relay's job (relayer.yml with source=its name) and reads again five minutes later. If a relay is
+# still unconfirmed, it opens an issue labelled relayer-alert (one at a time) and this run fails; a
+# later run that finds every relay confirmed closes the issue.
+#
+# This is the fallback, not the first line. The schedule asks for a run every 15 minutes, but GitHub
+# starts scheduled runs when it has room: from 19 to 21 Dec 2026 they were 2 to 10 hours apart. What
+# restarts a stopped relay within minutes is in the relayer itself: each relay's job reads the other
+# two every two minutes and starts one that went quiet (tools/keep-relaying.mjs). This run matters
+# when all three jobs are gone, and for the public alert.
 name: watchdog
 on:
   schedule:
@@ -39,18 +44,20 @@ jobs:
         id: first
         run: |
           set +e
-          node tools/watchdog.mjs --report report.md
+          node tools/watchdog.mjs --report report.md --stale stale.txt
           echo "code=$?" >> "$GITHUB_OUTPUT"
-      # Exit code 1: no relay was confirmed. A partly confirmed set (2) is a source outage, which
-      # a new relayer run would not fix.
-      - name: Replace the relayer and read again
+          echo "stale=$(cat stale.txt 2>/dev/null)" >> "$GITHUB_OUTPUT"
+      # Nothing is cancelled: if the relay's job is still running (its source is down, say), the new
+      # one waits behind it in that relay's concurrency group.
+      - name: Start the job of each relay that stopped, and read again
         id: second
-        if: steps.first.outputs.code == '1'
+        if: steps.first.outputs.stale != ''
+        env:
+          STALE: ${{ steps.first.outputs.stale }}
         run: |
-          for id in $(gh run list --workflow relayer.yml --status in_progress --json databaseId --jq '.[].databaseId'); do
-            gh run cancel "$id" || true
+          for source in $STALE; do
+            gh workflow run relayer.yml --ref "$GITHUB_REF_NAME" -f "source=$source" || true
           done
-          gh workflow run relayer.yml --ref "${{ github.ref_name }}"
           sleep 300
           set +e
           node tools/watchdog.mjs --report report.md
