@@ -9,6 +9,7 @@ import { matches, stepOf, type Receipt } from "./labProbe";
 import deployment from "../../deployments/testnet.json";
 import runs from "../../deployments/scenarios-testnet.json";
 import recorded from "../../deployments/lab-testnet.json";
+import outvote from "../../deployments/lab-outvoted-testnet.json";
 import blend from "../../deployments/blend-testnet.json";
 import { BLEND_STEPS, RUN_LABELS, StudioHead } from "./ToolRecord";
 import "./lab.css";
@@ -19,7 +20,7 @@ function run(n: number) { return runs.steps.find((s) => s.step.startsWith(n + ".
 // Recorded testnet runs per scenario, named as on Proof. Scenarios without one link the contract they model.
 const archive: Record<string, [string, string | null][]> = {
   fill: [[RUN_LABELS.fill, run(2)], [RUN_LABELS.refund, run(8)]],
-  outvoted: [[RUN_LABELS.outvoted, run(3)], [RUN_LABELS.apart, run(4)]],
+  outvoted: [[RUN_LABELS.outvoted, outvote.verdict], [RUN_LABELS.apart, run(4)]],
   gap: [[RUN_LABELS.outvoted, run(3)], [RUN_LABELS.apart, run(4)], [RUN_LABELS.recovered, run(5)]],
   early: [[RUN_LABELS.early, recorded.tx]],
   offline: [[RUN_LABELS.silence, run(6)], [RUN_LABELS.backup, run(7)]],

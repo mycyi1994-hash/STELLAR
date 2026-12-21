@@ -65,7 +65,13 @@ Recorded on Sunday 20 Dec 2026 around 13:07 UTC (08:07 New York, off-hours), all
 | Coinbase $110.00 (beyond 3%) | Held, reason 9: off-hours, Arbitrum sat out | [verdict](https://stellar.expert/explorer/testnet/tx/1b95dac063b49198e8bb76305105c9fc7b5cefd9688277361d1c4615908840cf) |
 | Coinbase $110.00, Binance $90.00 | Held, reason 9 | [verdict](https://stellar.expert/explorer/testnet/tx/4fcff1a3f39b0f4079a021d4fefe8bd65b69f44e4a37cf2072daa8431ff2bf14) |
 
-The in-hours outvote (Coinbase $110.00 priced at $100.00) is not yet recorded through the Lab; the same rule on the live market setup is [scenario step 3, Coinbase outvoted](https://stellar.expert/explorer/testnet/tx/776cf0b438887a5466e11bcc2454bfb8a8cf3e0d6dd6dee655dab15dd24ba829), and `cargo test -p orbit7-lab-fixture` runs the three fixtures against the guard at a Monday and a Saturday ledger.
+Recorded in regular hours on Monday 21 Dec 2026 at 10:40 New York ([`deployments/lab-outvoted-testnet.json`](../deployments/lab-outvoted-testnet.json)):
+
+| Run | Result | Transactions |
+| --- | --- | --- |
+| Coinbase $110.00 (beyond 3%), regular hours | NVDA priced at $100.00 by Binance + Arbitrum: Coinbase outvoted | [verdict](https://stellar.expert/explorer/testnet/tx/7ff65efc9437990ca0f96ab0c205da7bceff1ef383f14a5cadc679e389b9f29d), [prices](https://stellar.expert/explorer/testnet/tx/dfd2d2b6b529b90c33defc444b32ad7bc297f47d7a8d65c36c12f3c4f11735c4) |
+
+The same rule on the live market setup is [scenario step 3, Coinbase outvoted](https://stellar.expert/explorer/testnet/tx/2a8ae0bf17fa7a313133f3df1a635563f60ec13f3a212e020e6202d12ebd3c46), and `cargo test -p orbit7-lab-fixture` runs the three fixtures against the guard at a Monday and a Saturday ledger.
 
 ## Recorded early close
 
