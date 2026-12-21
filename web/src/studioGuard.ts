@@ -12,7 +12,7 @@ const guardDay = new Date(record.deployedAt).toLocaleDateString("en-GB", { day: 
 /** Studio's own copy, in one place so a redeploy needs no other edit. */
 export const STUDIO_GUARD = {
   /** Under the Studio tabs while the factory is behind. */
-  banner: `Builder playground, separate from the sMAG7 market. Its factory reads the ${guardDay} price guard, not the live one, and that guard has had no prices since 21 Dec.`,
+  banner: `Builder playground, separate from the sMAG7 market. Its factory reads the ${guardDay} price guard, not the live one.`,
   /** On a directory row. */
   chip: "Older guard · not verified",
   /** On a vault page. */

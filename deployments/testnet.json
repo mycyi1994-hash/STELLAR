@@ -69,5 +69,10 @@
     "max_trade": "10000000000",
     "cap_bps": 8000,
     "rebalance_interval": 2592000
+  },
+  "legacyRelays": {
+    "note": "The 18 Dec Coinbase and Arbitrum relays. Studio's 17 Dec guard (deployments/factory-testnet.json) reads them, and their relayer is still the primary key, so the primary relayer keeps posting them too.",
+    "index": "CANBACWNDI3GIWZ6BGT7RO6S55HWBYZURVG34NTHCC7TOBEO3VS3SVSL",
+    "check": "CCEGMZ5FDSKCNWMFTEZVN6W6ZKK2XMDO6DE4YY54NFCOWSFC3UWUWCDE"
   }
 }
