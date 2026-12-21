@@ -9,8 +9,10 @@
 //     rule the relay's source() states (the median of the last five traded closes, or the newest one).
 //  3. Guard: what the price guard sees right now, including USDC on Reflector's oracle. (USDC is
 //     Circle's contract, not ours: not compared.)
-//  4. Names: every name in deployments/registry-testnet.json resolves in Stellar Registry to the
-//     contract in deployments/testnet.json, and every published wasm hash equals the on-chain code.
+//  4. Names: every name in deployments/registry-testnet.json resolves in Stellar Registry to its
+//     contract, and every published wasm hash equals that contract's on-chain code. A record marked
+//     `live: false` (the 18 Dec names, whose author key is lost) is checked against the ids it
+//     stores, not against deployments/testnet.json or the local build.
 //
 //   node verify.mjs
 import { createHash } from "node:crypto";
@@ -41,30 +43,31 @@ for (const [name, id] of Object.entries(d.contracts).filter(([n]) => WASM[n])) {
 const STATE = ["open", "weekend", "holiday", "early close", "outside 2026-2035"];
 const BLOCKED = { 4: "the market is closed", 5: "fewer than two sources are live", 9: "no two sources agree", 19: "USDC is off its peg", 20: "a relay changed hands", 90: "the NAV at these prices is too large to compute" };
 
-// Stellar Registry: names resolve to the deployed contracts, published hashes to the deployed code.
+// Stellar Registry: names resolve to their contracts, published hashes to those contracts' code.
 const regFile = new URL("../deployments/registry-testnet.json", import.meta.url);
 if (existsSync(regFile)) {
   const reg = JSON.parse(readFileSync(regFile, "utf8"));
+  const live = reg.live !== false;
   const registry = await client(d, reg.registry);
   console.log(`
-Stellar Registry ${reg.registry}`);
+Stellar Registry ${reg.registry}${live ? "" : "\n  " + reg.status}`);
   const wasmHash = {};
   for (const [name, w] of Object.entries(reg.wasms)) {
     const h = Buffer.from((await registry.fetch_hash({ wasm_name: name.replace(/^unverified\//, ""), version: w.version })).result.unwrap()).toString("hex");
     wasmHash[name] = h;
     const file = new URL(`../target/wasm32v1-none/release/${w.local}.wasm`, import.meta.url);
-    const local = existsSync(file) ? sha(readFileSync(file)) : null;
+    const local = live && existsSync(file) ? sha(readFileSync(file)) : null;
     const ok = h === w.hash && (local === null || local === h);
     if (!ok) codeBad++;
     console.log(`  ${ok ? "ok  " : "BAD "}wasm ${name}@${w.version}  ${h.slice(0, 16)}…${local === null ? "" : local === h ? "  = local build" : "  local build differs"}`);
   }
   for (const [name, c] of Object.entries(reg.contracts)) {
     const id = (await registry.fetch_contract_id({ contract_name: name.replace(/^unverified\//, "") })).result.unwrap();
-    const want = d.contracts[c.deployment];
+    const want = c.id ?? d.contracts[c.deployment];
     const code = sha(await server.getContractWasmByContractId(id));
     const ok = id === want && code === wasmHash[c.wasm];
     if (!ok) codeBad++;
-    console.log(`  ${ok ? "ok  " : "BAD "}${name.padEnd(30)} ${id}${id === want ? "" : `  deployment says ${want}`}${code === wasmHash[c.wasm] ? `  runs ${c.wasm}` : "  runs other code"}`);
+    console.log(`  ${ok ? "ok  " : "BAD "}${name.padEnd(30)} ${id}${id === want ? "" : `  record says ${want}`}${code === wasmHash[c.wasm] ? `  runs ${c.wasm}` : "  runs other code"}`);
   }
 }
 let bad = 0;

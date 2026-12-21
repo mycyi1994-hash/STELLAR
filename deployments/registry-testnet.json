@@ -1,5 +1,7 @@
 {
- "note": "Names in Stellar Registry (testnet). Wasms are published by hash (the price guard 1.2.0 is the two-of-three rule with the Binance backup, 1.1.0 was the off-hours gap limit; the vault 1.1.0 charges LP moves the trade fee on the exposure they shift; NavFeed 1.1.0 prices sMAG7 at what the vault pays for it; the others 1.0.0) and each live contract is registered under the unverified/ prefix, which any author can use on testnet without a governance vote. npm run verify resolves every name and checks it against deployments/testnet.json and the local build.",
+ "note": "Names in Stellar Registry (testnet). Wasms are published by hash (the price guard 1.2.0 is the two-of-three rule with the Binance backup, 1.1.0 was the off-hours gap limit; the vault 1.1.0 charges LP moves the trade fee on the exposure they shift; NavFeed 1.1.0 prices sMAG7 at what the vault pays for it; the others 1.0.0) and each contract of the 18 Dec deployment is registered under the unverified/ prefix, which any author can use on testnet without a governance vote.",
+ "live": false,
+ "status": "These names and wasm versions are the record of the 18 Dec 2026 deployment. Their author and owner was that deployment's admin, whose key was lost on 21 Dec, so they cannot be moved to the 21 Dec contracts or given new versions. npm run verify checks each name against the 18 Dec contract id stored here, not against deployments/testnet.json.",
  "registry": "CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S",
  "rootRegistry": "CAAXJETKPYAATU4HVVQUTE2FFBULNFGZNEOC3MS635U5K3GZLAY2HI4M",
  "author": "GAUVNQXUE4XHVBEVMVMM4PKS7IFPWJOIV6PCTAQ3GDOKVHHVIDZSX2RQ",
@@ -66,38 +68,45 @@
  "contracts": {
   "unverified/orbit7-market-clock": {
    "deployment": "clock",
+   "id": "CDURDFNF2JJZ7JOZ4UXKVZWSZA4IIYVLKZYUEAVIJG3GYFP7BHGKY2Y7",
    "wasm": "unverified/orbit7-market-clock",
    "tx": "6bbef79afa8ed5f04d7b815c9e4e3f20037db2ed86ab3ef146061f9cb224379f"
   },
   "unverified/orbit7-index-relay": {
    "deployment": "indexRelay",
+   "id": "CANBACWNDI3GIWZ6BGT7RO6S55HWBYZURVG34NTHCC7TOBEO3VS3SVSL",
    "wasm": "unverified/orbit7-price-relay",
    "tx": "48bdd44e803e705c6de62ef0792ff65d50f1841aabaeb5761c83bc2c8a170d1c"
   },
   "unverified/orbit7-binance-relay": {
    "deployment": "backupRelay",
+   "id": "CAD4SQCFSOLV4LL3CEP4HKURZ6U22OEOMN27DWXJJMHE5YJXKKECQGZG",
    "wasm": "unverified/orbit7-price-relay",
    "tx": "f6d75b772b47dc4adc46b4c698b5f4c92fa240ca6bef9bd8c9989eda6ddad2e8"
   },
   "unverified/orbit7-check-relay": {
    "deployment": "checkRelay",
+   "id": "CCEGMZ5FDSKCNWMFTEZVN6W6ZKK2XMDO6DE4YY54NFCOWSFC3UWUWCDE",
    "wasm": "unverified/orbit7-price-relay",
    "tx": "b916d56169d76c82abc7304617c7956ac56e14b2cdb476406db9dfbcc2adb247"
   },
   "unverified/orbit7-price-guard": {
    "deployment": "guard",
+   "id": "CCOOHQG7WGRIT3R7NAII3MEJDSSNJCSMX5GL2UYLTGWT5I66OCKQVQ2U",
    "wasm": "unverified/orbit7-price-guard",
    "tx": "7e345d3e584c077f8a8db4eefa5b1b817612088d9d87025c4c29c90687fc1482",
    "updateAddressTx": "65b1fcce0544c093f71c87f45ac94ba8f8c0c17dbb6e73d4d2b4a3d4a8c5c8b0"
   },
   "unverified/orbit7-smag7": {
    "deployment": "vault",
+   "id": "CCQOOWDVIDRA4SRN7CGD2ZUCWGX262KK7AOK5FMFU6MMVA2MYLNUNV2Z",
    "wasm": "unverified/orbit7-smag7-vault",
    "tx": "c7c9adeeccf3ca1e78beaac773ca4c44b6ab5f884e5e10b23112bf35a4bb4fc5",
    "updateAddressTx": "ad64b1528f829caa7054619c357f46e92ba3713a538d9e585e19900ec43d46bf"
   },
   "unverified/orbit7-navfeed": {
    "deployment": "navfeed",
+   "id": "CC5SNXIPDFOD74KKID2LLDLVDA7R6RZ6TPZ3PVEESXWIQNRPBZPY4A52",
    "wasm": "unverified/orbit7-navfeed",
    "tx": "73a74bb15d2f5c28c7d5a427981f8614ac124554b7ebabe93f1777d74fa71146",
    "updateAddressTx": "96a8d6e24176579f03bdbbf8c190c061b8cbcc2e696c1a324f5db95423dd4e10"
