@@ -6,11 +6,16 @@
 // and every 5 minutes while it is closed, so a relay that has gone STALE_AFTER seconds without a
 // confirmation means that source, or the whole relayer, has stopped.
 //
-//   node watchdog.mjs [--report file.md]
+//   node watchdog.mjs [--report file.md] [--stale file]
 //
+// --stale writes the relays that stopped, as the names relayer.yml takes (primary backup check).
 // Exit code: 0 ok · 1 down (no relay confirmed) · 2 degraded (some relay not confirmed, or the
-// relayer is low on XLM) · 3 the chain could not be read. .github/workflows/watchdog.yml runs it
-// every 15 minutes, replaces the relayer when it is down and opens an issue if that does not help.
+// relayer is low on XLM) · 3 the chain could not be read.
+//
+// Who acts on it: the relayer's own jobs watch each other every two minutes (keep-relaying.mjs) and
+// start a relay that stopped. .github/workflows/watchdog.yml is the check from outside, for when no
+// relayer job is left to do that. It is scheduled every 15 minutes, but GitHub starts it when it can:
+// on 19 to 21 Dec 2026 the runs were 2 to 10 hours apart.
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { SOURCES } from "./feeds.mjs";
@@ -21,6 +26,8 @@ export const STALE_AFTER = 900;
 /** Warn when a relayer holds less than this; the primary's (which also settles) spends about 11 XLM a day on fees. */
 export const MIN_XLM = 500;
 
+/** The relayer job (relayer.yml's source) that posts each relay. */
+export const JOB = { index: "primary", backup: "backup", check: "check" };
 const NAME = { index: "Coinbase", backup: "Binance", check: "Arbitrum" };
 const REASON = { 0: "prices pass", 4: "market closed", 5: "stale price", 9: "no two sources agree", 19: "USDC off its peg", 20: "a relay changed hands" };
 
@@ -39,7 +46,7 @@ export function assess({ ages, xlm = null }) {
   for (const [k, n] of balances)
     if (n != null && n < MIN_XLM) problems.push(`${k ? `${NAME[k] ?? k} relayer` : "relayer"} holds ${Math.floor(n)} XLM, under ${MIN_XLM}`);
   const status = stale.length === keys.length ? "down" : problems.length ? "degraded" : "ok";
-  return { status, problems };
+  return { status, problems, stale };
 }
 
 export const EXIT = { ok: 0, down: 1, degraded: 2, unknown: 3 };
@@ -55,8 +62,9 @@ async function retry(fn, tries = 3) {
   }
 }
 
-async function read() {
-  const d = deployment();
+/** Per relay (`index`, `backup`, `check`): seconds since its newest confirmation (null: never) and
+ *  its on-chain relayer. Throws when the chain cannot be read. */
+export async function readRelays(d) {
   const symbols = SOURCES.index.feeds.map((f) => f.symbol);
   const relays = { index: d.contracts.indexRelay, backup: d.contracts.backupRelay, check: d.contracts.checkRelay };
   const now = Math.floor(Date.now() / 1000);
@@ -74,6 +82,13 @@ async function read() {
     } catch {}
     ages[key] = quotes ? now - Math.max(...quotes.map((q) => Number(q.checked_at))) : null;
   }
+  return { ages, relayers };
+}
+
+async function read() {
+  const d = deployment();
+  const symbols = SOURCES.index.feeds.map((f) => f.symbol);
+  const { ages, relayers } = await readRelays(d);
   const clock = await client(d, d.contracts.clock);
   const guard = await client(d, d.contracts.guard);
   const state = Number((await retry(() => clock.status())).result.state);
@@ -110,20 +125,25 @@ function report({ d, ages, state, reason, xlm, relayers }, verdict) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const at = process.argv.indexOf("--report");
-  const file = at > 0 ? process.argv[at + 1] : null;
+  const flag = (name) => {
+    const at = process.argv.indexOf(name);
+    return at > 0 ? process.argv[at + 1] : null;
+  };
+  const file = flag("--report");
   let text;
   let status;
+  let stale = [];
   try {
     const seen = await read();
     const verdict = assess(seen);
-    status = verdict.status;
+    ({ status, stale } = verdict);
     text = report(seen, verdict);
   } catch (e) {
     status = "unknown";
     text = `**Relayer state unknown** at ${new Date().toISOString()}: the chain could not be read (${String(e?.message ?? e).split("\n")[0].slice(0, 160)}).\n`;
   }
   if (file) writeFileSync(file, text);
+  if (flag("--stale")) writeFileSync(flag("--stale"), stale.map((k) => JOB[k]).join(" "));
   console.log(text.replace(/\*\*|`/g, ""));
   process.exit(EXIT[status]);
 }

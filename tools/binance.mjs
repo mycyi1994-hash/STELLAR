@@ -8,7 +8,15 @@
 // open time in ms. A minute without trades is skipped, so source_time is when the market last traded,
 // and the guard's backup_max_age bounds how long ago that may be. One trade, however far off, moves
 // one candle and not the median: it takes trades in three separate minutes to move the price. The
-// quote is in USDT, not dollars (the guard's 3% band absorbs USDT's normal drift).
+// quote is in USDT, not dollars (the guard's gap limit absorbs USDT's normal drift).
+//
+// The median never crosses a market closure. Binance trades through weekends and holidays, so after
+// a reopening (Sunday 20:00 New York) three hours of candles reach back into the closure, and a
+// price of the new session would be mostly closed-market trades. Once the newest candle is in a 24/5
+// session, only candles opened since that session began count: the first post after a reopening is
+// one traded minute, the lower of two, and so on up to five. Everywhere else, 09:30 and 16:00
+// included, the market runs on and five traded minutes are the same market, so the rule is what it
+// was. The start of the session comes from the calendar (session.mjs), so anyone can recompute it.
 //
 // Relays deployed before 20 Dec 2026 say "last traded 1m close" in source(): for them the post is
 // the newest traded candle's close, as it was. relay.mjs and verify.mjs read source() and use the
@@ -17,6 +25,8 @@
 // Public market data, no key: https://data-api.binance.vision (api.binance.com is geo-blocked for
 // some hosts; the data mirror serves the same klines). Anyone can check a post with
 //   GET /api/v3/klines?symbol=<SYM>BUSDT&interval=1m&endTime=<round>&limit=180
+import { stretchOpen } from "./session.mjs";
+
 export const BINANCE_API = process.env.BINANCE_API_URL || "https://data-api.binance.vision";
 export const BINANCE_NAME = "Binance bStocks spot (<SYM>BUSDT), median close of the last 5 traded 1m candles";
 /** The label of relays deployed before the median rule: they post the newest traded close. */
@@ -63,7 +73,8 @@ export function postFrom(klines, nowMs, mode = "median") {
   let price = toUnits(last[4]);
   let minutes = 1;
   if (mode === "median") {
-    const from = at - (WINDOW_MIN - 1) * 60_000;
+    const opened = stretchOpen(Math.floor(at / 1000));
+    const from = Math.max(at - (WINDOW_MIN - 1) * 60_000, (opened ?? 0) * 1000);
     const closes = klines
       .filter((k) => Number(k[0]) >= from && Number(k[0]) <= at && Number(k[8]) > 0)
       .slice(-MEDIAN_OF)

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { assess, EXIT, MIN_XLM, STALE_AFTER } from "./watchdog.mjs";
+import { assess, EXIT, JOB, MIN_XLM, STALE_AFTER } from "./watchdog.mjs";
 
 const fresh = { index: 20, backup: 25, check: 31 };
 
 test("all three relays confirmed: ok", () => {
-  assert.deepEqual(assess({ ages: fresh, xlm: 9000 }), { status: "ok", problems: [] });
+  assert.deepEqual(assess({ ages: fresh, xlm: 9000 }), { status: "ok", problems: [], stale: [] });
 });
 
 test("a closed-market heartbeat is not stale, one second past the limit is", () => {
@@ -17,6 +17,7 @@ test("one source stopped: degraded, and it is named", () => {
   const v = assess({ ages: { ...fresh, backup: 3600 }, xlm: 9000 });
   assert.equal(v.status, "degraded");
   assert.deepEqual(v.problems, ["Binance relay not confirmed for 60 min"]);
+  assert.deepEqual(v.stale.map((k) => JOB[k]), ["backup"]);
 });
 
 test("no relay confirmed: down", () => {
@@ -33,6 +34,7 @@ test("a relay with no quote counts as stopped", () => {
 
 test("a low balance is a warning, an unread balance is not", () => {
   assert.equal(assess({ ages: fresh, xlm: MIN_XLM - 1 }).status, "degraded");
+  assert.deepEqual(assess({ ages: fresh, xlm: MIN_XLM - 1 }).stale, []); // nothing to restart
   assert.equal(assess({ ages: fresh, xlm: MIN_XLM }).status, "ok");
   assert.equal(assess({ ages: fresh, xlm: null }).status, "ok");
 });
