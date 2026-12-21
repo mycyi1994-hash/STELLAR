@@ -3,16 +3,20 @@
 // buy $100 of the index, wait for the fill at the next confirmed price, then sell it all back.
 // Prints a link for every transaction. Needs no key.
 //
-//   node demo.mjs
+//   node demo.mjs             the real thing on testnet: makes an account and trades
+//   node demo.mjs --dry-run   reads and simulates only: no account, no transaction
 //
-// It first reads, with no key and no transaction, the MarketClock, the guard's verdict and the
+// --dry-run prints the market state, the guard's verdict and the sources behind each price, what
+// any app gets from the guard right now (the prices, or the refusal), and what $100 would buy.
+//
+// Without it, the demo first reads, with no key and no transaction, the MarketClock, the guard's verdict and the
 // vault. When an order could not fill now (market closed, sources disagree, a stale price, USDC off
 // its peg, buys paused) it stops there: it prints the market state, the next open from MarketClock,
-// the guard's reason, and the refusal any app gets from `guard.prices()`. No account is made and
+// the guard's reason, and the refusal any app gets from `guard.checked_prices()`. No account is made and
 // nothing is sent. Every contract error is printed as a sentence (tools/explain.mjs).
 import { Keypair } from "@stellar/stellar-sdk";
 import { pathToFileURL } from "node:url";
-import { explainCode, explainError, plan, stateText } from "./explain.mjs";
+import { explainCode, explainError, nyTime, plan, stateText, until as untilText } from "./explain.mjs";
 import { SOURCES } from "./feeds.mjs";
 import { buyUsdc, client, deployment, explorer, friendbot, send } from "./stellar.mjs";
 
@@ -41,7 +45,7 @@ export async function explainClosed(d, nav, lines) {
   step(`MarketClock ${d.contracts.clock}: the market is ${stateText(status.state)}`);
   step(`PriceGuard ${d.contracts.guard}: verdict.reason = ${verdict.reason}`);
   console.log(`  ${Number(verdict.reason) === 0 ? "prices pass" : explainCode(verdict.reason)}`);
-  console.log(`  guard.prices(), as any lender or app would call it: ${await refusal(guard.prices({ assets: SYMBOLS }))}`);
+  console.log(`  guard.checked_prices(), as any lender or app would call it: ${await refusal(guard.checked_prices({ assets: SYMBOLS }))}`);
   step("so an order placed now would wait, and the demo places none");
   // The state and the verdict were printed above; what is left is when it opens (or the pause).
   for (const l of lines.filter((l) => !/^(the US market is|guard verdict)/.test(l))) console.log(`  ${l}`);
@@ -51,8 +55,42 @@ export async function explainClosed(d, nav, lines) {
   return nav;
 }
 
+const SOURCE_NAME = ["Coinbase", "Binance", "Arbitrum", "none"];
+
+/** Everything the demo can show without sending: reads and simulations, with no account. */
+export async function dryRun(d) {
+  console.log("Dry run: reads and simulations only. No account is made and nothing is sent.");
+  const [clock, guard, vault] = await Promise.all([d.contracts.clock, d.contracts.guard, d.contracts.vault].map((id) => client(d, id)));
+  const now = Math.floor(Date.now() / 1000);
+  const status = (await clock.status()).result;
+  step(`MarketClock ${d.contracts.clock}: the market is ${stateText(status.state)}`);
+  const next = Number(status.state) === 0 ? ["this session closes", status.closes_at] : ["next open", status.next_open];
+  if (Number(next[1]) > 0) console.log(`  ${next[0]}: ${nyTime(next[1])} (${untilText(next[1], now)})`);
+
+  const [verdict, picks] = (await guard.verdict_and_sources({ assets: SYMBOLS })).result;
+  const reason = Number(verdict.reason);
+  step(`PriceGuard ${d.contracts.guard}: ${reason === 0 ? "prices pass" : `refuses, #${reason}: ${explainCode(reason)}`}`);
+  SYMBOLS.forEach((s, i) => {
+    const p = picks[i];
+    const gap = Number(p.check) < 3 ? `, ${(Number(verdict.gaps[i]) / 100).toFixed(2)}% from ${SOURCE_NAME[p.check]}` : "";
+    console.log(`  ${s.padEnd(5)} $${(Number(verdict.prices[i]) / 1e8).toFixed(2).padStart(8)}  ${SOURCE_NAME[p.price]}${gap}`);
+  });
+
+  step("what any lender or app gets from guard.checked_prices() right now");
+  const answer = await refusal(guard.checked_prices({ assets: SYMBOLS }));
+  console.log(answer === "accepted" ? "  the seven prices above" : `  refused: ${answer}`);
+
+  const nav = (await vault.nav_info()).result;
+  step(`sMAG7 vault ${d.contracts.vault}: $${(Number(nav.nav) / 1e8).toFixed(2)} per sMAG7`);
+  const shares = (await vault.quote_buy({ usd_in: BigInt(100 * D) })).result;
+  console.log(`  $100 would buy ${(Number(shares) / D).toFixed(4)} sMAG7 at these prices, after the fee (simulated)`);
+  for (const l of plan(nav, now).lines) console.log(`  ${nav.tradable ? l : `an order now would wait: ${l}`}`);
+  console.log("\n  Nothing was sent. `npm run demo` without --dry-run makes a testnet account and trades.");
+}
+
 async function main() {
   const d = deployment();
+  if (process.argv.includes("--dry-run")) return dryRun(d);
   const reader = await client(d, d.contracts.vault);
   const nav = (await reader.nav_info()).result;
   const now = Math.floor(Date.now() / 1000);
@@ -61,6 +99,12 @@ async function main() {
   const what = plan(nav, now);
   if (what.action === "explain") return explainClosed(d, nav, what.lines);
   console.log(`  ${what.lines[0]}`);
+  console.log(
+    "\nThis sends transactions on Stellar testnet: it makes a new account, buys $1,000 of test USDC, buys\n" +
+      "$100 of sMAG7 on the live testnet vault and sells it back. No real money.\n" +
+      "To only read, stop it (Ctrl+C) and run: npm run demo -- --dry-run. Starting in 5 seconds.",
+  );
+  await sleep(5000);
 
   const kp = Keypair.random();
   const me = kp.publicKey();
