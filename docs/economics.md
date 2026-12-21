@@ -68,4 +68,4 @@ If the index ever rose more than the pool can pay, sellers would be paid pro rat
 - **Order slots are free.** The vault holds 50 open orders, first come, first served. Someone could fill them with one-cent orders while the market is closed; any `settle` clears them once prices are live. A real deployment should price a slot, for example by order size.
 - **The $1,000 order limit is not an economic protection.** It bounds the cost of one mistake in a small pool. A trader with several accounts is not bound by it; the fee, the guard and the cap are what protect the pool.
 - **Studio's weighted vaults do not have the LP-move fee.** It is in the sMAG7 vault only; LP moves in a Studio vault are still free.
-- **One relayer.** The model above trusts the prices on chain. Who posts them, and what is pinned, is in the README under [What you trust, and what is not done](../README.md#what-you-trust-and-what-is-not-done).
+- **One price operator.** The model above trusts the prices on chain. Who posts them, and what is pinned, is in the README under [What you trust, and what is not done](../README.md#what-you-trust-and-what-is-not-done).

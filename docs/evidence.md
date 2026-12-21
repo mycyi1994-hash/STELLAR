@@ -32,9 +32,9 @@ $ npm run -s refusal -- 7a2a7bb968f3770f7733e3d1aae7a625520fabf1dcdba44183abc6e0
 
 Outside regular hours, steps 3 and 7 wait instead (`held`), because only Coinbase and Binance vote then. The `ci` workflow runs the script every weekday during US hours; on Fridays, when the session is over four days old, step 1 is skipped, and on a closed day the script exits without sending anything.
 
-The scripted relays are posted by the script's own key; on the live deployment one relayer posts all three relays (README → What you trust).
+The scripted relays are posted by keys the script holds; on the live deployment each relay has its own relayer key, pinned by the guard (README → What you trust).
 
-## A fill after the regular close, on the live vault
+## A fill after the regular close, on the 18 Dec vault
 
 By a scripted `npm run demo` account on 18 Dec 2026 at 16:42 New York, after the 16:00 close, when the Arbitrum feed does not vote, so only Coinbase and Binance could price it: [buy order](https://stellar.expert/explorer/testnet/tx/d61f354d7c555da2597ccca83568e6417aff65d70730195d2380bbaf85e6983e), [fill](https://stellar.expert/explorer/testnet/tx/15d7c03d4931311bf9150229c8fe34f8efc4eaffa26ee513784b53a4cd92b018) (vault `CCQOOWDV…NV2Z` emits `fill` and `mint` 0.9940063 sMAG7 for $100), [sell order](https://stellar.expert/explorer/testnet/tx/c2a0e499b017520745124d54c9556a65916050b132f84cbf5db0ec330793d37b), [fill](https://stellar.expert/explorer/testnet/tx/c58106d33df4e701212d8360e8c6c6492440ba7d808bd7520e6ad0a2713859b2). The `fill` event does not name the sources that priced it; that the pair was Coinbase and Binance follows from the time and the guard's rules, not from the event.
 
@@ -52,4 +52,4 @@ Not transactions, but the evidence behind withholding the price over closures. `
 
 ## Checking every hash
 
-`npm run verify` compares every deployed contract's wasm with this repo's build (`npm run build:deployed` first), resolves every Stellar Registry name and compares every stored price with its Chainlink round on Base or Arbitrum or its Binance one-minute candle. In the browser, [Proof center](https://mycyi1994-hash.github.io/STELLAR/#studio/proof) → **Check source rounds** does the price part.
+`npm run verify` compares every deployed contract's wasm with this repo's build (`npm run build:deployed` first), checks that every Stellar Registry name still resolves to its 18 Dec contract and code, and compares every stored price with its Chainlink round on Base or Arbitrum or its Binance one-minute candle. In the browser, [Proof center](https://mycyi1994-hash.github.io/STELLAR/#studio/proof) → **Check source rounds** does the price part.
