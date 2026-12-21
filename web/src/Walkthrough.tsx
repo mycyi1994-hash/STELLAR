@@ -430,8 +430,9 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                           </button>
                         ))}
                       </div>
-                      {/* TODO redeploy: after the relays move to one key per source, say so here */}
-                      <small className="tr-src-note">Live, one relayer posts all three.</small>
+                      <small className="tr-src-note">
+                        {RELAYER_KEYS === 1 ? "Live, one relayer posts all three." : "Live, each source has its own relayer key."}
+                      </small>
                     </div>
                     <ul className="tr-checks" aria-label="Guard checks">
                       {checks.map((c) => (

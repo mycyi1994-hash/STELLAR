@@ -101,7 +101,7 @@ export default function Quorum() {
             </Titled>
             <AddressLink id={live.contracts.guard} />
           </div>
-          <p>The signers retired after the test. sMAG7 uses one relayer.</p>
+          <p>The signers retired after the test. sMAG7 uses one relayer key per source.</p>
           <Query load={latest} title="Check current feed age">
             {(result) => (
               <div className="op-stack">
