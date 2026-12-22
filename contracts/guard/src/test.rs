@@ -1273,10 +1273,13 @@ fn only_the_step_a_split_makes_can_be_announced() {
     t.at(OPEN_TS + SPLIT_DELAY);
     t.all(150 * P, 100 * P, 100 * P);
     t.guard.apply_split(&nvda);
-    for small in [times(8, 5), times(2, 1), times(6, 4)] {
+    for small in [times(8, 5), times(7, 4), times(6, 4)] {
         let r = t.guard.try_announce_split(&w, &nvda, &small);
         assert_eq!(refused(r), Error::InvalidConfig, "{small:?}");
     }
+    // Two for one is no step from three for two, and it is one from the ratio before that.
+    t.guard.announce_split(&w, &nvda, &times(2, 1));
+    t.guard.withdraw_split(&w, &nvda);
     t.guard.announce_split(&w, &nvda, &times(3, 1));
     // A ratio that stays is stored as it was, however it was written.
     assert_eq!(
@@ -1616,6 +1619,214 @@ fn a_morning_price_against_the_afternoon_shows_nothing() {
     at(morning + SHOWN_AGE);
     t.guard.apply_split(&nvda);
     assert_eq!(t.guard.scales(&nvda), two_thirds);
+}
+
+/// A real twenty for one, announced with nineteen for the witness, at a moment when the witness
+/// trades 3.5% over: nineteen fits it and goes in. Back at its price the witness is 5% off and the
+/// stock has no price. Twenty is no split's step from nineteen, but it is one from the ratio before
+/// it, so the step can be made again.
+#[test]
+fn a_step_that_went_in_wrong_can_be_made_again() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    let both = |check: u32, witness: u32| Scales {
+        check: Ratio { n: check, d: 1 },
+        witness: Ratio { n: witness, d: 1 },
+    };
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &both(20, 19));
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(150 * P, 77_625 * P / 10_000, 75 * P / 10);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.guard.scales(&nvda), both(20, 19));
+    assert_eq!(t.guard.was(&nvda), times(1, 1));
+    t.all(150 * P, 75 * P / 10, 75 * P / 10);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+
+    // Twenty-one is a step from neither, and nineteen for the check is one from the ratio before.
+    let r = t.guard.try_announce_split(&w, &nvda, &both(20, 21));
+    assert_eq!(refused(r), Error::InvalidConfig);
+    t.guard.announce_split(&w, &nvda, &both(19, 20));
+    t.guard.withdraw_split(&w, &nvda);
+    t.guard.announce_split(&w, &nvda, &times(20, 1));
+    t.at(OPEN_TS + 2 * SPLIT_DELAY);
+    t.all(150 * P, 75 * P / 10, 75 * P / 10);
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.nvda()),
+        (times(20, 1), Ok(150 * P))
+    );
+    // Made again from the ratio before, which stays the one before.
+    assert_eq!(t.guard.was(&nvda), times(1, 1));
+
+    // Nineteen can be announced again, and is not shown while the witness is at its price.
+    t.guard.announce_split(&w, &nvda, &both(20, 19));
+    t.at(OPEN_TS + 3 * SPLIT_DELAY);
+    t.all(150 * P, 75 * P / 10, 75 * P / 10);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    t.guard.withdraw_split(&w, &nvda);
+
+    // A second split is a step from the ratio in force, which then is the one before.
+    t.guard.announce_split(&w, &nvda, &times(40, 1));
+    t.at(OPEN_TS + 4 * SPLIT_DELAY);
+    t.all(150 * P, 375 * P / 100, 375 * P / 100);
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.guard.was(&nvda)),
+        (times(40, 1), times(20, 1))
+    );
+    // Nineteen was a step from one, which is no longer the ratio before.
+    for gone in [times(19, 1), times(1, 2), times(41, 1)] {
+        let r = t.guard.try_announce_split(&w, &nvda, &gone);
+        assert_eq!(refused(r), Error::InvalidConfig, "{gone:?}");
+    }
+    // The second split undone is a step like any other.
+    t.guard.announce_split(&w, &nvda, &times(20, 1));
+    t.at(OPEN_TS + 5 * SPLIT_DELAY);
+    t.all(150 * P, 75 * P / 10, 75 * P / 10);
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.guard.was(&nvda)),
+        (times(20, 1), times(40, 1))
+    );
+}
+
+/// The check's ratio and the witness's each have their own ratio before.
+#[test]
+fn each_ratio_has_its_own_ratio_before() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    let check = |n: u32| Scales {
+        check: Ratio { n, d: 1 },
+        witness: Ratio { n: 1, d: 1 },
+    };
+    t.env.mock_all_auths();
+    // Two splits that the witness's market does not count: 2, then 4.
+    for (i, n) in [(1, 2), (2, 4)] {
+        t.guard.announce_split(&w, &nvda, &check(n));
+        t.at(OPEN_TS + i * SPLIT_DELAY);
+        t.all(150 * P, 150 * P, 150 * P / n as i128);
+        t.guard.apply_split(&nvda);
+    }
+    assert_eq!(
+        (t.guard.scales(&nvda), t.guard.was(&nvda)),
+        (check(4), check(2))
+    );
+    // Twenty-two is eleven for one from the check's ratio before, 2. It is no step from 4, nor
+    // from 1, which is the witness's.
+    t.guard.announce_split(&w, &nvda, &check(22));
+    t.guard.withdraw_split(&w, &nvda);
+    // And for the witness, 22 is a step from nothing it has.
+    let r = t.guard.try_announce_split(&w, &nvda, &times(22, 1));
+    assert_eq!(refused(r), Error::InvalidConfig);
+}
+
+/// Whatever the watchers announce and whatever the prices show, in whatever order: each ratio in
+/// force is the one before it or one split's step from it. So a ratio that can be announced is
+/// never nearer than 5% to the one in force, and no row of announcements leans a price.
+#[test]
+fn nothing_that_can_be_announced_is_near_the_ratio_in_force() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    let mut seed = 7u64;
+    let mut pick = |n: u64| {
+        seed = seed
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        ((seed >> 33) % n) as u32
+    };
+    let gap = |a: Ratio, b: Ratio| gap_bps(a.n as i128 * b.d as i128, b.n as i128 * a.d as i128);
+    let (mut announced, mut applied, mut at) = (0, 0, OPEN_TS);
+    for _ in 0..400 {
+        let now = t.guard.scales(&nvda);
+        let was = t.guard.was(&nvda);
+        for (n, b) in [(now.check, was.check), (now.witness, was.witness)] {
+            assert!(same(n, b) || a_split(n, b), "{n:?} after {b:?}");
+        }
+        // Some step, a split's or not, from the ratio in force, the one before it, or from 1.
+        let any = |pick: &mut dyn FnMut(u64) -> u32, now: Ratio, was: Ratio| {
+            let from = [now, was, Ratio { n: 1, d: 1 }][pick(3) as usize];
+            let by = match pick(8) {
+                0 => (1, 1),
+                1 => (3, 2),
+                2 => (2, 3),
+                3 => (20, 19),
+                4 => (51, 25),
+                5 => (1, 1 + pick(21)),
+                _ => (1 + pick(21), 1),
+            };
+            let (n, d) = step(
+                Ratio {
+                    n: from.n * by.0,
+                    d: from.d * by.1,
+                },
+                Ratio { n: 1, d: 1 },
+            );
+            Ratio {
+                n: n as u32,
+                d: d as u32,
+            }
+        };
+        let asked = Scales {
+            check: any(&mut pick, now.check, was.check),
+            witness: any(&mut pick, now.witness, was.witness),
+        };
+        if t.guard.try_announce_split(&w, &nvda, &asked).is_err() {
+            continue;
+        }
+        announced += 1;
+        let next = t.guard.next_split(&nvda).unwrap().scales;
+        for (new, old) in [(next.check, now.check), (next.witness, now.witness)] {
+            assert!(
+                same(new, old) || gap(new, old) >= 500,
+                "{new:?} from {old:?}"
+            );
+        }
+        // The prices show it, or it is called off.
+        at += SPLIT_DELAY;
+        t.at(at);
+        if pick(3) == 0 {
+            t.guard.withdraw_split(&w, &nvda);
+            continue;
+        }
+        let under = |r: Ratio| 1_500 * P * r.d as i128 / r.n as i128;
+        t.all(1_500 * P, under(next.witness), under(next.check));
+        if t.guard.try_apply_split(&nvda).is_ok() {
+            applied += 1;
+        } else {
+            t.guard.withdraw_split(&w, &nvda);
+        }
+    }
+    assert!(announced > 50 && applied > 30, "{announced} {applied}");
+}
+
+/// The steps a split makes are 5% apart or more: nineteen and twenty for one are the nearest.
+#[test]
+fn two_steps_are_never_nearer_than_five_percent() {
+    let one = Ratio { n: 1, d: 1 };
+    let mut steps: std::vec::Vec<Ratio> = std::vec::Vec::new();
+    for n in 1..=3 * MAX_SPLIT as u32 {
+        for d in 1..=3 * MAX_SPLIT as u32 {
+            let r = Ratio { n, d };
+            if a_split(r, one) && !steps.iter().any(|s| same(*s, r)) {
+                steps.push(r);
+            }
+        }
+    }
+    assert_eq!(steps.len(), 2 * (MAX_SPLIT as usize - 1) + 2);
+    let mut nearest = u32::MAX;
+    for a in &steps {
+        for b in &steps {
+            if !same(*a, *b) {
+                nearest = nearest.min(gap_bps(
+                    a.n as i128 * b.d as i128,
+                    b.n as i128 * a.d as i128,
+                ));
+            }
+        }
+    }
+    assert_eq!(nearest, 500);
 }
 
 /// Announcing and calling off are the watchers' alone, each with their own signature. One watcher

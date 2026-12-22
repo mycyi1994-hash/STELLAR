@@ -9,6 +9,7 @@
 //      the new ratios, and each changed source is near the primary under it: the check within
 //      1%, the witness within 2%. The witness's ratio goes in only at a moment when the witness
 //      votes too, with the check's or after it.
+// A step that went in wrong can be made again: the next one may be a step from the ratio before it.
 // Nobody knows ahead how Binance's token will count a split, so name the same ratio for both: the
 // check's goes in on the split's morning, the witness's with it or later if Binance shows it, and
 // never if Binance keeps the token's value (then `withdraw` the rest, or let it lapse).
@@ -80,10 +81,11 @@ async function main() {
       const guard = await client(d, id);
       console.log(`${name} ${id}`);
       for (const s of SYMBOLS) {
-        const [now, next] = [(await guard.scales({ asset: s })).result, (await guard.next_split({ asset: s })).result];
+        const [now, was, next] = [(await guard.scales({ asset: s })).result, (await guard.was({ asset: s })).result, (await guard.next_split({ asset: s })).result];
         const day = (t) => new Date(Number(t) * 1000).toISOString().slice(0, 16) + "Z";
         const said = next ? `; announced ${shown(next.scales.check)} and ${shown(next.scales.witness)}, from ${day(next.from)} to ${day(Number(next.from) + SPLIT_WINDOW)}` : "";
-        console.log(`  ${s.padEnd(6)}check × ${shown(now.check)}, witness × ${shown(now.witness)}${said}`);
+        const before = shown(was.check) === shown(now.check) && shown(was.witness) === shown(now.witness) ? "" : ` (before: ${shown(was.check)} and ${shown(was.witness)})`;
+        console.log(`  ${s.padEnd(6)}check × ${shown(now.check)}, witness × ${shown(now.witness)}${before}${said}`);
       }
     }
     // What a split looks like before any ratio: the check's price a whole multiple away.
@@ -105,10 +107,10 @@ async function main() {
     let tx;
     if (action === "announce") {
       const scales = { check: ratio(check), witness: ratio(witness || check) };
-      const now = (await guard.scales({ asset })).result;
+      const [now, was] = [(await guard.scales({ asset })).result, (await guard.was({ asset })).result];
       for (const k of ["check", "witness"]) {
-        const [a, b] = [scales[k], now[k]];
-        if (a.n * b.d !== b.n * a.d && !aSplit(a, b)) throw new Error(`${name}: the ${k}'s ratio is ${shown(b)}, and from there to ${shown(a)} is no split (a whole number for one up to ${MAX_SPLIT}, either way round, or three for two)`);
+        const [a, b, w] = [scales[k], now[k], was[k]];
+        if (a.n * b.d !== b.n * a.d && !aSplit(a, b) && !aSplit(a, w)) throw new Error(`${name}: the ${k}'s ratio is ${shown(b)} and was ${shown(w)} before, and ${shown(a)} is no split's step from either (a whole number for one up to ${MAX_SPLIT}, either way round, or three for two)`);
       }
       tx = await guard.announce_split({ by, asset, scales });
     } else tx = await guard.withdraw_split({ by, asset });

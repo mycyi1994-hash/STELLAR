@@ -52,7 +52,11 @@
 //! a wrong print cannot set one nobody announced. What is left to them: on a day a stock moves by a
 //! third within the hour, a watcher who also keeps a signed price from being renewed could bring in
 //! a ratio no split made. That gives no wrong price, and takes the stock's price away until the
-//! ratio is put right. A ratio never sets a price: every price still needs two sources to agree.
+//! ratio is put right. And any step that went in wrong can be made again: the watchers may announce
+//! a split's step from the ratio before the one in force as well (`was`), and it has to be shown
+//! like any other. The ratio in force is always the one before it or one step from it, so nothing
+//! that can be announced is nearer than 5% to the ratio in force. A ratio never sets a price: every
+//! price still needs two sources to agree.
 //!
 //! The guard has no admin and no upgrade path. What it stores is its configuration and those
 //! ratios, so a consumer checks once what it trusts.
@@ -340,13 +344,34 @@ enum Key {
     Config,
     /// The ratios in force, for the stocks that have any other than 1.
     Scales,
+    /// What each ratio was before the step that made it what it is, where that is not 1.
+    Was,
     /// The ratios announced for a stock.
     Next(Symbol),
 }
 
 fn scales_of(env: &Env, asset: &Symbol) -> Scales {
-    let all: Option<Map<Symbol, Scales>> = env.storage().instance().get(&Key::Scales);
+    kept(env, &Key::Scales, asset)
+}
+
+/// The ratios `asset` has under `key`: 1 and 1 unless others are kept.
+fn kept(env: &Env, key: &Key, asset: &Symbol) -> Scales {
+    let all: Option<Map<Symbol, Scales>> = env.storage().instance().get(key);
     all.and_then(|m| m.get(asset.clone())).unwrap_or(UNSCALED)
+}
+
+fn keep(env: &Env, key: &Key, asset: &Symbol, scales: Scales) {
+    let mut all: Map<Symbol, Scales> = env
+        .storage()
+        .instance()
+        .get(key)
+        .unwrap_or_else(|| Map::new(env));
+    if scales == UNSCALED {
+        all.remove(asset.clone());
+    } else {
+        all.set(asset.clone(), scales);
+    }
+    env.storage().instance().set(key, &all);
 }
 
 /// `price` in the primary's unit, or None if that does not fit.
@@ -848,8 +873,10 @@ impl PriceGuard {
 
     /// Announce the ratios `asset`'s check and witness prices will need after a split. Watchers
     /// only. Each ratio stays as it is or changes by the step a split makes (a whole number for
-    /// one up to `MAX_SPLIT`, either way round, or three for two), and one of them changes. They
-    /// can be applied from `SPLIT_DELAY` on for `SPLIT_WINDOW`, and only if the prices show them.
+    /// one up to `MAX_SPLIT`, either way round, or three for two), and one of them changes. The
+    /// step is from the ratio in force, or from the one before it (`was`): so a step that went
+    /// in wrong can be made again. They can be applied from `SPLIT_DELAY` on for `SPLIT_WINDOW`,
+    /// and only if the prices show them.
     pub fn announce_split(env: Env, by: Address, asset: Symbol, scales: Scales) {
         let cfg = config(&env);
         watcher(&env, &cfg, &by);
@@ -861,16 +888,19 @@ impl PriceGuard {
         if !fits(scales.check) || !fits(scales.witness) {
             panic_with_error!(&env, Error::InvalidConfig);
         }
-        let now = scales_of(&env, &asset);
+        let (now, was) = (scales_of(&env, &asset), kept(&env, &Key::Was, &asset));
         // A ratio that stays is kept as it is written, so 2/2 is never a change from 1/1.
-        let next = |new: Ratio, old: Ratio| match (same(new, old), a_split(new, old)) {
+        let next = |new: Ratio, old: Ratio, before: Ratio| match (
+            same(new, old),
+            a_split(new, old) || a_split(new, before),
+        ) {
             (true, _) => Some(old),
             (_, true) => Some(new),
             _ => None,
         };
         let scales = match (
-            next(scales.check, now.check),
-            next(scales.witness, now.witness),
+            next(scales.check, now.check, was.check),
+            next(scales.witness, now.witness, was.witness),
         ) {
             (Some(check), Some(witness)) => Scales { check, witness },
             _ => panic_with_error!(&env, Error::InvalidConfig),
@@ -946,17 +976,19 @@ impl PriceGuard {
         let Some(scales) = shown else {
             panic_with_error!(&env, Error::NotShown)
         };
-        let mut all: Map<Symbol, Scales> = env
-            .storage()
-            .instance()
-            .get(&Key::Scales)
-            .unwrap_or_else(|| Map::new(&env));
-        if scales == UNSCALED {
-            all.remove(asset.clone());
-        } else {
-            all.set(asset.clone(), scales);
-        }
-        env.storage().instance().set(&Key::Scales, &all);
+        // A step from the ratio in force leaves that ratio behind as the one before. A step made
+        // again from the one before leaves it where it is.
+        let was = kept(&env, &Key::Was, &asset);
+        let behind = |new: Ratio, old: Ratio, before: Ratio| match a_split(new, old) {
+            true => old,
+            false => before,
+        };
+        let was = Scales {
+            check: behind(scales.check, in_force.check, was.check),
+            witness: behind(scales.witness, in_force.witness, was.witness),
+        };
+        keep(&env, &Key::Was, &asset, was);
+        keep(&env, &Key::Scales, &asset, scales);
         if scales == a.scales {
             env.storage().persistent().remove(&key);
         }
@@ -966,6 +998,12 @@ impl PriceGuard {
     /// The ratios in force for `asset`: 1 and 1 unless a split was announced and shown.
     pub fn scales(env: Env, asset: Symbol) -> Scales {
         scales_of(&env, &asset)
+    }
+
+    /// What each of `asset`'s ratios was before the step that made it what it is. A new step can
+    /// be announced from there as well as from the ratio in force.
+    pub fn was(env: Env, asset: Symbol) -> Scales {
+        kept(&env, &Key::Was, &asset)
     }
 
     /// The ratios announced for `asset`, if any that can still be applied.
