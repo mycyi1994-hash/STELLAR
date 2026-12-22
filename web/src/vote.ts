@@ -1,8 +1,8 @@
 // The guard's vote on one stock (`vote` in contracts/guard), as a pure function: the lab, the gap
 // chart and their tests share it.
 
-/** Soroban truncates the ratio, with the second price as denominator. */
-export const gapBps = (x: number, y: number) => Math.floor((Math.abs(x - y) * 10000) / y);
+/** A share of the larger price, truncated as Soroban does. */
+export const gapBps = (x: number, y: number) => Math.floor((Math.abs(x - y) * 10000) / Math.max(x, y));
 
 /** `prices` and `fresh` are in the guard's order: Coinbase, Binance, Arbitrum. With three votes the
  *  price is the median, with two it is the first; the nearest other vote must be within `maxGap` bps.

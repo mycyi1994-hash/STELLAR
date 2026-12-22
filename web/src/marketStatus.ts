@@ -43,8 +43,9 @@ export const isClosed = (nav: Pick<Market["nav"], "state" | "blocked_by">) => na
 
 /** How long the vault keeps an order from being cancelled once it could fill. */
 export const CANCEL_LOCK = 900;
-/** The vault refuses a cancel (`OrderReady`) while the guard accepts prices and the order is less than
- * 15 minutes past its fill delay: it is about to fill. Prices held or market closed: cancel any time. */
+/** The vault refuses a cancel (`OrderReady`) while the guard accepts prices and the order could have
+ * filled for less than 15 minutes: it is about to fill. Prices held or market closed: cancel any time.
+ * The vault also restarts the 15 minutes at a reopening, which is not in nav_info: it then refuses. */
 export const cancelLocked = (nav: Pick<Market["nav"], "live" | "state" | "blocked_by">, placedAt: number, now: number, fillDelay: number) =>
   nav.live && !isClosed(nav) && now < placedAt + fillDelay + CANCEL_LOCK;
 

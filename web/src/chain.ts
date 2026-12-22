@@ -333,7 +333,8 @@ const VAULT_ERRORS: Record<number, string> = {
   19: "USDC is more than 2% off $1 on Reflector, so orders wait.",
   20: "A price relay changed hands, so every price is stopped.",
   21: "Order below the $1 minimum.",
-  22: "Your dollars could not be delivered, so your sMAG7 came back. Add USDC to this account, then sell again.",
+  22: "Your dollars could not be delivered. Add USDC to this account, then collect them.",
+  23: "A stock split is due and the price has not settled, so orders wait.",
   90: "That amount is too large to compute. Try less.",
   102: "Not enough balance.",
 };

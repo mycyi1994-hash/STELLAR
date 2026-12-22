@@ -55,7 +55,7 @@ Three contract tests hold this: `an_lp_move_pays_the_trade_fee_on_the_exposure_i
 
 ## 3. The free look of a cancellable order
 
-If an order could be cancelled during its 20 s wait, its owner would hold a free option on the index. The index moved 6.2 bp in a typical regular-hours minute, which makes that option worth about 1.4 bp for 20 s and 2.3 bp for 50 s. Until 21 Dec 2026 the vault allowed it. Now `cancel` is refused while the guard passes. What is left: an order the guard is holding, or one nobody settled for 15 minutes, can be cancelled, and that wait is worth more (about 19 bp for an hour), still under the 30 bp fee.
+If an order could be cancelled during its 20 s wait, its owner would hold a free option on the index. The index moved 6.2 bp in a typical regular-hours minute, which makes that option worth about 1.4 bp for 20 s and 2.3 bp for 50 s. Until 21 Dec 2026 the vault allowed it. Now `cancel` is refused while the guard passes. What is left: an order the guard is holding, or one that could have filled for 15 minutes and nobody settled, can be cancelled, and that wait is worth more (about 19 bp for an hour), still under the 30 bp fee.
 
 ## 4. What a lender should value sMAG7 at
 

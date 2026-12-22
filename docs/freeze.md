@@ -34,8 +34,11 @@ Why the Pages schedule stays on instead of being switched off: without it the pr
 None is announced for the seven. If one is, before its first day:
 
 1. At least a day ahead, the vault admin announces it: `schedule_split --symbol NVDA --num 10 --den 1 --at <unix time of the reopening>`.
-2. The first post at the new price moves more than the relays' 30% limit. Each relay's admin raises that relay's limit (`set_max_move_bps`), the relayers post, and the admin puts 30% back. While the limits differ from what the guard pinned, those relays have no vote and prices wait (`#20`).
-3. Once two sources quote the new price, the vault applies the ratio at the next `settle`. NAV does not jump. Until then the guard refuses or the units stay as they were.
+2. Shortly before that time, while prices are live, anyone calls `settle --max 1`, even with no order waiting: the vault records the stock's last price, which the split is measured from.
+3. The first post at the new price moves more than the relays' 30% limit. Each relay's admin raises that relay's limit (`set_max_move_bps`), the relayers post, and the admin puts 30% back. While the limits differ from what the guard pinned, those relays have no vote and prices wait (`#20`).
+4. Once two sources quote the new price, the vault applies the ratio at the next `settle`. NAV does not jump. Until then the guard refuses or the units stay as they were.
+
+If the price ends up near neither level (more than 10% from both), orders wait (`#23 SplitUnclear`) and can be cancelled. `cancel_split` withdraws the announcement and trading resumes at the old units, so do that only if the split did not happen.
 
 If only one source has adjusted, the guard sees a disagreement and holds the stock, so nothing fills at a half-adjusted price. A split at a ratio under 3:2 cannot be told from a price move and needs a new vault. A reverse split beyond 1:2 more than doubles the price, which a relay cannot post in one step at any limit, so it needs new relays.
 

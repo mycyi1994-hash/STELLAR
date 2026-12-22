@@ -162,8 +162,8 @@ export const ADD_USDC = "Add USDC to this account";
 export const NO_USDC = "This account cannot receive USDC yet. Add it first, then sell.";
 export const FILLING = "About to fill, so it cannot be cancelled";
 
-/** A classic account without a USDC trustline cannot be paid: the vault would hand the tokens back.
- * Found out before a sell is signed; an unreadable account is left to the vault's own refund. */
+/** A classic account without a USDC trustline cannot be paid: the vault would keep the dollars
+ * until it collects them. Found out before a sell is signed; an unreadable account is let through. */
 export function useNoUsdc(me: Account | null | undefined, selling: boolean) {
   const [noUsdc, setNoUsdc] = useState(false);
   useEffect(() => {
@@ -175,22 +175,22 @@ export function useNoUsdc(me: Account | null | undefined, selling: boolean) {
   return [noUsdc, setNoUsdc] as const;
 }
 
-/** Cancel an open order, or collect a parked refund. The dollars of a buy need a USDC trustline to
+/** Cancel an open order, or collect parked dollars. The dollars of a buy need a USDC trustline to
  * come back to, so that is added first when it is missing. */
 export async function cancelOrder<T>(me: Account, order: Order, cancel: () => T) {
   if (order.buy) await me.usdcReady();
   return cancel();
 }
 
-/** A buy that was refunded but whose dollars could not be delivered: they wait in the vault. */
+/** Dollars of a sale or a refund that could not be delivered: they wait in the vault. */
 export function RefundCard({ amount, busy, disabled, collect }: { amount: bigint; busy: boolean; disabled: boolean; collect: () => void }) {
   return (
     <div className="card order">
-      <span className="order-kind">Refund waiting</span>
+      <span className="order-kind">USDC waiting</span>
       <div className="order-amt">{usd7(amount)}</div>
-      <p className="order-est">This account could not receive its USDC.</p>
+      <p className="order-est">This account could not receive it.</p>
       <button className="order-btn cancel" disabled={disabled} onClick={collect}>
-        {busy ? <LoaderCircle className="spin-ico" size={18} aria-label="Collecting" /> : "Collect refund"}
+        {busy ? <LoaderCircle className="spin-ico" size={18} aria-label="Collecting" /> : "Collect USDC"}
       </button>
     </div>
   );

@@ -23,12 +23,13 @@ export const ERRORS = {
   14: "A source reported an invalid price.",
   15: "You already have an order waiting. Cancel it or let it fill first.",
   16: "There is no order to cancel.",
-  17: "The order is about to fill, so it cannot be cancelled. It can be whenever the guard holds prices, or once it has waited 15 minutes.",
+  17: "The order is about to fill, so it cannot be cancelled. It can be whenever the guard holds prices, or once it could have filled for 15 minutes.",
   18: "Too many orders are waiting. Try again in a minute.",
   19: "USDC is more than 2% off $1 on Reflector, so every price is refused.",
   20: "A price relay's relayer or move limit changed since the guard was deployed, so that relay lost its vote.",
   21: "Order below the $1 minimum.",
-  22: "The dollars could not be delivered (no USDC trustline?), so the order was closed and the index tokens returned.",
+  22: "The dollars could not be delivered (no USDC trustline?), so they wait in the vault for the account to cancel, which collects them.",
+  23: "A stock split is announced and the price does not say whether it has happened, so orders wait.",
   90: "A number was too large to compute.",
 };
 

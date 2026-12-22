@@ -86,13 +86,13 @@ test("one wrong source never moves the price in regular hours, two wrong sources
 
 test("the vote mirrors the guard: median of three, first of two, gap to the nearest other vote", () => {
   const all = [true, true, true];
-  assert.deepEqual(vote([10050, 10000, 10100], all, 100), { reason: 0, pair: [0, 2], gap: 49, price: 10050 });
+  assert.deepEqual(vote([10050, 9990, 10100], all, 100), { reason: 0, pair: [0, 2], gap: 49, price: 10050 });
   assert.deepEqual(vote([10000, 10000, 12000], all, 100), { reason: 0, pair: [0, 1], gap: 0, price: 10000 });
   assert.deepEqual(vote([12000, 10050, 10000], all, 100).pair, [1, 2]);
   // Two votes: the first prices, whichever is missing.
   assert.equal(vote([10050, 10000, 9000], [true, true, false], 100).price, 10050);
   assert.deepEqual(vote([1, 10050, 10000], [false, true, true], 100).pair, [1, 2]);
-  assert.equal(vote([10310, 10000, 10000], [true, true, false], 100).gap, 310);
+  assert.equal(vote([10310, 10000, 10000], [true, true, false], 100).gap, 300); // of the larger
   assert.equal(vote([10000, 10400, 10800], all, 100).reason, 9);
   assert.equal(vote([10310, 10000, 10000], [true, false, false], 100).reason, 5);
 });

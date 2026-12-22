@@ -212,7 +212,7 @@ export function verifyVerdict(
     const p = prices[i], c = checks[i];
     if (typeof p !== "bigint" || typeof c !== "bigint" || p <= 0n || c <= 0n) return reject("Invalid price");
     // Match the Soroban contract's integer truncation.
-    const gap = (p > c ? p - c : c - p) * 10_000n / c;
+    const gap = (p > c ? p - c : c - p) * 10_000n / (p > c ? p : c);
     if (gap > limit) return reject("Price mismatch");
     if (!Number.isSafeInteger(gaps[i]) || gap !== BigInt(gaps[i])) return reject("Inconsistent gap");
   }
