@@ -12,14 +12,21 @@ US stock prices for lenders and vaults on Stellar. The contract takes a price on
 
 > **Testnet only, unaudited, and nobody outside the team uses it yet.** Built for Stellar Hacks: Full Orbit. The market calendar and a first version of the index predate the window ([what existed before](docs/timeline.md)).
 
-## Try it
+## How to run
+
+Nothing to install for the [live app](https://mycyi1994-hash.github.io/STELLAR/). From a clone: Node 22.12 or later, no key, no environment variables.
+
+```bash
+npm ci
+npm run moments
+```
 
 | | Do this | What you see |
 | --- | --- | --- |
 | 30 s | Open the [app](https://mycyi1994-hash.github.io/STELLAR/) | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
 | 30 s | On the same page, **Fake a price** | The same report with one cent added: the nodes did not sign that |
 | 1 min | [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof) | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
-| 1 min | `npm ci && npm run moments` (Node 22.12+, no key) | Nine real moments, each judged by the contract with the signatures of that day |
+| 1 min | `npm ci && npm run moments` | Nine real moments, each judged by the contract with the signatures of that day |
 | 2 min | `npm run demo`, while the market is open | A new testnet account buys and sells $100 of the demo index, with a link for every transaction |
 
 All but the last work at any hour. The market is open from Sunday 20:00 to Friday 20:00 New York, NYSE holidays excepted (25 Dec, 1 Jan).
@@ -38,7 +45,7 @@ let price = GuardClient::new(&env, &guard)
     .get_unchecked(0); // 8 decimals
 ```
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 131 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.5.1.tgz`.
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 134 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.5.1.tgz`.
 
 ## Does it work?
 
@@ -61,17 +68,29 @@ Not found elsewhere on Stellar (searched 22 Dec 2026, by project descriptions, n
 - **Chainlink.** Both signed feeds are its (Coinbase's tokenized stocks on Base, the exchange price on Arbitrum). Four dishonest nodes of ten could sign a false price; then the second source has to stop it.
 - **Our copy of Binance's price.** Nobody signs that one. It is never the price used, but outside regular hours it is the only second source: its key could hold a price back, or let through a signed one that the real Binance price would have stopped.
 - **Us, to keep it running.** Three keys of ours confirm that prices are still the newest. If they stop, there is no price. [Run your own](docs/run-your-own.md) instead.
-- **Us, if Chainlink moves a feed to another contract.** Then our two watcher keys together could name false nodes, after a week in public.
+- **Our two watcher keys, for the node lists.** Either can announce new nodes for a feed. They count a week later, unless the other key calls it off. Both together, or one that nobody watches for a week, could name false nodes.
 
 Every key and every known limit: [SECURITY.md](SECURITY.md).
 
-**Before real money:** an audit, a second operator, and Chainlink's agreement. It asks everyone who builds on its stock feeds to [contact it first](https://docs.chain.link/data-feeds/tokenized-equity-feeds/coinbase), and we have not done so yet. [What mainnet takes](docs/mainnet.md).
+**Before real money:** an audit, a second operator, and Chainlink's agreement. Its [page on these feeds](https://docs.chain.link/data-feeds/tokenized-equity-feeds) says "all developers must reach out to Chainlink Labs prior to integrating these feeds", and we have not done so yet. [What mainnet takes](docs/mainnet.md).
 
 ## Who it is for
 
 Builders who lend against tokenized stocks on Soroban, or price them. DTCC expects its tokenized assets on Stellar in the first half of 2027. No lender has said it will use this. [Market, and why the price stops at weekends](docs/market.md).
 
 Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends against a stock token, and [sMAG7](docs/smag7.md), a synthetic index of seven stocks. sMAG7 is not shares and its liquidity providers are not hedged.
+
+## On Stellar testnet
+
+| Contract | |
+| --- | --- |
+| PriceGuard | [`CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL`](https://stellar.expert/explorer/testnet/contract/CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL) |
+| SignedFeed, Coinbase on Base | [`CAW7SQ6RKPPAGQIUWO5RJIANFVEEHE7J6DMAAB26FVMWDGR2EEX7VWUK`](https://stellar.expert/explorer/testnet/contract/CAW7SQ6RKPPAGQIUWO5RJIANFVEEHE7J6DMAAB26FVMWDGR2EEX7VWUK) |
+| SignedFeed, exchange price on Arbitrum | [`CCYEMYV74OCEZUYHXTNLEHBFWAGK32KSG7MNUJ34HPFZBZVLJXTMW565`](https://stellar.expert/explorer/testnet/contract/CCYEMYV74OCEZUYHXTNLEHBFWAGK32KSG7MNUJ34HPFZBZVLJXTMW565) |
+| MarketClock | [`CDRCWP7BEKIRKF4RG5SEZGPA2ABJCZTR2KTN2PGCNM26RD6ROZKYNN6J`](https://stellar.expert/explorer/testnet/contract/CDRCWP7BEKIRKF4RG5SEZGPA2ABJCZTR2KTN2PGCNM26RD6ROZKYNN6J) |
+| NavFeed, read by the Blend pool | [`CB5ATE2AZLW2BUBDKSPV7ILRGOWIUZI3IZ2QSQX765Q6UPDDJR6EKYQZ`](https://stellar.expert/explorer/testnet/contract/CB5ATE2AZLW2BUBDKSPV7ILRGOWIUZI3IZ2QSQX765Q6UPDDJR6EKYQZ) |
+
+Deployed 22 Dec 2026 from commit `a4b9a85`. [All of them](docs/contracts.md#on-testnet). Two transactions to start from: the false Tesla price [refused](https://stellar.expert/explorer/testnet/tx/ca24e17e87ea106f31b79f6976edb3029875d36d9e2f735c08d51d93bade9c44), and a [loan](https://stellar.expert/explorer/testnet/tx/631cd8fe7db645999a5271adcb10175912aa0a64dc10914e8eb65f989468ad44) against the right one. [All the evidence](docs/evidence.md).
 
 ## Check it yourself
 

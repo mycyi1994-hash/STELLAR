@@ -2,7 +2,7 @@
 
 Nothing is on mainnet, and nothing goes there before these three:
 
-1. **Chainlink's agreement.** It asks everyone who builds on its stock feeds to [contact it first](https://docs.chain.link/data-feeds/tokenized-equity-feeds/coinbase). Not done yet.
+1. **Chainlink's agreement.** Its [page on these feeds](https://docs.chain.link/data-feeds/tokenized-equity-feeds) says "all developers must reach out to Chainlink Labs prior to integrating these feeds". Not done yet.
 2. **An audit.** Two AI reviews are not one.
 3. **A second operator** with a watcher key of its own, on another machine and another account than ours.
 

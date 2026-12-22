@@ -58,7 +58,7 @@ export function Build() {
         <Code lang="TypeScript" code={BUNDLE} />
       </section>
 
-      <p className="bd-note">This is a testnet. Before real money, note that Chainlink asks everyone who builds on its stock feeds to <a href="https://docs.chain.link/data-feeds/tokenized-equity-feeds/coinbase" target="_blank" rel="noreferrer">contact it first</a>. We have not done so yet.</p>
+      <p className="bd-note">This is a testnet. Before real money, note that Chainlink asks everyone who builds on its stock feeds to <a href="https://docs.chain.link/data-feeds/tokenized-equity-feeds" target="_blank" rel="noreferrer">contact it first</a>. We have not done so yet.</p>
 
       <section className="card bd-codes">
         <h2>When there is no price</h2>

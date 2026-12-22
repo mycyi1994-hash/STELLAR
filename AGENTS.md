@@ -2,7 +2,9 @@
 
 Stock prices for Soroban that need Chainlink's node signatures, and a guard that refuses wrong, stale and closed-market prices. Testnet only. Start with the [README](README.md); every command is in [docs/commands.md](docs/commands.md).
 
-## Try it
+## How to run
+
+Node 22.12 or later. No key and no environment variables.
 
 ```bash
 npm ci
