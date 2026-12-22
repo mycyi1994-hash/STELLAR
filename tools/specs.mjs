@@ -10,7 +10,7 @@ const root = new URL("../", import.meta.url);
 const deploy = JSON.parse(readFileSync(new URL("deployments/testnet.json", root)));
 const blend = JSON.parse(readFileSync(new URL("deployments/blend-testnet.json", root)));
 const ids = [...new Set([
-  ...Object.values(deploy.contracts),
+  ...Object.values(deploy.contracts), deploy.replay.replay,
   blend.pool, blend.navfeed, blend.blend.USDC,
 ].filter((x) => typeof x === "string" && /^C[A-Z2-7]{55}$/.test(x)))];
 

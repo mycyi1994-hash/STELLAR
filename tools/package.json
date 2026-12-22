@@ -2,7 +2,7 @@
   "name": "orbit7-tools",
   "private": true,
   "type": "module",
-  "description": "Relayer, verifier, demo and deploy scripts for Orbit7 on Stellar testnet",
+  "description": "The posters, the verifier and the deploy and evidence scripts of Orbit7 on Stellar testnet",
   "scripts": {
     "relay": "node relay.mjs --loop",
     "relay:keep": "node keep-relaying.mjs",
@@ -14,13 +14,12 @@
     "demo": "node demo.mjs",
     "scenarios": "node scenarios.mjs",
     "blend": "node blend.mjs",
-    "stress": "node stress.mjs",
     "deploy": "node deploy.mjs",
     "history": "node history.mjs",
-    "gap": "node gap.mjs",
-    "backup-history": "node backup-history.mjs",
     "economics": "node economics.mjs",
-    "chart": "node chart.mjs"
+    "chart": "node chart.mjs",
+    "moments": "node moments.mjs",
+    "limits": "node --experimental-strip-types limits.mjs"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",

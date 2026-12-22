@@ -23,12 +23,12 @@ const temp = mkdtempSync(join(tmpdir(), "orbit7-consumer-"));
 const expected = [
   "LICENSE",
   "README.md",
+  "dist/feeds.d.mts",
+  "dist/feeds.mjs",
   "dist/index.d.ts",
   "dist/index.js",
-  "dist/studio.d.ts",
-  "dist/studio.js",
-  "examples/verify.mjs",
-  "examples/monitor.mjs",
+  "dist/reports.d.mts",
+  "dist/reports.mjs",
   "package.json",
 ].sort();
 function pack(dir) {
@@ -71,7 +71,7 @@ try {
     consumer,
   );
   assert.ok(fileURLToPath(resolved.trim()).startsWith(join(consumer, "node_modules", "@orbit7", "sdk")));
-  if (args.includes("--live")) process.stdout.write(run(process.execPath, ["report.mjs"], consumer));
+  if (args.includes("--live")) process.stdout.write(run(process.execPath, ["report.mjs", "NVDA"], consumer));
   const dest = join(root, "dist-release");
   mkdirSync(dest, { recursive: true });
   const file = first.artifact.filename;

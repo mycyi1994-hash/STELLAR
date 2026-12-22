@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BINANCE_LAST_NAME, BINANCE_NAME, binanceMode, postFrom } from "./binance.mjs";
+import { postFrom } from "./binance.mjs";
 
 const T0 = 1_797_771_600_000; // a minute boundary, ms
 // A one-minute kline as Binance returns it: [open, o, h, l, close, vol, closeTime, quoteVol, trades, ...].
@@ -15,7 +15,6 @@ test("one trade far off does not move the median", () => {
   assert.equal(p.round, BigInt(T0 + 4 * 60_000)); // the newest traded candle, the outlier's
   assert.equal(p.sourceTime, BigInt(Math.floor((T0 + 4 * 60_000 + 59_999) / 1000)));
   assert.equal(p.minutes, 5);
-  assert.equal(postFrom(klines, NOW, "last").price, usd(130)); // the old rule takes it
 });
 
 test("three off minutes out of five move it; minutes without trades are skipped", () => {
@@ -36,12 +35,6 @@ test("an unclosed candle and an empty list give no post", () => {
   assert.equal(postFrom([k(0, 100)], T0 + 30_000), null);
   assert.equal(postFrom([], NOW), null);
   assert.equal(postFrom([k(0, 100, 0)], NOW), null);
-});
-
-test("the relay's label names its rule", () => {
-  assert.equal(binanceMode(BINANCE_NAME), "median");
-  assert.equal(binanceMode(BINANCE_LAST_NAME), "last");
-  assert.throws(() => binanceMode("Chainlink"), /not a Binance relay label/);
 });
 
 test("after a reopening the median takes nothing from the closure", () => {

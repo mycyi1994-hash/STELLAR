@@ -1,13 +1,12 @@
 {
   "name": "@orbit7/sdk",
-  "version": "0.4.0",
-  "description": "Read and verify Stellar testnet price guards, weighted index vaults, quorum participation and reserve balances",
+  "version": "0.5.0",
+  "description": "US stock prices on Stellar testnet, signed by Chainlink nodes and checked by PriceGuard: a price, or the reason there is none",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": [
-    "dist",
-    "examples"
+    "dist"
   ],
   "types": "./dist/index.d.ts",
   "main": "./dist/index.js",
@@ -29,11 +28,9 @@
     "node": ">=22.12.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"for (const f of ['feeds', 'reports']) for (const e of ['.mjs', '.d.mts']) require('fs').copyFileSync('src/' + f + e, 'dist/' + f + e)\"",
     "test": "npm run build && node --test test/*.test.mjs",
     "prepack": "npm run build",
-    "verify": "npm run build && node examples/verify.mjs",
-    "record": "npm run build && node test/record.mjs",
     "release:check": "npm test && node scripts/check-release.mjs"
   },
   "dependencies": {

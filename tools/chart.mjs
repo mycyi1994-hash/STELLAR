@@ -1,9 +1,8 @@
 // Builds web/public/history.json for the app's charts: every 15 minutes over the last 30 days, the
 // price of each stock from its Chainlink tokenized-stock NAV feed on Base (the index source), the
 // same stock's Chainlink US price feed on Arbitrum (the guard's regular-hours source), the last
-// traded Binance bStocks price (the guard's backup source, null when the stock did not trade in the
-// guard's backup_max_age),
-// and the sMAG7 NAV the index prices give with the vault's current units (NAV = sum of units x
+// traded Binance bStocks price (the witness, null when the stock did not trade in the guard's
+// witness_max_age), and the sMAG7 NAV the index prices give with the vault's current units (NAV = sum of units x
 // price, the same sum the vault computes). Before the vault's launch the NAV line is what the index
 // would have been with the launch units; the file records the launch time so the app can mark it.
 // `sessions` are the open stretches over the window, read from the MarketClock contract
@@ -27,16 +26,19 @@ const from = Math.floor((now - DAYS * 86400) / STEP) * STEP;
 
 const d = deployment();
 const vault = await client(d, d.contracts.vault);
-const components = (await vault.components()).result;
+// A vault that has not started has no units yet; it would start with the same dollars in each stock.
+const stored = (await vault.components()).result;
+const components = Array.isArray(stored) ? stored : [];
 const units = Object.fromEntries(components.map((c) => [c.symbol, BigInt(c.units)]));
 
 const src = SOURCES.index;
 const cl = clientFor(src);
 const series = {};
 for (const f of src.feeds) {
-  if (!(f.symbol in units)) throw new Error(`${f.symbol} is not in the vault`);
+  if (components.length && !(f.symbol in units)) throw new Error(`${f.symbol} is not in the vault`);
   // A week before the window, so the first point has a last price even after a quiet weekend.
   series[f.symbol] = await roundsSince(cl, f.feed, from - 7 * 86400);
+  if (!components.length) units[f.symbol] = (UNIT_SCALE * 100_0000_0000n) / BigInt(src.feeds.length) / BigInt(series[f.symbol].at(-1).answer);
   process.stdout.write(`${f.symbol} ${series[f.symbol].length} rounds\n`);
 }
 
@@ -52,14 +54,14 @@ try {
   console.warn(`check source unavailable, the chart shows the index only: ${e.shortMessage ?? e.message}`);
 }
 
-// The backup source: Binance's last traded five-minute close (its last trade, as the relay's last
-// traded one-minute close), counted only within the guard's backup_max_age of that trade.
-const BACKUP_MAX_AGE = Number(d.guard.backup_max_age ?? 3600);
-const backupSeries = {};
+// The witness: Binance's last traded five-minute close (the relay takes one-minute closes), counted
+// only within the guard's witness_max_age of that trade.
+const WITNESS_MAX_AGE = Number(d.guard.witness_max_age);
+const witnessSeries = {};
 try {
   for (const f of src.feeds) {
     const rows = [];
-    for (let ms = (from - BACKUP_MAX_AGE) * 1000; ms < now * 1000; ) {
+    for (let ms = (from - WITNESS_MAX_AGE) * 1000; ms < now * 1000; ) {
       const r = await fetch(`${BINANCE_API}/api/v3/klines?symbol=${pair(f.symbol)}&interval=5m&startTime=${ms}&limit=1000`, { signal: AbortSignal.timeout(15_000) });
       if (!r.ok) throw new Error(`binance ${pair(f.symbol)} HTTP ${r.status}`);
       const ks = await r.json();
@@ -67,11 +69,11 @@ try {
       for (const k of ks) if (Number(k[8]) > 0) rows.push({ updatedAt: Math.floor(Number(k[6]) / 1000), answer: Math.round(Number(k[4]) * 1e8) });
       ms = Number(ks.at(-1)[6]) + 1;
     }
-    backupSeries[f.symbol] = rows;
-    process.stdout.write(`${f.symbol} backup ${rows.length} traded 5m candles\n`);
+    witnessSeries[f.symbol] = rows;
+    process.stdout.write(`${f.symbol} witness ${rows.length} traded 5m candles\n`);
   }
 } catch (e) {
-  console.warn(`backup source unavailable, the gap chart shows the two Chainlink feeds only: ${e.message}`);
+  console.warn(`witness unavailable, the gap chart shows the two Chainlink feeds only: ${e.message}`);
 }
 
 // Open stretches from the on-chain calendar: walk status_at from one boundary to the next.
@@ -96,7 +98,7 @@ const nav = [];
 const prices = Object.fromEntries(symbols.map((s) => [s, []]));
 const hasCheck = symbols.every((s) => checkSeries[s]?.length);
 const checks = Object.fromEntries(symbols.map((s) => [s, []]));
-const hasBackup = symbols.every((s) => backupSeries[s]?.length);
+const hasBackup = symbols.every((s) => witnessSeries[s]?.length);
 const backups = Object.fromEntries(symbols.map((s) => [s, []]));
 for (let x = from; x <= now; x += STEP) {
   const row = symbols.map((s) => lastAt(series[s], x));
@@ -110,8 +112,8 @@ for (let x = from; x <= now; x += STEP) {
     prices[symbols[i]].push(Number(p) / 1e8);
     if (hasCheck) checks[symbols[i]].push(Number(BigInt(crow[i].answer)) / 1e8);
     if (hasBackup) {
-      const b = lastAt(backupSeries[symbols[i]], x);
-      backups[symbols[i]].push(b && x - b.updatedAt <= BACKUP_MAX_AGE ? b.answer / 1e8 : null);
+      const b = lastAt(witnessSeries[symbols[i]], x);
+      backups[symbols[i]].push(b && x - b.updatedAt <= WITNESS_MAX_AGE ? b.answer / 1e8 : null);
     }
   });
   t.push(x);

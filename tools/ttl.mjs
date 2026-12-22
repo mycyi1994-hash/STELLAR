@@ -8,7 +8,7 @@
 // It reads every contract id (C...) in deployments/*.json, or in the files named, and extends to
 // --ledgers from now, where fewer than --below are left:
 //   - each contract's instance (configuration, order queue, supply) and its code;
-//   - the persistent entries that calls do not renew by themselves: the relays' quotes, and token
+//   - the persistent entries that calls do not renew by themselves: the feeds' quotes and node lists, and token
 //     balances, LP shares, open orders and Blend positions held by any address in the same file.
 // 2,000,000 ledgers are about 115 days at 5 s each; the network refuses more than 3,110,400.
 // Entries already archived or missing are listed, not restored.
@@ -83,9 +83,7 @@ async function main() {
   for (const c of contracts) want(new Contract(c).getFootprint(), `${c} instance`);
   for (const t of texts)
     for (const c of t.contracts) {
-      for (const s of SYMBOLS) want(persistent(c, sym("Quote"), sym(s)), `${c} Quote ${s}`);
-      // The stress run's hundreds of wallets are history, not state anyone reads.
-      if (t.addresses.length > 80) continue;
+      for (const s of SYMBOLS) for (const kind of ["Quote", "Nodes"]) want(persistent(c, sym(kind), sym(s)), `${c} ${kind} ${s}`);
       for (const a of t.addresses)
         for (const kind of ["Balance", "Lp", "Order", "ResConfig", "ResData", "Positions"])
           want(persistent(c, sym(kind), new Address(a).toScVal()), `${c} ${kind} ${a}`);

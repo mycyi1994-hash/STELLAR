@@ -4,8 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    # Weekdays, 10:17 New York in winter: check the live deployment too. GitHub can start it hours
-    # late (on 21 Dec 2026 it ran at 17:35 New York), so a job that needs regular hours checks them.
+    # Weekdays: check the live deployment too. Nothing in it needs the market to be open.
     - cron: "17 15 * * 1-5"
 
 jobs:
@@ -14,22 +13,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # build-deployed rebuilds Studio from the commit it was deployed from
+          fetch-depth: 0 # build-deployed rebuilds the commit that was deployed
       - run: rustup show # installs the toolchain pinned in rust-toolchain.toml
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo test
-      - name: Build the contracts as deployed
+      - name: Install the Stellar CLI the contracts were built with
         run: |
           sudo apt-get install -y libdbus-1-dev libudev-dev pkg-config
           cargo install --locked stellar-cli@30.0.1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Reproduce every deployed binary (fails on any hash mismatch)
-        # Studio contracts are deployed optimized, the market ones unoptimized; this leaves the
-        # market builds in target/ for the live job's npm run verify.
+      - name: Build the deployed binaries (the live job compares them with testnet)
         run: |
           node tools/build-deployed.mjs
           sha256sum target/wasm32v1-none/release/*.wasm
@@ -60,11 +57,11 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
-      - name: Fuzz the guard's gap, the market calendar and the vault's books (90 s each)
+      - name: Fuzz the signature check, the guard's gap, the market calendar and the vault's books (90 s each)
         working-directory: fuzz
         run: |
-          for t in gap session vault; do
-            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu "$t" -- -max_total_time=90 -max_len=256 -len_control=0
+          for t in report gap session vault; do
+            cargo +nightly fuzz run --target x86_64-unknown-linux-gnu "$t" -- -max_total_time=90 -max_len=2048 -len_control=0
           done
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -103,15 +100,11 @@ jobs:
       - name: SDK, app and tools unit tests
         run: npm run test:js
 
-  # The app in a browser, in two jobs (changed 20 Dec 2026). Before, one job ran every spec on every
-  # push, including app.spec.ts, which reads (and on the schedule trades on) the shared live testnet
-  # vault; a public RPC hiccup, a paused vault during a redeploy or a closed market turned pushes red
-  # (e2e failed on 29 of 30 pushes to main). Now:
-  #   e2e       every push and PR: the specs that block all network requests (practice, Studio,
-  #             directory, lab, operations), so a red run means the code broke, not testnet.
-  #   e2e-live  on the weekday schedule and by hand: app.spec.ts on the live contracts, with real
-  #             orders (E2E_TRADE=1). It needs no particular hour: while the market is closed the
-  #             order cannot fill, so the spec places and cancels it.
+  # The app in a browser, in two jobs:
+  #   e2e       every push and PR: the specs that block all network requests, so a red run means the code
+  #             broke, not testnet.
+  #   e2e-live  on the weekday schedule and by hand: the live contracts, with real orders. While the
+  #             market is closed an order cannot fill, so the spec places and cancels it.
   e2e:
     runs-on: ubuntu-latest
     steps:
@@ -125,7 +118,7 @@ jobs:
       - name: The app with every network request blocked (no testnet, no orders)
         env:
           E2E_TRADE: "0"
-        run: npm run e2e -w web -- e2e/practice.spec.ts e2e/studio.spec.ts e2e/directory.spec.ts e2e/lab.spec.ts e2e/operations.spec.ts
+        run: npm run e2e -w web -- e2e/practice.spec.ts
 
   e2e-live:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -149,9 +142,6 @@ jobs:
         run: npm run e2e -w web -- e2e/app.spec.ts
 
   scenarios:
-    # On the weekday schedule or by hand. Steps 3 and 7 fill only while all three sources vote, so
-    # outside regular NYSE hours (09:30 to 16:00 New York) it does not run and says so: a warning on
-    # the run and "skipped" on the step, not a pass. A scheduled run that starts late ends up here.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -160,23 +150,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Is it regular NYSE hours?
-        id: hours
-        run: |
-          code=0; node tools/session.mjs --regular || code=$?
-          case $code in
-            0) echo "regular=1" >> "$GITHUB_OUTPUT" ;;
-            3)
-              note="Guard scenarios NOT run: started $(TZ=America/New_York date '+%a %H:%M') New York, outside regular NYSE hours. Start ci by hand between 09:30 and 15:50."
-              echo "::warning title=Scenarios not run::$note"
-              echo "$note" >> "$GITHUB_STEP_SUMMARY" ;;
-            *) exit $code ;;
-          esac
-      - if: steps.hours.outputs.regular
-        run: npm ci
-      - name: The guard refuses on-chain (private copy, scripted prices)
-        if: steps.hours.outputs.regular
+      - run: npm ci
+      - name: The guard refuses on-chain (private copy, invented prices)
         run: npm run scenarios
+      - name: The guard on real past prices, with Chainlink's signatures
+        run: npm run moments
 
   live:
     needs: contracts

@@ -1,24 +1,23 @@
-# Keeps the testnet relayer running from GitHub Actions, one job per price relay. The guard pins one
-# relayer key per relay, and each job's environment holds only its own:
-#   primary  RELAYER_SECRET         the Coinbase NAV relay; settles the vault
-#   backup   RELAYER_BACKUP_SECRET  the Binance relay
-#   check    RELAYER_CHECK_SECRET   the Arbitrum relay
+# Keeps the testnet prices current from GitHub Actions, one job per process of tools/relay.mjs:
+#   primary  RELAYER_SECRET         Chainlink's Coinbase feeds on Base; also settles the vault
+#   check    RELAYER_CHECK_SECRET   Chainlink's stock feeds on Arbitrum
+#   witness  RELAYER_BACKUP_SECRET  Binance's stock tokens
+# Each job holds only its own key. The first two bring signed reports, which the contract checks, and
+# say that the newest one is still the newest; either can do that for both feeds.
 #
-# Each relay runs on its own. Its job relays for about 55 minutes and first queues its own successor
-# (workflow_dispatch with source=its name); the relay's concurrency group holds that one until this
-# job ends, so a relay hands over with only a short gap and the three do not stop together.
-# Two things bring back a relay that stopped, and neither is GitHub's scheduler, which starts runs
-# late, sometimes by hours:
+# A job runs for about 55 minutes and first queues its own successor (workflow_dispatch with source=its
+# name); its concurrency group holds that one until this job ends, so there is only a short gap and the
+# three do not stop together. Two things bring back one that stopped, and neither is GitHub's scheduler,
+# which starts runs late, sometimes by hours:
 #   - inside a job, tools/keep-relaying.mjs starts relay.mjs again when it stops or hangs;
-#   - every two minutes each job reads from the chain when the other two relays were last confirmed,
-#     and starts the job of one that went quiet. Repeating that is harmless: the group holds one
-#     running and one waiting job, and a new request only replaces the waiting one (which GitHub
-#     then lists as cancelled).
-# The schedule here and watchdog.yml are the fallback for when no relayer job is left at all.
+#   - every two minutes each job reads from the chain when the other two sources were last confirmed, and
+#     starts the job of one that went quiet. Repeating that is harmless: the group holds one running and
+#     one waiting job, and a new request only replaces the waiting one (which GitHub then lists as
+#     cancelled).
+# The schedule here and watchdog.yml are the fallback for when no job is left at all.
 #
-# A job whose secret is missing does nothing and queues nothing; a job whose key is not its relay's
-# on-chain relayer fails. The primary job also posts any relay still on its key (tools/relay.mjs
-# logs which), so a repository with only RELAYER_SECRET works too.
+# A job whose secret is missing does nothing and queues nothing; one whose key the contract does not know
+# fails.
 name: relayer
 run-name: relayer (${{ inputs.source || 'all' }})
 on:
@@ -27,13 +26,13 @@ on:
   workflow_dispatch:
     inputs:
       source:
-        description: Which relay to run
+        description: Which source to run
         type: choice
-        options: [all, primary, backup, check]
+        options: [all, primary, check, witness]
         default: all
   push:
     branches: [main]
-    # A change to what the relayer runs or relays for replaces the running jobs at once.
+    # A change to what the jobs run or post to replaces the running ones at once.
     paths:
       - .github/workflows/relayer.yml
       - deployments/testnet.json
@@ -45,6 +44,9 @@ on:
       - tools/feeds.mjs
       - tools/chainlink.mjs
       - tools/binance.mjs
+      - sdk/src/feeds.mjs
+      - sdk/src/reports.mjs
+      - tools/nodes.mjs
 permissions:
   contents: read
   actions: write
@@ -54,19 +56,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 65
     concurrency:
-      group: relayer-${{ matrix.source }}
+      group: relayer-${{ github.ref_name }}-${{ matrix.source }}
       cancel-in-progress: ${{ github.event_name == 'push' }}
     strategy:
-      # One relay failing must not cancel the others: two agreeing sources are enough to price.
+      # One failing must not cancel the others: two agreeing sources are enough for a price.
       fail-fast: false
       matrix:
-        # The relay asked for, or all three (schedule, push, or a run started by hand with "all").
-        source: ${{ fromJSON(contains(fromJSON('["primary","backup","check"]'), inputs.source) && format('["{0}"]', inputs.source) || '["primary","backup","check"]') }}
+        # The one asked for, or all three (schedule, push, or a run started by hand with "all").
+        source: ${{ fromJSON(contains(fromJSON('["primary","check","witness"]'), inputs.source) && format('["{0}"]', inputs.source) || '["primary","check","witness"]') }}
     env:
-      # The name of this relay's secret; the secret itself is only in the two steps that need it.
-      KEY: ${{ fromJSON('{"primary":"RELAYER_SECRET","backup":"RELAYER_BACKUP_SECRET","check":"RELAYER_CHECK_SECRET"}')[matrix.source] }}
+      # The name of this job's secret; the secret itself is only in the two steps that need it.
+      KEY: ${{ fromJSON('{"primary":"RELAYER_SECRET","check":"RELAYER_CHECK_SECRET","witness":"RELAYER_BACKUP_SECRET"}')[matrix.source] }}
     steps:
-      - name: Check for this relay's key
+      - name: Check for this job's key
         id: key
         env:
           RELAYER_SECRET: ${{ secrets[env.KEY] }}
@@ -75,8 +77,9 @@ jobs:
       # Queued before anything that can fail, and it needs no checkout: if set-up fails, the next
       # job still starts. On 18 Dec 2026 a push replaced the running relayer and the new run then
       # failed to fetch the repository from GitHub, which left no relayer until the schedule.
-      - if: steps.key.outputs.ok
-        name: Queue this relay's next job
+      # On another branch, where a new deployment is tried before it goes public, one job is all.
+      - if: steps.key.outputs.ok && github.ref_name == 'main'
+        name: Queue this source's next job
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -84,9 +87,9 @@ jobs:
             gh workflow run relayer.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f "source=${{ matrix.source }}" && exit 0
             sleep $((i * 10))
           done
-          echo "could not queue; another relay's job or the schedule will"
+          echo "could not queue; another source's job or the schedule will"
       # The branch head, not the commit this run was queued on: a run queued before a redeploy
-      # still relays for the deployment in deployments/testnet.json now.
+      # still posts to the deployment in deployments/testnet.json now.
       - if: steps.key.outputs.ok
         id: checkout
         uses: actions/checkout@v4
@@ -109,12 +112,12 @@ jobs:
         run: npm ci --ignore-scripts -w tools
       - if: steps.key.outputs.ok
         id: relay
-        name: Relay for about 55 minutes
-        # If it ends early (a key that is not this relay's), wait before the queued job starts.
+        name: Post for about 55 minutes
+        # If it ends early (a key the contract does not know), wait before the queued job starts.
         env:
           RELAYER_SECRET: ${{ secrets[env.KEY] }}
           RELAY_SOURCE: ${{ matrix.source }}
-          GH_TOKEN: ${{ github.token }} # to start another relay's job; not passed on to relay.mjs
+          GH_TOKEN: ${{ github.token }} # to start another source's job; not passed on to relay.mjs
         run: npm run relay:keep -w tools -- --minutes 55 || { sleep 300; exit 1; }
       # Set-up failed: the queued job starts when this one ends, so do not let it start at once.
       - if: failure() && steps.key.outputs.ok && steps.relay.conclusion == 'skipped'

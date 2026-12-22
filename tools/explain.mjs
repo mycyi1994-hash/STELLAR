@@ -4,14 +4,14 @@
 
 /**
  * Error codes of the vault and the guard, as one sentence each. The guard uses the vault's numbers
- * for the codes they share (4, 5, 9, 14, 19, 20, 90), so one table covers both.
+ * for the codes they share (1, 4, 5, 9, 14, 19, 24), so one table covers both.
  */
 export const ERRORS = {
   1: "The contract was set up with an invalid configuration.",
   2: "The vault has not started yet.",
   3: "The vault has already started.",
   4: "The US market is closed, so no price may be used.",
-  5: "A price is too old (is the relayer running?).",
+  5: "A price is too old, or nobody has confirmed it in the last five minutes.",
   6: "New buys are paused. Selling, cancelling and withdrawing still work.",
   7: "The amount is zero.",
   8: "The order is over the vault's per-order limit.",
@@ -26,10 +26,10 @@ export const ERRORS = {
   17: "The order is about to fill, so it cannot be cancelled. It can be whenever the guard holds prices, or once it could have filled for 15 minutes.",
   18: "Too many orders are waiting. Try again in a minute.",
   19: "USDC is more than 2% off $1 on Reflector, so every price is refused.",
-  20: "A price relay's relayer or move limit changed since the guard was deployed, so that relay lost its vote.",
   21: "Order below the $1 minimum.",
   22: "The dollars could not be delivered (no USDC trustline?), so they wait in the vault for the account to cancel, which collects them.",
   23: "A stock split is announced and the price does not say whether it has happened, so orders wait.",
+  24: "The calendar says the market is open, but no price has moved since it should have opened.",
   90: "A number was too large to compute.",
 };
 

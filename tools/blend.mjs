@@ -40,8 +40,8 @@ mkdirSync(dir, { recursive: true });
 let state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
 // A pool belongs to one vault: after a vault redeploy, start a new pool and keep the old one's ids.
 if (state.vault && state.vault !== d.contracts.vault && !process.argv.includes("--demo")) {
-  const { vault, navfeed, pool, previous = [] } = state;
-  state = { previous: [...previous, { vault, navfeed, pool }] };
+  const { vault, navfeed, pool, stock, previous = [] } = state;
+  state = { previous: pool ? [...previous, { vault, navfeed, pool }] : previous, stock };
 }
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 1) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -178,7 +178,7 @@ async function setup() {
       "stellar",
       ["contract", "deploy", "--wasm", "target/wasm32v1-none/release/orbit7_navfeed.wasm", "--source", "orbit7-blend",
         "--network", "testnet", "--", "--vault", JSON.stringify(d.contracts.vault), "--dollars", JSON.stringify([BLEND.USDC, d.contracts.usd]),
-        "--guard", d.contracts.guard, "--stocks", JSON.stringify([{ token: state.stock.token, ticker: STOCK.ticker }])],
+        "--guard", d.contracts.guard, "--stocks", JSON.stringify([{ token: state.stock.token, ticker: STOCK.ticker, shares: "One" }])],
       { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
     ).trim();
   save();

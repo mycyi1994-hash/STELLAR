@@ -4,23 +4,10 @@ import { Asset, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, cont
 
 const here = new URL("../deployments/testnet.json", import.meta.url);
 
-/** Contract ids and network of the testnet deployment; env vars override for another deployment. */
+/** The testnet deployment's record, on the RPC endpoint of STELLAR_RPC_URL if that is set. */
 export function deployment() {
   const d = JSON.parse(readFileSync(here, "utf8"));
-  return {
-    ...d,
-    rpcUrl: process.env.STELLAR_RPC_URL || d.rpcUrl,
-    passphrase: process.env.STELLAR_NETWORK_PASSPHRASE || d.passphrase,
-    contracts: {
-      ...d.contracts,
-      indexRelay: process.env.INDEX_RELAY_ID || d.contracts.indexRelay,
-      checkRelay: process.env.CHECK_RELAY_ID || d.contracts.checkRelay,
-      backupRelay: process.env.BACKUP_RELAY_ID || d.contracts.backupRelay,
-      vault: process.env.VAULT_ID || d.contracts.vault,
-      guard: process.env.GUARD_ID || d.contracts.guard,
-      clock: process.env.CLOCK_ID || d.contracts.clock,
-    },
-  };
+  return { ...d, rpcUrl: process.env.STELLAR_RPC_URL || d.rpcUrl };
 }
 
 /** A client for one contract. With a secret it can send transactions; without, only read. */
@@ -37,7 +24,7 @@ export function client(d, contractId, secret) {
 /**
  * A resource margin for a simulated call: under load the vault's order queue changes between
  * simulation and inclusion, and a transaction sized exactly to its simulation then fails with
- * RESOURCE_LIMIT_EXCEEDED (found by tools/stress.mjs). Unused resource fee is refunded.
+ * RESOURCE_LIMIT_EXCEEDED. Unused resource fee is refunded.
  */
 export function pad(tx) {
   void tx.simulationData; // simulates if needed and caches the transaction data

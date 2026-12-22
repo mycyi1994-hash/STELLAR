@@ -14,14 +14,14 @@ test("every error code the vault and the guard can return has a sentence", () =>
   const codes = { ...errorEnum("../contracts/index/src/lib.rs"), ...errorEnum("../contracts/guard/src/lib.rs") };
   assert.ok(Object.keys(codes).length >= 20);
   for (const code of Object.keys(codes)) assert.ok(ERRORS[code], `no sentence for #${code} ${codes[code]}`);
-  for (const code of [19, 20, 21]) assert.ok(ERRORS[code]);
+  for (const code of [19, 21, 24]) assert.ok(ERRORS[code]);
 });
 
-test("codes 19, 20 and 21 read as what they are, never as undefined or paused", () => {
+test("codes 19, 21 and 24 read as what they are, never as undefined or paused", () => {
   assert.match(explainCode(19), /USDC.*2%.*\$1/);
-  assert.match(explainCode(20), /relay/);
+  assert.match(explainCode(24), /no price has moved/);
   assert.equal(explainCode(21), "Order below the $1 minimum.");
-  for (const c of [19, 20, 21]) assert.doesNotMatch(explainCode(c), /undefined|paused/);
+  for (const c of [19, 21, 24]) assert.doesNotMatch(explainCode(c), /undefined|paused/);
   assert.equal(explainCode(77), "The contract refused with error #77.");
 });
 

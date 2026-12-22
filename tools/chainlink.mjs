@@ -1,6 +1,7 @@
 // Reading Chainlink AggregatorV3 feeds with viem: the latest round of a set of feeds (after checking
 // each feed's description) and every round of one feed back to a given time.
-import { createPublicClient, http } from "viem";
+import { createPublicClient, fallback, http } from "viem";
+import { endpoints } from "./feeds.mjs";
 
 export const AGG_ABI = [
   {
@@ -22,8 +23,7 @@ export const AGG_ABI = [
 ];
 
 export function clientFor(source) {
-  const url = process.env[source.rpcEnv] || source.rpc;
-  return createPublicClient({ chain: source.chain, transport: http(url, { retryCount: 3 }) });
+  return createPublicClient({ chain: source.chain, transport: fallback(endpoints(source).map((url) => http(url, { retryCount: 1 }))) });
 }
 
 /** Throw unless every feed's on-chain description() and decimals() are what the list says. */
@@ -41,16 +41,17 @@ export async function checkFeeds(client, feeds) {
   });
 }
 
-/** Latest round of every feed: { symbol, price, sourceTime, round } with bigint fields. */
+/** Latest round of every feed: { symbol, price, time, updatedAt, round }. `time` is when the nodes observed
+ *  the price, which is what their signed report says; `updatedAt` when it reached the chain. */
 export async function readLatest(client, feeds) {
   const res = await client.multicall({
     contracts: feeds.map((f) => ({ address: f.feed, abi: AGG_ABI, functionName: "latestRoundData" })),
     allowFailure: false,
   });
   return feeds.map((f, i) => {
-    const [roundId, answer, , updatedAt] = res[i];
-    if (answer <= 0n) throw new Error(`${f.symbol}: non-positive answer ${answer}`);
-    return { symbol: f.symbol, price: answer, sourceTime: updatedAt, round: roundId };
+    const [round, price, startedAt, updatedAt] = res[i];
+    if (price <= 0n) throw new Error(`${f.symbol}: non-positive answer ${price}`);
+    return { symbol: f.symbol, price, time: Number(startedAt), updatedAt: Number(updatedAt), round };
   });
 }
 

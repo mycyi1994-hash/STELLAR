@@ -1,0 +1,152 @@
+// The measurement behind PriceGuard's limits: replays its rule minute by minute over every open minute
+// since 10 Aug 2026, for one stock at a time as a lender would ask, at the deployed limits and at others.
+//
+//   node limits.mjs [fromISO] [toISO]      writes data/limits.json
+//
+// Read from public endpoints, no key: every Chainlink round of the seven stocks on Base and Arbitrum,
+// and Binance's five-minute candles (the witness posts from one-minute candles, so its price here can be
+// a few minutes older). Not in the replay: outages of our posters, and the dollar check.
+import { writeFileSync } from "node:fs";
+import { BINANCE_API, pair } from "./binance.mjs";
+import { clientFor, roundsSince } from "./chainlink.mjs";
+import { SOURCES, SYMBOLS } from "./feeds.mjs";
+import { instant, isTradingDay, newYork, regularOpen, stretchOpen } from "./session.mjs";
+import { gapBps, vote } from "../web/src/vote.ts";
+import { deployment } from "./stellar.mjs";
+
+const secs = (iso) => Math.floor(Date.parse(iso) / 60_000) * 60;
+const FROM = secs(process.argv[2] ?? "2026-08-10T00:00:00Z");
+const TO = secs(process.argv[3] ?? new Date().toISOString());
+const { guard } = deployment();
+const DEPLOYED = { gap: guard.max_gap_bps, signed: guard.signed_max_age, witness: guard.witness_max_age, still: guard.max_still };
+
+/** [time, price] of each round or trade, oldest first. */
+async function chainlink(key) {
+  const client = clientFor(SOURCES[key]);
+  const out = {};
+  for (const f of SOURCES[key].feeds) out[f.symbol] = (await roundsSince(client, f.feed, FROM - 7 * 86_400)).map((r) => [r.updatedAt, Number(r.answer) / 1e8]);
+  return out;
+}
+async function binance(symbol) {
+  const rows = [];
+  for (let ms = (FROM - 86_400) * 1000; ms < TO * 1000; ) {
+    const r = await fetch(`${BINANCE_API}/api/v3/klines?symbol=${pair(symbol)}&interval=5m&startTime=${ms}&limit=1000`, { signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) throw new Error(`Binance ${pair(symbol)}: HTTP ${r.status}`);
+    const candles = await r.json();
+    if (!candles.length) break;
+    for (const k of candles) if (Number(k[8]) > 0) rows.push([Math.ceil(Number(k[6]) / 1000), Number(k[4])]);
+    ms = Number(candles.at(-1)[6]) + 1;
+  }
+  return rows;
+}
+const [primary, check, ...traded] = await Promise.all([chainlink("index"), chainlink("check"), ...SYMBOLS.map(binance)]);
+const witness = Object.fromEntries(SYMBOLS.map((s, i) => [s, traded[i]]));
+
+/** Times at which any stock of a source moved: the contract's `moved_at`. A signed price that changes 23
+ *  hours or more after its last round is Chainlink's daily renewal (`RENEWAL` in contracts/signed). */
+const moves = (feed, renewal = Infinity) =>
+  Object.values(feed)
+    .flatMap((rows) => rows.filter(([t, p], i) => i > 0 && p !== rows[i - 1][1] && t - rows[i - 1][0] < renewal).map(([t]) => t))
+    .sort((a, b) => a - b);
+const RENEWAL = 23 * 3600;
+const moved = [moves(primary, RENEWAL), moves(witness), moves(check, RENEWAL)];
+/** A cursor over sorted rows: the index of the last one at or before `t`, for growing `t`. */
+const cursor = (times) => {
+  let i = -1;
+  return (t) => {
+    while (i + 1 < times.length && times[i + 1] <= t) i++;
+    return i;
+  };
+};
+
+/** Every minute's answer for each stock under limits `l`: minutes by reason, split by regular hours. */
+function replay(l) {
+  const feeds = [primary, witness, check];
+  const at = feeds.map((f) => Object.fromEntries(SYMBOLS.map((s) => [s, cursor(f[s].map(([t]) => t))])));
+  const movedAt = moved.map(cursor);
+  const count = { regular: {}, extended: {} };
+  let stops = 0;
+  const stopped = {};
+  for (let t = FROM; t < TO; t += 60) {
+    const opened = stretchOpen(t);
+    if (opened === null) continue;
+    const regular = regularOpen(t);
+    const since = [Math.max(opened, regular ?? 0), opened, regular ?? Infinity];
+    const trades = moved.map((m, s) => {
+      const last = m[movedAt[s](t)] ?? 0;
+      return last >= since[s] && t <= last + l.still;
+    });
+    const sum = count[regular === null ? "extended" : "regular"];
+    for (const symbol of SYMBOLS) {
+      const quote = feeds.map((f, s) => f[symbol][at[s][symbol](t)]);
+      const fresh = quote.map((q, s) => !!q && t <= q[0] + (s === 1 ? l.witness : l.signed) && (s === 2 || q[0] >= opened));
+      const votes = quote.map((q, s) => (fresh[s] && trades[s] ? q[1] : null));
+      let { reason } = vote(votes, l.gap);
+      // The contract's own order: a price held only because nothing has moved says so.
+      if (reason === 5 && vote(quote.map((q, s) => (fresh[s] && (s !== 2 || regular !== null) ? q[1] : null)), 1e9).reason === 0) reason = 24;
+      sum[reason] = (sum[reason] ?? 0) + 1;
+      if (reason === 9 && !stopped[symbol]) stops++;
+      stopped[symbol] = reason === 9;
+    }
+  }
+  const share = (c) => {
+    const all = Object.values(c).reduce((a, b) => a + b, 0);
+    return { minutes: all / SYMBOLS.length, priced_pct: pct(c[0] ?? 0, all), refused_pct: Object.fromEntries(Object.entries(c).filter(([r]) => r !== "0").map(([r, n]) => [r, pct(n, all)])) };
+  };
+  return { regular: share(count.regular), extended: share(count.extended), mismatches: stops };
+}
+const pct = (a, b) => Math.round((a / b) * 100_000) / 1000;
+const quantile = (xs, q) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * q))];
+const spread = (xs) => ({ median: quantile(xs, 0.5), p90: quantile(xs, 0.9), max: quantile(xs, 1) });
+
+/** How long a source takes to move after 09:30, and how long it stays still inside an open stretch. */
+function stillness(times, opened) {
+  const first = [];
+  for (let t = FROM; t < TO; t += 1800) if (regularOpen(t) === t) first.push(times.find((x) => x >= t) - t);
+  let longest = 0;
+  for (let i = 1; i < times.length; i++) if (times[i - 1] >= FROM && opened(times[i]) !== null && opened(times[i - 1]) === opened(times[i])) longest = Math.max(longest, times[i] - times[i - 1]);
+  return { days: first.length, first_move_after_0930_s: spread(first.filter(Number.isFinite)), longest_still_s: longest };
+}
+/** Weekends and holidays as if the calendar did not know them: on how many did a feed bring a changed
+ *  price between 09:30 and 16:00 New York, and on how many did the contract count it as trading? */
+function closedDays(feed) {
+  const inHours = (times, day) => times.some((t) => t >= instant(day, 570) && t < instant(day, 960));
+  const out = { days: 0, changed_price: 0, counted_as_trading: 0 };
+  const [any, counted] = [moves(feed), moves(feed, RENEWAL)];
+  for (let day = newYork(FROM).day + 1; instant(day, 960) < TO; day++) {
+    if (isTradingDay(day)) continue;
+    out.days++;
+    if (inHours(any, day)) out.changed_price++;
+    if (inHours(counted, day)) out.counted_as_trading++;
+  }
+  return out;
+}
+/** How far the signed price was from Binance's, in open minutes. */
+function gaps(feed) {
+  const all = [];
+  for (const symbol of SYMBOLS) {
+    const a = cursor(feed[symbol].map(([t]) => t)), b = cursor(witness[symbol].map(([t]) => t));
+    for (let t = FROM; t < TO; t += 300) {
+      const [p, w] = [feed[symbol][a(t)], witness[symbol][b(t)]];
+      if (stretchOpen(t) !== null && p && w && t <= w[0] + DEPLOYED.witness && (feed !== check || regularOpen(t) !== null)) all.push(gapBps(p[1], w[1]));
+    }
+  }
+  return { ...spread(all), p99: quantile(all, 0.99) };
+}
+
+const out = {
+  window: { from: new Date(FROM * 1000).toISOString(), to: new Date(TO * 1000).toISOString() },
+  rounds: { base: Object.values(primary).flat().length, arbitrum: Object.values(check).flat().length, binance_candles: Object.values(witness).flat().length },
+  limits: DEPLOYED,
+  deployed: replay(DEPLOYED),
+  gap_bps: Object.fromEntries([50, 100, 200, 300].map((gap) => [gap, replay({ ...DEPLOYED, gap })])),
+  witness_max_age: Object.fromEntries([600, 1800, 3600, 7200].map((w) => [w, replay({ ...DEPLOYED, witness: w })])),
+  no_witness: replay({ ...DEPLOYED, witness: -1 }),
+  max_still: Object.fromEntries([3600, 14400, 43200].map((still) => [still, replay({ ...DEPLOYED, still })])),
+  gap_to_binance_bps: { base: gaps(primary), arbitrum: gaps(check) },
+  stillness: { base: stillness(moved[0], stretchOpen), arbitrum: stillness(moved[2], regularOpen) },
+  closed_days: { base: closedDays(primary), arbitrum: closedDays(check) },
+  round_age_s: Object.fromEntries([["base", primary], ["arbitrum", check]].map(([k, f]) => [k, Math.max(...Object.values(f).flatMap((r) => r.slice(1).map(([t], i) => (stretchOpen(t) !== null && stretchOpen(t) === stretchOpen(r[i][0]) ? t - r[i][0] : 0))))])),
+};
+writeFileSync(new URL("./data/limits.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
+console.log(JSON.stringify(out, null, 1));

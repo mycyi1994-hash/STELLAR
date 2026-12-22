@@ -1,0 +1,329 @@
+{
+ "window": {
+  "from": "2026-08-10T00:00:00.000Z",
+  "to": "2026-12-22T03:43:00.000Z"
+ },
+ "rounds": {
+  "base": 11280,
+  "arbitrum": 7947,
+  "binance_candles": 238069
+ },
+ "limits": {
+  "gap": 100,
+  "signed": 93600,
+  "witness": 3600,
+  "still": 43200
+ },
+ "deployed": {
+  "regular": {
+   "minutes": 36480,
+   "priced_pct": 99.738,
+   "refused_pct": {
+    "9": 0.001,
+    "24": 0.26
+   }
+  },
+  "extended": {
+   "minutes": 98623,
+   "priced_pct": 98.978,
+   "refused_pct": {
+    "5": 0.033,
+    "9": 0.067,
+    "24": 0.922
+   }
+  },
+  "mismatches": 105
+ },
+ "gap_bps": {
+  "50": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.719,
+    "refused_pct": {
+     "9": 0.021,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 97.557,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 1.488,
+     "24": 0.922
+    }
+   },
+   "mismatches": 1745
+  },
+  "100": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 98.978,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.067,
+     "24": 0.922
+    }
+   },
+   "mismatches": 105
+  },
+  "200": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.74,
+    "refused_pct": {
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 99.016,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.029,
+     "24": 0.922
+    }
+   },
+   "mismatches": 33
+  },
+  "300": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.74,
+    "refused_pct": {
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 99.037,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.008,
+     "24": 0.922
+    }
+   },
+   "mismatches": 15
+  }
+ },
+ "witness_max_age": {
+  "600": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 95.929,
+    "refused_pct": {
+     "5": 3.135,
+     "9": 0.065,
+     "24": 0.871
+    }
+   },
+   "mismatches": 107
+  },
+  "1800": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 98.862,
+    "refused_pct": {
+     "5": 0.151,
+     "9": 0.067,
+     "24": 0.92
+    }
+   },
+   "mismatches": 105
+  },
+  "3600": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 98.978,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.067,
+     "24": 0.922
+    }
+   },
+   "mismatches": 105
+  },
+  "7200": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 98.98,
+    "refused_pct": {
+     "5": 0.031,
+     "9": 0.067,
+     "24": 0.922
+    }
+   },
+   "mismatches": 105
+  }
+ },
+ "no_witness": {
+  "regular": {
+   "minutes": 36480,
+   "priced_pct": 99.696,
+   "refused_pct": {
+    "9": 0.011,
+    "24": 0.293
+   }
+  },
+  "extended": {
+   "minutes": 98623,
+   "priced_pct": 0,
+   "refused_pct": {
+    "5": 100
+   }
+  },
+  "mismatches": 25
+ },
+ "max_still": {
+  "3600": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.116,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.883
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 68.769,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.062,
+     "24": 31.136
+    }
+   },
+   "mismatches": 105
+  },
+  "14400": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 95.735,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.067,
+     "24": 4.164
+    }
+   },
+   "mismatches": 105
+  },
+  "43200": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98623,
+    "priced_pct": 98.978,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.067,
+     "24": 0.922
+    }
+   },
+   "mismatches": 105
+  }
+ },
+ "gap_to_binance_bps": {
+  "base": {
+   "median": 15,
+   "p90": 37,
+   "max": 382,
+   "p99": 53
+  },
+  "arbitrum": {
+   "median": 16,
+   "p90": 38,
+   "max": 1182,
+   "p99": 59
+  }
+ },
+ "stillness": {
+  "base": {
+   "days": 94,
+   "first_move_after_0930_s": {
+    "median": 37,
+    "p90": 65,
+    "max": 223
+   },
+   "longest_still_s": 34064
+  },
+  "arbitrum": {
+   "days": 94,
+   "first_move_after_0930_s": {
+    "median": 39,
+    "p90": 49,
+    "max": 61
+   },
+   "longest_still_s": 9011
+  }
+ },
+ "closed_days": {
+  "base": {
+   "days": 40,
+   "changed_price": 0,
+   "counted_as_trading": 0
+  },
+  "arbitrum": {
+   "days": 40,
+   "changed_price": 21,
+   "counted_as_trading": 0
+  }
+ },
+ "round_age_s": {
+  "base": 86418,
+  "arbitrum": 86429
+ }
+}

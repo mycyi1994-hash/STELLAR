@@ -3,7 +3,7 @@
 // hours, daylight saving included. Pure, no network: tools/session.test.mjs checks it against dates
 // the contract's own tests use.
 //
-//   node tools/session.mjs --regular    exit 0 in regular NYSE hours, 3 outside them (CI uses it)
+//   node tools/session.mjs --regular    exit 0 in regular NYSE hours, 3 outside them
 import { pathToFileURL } from "node:url";
 
 const DAY = 86_400;

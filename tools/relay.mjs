@@ -1,203 +1,233 @@
-// Orbit7 relayer.
+// Orbit7's poster. It brings signed Chainlink prices to Stellar and says when the newest one is still
+// the newest. It is trusted with neither: the contracts check every signature, and anyone may post.
 //
-// Every tick it reads the latest round of the index feeds (NAV, Base), the backup market (Binance
-// bStocks, last traded minute) and the check feeds (US stock price, Arbitrum), posts each set to
-// its PriceRelay on Stellar, then settles any orders in the vault that are ready. One source failing
-// does not stop the others: the guard needs two that agree. A post carries each feed's own round id and updatedAt; an unchanged round is
-// a heartbeat that refreshes checked_at. The relay contract only accepts newer source times and
-// bounded moves, so this process is trusted to be live and to copy prices faithfully (anyone can
-// check the copy with `npm run verify`).
+// Three processes with three keys, chosen by RELAY_SOURCE (or --source=):
+//   primary  the Coinbase NAV feeds on Base        a watcher of both signed feeds; settles the vault
+//   check    the US stock price feeds on Arbitrum  a watcher of both signed feeds
+//   witness  Binance's stock tokens                the one poster of the witness contract
 //
-// An order fills at the first index price confirmed fill_delay (20 s) after it was placed. A price
-// read here must therefore land within that delay, or someone who saw it move on Base could order
-// against a stale Stellar price: a set read more than MAX_READ_AGE seconds before it is sent is
-// read again.
+// Every tick (30 s; 5 min while the market is closed) a watcher reads its feed's newest rounds,
+// fetches the signed report of each one the contract does not have yet (sdk/src/reports.mjs), and sends both
+// in one `confirm`. If the other feed was not confirmed for COVER seconds, it does the same for that
+// one, so either process keeps both feeds alive.
 //
-// One key per relay. The guard pins a different relayer key for each of the three relays, so each
-// relay is posted by its own process with its own key, and RELAY_SOURCE (or --source=) says which:
-//   primary  (default) posts the primary relay (Coinbase NAV) and settles the vault. It also posts
-//            any other relay whose on-chain relayer() is still this same key: before the relays
-//            are handed to their own keys, one key runs all three, as it always did, and says so
-//            in the log. A relay handed over is no longer posted by it, from the next tick on.
-//   backup   posts only the Binance relay.
-//   check    posts only the Arbitrum relay.
-// It refuses to start (exit code 2) when its key is not the on-chain relayer() of the relay it is for.
+// About every ten minutes it also compares the node lists the contract accepts with the ones
+// Chainlink uses. If Chainlink replaced its nodes it announces the new list, which counts three days
+// later. If somebody announced a list that Chainlink does not use, it calls that off.
 //
-// In GitHub Actions each relay has its own job, and keep-relaying.mjs runs this script there: it
-// starts it again when it stops or hangs, and starts another relay's job when that relay goes quiet.
+// In GitHub Actions each process has its own job, kept running by keep-relaying.mjs.
 //
 // Env: RELAYER_SECRET (never logged), RELAY_SOURCE. Optional: BASE_RPC_URL, ARBITRUM_RPC_URL,
 //      STELLAR_RPC_URL, BINANCE_API_URL, INTERVAL_SECONDS (default 30).
 //   node relay.mjs           one tick
-//   node relay.mjs --loop    forever (every 5 min while the market is closed)
-//   node relay.mjs --dry     read and print, send nothing
-import { SOURCES } from "./feeds.mjs";
-import { checkFeeds, clientFor, readLatest } from "./chainlink.mjs";
-import { binanceMode, readBinance } from "./binance.mjs";
+//   node relay.mjs --loop    forever
+//   node relay.mjs --dry     read and print, send nothing, needs no key
+// Exit code 2: the key may not do what this process is for.
+import { pathToFileURL } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
+import { SOURCES, SYMBOLS } from "./feeds.mjs";
+import { checkFeeds, clientFor, readLatest } from "./chainlink.mjs";
+import { readBinance } from "./binance.mjs";
+import { aggregator, config, signedReport, toContract } from "../sdk/src/reports.mjs";
+import { nodesOf, toNodes } from "./nodes.mjs";
 import { client, deployment, send } from "./stellar.mjs";
 
+/** What each process looks after: its contract in deployments/testnet.json and its source. */
+export const ROLES = {
+  primary: { contract: "primaryFeed", source: "index" },
+  check: { contract: "checkFeed", source: "check" },
+  witness: { contract: "witness" },
+};
+const COVER = 120;
 const MAX_READ_AGE = 15;
-const WAITING = { 4: "market closed", 5: "stale price", 9: "sources disagree", 19: "USDC off peg", 20: "relay changed", 90: "NAV too large to compute" };
-const args = new Set(process.argv.slice(2));
-const DRY = args.has("--dry");
-const LOOP = args.has("--loop");
-const INTERVAL = Number(process.env.INTERVAL_SECONDS || 30);
-// The guard's name for each relay, and the key of its source here.
-const ROLE = { primary: "index", backup: "backup", check: "check" };
-const SOURCE = process.argv.find((a) => a.startsWith("--source="))?.slice(9) || process.env.RELAY_SOURCE || "primary";
-if (!ROLE[SOURCE]) throw new Error(`RELAY_SOURCE must be primary, backup or check, not "${SOURCE}"`);
-const OWN = ROLE[SOURCE];
-
-const d = deployment();
-const chainlink = (key) => {
-  const evm = clientFor(SOURCES[key]);
-  return { key, ...SOURCES[key], evm, load: () => readLatest(evm, SOURCES[key].feeds) };
-};
-const symbols = SOURCES.index.feeds.map((f) => f.symbol);
-// The Binance rule is the one the relay's source() states, read once at start.
-const binance = async () => {
-  const label = (await (await client(d, d.contracts.backupRelay)).source()).result;
-  const mode = binanceMode(label);
-  return { key: "backup", name: label, load: () => readBinance(symbols, { mode }) };
-};
-const make = { index: () => chainlink("index"), backup: binance, check: () => chainlink("check") };
-// The sources this process may post: its own, and for the primary also the others while they are
-// still on its key (decided on-chain at every tick). A dry run with no source named reads all.
-const mine = SOURCE === "primary" || (DRY && !process.env.RELAY_SOURCE && !process.argv.some((a) => a.startsWith("--source=")))
-  ? ["index", "backup", "check"]
-  : [OWN];
-const sources = await Promise.all(mine.map((k) => make[k]()));
-for (const s of sources) if (s.evm) await checkFeeds(s.evm, s.feeds);
-const RELAY = { index: "indexRelay", backup: "backupRelay", check: "checkRelay" };
-console.log(`deployment ${d.deployedAt}: ${SOURCE} relayer, vault ${d.contracts.vault}, relays ${sources.map((s) => d.contracts[RELAY[s.key]]).join(" ")}`);
+const NODES_EVERY = 600;
+const WAITING = { 4: "market closed", 5: "stale price", 9: "sources disagree", 19: "USDC off peg", 23: "split unclear", 24: "not trading", 90: "NAV too large to compute" };
 
 const now = () => Math.floor(Date.now() / 1000);
-const fmt = (reads) => reads.map((r) => `${r.symbol} ${(Number(r.price) / 1e8).toFixed(2)}`).join(" ");
+const log = (...a) => console.log(new Date().toISOString(), ...a);
+const short = (e) => String(e?.message ?? e).split("\n")[0].slice(0, 160);
+const hex = (b) => Buffer.from(b).toString("hex");
 
-async function read(s) {
-  return { at: now(), reads: await s.load() };
+/** Stocks whose newest round the contract does not have. `stored` is null for a stock without a price. */
+export const missing = (newest, stored) => newest.filter((n, i) => !stored[i] || n.time > Number(stored[i].source_time));
+
+/**
+ * What to do about a stock's node list, given the digests Chainlink's contract uses now (`live`), the
+ * feed accepts (`present`) and somebody announced (`next`, or null).
+ */
+export function nodeStep({ live, present, next }) {
+  if (next && next !== live) return "withdraw";
+  if (live !== present && !next) return "propose";
+  return null;
 }
 
-let stellar;
-async function clients() {
-  if (stellar) return stellar;
+/** The feed's quotes, one per stock, null where there is none yet. */
+export async function stored(feed, symbols = SYMBOLS) {
+  const all = await feed.quotes({ assets: symbols });
+  try {
+    return all.result;
+  } catch {
+    return Promise.all(symbols.map(async (s) => {
+      const one = await feed.quotes({ assets: [s] });
+      try {
+        return one.result[0];
+      } catch {
+        return null;
+      }
+    }));
+  }
+}
+
+/** The signed reports of `rounds`, as the contract takes them. One that cannot be fetched is left out. */
+export async function fetchReports(source, rounds) {
+  const got = await Promise.allSettled(
+    rounds.map((r) => signedReport(source, SOURCES[source].feeds.find((f) => f.symbol === r.symbol).feed, r)),
+  );
+  const reports = [];
+  const failed = [];
+  got.forEach((g, i) => (g.status === "fulfilled" ? reports.push(toContract(rounds[i].symbol, g.value)) : failed.push(`${rounds[i].symbol}: ${short(g.reason)}`)));
+  return { reports, failed };
+}
+
+async function main() {
+  const args = new Set(process.argv.slice(2));
+  const DRY = args.has("--dry");
+  const INTERVAL = Number(process.env.INTERVAL_SECONDS || 30);
+  const role = process.argv.find((a) => a.startsWith("--source="))?.slice(9) || process.env.RELAY_SOURCE || "primary";
+  if (!ROLES[role]) throw new Error(`RELAY_SOURCE must be primary, check or witness, not "${role}"`);
+  const d = deployment();
+  const evm = { index: clientFor(SOURCES.index), check: clientFor(SOURCES.check) };
+
+  if (DRY) {
+    for (const key of ["index", "check"]) {
+      const r = await readLatest(evm[key], SOURCES[key].feeds).catch((e) => short(e));
+      log(key.padEnd(7), Array.isArray(r) ? r.map((x) => `${x.symbol} ${(Number(x.price) / 1e8).toFixed(2)}`).join(" ") : r);
+    }
+    const b = await readBinance(SYMBOLS).catch((e) => short(e));
+    log("binance", Array.isArray(b) ? b.map((x) => `${x.symbol} ${(Number(x.price) / 1e8).toFixed(2)}`).join(" ") : b);
+    return;
+  }
+
   const secret = process.env.RELAYER_SECRET;
   if (!secret) throw new Error("missing env RELAYER_SECRET");
   const me = Keypair.fromSecret(secret).publicKey();
-  // Keyless clients read each relay's relayer(); the keyed ones post.
-  stellar = { me, clock: await client(d, d.contracts.clock), read: {} };
-  for (const s of sources) {
-    stellar[s.key] = await client(d, d.contracts[RELAY[s.key]], secret);
-    stellar.read[s.key] = await client(d, d.contracts[RELAY[s.key]]);
-  }
-  // Only the primary's process settles: one settle per tick is enough.
-  if (SOURCE === "primary") stellar.vault = await client(d, d.contracts.vault, secret);
-  const holder = await relayerOf(stellar.read[OWN]).catch((e) => {
-    stellar = undefined;
-    throw e;
-  });
-  if (holder !== me) {
-    stellar = undefined;
-    const e = new Error(`this key (${me}) is not the relayer of the ${SOURCE} relay ${d.contracts[RELAY[OWN]]}, which is ${holder}: refusing to post`);
-    e.wrongKey = true;
-    throw e;
-  }
-  return stellar;
-}
+  const c = {};
+  const connect = async (name) => (c[name] ??= await client(d, d.contracts[name], secret));
 
-const relayerOf = async (c) => (await c.relayer()).result;
-
-/** The sources to post this tick: this process's own, plus (primary only) any still on its key. */
-let posting = "";
-async function postable(c) {
-  const keys = [];
-  for (const s of sources) if (s.key === OWN || (await relayerOf(c.read[s.key]).catch(() => null)) === c.me) keys.push(s.key);
-  const set = keys.join(",");
-  if (set !== posting) {
-    const others = keys.filter((k) => k !== OWN);
-    console.log(
-      new Date().toISOString(),
-      `posting ${keys.join(", ")} with the ${SOURCE} key` +
-        (others.length ? ` (${others.join(" and ")} not yet handed to ${others.length > 1 ? "their" : "its"} own key)` : ""),
-    );
-    posting = set;
+  /** Refuse to run with a key the contract does not know. */
+  async function allowed() {
+    const own = await connect(ROLES[role].contract);
+    const who = role === "witness" ? [(await own.poster()).result] : (await own.watchers()).result;
+    if (who.includes(me)) return;
+    console.error(new Date().toISOString(), `not starting: this key (${me}) is not ${role === "witness" ? "the poster" : "a watcher"} of ${d.contracts[ROLES[role].contract]}, which has ${who.join(", ")}`);
+    process.exit(2);
   }
-  return sources.filter((s) => keys.includes(s.key));
-}
 
-async function post(c, s, snap) {
-  if (now() - snap.at > MAX_READ_AGE) snap = await read(s);
-  const posts = snap.reads.map((r) => ({ asset: r.symbol, price: r.price, source_time: r.sourceTime, round: r.round }));
-  const hash = await send(await c.post({ posts }));
-  return `${s.key} ${hash.slice(0, 10)}`;
-}
+  /** Bring one signed feed up to date. */
+  async function watch(name) {
+    const { contract, source } = ROLES[name];
+    const feed = await connect(contract);
+    let [newest, have] = await Promise.all([readLatest(evm[source], SOURCES[source].feeds), stored(feed)]);
+    let at = now();
+    const { reports, failed } = await fetchReports(source, missing(newest, have));
+    // What is said to be the newest round must have been read just now.
+    if (now() - at > MAX_READ_AGE) [newest, at] = [await readLatest(evm[source], SOURCES[source].feeds), now()];
+    const tx = await feed.confirm({ by: me, reports, newest: newest.map((n) => ({ asset: n.symbol, price: n.price, source_time: BigInt(n.time) })) });
+    const confirmed = tx.result;
+    const hash = await send(tx);
+    return `${name} ${reports.length} new, ${confirmed} confirmed ${hash.slice(0, 10)}${failed.length ? ` (no report: ${failed.join("; ")})` : ""}`;
+  }
 
-/** One tick; returns how many seconds to wait before the next one. */
-async function tick() {
-  if (DRY) {
-    const snaps = await Promise.allSettled(sources.map(read));
-    sources.forEach((s, i) => {
-      const r = snaps[i];
-      console.log(new Date().toISOString(), s.key.padEnd(6), r.status === "fulfilled" ? fmt(r.value.reads) : `FAILED ${short(r.reason)}`);
-    });
-    return INTERVAL;
+  async function witness() {
+    const own = await connect("witness");
+    const posts = (await readBinance(SYMBOLS)).map((r) => ({ asset: r.symbol, price: r.price, source_time: r.sourceTime, round: r.round }));
+    return `witness ${(await send(await own.post({ posts }))).slice(0, 10)}`;
   }
-  const c = await clients();
-  const due = await postable(c);
-  const snaps = await Promise.allSettled(due.map(read));
-  const out = [];
-  for (let i = 0; i < due.length; i++) {
-    const s = due[i];
-    const r = snaps[i];
-    if (r.status === "rejected") out.push(`${s.key} FAILED ${short(r.reason)}`);
-    else out.push(await post(c[s.key], s, r.value).catch((e) => `${s.key} FAILED ${short(e)}`));
-  }
-  const queue = c.vault ? (await c.vault.queue()).result : [];
-  if (queue.length > 0) {
-    const tx = await c.vault.settle({ max: 10 });
-    const filled = tx.result;
-    if (filled > 0) out.push(`settled ${filled} ${(await send(tx)).slice(0, 10)}`);
-    else {
-      const why = (await c.vault.nav_info()).result.blocked_by;
-      out.push(`${queue.length} waiting${why ? ` (${WAITING[why] ?? why})` : ""}`);
+
+  const looked = {};
+  /** Follow Chainlink's node lists for one feed. */
+  async function followNodes(name) {
+    if (now() - (looked[name] ?? 0) < NODES_EVERY) return;
+    const { contract, source } = ROLES[name];
+    const feed = await connect(contract);
+    for (const f of SOURCES[source].feeds) {
+      const live = (await config(source, await aggregator(source, f.feed))).digest;
+      const present = hex((await feed.nodes({ asset: f.symbol })).result.digest);
+      const p = (await feed.next_nodes({ asset: f.symbol })).result;
+      let step = nodeStep({ live, present, next: p ? hex(p.nodes.digest) : null });
+      if (!step && !p) continue;
+      const nodes = await nodesOf(source, f.feed);
+      // The right digest with other signers is as wrong as another digest.
+      if (!step && JSON.stringify(p.nodes.signers.map(hex)) !== JSON.stringify(nodes.signers)) step = "withdraw";
+      if (step === "withdraw") log(`${name} ${f.symbol}: called off a node list Chainlink does not use`, await send(await feed.withdraw({ by: me, asset: f.symbol })));
+      if (step === "propose") log(`${name} ${f.symbol}: Chainlink replaced its nodes; announced the new list`, await send(await feed.propose({ by: me, asset: f.symbol, nodes: toNodes(nodes) })));
     }
+    looked[name] = now();
   }
-  console.log(new Date().toISOString(), out.join(" | "));
-  // Closed: a heartbeat every 5 minutes, but wake at the next open so the first post is not late.
-  const status = (await c.clock.status()).result;
-  if (Number(status.state) === 0) return INTERVAL;
-  const untilOpen = Number(status.next_open) - now();
-  return untilOpen > 0 ? Math.min(300, Math.max(INTERVAL, untilOpen)) : INTERVAL;
-}
 
-const short = (e) => String(e?.message ?? e).split("\n")[0].slice(0, 160);
+  /** How long ago a feed was last confirmed. */
+  async function quiet(name) {
+    const q = (await stored(await connect(ROLES[name].contract))).filter(Boolean);
+    return q.length ? now() - Math.max(...q.map((x) => Number(x.checked_at))) : Infinity;
+  }
 
-// A key that is not this relay's relayer stops here, before the loop, with a non-zero exit. A read
-// that fails (the RPC) is tried again a few times first.
-if (!DRY) {
+  async function settle() {
+    const vault = await connect("vault");
+    const waiting = (await vault.queue()).result.length;
+    if (!waiting) return null;
+    const tx = await vault.settle({ max: 10 });
+    if (tx.result > 0) return `settled ${tx.result} ${(await send(tx)).slice(0, 10)}`;
+    const why = (await vault.nav_info()).result.blocked_by;
+    return `${waiting} waiting${why ? ` (${WAITING[why] ?? why})` : ""}`;
+  }
+
+  /** One tick; returns how many seconds to wait before the next one. */
+  async function tick() {
+    const out = [];
+    const run = async (name, f) => {
+      const r = await f().catch((e) => `${name} FAILED ${short(e)}`);
+      if (r) out.push(r);
+    };
+    const market = (await (await connect("clock")).status()).result;
+    const open = Number(market.state) === 0;
+    if (role === "witness") await run("witness", witness);
+    else {
+      await run(role, () => watch(role));
+      const other = role === "primary" ? "check" : "primary";
+      if (open && (await quiet(other).catch(() => 0)) > COVER) await run(other, () => watch(other));
+      await run("nodes", () => followNodes(role));
+      if (role === "primary") await run("settle", settle);
+    }
+    log(out.join(" | "));
+    // Closed: a heartbeat every 5 minutes, but wake at the next open so the first post is not late.
+    const untilOpen = Number(market.next_open) - now();
+    return !open && untilOpen > 0 ? Math.min(300, Math.max(INTERVAL, untilOpen)) : INTERVAL;
+  }
+
+  // A failing read (the RPC) is tried again a few times before giving up.
   for (let i = 1; ; i++) {
     try {
-      await clients();
+      await allowed();
+      if (role !== "witness") await checkFeeds(evm[ROLES[role].source], SOURCES[ROLES[role].source].feeds);
       break;
     } catch (e) {
-      if (e?.wrongKey || i >= 5) {
-        console.error(new Date().toISOString(), "not starting:", short(e));
-        process.exit(e?.wrongKey ? 2 : 1);
-      }
+      if (i >= 5) throw e;
       await new Promise((r) => setTimeout(r, 10_000));
     }
   }
-}
-
-if (LOOP) {
+  log(`deployment ${d.deployedAt}: ${role}, ${d.contracts[ROLES[role].contract]}`);
+  if (!args.has("--loop")) return void (await tick());
   for (;;) {
     const wait = await tick().catch((e) => {
-      console.error(new Date().toISOString(), "tick failed:", short(e));
+      log("tick failed:", short(e));
       return INTERVAL;
     });
     await new Promise((r) => setTimeout(r, wait * 1000));
   }
-} else {
-  await tick();
 }
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href)
+  await main().catch((e) => {
+    console.error(new Date().toISOString(), short(e));
+    process.exit(1);
+  });

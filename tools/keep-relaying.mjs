@@ -1,37 +1,39 @@
-// Keeps one relay posted for the length of a GitHub Actions job, and keeps an eye on the other two.
+// Keeps one of the three posters running for the length of a GitHub Actions job, and keeps an eye on
+// the other two.
 //
-//   RELAY_SOURCE=backup RELAYER_SECRET=... node keep-relaying.mjs [--minutes 55]
+//   RELAY_SOURCE=witness RELAYER_SECRET=... node keep-relaying.mjs [--minutes 55]
 //
-// It runs relay.mjs --loop for its own relay and, every two minutes, reads from the chain when each
-// of the three relays was last confirmed (no key needed for that):
-//   - its own relay went quiet, or relay.mjs stopped: relay.mjs is killed if needed and started again;
-//   - another relay went quiet: it asks GitHub to start that relay's job (relayer.yml with
-//     source=that relay), at most once in ten minutes. It never touches another job's key.
-// Asking is safe to repeat: jobs of one relay share a concurrency group, so while that relay's job
-// is running the new one only takes the place of the one already waiting behind it. A source that
-// is down (Binance refusing requests, say) therefore causes no pile of runs, only a waiting one.
+// It runs relay.mjs --loop and, every two minutes, reads from the chain when each of the three sources
+// was last confirmed (no key needed for that):
+//   - its own went quiet, or relay.mjs stopped: relay.mjs is killed if needed and started again;
+//   - another went quiet: it asks GitHub to start that one's job (relayer.yml with source=its name), at
+//     most once in ten minutes. It never touches another job's key.
+// Asking is safe to repeat: jobs of one source share a concurrency group, so while its job is running
+// the new one only takes the place of the one already waiting behind it. A source that is down (Binance
+// refusing requests, say) therefore causes no pile of runs, only a waiting one.
 //
-// So a stopped relay does not wait for GitHub's scheduler, which can be hours late: any one relayer
-// job still running brings the others back. If none is left, the schedules of relayer.yml and
-// watchdog.yml are the fallback.
+// So a stopped poster does not wait for GitHub's scheduler, which can be hours late: any one job still
+// running brings the others back. If none is left, the schedules of relayer.yml and watchdog.yml are
+// the fallback.
 //
 // Env: what relay.mjs takes, plus GH_TOKEN, GITHUB_REPOSITORY and GITHUB_REF_NAME to start jobs
 // (without them it only logs). GH_TOKEN is not passed on to relay.mjs.
-// Exit code: 0 after --minutes · 2 the key is not this relay's relayer (relay.mjs refused it).
+// Exit code: 0 after --minutes · 2 the contract does not know this key (relay.mjs refused it).
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { stretchOpen } from "./session.mjs";
 import { deployment } from "./stellar.mjs";
-import { JOB, readRelays } from "./watchdog.mjs";
+import { ROLES } from "./relay.mjs";
+import { readAges } from "./watchdog.mjs";
 
 const CHECK_EVERY = 120;
-/** While the market is open the relayer confirms every 30 s and the guard drops a price after 300. */
+/** While the market is open there is a confirmation every 30 s and the guard drops a price after 300. */
 export const QUIET_OPEN = 240;
 /** While it is closed there is a heartbeat every 5 minutes: two missed. */
 export const QUIET_CLOSED = 660;
 const ASK_EVERY = 600;
 
-/** How long a relay may go unconfirmed at `now`: the closed-market allowance also covers the first
+/** How long a source may go unconfirmed at `now`: the closed-market allowance also covers the first
  *  minutes after a reopening. */
 export function quietLimit(now) {
   const open = stretchOpen(now);
@@ -39,9 +41,9 @@ export function quietLimit(now) {
 }
 
 /**
- * What to do, from the seconds since each relay's last confirmation. `own` is this job's relay,
- * `upFor` how long its relay.mjs has been running, `asked` when each other relay's job was last
- * asked for. Returns `{ restart, ask }`: whether to restart relay.mjs, and the relays to start.
+ * What to do, from the seconds since each source's last confirmation. `own` is this job's source,
+ * `upFor` how long its relay.mjs has been running, `asked` when each other one's job was last asked
+ * for. Returns `{ restart, ask }`: whether to restart relay.mjs, and the jobs to start.
  */
 export function decide({ ages, own, upFor, asked = {}, now }) {
   const limit = quietLimit(now);
@@ -69,9 +71,8 @@ async function startJob(source) {
 }
 
 async function main() {
-  const source = process.env.RELAY_SOURCE || "primary";
-  const own = Object.keys(JOB).find((k) => JOB[k] === source);
-  if (!own) throw new Error(`RELAY_SOURCE must be primary, backup or check, not "${source}"`);
+  const own = process.env.RELAY_SOURCE || "primary";
+  if (!ROLES[own]) throw new Error(`RELAY_SOURCE must be primary, check or witness, not "${own}"`);
   const at = process.argv.indexOf("--minutes");
   const end = now() + 60 * Number(at > 0 ? process.argv[at + 1] : 55);
   const { GH_TOKEN: _, ...env } = process.env;
@@ -109,17 +110,17 @@ async function main() {
   while (now() < end) {
     await new Promise((r) => setTimeout(r, 1000 * Math.min(CHECK_EVERY, Math.max(1, end - now()))));
     if (now() >= end) break;
-    // An unreadable chain says nothing about the relays: leave everything as it is.
-    const seen = await readRelays(d).catch((e) => log("could not read the relays:", short(e)));
-    if (!seen) continue;
-    const todo = decide({ ages: seen.ages, own, upFor: child ? now() - startedAt : 0, asked, now: now() });
+    // An unreadable chain says nothing about the posters: leave everything as it is.
+    const ages = await readAges(d).catch((e) => log("could not read the prices:", short(e)));
+    if (!ages) continue;
+    const todo = decide({ ages, own, upFor: child ? now() - startedAt : 0, asked, now: now() });
     if (todo.restart) {
-      log(`own relay not confirmed for ${seen.ages[own]} s: restarting relay.mjs`);
+      log(`${own} not confirmed for ${ages[own]} s: restarting relay.mjs`);
       child?.kill("SIGKILL");
     }
     for (const k of todo.ask) {
       asked[k] = now();
-      log(`${JOB[k]} relay not confirmed for ${seen.ages[k]} s:`, await startJob(JOB[k]).catch(short));
+      log(`${k} not confirmed for ${ages[k]} s:`, await startJob(k).catch(short));
     }
   }
   log("end of this job's time");

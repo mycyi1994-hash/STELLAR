@@ -11,11 +11,11 @@
 import { createPublicClient, http } from "viem";
 import { base } from "viem/chains";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { FEEDS } from "./feeds.mjs";
+import { SOURCES, endpoints } from "./feeds.mjs";
 
 const FROM = Date.parse(process.argv[2] ?? "2026-11-30T01:00:00Z") / 1000;
 const TO = Date.parse(process.argv[3] ?? "2026-12-12T01:00:00Z") / 1000;
-const client = createPublicClient({ chain: base, transport: http(process.env.BASE_RPC_URL ?? "https://mainnet.base.org") });
+const client = createPublicClient({ chain: base, transport: http(endpoints(SOURCES.index)[0]) });
 const ABI = [
   { name: "latestRoundData", type: "function", stateMutability: "view", inputs: [], outputs: [{ type: "uint80" }, { type: "int256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint80" }] },
   { name: "getRoundData", type: "function", stateMutability: "view", inputs: [{ type: "uint80" }], outputs: [{ type: "uint80" }, { type: "int256" }, { type: "uint256" }, { type: "uint256" }, { type: "uint80" }] },
@@ -62,7 +62,7 @@ function stretchOpen(t) {
 }
 
 const series = {};
-for (const f of FEEDS) {
+for (const f of SOURCES.index.feeds) {
   const desc = await client.readContract({ address: f.feed, abi: ABI, functionName: "description" });
   if (desc !== f.description) throw new Error(`${f.symbol}: description ${desc}`);
   series[f.symbol] = await rounds(f.feed);

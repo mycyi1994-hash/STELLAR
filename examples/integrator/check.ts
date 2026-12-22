@@ -1,19 +1,17 @@
-// Compile-only smoke check against the package's exported types.
-import { Orbit7, type VerifiedVault, type WeightedRisk, type Symbol } from "@orbit7/sdk";
-export async function inspect(
-  orbit: Orbit7,
-  creator: string,
-  symbol: string,
-  vault: string,
-  relay: string,
-  basket: string,
-) {
-  const product: VerifiedVault = await orbit.factory.verify(creator, symbol, vault);
-  const risk: WeightedRisk = await orbit.index.risk(product.vault);
-  const targets: Symbol[] = product.config.components;
-  const health = await orbit.quorum.health(relay, 300n);
-  const coverage = await orbit.backing.reserves(basket);
-  const lots: bigint = coverage.lots;
-  const elapsed: bigint | null = health.age;
-  return { risk, targets, lots, elapsed };
+// Compiled by the release check, never run: the package's types as an app uses them.
+import { contract } from "@stellar/stellar-sdk";
+import { Orbit7, type Price, type Reason } from "@orbit7/sdk";
+
+export async function show(orbit7: Orbit7, symbol: string): Promise<string> {
+  const p: Price = await orbit7.price(symbol);
+  if (p.ok) return p.price.toFixed(2);
+  const reason: Reason = p.reason;
+  return reason === "MarketClosed" ? "Closed" : reason;
+}
+
+/** Borrow from a lender like examples/lender, with NVDA's newest signed prices in the same transaction. */
+export async function borrow(orbit7: Orbit7, lender: contract.Client, user: string, shares: bigint, dollars: bigint) {
+  type Lender = { borrow(args: object, options: { simulate: false }): Promise<contract.AssembledTransaction<unknown>> };
+  const call = await (lender as unknown as Lender).borrow({ user, shares, dollars }, { simulate: false });
+  return (await orbit7.withPrices(["NVDA"], call)).signAndSend();
 }

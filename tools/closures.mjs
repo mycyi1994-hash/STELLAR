@@ -23,7 +23,7 @@
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { BINANCE_API, pair } from "./binance.mjs";
-import { FEEDS, SYMBOLS } from "./feeds.mjs";
+import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { closures } from "./session.mjs";
 
 const DAY = 86_400;
@@ -345,7 +345,7 @@ async function main() {
 
   // A1. Every Coinbase NAV round of the current phase.
   const series = {}, phases = {};
-  for (const f of FEEDS) {
+  for (const f of SOURCES.index.feeds) {
     const desc = await client.readContract({ address: f.feed, abi: ABI, functionName: "description" });
     if (desc !== f.description) throw new Error(`${f.symbol}: description ${desc}`);
     const { phase, rounds } = await phaseRounds(client, f.feed);
