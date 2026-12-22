@@ -1,6 +1,6 @@
 {
   "name": "@orbit7/sdk",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "US stock prices on Stellar testnet, signed by Chainlink nodes and checked by PriceGuard: a price, or the reason there is none",
   "license": "MIT",
   "type": "module",

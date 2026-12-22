@@ -45,12 +45,14 @@ let price = GuardClient::new(&env, &guard)
     .get_unchecked(0); // 8 decimals
 ```
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 134 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.5.1.tgz`.
+A lender should ask the strict guard: there, two signed prices must agree, so it answers in regular hours only and nothing unsigned can let a price through. The same call prices XLM, BTC, ETH and USDC from the oracles Stellar already has (Chainlink's price, if RedStone or Reflector agrees), with [no poster of ours](docs/contracts.md#the-guard-over-stellars-own-oracles).
+
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 134 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.6.0.tgz`.
 
 ## Does it work?
 
 - **On real incidents.** With loans open [on testnet](docs/evidence.md#real-incidents-with-loans-open), nobody could liquidate at the false Tesla price of 20 October. At Amazon's real 7% fall of 29 October the liquidation went through.
-- **Without getting in the way.** Replayed over every open minute from 10 Aug to 22 Dec 2026, it has a price in 99.7% of regular-hours minutes and 99.9% of the others ([limits, measured](docs/contracts.md#the-limits-measured)).
+- **Without getting in the way.** Replayed over every open minute from 10 Aug to 22 Dec 2026, it has a price in 99.7% of regular-hours minutes and 99.7% of the others ([limits, measured](docs/contracts.md#the-limits-measured)). That replay assumes our posters never stop; what they did since this deployment is counted from Stellar's own history on the app's Guard tab (`npm run uptime`).
 - **On broken input.** 18 scripted checks on testnet, from a halted stock to USDC at $0.96, [all as expected](docs/evidence.md#broken-on-purpose).
 
 ## What is new, and what is not
@@ -66,9 +68,9 @@ Not found elsewhere on Stellar (searched 22 Dec 2026, by project descriptions, n
 ## What you still trust
 
 - **Chainlink.** Both signed feeds are its (Coinbase's tokenized stocks on Base, the exchange price on Arbitrum). Four dishonest nodes of ten could sign a false price; then the second source has to stop it.
-- **Our copy of Binance's price.** Nobody signs that one. It is never the price used, but outside regular hours it is the only second source: its key could hold a price back, or let through a signed one that the real Binance price would have stopped.
+- **Our copy of Binance's price.** Nobody signs that one. It is never the price used, but outside regular hours it is the only second source: its key could hold a price back, or let through a signed one that the real Binance price would have stopped. It has no vote for a stock that traded under $250 in the hour. The strict guard does without it: two signed prices, regular hours only.
 - **Us, to keep it running.** Three keys of ours confirm that prices are still the newest. If they stop, there is no price. [Run your own](docs/run-your-own.md) instead.
-- **Our two watcher keys, for the node lists.** Either can announce new nodes for a feed. They count a week later, unless the other key calls it off. Both together, or one that nobody watches for a week, could name false nodes.
+- **Our two watcher keys, for the node lists.** Either can announce new nodes for a feed. They count a week later, unless the other key calls it off or the present nodes sign one more report, which anyone can post. So the keys can name nodes only for a feed whose own nodes have signed nothing for a week. The same keys can announce a split ratio; it counts only once both signed prices show it.
 
 Every key and every known limit: [SECURITY.md](SECURITY.md).
 

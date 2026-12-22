@@ -3,7 +3,7 @@
 Outside this repository, with Node 22.12 or newer, copy this folder and run:
 
 ```sh
-npm install ./orbit7-sdk-0.5.1.tgz   # the tarball is on the site's Build page
+npm install ./orbit7-sdk-0.6.0.tgz   # the tarball is on the site's Build page
 node report.mjs NVDA
 ```
 

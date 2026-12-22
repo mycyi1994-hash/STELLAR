@@ -18,13 +18,15 @@ Stellar SDK (it needs `Buffer` and `global`; see `web/src/main.tsx`).
 It is not on npm yet. Install the file from the site, or make it with `npm pack ./sdk`:
 
 ```sh
-npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.5.1.tgz
+npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.6.0.tgz
 ```
 
 | Method | Gives |
 | --- | --- |
 | `price("NVDA")` | `{ ok: true, price, raw }` or `{ ok: false, reason, code }`. `raw` has 8 decimals, as contracts see it. |
 | `prices(["NVDA", "TSLA"])` | All of them, or the reason one of them fails. |
+| `price("XLM")` | The same for XLM, BTC, ETH and USDC (`OPEN_ASSETS`): Chainlink's price on Stellar, if RedStone or Reflector agrees. Nobody of ours posts these. Ask for them apart from stocks. |
+| `new Orbit7({ strict: true })` | Stocks from the strict guard: two signed prices have to agree, so there is a price in regular hours only and nothing unsigned can let one through. What a lender should ask. |
 | `market()` | `{ open, opensAt, closesAt }` from the on-chain calendar. |
 | `newer(["NVDA"])` | Signed Chainlink reports that Stellar does not have yet, read from Base and Arbitrum. |
 | `withPrices(["NVDA"], call)` | Your own contract call with those reports in the same transaction. |

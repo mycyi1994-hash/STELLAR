@@ -1,7 +1,8 @@
 # A stock split: a watcher announces the ratio that brings the check's and the witness's prices back
-# into the primary's unit, on both guards (tools/split.mjs). Started by hand, a week or more before
-# the split's day. The announcement only starts a week's wait: the ratio counts from the moment both
-# signed prices show it, and the relayer (or anyone) applies it then. `withdraw` calls it off.
+# into the primary's unit, on both guards (tools/split.mjs). Started by hand, between two weeks and
+# one week before the split's day. The announcement starts a week's wait and lapses a week after it:
+# a ratio counts from the moment the prices show it in regular hours, and the relayer (or anyone)
+# applies it then. `withdraw` calls it off, or what is left of it.
 name: split
 run-name: split (${{ inputs.action }} ${{ inputs.stock }} ${{ inputs.check }})
 on:
@@ -19,8 +20,8 @@ on:
         description: "Arbitrum's price times this is Coinbase's (a 4-for-1 split: 4/1)"
         default: 1/1
       witness:
-        description: "Binance's price times this is Coinbase's (1/1 if its token keeps its value)"
-        default: 1/1
+        description: "Binance's price times this is Coinbase's. Empty: the same, and it goes in only if Binance shows it"
+        default: ""
 permissions:
   contents: read
 concurrency:

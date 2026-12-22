@@ -1,13 +1,20 @@
 // A stock split, on both guards. The guard's price is in the unit of the primary source (Coinbase's
 // wrapped stock, which keeps its value through a split); a per-stock ratio brings the check's and the
 // witness's prices into that unit. A ratio takes two things, and neither is enough alone:
-//   1. a watcher announces it, and it waits a week (SPLIT_DELAY in contracts/guard);
-//   2. anyone applies it, which the contract allows only at a moment when both signed prices vote and
-//      are closer to each other under the announced ratio than under the one in force.
-// Announce a week before the split's day and the stock keeps its price through it.
+//   1. a watcher announces it. It waits a week (SPLIT_DELAY in contracts/guard) and lapses a week
+//      after that (SPLIT_WINDOW). A ratio changes by three for two or more, or not at all;
+//   2. anyone applies it, which the contract allows only in regular hours, at a moment when both
+//      signed prices are from that day's session, both vote, and the stock passes under the new
+//      ratios. The witness's ratio goes in only at a moment when the witness votes too.
+// Nobody knows ahead how Binance's token will count a split, so name the same ratio for both: the
+// check's goes in on the split's morning, the witness's with it or later if Binance shows it, and
+// never if Binance keeps the token's value (then `withdraw` the rest, or let it lapse).
+// Announce between two weeks and one week before the split's day and the stock keeps its price.
 //
 //   node split.mjs                               the ratios in force, what is announced, what the prices show
-//   node split.mjs announce AAPL 4/1 [4/1]       a watcher (RELAYER_SECRET): check ratio, witness ratio (default 1/1)
+//   node split.mjs announce AAPL 4/1 [1/1]       a watcher (RELAYER_SECRET): the check's ratio, then the
+//                                                witness's (default: the same). Each is the ratio to be in
+//                                                force, so after a 2/1 a three-for-one is 6/1
 //   node split.mjs withdraw AAPL                 a watcher calls the announcement off
 //   node split.mjs apply AAPL                    anyone (RELAYER_SECRET or SECRET of any funded account)
 import { SYMBOLS } from "./feeds.mjs";
@@ -24,7 +31,20 @@ export function ratio(text = "1/1") {
 }
 const shown = (r) => `${r.n}/${r.d}`;
 
-/** Apply every announced ratio whose day has come and that the signed prices show. Returns what it did. */
+/** Seconds an announcement can be applied in, from its day (SPLIT_WINDOW in contracts/guard). */
+export const SPLIT_WINDOW = 7 * 86400;
+
+/** Whether two ratios are a split apart, as the guard counts it: over 30% of the larger. */
+export const far = (a, b) => {
+  const [x, y] = [a.n * b.d, b.n * a.d];
+  return Math.abs(x - y) * 10 > Math.max(x, y) * 3;
+};
+
+/**
+ * Apply every announced ratio whose day has come, as far as the prices show it. One announcement can
+ * go in in two steps (the check's ratio, later the witness's), so it is tried for as long as it is
+ * there. Returns what it did.
+ */
 export async function applyDue(d, secret, now = Math.floor(Date.now() / 1000)) {
   const done = [];
   for (const [name, id] of guards(d)) {
@@ -34,7 +54,9 @@ export async function applyDue(d, secret, now = Math.floor(Date.now() / 1000)) {
       if (!next || Number(next.from) > now) continue;
       const tx = await guard.apply_split({ asset });
       if (tx.simulation?.error) continue; // the prices do not show it now
-      done.push(`${name} ${asset}: ratios ${shown(next.scales.check)} and ${shown(next.scales.witness)} in force ${await send(tx)}`);
+      const hash = await send(tx);
+      const is = (await guard.scales({ asset })).result;
+      done.push(`${name} ${asset}: check × ${shown(is.check)}, witness × ${shown(is.witness)} in force ${hash}`);
     }
   }
   return done;
@@ -50,7 +72,8 @@ async function main() {
       console.log(`${name} ${id}`);
       for (const s of SYMBOLS) {
         const [now, next] = [(await guard.scales({ asset: s })).result, (await guard.next_split({ asset: s })).result];
-        const said = next ? `; announced ${shown(next.scales.check)} and ${shown(next.scales.witness)}, from ${new Date(Number(next.from) * 1000).toISOString()}` : "";
+        const day = (t) => new Date(Number(t) * 1000).toISOString().slice(0, 16) + "Z";
+        const said = next ? `; announced ${shown(next.scales.check)} and ${shown(next.scales.witness)}, from ${day(next.from)} to ${day(Number(next.from) + SPLIT_WINDOW)}` : "";
         console.log(`  ${s.padEnd(6)}check × ${shown(now.check)}, witness × ${shown(now.witness)}${said}`);
       }
     }
@@ -64,13 +87,22 @@ async function main() {
   if (!secret) throw new Error("missing env RELAYER_SECRET (a watcher's key) or, to apply, SECRET of any funded account");
   if (action === "apply") {
     const done = await applyDue(d, secret);
-    return void console.log(done.length ? done.join("\n") : "nothing to apply: no announcement whose week has passed, or the signed prices do not show it now");
+    return void console.log(done.length ? done.join("\n") : "nothing to apply: no announcement in its week, or the prices do not show it now (regular hours, both signed prices from today)");
   }
+  if (!["announce", "withdraw"].includes(action)) throw new Error(`announce, withdraw or apply, not "${action}"`);
   for (const [name, id] of guards(d)) {
     const guard = await client(d, id, secret);
     const by = guard.options.publicKey;
-    const tx = action === "announce" ? await guard.announce_split({ by, asset, scales: { check: ratio(check), witness: ratio(witness) } }) : action === "withdraw" ? await guard.withdraw_split({ by, asset }) : null;
-    if (!tx) throw new Error(`announce, withdraw or apply, not "${action}"`);
+    let tx;
+    if (action === "announce") {
+      const scales = { check: ratio(check), witness: ratio(witness || check) };
+      const now = (await guard.scales({ asset })).result;
+      for (const k of ["check", "witness"]) {
+        const [a, b] = [scales[k], now[k]];
+        if (a.n * b.d !== b.n * a.d && !far(a, b)) throw new Error(`${name}: the ${k}'s ratio is ${shown(b)} and ${shown(a)} is under three for two away: not a split`);
+      }
+      tx = await guard.announce_split({ by, asset, scales });
+    } else tx = await guard.withdraw_split({ by, asset });
     console.log(`${name}: ${action} ${asset}  ${explorer(await send(tx))}`);
   }
 }

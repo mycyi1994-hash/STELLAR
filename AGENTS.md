@@ -16,7 +16,7 @@ npm run demo -- --dry-run    # the market and the guard now
 
 | Path | What |
 | --- | --- |
-| `contracts/` | `signed` (the signature check), `guard`, `witness`, `clock` + `session`, `navfeed`, `bundle`, `index` + `sep41` (sMAG7), `replay` + `stage` |
+| `contracts/` | `signed` (the signature check), `guard`, `witness`, `clock` + `session`, `oracle` + `always` (Stellar's own oracles behind the same guard), `navfeed`, `bundle`, `index` + `sep41` (sMAG7), `replay` + `stage` |
 | `examples/lender` | The contract to copy. `examples/integrator`: an app that uses the SDK |
 | `sdk/` | `@orbit7/sdk`: reads, reports from Base and Arbitrum, `withPrices` |
 | `tools/` | The posters, deployment, verification, measurements |
@@ -34,4 +34,5 @@ E2E_TRADE=0 npm run e2e      # the app in Chromium, without orders
 
 - After a contract changes: deploy, set `COMMIT` in `tools/build-deployed.mjs` to the commit it was built from, put the new ids in `sdk/src/index.ts`, run `node tools/specs.mjs`, then `npm run build:deployed && npm run verify`.
 - The Rust and TypeScript shown in the app are checked against `examples/lender` and `sdk/README.md` by a test.
+- The guard is deployed three times from one WASM: `guard` (24/5), `strictGuard` (two signed prices, regular hours) and `open.guard` (XLM, BTC, ETH, USDC from Chainlink, RedStone and Reflector). A change to the guard is a change to all three.
 - Never commit a key. `npm run e2e` without `E2E_TRADE=0` places real testnet orders.

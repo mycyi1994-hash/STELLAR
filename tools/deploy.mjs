@@ -178,10 +178,14 @@ async function deploy() {
   const here = (name, wasm, args) => put(name, wasm, args, open, old.open ?? {});
   const lookup = { Chainlink: (s) => CHAINLINK_IDS[s].padEnd(64, "0"), RedStone: (s) => s, Sep40: (s) => s };
   here("clock", "always");
+  // A day and two hours: Chainlink's feeds here are renewed at least once a day.
+  const OPEN_MAX_AGE = 93600;
   for (const [name, o] of Object.entries(ORACLES)) {
-    here(name, "oracle", { source: o.name, oracle: o.id, feeds: CRYPTO.map((asset) => ({ asset, lookup: { [o.kind]: lookup[o.kind](asset) } })) });
+    const feeds = CRYPTO.map((asset) => ({ asset, lookup: { [o.kind]: lookup[o.kind](asset) } }));
+    // Past that age an adapter gives no price at all: an oracle that stopped must not hold the others back.
+    here(name, "oracle", { source: o.name, oracle: o.id, feeds, max_age: String(OPEN_MAX_AGE) });
   }
-  const openRules = { ...rules, signed_max_age: 93600, max_still: 93600, dollar: "Unchecked", watchers: [] };
+  const openRules = { ...rules, signed_max_age: OPEN_MAX_AGE, max_still: OPEN_MAX_AGE, dollar: "Unchecked", watchers: [] };
   const openGuard = { clock: open.clock, primary: open.chainlink, check: open.redstone, witness: open.reflector, ...openRules };
   here("guard", "guard", { cfg: openGuard });
 

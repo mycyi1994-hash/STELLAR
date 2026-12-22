@@ -131,13 +131,13 @@ if (d.contracts.strictGuard) {
 }
 
 if (d.open) {
-  console.log("
-the guard over the oracles Stellar already has");
+  console.log("\nthe guard over the oracles Stellar already has");
   const open = await client(d, d.open.guard);
   line(same(sorted(plain((await open.config()).result)), sorted(d.open.rules)), `${d.open.guard}: its sources and rules are the ones in deployments/testnet.json`);
   for (const k of ORACLES) {
     const source = await client(d, d.open[k]);
-    line((await source.oracle()).result === d.open.oracles[k], `${k.padEnd(10)}${d.open[k]} reads ${d.open.oracles[k]} (${(await source.source()).result})`);
+    const oldest = Number((await source.max_age()).result);
+    line((await source.oracle()).result === d.open.oracles[k] && oldest === Number(d.open.rules.signed_max_age), `${k.padEnd(10)}${d.open[k]} reads ${d.open.oracles[k]} (${(await source.source()).result}), no price older than ${oldest / 3600} h`);
   }
   const [o, sources] = (await open.verdict_and_sources({ assets: d.open.assets })).result;
   const WHO = ["Chainlink", "Reflector", "RedStone", "none"];
