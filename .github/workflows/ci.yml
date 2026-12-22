@@ -103,8 +103,9 @@ jobs:
   # The app in a browser, in two jobs:
   #   e2e       every push and PR: the specs that block all network requests, so a red run means the code
   #             broke, not testnet.
-  #   e2e-live  on the weekday schedule and by hand: the live contracts, with real orders. While the
-  #             market is closed an order cannot fill, so the spec places and cancels it.
+  #   e2e-live  on the weekday schedule, by hand and on every push to main (GitHub's scheduler skips
+  #             days): the live contracts, with real orders. While the market is closed an order
+  #             cannot fill, so the spec places and cancels it.
   e2e:
     runs-on: ubuntu-latest
     steps:
@@ -121,7 +122,9 @@ jobs:
         run: npm run e2e -w web -- e2e/practice.spec.ts
 
   e2e-live:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    # After the contracts job, so that a push's own Pages deploy is out before the site is tried.
+    needs: contracts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -136,13 +139,13 @@ jobs:
         continue-on-error: true
         run: npm run chart
       - name: The app on the live testnet contracts (new passkey account, USDC, buy or cancel)
-        # Real orders on the shared vault, so only on the weekday schedule and by hand.
+        # Real orders on the shared vault, so not on pull requests or other branches.
         env:
           E2E_TRADE: "1"
         run: npm run e2e -w web -- e2e/app.spec.ts
 
   scenarios:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
