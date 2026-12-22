@@ -16,6 +16,8 @@ const STOCKS = DEPLOY.config.components;
 const OPEN_SOURCE = ["Chainlink", "Reflector", "RedStone", "–"] as const;
 /** The Blend pool that lends against XLM at the second guard's price, once `tools/blend.mjs` has made it. */
 const XLM_POOL = (blend as { open?: { pool?: string } }).open?.pool ?? null;
+/** The Blend pool that lends against the test AAPL token at the strict guard's price. */
+const STRICT_POOL = (blend as { strict?: { pool?: string } }).strict?.pool ?? null;
 
 const readStrict = async (): Promise<Verdict> => (await (await reader(C.strictGuard)).verdict({ assets: STOCKS })).result;
 const readOpen = async (): Promise<[Verdict, Pick[]]> => (await (await reader(OPEN.guard)).verdict_and_sources({ assets: OPEN.assets })).result;
@@ -79,6 +81,11 @@ function Strict() {
         </p>
       )}
       <p className="gm-note">Two signed prices must agree. No unsigned source can let a price through.</p>
+      {STRICT_POOL && (
+        <a className="text-link" href={contractUrl(STRICT_POOL)} target="_blank" rel="noreferrer">
+          A Blend pool lends against test AAPL at this price <ArrowUpRight size={15} aria-hidden />
+        </a>
+      )}
     </div>
   );
 }

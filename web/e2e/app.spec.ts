@@ -70,6 +70,9 @@ test("every tab renders from the contracts", async ({ page }) => {
   // The strict guard first: what a lender with real money asks.
   await expect(page.locator(".bd-id code").first()).toHaveText(deploy.contracts.strictGuard);
   await expect(page.locator(".bd-id code").nth(1)).toHaveText(deploy.contracts.guard);
+  // Each guard's name in Stellar Registry leads to it, and it runs the code published there.
+  await expect(page.locator(".bd-id .vf.ok")).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.locator(".bd-id .vf.ok").first()).toHaveAttribute("href", /rgstry\.xyz\/contracts\/unverified\/orbit7-strict-guard$/);
   await expect(page.locator(".bd-id code").nth(2)).toHaveText(/^npm install https:.*\.tgz$/);
 
   await tab(page, "Pool");

@@ -40,6 +40,9 @@ const S7 = 10_000_000n; // 7 decimals, Blend's scalar and both tokens'
 const LP_TARGET = 23_000n * S7; // about 185k BLND + 14k USDC underlying: over Blend's threshold
 const SUPPLY_USDC = 20_000n * S7;
 const STOCK = { code: "AAPLtest", ticker: "AAPL" };
+// The feed a new pool gets: NavFeed 2, which lists what each token counts in. `npm run
+// build:deployed` makes it. The sMAG7 and XLM pools read feeds deployed before it.
+const NAVFEED = "target/wasm32v1-none/release/orbit7_navfeed_2.wasm";
 const OPEN = process.argv.includes("--open");
 const STRICT = process.argv.includes("--strict");
 const XLM = Asset.native().contractId(Networks.TESTNET);
@@ -212,7 +215,7 @@ async function setup() {
     process.env.NAVFEED_ID ||
     execFileSync(
       "stellar",
-      ["contract", "deploy", "--wasm", "target/wasm32v1-none/release/orbit7_navfeed.wasm", "--source", "orbit7-blend", "--network", "testnet", "--", ...feed],
+      ["contract", "deploy", "--wasm", NAVFEED, "--source", "orbit7-blend", "--network", "testnet", "--", ...feed],
       { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
     ).trim();
   save();

@@ -30,6 +30,25 @@ Prices have 8 decimals, dollars and shares 7, times are Unix seconds. The rules 
 | sMAG7 vault | [`CDPF…GZBD`](https://stellar.expert/explorer/testnet/contract/CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD) |
 | NavFeed | [`CAFH…4WLD`](https://stellar.expert/explorer/testnet/contract/CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD) |
 | Blend pool | [`CCOY…AWL3`](https://stellar.expert/explorer/testnet/contract/CCOYHKY4DHQWIVQD4L3P5R7T3RAGA6WMY7QLWBESEAG4PMUODPXHAWL3) |
+| NavFeed over the strict guard | [`CA2N…HYFT`](https://stellar.expert/explorer/testnet/contract/CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT) |
+| Blend pool, regular hours only | [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS) |
+
+Each is in [Stellar Registry](https://testnet.rgstry.xyz/contracts) under a name, with its code published by hash ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)). `npm run registry -- --check` resolves every name and compares the code behind it with this repository's build; the app's Build tab asks the chain the same and shows "Source verified". The binaries were built without a container, so the Registry's own page lists no SEP-58 build recipe for them: what reproduces them is `npm run build:deployed`, with the toolchain pinned in `rust-toolchain.toml` and the Stellar CLI 30.0.1.
+
+| Name in Stellar Registry | Contract | Code |
+| --- | --- | --- |
+| `unverified/orbit7-clock` | [`CDAQ…CPR6`](https://stellar.expert/explorer/testnet/contract/CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6) | `orbit7-clock@1.0.0` |
+| `unverified/orbit7-primary-feed` | [`CC5A…B6QL`](https://stellar.expert/explorer/testnet/contract/CC5AYBDR4CIMDV6RXNJ4EXWYOHC34KQ3MDXFKSZV4TOJP4DNZPXVB6QL) | `orbit7-signed-feed@1.0.0` |
+| `unverified/orbit7-check-feed` | [`CA6Q…ZD3V`](https://stellar.expert/explorer/testnet/contract/CA6Q3L67AQIRDOSFO7JRCLZRINUCEDUDSDB5DK4F3JI63AJVJ45BZD3V) | `orbit7-signed-feed@1.0.0` |
+| `unverified/orbit7-witness` | [`CAUY…DQYD`](https://stellar.expert/explorer/testnet/contract/CAUYPXYOARGXFDTENZASVOVL2CZPBB773YMBBYTFTSL67I2AUQ26DQYD) | `orbit7-witness@1.0.0` |
+| `unverified/orbit7-guard` | [`CA7B…WTSG`](https://stellar.expert/explorer/testnet/contract/CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG) | `orbit7-guard@1.0.0` |
+| `unverified/orbit7-strict-guard` | [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L) | `orbit7-guard@1.0.0` |
+| `unverified/orbit7-open-guard` | [`CAFS…L4SK`](https://stellar.expert/explorer/testnet/contract/CAFSLUXPAKRHTKBKJMWSDQZGLJFNVWJN6VRMCPK3DEBVOJIYUOABL4SK) | `orbit7-guard@1.0.0` |
+| `unverified/orbit7-vault` | [`CDPF…GZBD`](https://stellar.expert/explorer/testnet/contract/CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD) | `orbit7-vault@1.0.0` |
+| `unverified/orbit7-bundle` | [`CALL…R5AL`](https://stellar.expert/explorer/testnet/contract/CALLY6NDQTUJYCT5ZXFTYXQJSVFWRDPP7AX6JWVOO3OADMJD436WR5AL) | `orbit7-bundle@1.0.0` |
+| `unverified/orbit7-nav-feed` | [`CAFH…4WLD`](https://stellar.expert/explorer/testnet/contract/CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD) | `orbit7-nav-feed@1.0.0` |
+| `unverified/orbit7-nav-feed-xlm` | [`CBMO…MORW`](https://stellar.expert/explorer/testnet/contract/CBMO6CMFNYDZBQYT5QNTLNGWVMNS3P6JJFSXXPJYZSC7DWEN5IQNMORW) | `orbit7-nav-feed@1.0.0` |
+| `unverified/orbit7-nav-feed-strict` | [`CA2N…HYFT`](https://stellar.expert/explorer/testnet/contract/CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT) | `orbit7-nav-feed@2.0.0` |
 
 The replay runs the same guard on past prices: replay [`CB75…BT22`](https://stellar.expert/explorer/testnet/contract/CB75LKONSMPEF572T4DIZQVCDYS6PUR6TVUIL7EQ567457AFXDFYBT22), its guard [`CCBE…ZB2M`](https://stellar.expert/explorer/testnet/contract/CCBEN75L5OE4FKW47UK4IUTTHAKIALLLGPBXOEBR6UGLGVUNGX2WZB2M). It is not a price source. The same guard code also runs [over the oracles Stellar already has](#the-guard-over-stellars-own-oracles). Everything in one file: [`deployments/testnet.json`](../deployments/testnet.json).
 
@@ -176,13 +195,17 @@ Open means the price feeds' week, Sunday 20:00 to Friday 20:00 New York, less NY
 - **sMAG7:** what the vault pays for one now;
 - **a dollar token:** $1.
 
-While the guard refuses, or a contract it reads fails, the first two are `None`. List your own token without us. This line asks the 24/5 guard, as our demo pool does; with real money, give it the strict one, [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L), and the pool lends and liquidates in regular hours only:
+While the guard refuses, or a contract it reads fails, the first two are `None`.
+
+List your own token without us, and without building anything. The code is in Stellar Registry as `unverified/orbit7-nav-feed` 2.0.0, so one command deploys it by its hash. This line gives it the strict guard, and the pool then lends and liquidates in regular hours only. The 24/5 guard is `CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG`.
 
 ```sh
-stellar contract deploy --wasm target/wasm32v1-none/release/orbit7_navfeed.wasm --source <you> --network testnet -- \
-  --dollars '["<USDC contract>"]' --guard CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG \
-  --stocks '[{"token":"<your AAPL token>","ticker":"AAPL","shares":"One"}]'
+stellar contract deploy --wasm-hash 7329df910acf28b91dba6003633f2444960eca1b54f86f127d812ab01715e6b8 --source <you> --network testnet -- \
+  --dollars '["<USDC contract>"]' --guard CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L \
+  --stocks '[{"token":"<your AAPL token>","ticker":"AAPL","shares":"One","unit":"Token"}]'
 ```
+
+`unit` is `Token` for a token that keeps its count through a stock split, and `Share` for one whose count splits with the share. Run as written on 22 Dec 2026, with our test token: [`CBII…TGND`](https://stellar.expert/explorer/testnet/contract/CBIISOPZOCN767PXBQZV2GJ67OHSZACNFU4V7FHCZ22H2X7YTZTGTGND).
 
 ## Bundle
 

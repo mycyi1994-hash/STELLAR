@@ -18,9 +18,10 @@ test("it reads the deployed contracts", () => {
 test("each question goes to the guard that answers it", async () => {
   const asked = [];
   const sdk = (options) => Object.assign(new Orbit7(options), { read: async (id, _method, args) => (asked.push([id, args.assets]), { reason: 0, prices: args.assets.map(() => 100_000_000n) }) });
-  await sdk().price("NVDA");
-  await sdk({ strict: true }).prices(["NVDA", "AAPL"]);
-  await sdk({ strict: true }).price("XLM");
+  await sdk({ strict: false }).price("NVDA");
+  // The strict guard is the one asked unless the caller says otherwise.
+  await sdk().prices(["NVDA", "AAPL"]);
+  await sdk().price("XLM");
   await sdk().prices(["BTC", "ETH"]);
   assert.deepEqual(asked, [
     [TESTNET.contracts.guard, ["NVDA"]],

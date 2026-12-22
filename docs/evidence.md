@@ -66,15 +66,17 @@ On 20 October at 20:05 New York the signed price said Tesla had lost 3%. Binance
 
 One account of ours borrowed test USDC against sMAG7 ([link](https://stellar.expert/explorer/testnet/tx/7332bfa48ef0497b0e3b1c3a885571161026094ec9dcfe6771e599205cb3e7e5)) and against a test AAPL token ([link](https://stellar.expert/explorer/testnet/tx/eba84bda97c3260171f78f0a7644c2400c0de8aebe9ef0c12e6e47adf7851875)). See [blend.md](blend.md).
 
+A third pool lends against the test AAPL token at the strict guard's price, in regular hours only: [the loan](https://stellar.expert/explorer/testnet/tx/fa9bd0d06a3344d1302043f85895c59b1a413a0d35ca3a653a39af8226963905), pool [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS).
+
 A second pool lends against XLM at the price Chainlink, RedStone and Reflector agree on, on Stellar, with no poster of ours: [the loan](https://stellar.expert/explorer/testnet/tx/8cf873a32c1115a7c27f3b8f1405be932634d27727ec6f55d83bfec646254fe1), pool [`CALT…TCH4`](https://stellar.expert/explorer/testnet/contract/CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4).
 
 ## The posters, from the chain's own history
 
-`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-22 10:29 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): prices were fresh enough for the guard in 100.00% of 53 open minutes; the longest wait for a confirmation of the Coinbase feed was 38 seconds. The app's Guard tab shows the same count, refreshed every hour.
+`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-22 14:32 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): prices were fresh enough for the guard in 100.00% of 296 open minutes; the longest wait for a confirmation of the Coinbase feed was 48 seconds. The app's Guard tab shows the same count, refreshed every hour.
 
 ## The live contracts
 
-`npm run build:deployed && npm run verify` needs no key. It rebuilds every contract from commit `f7d79f0` and compares the hashes, compares each feed's node list and every stored price with Chainlink's own contracts on Base and Arbitrum, and Binance's with its candles. It does not check the signatures again: the contract stores nothing without them. The app does the price part in your browser: [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof).
+`npm run build:deployed && npm run verify` needs no key. It rebuilds every contract from commit `f7d79f0` and compares the hashes, compares each feed's node list and every stored price with Chainlink's own contracts on Base and Arbitrum, and Binance's with its candles. It also resolves every name in Stellar Registry and compares the code behind it. It does not check the signatures again: the contract stores nothing without them. The app does the price part in your browser: [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof).
 
 CI runs `verify` on every push, and `scenarios`, `moments` and the app's test with real orders on weekdays. These contracts are from 22 December; look at the dates of the scheduled runs, and at the two that failed on 18 and 21 December, on the contracts before them ([runs](https://github.com/mycyi1994-hash/STELLAR/actions/workflows/ci.yml)).
 

@@ -2014,3 +2014,77 @@ fn every_use_keeps_the_guard_alive() {
     t.guard.lastprice(&nvda());
     assert_eq!(left(), 500_000);
 }
+
+/// The split rule on 150 random days. A watcher announces one of the steps a split makes. A week
+/// later the stock has split by a step of its own, or not at all, and the sources report it with a
+/// little noise. Then anyone applies. Whatever the mix: the ratio goes in exactly when the split
+/// that happened is the one announced, a ratio that did not go in changes nothing, and the price
+/// is the token's, from the signed source in the middle, or there is none.
+#[test]
+fn on_random_days_a_ratio_goes_in_only_when_the_signed_prices_show_it() {
+    const STEPS: [(u32, u32); 10] = [
+        (2, 1),
+        (3, 1),
+        (4, 1),
+        (5, 1),
+        (10, 1),
+        (20, 1),
+        (3, 2),
+        (1, 2),
+        (1, 4),
+        (1, 10),
+    ];
+    let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
+    let mut next = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        seed
+    };
+    let (mut went_in, mut held) = (0, 0);
+    for round in 0..150 {
+        let (t, w, _) = watched();
+        let nvda = symbol_short!("NVDA");
+        t.all(150 * P, 150 * P, 150 * P);
+        t.env.mock_all_auths();
+        let announced = STEPS[(next() % 10) as usize];
+        // One day in three there is no split at all.
+        let real = (next() % 3 != 0).then(|| STEPS[(next() % 10) as usize]);
+        t.guard
+            .announce_split(&w, &nvda, &times(announced.0, announced.1));
+        t.env.set_auths(&[]);
+        // A week later, in regular hours. The token's price is what it would have been anyway; a
+        // share's has fallen by the split, and each source is up to 0.4% off.
+        t.at(OPEN_TS + SPLIT_DELAY + next() % 3_600);
+        let token = 150 * P + (next() % 3_000) as i128 * P / 100;
+        let share = real.map_or(token, |(n, d)| token * d as i128 / n as i128);
+        let near = |r: u64| share + share * ((r % 81) as i128 - 40) / 10_000;
+        t.all(token, near(next()), near(next()));
+        let before = (t.guard.scales(&nvda), t.guard.next_split(&nvda));
+        let applied = t.guard.try_apply_split(&nvda).is_ok();
+        let what = (round, announced, real);
+        // A price in the token's unit, no further from the primary's than a source can be.
+        let tokens =
+            |p: Result<i128, u32>| p.is_ok_and(|p| (p - token).abs() * 10_000 <= token * 41);
+        assert_eq!(applied, real == Some(announced), "{what:?}");
+        if applied {
+            went_in += 1;
+            assert_eq!(t.guard.scales(&nvda), times(announced.0, announced.1));
+            assert_eq!(t.guard.next_split(&nvda), None);
+            assert!(tokens(t.nvda()), "{what:?}");
+        } else {
+            held += 1;
+            assert_eq!((t.guard.scales(&nvda), t.guard.next_split(&nvda)), before);
+            // No split: the old ratio still fits and there is a price. A split that was not the
+            // one announced: no price until the right ratio is.
+            match real {
+                None => assert!(tokens(t.nvda()), "{what:?}"),
+                Some(_) => assert_eq!(t.nvda(), Err(MISMATCH), "{what:?}"),
+            }
+        }
+        // The other stock never moved.
+        assert_eq!(t.guard.scales(&symbol_short!("AAPL")), times(1, 1));
+    }
+    // The run saw both outcomes, many times each.
+    assert!(went_in >= 5 && held >= 50, "{went_in} went in, {held} held");
+}

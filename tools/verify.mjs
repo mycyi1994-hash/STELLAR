@@ -39,10 +39,10 @@ const same = (a, b) => JSON.stringify(a, (_, v) => (typeof v === "bigint" ? Numb
 
 console.log("code");
 const blend = json("blend-testnet.json");
-const WASM = { primaryFeed: "signed", checkFeed: "signed", vault: "index", replayGuard: "guard", strictGuard: "guard", openClock: "always", openGuard: "guard", openChainlink: "oracle", openRedstone: "oracle", openReflector: "oracle", openNavfeed: "navfeed" };
+const WASM = { primaryFeed: "signed", checkFeed: "signed", vault: "index", replayGuard: "guard", strictGuard: "guard", openClock: "always", openGuard: "guard", openChainlink: "oracle", openRedstone: "oracle", openReflector: "oracle", openNavfeed: "navfeed", strictNavfeed: "navfeed_2" };
 const ORACLES = ["chainlink", "redstone", "reflector"];
 const named = (o, names) => Object.fromEntries(names.filter((k) => o?.[k]).map((k) => [`open${k[0].toUpperCase()}${k.slice(1)}`, o[k]]));
-const all = { ...d.contracts, ...d.replay, ...named(d.open, ["clock", ...ORACLES, "guard"]), ...(blend ? { navfeed: blend.navfeed, ...named(blend.open, ["navfeed"]) } : {}) };
+const all = { ...d.contracts, ...d.replay, ...named(d.open, ["clock", ...ORACLES, "guard"]), ...(blend ? { navfeed: blend.navfeed, ...named(blend.open, ["navfeed"]), ...(blend.strict?.navfeed ? { strictNavfeed: blend.strict.navfeed } : {}) } : {}) };
 for (const [name, id] of Object.entries(all)) {
   if (name === "usd") continue; // Circle's
   const chain = sha(await server.getContractWasmByContractId(id));
@@ -156,6 +156,25 @@ if (blend) {
   const p = (await (await client(d, blend.navfeed)).lastprice({ asset: { tag: "Stellar", values: [d.contracts.vault] } })).result;
   const cfg = (await (await client(d, blend.pool)).get_config()).result;
   line(cfg.oracle === blend.navfeed, `Blend pool ${blend.pool} reads NavFeed: ${p ? `sMAG7 ${usd(p.price)}` : "no price, so it lends nothing"}`);
+}
+if (blend?.strict?.pool) {
+  // The strict pool: its oracle is the NavFeed over the strict guard, and that NavFeed has a price
+  // exactly when the strict guard does, the same one (the test token stands for one share).
+  const st = blend.strict;
+  const feed = await client(d, st.navfeed);
+  const cfg = await (await client(d, st.pool)).get_config();
+  const guard = await feed.guard();
+  let p, v, same;
+  // The two reads can fall on either side of a new price, so a difference is asked about again.
+  for (let i = 0; i < 3 && !same; i++) {
+    [p, v] = await Promise.all([
+      feed.lastprice({ asset: { tag: "Stellar", values: [blend.stock.token] } }),
+      (await client(d, d.contracts.strictGuard)).verdict({ assets: [blend.stock.ticker] }),
+    ]);
+    const want = v.result.reason === 0 ? v.result.prices[0] : null; // both have 8 decimals
+    same = want === null ? !p.result : !!p.result && p.result.price === want;
+  }
+  line(cfg.result.oracle === st.navfeed && guard.result === d.contracts.strictGuard && same, `Blend pool ${st.pool} reads the strict guard: ${blend.stock.ticker} ${p.result ? usd(p.result.price) : `no price now (#${v.result.reason}), so it lends nothing`}`);
 }
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);

@@ -69,8 +69,10 @@ export interface Options {
   networkPassphrase?: string;
   /** Another deployment of the same contracts. */
   contracts?: Partial<Contracts>;
-  /** Ask the guard in which two signed prices must agree. It has prices in regular New York hours
-   *  only (09:30 to 16:00), and no unsigned source can let one through. What a lender should use. */
+  /** Which guard answers for stocks. By default the strict one: two signed prices must agree, so
+   *  it has prices in regular New York hours only (09:30 to 16:00) and no unsigned source can let
+   *  one through. `false` asks the 24/5 guard, whose second source at night is a copy of
+   *  Binance's price that no signature covers. */
   strict?: boolean;
 }
 
@@ -81,7 +83,7 @@ export class Orbit7 {
   readonly strict: boolean;
   private readonly clients = new Map<string, Promise<contract.Client>>();
 
-  constructor({ rpcUrl = TESTNET.rpcUrl, networkPassphrase = TESTNET.networkPassphrase, contracts = {}, strict = false }: Options = {}) {
+  constructor({ rpcUrl = TESTNET.rpcUrl, networkPassphrase = TESTNET.networkPassphrase, contracts = {}, strict = true }: Options = {}) {
     this.rpcUrl = rpcUrl;
     this.networkPassphrase = networkPassphrase;
     this.strict = strict;

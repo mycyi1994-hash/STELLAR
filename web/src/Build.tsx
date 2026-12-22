@@ -7,6 +7,7 @@ import SIGNED from "./signedErrors";
 import { BUNDLE, RUST, TYPESCRIPT } from "./snippets";
 import { CopyButton } from "./ui";
 import { C } from "./units";
+import { Verified } from "./verified";
 import "./tabs/build.css";
 
 declare const __SDK_VERSION__: string;
@@ -44,9 +45,9 @@ export function Build() {
         <div>
           <h2>In your contract</h2>
           <p>Ask for the price where you need it. If there is none, your call fails with the reason.</p>
-          <div className="bd-id"><span>Strict guard · two signed prices · regular hours</span><code>{C.strictGuard}</code><CopyButton text={C.strictGuard} label="Copy the strict guard's address" /></div>
-          <div className="bd-id"><span>24/5 guard · at night Binance is the second source</span><code>{C.guard}</code><CopyButton text={C.guard} label="Copy the 24/5 guard's address" /></div>
-          <p className="bd-which">With real money, lend on the strict one. Our demo pool reads the 24/5 one, so you can try it at any hour.</p>
+          <div className="bd-id"><span>Strict guard · two signed prices · regular hours<Verified name="orbit7-strict-guard" id={C.strictGuard} /></span><code>{C.strictGuard}</code><CopyButton text={C.strictGuard} label="Copy the strict guard's address" /></div>
+          <div className="bd-id"><span>24/5 guard · at night Binance is the second source<Verified name="orbit7-guard" id={C.guard} /></span><code>{C.guard}</code><CopyButton text={C.guard} label="Copy the 24/5 guard's address" /></div>
+          <p className="bd-which">With real money, lend on the strict one. We run a Blend pool on each.</p>
           <a className="text-link" href={`${REPO}/blob/main/examples/lender/src/lib.rs`} target="_blank" rel="noreferrer">A whole lender in one short file <ArrowUpRight size={15} aria-hidden /></a>
         </div>
         <Code lang="Rust" code={RUST} />

@@ -13,11 +13,11 @@ let price = GuardClient::new(env, &guard)
 
 export const TYPESCRIPT = `import { Orbit7 } from "@orbit7/sdk";
 
-const orbit7 = new Orbit7(); // { strict: true } asks the strict guard
+const orbit7 = new Orbit7(); // the strict guard; { strict: false } asks the 24/5 one
 const nvda = await orbit7.price("NVDA");
 
 if (nvda.ok) console.log(nvda.price);
-else console.log(nvda.reason); // "MarketClosed"`;
+else console.log(nvda.reason); // "StalePrice" outside regular hours`;
 
 export const BUNDLE = `// Your own contract client, not simulated yet.
 const call = await lender.borrow(

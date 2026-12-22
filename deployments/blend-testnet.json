@@ -161,7 +161,7 @@
   "source": "https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json"
  },
  "adminFaucet": "served for an earlier pool",
- "helpers": 259,
+ "helpers": 296,
  "vault": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD",
  "navfeed": "CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD",
  "cometJoin": "e26a48ba70beffd46c284d94bf5f26145b5c2c196d61abeba2b05b11ac384496",
@@ -280,6 +280,96 @@
     ]
    ],
    "supply": []
+  }
+ },
+ "strict": {
+  "guard": "CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L",
+  "navfeed": "CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT",
+  "cometJoin": "a4bcf11dfd8c34d027ec7dfdd44a3e79584f9644f1f7524b2a47175e37a17dcc",
+  "pool": "CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS",
+  "poolDeploy": "d1b21ae428c97b44a5b2e1cc8a91a8ff051ecda8748bf172b32707f964197ae1",
+  "reserves": {
+   "CARTMPTEYQPFRLK5EZG3YHSE44ZJ2S2DZLYNJKYNGSHMABLM26L3ZV2N": {
+    "queue": "3c20ce33f21735b9a3412f43d9de70f9e8bd3dadf706cacf5521acbe906822d0",
+    "set": "966b0039b95db17f33adc475f80bc5c7875f10a502e5964468937e5202fa0953",
+    "index": 0,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "100000000000",
+    "enabled": true
+   },
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU": {
+    "queue": "6d2cf453cb96f5750978a29ad599f56cd289bbad52f2e6e082400d41dc24a6c2",
+    "set": "103164169ef7bcb20c34f5e8c8d35ef32e8584a8ac562a8c0b4df28cdf117a68",
+    "index": 1,
+    "decimals": 7,
+    "c_factor": 0,
+    "l_factor": 9500000,
+    "util": 8000000,
+    "max_util": 9500000,
+    "r_base": 5000,
+    "r_one": 400000,
+    "r_two": 2000000,
+    "r_three": 10000000,
+    "reactivity": 20,
+    "supply_cap": "100000000000000",
+    "enabled": true
+   }
+  },
+  "backstopDeposit": "70f3fdd82e568cd60f181f28c76c137cf1ca9768cfd7ba1ef3f989e558af9b38",
+  "backstop": {
+   "blnd": "1850467001000",
+   "usdc": "137880929000",
+   "threshold_pct": 161.66
+  },
+  "activate": "98f4f402d93a1bd6d8ede03f90fc876e7d92de500bc30973d53e0f90ece3fbe1",
+  "supply": "65c7f3858ac245b5e638dee974de0d6b3e1043433464052be10ea1ae01b41059",
+  "demo": {
+   "at": "2026-12-22T14:32:08.991Z",
+   "account": "GC2T7PGBYOA3RKUNFXJQT7LEY2HO6WUWXTI4VLNR3GS2NE6LKLFRVRZA",
+   "steps": [
+    {
+     "what": "receive 2 AAPLtest from the test issuer",
+     "tx": "6c8c863e6d3f4a963d9b2204985d177822d695abb00667122cbabbb80e50a034"
+    },
+    {
+     "what": "post 2 AAPLtest ($688.01) and borrow 275.2 USDC, with Chainlink's newest signed price of MSFT in the same transaction",
+     "tx": "fa9bd0d06a3344d1302043f85895c59b1a413a0d35ca3a653a39af8226963905"
+    },
+    {
+     "what": "repay 137.6 USDC",
+     "tx": "e17ff609085937e6ddaa0d560ab141aa923cdc38af5881c479a4945e7fca82c3"
+    }
+   ],
+   "price": {
+    "usd": 344.0057625,
+    "from": "Chainlink's 24/5 feed",
+    "agreed_by": "Chainlink's regular-hours feed"
+   },
+   "over_borrow_refused": "Error(Contract, #1205)",
+   "positions": {
+    "collateral": [
+     [
+      0,
+      "20000000"
+     ]
+    ],
+    "liabilities": [
+     [
+      1,
+      "1376023051"
+     ]
+    ],
+    "supply": []
+   }
   }
  }
 }

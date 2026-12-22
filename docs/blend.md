@@ -6,7 +6,7 @@ While there is no price, nobody can borrow, take collateral out or start a liqui
 
 ## The pool
 
-Pool [`CCOY…AWL3`](https://stellar.expert/explorer/testnet/contract/CCOYHKY4DHQWIVQD4L3P5R7T3RAGA6WMY7QLWBESEAG4PMUODPXHAWL3), oracle NavFeed [`CAFH…4WLD`](https://stellar.expert/explorer/testnet/contract/CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD). Its NavFeed asks the 24/5 guard, so that the pool can be tried at any hour; at night that guard's second source is our copy of Binance's price. With real money it would ask the strict guard, [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L), and lend in regular hours only. `npm run blend` built it with Blend's own testnet contracts:
+Pool [`CCOY…AWL3`](https://stellar.expert/explorer/testnet/contract/CCOYHKY4DHQWIVQD4L3P5R7T3RAGA6WMY7QLWBESEAG4PMUODPXHAWL3), oracle NavFeed [`CAFH…4WLD`](https://stellar.expert/explorer/testnet/contract/CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD). Its NavFeed asks the 24/5 guard, so that the pool can be tried at any hour; at night that guard's second source is our copy of Binance's price. [A second pool](#at-the-strict-guards-price) asks the strict guard, [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L), and lends in regular hours only, as a pool with real money would. `npm run blend` built this one with Blend's own testnet contracts:
 
 | Step | |
 | --- | --- |
@@ -39,9 +39,22 @@ On Stellar the feed is only as new as the last post. With [Bundle](contracts.md#
 
 In the app, Portfolio and Pool do the same with one tap.
 
+## At the strict guard's price
+
+Pool [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS) lends Blend's testnet USDC against the test AAPL token, counted at 50%. Its NavFeed [`CA2N…HYFT`](https://stellar.expert/explorer/testnet/contract/CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT) asks the strict guard: two of Chainlink's signed prices have to agree, and nothing unsigned can let a price through. So it lends, and lets collateral out, in regular New York hours only. Paying back and adding collateral work at any hour. `npm run blend -- --strict --demo`, 2026-12-22 14:32 UTC, one account of ours, at $344.01 for AAPL (Chainlink's 24/5 feed, and Chainlink's regular-hours feed agreed):
+
+| Step | |
+| --- | --- |
+| Receive 2 AAPLtest from the test issuer | [link](https://stellar.expert/explorer/testnet/tx/6c8c863e6d3f4a963d9b2204985d177822d695abb00667122cbabbb80e50a034) |
+| Post 2 AAPLtest ($688.01) and borrow 275.2 USDC, with Chainlink's newest signed price of MSFT in the same transaction | [link](https://stellar.expert/explorer/testnet/tx/fa9bd0d06a3344d1302043f85895c59b1a413a0d35ca3a653a39af8226963905) |
+| Ask for another 20%: Blend refuses (`1205`, health factor) | — |
+| Repay 137.6 USDC | [link](https://stellar.expert/explorer/testnet/tx/e17ff609085937e6ddaa0d560ab141aa923cdc38af5881c479a4945e7fca82c3) |
+
+This NavFeed is the one that lists what each token counts in ([NavFeed](contracts.md#navfeed)).
+
 ## Against XLM
 
-A second pool, [`CALT…TCH4`](https://stellar.expert/explorer/testnet/contract/CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4), lends Blend's testnet USDC against XLM, counted at 75%. Its NavFeed [`CBMO…MORW`](https://stellar.expert/explorer/testnet/contract/CBMO6CMFNYDZBQYT5QNTLNGWVMNS3P6JJFSXXPJYZSC7DWEN5IQNMORW) asks [the guard over Stellar's own oracles](contracts.md#the-guard-over-stellars-own-oracles): Chainlink's price or RedStone's, if another of the three agrees. No key of ours posts anything for it. `npm run blend -- --open --demo`, 2026-12-22 10:29 UTC, one account of ours, at $0.1110 (RedStone's price, Reflector agreed):
+A third pool, [`CALT…TCH4`](https://stellar.expert/explorer/testnet/contract/CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4), lends Blend's testnet USDC against XLM, counted at 75%. Its NavFeed [`CBMO…MORW`](https://stellar.expert/explorer/testnet/contract/CBMO6CMFNYDZBQYT5QNTLNGWVMNS3P6JJFSXXPJYZSC7DWEN5IQNMORW) asks [the guard over Stellar's own oracles](contracts.md#the-guard-over-stellars-own-oracles): Chainlink's price or RedStone's, if another of the three agrees. No key of ours posts anything for it. `npm run blend -- --open --demo`, 2026-12-22 10:29 UTC, one account of ours, at $0.1110 (RedStone's price, Reflector agreed):
 
 | Step | |
 | --- | --- |
