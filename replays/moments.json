@@ -2,7 +2,9 @@
  "nodes": {
   "index": {
    "AMZN": {
+    "chain": 8453,
     "aggregator": "4816cb7ee43ee12c0bc9d3c597246f34d5cfdb7c",
+    "count": 1,
     "digest": "00013670db909e23e6ef3112e22351e8c02cef1f8d33a03a12e650faf961db1c",
     "signers": [
      "7a38ca74804560a2a1d3b0c388b07687f91bbcf6",
@@ -19,7 +21,9 @@
     "need": 4
    },
    "TSLA": {
+    "chain": 8453,
     "aggregator": "0288234d9311c33be6c3a34b051bff8a799daa82",
+    "count": 1,
     "digest": "00018d8c5b828fd7a10434d4ac40f3c0f67d66637b69c9f23a6176a471ac9362",
     "signers": [
      "7a38ca74804560a2a1d3b0c388b07687f91bbcf6",
@@ -38,7 +42,9 @@
   },
   "check": {
    "AMZN": {
+    "chain": 42161,
     "aggregator": "de681bc1d0af3899202a0814b2955559344d3815",
+    "count": 2,
     "digest": "00011f0a04c337186efc1453229bdc22d2b6cbd9382ddd626f92bbac01654072",
     "signers": [
      "5d27071487ec7d1d63fc75b7ae6753acead36623",
@@ -55,7 +61,9 @@
     "need": 4
    },
    "TSLA": {
+    "chain": 42161,
     "aggregator": "8723c3f579bc99cfdb2d42218879c16a7f9180cd",
+    "count": 2,
     "digest": "0001814774057156c6a1c87354f25c1151ff803a6a122dcca2e79665d1d05377",
     "signers": [
      "d21a041326c8673f7c0a561735b93338bb95c7f9",

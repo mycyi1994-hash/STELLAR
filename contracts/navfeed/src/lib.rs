@@ -69,6 +69,7 @@ pub struct MarketStatus {
     pub closes_at: u64,
     pub next_open: u64,
     pub regular_open: u64,
+    pub last_regular_open: u64,
 }
 
 /// `PriceGuard::verdict`, field for field.

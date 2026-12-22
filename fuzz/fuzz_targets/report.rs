@@ -2,7 +2,8 @@
 //! send makes the contract fail in any way but a refusal.
 //!
 //! Two of the five nodes sign the fuzzed report for real in half the runs, so the parser behind the
-//! signatures is reached too. Then the stored price is the median of what they signed.
+//! signatures is reached too. Then the stored price is the median of what they signed. The same bytes
+//! are also given as a new configuration: no bytes replace the nodes.
 #![no_main]
 use arbitrary::Arbitrary;
 use k256::ecdsa::{RecoveryId, Signature, SigningKey};
@@ -50,6 +51,8 @@ fuzz_target!(|x: Input| {
         .map(|i| SigningKey::from_slice(&[i; 32]).unwrap())
         .collect();
     let nodes = Nodes {
+        chain: 1,
+        count: 1,
         aggregator: BytesN::from_array(&e, &[1; 20]),
         digest: BytesN::from_array(&e, &[1; 32]),
         signers: Vec::from_iter(&e, keys.iter().map(|k| address_of(&e, k))),
@@ -60,7 +63,7 @@ fuzz_target!(|x: Input| {
         &e,
         Feed {
             asset: asset.clone(),
-            nodes,
+            nodes: nodes.clone(),
         },
     ];
     let watchers = vec![&e, Address::generate(&e)];
@@ -126,15 +129,19 @@ fuzz_target!(|x: Input| {
             }),
         )
     };
-    let r = feed.try_post(&vec![
-        &e,
-        Report {
-            asset: asset.clone(),
-            context: BytesN::from_array(&e, &context),
-            report: Bytes::from_slice(&e, &body),
-            signatures,
-        },
-    ]);
+    let report = Report {
+        asset: asset.clone(),
+        context: BytesN::from_array(&e, &context),
+        report: Bytes::from_slice(&e, &body),
+        signatures,
+    };
+    // Its digest is no hash of these bytes, so a report's own nodes cannot be made to vouch for them.
+    match feed.try_replace_nodes(&Bytes::from_slice(&e, &body), &report) {
+        Ok(_) => panic!("took over nodes from bytes that are no configuration"),
+        Err(Err(InvokeError::Abort)) => panic!("failed without a reason"),
+        Err(_) => assert_eq!(feed.nodes(&asset), nodes),
+    }
+    let r = feed.try_post(&vec![&e, report]);
     match r {
         Ok(_) => {
             assert!(x.signed, "a report nobody signed was taken");

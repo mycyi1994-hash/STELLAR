@@ -23,6 +23,7 @@ pub struct MarketStatus {
     pub closes_at: u64,
     pub next_open: u64,
     pub regular_open: u64,
+    pub last_regular_open: u64,
 }
 
 #[contracttype]
@@ -174,6 +175,7 @@ impl Replay {
             closes_at: shift(m.closes_at),
             next_open: shift(m.next_open),
             regular_open: shift(m.regular_open),
+            last_regular_open: shift(m.last_regular_open),
         };
         let put = |stage: &Address, prices: &Vec<Seen>| {
             let mut quotes = Map::new(&env);

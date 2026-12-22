@@ -2,7 +2,7 @@
 //!
 //! The two lines that matter are the trait and the call in `value`. While the guard refuses, that
 //! call fails with the reason, so nobody borrows against a wrong price and nobody is liquidated at
-//! one. Paying back needs no price and always works.
+//! one. Paying back, and adding collateral without borrowing, need no price and always work.
 //!
 //! It lends out of its own balance and charges no interest. Copy it to start, not to ship.
 #![no_std]
@@ -75,14 +75,16 @@ impl Lender {
             .set(&symbol_short!("terms"), &terms);
     }
 
-    /// Add `shares` as collateral and borrow `dollars` against all of it.
+    /// Add `shares` as collateral and borrow `dollars` against all of it. With no `dollars` it needs no
+    /// price: a loan can be made safer at any time.
     pub fn borrow(env: Env, user: Address, shares: i128, dollars: i128) {
         user.require_auth();
         let t = terms(&env);
         let mut l = loan(&env, &user);
         l.shares += shares;
         l.owed += dollars;
-        if shares < 0 || dollars < 0 || l.owed * 100 > value(&env, &t, l.shares) * t.borrow {
+        let too_much = || l.owed * 100 > value(&env, &t, l.shares) * t.borrow;
+        if shares < 0 || dollars < 0 || (dollars > 0 && too_much()) {
             panic_with_error!(&env, Error::TooMuch);
         }
         env.storage().persistent().set(&user, &l);

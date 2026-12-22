@@ -19,12 +19,16 @@
 //!   `watcher` says the round is still the newest (`confirm`). A watcher that lies can only keep an
 //!   older genuine price looking current, and only until anyone posts the newer report.
 //! - **There is no admin.** The one thing that can change is a feed's node list, because Chainlink
-//!   sometimes replaces its nodes. A watcher announces the new list (`propose`); it counts only
-//!   `NODES_DELAY` later, in the open the whole time, and any watcher can call it off (`withdraw`).
-//!   So one honest watcher is enough to stop a false list. The other side of that: one stolen watcher
-//!   key can stop a true one, and once Chainlink has replaced the nodes the stock then has no price,
-//!   never a wrong one. Only if every watcher is dishonest can a false list pass, after three days in
-//!   public, and its nodes could then sign any price.
+//!   sometimes replaces its nodes. The nodes hand over themselves (`replace_nodes`): the digest in a
+//!   report is a hash over the feed's new configuration, so if enough of the *present* nodes signed a
+//!   report under a new digest, and the configuration given hashes to that digest and is for the same
+//!   contract, the new list is the one those nodes serve. Anyone may show it, and it counts at once.
+//! - **If Chainlink moves a feed to another contract**, nothing the nodes sign says which stock the new
+//!   one is for. Then a watcher announces its nodes (`propose`); they count only `NODES_DELAY` later,
+//!   in the open the whole time, and any watcher can call it off (`withdraw`). So one honest watcher is
+//!   enough to stop a false list. The other side of that: one stolen watcher key can stop a true one,
+//!   and the stock then has no price, never a wrong one. Only if every watcher is dishonest can a false
+//!   list pass, after a week in public, and its nodes could then sign any price.
 //!
 //! `moved_at` is a time after which some price this feed carries is known to have changed. A fresh
 //! report alone does not show that the market is trading: 24 hours after a stock's last round,
@@ -45,8 +49,9 @@ use soroban_sdk::{
 pub const DECIMALS: u32 = 8;
 /// The highest price a report may carry: one billion dollars a share, with `DECIMALS`.
 pub const MAX_PRICE: i128 = 100_000_000_000_000_000;
-/// Seconds between the announcement of a new node list and the first report it can sign: 3 days.
-pub const NODES_DELAY: u64 = 3 * 86_400;
+/// Seconds between the announcement of a new node list and the first report it can sign: a week, so
+/// that no weekend or holiday hides one.
+pub const NODES_DELAY: u64 = 7 * 86_400;
 /// Chainlink's off-chain reporting protocol allows at most this many nodes.
 pub const MAX_NODES: u32 = 31;
 /// Chainlink renews a price this many seconds after its last round, a few minutes late at most. A
@@ -81,14 +86,20 @@ pub enum Error {
     AlreadyProposed = 10,
     /// No node list is announced for this stock.
     NotProposed = 11,
+    /// The configuration given is not a later one of this stock's own contract.
+    NotItsConfig = 12,
 }
 
 /// The Chainlink nodes of one feed.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Nodes {
-    /// The feed's contract on its own chain, where anyone can compare the two fields below.
+    /// The chain id of the feed's own chain, 8453 for Base and 42161 for Arbitrum.
+    pub chain: u64,
+    /// The feed's contract there, where anyone can compare the fields below.
     pub aggregator: BytesN<20>,
+    /// How many configurations that contract has had, this one included.
+    pub count: u64,
     /// `latestConfigDetails().configDigest` of that contract.
     pub digest: BytesN<32>,
     /// The address of each node's signing key.
@@ -212,7 +223,7 @@ pub struct NodesWithdrawn {
     pub digest: BytesN<32>,
 }
 
-/// The announced nodes signed their first report and replaced the old ones.
+/// New nodes replaced the old ones: handed over by them, or announced and now signing.
 #[contractevent(topics = ["nodes"], data_format = "single-value")]
 pub struct NodesChanged {
     #[topic]
@@ -284,6 +295,42 @@ fn answer(report: &Bytes, context: &Bytes, need: u32) -> Option<(i128, u64, u64,
         nth(n.checked_sub(1)?).unwrap_or(i128::MAX),
     );
     Some((nth(n >> 1)?, time, round, low, high))
+}
+
+/// The nodes a Chainlink contract's configuration names. `config` is what its digest is a hash of:
+/// `abi.encode(uint256 chain, address contract, uint64 count, address[] signers, address[]
+/// transmitters, uint8 f, bytes, uint64, bytes)`. The digest is that hash with its first two bytes
+/// replaced by the version, 1.
+fn configured(env: &Env, config: &Bytes) -> Option<Nodes> {
+    let small = |at: u32| u64::try_from(word(config, at)?).ok();
+    let address = |at: u32| -> Option<BytesN<20>> {
+        let end = at.checked_add(32).filter(|e| *e <= config.len())?;
+        let mut a = [0u8; 20];
+        config
+            .slice(at.checked_add(12)?..end)
+            .copy_into_slice(&mut a);
+        Some(BytesN::from_array(env, &a))
+    };
+    let list = u32::try_from(small(3 * 32)?).ok()?;
+    let n = u32::try_from(small(list)?).ok()?;
+    if n > MAX_NODES {
+        return None;
+    }
+    let mut signers = Vec::new(env);
+    for i in 1..=n {
+        signers.push_back(address(list.checked_add(i.checked_mul(32)?)?)?);
+    }
+    let mut digest = env.crypto().keccak256(config).to_array();
+    digest[0] = 0;
+    digest[1] = 1;
+    Some(Nodes {
+        chain: small(0)?,
+        aggregator: address(32)?,
+        count: small(64)?,
+        digest: BytesN::from_array(env, &digest),
+        signers,
+        need: u32::try_from(small(5 * 32)?).ok()?.checked_add(1)?,
+    })
 }
 
 /// The bits of the nodes that signed `hash`, or why the signatures do not count.
@@ -499,8 +546,39 @@ impl SignedFeed {
         }
     }
 
-    /// Announce that Chainlink replaced the nodes of `asset`. Watchers only. They count from
-    /// `NODES_DELAY` on; until then only the present ones do.
+    /// Take over the nodes Chainlink replaced a stock's nodes with. Anyone may show it: `config` is the
+    /// new configuration of the stock's own contract, and `report` a report under it that enough of the
+    /// present nodes signed. Their signatures cover the digest of `config`, so nobody else's word is
+    /// needed. The report is then posted, and must pass under the new nodes as well.
+    pub fn replace_nodes(env: Env, config: Bytes, report: Report) {
+        let key = Key::Nodes(report.asset.clone());
+        let old: Nodes =
+            stored(&env, &key).unwrap_or_else(|| panic_with_error!(&env, Error::UnknownAsset));
+        let context: Bytes = report.context.clone().into();
+        let new = configured(&env, &config)
+            // An earlier configuration may name nodes Chainlink has since retired.
+            .filter(|n| n.chain == old.chain && n.aggregator == old.aggregator)
+            .filter(|n| n.count > old.count && valid(n))
+            .filter(|n| context.slice(0..32) == Bytes::from(n.digest.clone()))
+            .unwrap_or_else(|| panic_with_error!(&env, Error::NotItsConfig));
+        if let Err(e) = signed_by(&env, &old, &report, &context) {
+            panic_with_error!(&env, e);
+        }
+        let digest = new.digest.clone();
+        env.storage().persistent().set(&key, &new);
+        env.storage()
+            .persistent()
+            .remove(&Key::Next(report.asset.clone()));
+        env.events().publish_event(&NodesChanged {
+            asset: report.asset.clone(),
+            digest,
+        });
+        keep(&env, &key);
+        take(&env, &Vec::from_array(&env, [report]));
+    }
+
+    /// Announce that Chainlink moved `asset` to another contract, with its nodes. Watchers only. They
+    /// count from `NODES_DELAY` on; until then only the present ones do.
     pub fn propose(env: Env, by: Address, asset: Symbol, nodes: Nodes) {
         watcher(&env, &by);
         let key = Key::Next(asset.clone());

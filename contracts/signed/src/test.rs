@@ -34,7 +34,9 @@ fn list<const N: usize>(env: &Env, s: &serde_json::Value) -> Vec<BytesN<N>> {
 
 fn real_nodes(env: &Env, n: &serde_json::Value) -> Nodes {
     Nodes {
+        chain: n["chain"].as_u64().unwrap(),
         aggregator: fixed(env, &n["aggregator"]),
+        count: n["count"].as_u64().unwrap(),
         digest: fixed(env, &n["digest"]),
         signers: list(env, &n["signers"]),
         need: n["need"].as_u64().unwrap() as u32,
@@ -135,6 +137,100 @@ fn refuses_a_real_report_with_any_byte_changed() {
     assert_eq!(feed.post(&vec![&env, good]), 1);
 }
 
+fn rotation() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../replays/rotation.json")).unwrap()
+}
+
+/// The seven Arbitrum feeds as they were before 18 June 2026, when Chainlink replaced one node of each.
+fn feed_in_june(env: &Env) -> SignedFeedClient<'static> {
+    env.ledger().set_timestamp(NOW);
+    let mut feeds = Vec::new(env);
+    for (symbol, x) in rotation().as_object().unwrap() {
+        feeds.push_back(Feed {
+            asset: Symbol::new(env, symbol),
+            nodes: real_nodes(env, &x["before"]),
+        });
+    }
+    let watchers = vec![env, Address::generate(env)];
+    let args = (String::from_str(env, "June"), feeds, watchers);
+    SignedFeedClient::new(env, &env.register(SignedFeed, args))
+}
+
+/// What Chainlink's nodes published within the minute after the change is all it takes.
+#[test]
+fn takes_over_the_nodes_chainlink_replaced_in_june() {
+    let env = Env::default();
+    let feed = feed_in_june(&env);
+    for (symbol, x) in rotation().as_object().unwrap() {
+        let asset = Symbol::new(&env, symbol);
+        let (config, report) = (
+            Bytes::from_slice(&env, &hex(&x["config"])),
+            real_report(&env, &x["report"]),
+        );
+        let e = feed.try_post(&vec![&env, report.clone()]).unwrap_err();
+        assert_eq!(e, Ok(Error::WrongFeed.into()));
+        // Nobody signs this call: the report is all the proof.
+        feed.replace_nodes(&config, &report);
+        assert!(env.auths().is_empty());
+        let after = real_nodes(&env, &x["after"]);
+        assert_ne!(after.signers, real_nodes(&env, &x["before"]).signers);
+        assert_eq!(feed.nodes(&asset), after);
+        let q = feed.quotes(&vec![&env, asset]).get(0).unwrap();
+        let price: i128 = x["report"]["price"].as_str().unwrap().parse().unwrap();
+        assert_eq!(
+            (q.price, q.source_time),
+            (price, x["report"]["time"].as_u64().unwrap())
+        );
+        // Once: it is not a later configuration any more.
+        let again = feed.try_replace_nodes(&config, &report).unwrap_err();
+        assert_eq!(again, Ok(Error::NotItsConfig.into()));
+    }
+}
+
+#[test]
+fn refuses_junes_change_with_anything_different() {
+    let env = Env::default();
+    env.cost_estimate().budget().reset_unlimited();
+    let feed = feed_in_june(&env);
+    let all = rotation();
+    let of = |symbol: &str| {
+        let x = &all[symbol];
+        let config = Bytes::from_slice(&env, &hex(&x["config"]));
+        (config, real_report(&env, &x["report"]))
+    };
+    let refused = |config: &Bytes, report: &Report| {
+        let e = feed.try_replace_nodes(config, report).unwrap_err();
+        Error::try_from(e.unwrap()).unwrap()
+    };
+    let (config, report) = of("TSLA");
+    for i in (0..config.len()).step_by(5) {
+        let mut bad = config.clone();
+        bad.set(i, bad.get(i).unwrap() ^ 1);
+        assert_eq!(refused(&bad, &report), Error::NotItsConfig, "byte {i}");
+    }
+    for n in [0, 31, 32, 96, 200, config.len() - 1] {
+        let short = config.slice(0..n);
+        assert_eq!(refused(&short, &report), Error::NotItsConfig, "{n} bytes");
+    }
+    // Another stock's change, given as this one's: the same nodes really signed it.
+    let (amzn, signed) = of("AMZN");
+    let as_tsla = Report {
+        asset: symbol_short!("TSLA"),
+        ..signed.clone()
+    };
+    assert_eq!(refused(&amzn, &as_tsla), Error::NotItsConfig);
+    assert_eq!(refused(&config, &signed), Error::NotItsConfig);
+    let mut three = report.clone();
+    three.signatures.pop_back();
+    assert_eq!(refused(&config, &three), Error::TooFewNodes);
+    let orcl = Report {
+        asset: symbol_short!("ORCL"),
+        ..report.clone()
+    };
+    assert_eq!(refused(&config, &orcl), Error::UnknownAsset);
+    feed.replace_nodes(&config, &report);
+}
+
 // ---- nodes made for the test ------------------------------------------------------------------
 
 struct T {
@@ -163,7 +259,9 @@ fn keys(from: u8, n: u8) -> List<SigningKey> {
 
 fn nodes(env: &Env, digest: u8, keys: &[SigningKey], need: u32) -> Nodes {
     Nodes {
+        chain: 1,
         aggregator: BytesN::from_array(env, &[digest; 20]),
+        count: 1,
         digest: BytesN::from_array(env, &[digest; 32]),
         signers: Vec::from_iter(
             env,
@@ -220,8 +318,19 @@ impl T {
         body: &[u8],
         signers: &[&SigningKey],
     ) -> Report {
+        self.sign_under(asset, [digest; 32], round, body, signers)
+    }
+
+    fn sign_under(
+        &self,
+        asset: &str,
+        digest: [u8; 32],
+        round: u8,
+        body: &[u8],
+        signers: &[&SigningKey],
+    ) -> Report {
         let mut context = [0u8; 96];
-        context[..32].fill(digest);
+        context[..32].copy_from_slice(&digest);
         context[63] = round;
         let e = &self.env;
         let mut m: Bytes = e
@@ -659,6 +768,115 @@ fn new_nodes_count_only_after_the_delay() {
     );
     assert_eq!(t.post(t.tsla(403 * P, NOW + 5)), Err(Error::WrongFeed));
     assert_eq!(t.quote().price, 410 * P);
+}
+
+/// The configuration `n` as its digest is made: `abi.encode` of the nine fields, those the contract
+/// does not read left empty. Returns it with `n`, its digest filled in.
+fn configuration(env: &Env, n: &Nodes) -> (Bytes, Nodes) {
+    let mut b = List::new();
+    let mut address = [0u8; 32];
+    address[12..].copy_from_slice(&n.aggregator.to_array());
+    b.extend(word32(n.chain as i128));
+    b.extend(address);
+    b.extend(word32(n.count as i128));
+    let signers = n.signers.len() as i128;
+    let end = (9 + 1 + signers) * 32;
+    let f = n.need as i128 - 1;
+    for w in [9 * 32, end, f, end + 32, 2, end + 64, signers] {
+        b.extend(word32(w));
+    }
+    for s in n.signers.iter() {
+        let mut address = [0u8; 32];
+        address[12..].copy_from_slice(&s.to_array());
+        b.extend(address);
+    }
+    for _ in 0..3 {
+        b.extend(word32(0));
+    }
+    let config = Bytes::from_slice(env, &b);
+    let mut digest = env.crypto().keccak256(&config).to_array();
+    (digest[0], digest[1]) = (0, 1);
+    let digest = BytesN::from_array(env, &digest);
+    (
+        config,
+        Nodes {
+            digest,
+            ..n.clone()
+        },
+    )
+}
+
+/// The present nodes decide: every other way to come by a later configuration is refused.
+#[test]
+fn only_the_present_nodes_can_hand_over() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let old = t.feed.nodes(&tsla);
+    let new_keys = keys(20, 2);
+    // Three of the five stay, two join.
+    let list: List<SigningKey> = t.keys[..3].iter().chain(&new_keys).cloned().collect();
+    let next = Nodes {
+        aggregator: old.aggregator.clone(),
+        count: 2,
+        ..nodes(&t.env, 1, &list, 2)
+    };
+    let hand_over = |next: &Nodes, by: &[&SigningKey]| {
+        let (config, n) = configuration(&t.env, next);
+        let b = body(NOW - 1, &[410 * P; 3]);
+        let r = t.sign_under("TSLA", n.digest.to_array(), 9, &b, by);
+        match t.feed.try_replace_nodes(&config, &r) {
+            Ok(_) => Ok(n),
+            Err(e) => Err(Error::try_from(e.unwrap()).unwrap()),
+        }
+    };
+    let (a, b, c) = (&t.keys[0], &t.keys[1], &t.keys[4]);
+    let (x, y) = (&new_keys[0], &new_keys[1]);
+    assert_eq!(hand_over(&next, &[x, y]), Err(Error::NotANode));
+    assert_eq!(hand_over(&next, &[a, x]), Err(Error::NotANode));
+    assert_eq!(hand_over(&next, &[a]), Err(Error::TooFewNodes));
+    assert_eq!(hand_over(&next, &[a, a]), Err(Error::TooFewNodes));
+    // Signed by two present nodes, one of which the new list does not have.
+    assert_eq!(hand_over(&next, &[a, c]), Err(Error::NotANode));
+    let change = |f: fn(&mut Nodes)| {
+        let mut n = next.clone();
+        f(&mut n);
+        hand_over(&n, &[a, b])
+    };
+    for bad in [
+        change(|n| n.count = 1),
+        change(|n| n.count = 0),
+        change(|n| n.chain = 2),
+        change(|n| n.aggregator = BytesN::from_array(n.aggregator.env(), &[NVDA_DIGEST; 20])),
+        change(|n| n.need = 6),
+        change(|n| n.signers.set(4, n.signers.get(0).unwrap())),
+        change(|n| {
+            let (e, many) = (n.signers.env().clone(), keys(1, 32));
+            n.signers = nodes(&e, 1, &many, 2).signers;
+        }),
+    ] {
+        assert_eq!(bad, Err(Error::NotItsConfig));
+    }
+    assert_eq!(t.feed.nodes(&tsla), old);
+
+    // What a watcher announced meanwhile is void: the nodes themselves have spoken.
+    t.feed
+        .propose(&t.watcher, &tsla, &nodes(&t.env, 9, &keys(66, 3), 2));
+    let n = hand_over(&next, &[a, b]).unwrap();
+    use soroban_sdk::Event as _;
+    let digest = n.digest.clone();
+    let want = NodesChanged {
+        asset: tsla.clone(),
+        digest,
+    };
+    let ev = t.env.events().all().filter_by_contract(&t.feed.address);
+    assert_eq!(
+        ev.events().first(),
+        Some(&want.to_xdr(&t.env, &t.feed.address))
+    );
+    assert_eq!((t.feed.nodes(&tsla), t.feed.next_nodes(&tsla)), (n, None));
+    assert_eq!(t.quote().price, 410 * P);
+    assert_eq!(t.post(t.tsla(400 * P, NOW)), Err(Error::WrongFeed));
 }
 
 #[test]

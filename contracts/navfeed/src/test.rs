@@ -87,6 +87,7 @@ impl FakeGuard {
                 closes_at: 5_000,
                 next_open: 0,
                 regular_open: 0,
+                last_regular_open: 0,
             },
         }
     }

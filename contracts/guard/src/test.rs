@@ -50,7 +50,9 @@ impl T {
             primary: sources[0].address.clone(),
             check: sources[2].address.clone(),
             witness: Some(sources[1].address.clone()),
+            witness_alone: true,
             max_gap_bps: 100,
+            max_spread_bps: 200,
             max_age: 300,
             signed_max_age: 26 * HOUR,
             witness_max_age: HOUR,
@@ -177,8 +179,8 @@ fn a_price_that_passes_and_everything_the_guard_says_about_it() {
 }
 
 /// The rule the whole design rests on, over every combination of prices around a dollar and of
-/// silent sources: whatever passes is a number a signed source gave, and another source is within
-/// the limit of it.
+/// silent sources: whatever passes is a number a signed source gave, another source is within the
+/// limit of it, none that votes is far from it, and the check feed's last price is not a split away.
 #[test]
 fn the_price_is_always_a_signed_one_that_another_source_confirms() {
     let t = T::new();
@@ -203,14 +205,26 @@ fn the_price_is_always_a_signed_one_that_another_source_confirms() {
                     let pair = (on(0) && on(1) && near(a, w))
                         || (on(0) && on(2) && near(a, c))
                         || (on(1) && on(2) && near(w, c));
-                    let Some((used, agreed, gap)) = vote(&cfg, &q, mask) else {
-                        // Refused although two sources agreed: only if the signed prices are both
-                        // there and the nearest pair did not include the one that would be used.
-                        assert!(!pair, "refused {a} {w} {c} with votes {mask:03b}");
-                        refused += 1;
-                        continue;
-                    };
                     let price = |s: u32| q[s as usize].as_ref().unwrap().price;
+                    let voting = || (0..3u32).filter(|s| on(*s));
+                    let (used, agreed, gap) = match vote(&cfg, &q, mask) {
+                        Ok(v) => v,
+                        Err(why) => {
+                            // Refused although two sources agreed: only because another is far.
+                            assert_eq!(why.is_some(), pair, "{a} {w} {c} with votes {mask:03b}");
+                            if let Some((s, o, g)) = why {
+                                assert_eq!(g, gap_bps(price(s), price(o)));
+                                assert!(g > if on(o) { cfg.max_spread_bps } else { SPLIT_BPS });
+                                assert!(on(s) && (on(o) || o == CHECK));
+                            }
+                            refused += 1;
+                            continue;
+                        }
+                    };
+                    for s in voting() {
+                        assert!(gap_bps(price(used), price(s)) <= cfg.max_spread_bps);
+                    }
+                    assert!(gap_bps(price(used), c) <= SPLIT_BPS);
                     assert_ne!(used, WITNESS);
                     assert!(on(used) && on(agreed) && used != agreed);
                     assert_eq!(gap, gap_bps(price(used), price(agreed)));
@@ -226,7 +240,8 @@ fn the_price_is_always_a_signed_one_that_another_source_confirms() {
 #[test]
 fn one_wrong_source_never_gets_through() {
     let t = T::new();
-    for wrong in [1, 90 * P, 148 * P, 152 * P, 1_000 * P, MAX] {
+    // A little off, and the other two settle it.
+    for wrong in [148 * P, 152 * P] {
         // The primary is wrong: the check feed's price, confirmed by the witness.
         t.all(wrong, 150 * P, 150 * P + 1);
         assert_eq!(t.nvda(), Ok(150 * P + 1));
@@ -234,11 +249,110 @@ fn one_wrong_source_never_gets_through() {
         // The check feed is wrong.
         t.all(150 * P, 150 * P + 1, wrong);
         assert_eq!(t.nvda(), Ok(150 * P));
-        // The witness is wrong: it cannot even slow the two signed ones down.
+        // The witness is wrong.
         t.all(150 * P, wrong, 150 * P + 1);
         assert_eq!(t.nvda().map(|p| p / P), Ok(150));
         assert_ne!(t.pick().0, WITNESS);
     }
+    // Far off, whichever it is: two that agree may both be standing still, so no price.
+    for wrong in [1, 90 * P, 146 * P, 154 * P, 1_000 * P, MAX] {
+        for s in [PRIMARY, WITNESS, CHECK] {
+            t.all(150 * P, 150 * P, 150 * P);
+            t.say(s, wrong);
+            assert_eq!(t.nvda(), Err(MISMATCH), "source {s} says {wrong}");
+        }
+    }
+}
+
+/// Trading in one stock is halted while the exchange is open. Chainlink's nodes have no new trades to
+/// report, so both signed prices stand still, confirmed and in perfect agreement. The rest of the
+/// market moves, and so does the halted stock where nobody halts it.
+#[test]
+fn a_halted_stock_has_no_price() {
+    let t = T::new();
+    let halted = OPEN_TS;
+    t.at(OPEN_TS + 2 * HOUR);
+    for s in [PRIMARY, CHECK] {
+        t.say_at(s, 150 * P, halted);
+        t.sources[s as usize].set_moved(&(t.now() - 5));
+    }
+    t.say(WITNESS, 120 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    let v = t.guard.verdict(&t.syms);
+    // What it shows is the pair that is apart.
+    assert_eq!(
+        (v.prices.get(1), v.checks.get(1), v.gaps.get(1)),
+        (Some(150 * P), Some(120 * P), Some(2_000))
+    );
+    assert_eq!(t.pick(), (PRIMARY, WITNESS, ALL));
+    // The stocks that trade keep their price.
+    let aapl = vec![&t.env, symbol_short!("AAPL")];
+    assert_eq!(t.guard.checked_prices(&aapl), vec![&t.env, 300 * P]);
+    // Exactly at the limit it still passes, one basis point on it does not.
+    t.say(WITNESS, 147 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    t.say(WITNESS, 147 * P - P * 15 / 1_000);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    // With no witness there is nothing to see it by. That is what a witness that can only hold back
+    // is for.
+    for (change, want) in [
+        ((|c| c.witness = None) as fn(&mut GuardConfig), Ok(150 * P)),
+        (|c| c.witness_alone = false, Err(MISMATCH)),
+    ] {
+        let t = T::with(change);
+        t.all(150 * P, 120 * P, 150 * P);
+        assert_eq!(t.nvda(), want);
+    }
+}
+
+/// Ten for one: the 24/5 feed prices a token whose worth stays, the exchange's feed the share. In the
+/// evening only the first of them votes, and a witness that counts like it would agree.
+#[test]
+fn a_split_the_feeds_count_differently_stops_the_price() {
+    let t = T::new();
+    for witness in [150 * P, 15 * P] {
+        t.all(150 * P, witness, 15 * P);
+        assert_eq!(t.nvda(), Err(MISMATCH));
+    }
+    t.at(EARLY_TS);
+    t.all(150 * P, 150 * P, 15 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    assert_eq!(t.pick(), (PRIMARY, CHECK, 0b011));
+    // Three for two, and one for four.
+    for check in [100 * P, 600 * P] {
+        t.say(CHECK, check);
+        assert_eq!(t.nvda(), Err(MISMATCH));
+    }
+    // A fall of a quarter after the close is news, not a split.
+    t.all(150 * P, 150 * P, 200 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    // A check feed that has no price at all says nothing about splits.
+    t.say(CHECK, 0);
+    assert_eq!(t.nvda(), Ok(150 * P));
+}
+
+/// A guard whose witness can hold back but not vouch: regular hours only, and no unsigned word can let
+/// a price through.
+#[test]
+fn a_witness_that_only_holds_back() {
+    let t = T::with(|c| c.witness_alone = false);
+    t.all(150 * P, 150 * P, 151 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    assert_eq!(t.pick(), (PRIMARY, CHECK, ALL));
+    // The signed ones a little apart: it cannot say which is right.
+    for witness in [150 * P, 152 * P] {
+        t.all(150 * P, witness, 152 * P);
+        assert_eq!(t.nvda(), Err(MISMATCH));
+    }
+    // Gone, it holds nothing back.
+    t.all(150 * P, 100 * P, 150 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    t.say_at(WITNESS, 100 * P, t.now() - 2 * HOUR);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    // Before 09:30 one signed source is not two.
+    t.at(EARLY_TS);
+    t.all(150 * P, 150 * P, 150 * P);
+    assert_eq!(t.nvda(), Err(STALE));
 }
 const MAX: i128 = i128::MAX;
 
@@ -259,15 +373,18 @@ fn a_witness_in_the_middle_is_not_the_price() {
 #[test]
 fn when_the_signed_sources_disagree_the_witness_settles_it_and_nobody_else_can() {
     let t = T::new();
-    t.all(150 * P, 160 * P, 160 * P);
-    assert_eq!(t.nvda(), Ok(160 * P));
-    t.all(150 * P, 150 * P, 160 * P);
-    assert_eq!(t.nvda(), Ok(150 * P));
+    t.all(1_500 * P, 1_525 * P, 1_525 * P);
+    assert_eq!(t.nvda(), Ok(1_525 * P));
+    t.all(1_500 * P, 1_500 * P, 1_525 * P);
+    assert_eq!(t.nvda(), Ok(1_500 * P));
     // Siding with neither, or gone: no price.
-    t.all(150 * P, 155 * P, 160 * P);
+    t.all(1_500 * P, 1_550 * P, 1_525 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    // Over 2% apart it settles nothing.
+    t.all(1_500 * P, 1_535 * P, 1_535 * P);
     assert_eq!(t.nvda(), Err(MISMATCH));
     let t = T::with(|c| c.witness = None);
-    t.all(150 * P, 160 * P, 160 * P);
+    t.all(1_500 * P, 1_525 * P, 1_525 * P);
     assert_eq!(t.nvda(), Err(MISMATCH));
 }
 
@@ -335,6 +452,32 @@ fn an_unannounced_closure_is_not_trading() {
     t.sources[CHECK as usize].set_moved(&REGULAR_OPEN);
     assert_eq!(t.nvda(), Ok(150 * P));
     assert_eq!(t.pick(), (CHECK, WITNESS, 0b110));
+}
+
+/// And it is no better at 16:00, when regular hours would have ended, or the next morning: the last
+/// move is from before the exchange should have opened.
+#[test]
+fn an_unannounced_closure_lasts_until_something_moves() {
+    let t = T::new();
+    let before = REGULAR_OPEN - 90 * 60;
+    for hours in [0, 3, 6] {
+        t.at(REGULAR_OPEN + hours * HOUR + 1_799);
+        t.all(150 * P, 150 * P, 150 * P);
+        t.sources[PRIMARY as usize].set_moved(&before);
+        t.sources[CHECK as usize].set_moved(&before);
+        assert_eq!(t.nvda(), Err(NOT_TRADING), "{hours} h");
+    }
+    // 16:00, 19:59 and 20:01 New York. The check feed's day is over either way.
+    let close = REGULAR_OPEN + 6 * HOUR + 1_800;
+    for at in [close, close + 4 * HOUR - 60, close + 4 * HOUR + 60] {
+        t.at(at);
+        t.all(150 * P, 150 * P, 150 * P);
+        t.sources[PRIMARY as usize].set_moved(&(at - HOUR).min(REGULAR_OPEN - 1));
+        assert_eq!(t.nvda(), Err(NOT_TRADING), "{at}");
+    }
+    // The next session opens and the first price moves.
+    t.say(PRIMARY, 150 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
 }
 
 #[test]
@@ -510,6 +653,7 @@ impl OddClock {
             closes_at: OPEN_TS + HOUR,
             next_open: 0,
             regular_open: REGULAR_OPEN,
+            last_regular_open: REGULAR_OPEN,
         };
         env.storage().instance().set(&symbol_short!("s"), &s);
     }
@@ -752,7 +896,7 @@ fn absurd_prices_are_disagreements() {
     t.all(i128::MAX, 1, i128::MAX / 2);
     assert_eq!(t.nvda(), Err(MISMATCH));
     t.all(i128::MAX, 150 * P, 150 * P);
-    assert_eq!(t.nvda(), Ok(150 * P));
+    assert_eq!(t.nvda(), Err(MISMATCH));
     t.all(0, -5, 150 * P);
     assert_eq!(t.nvda(), Err(STALE));
     assert_eq!(gap_bps(i128::MAX, 1), u32::MAX);
@@ -761,9 +905,10 @@ fn absurd_prices_are_disagreements() {
 #[test]
 fn a_guard_that_could_not_do_its_job_cannot_be_deployed() {
     type Change = fn(&mut GuardConfig);
-    let bad: [(&str, Change); 14] = [
+    let bad: [(&str, Change); 15] = [
         ("no gap", |c| c.max_gap_bps = 0),
-        ("gap over 100%", |c| c.max_gap_bps = 10_001),
+        ("a gap wider than the spread", |c| c.max_gap_bps = 201),
+        ("spread over 100%", |c| c.max_spread_bps = 10_001),
         ("no confirmation age", |c| c.max_age = 0),
         ("no signed age", |c| c.signed_max_age = 0),
         ("no witness age", |c| c.witness_max_age = 0),

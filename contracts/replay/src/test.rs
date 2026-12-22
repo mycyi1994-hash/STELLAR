@@ -61,7 +61,9 @@ fn setup() -> T {
         let feeds = feeds.map(|(symbol, n)| SignedStock {
             asset: Symbol::new(&env, symbol),
             nodes: Nodes {
+                chain: n["chain"].as_u64().unwrap(),
                 aggregator: fixed(&env, &n["aggregator"]),
+                count: n["count"].as_u64().unwrap(),
                 digest: fixed(&env, &n["digest"]),
                 signers: list(&env, &n["signers"]),
                 need: n["need"].as_u64().unwrap() as u32,
@@ -83,7 +85,9 @@ fn setup() -> T {
             primary: primary.clone(),
             check: check.clone(),
             witness: Some(witness.clone()),
+            witness_alone: true,
             max_gap_bps: 100,
+            max_spread_bps: 200,
             max_age: 300,
             signed_max_age: 93_600,
             witness_max_age: 3_600,

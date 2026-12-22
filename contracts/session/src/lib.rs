@@ -299,6 +299,19 @@ pub fn regular_open(t: u64) -> Option<u64> {
     Some(t - t % 60 - (minute - REGULAR_START) * 60)
 }
 
+/// While the feeds are open at `t`: when regular hours last began in this unbroken stretch, today or
+/// on an earlier day of it. `None` while closed, and before the stretch's first 09:30.
+pub fn last_regular_open(t: u64) -> Option<u64> {
+    let s = status(t);
+    if s.state != State::Open {
+        return None;
+    }
+    let (day, minute) = new_york(t);
+    let day = if minute < REGULAR_START { day - 1 } else { day };
+    // Every day of a stretch is a trading day, except the evening it starts on.
+    Some(instant(day, REGULAR_START)).filter(|o| *o >= s.stretch_open)
+}
+
 #[cfg(test)]
 mod xnys;
 
@@ -347,6 +360,27 @@ mod test {
             early += want_early as u32;
         }
         assert_eq!((holidays, early), (98, 21));
+    }
+
+    /// Half hour by half hour through ten years: the last 09:30 seen since the stretch began.
+    #[test]
+    fn the_last_regular_open_is_the_last_one_that_was_seen() {
+        let (mut last, mut stretch, mut days) = (None, 0, 0);
+        let from = date(FIRST_YEAR, 1, 2) * DAY;
+        for t in (from..date(LAST_YEAR, 12, 30) * DAY).step_by(1_800) {
+            let s = status(t);
+            if s.stretch_open != stretch {
+                (last, stretch) = (None, s.stretch_open);
+            }
+            if regular_open(t) == Some(t) {
+                (last, days) = (Some(t), days + 1);
+            }
+            // The first stretch is entered half-way.
+            if days > 0 || s.stretch_open >= from {
+                assert_eq!(last_regular_open(t), last, "{t}");
+            }
+        }
+        assert!(days > 2_500);
     }
 
     #[test]

@@ -20,6 +20,7 @@ pub struct MarketStatus {
     pub closes_at: u64,
     pub next_open: u64,
     pub regular_open: u64,
+    pub last_regular_open: u64,
 }
 
 /// A source's record of one stock, field for field.

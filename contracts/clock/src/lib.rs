@@ -32,6 +32,9 @@ pub struct MarketStatus {
     /// In regular NYSE hours (09:30 to 16:00 New York, 13:00 on an early close): when they began
     /// today. 0 outside them.
     pub regular_open: u64,
+    /// While open: when regular hours last began in this stretch, today or on an earlier day. 0 before
+    /// the first time. A 24/5 feed that has not moved since then is not trading.
+    pub last_regular_open: u64,
 }
 
 fn to_status(t: u64) -> MarketStatus {
@@ -42,6 +45,7 @@ fn to_status(t: u64) -> MarketStatus {
         closes_at: s.closes_at,
         next_open: s.next_open,
         regular_open: session::regular_open(t).unwrap_or(0),
+        last_regular_open: session::last_regular_open(t).unwrap_or(0),
     }
 }
 
@@ -102,8 +106,10 @@ mod test {
         assert_eq!(s.state, 0);
         assert_eq!(s.stretch_open, 1_797_210_000); // Sunday 13 Dec 20:00 New York
         assert_eq!(s.regular_open, 1_797_345_000); // Tuesday 09:30 New York
-                                                   // A second before it.
-        assert_eq!(c.status_at(&1_797_344_999).regular_open, 0);
+        assert_eq!(s.last_regular_open, 1_797_345_000);
+        // A second before it. Monday's was the last.
+        let s = c.status_at(&1_797_344_999);
+        assert_eq!((s.regular_open, s.last_regular_open), (0, 1_797_258_600));
         // Saturday 19 Dec 2026 15:00 UTC.
         env.ledger().set_timestamp(1_797_692_400);
         assert!(!c.is_open());

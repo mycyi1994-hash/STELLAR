@@ -6,16 +6,19 @@
 //! Chainlink's nodes signed. It has to pass four questions first:
 //!
 //! 1. **Is the market in session?** `MarketClock` knows the calendar. The feeds show the rest: a
-//!    source votes only if some price it carries has moved since the market opened. Chainlink
-//!    renews every price daily, so on a day the exchange stays shut without notice every price
-//!    looks fresh, and none of them moves (`moved_at` in `orbit7-signed`).
+//!    source votes only if some price it carries has moved since the market opened, and the 24/5 feed
+//!    only if one has moved since the exchange last should have. Chainlink renews every price daily,
+//!    so on a day the exchange stays shut without notice every price looks fresh, and none of them
+//!    moves (`moved_at` in `orbit7-signed`).
 //! 2. **Is the price current?** Someone confirmed within `max_age` seconds that it is still the
 //!    source's newest, and it is no older than the source ever lets a price get.
-//! 3. **Does a second source agree?** Two sources are signed: `primary` (24/5) and `check` (regular
+//! 3. **Do the sources agree?** Two sources are signed: `primary` (24/5) and `check` (regular
 //!    New York hours only). A third, `witness`, trades around the clock but nobody signs it. A price
-//!    needs another source within `max_gap_bps`. The witness can confirm or block, and is never the
-//!    price: with three votes the price is the middle one, or the signed one nearest to the middle
-//!    if the middle one is the witness.
+//!    needs another source within `max_gap_bps`, and none that votes further than `max_spread_bps`.
+//!    When one stock is halted its signed prices stand still together while the others move: they
+//!    agree with each other, and the witness is what shows that the price has gone elsewhere.
+//!    The witness can confirm or block, and is never the price: with three votes the price is the
+//!    middle one, or the signed one nearest to the middle if the middle one is the witness.
 //! 4. **Is the dollar still a dollar?** Prices are in US dollars, buyers pay in USDC. A separate
 //!    oracle (Reflector's SEP-40 feed on Stellar) must show USDC within `max_depeg_bps` of $1.
 //!
@@ -23,9 +26,9 @@
 //! key can hold prices back by disagreeing. It can also agree when it should not: outside regular
 //! hours it is the only second source, so whoever holds it can let a signed price through that the
 //! honest witness would have stopped, and in regular hours, when the two signed prices differ by more
-//! than the limit, it decides which of the two is used. Without a witness (`None`) neither is
-//! possible, and there are no prices outside regular hours. The feeds' watchers can stop confirming,
-//! which stops prices.
+//! than the limit, it decides which of the two is used. With `witness_alone` false it can only hold
+//! back, and there are no prices outside regular hours. The feeds' watchers can stop confirming, which
+//! stops prices.
 //! The guard itself has no admin, no upgrade path and no storage beyond its configuration, so a
 //! consumer checks once what it trusts.
 //!
@@ -44,6 +47,10 @@ use soroban_sdk::{
 
 pub const DECIMALS: u32 = 8;
 pub const BPS: i128 = 10_000;
+/// The check feed's last price, voting or not, may not be further than this from the primary's. The two
+/// count a stock split differently (one prices a token that keeps its value, the other the share), and
+/// in the evening the check does not vote. A split of three for two or more is over this.
+pub const SPLIT_BPS: u32 = 3_000;
 
 /// Why a price is refused. The codes match the Orbit7 vault's (which adds its own order errors,
 /// such as 21 `TooSmall`), so a refusal reads the same in both.
@@ -99,6 +106,8 @@ pub struct MarketStatus {
     pub next_open: u64,
     /// When today's regular New York hours began, or 0 outside them.
     pub regular_open: u64,
+    /// While open: when regular hours last began in this stretch, or 0 before the first time.
+    pub last_regular_open: u64,
 }
 
 #[contractclient(name = "ClockClient")]
@@ -115,10 +124,15 @@ pub struct GuardConfig {
     /// A signed feed that moves in regular New York hours only (`orbit7-signed`).
     pub check: Address,
     /// An unsigned market that trades around the clock (`orbit7-witness`), if there is one. Without
-    /// it prices exist in regular hours only, and no unsigned word is involved in any of them.
+    /// it prices exist in regular hours only, and nothing shows that a single stock is halted.
     pub witness: Option<Address>,
+    /// Whether the witness may be the only source that agrees with a price. If not, it can hold a price
+    /// back but never let one through, and prices exist in regular hours only.
+    pub witness_alone: bool,
     /// Largest gap allowed between the price and the source that agrees with it.
     pub max_gap_bps: u32,
+    /// Largest gap allowed between the price and any source that votes.
+    pub max_spread_bps: u32,
     /// A price counts only if it was the source's newest within this many seconds.
     pub max_age: u64,
     /// A signed price may be at most this old. While its market is open, Chainlink renews each one
@@ -320,10 +334,11 @@ fn read(env: &Env, source: &Address, assets: &Vec<Symbol>) -> Option<Vec<Quote>>
 }
 
 /// When source `s`'s market last opened, or None while it is shut. The check feed moves in regular
-/// hours only. The primary must have moved since today's 09:30 as well, once that has passed.
+/// hours only. The primary must have moved since the exchange last should have opened as well: if it
+/// did not open that day, the evening's prices are no better than the afternoon's.
 fn opened(s: u32, m: &MarketStatus) -> Option<u64> {
     let t = match s {
-        PRIMARY => m.stretch_open.max(m.regular_open),
+        PRIMARY => m.stretch_open.max(m.last_regular_open),
         WITNESS => m.stretch_open,
         _ => m.regular_open,
     };
@@ -358,14 +373,41 @@ fn current(cfg: &GuardConfig, s: u32, q: &Quote, m: &MarketStatus, now: u64) -> 
         && q.source_time >= since
 }
 
+/// Two sources and the gap between their prices.
+type Pair = (u32, u32, u32);
+
 /// The vote on one stock among the sources in `mask`: the signed source whose price is used, the
-/// source that agrees with it, and their gap; `None` if no signed source has another within
-/// `max_gap_bps`. A gap that does not fit an i128 is no agreement, never a panic.
-fn vote(cfg: &GuardConfig, q: &[Option<Quote>; 3], mask: u32) -> Option<(u32, u32, u32)> {
-    let price = |s: u32| match q.get(s as usize) {
-        Some(Some(x)) if mask & (1 << s) != 0 => Some(x.price),
-        _ => None,
-    };
+/// source that agrees with it, and their gap. Refused with the pair that is too far apart, or with
+/// `None` if no signed source has another within `max_gap_bps`. A gap that does not fit an i128 is no
+/// agreement, never a panic.
+fn vote(cfg: &GuardConfig, q: &[Option<Quote>; 3], mask: u32) -> Result<Pair, Option<Pair>> {
+    let given = |s: u32| q.get(s as usize).and_then(|x| x.as_ref()).map(|x| x.price);
+    let votes = |s: u32| mask & (1 << s) != 0;
+    let (used, agrees, gap) = nearest_pair(
+        [PRIMARY, WITNESS, CHECK]
+            .map(|s| given(s).filter(|_| votes(s) && (s != WITNESS || cfg.witness_alone))),
+    )
+    .filter(|(_, _, g)| *g <= cfg.max_gap_bps)
+    .ok_or(None)?;
+    for s in [PRIMARY, WITNESS, CHECK] {
+        let limit = match s {
+            _ if votes(s) => cfg.max_spread_bps,
+            CHECK => SPLIT_BPS,
+            _ => continue,
+        };
+        if let (Some(p), Some(x)) = (given(used), given(s).filter(|x| *x > 0)) {
+            let g = gap_bps(p, x);
+            if g > limit {
+                return Err(Some((used, s, g)));
+            }
+        }
+    }
+    Ok((used, agrees, gap))
+}
+
+/// The signed source whose price would be used, the source nearest to it, and their gap.
+fn nearest_pair(votes: [Option<i128>; 3]) -> Option<Pair> {
+    let price = |s: u32| votes.get(s as usize).copied().flatten();
     // The other source nearest to `s`, and how far it is.
     let nearest = |s: u32, others: [u32; 2]| -> Option<(u32, u32)> {
         let p = price(s)?;
@@ -394,9 +436,7 @@ fn vote(cfg: &GuardConfig, q: &[Option<Quote>; 3], mask: u32) -> Option<(u32, u3
     } else {
         [PRIMARY, WITNESS]
     };
-    nearest(used, others)
-        .filter(|(_, g)| *g <= cfg.max_gap_bps)
-        .map(|(s, g)| (used, s, g))
+    nearest(used, others).map(|(s, g)| (used, s, g))
 }
 
 fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pick>) {
@@ -445,10 +485,18 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pi
                 }
             }
         }
+        let voters = match cfg.witness_alone {
+            true => mask,
+            false => mask & !(1 << WITNESS),
+        };
         let (a, b, g) = match vote(cfg, &q, mask) {
-            Some(c) => c,
-            None => {
-                if mask.count_ones() < 2 {
+            Ok(pair) => pair,
+            Err(Some(apart)) => {
+                mismatch = true;
+                apart
+            }
+            Err(None) => {
+                if voters.count_ones() < 2 {
                     stale |= !idle;
                     still |= idle;
                 } else {
@@ -524,7 +572,8 @@ pub struct PriceGuard;
 impl PriceGuard {
     pub fn __constructor(env: Env, cfg: GuardConfig) {
         if cfg.max_gap_bps == 0
-            || cfg.max_gap_bps as i128 > BPS
+            || cfg.max_gap_bps > cfg.max_spread_bps
+            || cfg.max_spread_bps as i128 > BPS
             || cfg.max_age == 0
             || cfg.signed_max_age == 0
             || cfg.max_still == 0

@@ -101,6 +101,17 @@ fn borrows_to_the_limit_and_pays_back() {
     assert_eq!(again.unwrap_err(), Ok(Error::NoLoan.into()));
 }
 
+/// While there is no price a borrower can still make the loan safer, and nothing else.
+#[test]
+fn adding_collateral_needs_no_price() {
+    let t = setup();
+    t.lender.borrow(&t.user, &(4 * D), &(500 * D));
+    t.guard.set(&None);
+    t.lender.borrow(&t.user, &(6 * D), &0);
+    assert_eq!(t.lender.loan(&t.user).shares, 10 * D);
+    assert!(t.lender.try_borrow(&t.user, &0, &1).is_err());
+}
+
 #[test]
 fn negative_amounts_take_nothing_out() {
     let t = setup();
