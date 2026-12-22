@@ -4,7 +4,7 @@ import { ReactNode, RefObject, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel, Hourglass, Info, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Play, Radio, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
-import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
+import { DEPLOY, Fill, Holdings, Market, type Order, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
 import { FILL_DELAY, Guard, Toast, orderNote, until, useNarrow } from "./lib";
 import { cancelLocked, isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
@@ -157,6 +157,45 @@ export const grouped = (raw: string) => {
   return rest.length ? g + "." + rest.join("") : g;
 };
 
+/* What a sell or a cancel needs to say about being paid, shared with Studio's vault page (CustomVault.tsx). */
+export const ADD_USDC = "Add USDC to this account";
+export const NO_USDC = "This account cannot receive USDC yet. Add it first, then sell.";
+export const FILLING = "About to fill, so it cannot be cancelled";
+
+/** A classic account without a USDC trustline cannot be paid: the vault would hand the tokens back.
+ * Found out before a sell is signed; an unreadable account is left to the vault's own refund. */
+export function useNoUsdc(me: Account | null | undefined, selling: boolean) {
+  const [noUsdc, setNoUsdc] = useState(false);
+  useEffect(() => {
+    if (!selling || !me) return;
+    let live = true;
+    me.lacksUsdc().then((x) => live && setNoUsdc(x)).catch(() => {});
+    return () => { live = false; };
+  }, [selling, me]);
+  return [noUsdc, setNoUsdc] as const;
+}
+
+/** Cancel an open order, or collect a parked refund. The dollars of a buy need a USDC trustline to
+ * come back to, so that is added first when it is missing. */
+export async function cancelOrder<T>(me: Account, order: Order, cancel: () => T) {
+  if (order.buy) await me.usdcReady();
+  return cancel();
+}
+
+/** A buy that was refunded but whose dollars could not be delivered: they wait in the vault. */
+export function RefundCard({ amount, busy, disabled, collect }: { amount: bigint; busy: boolean; disabled: boolean; collect: () => void }) {
+  return (
+    <div className="card order">
+      <span className="order-kind">Refund waiting</span>
+      <div className="order-amt">{usd7(amount)}</div>
+      <p className="order-est">This account could not receive its USDC.</p>
+      <button className="order-btn cancel" disabled={disabled} onClick={collect}>
+        {busy ? <LoaderCircle className="spin-ico" size={18} aria-label="Collecting" /> : "Collect refund"}
+      </button>
+    </div>
+  );
+}
+
 /** One trade panel for everyone: the same head, amount, presets, quote and split. Signed out, only the
  * button changes (account creation instead of Buy). */
 function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, start, lead, known = true, wait }: TicketProps) {
@@ -181,16 +220,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
     };
   }, [side, usdIn, sellShares, nav]);
 
-  // A classic account without a USDC trustline cannot be paid: the vault would hand the sMAG7 back.
-  // Found out before a sell is signed; an unreadable account is left to the vault's own refund.
-  const [noUsdc, setNoUsdc] = useState(false);
-  useEffect(() => {
-    if (side !== "sell" || !me || !addUsdc) return;
-    let live = true;
-    me.lacksUsdc().then((x) => live && setNoUsdc(x)).catch(() => {});
-    return () => { live = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [side, me]);
+  const [noUsdc, setNoUsdc] = useNoUsdc(me, side === "sell" && !!addUsdc);
 
   const held = known && !m.nav.live;
   const max = BigInt(DEPLOY.config.max_trade);
@@ -203,7 +233,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   const busyIco = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
   const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
   const needUsdc = !!addUsdc && side === "sell" && noUsdc && !sellErr;
-  const label = needUsdc ? "Add USDC to this account" : side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " " + usd7(usdIn)) : (sellErr ?? (held ? "Queue sell" : "Sell"));
+  const label = needUsdc ? ADD_USDC : side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " " + usd7(usdIn)) : (sellErr ?? (held ? "Queue sell" : "Sell"));
   const invalid = side === "buy" ? !!buyErr : !!sellErr || sellShares === 0n;
   const action = useRef<HTMLDivElement>(null);
   // Arriving from Practice: the practised amount is already set (App's draft); bring this card into view.
@@ -288,7 +318,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
         )}
         <div ref={action} className="ticket-action">{cta}</div>
         <p className="ticket-risk">Not shares. You can lose money.</p>
-        {known ? <p className="order-explainer">{needUsdc ? "This account cannot receive USDC yet. Add it first, then sell." : ticketNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
+        {known ? <p className="order-explainer">{needUsdc ? NO_USDC : ticketNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
       </section>
       <BuyBar target={action} direct={practiceOnly || (!me && !wait)}
         label={practiceOnly ? "Try with $1,000" : wait ?? (me ? (busy ? "Signing…" : label) : createLabel())}
@@ -534,21 +564,10 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
     { icon: <OrbitIcon size={20} />, label: "Filled", state: priceIn ? "now" : "todo" },
   ];
   const cancel = async () => {
-    // The dollars of a buy need a USDC trustline to come back to.
-    const payBack = async (w: acct.Writers) => { if (o.buy) await me.usdcReady(); return w.vault.cancel({ user: me.address }); };
-    if (await act("cancel", payBack, h.parked ? "Refunded" : "Cancelled")) return;
+    if (await act("cancel", (w) => cancelOrder(me, o, () => w.vault.cancel({ user: me.address })), h.parked ? "Refunded" : "Cancelled")) return;
     setAsking(false);
   };
-  if (h.parked) return (
-    <div className="card order">
-      <span className="order-kind">Refund waiting</span>
-      <div className="order-amt">{usd7(o.amount)}</div>
-      <p className="order-est">This account could not receive its USDC.</p>
-      <button className="order-btn cancel" disabled={!!busy} onClick={() => void cancel()}>
-        {busy === "cancel" ? <LoaderCircle className="spin-ico" size={18} aria-label="Collecting" /> : "Collect refund"}
-      </button>
-    </div>
-  );
+  if (h.parked) return <RefundCard amount={o.amount} busy={busy === "cancel"} disabled={!!busy} collect={() => void cancel()} />;
   return (
     <div className="card order">
       <span className="order-kind">{o.buy ? "Buy order" : "Sell order"}</span>
@@ -583,7 +602,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
       ) : (
         <button className="order-btn cancel" disabled={!!busy || filling} onClick={() => { shownAt.current = performance.now(); setAsking(true); }}
           ref={(el) => { if (el && back.current) { back.current = false; el.focus(); } }}>
-          {filling ? "About to fill, so it cannot be cancelled" : "Cancel order"}
+          {filling ? FILLING : "Cancel order"}
         </button>
       )}
     </div>

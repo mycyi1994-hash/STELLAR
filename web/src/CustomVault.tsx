@@ -17,7 +17,8 @@ import {
   txUrl,
   usd7,
 } from "./chain";
-import { marketNotice, nyTime } from "./marketStatus";
+import { cancelLocked, marketNotice, nyTime } from "./marketStatus";
+import { ADD_USDC, FILLING, NO_USDC, RefundCard, cancelOrder, useNoUsdc } from "./trade";
 import { MAX_GAP, short } from "./lib";
 import { BRAND } from "./viz";
 type Snapshot = {
@@ -26,6 +27,7 @@ type Snapshot = {
   symbol: string;
   weights: number[];
   next: number;
+  fillDelay: number;
   risk: { buy_fee_bps: number; sell_fee_bps: number; issue_cap_bps: number; reserve_usd: bigint };
 };
 async function state(id: string, owner: string, ticker: string, address?: string): Promise<Snapshot> {
@@ -54,6 +56,7 @@ async function state(id: string, owner: string, ticker: string, address?: string
     weights: target.result,
     risk: risk.result,
     next: Number(m.pool.last_rebalance) + Number(cfg.result.rebalance_interval),
+    fillDelay: Number(cfg.result.fill_delay),
   };
 }
 const actions = ["Buy", "Sell", "Supply LP", "Withdraw LP"] as const;
@@ -81,6 +84,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
   const [error, fail] = useState("");
   const [readErr, warn] = useState("");
   const [tx, receipt] = useState(launchTx ?? "");
+  const [noUsdc, setNoUsdc] = useNoUsdc(account, action === "Sell");
   const active = useRef(false);
   useEffect(() => {
     active.current = true;
@@ -134,7 +138,7 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
           case "Settle":
             return v.settle({ max: 10 });
           case "Cancel order":
-            return v.cancel({ user });
+            return snap?.h?.order ? cancelOrder(account, snap.h.order, () => v.cancel({ user })) : v.cancel({ user });
           case "Rebalance":
             return v.rebalance();
           case "Pause entries":
@@ -153,10 +157,23 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
       confirm(null);
     }
   }
+  async function addUsdc() {
+    if (!account || busy) return;
+    wait(true);
+    fail("");
+    try {
+      await account.usdcReady();
+      if (active.current) setNoUsdc(false);
+    } catch (e) {
+      fail(plainError(e));
+    } finally {
+      wait(false);
+    }
+  }
   const details =
     snap &&
     (() => {
-      const { m, h, weights, risk, symbol, next } = snap;
+      const { m, h, weights, risk, symbol, next, fillDelay } = snap;
       const status = marketNotice(m, MAX_GAP);
       const unit = action === "Sell" ? symbol : action === "Withdraw LP" ? "LP units" : "USDC";
       const available = h && (action === "Sell" ? h.shares : action === "Withdraw LP" ? h.lp : h.usd);
@@ -168,6 +185,9 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
         (action !== "Buy" || amount <= 1000n * 10000000n) &&
         (!m.pool.paused || action === "Sell" || action === "Withdraw LP") &&
         (action.endsWith("LP") ? m.nav.live : !h.order);
+      // The same rule as the sMAG7 vault: no cancel while the guard passes and the order is about to fill.
+      const filling = !!h?.order && !h.ready && !h.parked && cancelLocked(m.nav, Number(h.order.placed_at), m.now, fillDelay);
+      const needUsdc = action === "Sell" && noUsdc && allowed;
       return (
         <div className="o7-layout">
           <section className="card">
@@ -256,7 +276,11 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
                 <dt>LP units</dt>
                 <dd>{fmt(h.lp, 7, 7)}</dd>
               </dl>
-              {h.order && (
+              {h.order && h.parked && (
+                <RefundCard amount={h.order.amount} busy={busy && !review} disabled={busy || !!review || !!readErr}
+                  collect={() => void submit("Cancel order")} />
+              )}
+              {h.order && !h.parked && (
                 <>
                   <p>
                     Open {h.order.buy ? "buy" : "sell"} · {fmt(h.order.amount, 7, 7)}{" "}
@@ -264,10 +288,10 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
                   </p>
                   <button
                     className="ghost"
-                    disabled={!!review}
+                    disabled={!!review || filling}
                     onClick={() => confirm(h.ready ? "Settle" : "Cancel order")}
                   >
-                    {h.ready ? "Settle" : "Cancel order"}
+                    {h.ready ? "Settle" : filling ? FILLING : "Cancel order"}
                   </button>
                 </>
               )}
@@ -333,6 +357,13 @@ export function CustomVault({ id, owner, ticker, toolbar, launchTx, account, onb
                   </button>
                   <button className="ghost" disabled={busy} onClick={() => confirm(null)}>
                     Go back
+                  </button>
+                </>
+              ) : needUsdc ? (
+                <>
+                  <p>{NO_USDC}</p>
+                  <button className="cta" disabled={busy || !!readErr} onClick={() => void addUsdc()}>
+                    {busy ? "Submitting…" : ADD_USDC}
                   </button>
                 </>
               ) : (

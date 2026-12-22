@@ -16,8 +16,8 @@ test("a deposit preview mints what lp_deposit mints, charges its fee, and values
   assert.equal(d.after, 6_000_652_768n);
 });
 
-test("the first deposit mints 1:1 with no fee; a deficit or an empty pool takes none", () => {
-  assert.deepEqual(lpDeposit({ liability: 0n, lp_equity: 0n, lp_supply: 0n }, 0n, 250_000_000n, 30), { shares: 250_000_000n, fee: 0n, after: 250_000_000n });
+test("the first deposit mints 1:1 less the locked 0.1 share, with no fee; a deficit or an empty pool takes none", () => {
+  assert.deepEqual(lpDeposit({ liability: 0n, lp_equity: 0n, lp_supply: 0n }, 0n, 250_000_000n, 30), { shares: 249_000_000n, fee: 0n, after: 249_000_000n });
   assert.equal(lpDeposit({ ...pool, lp_equity: -1n }, 0n, 250_000_000n, 30).shares, 0n);
   assert.equal(lpDeposit({ ...pool, lp_equity: 0n }, 0n, 250_000_000n, 30).shares, 0n);
   assert.equal(lpDeposit(pool, 0n, 0n, 30).shares, 0n);
