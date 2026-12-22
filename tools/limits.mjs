@@ -15,7 +15,7 @@ import { gapBps, vote } from "../web/src/vote.ts";
 import { deployment } from "./stellar.mjs";
 
 /** `SPLIT_BPS` and `RESTING_AGE` in contracts/guard: how far a signed price that does not vote may be
- *  from the one used, and for how long it counts. */
+ *  from the one used, and for how long Arbitrum's counts. */
 const SPLIT = 3_000;
 const RESTING = 7 * 86_400;
 const secs = (iso) => Math.floor(Date.parse(iso) / 60_000) * 60;
@@ -99,7 +99,7 @@ function replay(l) {
       const fresh = quote.map((q, s) => !!q && t <= q[0] + (s === 1 ? l.witness : l.signed) && (s === 2 || q[0] >= opened));
       const votes = quote.map((q, s) => (fresh[s] && trades[s] ? q[1] : null));
       let { reason, price } = vote(votes, l.gap, l.spread);
-      if (price && [0, 2].some((s) => votes[s] === null && quote[s] && t <= quote[s][0] + RESTING && gapBps(price, quote[s][1]) > SPLIT)) [reason, price, splits] = [9, null, splits + 1];
+      if (price && [0, 2].some((s) => votes[s] === null && quote[s] && (s === 0 || t <= quote[s][0] + RESTING) && gapBps(price, quote[s][1]) > SPLIT)) [reason, price, splits] = [9, null, splits + 1];
       // The contract's own order: a price held only because nothing has moved says so.
       if (reason === 5 && vote(quote.map((q, s) => (fresh[s] && (s !== 2 || regular !== null) ? q[1] : null)), 1e9, 1e9).reason === 0) reason = 24;
       sum[reason] = (sum[reason] ?? 0) + 1;

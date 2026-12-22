@@ -346,6 +346,10 @@ fn a_split_the_primary_does_not_vote_on_yet_stops_the_price() {
     t.sources[PRIMARY as usize].set_moved(&(REGULAR_OPEN - 1));
     assert_eq!(t.nvda(), Err(MISMATCH));
     assert_eq!(t.pick(), (CHECK, PRIMARY, 0b110));
+    // However long it has been silent.
+    t.say_at(PRIMARY, 150 * P, t.now() - RESTING_AGE - 1);
+    t.sources[PRIMARY as usize].set_moved(&(REGULAR_OPEN - 1));
+    assert_eq!(t.nvda(), Err(MISMATCH));
     // Without a split the two are enough.
     t.all(150 * P, 151 * P, 151 * P);
     t.sources[PRIMARY as usize].set_moved(&(REGULAR_OPEN - 1));

@@ -52,12 +52,15 @@ pub const BPS: i128 = 10_000;
 /// A signed feed that does not vote may still not be further than this from the price used. The two
 /// count a stock split differently: the primary prices a token that keeps its value, the check the
 /// share. In the evening the check does not vote, and just after the open the primary may not yet. A
-/// split of two for one or more is over this whatever the stock does that day, one of three for two
-/// unless the stock has also risen by 5%. The other side of it: after a real fall or rise of more than
-/// 30% since the close there is no price until the next open.
+/// split of two for one or more is over this unless the stock also moves by 28% that day, one of three
+/// for two unless it moves by 5%. The other side of it: after a real fall of more than 30% since the
+/// close, or a rise of more than 43%, there is no price until the other feed has moved as well, in the
+/// evening not before the next open.
 pub const SPLIT_BPS: u32 = 3_000;
-/// Seconds after which a price that does not vote says nothing about splits: a feed Chainlink no longer
-/// serves must not hold a stock back for good. Longer than the exchange is ever shut.
+/// Seconds after which the check's price, when it does not vote, says nothing about splits: a check feed
+/// Chainlink no longer serves must not stop the evenings for good. Longer than any holiday. The
+/// primary's has no such limit: without a primary there are no evenings to save, and a split might be
+/// what silenced it.
 pub const RESTING_AGE: u64 = 7 * 86_400;
 
 /// Why a price is refused. The codes match the Orbit7 vault's (which adds its own order errors,
@@ -408,7 +411,8 @@ fn vote(
     for s in [PRIMARY, WITNESS, CHECK] {
         let limit = match s {
             _ if votes(s) => cfg.max_spread_bps,
-            PRIMARY | CHECK if recent(s) => SPLIT_BPS,
+            PRIMARY => SPLIT_BPS,
+            CHECK if recent(s) => SPLIT_BPS,
             _ => continue,
         };
         if let (Some(p), Some(x)) = (given(used), given(s).filter(|x| *x > 0)) {

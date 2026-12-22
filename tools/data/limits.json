@@ -1,12 +1,12 @@
 {
  "window": {
   "from": "2026-08-10T00:00:00.000Z",
-  "to": "2026-12-22T05:39:00.000Z"
+  "to": "2026-12-22T05:44:00.000Z"
  },
  "rounds": {
   "base": 11287,
   "arbitrum": 7947,
-  "binance_candles": 238217
+  "binance_candles": 238224
  },
  "limits": {
   "gap": 100,
@@ -25,7 +25,7 @@
    }
   },
   "extended": {
-   "minutes": 98739,
+   "minutes": 98744,
    "priced_pct": 99.898,
    "refused_pct": {
     "5": 0.033,
@@ -106,7 +106,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 98.467,
     "refused_pct": {
      "5": 0.033,
@@ -186,7 +186,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -266,8 +266,8 @@
     }
    },
    "extended": {
-    "minutes": 98739,
-    "priced_pct": 99.937,
+    "minutes": 98744,
+    "priced_pct": 99.938,
     "refused_pct": {
      "5": 0.033,
      "9": 0.029
@@ -346,8 +346,8 @@
     }
    },
    "extended": {
-    "minutes": 98739,
-    "priced_pct": 99.937,
+    "minutes": 98744,
+    "priced_pct": 99.938,
     "refused_pct": {
      "5": 0.033,
      "9": 0.029
@@ -428,7 +428,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -508,7 +508,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -588,7 +588,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -668,7 +668,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -748,7 +748,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -828,7 +828,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -908,7 +908,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -990,10 +990,10 @@
     }
    },
    "extended": {
-    "minutes": 98739,
-    "priced_pct": 96.796,
+    "minutes": 98744,
+    "priced_pct": 96.797,
     "refused_pct": {
-     "5": 3.138,
+     "5": 3.137,
      "9": 0.066
     }
    },
@@ -1070,7 +1070,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.778,
     "refused_pct": {
      "5": 0.153,
@@ -1150,7 +1150,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -1230,7 +1230,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.9,
     "refused_pct": {
      "5": 0.031,
@@ -1311,7 +1311,7 @@
    }
   },
   "extended": {
-   "minutes": 98739,
+   "minutes": 98744,
    "priced_pct": 0,
    "refused_pct": {
     "5": 100
@@ -1383,12 +1383,12 @@
     }
    },
    "extended": {
-    "minutes": 98739,
-    "priced_pct": 69.187,
+    "minutes": 98744,
+    "priced_pct": 69.188,
     "refused_pct": {
      "5": 0.033,
      "9": 0.064,
-     "24": 30.716
+     "24": 30.715
     }
    },
    "moving_3pct_in_30min": {
@@ -1464,7 +1464,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 96.486,
     "refused_pct": {
      "5": 0.033,
@@ -1545,7 +1545,7 @@
     }
    },
    "extended": {
-    "minutes": 98739,
+    "minutes": 98744,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -1678,7 +1678,7 @@
    "median_usd": 903
   },
   "MSFT": {
-   "no_trade_pct": 26.712,
+   "no_trade_pct": 26.71,
    "median_usd": 48
   },
   "NVDA": {
@@ -1686,7 +1686,7 @@
    "median_usd": 17106
   },
   "AMZN": {
-   "no_trade_pct": 21.511,
+   "no_trade_pct": 21.51,
    "median_usd": 76
   },
   "META": {
@@ -1695,7 +1695,7 @@
   },
   "TSLA": {
    "no_trade_pct": 1.266,
-   "median_usd": 2377
+   "median_usd": 2376
   },
   "GOOGL": {
    "no_trade_pct": 5.023,

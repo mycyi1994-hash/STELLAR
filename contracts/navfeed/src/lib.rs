@@ -4,12 +4,11 @@
 //! contract answers for three kinds of token:
 //!
 //! - **stock tokens**, each listed at deployment with its ticker: the price from PriceGuard, times
-//!   the shares one token stands for. (That price is Coinbase's token's: a share's, times a multiplier
-//!   that grows a little with each dividend, 1.0014 at most in December 2026.) A plain token stands
-//!   for one. A token that collects
-//!   dividends or splits in its own ratio names the contract that reports it (SEP-56's
-//!   `convert_to_assets`), with the lowest and highest ratio this feed will believe. A ratio outside
-//!   them, or a contract that fails, is no price.
+//!   the shares one token stands for. (Mostly that price is Coinbase's token's: a share's, times a
+//!   multiplier that grows a little with each dividend, 1.0014 at most in December 2026.) A plain
+//!   token stands for one. A token that collects dividends or splits in its own ratio names the
+//!   contract that reports it (SEP-56's `convert_to_assets`), with the lowest and highest ratio this
+//!   feed will believe. A ratio outside them, or a contract that fails, is no price.
 //! - **sMAG7** (the vault): the dollars the vault pays for one sMAG7 now (`quote_sell`): NAV less
 //!   the vault's fee, or a pro-rata share of the pool if the pool is ever short. A lender values
 //!   collateral at what it can be redeemed for, never at a NAV the pool cannot pay. Only while

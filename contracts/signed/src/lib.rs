@@ -26,8 +26,8 @@
 //! - **If they cannot**, a watcher announces the new nodes (`propose`). That is so when Chainlink moves a
 //!   feed to another contract, because nothing the nodes sign says which stock the new one is for, and
 //!   when too few of the present nodes stay, or a report now needs fewer signatures than before. The
-//!   announced nodes count only `NODES_DELAY` later, in the open the whole time, and any watcher can
-//!   call it off (`withdraw`). So one honest watcher is
+//!   announced nodes count from their first report made at least `NODES_DELAY` later, in the open the
+//!   whole time, and any watcher can call it off (`withdraw`). So one honest watcher is
 //!   enough to stop a false list. The other side of that: one stolen watcher key can stop a true one,
 //!   and the stock then has no price, never a wrong one. Only if every watcher is dishonest can a false
 //!   list pass, after a week in public, and its nodes could then sign any price.
@@ -377,14 +377,14 @@ fn check(env: &Env, r: &Report) -> Result<(Answer, bool), Error> {
     let context: Bytes = r.context.clone().into();
     let digest = context.slice(0..32);
     let is = |n: &Nodes| digest == Bytes::from(n.digest.clone());
-    let (nodes, next) = if is(&nodes) {
-        (nodes, false)
+    let (nodes, since) = if is(&nodes) {
+        (nodes, None)
     } else {
         let p: Proposal = stored(env, &Key::Next(r.asset.clone())).ok_or(Error::WrongFeed)?;
         if !is(&p.nodes) || env.ledger().timestamp() < p.from {
             return Err(Error::WrongFeed);
         }
-        (p.nodes, true)
+        (p.nodes, Some(p.from))
     };
     let signed_by = signed_by(env, &nodes, r, &context)?;
     let (price, time, round, low, high) =
@@ -395,6 +395,10 @@ fn check(env: &Env, r: &Report) -> Result<(Answer, bool), Error> {
     if time > env.ledger().timestamp() {
         return Err(Error::FromTheFuture);
     }
+    // Reports made before that day are no sign that Chainlink still uses the announced nodes.
+    if since.is_some_and(|from| time < from) {
+        return Err(Error::WrongFeed);
+    }
     let a = Answer {
         price,
         time,
@@ -403,10 +407,11 @@ fn check(env: &Env, r: &Report) -> Result<(Answer, bool), Error> {
         high,
         signed_by,
     };
-    Ok((a, next))
+    Ok((a, since.is_some()))
 }
 
-/// Store every report that is newer than what is stored. Returns how many were.
+/// Store every report that is newer than what is stored. Returns how many were. The first one by
+/// announced nodes also puts them in place of the present ones, newer or not.
 fn take(env: &Env, reports: &Vec<Report>) -> u32 {
     let mut moved: u64 = setting(env, &Key::MovedAt);
     let (before, mut taken) = (moved, 0u32);
@@ -513,8 +518,8 @@ impl SignedFeed {
         s.extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
     }
 
-    /// Post signed reports. Anyone may. Returns how many were newer than the stored prices; the
-    /// rest change nothing. One report that does not verify refuses the whole call.
+    /// Post signed reports. Anyone may. Returns how many were newer than the stored prices; the rest
+    /// change no price. One report that does not verify refuses the whole call.
     pub fn post(env: Env, reports: Vec<Report>) -> u32 {
         take(&env, &reports)
     }

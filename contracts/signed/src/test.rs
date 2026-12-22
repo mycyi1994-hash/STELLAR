@@ -755,18 +755,20 @@ fn new_nodes_count_only_after_the_delay() {
         t.feed.nodes(&tsla).digest,
         BytesN::from_array(&t.env, &[1; 32])
     );
+    let from = NOW + NODES_DELAY;
+    t.env.ledger().set_timestamp(from + 9);
     // Nor may the new nodes sign for a list nobody announced.
-    let b = body(NOW + 4, &[410 * P; 3]);
+    let b = body(from + 4, &[410 * P; 3]);
     let other = t.sign("TSLA", 8, &b, &[&new_keys[0], &new_keys[1]]);
     assert_eq!(t.post(other), Err(Error::WrongFeed));
-    // An old report by the new nodes changes nothing, the list included.
-    assert_eq!(t.post(by_new(1, NOW + 3)), Ok(0));
-    assert_eq!(t.post(by_new(410 * P, NOW + 4)), Ok(1));
+    // A report they made before that day changes nothing.
+    assert_eq!(t.post(by_new(1, from - 1)), Err(Error::WrongFeed));
+    assert_eq!(t.post(by_new(410 * P, from + 4)), Ok(1));
     assert_eq!(
         (t.feed.nodes(&tsla), t.feed.next_nodes(&tsla)),
         (next, None)
     );
-    assert_eq!(t.post(t.tsla(403 * P, NOW + 5)), Err(Error::WrongFeed));
+    assert_eq!(t.post(t.tsla(403 * P, from + 5)), Err(Error::WrongFeed));
     assert_eq!(t.quote().price, 410 * P);
 }
 
@@ -914,6 +916,39 @@ fn a_change_at_the_old_contract_does_not_call_off_a_move() {
         Ok(1)
     );
     assert_eq!(t.feed.nodes(&tsla), p.nodes);
+}
+
+/// An announced list that Chainlink has since replaced again stays announced after the nodes handed over
+/// to the later one. A report from the days it was in use must not bring it back.
+#[test]
+fn a_report_from_before_does_not_bring_back_a_retired_list() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let old = t.feed.nodes(&tsla);
+    let at = |count, list: &[SigningKey]| {
+        let n = Nodes {
+            aggregator: old.aggregator.clone(),
+            count,
+            ..nodes(&t.env, 1, list, 2)
+        };
+        configuration(&t.env, &n)
+    };
+    let retired = keys(40, 5);
+    let ((_, second), (config, third)) = (at(2, &retired), at(3, &t.keys));
+    let report = |n: &Nodes, time, by: &[SigningKey]| {
+        let b = body(time, &[400 * P; 3]);
+        t.sign_under("TSLA", n.digest.to_array(), 9, &b, &[&by[0], &by[1]])
+    };
+    let stale = report(&second, NOW - 1, &retired);
+    t.feed.propose(&t.watcher, &tsla, &second);
+    let from = t.feed.next_nodes(&tsla).unwrap().from;
+    t.env.ledger().set_timestamp(from);
+    t.feed
+        .replace_nodes(&config, &report(&third, from - 2, &t.keys));
+    assert_eq!(t.post(stale), Err(Error::WrongFeed));
+    assert_eq!(t.feed.nodes(&tsla), third);
+    assert_eq!(t.post(report(&third, from - 1, &t.keys)), Ok(1));
 }
 
 /// Whoever holds enough stolen node keys can sign any price, until the watchers' list counts. Keeping
