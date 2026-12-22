@@ -8,8 +8,8 @@ The local simulation runs without a wallet, a market session or an RPC response.
 | --- | --- | --- |
 | Buy sMAG7 | USDC committed | In a fresh $300 LP pool at $100 NAV, a 30 bps fee stays with LPs. A fill above 80% of post-trade LP equity gets a full refund. |
 | Weekend | Sunday 20 Dec 2026, New York time | The continuous feed session starts at 20:00. |
-| One source wrong | Coinbase NVDA price in cents, at Monday 21 Dec 2026 10:30 New York | Three sources vote. Binance and Arbitrum stay at $100. Within 3% Coinbase and Binance agree and Coinbase's price is used; beyond 3% Binance and Arbitrum outvote it at $100.00. **Binance wrong too** moves Binance the other way: beyond 3% no two sources agree and NVDA is held (reason 9). |
-| Price mismatch | NVDA check price in cents | The primary price is $100. The guard truncates the absolute difference divided by the check price to whole basis points, and holds above 300 bps. |
+| One source wrong | Coinbase NVDA price in cents, at Monday 21 Dec 2026 10:30 New York | Three sources vote. Binance and Arbitrum stay at $100. The middle price is used, so NVDA stays at $100.00 wherever Coinbase goes. **Binance wrong too** moves Binance the other way: the middle price is still $100.00 while one of them is within 1% of it, and beyond that no source confirms it and NVDA is held (reason 9). |
+| Price mismatch | NVDA check price in cents | The primary price is $100. The guard truncates the absolute difference divided by the check price to whole basis points, and holds above 100 bps. |
 | Stale price | Minutes from reopening | A confirmation now cannot make a pre-open price usable. |
 | Early close | Thursday 24 Dec 2026, New York time | The session ends at 13:00. |
 | Relayer offline | Seconds since last confirmation | Both feeds must be confirmed within 300 seconds. The older archived test used 60 seconds. |
@@ -44,12 +44,12 @@ node --experimental-strip-types tools/lab.mjs early 780 --submit
 
 ## One source wrong: three fixtures, and the hour of the ledger
 
-The `outvoted` scene creates a third fixture as the guard's `check` input (Arbitrum), so all three sources vote. The fixtures replay Monday 21 Dec 2026 at 10:30 New York, which sets the market state and session start. The check source's vote, however, is gated by the guard on the **testnet ledger's own time** (`orbit7_session::is_regular(now)` in `fresh()`, in both the deployed guard and this repo's newer one), which no fixture can change. So:
+The `outvoted` scene creates a third fixture as the guard's `check` input (Arbitrum), so all three sources vote. The fixtures replay Monday 21 Dec 2026 at 10:30 New York, which sets the market state and session start. The check source's vote, however, is gated by the guard on the **testnet ledger's own time** (`orbit7_session::is_regular(now)` in `fresh()`), which no fixture can change. So:
 
-- In regular NYSE hours (09:30–16:00 New York on trading days) the chain matches the Lab: a wrong Coinbase price beyond 3% is outvoted and NVDA is priced at $100.00.
-- Off-hours, weekends and holidays, Arbitrum sits out. Only Coinbase and Binance vote, so a wrong Coinbase price beyond 3% is held (reason 9), never used. The Lab says so before the run and on the receipt.
+- In regular NYSE hours (09:30–16:00 New York on trading days) the chain matches the Lab: a wrong Coinbase price is outvoted and NVDA is priced at $100.00.
+- Off-hours, weekends and holidays, Arbitrum sits out. Only Coinbase and Binance vote, so a wrong Coinbase price beyond 1% is held (reason 9). Within 1% it is used. The Lab says so before the run and on the receipt.
 
-`labModel.evaluate` mirrors `judge()` (pair order, truncated gap, first source of the agreeing pair prices) and also returns the off-hours answer; the probe reads the verdict's ledger close time, applies `isRegular` (a port of `is_regular`, checked against the Rust function on 58,400 timestamps) and compares the receipt with the matching prediction. When the verdict prices NVDA, the probe also records a `prices` call, whose return value is the agreed price list. The guard copy's config uses `Unpinned` and `Unchecked`, which the deployed guard (no `verdict_and_sources`, single-relayer pins) and this repo's guard both accept.
+`labModel.evaluate` mirrors the guard's `vote()` (the middle of three, the first of two, truncated gap; `web/src/vote.ts`) and also returns the off-hours answer; the probe reads the verdict's ledger close time, applies `isRegular` (a port of `is_regular`, checked against the Rust function on 58,400 timestamps) and compares the receipt with the matching prediction. When the verdict prices NVDA, the probe also records a `checked_prices` call, whose return value is the agreed price list. The guard copy's config uses `Unpinned` and `Unchecked`.
 
 ```sh
 node --experimental-strip-types tools/lab.mjs outvoted 10200 --submit
@@ -57,7 +57,7 @@ node --experimental-strip-types tools/lab.mjs outvoted 11000 --submit
 node --experimental-strip-types tools/lab.mjs outvoted 11000 --both --submit
 ```
 
-Recorded on Sunday 20 Dec 2026 around 13:07 UTC (08:07 New York, off-hours), all matching the prediction:
+The runs below used the guard deployed before 22 Dec 2026, with its 3% limit and pair order. Recorded on Sunday 20 Dec 2026 around 13:07 UTC (08:07 New York, off-hours), all matching the prediction:
 
 | Run | Result | Transactions |
 | --- | --- | --- |
