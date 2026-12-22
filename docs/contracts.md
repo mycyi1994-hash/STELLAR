@@ -199,9 +199,9 @@ Open means the price feeds' week, Sunday 20:00 to Friday 20:00 New York, less NY
 
 ## NavFeed
 
-[`contracts/navfeed`](../contracts/navfeed/src/lib.rs). A SEP-40 oracle for lending pools. No admin. `lastprice(Stellar(token))` gives:
+[`contracts/navfeed`](../contracts/navfeed/src/lib.rs); on testnet, [this file at `e8bd980`](https://github.com/mycyi1994-hash/STELLAR/blob/e8bd980ca71ec80d993474a87fa120d5c88e98a2/contracts/navfeed/src/lib.rs). A SEP-40 oracle for lending pools. No admin. `lastprice(Stellar(token))` gives:
 
-- **a stock token:** the guard's price times the shares one token stands for. (The guard's price is that of Coinbase's token: a share's, times a multiplier that grows a little with each dividend.) A token stands for one share, or for what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment. Each token is listed with what it counts in. After a split the guard's price stays in the unit of Coinbase's token, which keeps its count: `Token` is for a token that does the same. `Share` is for one whose count splits with the share, or whose reported ratio counts the split, and its price is the guard's divided by the ratio the guard has applied (`scales`);
+- **a stock token:** the guard's price times the shares one token stands for. (The guard's price is that of Coinbase's token: a share's, times a multiplier that grows a little with each dividend.) A token stands for one share, or for what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment. Each token is listed with what it counts in. After a split the guard's price stays in the unit of Coinbase's token, which keeps its count: `Token` is for a token that does the same. `Share` is for one whose contract reports today's shares behind it: its price is the guard's divided by the ratio the guard has applied (`scales`), times that report;
 - **sMAG7:** what the vault pays for one now;
 - **a dollar token:** $1.
 
@@ -215,7 +215,7 @@ stellar contract deploy --wasm-hash 7329df910acf28b91dba6003633f2444960eca1b54f8
   --stocks '[{"token":"<your AAPL token>","ticker":"AAPL","shares":"One","unit":"Token"}]'
 ```
 
-`unit` is `Token` for a token that keeps its count through a stock split, and `Share` for one whose count splits with the share. A `Share` token is priced right before a split, and again once both its issuer has changed the count and the guard has taken the ratio; between the two it is off by the split, so hold no loan against it across one ([limits](../SECURITY.md#known-limits)). Run as written on 22 Dec 2026, with our test token: [`CBII…TGND`](https://stellar.expert/explorer/testnet/contract/CBIISOPZOCN767PXBQZV2GJ67OHSZACNFU4V7FHCZ22H2X7YTZTGTGND).
+`unit` is `Token` for a token that keeps its count through a stock split. List only such tokens with this hash. Version 2.0.0 prices a `Share` token by the guard's ratio alone, and the token's own ratio and the guard's do not change at the same moment: between the two it is off by the split. The source in this repository is the next version. It has no price for a `Share` token while only one side has counted a split, in either order, and it is not on testnet, which since 22 Dec 2026 asks more to store new code than a transaction can pay ([limits](../SECURITY.md#known-limits)). Run as written on 22 Dec 2026, with our test token: [`CBII…TGND`](https://stellar.expert/explorer/testnet/contract/CBIISOPZOCN767PXBQZV2GJ67OHSZACNFU4V7FHCZ22H2X7YTZTGTGND).
 
 ## Bundle
 

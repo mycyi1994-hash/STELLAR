@@ -197,7 +197,7 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
         <li className={`gd-check ${cur ? "ok" : "off bare"}`}>
           <span className="gd-dot" role="img" aria-label={cur ? "Pass" : "Closed"}>{TONE_ICON[cur ? "ok" : "off"]}</span>
           <span className="gd-k">US market</span>
-          <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b>{cur && <small className="gd-note"> market open until {nyTime(cur[1]).replace(" New York", "")}</small>}</span>
+          <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b>{cur && <small className="gd-note"> market closes {nyTime(cur[1]).replace(" New York", "")}</small>}</span>
           {cur && <small className="gd-under">{HOURS}</small>}
         </li>
         {["Largest gap", "Last confirmed"].map((k) => (
@@ -308,7 +308,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   // Every fact is in the row's own text (touch has no tooltips).
   const checks: Row[] = [
     g.open
-      ? { k: "US market", v: sessionPart(now), note: `market open until ${nyTime(Number(n.closes_at)).replace(" New York", "")}`, under: HOURS, tone: "ok" }
+      ? { k: "US market", v: sessionPart(now), note: `market closes ${nyTime(Number(n.closes_at)).replace(" New York", "")}`, under: HOURS, tone: "ok" }
       : { k: "US market", v: "Closed", tone: "off", dot: "Closed" },
     g.open
       ? { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: g.gap, meter: gap / limit }

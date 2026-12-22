@@ -1368,6 +1368,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit7-test-types"
+version = "0.1.0"
+dependencies = [
+ "orbit7-always",
+ "orbit7-clock",
+ "orbit7-guard",
+ "orbit7-index",
+ "orbit7-navfeed",
+ "orbit7-oracle",
+ "orbit7-replay",
+ "orbit7-signed",
+ "orbit7-stage",
+ "orbit7-test-feed",
+ "orbit7-witness",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-witness"
 version = "0.1.0"
 dependencies = [

@@ -11,11 +11,14 @@
 //!   feed will believe. A ratio outside them, or a contract that fails, is no price. Each token also
 //!   says what it counts in (`Unit`): the guard's own unit, a token that keeps its value through a
 //!   stock split, or today's shares. For the second, the guard's price is divided by the split the
-//!   guard has applied for that stock (`scales`), so four tokens after a four-for-one split are
-//!   worth what one was before it. That is right before the split, and again once both the issuer
-//!   has changed the count and the guard has taken the ratio. Nothing on chain ties the two, and
-//!   between them the price is off by the split: a pool must hold no loan against such a token
-//!   across a split (SECURITY.md).
+//!   guard has applied for that stock (`scales`), so four shares after a four-for-one split are
+//!   worth what one was before it. Nothing on chain makes the token's ratio and the guard's change
+//!   at the same moment. So such a token has to report its ratio, and its two limits are for that
+//!   ratio in the guard's unit (divided by the same split) and lie closer together than the
+//!   smallest split, three for two. While one of the two has counted a split and the other has
+//!   not, that number is off by the whole split and outside the limits: there is no price, in
+//!   either order, until both have. A token whose own count changes at a split is not listed: a
+//!   pool counts tokens, and no price would put its books right.
 //! - **sMAG7** (the vault): the dollars the vault pays for one sMAG7 now (`quote_sell`): NAV less
 //!   the vault's fee, or a pro-rata share of the pool if the pool is ever short. A lender values
 //!   collateral at what it can be redeemed for, never at a NAV the pool cannot pay. Only while
@@ -140,7 +143,8 @@ pub enum Shares {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Reported {
     pub by: Address,
-    /// The least and the most shares one token can stand for, 7 decimals.
+    /// The least and the most shares one token can stand for, 7 decimals. For a token counted in
+    /// today's shares they are in the guard's unit, and closer together than three for two.
     pub min: i128,
     pub max: i128,
 }
@@ -151,7 +155,7 @@ pub struct Reported {
 pub enum Unit {
     /// The guard's unit: a token that keeps its count and its value through a stock split.
     Token,
-    /// Today's shares: the token's count, or the ratio its contract reports, follows a split.
+    /// Today's shares: the ratio the token's contract reports follows a split.
     Share,
 }
 
@@ -167,18 +171,31 @@ pub struct Stock {
 }
 
 impl Stock {
-    /// Shares behind one token (7 decimals), or None if there is no number to believe.
-    fn per_token(&self, env: &Env) -> Option<i128> {
+    /// Shares behind one token (7 decimals), or None if there is no number to believe. `split` is
+    /// what the guard has applied for the stock, and 1 for a token counted in the guard's unit.
+    fn per_token(&self, env: &Env, split: Split) -> Option<i128> {
         match &self.shares {
             Shares::One => Some(ONE_SHARE),
             Shares::Reported(r) => {
-                match RatioClient::new(env, &r.by).try_convert_to_assets(&ONE_SHARE) {
-                    Ok(Ok(n)) if n >= r.min && n <= r.max => Some(n),
-                    _ => None,
-                }
+                let Ok(Ok(n)) = RatioClient::new(env, &r.by).try_convert_to_assets(&ONE_SHARE)
+                else {
+                    return None;
+                };
+                // The limits are for the ratio in the guard's unit. A split that only the token,
+                // or only the guard, has counted puts it outside them.
+                let unit = n
+                    .checked_mul(i128::from(split.d))?
+                    .checked_div(i128::from(split.n))?;
+                (unit >= r.min && unit <= r.max).then_some(n)
             }
         }
     }
+}
+
+/// Limits closer together than the smallest split, three for two: a ratio within them leaves them
+/// when a split is counted on one side only.
+fn tight(r: &Reported) -> bool {
+    matches!((r.max.checked_mul(2), r.min.checked_mul(3)), (Some(a), Some(b)) if a < b)
 }
 
 /// SEP-40 asset.
@@ -209,7 +226,8 @@ enum Key {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    /// A token listed twice, limits that cannot hold, or a setting that is missing.
+    /// A token listed twice, limits that cannot hold, a token counted in shares that reports no
+    /// ratio or has limits as wide as a split, or a setting that is missing.
     InvalidConfig = 1,
 }
 
@@ -233,7 +251,13 @@ impl NavFeed {
                 .any(|o| o.token == s.token);
             let bad_limits =
                 matches!(&s.shares, Shares::Reported(r) if r.min <= 0 || r.max < r.min);
-            if again || bad_limits || Some(&s.token) == vault.as_ref() || dollars.contains(&s.token)
+            let bad_unit =
+                s.unit == Unit::Share && !matches!(&s.shares, Shares::Reported(r) if tight(r));
+            if again
+                || bad_limits
+                || bad_unit
+                || Some(&s.token) == vault.as_ref()
+                || dollars.contains(&s.token)
             {
                 panic_with_error!(&env, Error::InvalidConfig);
             }
@@ -293,21 +317,20 @@ impl NavFeed {
             return None;
         }
         // The guard's price is a token's that keeps its value through a split. A share is worth
-        // that divided by the split the guard has applied (the header says when that is off).
-        let price = match stock.unit {
-            Unit::Token => v.prices.get(0)?,
-            Unit::Share => {
-                let Ok(Ok(split)) = guard.try_scales(&stock.ticker) else {
-                    return None;
-                };
-                v.prices
-                    .get(0)?
-                    .checked_mul(i128::from(split.check.d))?
-                    .checked_div(i128::from(split.check.n))?
-            }
+        // that divided by the split the guard has applied.
+        let split = match stock.unit {
+            Unit::Token => Split { n: 1, d: 1 },
+            Unit::Share => match guard.try_scales(&stock.ticker) {
+                Ok(Ok(s)) => s.check,
+                _ => return None,
+            },
         };
-        let price = price
-            .checked_mul(stock.per_token(&env)?)?
+        let price = v
+            .prices
+            .get(0)?
+            .checked_mul(i128::from(split.d))?
+            .checked_div(i128::from(split.n))?
+            .checked_mul(stock.per_token(&env, split)?)?
             .checked_div(ONE_SHARE)
             .filter(|p| *p > 0)?;
         // The confirmation time, as for sMAG7: a stock's own round can be hours old and right.

@@ -1,24 +1,34 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
-// The Build tab links ./orbit7-sdk-<version>.tgz in production builds. Pack it into every build's
-// output (a plain `vite build` too), so the link never 404s. Earlier versions are kept in public/, so an
-// install line once given keeps working. `npm pack` runs the SDK's prepack (tsc)
-// and writes only to the output folder; nothing is published.
+// The Build tab links ./orbit7-sdk-<version>.tgz. Every version, the current one too, is a file in
+// public/, so an install line once given keeps working: `npm run keep -w web` packs the current one
+// there, and a test fails while it is missing. A build packs the SDK again (`npm pack` runs its
+// prepack, tsc; nothing is published) and stops if the files inside differ from the kept ones: the
+// SDK changed, so its version has to change too, or it has to be kept again.
 function sdkTarball(): Plugin {
-  let outDir = "dist";
   return {
     name: "orbit7-sdk-tarball",
     apply: "build",
-    configResolved(config) {
-      outDir = resolve(config.root, config.build.outDir);
-    },
     closeBundle() {
-      execFileSync("npm", ["pack", fileURLToPath(new URL("../sdk", import.meta.url)), "--pack-destination", outDir], { stdio: "ignore" });
+      const temp = mkdtempSync(join(tmpdir(), "orbit7-sdk-"));
+      try {
+        const sdk = fileURLToPath(new URL("../sdk", import.meta.url));
+        const out = execFileSync("npm", ["pack", sdk, "--json", "--pack-destination", temp], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+        const name: string = JSON.parse(out)[0].filename;
+        const [fresh, kept] = [join(temp, name), fileURLToPath(new URL(`./public/${name}`, import.meta.url))];
+        const files = (file: string) => execFileSync("tar", ["-tzf", file], { encoding: "utf8" }).split("\n").filter(Boolean).sort();
+        const read = (file: string, path: string) => execFileSync("tar", ["-xOzf", file, path]);
+        const same = existsSync(kept) && files(kept).join() === files(fresh).join() && files(fresh).every((path) => read(kept, path).equals(read(fresh, path)));
+        if (!same) throw new Error(`web/public/${name} is not this SDK: change the SDK's version, or run "npm run keep -w web"`);
+      } finally {
+        rmSync(temp, { recursive: true, force: true });
+      }
     },
   };
 }

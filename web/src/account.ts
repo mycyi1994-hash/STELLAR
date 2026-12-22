@@ -119,6 +119,7 @@ function writersFor(publicKey: string, signTransaction: Signer): LazyWriters {
     contractId,
     networkPassphrase: DEPLOY.passphrase,
     rpcUrl: DEPLOY.rpcUrl,
+    server,
     publicKey,
     signTransaction,
   });

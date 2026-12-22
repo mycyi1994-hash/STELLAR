@@ -19,7 +19,7 @@ By `git blame` on 22 Dec 2026. The holiday table, the script that makes it, the 
 
 | File | Lines from `de11a0a` / now |
 | --- | --- |
-| `contracts/session/src/lib.rs`, the calendar rules | 406 / 613 |
+| `contracts/session/src/lib.rs`, the calendar rules | 405 / 613 |
 | `contracts/session/src/xnys.rs`, holidays 2026–2035 | 124 / 124 |
 | `scripts/xnys_calendar.py`, which generates them | 28 / 28 |
 | `contracts/sep41/src/lib.rs`, the token | 281 / 284 |
@@ -27,7 +27,7 @@ By `git blame` on 22 Dec 2026. The holiday table, the script that makes it, the 
 | `contracts/index/src/test.rs` | 144 / 2,223 |
 | `tools/history.mjs`, which downloads Chainlink's past prices | 104 / 107 |
 | `tools/data/feed-history.json`, what it downloaded (data, not code) | all of it |
-| `web/src/App.tsx` and `web/src/chain.ts`, the app | 31 / 846 |
+| `web/src/App.tsx` and `web/src/chain.ts`, the app | 31 / 847 |
 
 Reproduce: `git blame --line-porcelain HEAD -- <file> | grep -c '^de11a0a'`.
 

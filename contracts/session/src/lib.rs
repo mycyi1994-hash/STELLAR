@@ -3,7 +3,7 @@
 //! The Chainlink NAV feeds that price the index run on the US 24/5 schedule: each NYSE trading
 //! day's session starts at 20:00 New York time the evening before and ends at 20:00 on the day, so
 //! an ordinary week runs without a break from Sunday 20:00 to Friday 20:00 (in
-//! `relayer/data/feed-history.json` every feed reprices within 94 s of the Sunday 20:00 reopening).
+//! `tools/data/feed-history.json` every feed reprices within 94 s of the Sunday 20:00 reopening).
 //! On an NYSE early-close day the session here ends at 13:00, the exchange close, which fails safe.
 //!
 //! NYSE trading days come from the exchange's published rules, not from a list:

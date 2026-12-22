@@ -456,65 +456,15 @@ fn the_vault_is_not_a_stock() {
     register_with(|t| vec![&t.env, stock(&t.env, &t.vault, "AAPL")]);
 }
 
-/// After a split the guard's price stays a token's that kept its value. A token that keeps its
-/// count is worth that; one whose count split with the share is worth it divided by the split.
-/// Here the guard's ratio and the token's count change in the same step. On chain they do not,
-/// and between the two this price is off by the split (SECURITY.md).
-#[test]
-fn a_token_counted_in_shares_is_priced_by_the_split_the_guard_applied() {
-    let t = setup(info(true, 100 * ONE, 0));
-    let guard = FakeGuardClient::new(&t.env, &t.guard);
-    let share = Address::generate(&t.env);
-    let listed = Stock {
-        unit: Unit::Share,
-        ..stock(&t.env, &share, "AAPL")
-    };
-    let args = (
-        None::<Address>,
-        Vec::<Address>::new(&t.env),
-        t.guard.clone(),
-        vec![&t.env, listed, stock(&t.env, &t.aapl, "AAPL")],
-    );
-    let feed = NavFeedClient::new(&t.env, &t.env.register(NavFeed, args));
-    let price = |token: &Address| {
-        feed.lastprice(&Asset::Stellar(token.clone()))
-            .map(|p| p.price)
-    };
-    // No split yet: both are $150.
-    assert_eq!(
-        (price(&share), price(&t.aapl)),
-        (Some(150 * ONE), Some(150 * ONE))
-    );
-    for (n, d, per_share) in [
-        (4, 1, 3_750_000_000),    // four for one
-        (3, 2, 10_000_000_000),   // three for two
-        (1, 10, 150_000_000_000), // one for ten
-        (20, 1, 750_000_000),
-    ] {
-        guard.set_split(&Some(Split { n, d }));
-        assert_eq!(price(&share), Some(per_share), "{n} for {d}");
-        // The token that keeps its count never moves.
-        assert_eq!(price(&t.aapl), Some(150 * ONE));
-    }
-    // A ratio that cannot be, or a guard that will not say: no price for the share, and the other
-    // token is not asked about.
-    guard.set_split(&Some(Split { n: 0, d: 1 }));
-    assert_eq!((price(&share), price(&t.aapl)), (None, Some(150 * ONE)));
-    guard.set_split(&None);
-    assert_eq!((price(&share), price(&t.aapl)), (None, Some(150 * ONE)));
-}
-
-/// A token whose own contract reports today's shares (SEP-56) after a four-for-one split: four
-/// shares, each a quarter of the guard's price. The price does not move.
-#[test]
-fn a_reported_ratio_that_counts_the_split_cancels_it() {
-    let t = setup(info(true, 100 * ONE, 0));
+/// A token counted in today's shares, whose contract reports the ratio, and beside it a token
+/// that keeps its count.
+fn in_shares(t: &T) -> (NavFeedClient<'static>, FakeRatioClient<'static>, Address) {
     let token = t.env.register(FakeRatio, ());
     let listed = Stock {
         shares: Shares::Reported(Reported {
             by: token.clone(),
-            min: ONE_SHARE,
-            max: 25 * ONE_SHARE,
+            min: ONE_SHARE * 9 / 10,
+            max: ONE_SHARE * 13 / 10,
         }),
         unit: Unit::Share,
         ..stock(&t.env, &token, "AAPL")
@@ -523,16 +473,131 @@ fn a_reported_ratio_that_counts_the_split_cancels_it() {
         None::<Address>,
         Vec::<Address>::new(&t.env),
         t.guard.clone(),
-        vec![&t.env, listed],
+        vec![&t.env, listed, stock(&t.env, &t.aapl, "AAPL")],
     );
     let feed = NavFeedClient::new(&t.env, &t.env.register(NavFeed, args));
-    let price = || {
+    let ratio = FakeRatioClient::new(&t.env, &token);
+    ratio.set(&ONE_SHARE);
+    (feed, ratio, token)
+}
+
+/// A split reaches the token's ratio and the guard's at two different moments, and nothing on chain
+/// says which comes first. While only one of them has counted it, a token counted in shares has no
+/// price; before, and once both have, it is worth what it was. The token that keeps its count
+/// never moves.
+#[test]
+fn a_token_counted_in_shares_has_no_price_while_only_one_side_has_counted_a_split() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let guard = FakeGuardClient::new(&t.env, &t.guard);
+    let (feed, ratio, share) = in_shares(&t);
+    let price = |token: &Address| {
         feed.lastprice(&Asset::Stellar(token.clone()))
             .map(|p| p.price)
     };
-    FakeRatioClient::new(&t.env, &token).set(&ONE_SHARE);
-    assert_eq!(price(), Some(150 * ONE));
-    FakeRatioClient::new(&t.env, &token).set(&(4 * ONE_SHARE));
-    FakeGuardClient::new(&t.env, &t.guard).set_split(&Some(Split { n: 4, d: 1 }));
-    assert_eq!(price(), Some(150 * ONE));
+    let (worth, one) = (Some(150 * ONE), Split { n: 1, d: 1 });
+    // (new shares, for old ones): the smallest step, the largest, and a reverse split.
+    for (n, d) in [
+        (3u32, 2u32),
+        (2, 1),
+        (4, 1),
+        (20, 1),
+        (1, 2),
+        (1, 10),
+        (1, 20),
+    ] {
+        let counted = ONE_SHARE * i128::from(n) / i128::from(d);
+        for token_first in [true, false] {
+            ratio.set(&ONE_SHARE);
+            guard.set_split(&Some(one));
+            assert_eq!((price(&share), price(&t.aapl)), (worth, worth));
+            // One side counts the split.
+            if token_first {
+                ratio.set(&counted);
+            } else {
+                guard.set_split(&Some(Split { n, d }));
+            }
+            assert_eq!(
+                (price(&share), price(&t.aapl)),
+                (None, worth),
+                "{n} for {d}, token first: {token_first}"
+            );
+            // Then the other.
+            ratio.set(&counted);
+            guard.set_split(&Some(Split { n, d }));
+            assert_eq!(
+                (price(&share), price(&t.aapl)),
+                (worth, worth),
+                "{n} for {d}"
+            );
+        }
+    }
+}
+
+/// Between splits the ratio may grow with dividends, inside its limits, and the price follows it.
+/// A ratio that cannot be, or a guard that will not say: no price for that token alone.
+#[test]
+fn a_token_counted_in_shares_is_priced_by_its_ratio_and_the_split_the_guard_applied() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let guard = FakeGuardClient::new(&t.env, &t.guard);
+    let (feed, ratio, share) = in_shares(&t);
+    let price = |token: &Address| {
+        feed.lastprice(&Asset::Stellar(token.clone()))
+            .map(|p| p.price)
+    };
+    // 4.2 shares after a four for one, each a quarter of the guard's price: 1.05 of it.
+    ratio.set(&(ONE_SHARE * 42 / 10));
+    guard.set_split(&Some(Split { n: 4, d: 1 }));
+    assert_eq!(price(&share), Some(157_50000000));
+    // Past the upper limit, 1.3 in the guard's unit.
+    ratio.set(&(ONE_SHARE * 53 / 10));
+    assert_eq!((price(&share), price(&t.aapl)), (None, Some(150 * ONE)));
+    ratio.set(&(ONE_SHARE * 4));
+    guard.set_split(&Some(Split { n: 0, d: 1 }));
+    assert_eq!((price(&share), price(&t.aapl)), (None, Some(150 * ONE)));
+    guard.set_split(&None);
+    assert_eq!((price(&share), price(&t.aapl)), (None, Some(150 * ONE)));
+}
+
+fn share_token(t: &T, shares: Shares) -> Vec<Stock> {
+    let listed = Stock {
+        shares,
+        unit: Unit::Share,
+        ..stock(&t.env, &t.aapl, "AAPL")
+    };
+    vec![&t.env, listed]
+}
+
+/// A token whose own count changes at a split tells the feed nothing, and a pool counts tokens.
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_token_counted_in_shares_that_reports_no_ratio_is_refused() {
+    register_with(|t| share_token(t, Shares::One));
+}
+
+/// Limits a three for two fits between would let the price through in the gap.
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_token_counted_in_shares_with_limits_as_wide_as_a_split_is_refused() {
+    register_with(|t| {
+        let by = t.env.register(FakeRatio, ());
+        let (min, max) = (ONE_SHARE, ONE_SHARE * 3 / 2);
+        share_token(t, Shares::Reported(Reported { by, min, max }))
+    });
+}
+
+/// The same limits on a token that keeps its count are its own affair: they are not about splits.
+#[test]
+fn a_token_in_the_guards_unit_may_have_wide_limits() {
+    register_with(|t| {
+        let by = t.env.register(FakeRatio, ());
+        let (min, max) = (ONE_SHARE, ONE_SHARE * 25);
+        let shares = Shares::Reported(Reported { by, min, max });
+        vec![
+            &t.env,
+            Stock {
+                shares,
+                ..stock(&t.env, &t.aapl, "AAPL")
+            },
+        ]
+    });
 }

@@ -1,0 +1,24 @@
+[package]
+name = "orbit7-test-types"
+description = "Tests only: the types our contracts copy from one another are the same on the wire"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+orbit7-always = { path = "../../contracts/always" }
+orbit7-clock = { path = "../../contracts/clock" }
+orbit7-guard = { path = "../../contracts/guard" }
+orbit7-index = { path = "../../contracts/index" }
+orbit7-navfeed = { path = "../../contracts/navfeed" }
+orbit7-oracle = { path = "../../contracts/oracle" }
+orbit7-replay = { path = "../../contracts/replay" }
+orbit7-signed = { path = "../../contracts/signed" }
+orbit7-stage = { path = "../../contracts/stage" }
+orbit7-witness = { path = "../../contracts/witness" }
+orbit7-test-feed = { path = "../feed" }
