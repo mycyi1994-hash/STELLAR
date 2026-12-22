@@ -25,6 +25,7 @@ const local = (name) => new URL(`../target/wasm32v1-none/release/${name}.wasm`, 
 /** The commits the binaries are built from (tools/build-deployed.mjs). */
 const V1 = "f7d79f0";
 const V2 = "e8bd980";
+const V3 = "955f3a3";
 /** Registry name -> versions, oldest first: the binary `npm run build:deployed` leaves, and the
  *  commit it builds it from. */
 const WASMS = {
@@ -35,8 +36,9 @@ const WASMS = {
   "orbit7-vault": [["1.0.0", "orbit7_index", V1]],
   "orbit7-bundle": [["1.0.0", "orbit7_bundle", V1]],
   "orbit7-oracle-adapter": [["1.0.0", "orbit7_oracle", V1]],
-  // 2.0.0 lists what each stock token counts in.
-  "orbit7-nav-feed": [["1.0.0", "orbit7_navfeed", V1], ["2.0.0", "orbit7_navfeed_2", V2]],
+  // 2.0.0 lists what each stock token counts in. 3.0.0 gives a token counted in shares no price
+  // while only one side, the token or the guard, has counted a split.
+  "orbit7-nav-feed": [["1.0.0", "orbit7_navfeed", V1], ["2.0.0", "orbit7_navfeed_2", V2], ["3.0.0", "orbit7_navfeed_3", V3]],
   // The clock that is always open, for assets that trade at every hour.
   "orbit7-always-clock": [["1.0.0", "orbit7_always", V1]],
   // The replay of past moments, and the stand-ins it shows a guard.

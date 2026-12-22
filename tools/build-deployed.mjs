@@ -14,7 +14,12 @@ import { fileURLToPath } from "node:url";
 
 const COMMIT = "f7d79f0f1e41d49c9c0c00193605f9d42718ce5a";
 // NavFeed 2, which lists what each token counts in: the strict pool's feed (22 Dec 2026).
-const LATER = [{ commit: "e8bd980ca71ec80d993474a87fa120d5c88e98a2", wasm: "orbit7_navfeed", as: "orbit7_navfeed_2" }];
+// NavFeed 3, which gives a token counted in shares no price while only one side has counted a
+// split: in the Registry under the same name, read by no pool of ours.
+const LATER = [
+  { commit: "e8bd980ca71ec80d993474a87fa120d5c88e98a2", wasm: "orbit7_navfeed", as: "orbit7_navfeed_2" },
+  { commit: "955f3a37042fa231e07565865874b12f278a22a2", wasm: "orbit7_navfeed", as: "orbit7_navfeed_3" },
+];
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const run = (cmd, args, cwd = ".") => execFileSync(cmd, args, { stdio: "inherit", cwd });

@@ -80,6 +80,13 @@
     "local": "orbit7_navfeed_2",
     "tx": "408f14c4313659ffabafeca34d823c147f01d295553785ba3e6a7f0c1c6ee4f3",
     "commit": "e8bd980"
+   },
+   {
+    "version": "3.0.0",
+    "hash": "6f8d365af9ed29c29826b43fc2034d736b9b08fa68dc9e3222b8ec73968aac30",
+    "local": "orbit7_navfeed_3",
+    "commit": "955f3a3",
+    "tx": "3928758038385fa7e3e9fd88cdafeed9f9918979a03b9c5d012b210be4e13e8a"
    }
   ],
   "orbit7-always-clock": [
@@ -224,7 +231,7 @@
  },
  "author": "GCC3AKFZENEPU5S2M44H3WLAFL64UK7NA6PA2CCCSX3K7WWS4NOBDZIW",
  "deployedByHash": {
-  "note": "A NavFeed deployed from the published hash of orbit7-nav-feed 2.0.0 with the one command in docs/contracts.md, to show that it works. Nothing reads it.",
-  "id": "CBIISOPZOCN767PXBQZV2GJ67OHSZACNFU4V7FHCZ22H2X7YTZTGTGND"
+  "note": "A NavFeed deployed from the published hash of orbit7-nav-feed 3.0.0 with the one command in docs/contracts.md, to show that it works. Nothing reads it.",
+  "id": "CCZA5ZUWDHMQG3EV4S3S2WW6AC56QTP5R32CBFSN2GBLVK6FSFMB2PL7"
  }
 }
