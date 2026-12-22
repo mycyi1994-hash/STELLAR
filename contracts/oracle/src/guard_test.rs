@@ -57,6 +57,7 @@ impl T {
             witness_max_age: WITNESS_MAX_AGE,
             max_still: MAX_STILL,
             dollar: DollarRule::Unchecked,
+            watchers: Vec::new(&env),
         };
         let t = T {
             guard: PriceGuardClient::new(&env, &env.register(PriceGuard, (cfg,))),
