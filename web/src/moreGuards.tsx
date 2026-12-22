@@ -153,7 +153,7 @@ export function RelayerRecord() {
       <div className="gr-body">
         <p className="gr-head">
           <b>{pctText(u.enough_for_a_price.pct)}</b>
-          <span>of open minutes had prices fresh enough for the guard<small>Since {sinceText(u.from)} · {spanText(u.from, u.generated)}</small></span>
+          <span>of open minutes had prices fresh enough for the guard<small>Since {sinceText(u.from)} · {spanText(u.from, u.generated)} · counted {sinceText(u.generated)}</small></span>
         </p>
         <table className="gr-table">
           <thead><tr><th>Source</th><th>Confirmations</th><th>Fresh</th><th>Longest wait</th></tr></thead>

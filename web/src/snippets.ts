@@ -13,7 +13,7 @@ let price = GuardClient::new(env, &guard)
 
 export const TYPESCRIPT = `import { Orbit7 } from "@orbit7/sdk";
 
-const orbit7 = new Orbit7();
+const orbit7 = new Orbit7(); // { strict: true } asks the strict guard
 const nvda = await orbit7.price("NVDA");
 
 if (nvda.ok) console.log(nvda.price);

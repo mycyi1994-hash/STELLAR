@@ -5,7 +5,7 @@ A US stock price on Stellar testnet, or the reason there is none.
 ```js
 import { Orbit7 } from "@orbit7/sdk";
 
-const orbit7 = new Orbit7();
+const orbit7 = new Orbit7(); // { strict: true } asks the strict guard
 const nvda = await orbit7.price("NVDA");
 
 if (nvda.ok) console.log(nvda.price);

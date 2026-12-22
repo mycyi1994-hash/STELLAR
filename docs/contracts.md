@@ -103,7 +103,7 @@ What is left to a watcher: on a day a stock moves by a third within an hour, one
 
 Nobody knows ahead how Binance's token will count a split. So the witness has a ratio of its own, and one announcement names both. The check's goes in on the two signed prices. The witness's goes in only at a moment when the witness votes as well and is within 2% of Coinbase's price under it, as far as it may stand on any other day: with the check's or after it, never before, and never at all if Binance's price does not show it.
 
-Announced between two weeks and one week before the split's day, the stock is without a price only from the split until both signed prices have been renewed after 09:30 that morning, when the posters apply the ratio. On the 24 trading days to 22 Dec 2026 both were renewed 3 minutes after 09:30 in the median, 23 minutes at the 90th percentile, and once only after 284 (a quiet Apple morning). `npm run split` prints the ratios; [`split.yml`](../.github/workflows/split.yml) announces one.
+Announced between two weeks and one week before the split's day, the stock is without a price only from the split until both signed prices have been renewed after 09:30 that morning, when the posters apply the ratio. On the 24 trading days to 22 Dec 2026 both were renewed 3 minutes after 09:30 in the median, 23 minutes at the 90th percentile, and once only after 284 (a quiet Apple morning): `node tools/split-wait.mjs`. `npm run split` prints the ratios; [`split.yml`](../.github/workflows/split.yml) announces one.
 
 ### The limits, measured
 
@@ -172,7 +172,7 @@ Open means the price feeds' week, Sunday 20:00 to Friday 20:00 New York, less NY
 
 [`contracts/navfeed`](../contracts/navfeed/src/lib.rs). A SEP-40 oracle for lending pools. No admin. `lastprice(Stellar(token))` gives:
 
-- **a stock token:** the guard's price times the shares one token stands for. (The guard's price is that of Coinbase's token: a share's, times a multiplier that grows a little with each dividend.) A token stands for one share, or for what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment;
+- **a stock token:** the guard's price times the shares one token stands for. (The guard's price is that of Coinbase's token: a share's, times a multiplier that grows a little with each dividend.) A token stands for one share, or for what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment. After a split the guard's price stays in the unit of Coinbase's token, which keeps its count, so this is right for a token that does the same. One whose count splits with the share, or whose reported ratio counts the split, would be priced that many times too high: NavFeed does not divide by the guard's ratio ([known limit](../SECURITY.md#known-limits));
 - **sMAG7:** what the vault pays for one now;
 - **a dollar token:** $1.
 

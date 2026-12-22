@@ -6,7 +6,8 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 // The Build tab links ./orbit7-sdk-<version>.tgz in production builds. Pack it into every build's
-// output (a plain `vite build` too), so the link never 404s. `npm pack` runs the SDK's prepack (tsc)
+// output (a plain `vite build` too), so the link never 404s. Earlier versions are kept in public/, so an
+// install line once given keeps working. `npm pack` runs the SDK's prepack (tsc)
 // and writes only to the output folder; nothing is published.
 function sdkTarball(): Plugin {
   let outDir = "dist";
