@@ -28,7 +28,9 @@
 .rp-steps button:hover { border-color: var(--muted); }
 .rp-steps button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .rp-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
-.rp-prices dt { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.rp-prices dt { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+/* on a phone the signed source's full name takes the room it needs, so both prices stay on one line */
+@media (max-width: 640px) { .rp-prices { grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; } }
 .rp-prices dt i { width: 14px; height: 0; border-top: 3px solid var(--rp-signed); }
 .rp-prices dt i.seen { border-top: 2px dashed var(--muted); }
 .rp-prices dd { margin: 2px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }

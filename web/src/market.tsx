@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
-import { History, SEEDED, gapLimit, RANGES, Range, SOURCE, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
+import { History, SEEDED, gapLimit, RANGES, Range, SOURCE, SOURCE_NAME, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 import { pnl } from "./portfolio";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
@@ -370,7 +370,7 @@ function stockRows(c: Component, now: number, confirmed: number, p?: Pick): [str
   return [
     ["Weight", `${(c.weight_bps / 100).toFixed(1)}%`, "Share of the index"],
     ["Per sMAG7", usd7(c.value / 10n, 2), "Value of this stock inside one sMAG7"],
-    [`Price · ${by}`, `$${fmt(c.price, 8)}`, "The price in use, signed by Chainlink's nodes"],
+    [`Price · ${by}`, `$${fmt(c.price, 8)}`, `${SOURCE_NAME[p?.price ?? 0]}: the price in use, signed by its nodes`],
     [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "The nearest other source"],
     ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait if this is over ${gapLimit() / 100}%`],
     [`${by} last moved`, `${age(now - Number(c.source_time))} ago`, "When the source itself last published a new price"],

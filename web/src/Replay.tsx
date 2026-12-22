@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpRight, BadgeCheck, CircleSlash, Play, RotateCcw, ShieldCheck } from "lucide-react";
 import data from "../../replays/moments.json";
 import { DEPLOY, contractUrl } from "./units";
+import { SOURCE_NAME } from "./sources";
 import { keyMoment, outcome, seenPrice, signedPrice, story, verdictText, type Incident, type Shown, type SignedReport } from "./replayModel";
 import "./replay.css";
 
@@ -129,8 +130,8 @@ export default function Replay({ start = 0 }: { start?: number }) {
         ))}
       </div>
       <dl className="rp-prices">
-        <div><dt><i className="signed" />Chainlink, signed</dt><dd>${signedPrice(all, m).toFixed(2)}</dd><dd className="rp-note"><BadgeCheck size={14} /> {s ? s.signatures : report.signatures.length} node signatures</dd></div>
-        <div><dt><i className="seen" />Binance</dt><dd>${seenPrice(m).toFixed(2)}</dd><dd className="rp-note">not signed</dd></div>
+        <div><dt><i className="signed" />{SOURCE_NAME[0]}</dt><dd>${signedPrice(all, m).toFixed(2)}</dd><dd className="rp-note"><BadgeCheck size={14} /> {s ? s.signatures : report.signatures.length} node signatures</dd></div>
+        <div><dt><i className="seen" />{SOURCE_NAME[1]}</dt><dd>${seenPrice(m).toFixed(2)}</dd><dd className="rp-note">not signed</dd></div>
       </dl>
       <div className={`rp-verdict ${v ? (s!.reason ? "no" : "yes") : "wait"}`} aria-live="polite">
         {v ? (s!.reason ? <CircleSlash size={22} /> : <ShieldCheck size={22} />) : <ShieldCheck size={22} />}

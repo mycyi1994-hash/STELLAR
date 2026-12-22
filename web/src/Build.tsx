@@ -3,6 +3,7 @@ import { ArrowUpRight, Download } from "lucide-react";
 import { Code } from "./Code";
 import { REPO } from "./Evidence";
 import ERRORS from "./guardErrors";
+import SIGNED from "./signedErrors";
 import { BUNDLE, RUST, TYPESCRIPT } from "./snippets";
 import { CopyButton } from "./ui";
 import { C } from "./units";
@@ -19,6 +20,16 @@ const MEANS: Record<number, string> = {
   14: "Not a price",
   19: "USDC more than 2% off $1",
   24: "Open by the calendar, but nothing trades",
+};
+/** SignedFeed numbers its own errors: its 4 is not the guard's 4. */
+const SIGNED_MEANS: Record<number, string> = {
+  2: "No price for this stock here",
+  3: "A report for another feed",
+  4: "A signature that is not a node's",
+  5: "Too few nodes signed",
+  6: "Not a Chainlink report",
+  7: "Not a price",
+  8: "Signed later than the ledger's time",
 };
 
 export function Build() {
@@ -62,11 +73,24 @@ export function Build() {
 
       <section className="card bd-codes">
         <h2>When there is no price</h2>
-        <dl>
-          {Object.entries(ERRORS).map(([code, name]) => (
-            <div key={code}><dt><b>{code}</b> <code>{name}</code></dt><dd>{MEANS[Number(code)]}</dd></div>
-          ))}
-        </dl>
+        <div className="bd-two">
+          <div>
+            <h3>PriceGuard <small>asked for a price</small></h3>
+            <dl>
+              {Object.entries(ERRORS).map(([code, name]) => (
+                <div key={code}><dt><b>{code}</b> <code>{name}</code></dt><dd>{MEANS[Number(code)]}</dd></div>
+              ))}
+            </dl>
+          </div>
+          <div>
+            <h3>SignedFeed <small>given a report</small></h3>
+            <dl>
+              {Object.entries(SIGNED).map(([code, name]) => (
+                <div key={code}><dt><b>{code}</b> <code>{name}</code></dt><dd>{SIGNED_MEANS[Number(code)]}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </div>
       </section>
     </main>
   );

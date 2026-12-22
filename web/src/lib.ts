@@ -7,8 +7,7 @@ export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
 export const FILL_DELAY = DEPLOY.config.fill_delay;
 /** The guard's gap limit: the price used and the source that agrees must be this close, at every hour. */
 export const MAX_GAP = DEPLOY.guard.max_gap_bps;
-/** Source names in the guard's order: 0 primary, 1 witness, 2 check, 3 none. */
-export const SOURCE = ["Coinbase", "Binance", "Arbitrum", "—"] as const;
+export { FLOOR_USD, HOURS, SOURCE, SOURCE_NAME } from "./sources";
 /** Whether `t` is in regular NYSE hours (09:30 to 16:00 New York, Monday to Friday). Holidays and
  * early closes need no check here: the guard only asks while the market clock says open, and an
  * early close ends the whole session at 13:00. */

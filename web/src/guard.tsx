@@ -5,12 +5,13 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Minus, Moon, Pause, Scale, ShieldCheck, Undo2, X } from "lucide-react";
 import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
-import { Guard, History, RANGES, SOURCE, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, regularHours, until, useNarrow } from "./lib";
+import { FLOOR_USD, Guard, HOURS, History, RANGES, SOURCE, SOURCE_NAME, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, regularHours, until, useNarrow } from "./lib";
 import { Head } from "./ui";
 import { Badge, Pt } from "./viz";
 import { sessionPart } from "./chartTime";
 import { GapChart, GapScale } from "./guardChart";
 import { BlendPool } from "./blend";
+import { MoreGuards, RelayerRecord } from "./moreGuards";
 import { Evidence } from "./Evidence";
 import ERRORS from "./guardErrors";
 
@@ -47,6 +48,25 @@ const savedAt = (h: History) => {
   const t = lastSample(h);
   return `As of ${nyTime(t, { date: Date.now() / 1000 - t > 6 * 86400 })}`;
 };
+
+/** What "confirmed" means, under the row that counts its age: the price's own age is "Signed at". */
+const CONFIRMED = "A watcher's key said it is still Chainlink's newest";
+/** The heads of the two price columns in Prices now, by source: who signs, and which feed. */
+const HEADS: [string, string][] = [["Chainlink", "Coinbase feed"], ["Binance", "not signed"], ["Chainlink", "Arbitrum feed"]];
+/** "Mon 15:55": when Chainlink's nodes signed a price, in New York. A week or older names its date. */
+const signedAt = (t: bigint, now: number) => (t > 0n ? nyTime(Number(t), { date: now - Number(t) > 6 * 86400 }).replace(" New York", "") : "–");
+/** The column heads of Prices now. Before the sources are known, the two price columns are unnamed. */
+function PriceHeads({ price, check }: { price?: number; check?: number }) {
+  const head = (k: number | undefined, none: string) => {
+    const [a, b] = k !== undefined && HEADS[k] ? HEADS[k] : [none, "\u00a0"];
+    return <span>{a}<small>{b}</small></span>;
+  };
+  return (
+    <div className="gap-labels">
+      <span>Stock</span>{head(price, "Price")}<span>Signed at<small>New York</small></span>{head(check, "Check")}<span>Gap</span>
+    </div>
+  );
+}
 
 /** The page title, shared by the live, offline and loading Guard pages. */
 function GuardHead() {
@@ -87,7 +107,9 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
         <Calendar hist={hist} now={now} />
       </div>
       <BlendPool />
+      <MoreGuards />
       <GapHistory hist={hist} now={now} live={maxGap(m) === null ? null : maxGap(m)! / 100} />
+      <RelayerRecord />
       <Proof open={at === "tests"} />
       <Evidence />
     </div>
@@ -107,6 +129,7 @@ export function GuardOffline({ hist, now, children }: { hist: History | null; no
           <Calendar hist={hist} now={now} />
         </div>
         <GapHistory hist={hist} now={now} live={null} />
+        <RelayerRecord />
         <Proof />
         <Evidence />
       </div>
@@ -138,7 +161,9 @@ export function GuardSkeleton({ hist = null, now: given }: { hist?: History | nu
           <Calendar hist={null} now={now} />
         </div>
         <BlendPool />
+        <MoreGuards />
         <GapHistory hist={null} now={now} live={null} />
+        <RelayerRecord />
         <Proof />
         <Evidence />
       </div>
@@ -169,16 +194,18 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
         <Acts />
       </div>
       <ul className="gd-checks" aria-label="Checking prices…">
-        <li className={`gd-check ${cur ? "ok" : "off"} bare`}>
+        <li className={`gd-check ${cur ? "ok" : "off bare"}`}>
           <span className="gd-dot" role="img" aria-label={cur ? "Pass" : "Closed"}>{TONE_ICON[cur ? "ok" : "off"]}</span>
           <span className="gd-k">US market</span>
-          <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b>{cur && <small className="gd-note"> 24/5{"\u00a0"}· {nb(until(cur[1], now))}{"\u00a0"}left</small>}</span>
+          <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b>{cur && <small className="gd-note"> {nb(until(cur[1], now))}{"\u00a0"}left</small>}</span>
+          {cur && <small className="gd-under">{HOURS}</small>}
         </li>
         {["Largest gap", "Last confirmed"].map((k) => (
           <li key={k} className={"gd-check off" + (cur ? "" : " bare")}>
             <span className="gd-dot" role="img" aria-label="Checking">{TONE_ICON.off}</span>
             <span className="gd-k">{k}</span>
             <span className="gd-v">{wait}{!cur && <small className="gd-note sk-hold" aria-hidden>{"\u00a0"}</small>}</span>
+            {cur && k === "Last confirmed" && <small className="gd-under">{CONFIRMED}</small>}
             {cur && <span className="gd-meter" aria-hidden />}
           </li>
         ))}
@@ -200,12 +227,12 @@ function SkGaps({ note }: { note: string }) {
     <div className="card gd-agree gd-sk-gaps" aria-busy="true">
       <Head icon={<Scale size={18} />} title="Prices now" right={<button className="gap-switch" disabled>Show gap bars</button>} />
       <p className="gd-sub sk-note" role="status">{note || "\u00a0"}</p>
-      <div className="gap-labels"><span>Stock</span><span>Price</span><span>Check</span><span>Gap</span></div>
+      <PriceHeads />
       <div className="gaps prices">
         {Object.keys(NAMES).map((sym) => (
           <div key={sym} className="gap-row">
             <b className="gap-sym">{sym}</b>
-            {[0, 1, 2].map((k) => <span key={k} className="gap-val"><span className="sk sk-val" /></span>)}
+            {[0, 1, 2, 3].map((k) => <span key={k} className="gap-val"><span className="sk sk-val" /></span>)}
           </div>
         ))}
       </div>
@@ -268,7 +295,7 @@ function Acts() {
   );
 }
 
-type Row = { k: string; v: string; of?: string; note?: string; tone: Tone; meter?: number; dot?: string };
+type Row = { k: string; v: string; of?: string; note?: string; under?: string; tone: Tone; meter?: number; dot?: string };
 
 function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   const n = m.nav;
@@ -281,13 +308,13 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   // Every fact is in the row's own text (touch has no tooltips).
   const checks: Row[] = [
     g.open
-      ? { k: "US market", v: sessionPart(now), note: `24/5\u00a0· ${nb(until(Number(n.closes_at), now))}\u00a0left`, tone: "ok" }
+      ? { k: "US market", v: sessionPart(now), note: `${nb(until(Number(n.closes_at), now))}\u00a0left`, under: HOURS, tone: "ok" }
       : { k: "US market", v: "Closed", tone: "off", dot: "Closed" },
     g.open
       ? { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: g.gap, meter: gap / limit }
       : { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, note: "last check", tone: "off" },
     g.open
-      ? { k: "Last confirmed", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, tone: g.fresh, meter: fresh / MAX_AGE }
+      ? { k: "Last confirmed", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, under: CONFIRMED, tone: g.fresh, meter: fresh / MAX_AGE }
       : { k: "Last confirmed", v: ageIn(fresh), note: "checked at open", tone: "off" },
   ];
   if (d) checks.push({ k: "USDC", v: `$${(Number(d.price) / 1e8).toFixed(4)}`, of: `$1\u00a0±\u00a0${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT });
@@ -305,7 +332,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
       </div>
       <ul className="gd-checks" aria-label="Guard checks">
         {checks.map((c) => (
-          <li key={c.k} className={`gd-check ${c.tone}${c.meter !== undefined && c.tone !== "off" ? "" : " bare"}`}>
+          <li key={c.k} className={`gd-check ${c.tone}${c.under || (c.meter !== undefined && c.tone !== "off") ? "" : " bare"}`}>
             <span className="gd-dot" role="img" aria-label={c.dot ?? (c.tone === "ok" ? "Pass" : c.tone === "bad" ? "Fail" : c.tone === "warn" ? "Waiting" : "Not checked")}>{TONE_ICON[c.tone]}</span>
             <span className="gd-k">{c.k}</span>
             <span className="gd-v">
@@ -313,6 +340,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
               {c.of && <small> / {c.of}</small>}
               {c.note && <small className="gd-note"> {c.note}</small>}
             </span>
+            {c.under && <small className="gd-under">{c.under}</small>}
             {c.meter !== undefined && c.tone !== "off" && (
               <span className="gd-meter" aria-hidden>
                 <i style={{ width: `${Math.max(2, Math.min(1, c.meter) * 100)}%` }} />
@@ -493,12 +521,12 @@ function GapNow({ m, now }: { m: Market; now: number }) {
       } />
       {shared && (
         <p className="gd-sub">
-          {SOURCE[shared.price]} vs {SOURCE[shared.check]}
-          {shared.spare === 2 && !closed && !regularHours(now) && <> · Arbitrum rests until 09:30</>}
+          {SOURCE_NAME[shared.price]} vs {SOURCE_NAME[shared.check]}
+          {shared.spare === 2 && !closed && !regularHours(now) && <> · Arbitrum feed rests until 09:30</>}
         </p>
       )}
       {prices ? (
-        <div className="gap-labels"><span>Stock</span><span>{shared ? SOURCE[shared.price] : "Price"}</span><span>{shared ? SOURCE[shared.check] : "Check"}</span><span>Gap</span></div>
+        <PriceHeads price={shared?.price} check={shared?.check} />
       ) : (
         <div className="gd-axis" aria-hidden>
           <span />
@@ -520,6 +548,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
               <b className="gap-sym">{c.symbol}</b>
               {prices ? <>
                 <span>${fmt(c.price, 8, 2)}{other && p && <small className="gd-by">{SOURCE[p.price]}</small>}</span>
+                <span className="gd-at">{signedAt(c.source_time, now)}</span>
                 <span>${fmt(c.check_price, 8, 2)}{other && p && <small className="gd-by">{SOURCE[p.check]}</small>}</span>
               </> : <>
                 <span className="gap-bar">
@@ -543,9 +572,9 @@ function Sources() {
   return (
     <div className="gd-srcs">
       <dl aria-label="Price sources">
-        <div><dt>Coinbase</dt><dd>signed by Chainlink's nodes on Base</dd></div>
-        <div><dt>Arbitrum</dt><dd>signed by Chainlink's nodes, regular hours</dd></div>
-        <div><dt>Binance</dt><dd>not signed: confirms or blocks, never the price</dd></div>
+        <div><dt>Coinbase feed</dt><dd>signed by Chainlink's nodes on Base</dd></div>
+        <div><dt>Arbitrum feed</dt><dd>signed by Chainlink's nodes, regular hours</dd></div>
+        <div><dt>Binance</dt><dd>not signed: confirms or blocks, never the price</dd><dd>no vote under ${FLOOR_USD} traded in the hour</dd></div>
       </dl>
     </div>
   );

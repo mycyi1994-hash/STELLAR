@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { ArrowUpRight, BadgeCheck, CircleSlash, FileSignature } from "lucide-react";
 import data from "../../replays/moments.json";
 import { C, contractUrl } from "./units";
+import SIGNED from "./signedErrors";
 import { altered, signedPrice, type Incident, type SignedReport } from "./replayModel";
 import "./replay.css";
 
@@ -32,7 +33,7 @@ export default function Forge() {
       const r = await verify(event.symbol, i > 0 ? altered(report, TRIES[i].price) : report);
       next = r.ok
         ? { ok: true, word: "Accepted", why: `${r.signatures} Chainlink nodes signed $${r.price.toFixed(2)}` }
-        : { ok: false, word: "Refused", why: r.code === 4 ? "Error 4: the nodes did not sign this price" : `Error ${r.code}` };
+        : { ok: false, word: "Refused", why: `SignedFeed error ${r.code} · ${SIGNED[r.code] ?? "Unknown"}` + (r.code === 4 ? ": the nodes did not sign this price" : "") };
     } catch {
       next = "down";
     }

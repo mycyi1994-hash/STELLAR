@@ -6,6 +6,7 @@ import {
   Plus, ReceiptText, Scale, ShieldCheck, TestTubes,
 } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
+import { HOURS } from "./sources";
 import { Boundary } from "./Boundary";
 import { Code } from "./Code";
 import { RUST } from "./snippets";
@@ -62,7 +63,8 @@ export default function Home() {
         <div className="hero-copy">
           <span className="hero-tag"><i />Stellar testnet · no real money</span>
           <h1><span className="nowrap">Stock prices</span> <span className="nowrap"><u>even we can't fake</u>.</span></h1>
-          <p className="hero-sub">Chainlink's nodes sign each price. A Stellar contract checks the signatures and asks a second source. If they disagree, your app gets no price.</p>
+          <p className="hero-cond">A price needs the signatures of Chainlink's nodes. Our keys cannot make them. What our keys can do is hold a price back.</p>
+          <p className="hero-sub">A Stellar contract checks the signatures and asks a second source. If they disagree, your app gets no price.</p>
           <div className="hero-actions">
             <a className="home-cta" href="#build">Use it in your app <ArrowRight size={14} /></a>
             <a className="home-ghost" href="#guard">See live prices</a>
@@ -92,7 +94,7 @@ export default function Home() {
         <div className="how">
           <How icon={<BadgeCheck size={20} />} title="Signed">At least 4 of 10 Chainlink nodes signed it. The contract checks each signature itself.</How>
           <How icon={<Scale size={20} />} title="Agreed">A second source is within {LIMIT}, and none is over {DEPLOY.guard.max_spread_bps / 100}% away.</How>
-          <How icon={<Clock size={20} />} title="In session">The US market is open and prices are moving.</How>
+          <How icon={<Clock size={20} />} title="In session">The US market is open and prices are moving.<small>{HOURS}</small></How>
         </div>
       </section>
 
@@ -179,7 +181,7 @@ function Row({ icon, title, href }: { icon: ReactNode; title: string; href: stri
 }
 
 const FAQ: [string, string][] = [
-  ["Can you change a price?", "Not on our own word. The contract takes a price only with the signatures of Chainlink's nodes, and it has no admin. If Chainlink replaces its nodes, the old ones sign for the new. When they cannot, one of our two keys can name them, after a week in public, and the other can stop it. We can also stop confirming prices. Then there are none, for anyone."],
+  ["Can you change a price?", "Not on our own word. The contract takes a price only with the signatures of Chainlink's nodes, and it has no admin. If Chainlink replaces its nodes, the old ones sign for the new. When they cannot, one of our two keys can announce new nodes, a week ahead and in public. The present nodes' next signed report calls that off, and so can our other key. We can also stop confirming prices. Then there are none, for anyone."],
   ["What if the nodes sign a wrong price?", `It has happened: the replay above shows two. The contract compares each price with a second source and gives none when they are too far apart.`],
   ["What is the second source?", "In New York hours, Chainlink's feed on Arbitrum, also signed, and Binance's stock tokens. Outside them only Binance, whose prices nobody signs. We copy them. They can hold a price back but never set one. If someone stole that key, they could hold prices back, or wave through a wrong price that Chainlink's nodes had signed."],
   ["When is there no price?", "On weekends and NYSE holidays, when a stock is halted or prices stand still, when sources disagree, and when the dollar oracle is off its peg."],

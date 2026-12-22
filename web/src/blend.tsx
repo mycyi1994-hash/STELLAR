@@ -2,7 +2,7 @@
 // NavFeed for sMAG7's price; NavFeed has none while the guard refuses, and then Blend lends nothing.
 import { useEffect, useState } from "react";
 import { ArrowRight, ExternalLink, Landmark } from "lucide-react";
-import { BLEND, C, contractUrl, fmt, reader, usd7 } from "./chain";
+import { BLEND, C, DEPLOY, contractUrl, fmt, reader, usd7 } from "./chain";
 import { Head } from "./ui";
 import { BlendReserve, aprText, borrowApr } from "./portfolioModel";
 
@@ -36,8 +36,8 @@ export function BlendPool() {
     return () => { on = false; clearInterval(t); };
   }, []);
   const v = (x: string) => (r ? x : down ? "–" : <span className="sk sk-val" />);
-  const facts: [string, string][] = [
-    ["Price it reads", r?.price ? `$${fmt(r.price, 8)}` : "None"],
+  const facts: [string, string, string?][] = [
+    ["Price it reads", r?.price ? `$${fmt(r.price, 8)}` : "None", `index price less the ${(DEPLOY.config.fee_bps / 100).toFixed(2)}% exit fee`],
     ["USDC supplied", r ? usd7(r.supplied, 0) : ""],
     ["USDC lent out", r ? usd7(r.borrowed) : ""],
     ["sMAG7 as collateral", r ? fmt(r.posted, 7) : ""],
@@ -53,7 +53,7 @@ export function BlendPool() {
       <p className="gd-sub" role="status">
         {!r ? (down ? "The pool could not be read." : "\u00a0") : r.price ? "Lends test USDC against sMAG7, our demo index." : "No price now, so Blend lends nothing against sMAG7."}
       </p>
-      <dl>{facts.map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{v(x)}</dd></div>)}</dl>
+      <dl>{facts.map(([k, x, cap]) => <div key={k}><dt>{k}</dt><dd>{v(x)}{cap && <small>{cap}</small>}</dd></div>)}</dl>
       <a className="text-link" href="#portfolio">Borrow with a test account <ArrowRight size={15} aria-hidden /></a>
     </section>
   );

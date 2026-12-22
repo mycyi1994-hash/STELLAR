@@ -28,3 +28,13 @@
   .app[data-tab="build"] .bd-codes { padding: 18px; }
 }
 @media (max-width: 520px) { .app[data-tab="build"] .bd-codes dl > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* the codes of both contracts, side by side: the same number means different things */
+.app[data-tab="build"] .bd-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; }
+.app[data-tab="build"] .bd-two h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.app[data-tab="build"] .bd-two h3 small { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.app[data-tab="build"] .bd-two dl > div { grid-template-columns: 170px minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .app[data-tab="build"] .bd-two { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+}
+@media (max-width: 520px) { .app[data-tab="build"] .bd-two dl > div { grid-template-columns: minmax(0, 1fr); } }

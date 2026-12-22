@@ -158,3 +158,12 @@ a.how-card:hover { border-color: var(--line-strong, var(--line)); }
   .home-top .brand span { font-size: 18px; }
   .home-sec h2, .home-final h2 { font-size: var(--t-xl); }
 }
+
+/* what "even we can't fake" rests on, under the headline; the hours behind "open" */
+.hero-cond { margin: 22px 0 0; max-width: 520px; color: var(--text); font-size: var(--t-m); font-weight: 600; line-height: 1.45; }
+.hero-cond + .hero-sub { margin-top: 10px; }
+.how-card small { display: block; margin-top: 8px; font-size: var(--t-s); font-weight: 600; }
+@media (max-width: 640px) {
+  .hero-cond { margin-top: 14px; font-size: 15px; }
+  .hero-cond + .hero-sub { margin-top: 8px; }
+}
