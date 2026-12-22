@@ -365,17 +365,31 @@ fn a_daily_renewal_is_not_a_move_whatever_its_price() {
     assert_eq!(confirm(400 * P, NOW - 60), 1);
     assert_eq!(t.post(t.tsla(401 * P, renewal)), Ok(1));
     assert_eq!((t.quote().price, t.feed.moved_at()), (401 * P, 0));
-    // A second less than `RENEWAL` after its last round, a change is a move.
-    let open = renewal + RENEWAL;
-    t.env.ledger().set_timestamp(open);
-    assert_eq!(confirm(401 * P, renewal), 1);
-    t.post(t.tsla(402 * P, open - 1)).unwrap();
-    assert_eq!(t.feed.moved_at(), open - 1);
-    // Exactly `RENEWAL` after it is a renewal again.
-    t.env.ledger().set_timestamp(open - 1 + RENEWAL);
-    assert_eq!(confirm(402 * P, open - 1), 1);
-    t.post(t.tsla(403 * P, open - 1 + RENEWAL)).unwrap();
-    assert_eq!(t.feed.moved_at(), open - 1);
+}
+
+/// Just outside that margin a change is a move: before it, on an ordinary day, and after it, when the
+/// market reopens on a feed that renews nothing over the weekend.
+#[test]
+fn a_change_well_before_or_after_24_hours_is_a_move() {
+    for (after, moves) in [
+        (RENEWAL - RENEWAL_MARGIN - 1, true),
+        (RENEWAL - RENEWAL_MARGIN, false),
+        (RENEWAL + RENEWAL_MARGIN, false),
+        (RENEWAL + RENEWAL_MARGIN + 1, true),
+        (55 * 3_600, true),
+    ] {
+        let t = T::new();
+        t.env.mock_all_auths();
+        t.post(t.tsla(400 * P, NOW)).unwrap();
+        // The watcher says so until a second before: the change is no older than that.
+        let at = NOW + after;
+        t.env.ledger().set_timestamp(at - 1);
+        t.feed
+            .confirm(&t.watcher, &Vec::new(&t.env), &t.newest(400 * P, NOW));
+        t.env.ledger().set_timestamp(at);
+        t.post(t.tsla(401 * P, at)).unwrap();
+        assert_eq!(t.feed.moved_at(), if moves { at - 1 } else { 0 });
+    }
 }
 
 /// What is stored outlives the month without anyone paying for it apart from those who use it.

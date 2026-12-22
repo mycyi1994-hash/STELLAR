@@ -30,8 +30,9 @@
 //! report alone does not show that the market is trading: 24 hours after a stock's last round,
 //! Chainlink makes another whether the exchange is open or not. On Arbitrum that daily renewal often
 //! brings a price a few hundredths of a percent off, the closing price instead of the last step before
-//! it. So a change `RENEWAL` or more after the round before it is not counted as a move. A change
-//! that counts happened somewhere between the last moment the old price was known to be the newest and
+//! it. So a change that comes 24 hours after the round before it is not counted as a move. (On Base
+//! nothing is renewed while the market is shut, and the first change after a weekend, days after the
+//! last round, does count.) A change that counts happened somewhere between the last moment the old price was known to be the newest and
 //! the new report. The feed takes the earlier of the two: a report nobody posted yesterday must not
 //! look like a move today.
 #![no_std]
@@ -48,9 +49,10 @@ pub const MAX_PRICE: i128 = 100_000_000_000_000_000;
 pub const NODES_DELAY: u64 = 3 * 86_400;
 /// Chainlink's off-chain reporting protocol allows at most this many nodes.
 pub const MAX_NODES: u32 = 31;
-/// Chainlink renews every price 24 hours after its last round. A changed price that comes this many
-/// seconds after the last round, or more, is such a renewal and does not show that the market trades.
-pub const RENEWAL: u64 = 23 * 3_600;
+/// Chainlink renews a price this many seconds after its last round, a few minutes late at most. A
+/// changed price that comes within `RENEWAL_MARGIN` of it does not show that the market trades.
+pub const RENEWAL: u64 = 24 * 3_600;
+pub const RENEWAL_MARGIN: u64 = 1_800;
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND: u32 = 500_000;
 
@@ -383,8 +385,10 @@ fn take(env: &Env, reports: &Vec<Report>) -> u32 {
                 });
             }
         }
-        let trade =
-            |q: &Quote| q.price != a.price && a.time.saturating_sub(q.source_time) < RENEWAL;
+        let trade = |q: &Quote| {
+            let after = a.time.saturating_sub(q.source_time);
+            q.price != a.price && after.abs_diff(RENEWAL) > RENEWAL_MARGIN
+        };
         if let Some(q) = last.filter(trade) {
             moved = moved.max(q.checked_at.min(a.time));
         }
