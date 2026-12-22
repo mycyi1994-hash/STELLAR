@@ -179,7 +179,7 @@ function Row({ icon, title, href }: { icon: ReactNode; title: string; href: stri
 }
 
 const FAQ: [string, string][] = [
-  ["Can you change a price?", "Not on our own word. The contract takes a price only with the signatures of Chainlink's nodes, and it has no admin. If Chainlink moves a feed to another contract, two of our keys can name its new nodes, and that takes a week in public. We can also stop confirming prices. Then there are none, for anyone."],
+  ["Can you change a price?", "Not on our own word. The contract takes a price only with the signatures of Chainlink's nodes, and it has no admin. If Chainlink replaces its nodes, the old ones sign for the new. When they cannot, one of our two keys can name them, after a week in public, and the other can stop it. We can also stop confirming prices. Then there are none, for anyone."],
   ["What if the nodes sign a wrong price?", `It has happened: the replay above shows two. The contract compares each price with a second source and gives none when they are too far apart.`],
   ["What is the second source?", "In New York hours, Chainlink's feed on Arbitrum, also signed, and Binance's stock tokens. Outside them only Binance, whose prices nobody signs. We copy them. They can hold a price back but never set one. If someone stole that key, they could hold prices back, or wave through a wrong price that Chainlink's nodes had signed."],
   ["When is there no price?", "On weekends and NYSE holidays, when a stock is halted or prices stand still, when sources disagree, and when the dollar oracle is off its peg."],

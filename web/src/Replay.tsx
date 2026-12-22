@@ -123,13 +123,11 @@ export default function Replay({ start = 0 }: { start?: number }) {
       </header>
       <p className="rp-line">{story(all, e).line}</p>
       <Curves e={e} at={now} />
-      {e.moments.length > 1 && (
-        <div className="rp-steps" role="group" aria-label="Moment" style={{ gridTemplateColumns: `repeat(${e.moments.length}, 1fr)` }}>
-          {e.moments.map((x, k) => (
-            <button key={x.name} type="button" aria-pressed={k === i} onClick={() => pick(k)}><span>{NAMES[x.name]}</span><small>{clock(x.at)}</small></button>
-          ))}
-        </div>
-      )}
+      <div className="rp-steps" role="group" aria-label="Moment" style={{ gridTemplateColumns: `repeat(${e.moments.length}, 1fr)` }}>
+        {e.moments.map((x, k) => (
+          <button key={x.name} type="button" aria-pressed={k === i} onClick={() => pick(k)}><span>{NAMES[x.name]}</span><small>{clock(x.at)}</small></button>
+        ))}
+      </div>
       <dl className="rp-prices">
         <div><dt><i className="signed" />Chainlink, signed</dt><dd>${signedPrice(all, m).toFixed(2)}</dd><dd className="rp-note"><BadgeCheck size={14} /> {s ? s.signatures : report.signatures.length} node signatures</dd></div>
         <div><dt><i className="seen" />Binance</dt><dd>${seenPrice(m).toFixed(2)}</dd><dd className="rp-note">not signed</dd></div>

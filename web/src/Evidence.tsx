@@ -2,7 +2,7 @@
 // every contract with its source.
 import { useEffect, useRef, useState } from "react";
 import { Check, Code2, ExternalLink, LoaderCircle, ScanSearch, X } from "lucide-react";
-import { BLEND, C, contractUrl } from "./chain";
+import { BLEND, C, DEPLOY, contractUrl } from "./chain";
 import type { Compared } from "./compare";
 import { nyTime } from "./lib";
 import { Head } from "./ui";
@@ -19,6 +19,7 @@ const CONTRACTS: [name: string, what: string, id: string, path: string][] = [
   ["Bundle", "Prices and your call together", C.bundle, "contracts/bundle"],
   ["Vault", "sMAG7 index", C.vault, "contracts/index"],
   ["NavFeed", "sMAG7 price for lenders", BLEND.navfeed, "contracts/navfeed"],
+  ["Replay", "Past prices, judged again", DEPLOY.replay.replay, "contracts/replay"],
 ];
 
 export function Evidence() {
