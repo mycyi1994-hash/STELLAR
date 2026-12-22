@@ -116,7 +116,7 @@ line(same(numbers(again), numbers(live)), "the replay's guard has the same rules
 const NAMES = ["Coinbase", "Binance", "Arbitrum", "none"];
 const [v, picks] = (await guard.verdict_and_sources({ assets: SYMBOLS })).result;
 console.log(`  market ${stateText(v.market.state)}; ${v.reason ? `refuses, #${v.reason}: ${explainCode(v.reason)}` : "prices pass"}`);
-picks.forEach((p, i) => console.log(`  ${SYMBOLS[i].padEnd(6)}${usd(v.prices[i]).padStart(9)}  price from ${NAMES[p.price]}, agreed by ${NAMES[p.check]}`));
+picks.forEach((p, i) => console.log(`  ${SYMBOLS[i].padEnd(6)}${usd(v.prices[i]).padStart(9)}  ${v.reason ? `shown by ${NAMES[p.price]}, agreed by none that can vote` : `price from ${NAMES[p.price]}, agreed by ${NAMES[p.check]}`}`));
 if (d.guard.dollar.Checked) {
   const q = (await guard.dollar()).result;
   console.log(`  USDC $${(Number(q.price) / 1e8).toFixed(4)} on Reflector`);
@@ -142,7 +142,7 @@ if (d.open) {
   const [o, sources] = (await open.verdict_and_sources({ assets: d.open.assets })).result;
   const WHO = ["Chainlink", "Reflector", "RedStone", "none"];
   console.log(`  ${o.reason ? `refuses, #${o.reason}: ${explainCode(o.reason)}` : "prices pass"}`);
-  sources.forEach((p, i) => console.log(`  ${d.open.assets[i].padEnd(6)}${`$${(Number(o.prices[i]) / 1e8).toFixed(4)}`.padStart(12)}  price from ${WHO[p.price]}, agreed by ${WHO[p.check]}`));
+  sources.forEach((p, i) => console.log(`  ${d.open.assets[i].padEnd(6)}${`$${(Number(o.prices[i]) / 1e8).toFixed(4)}`.padStart(12)}  ${o.reason ? `shown by ${WHO[p.price]}, agreed by none that can vote` : `price from ${WHO[p.price]}, agreed by ${WHO[p.check]}`}`));
   if (blend?.open?.pool) {
     const cfg = (await (await client(d, blend.open.pool)).get_config()).result;
     line(cfg.oracle === blend.open.navfeed, `Blend pool ${blend.open.pool} lends against XLM at that price`);
