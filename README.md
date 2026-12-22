@@ -32,6 +32,8 @@ npm run moments
 
 All but the last work at any hour. The market is open from Sunday 20:00 to Friday 20:00 New York, NYSE holidays excepted (25 Dec, 1 Jan).
 
+**Testnet's storage price.** Stellar prices new storage by how full the network's state is. Past the target that price has no ceiling, and a transaction's fee field ends at 429 XLM. Testnet passed its target on 22 Dec 2026: at 18:35 UTC one kB of new contract data cost 44 XLM for its first week, 443 times the price at the target, and the state was still growing. `npm run rent` reads it from the ledger now. Reading a price costs nothing and the relayers' posts cost what they always did, so the guard, the replay and every check above are as before. What stores new data costs test XLM by the hundred: an order 118 and a new loan on Blend 242, both charged at 18:12 UTC. Past 429 nobody can send it, whatever they hold. The app and `npm run demo` then say "Testnet asks … XLM to store this" and send nothing, and Practice still shows the whole flow.
+
 ## In your contract
 
 ```rust

@@ -3,8 +3,11 @@
 // closed (or no two price sources agree) the order cannot fill, so the test places it and
 // cancels it instead, and checks the dollars come back. Stale prices during market hours fail the
 // test: that means the relayer is down. The two trading tests put real orders on the shared testnet
-// vault, so CI runs them on the weekday schedule and by hand only (E2E_TRADE=0 skips them).
-import { expect, test, type Page } from "@playwright/test";
+// vault, so CI runs them on main, on the weekday schedule and by hand only (E2E_TRADE=0 skips them).
+// The passkey account's orders go through a busy RPC: see busyRpc. Testnet prices new storage by
+// how full it is, with no ceiling; where it asks more than a transaction can pay, the app says so
+// and sends nothing, and the test checks that and stops there: see tooDear.
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Keypair, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json" with { type: "json" };
 import { SOURCES } from "../../sdk/src/feeds.mjs";
@@ -26,6 +29,55 @@ function watchErrors(page: Page) {
     errors.push(`${m.text()} ${url}`);
   });
   return errors;
+}
+
+/**
+ * A busy RPC. From `arm()` on, the first time each simulation or send is asked, the answer is the
+ * public node's own "preflight queue full; retry later" and nothing reaches testnet; asked again,
+ * it goes through. The app is to ask again by itself (web/src/retry.ts), on its own server and on
+ * the passkey kit's.
+ */
+async function busyRpc(page: Page) {
+  const asked = new Set<string>();
+  const turned = { simulateTransaction: 0, sendTransaction: 0 };
+  let armed = false;
+  await page.route((url) => url.href.startsWith(deploy.rpcUrl), async (route) => {
+    let call: { id?: unknown; method?: string; params?: unknown } = {};
+    try {
+      call = JSON.parse(route.request().postData() ?? "{}");
+    } catch {
+      // not a JSON-RPC call: let it through
+    }
+    const key = `${call.method} ${JSON.stringify(call.params)}`;
+    const first = !asked.has(key);
+    asked.add(key);
+    if (!armed || !first || !(call.method === "simulateTransaction" || call.method === "sendTransaction")) return route.continue();
+    turned[call.method]++;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ jsonrpc: "2.0", id: call.id, error: { code: -32004, message: "preflight queue full; retry later" } }),
+    });
+  });
+  return { arm: () => void (armed = true), turned };
+}
+
+/**
+ * Waits for `done`, or for the app's own word that testnet's storage price is past what one
+ * transaction can pay (web/src/fee.ts). True if it was the price: the step was not sent, the app
+ * said why, and the run says so where CI shows it. `npm run rent` reads that price from the chain.
+ */
+async function tooDear(page: Page, done: Locator, what: string, timeout: number): Promise<boolean> {
+  const said = /Testnet asks (\d+) XLM/;
+  const dear = page.locator(".toast.err", { hasText: said });
+  await expect(done.or(dear).first()).toBeVisible({ timeout });
+  if (!(await dear.isVisible())) return false;
+  const asked = Number(said.exec((await dear.textContent()) ?? "")?.[1]);
+  expect(asked).toBeGreaterThan(429);
+  const note = `testnet asks ${asked} XLM to store ${what}; one transaction can pay 429 at most, so the app did not send it`;
+  test.info().annotations.push({ type: "testnet", description: note });
+  console.log(`::warning title=Testnet's storage price::${note}`);
+  return true;
 }
 
 async function navInfo() {
@@ -94,6 +146,7 @@ test("every tab renders from the contracts", async ({ page }) => {
 test("a new passkey account gets USDC, buys, borrows on Blend and repays, or cancels while it cannot fill", async ({ page, context }) => {
   test.skip(!TRADE, TRADE_SKIP);
   const errors = watchErrors(page);
+  const busy = await busyRpc(page);
   // A virtual authenticator stands in for Face ID / Touch ID.
   const cdp = await context.newCDPSession(page);
   await cdp.send("WebAuthn.enable");
@@ -105,13 +158,20 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
   await page.click(".onboard .cta");
   await expect(page.locator(".trade")).toBeVisible({ timeout: 180_000 });
   await expect(page.locator(".hold-total")).toHaveText("$1,000.00", { timeout: 30_000 });
+  // From here on every simulation and every send is turned away once before it is answered: the
+  // order, the loan and the repayment all go through a busy RPC. Not before: creating the account
+  // simulates once through a client the passkey kit makes inside, which the app cannot reach.
+  busy.arm();
 
   const n = await navInfo();
   if (n.state === 0 && n.blocked_by === 5) throw new Error("The market is open but the prices are stale: is the relayer running?");
 
   await page.click('.presets button:has-text("$25")');
   await page.click(".trade .cta");
-  await expect(page.locator(".order")).toBeVisible({ timeout: 120_000 });
+  if (await tooDear(page, page.locator(".order"), "an order", 120_000)) {
+    await expect(page.locator(".hold-total")).toHaveText("$1,000.00");
+    return;
+  }
 
   if (n.tradable) {
     await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
@@ -120,11 +180,12 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7", { timeout: 60_000 });
     // Borrow Blend's USDC against the sMAG7, then repay and take the sMAG7 back.
     await page.click(".borrow .borrow-go");
-    await expect(page.locator(".toast")).toContainText("Borrowed", { timeout: 120_000 });
-    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Locked for loan", { timeout: 60_000 });
-    await page.click('.borrow button:has-text("Repay")');
-    await expect(page.locator(".toast")).toContainText("Repaid", { timeout: 120_000 });
-    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Back from Blend", { timeout: 60_000 });
+    if (!(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
+      await expect(page.locator(".acts li .act-main b").first()).toHaveText("Locked for loan", { timeout: 60_000 });
+      await page.click('.borrow button:has-text("Repay")');
+      await expect(page.locator(".toast")).toContainText("Repaid", { timeout: 120_000 });
+      await expect(page.locator(".acts li .act-main b").first()).toHaveText("Back from Blend", { timeout: 60_000 });
+    }
   } else {
     await page.click(".order .cancel");
     await page.click(".order .cancel-yes");
@@ -134,6 +195,9 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Buy cancelled", { timeout: 60_000 });
   }
   await expect(page.locator(".acts li .act-main b").last()).toHaveText("Cash added");
+  console.log(`busy RPC: ${busy.turned.simulateTransaction} simulations and ${busy.turned.sendTransaction} sends were turned away once and asked again`);
+  expect(busy.turned.simulateTransaction).toBeGreaterThan(0);
+  expect(busy.turned.sendTransaction).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 
@@ -194,7 +258,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   const n = await navInfo();
   await page.click('.presets button:has-text("$25")');
   await page.click(".trade .cta");
-  await expect(page.locator(".order")).toBeVisible({ timeout: 120_000 });
+  if (await tooDear(page, page.locator(".order"), "an order", 120_000)) return;
   if (n.tradable) {
     await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
     await page.click(".filled");

@@ -1,6 +1,7 @@
 // Plain sentences for what the contracts answer: every error code the sMAG7 vault
 // (contracts/index) and PriceGuard (contracts/guard) can return, and the MarketClock states.
 // Pure functions, no network: tools/explain.test.mjs checks them.
+import { tooDear } from "./fee.mjs";
 
 /**
  * Error codes of the vault and the guard, as one sentence each. The guard uses the vault's numbers
@@ -53,6 +54,8 @@ export function errorCode(err) {
 
 /** A thrown call error as a sentence: the contract's reason when it has one, else its first line. */
 export function explainError(err) {
+  const dear = tooDear(err?.message ?? err);
+  if (dear) return dear;
   const code = errorCode(err);
   return code == null ? String(err?.message ?? err).split("\n")[0].slice(0, 200) : `#${code}: ${explainCode(code)}`;
 }

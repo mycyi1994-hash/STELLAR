@@ -87,6 +87,7 @@ fn every_copy_of_a_type_that_crosses_a_call_is_the_same_on_the_wire() {
         orbit7_navfeed::PriceData,
         orbit7_stage::PriceData,
         orbit7_test_feed::PriceData,
+        orbit7_oracle::Sep40Price,
     );
     // The vault's answer, read by NavFeed.
     same!(orbit7_index::NavInfo, orbit7_navfeed::NavInfo);

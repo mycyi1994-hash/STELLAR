@@ -27,7 +27,7 @@ By `git blame` on 22 Dec 2026. The holiday table, the script that makes it, the 
 | `contracts/index/src/test.rs` | 144 / 2,223 |
 | `tools/history.mjs`, which downloads Chainlink's past prices | 104 / 107 |
 | `tools/data/feed-history.json`, what it downloaded (data, not code) | all of it |
-| `web/src/App.tsx` and `web/src/chain.ts`, the app | 31 / 848 |
+| `web/src/App.tsx` and `web/src/chain.ts`, the app | 31 / 851 |
 
 Reproduce: `git blame --line-porcelain HEAD -- <file> | grep -c '^de11a0a'`.
 

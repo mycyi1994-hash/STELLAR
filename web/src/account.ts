@@ -153,7 +153,9 @@ async function makeKit(fee: Keypair) {
     rpName: "Orbit7",
   });
   // The kit simulates again, sends and waits through a server of its own: the same patience as ours.
-  // (Creating the account simulates once through a client the kit makes inside; nothing here reaches it.)
+  // Two clients the kit makes inside are not reached: the one that simulates, sends and waits for
+  // the account's creation, and the account's own, asked only for a signer's or a policy's id that
+  // a rule came back without.
   kit.rpc.httpClient.interceptors.response.use(...patient((config) => kit.rpc.httpClient.defaults.adapter!(config as never)));
   // The kit re-simulates once the passkey has signed and sizes the transaction to that simulation
   // exactly; give it the same margin as every other transaction (see padData).

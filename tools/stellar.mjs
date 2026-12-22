@@ -1,5 +1,6 @@
 // Stellar side of the relayer: the deployment record and typed contract clients.
 import { readFileSync } from "node:fs";
+import { offer } from "./fee.mjs";
 import { Asset, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, contract, rpc } from "@stellar/stellar-sdk";
 
 const here = new URL("../deployments/testnet.json", import.meta.url);
@@ -82,7 +83,7 @@ export function pad(tx) {
     Math.ceil(Number(x.resources.diskReadBytes) * 1.2) + 1000,
     Math.ceil(Number(x.resources.writeBytes) * 1.2) + 1000,
   );
-  b.setResourceFee(String((BigInt(x.resourceFee) * 3n) / 2n));
+  b.setResourceFee(String(offer(BigInt(x.resourceFee))));
   tx.simulationTransactionData = b.build();
   return tx;
 }

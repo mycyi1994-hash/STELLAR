@@ -9,6 +9,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run moments` | Judges nine past moments with the signatures of that day |
 | `npm run build:deployed && npm run verify` | Rebuilds the contracts and compares them, and every stored price, with their sources |
 | `npm run watchdog` | How long ago each source was confirmed, and the guard's answer now |
+| `npm run rent` | What testnet asks for new storage now, from the ledger's settings, beside what one transaction can pay. No key |
 | `npm run refusal -- <hash>` | Why a transaction was held, refunded or refused |
 | `npm run demo -- --dry-run` | The market, the guard's answer, and what $100 would buy |
 | `npm run test:js`, `cargo test` | Unit tests. CI also measures coverage, fuzzes and runs Scout |

@@ -4,6 +4,7 @@ import deploy from "../../deployments/testnet.json";
 import blend from "../../deployments/blend-testnet.json";
 import specs from "./specs.json";
 import { patient } from "./retry";
+import { offer, tooDear } from "./fee";
 
 export * from "./units";
 import { C, D7, P8, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
@@ -108,7 +109,7 @@ export function padData(d: xdr.SorobanTransactionData): xdr.SorobanTransactionDa
     Math.ceil(Number(x.resources.diskReadBytes) * 1.2) + 1000,
     Math.ceil(Number(x.resources.writeBytes) * 1.2) + 1000,
   );
-  b.setResourceFee(String((BigInt(x.resourceFee) * 3n) / 2n));
+  b.setResourceFee(String(offer(BigInt(x.resourceFee))));
   return b.build();
 }
 
@@ -346,6 +347,8 @@ const BLEND_ERRORS: Record<number, string> = {
 
 export function explainError(e: unknown): string {
   const msg = String((e as Error)?.message ?? e);
+  const dear = tooDear(msg);
+  if (dear) return dear;
   const m = msg.match(/Error\(Contract, #(\d+)\)/);
   if (m) {
     const code = Number(m[1]);
