@@ -10,7 +10,7 @@
 //      1%, the witness within 2%. The witness's ratio goes in only at a moment when the witness
 //      votes too, with the check's or after it.
 // A number that went in one off can be put right: where the last step was k for one, k - 1 or k + 1
-// for one can be announced from the ratio before it, for two weeks after that step (MEND_WINDOW).
+// for one can be announced from the ratio before it.
 // Nobody knows ahead how Binance's token will count a split, so name the same ratio for both: the
 // check's goes in on the split's morning, the witness's with it or later if Binance shows it, and
 // never if Binance keeps the token's value (then `withdraw` the rest, or let it lapse).
@@ -48,8 +48,6 @@ export function nextTo(next, old, before) {
   return (d0 === 1 && d1 === 1 && beside(n0, n1)) || (n0 === 1 && n1 === 1 && beside(d0, d1));
 }
 
-/** How long after a stock's last step the split next to it can be announced (MEND_WINDOW). */
-export const MEND_WINDOW = 14 * 86400;
 /** The largest step a ratio takes at once (MAX_SPLIT in contracts/guard). */
 export const MAX_SPLIT = 20;
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
@@ -119,11 +117,10 @@ async function main() {
     let tx;
     if (action === "announce") {
       const scales = { check: ratio(check), witness: ratio(witness || check) };
-      const [now, was, stepped] = [(await guard.scales({ asset })).result, (await guard.was({ asset })).result, Number((await guard.stepped({ asset })).result)];
-      const mend = stepped > 0 && Date.now() / 1000 <= stepped + MEND_WINDOW;
+      const [now, was] = [(await guard.scales({ asset })).result, (await guard.was({ asset })).result];
       for (const k of ["check", "witness"]) {
         const [a, b, w] = [scales[k], now[k], was[k]];
-        if (a.n * b.d !== b.n * a.d && !aSplit(a, b) && !(mend && nextTo(a, b, w))) throw new Error(`${name}: the ${k}'s ratio is ${shown(b)} and was ${shown(w)} before. ${shown(a)} is no split's step from it (a whole number for one up to ${MAX_SPLIT}, either way round, or three for two), nor the split next to the last one within two weeks of it`);
+        if (a.n * b.d !== b.n * a.d && !aSplit(a, b) && !nextTo(a, b, w)) throw new Error(`${name}: the ${k}'s ratio is ${shown(b)} and was ${shown(w)} before. ${shown(a)} is no split's step from it (a whole number for one up to ${MAX_SPLIT}, either way round, or three for two), nor the split next to the last one`);
       }
       tx = await guard.announce_split({ by, asset, scales });
     } else tx = await guard.withdraw_split({ by, asset });

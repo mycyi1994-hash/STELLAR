@@ -54,11 +54,13 @@
 //! a ratio no split made. That gives no wrong price, and takes the stock's price away until the
 //! ratio is put right. And a number that went in one off can be put right: where the last step was
 //! k for one, the watchers may announce k - 1 or k + 1 for one from the ratio before it (`was`),
-//! for `MEND_WINDOW` after that step, and it has to be shown like any other. Nothing else counts
-//! from the ratio before, and nothing later: an old one would offer numbers near a later split's,
-//! and a right twenty for one would stand next to nineteen for good. The ratio in force is always
-//! the one before it or one step from it, so nothing that can be announced is nearer than 5% to
-//! the ratio in force. A ratio never sets a price: every price still needs two sources to agree.
+//! and that has to be shown like any other. Nothing else counts from the ratio before, or an old
+//! one would offer numbers near a later split's. It has no time limit, or a correction whose first
+//! announcement lapsed could never be made; so the number next to a right twenty for one can be
+//! announced too, and an hour in which the stock moved 5% while a signed price was kept from
+//! renewing would show it, until it is put right the same way. The ratio in force is always the
+//! one before it or one step from it, so nothing that can be announced is nearer than 5% to the
+//! ratio in force. A ratio never sets a price: every price still needs two sources to agree.
 //!
 //! The guard has no admin and no upgrade path. What it stores is its configuration and those
 //! ratios, so a consumer checks once what it trusts.
@@ -102,9 +104,6 @@ pub const SPLIT_WINDOW: u64 = 7 * 86_400;
 /// watchers takes no spread of 2.5% or wider, so a ratio one off the true one never fits where the
 /// true one does.
 pub const MAX_SPLIT: u64 = 20;
-/// For this long after a stock's ratio last changed, the split next to that step can be announced:
-/// two weeks to put right a number one off, and no standing offer to take a right one away.
-pub const MEND_WINDOW: u64 = 14 * 86_400;
 /// Both signed prices that show a ratio are at most this old: an hour. Two prices of one morning
 /// and one afternoon show nothing.
 pub const SHOWN_AGE: u64 = 3_600;
@@ -351,8 +350,6 @@ enum Key {
     Scales,
     /// What each ratio was before the step that made it what it is, where that is not 1.
     Was,
-    /// When a ratio of each stock last changed.
-    Stepped,
     /// The ratios announced for a stock.
     Next(Symbol),
 }
@@ -365,12 +362,6 @@ fn scales_of(env: &Env, asset: &Symbol) -> Scales {
 fn kept(env: &Env, key: &Key, asset: &Symbol) -> Scales {
     let all: Option<Map<Symbol, Scales>> = env.storage().instance().get(key);
     all.and_then(|m| m.get(asset.clone())).unwrap_or(UNSCALED)
-}
-
-/// When a ratio of `asset` last changed, if any ever did.
-fn stepped_at(env: &Env, asset: &Symbol) -> Option<u64> {
-    let all: Option<Map<Symbol, u64>> = env.storage().instance().get(&Key::Stepped);
-    all.and_then(|m| m.get(asset.clone()))
 }
 
 fn keep(env: &Env, key: &Key, asset: &Symbol, scales: Scales) {
@@ -897,9 +888,8 @@ impl PriceGuard {
     /// only. Each ratio stays as it is or changes by the step a split makes (a whole number for
     /// one up to `MAX_SPLIT`, either way round, or three for two), and one of them changes. Or
     /// it becomes the split next to the last one, from the ratio before it (`was`): nineteen for
-    /// one where twenty went in, so a number one off can be put right. That counts for
-    /// `MEND_WINDOW` after the stock's last step. They can be applied from `SPLIT_DELAY` on for
-    /// `SPLIT_WINDOW`, and only if the prices show them.
+    /// one where twenty went in, so a number one off can be put right. They can be applied from
+    /// `SPLIT_DELAY` on for `SPLIT_WINDOW`, and only if the prices show them.
     pub fn announce_split(env: Env, by: Address, asset: Symbol, scales: Scales) {
         let cfg = config(&env);
         watcher(&env, &cfg, &by);
@@ -912,13 +902,10 @@ impl PriceGuard {
             panic_with_error!(&env, Error::InvalidConfig);
         }
         let (now, was) = (scales_of(&env, &asset), kept(&env, &Key::Was, &asset));
-        let today = env.ledger().timestamp();
-        let mend =
-            stepped_at(&env, &asset).is_some_and(|at| today <= at.saturating_add(MEND_WINDOW));
         // A ratio that stays is kept as it is written, so 2/2 is never a change from 1/1.
         let next = |new: Ratio, old: Ratio, before: Ratio| match (
             same(new, old),
-            a_split(new, old) || (mend && next_to(new, old, before)),
+            a_split(new, old) || next_to(new, old, before),
         ) {
             (true, _) => Some(old),
             (_, true) => Some(new),
@@ -934,7 +921,7 @@ impl PriceGuard {
         if scales == now || (cfg.witness.is_none() && scales.witness != now.witness) {
             panic_with_error!(&env, Error::InvalidConfig);
         }
-        let from = today.saturating_add(SPLIT_DELAY);
+        let from = env.ledger().timestamp().saturating_add(SPLIT_DELAY);
         env.storage()
             .persistent()
             .set(&key, &AnnouncedSplit { scales, from });
@@ -1015,13 +1002,6 @@ impl PriceGuard {
         };
         keep(&env, &Key::Was, &asset, was);
         keep(&env, &Key::Scales, &asset, scales);
-        let mut stepped: Map<Symbol, u64> = env
-            .storage()
-            .instance()
-            .get(&Key::Stepped)
-            .unwrap_or_else(|| Map::new(&env));
-        stepped.set(asset.clone(), env.ledger().timestamp());
-        env.storage().instance().set(&Key::Stepped, &stepped);
         if scales == a.scales {
             env.storage().persistent().remove(&key);
         }
@@ -1037,12 +1017,6 @@ impl PriceGuard {
     /// next to that step can be announced from there, to put right a number one off.
     pub fn was(env: Env, asset: Symbol) -> Scales {
         kept(&env, &Key::Was, &asset)
-    }
-
-    /// When a ratio of `asset` last changed, or 0 if none ever did. The split next to that step
-    /// can be announced until `MEND_WINDOW` after it.
-    pub fn stepped(env: Env, asset: Symbol) -> u64 {
-        stepped_at(&env, &asset).unwrap_or(0)
     }
 
     /// The ratios announced for `asset`, if any that can still be applied.
