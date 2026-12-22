@@ -1,11 +1,12 @@
-// "Source verified": the name leads to this contract in Stellar Registry, and the contract runs the
-// wasm published there, which is the hash on record. Read from the chain when the page opens. That
-// the hash on record is this repository's build is what `npm run verify` proves in CI, by building
-// the commit and comparing.
+// "Source verified", with the commit: the name leads to this contract in Stellar Registry, and the
+// contract runs the wasm published there, which is the hash on record. That much is read from the
+// chain when the page opens. That the hash on record is the build of that commit is what
+// `npm run verify` proves in CI, by building the commit and comparing; the badge links to it.
 import { useEffect, useState } from "react";
 import { BadgeCheck, TriangleAlert } from "lucide-react";
 import { xdr } from "@stellar/stellar-sdk";
 import { reader, server } from "./chain";
+import { REPO } from "./Evidence";
 import { matches, recorded, REGISTRY } from "./verifiedModel";
 
 const hex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -35,11 +36,12 @@ export function Verified({ name, id }: { name: string; id: string }) {
     ask(2);
     return () => { on = false; };
   }, [name, id]);
-  if (ok === null) return null;
+  const commit = recorded(name, id)?.commit;
+  if (ok === null || !commit) return null;
   if (!ok) return <span className="vf no"><TriangleAlert size={13} aria-hidden /> Code differs from the source</span>;
   return (
-    <a className="vf ok" href={`https://testnet.rgstry.xyz/contracts/unverified/${name}`} target="_blank" rel="noreferrer" title={`The contract runs the code Stellar Registry has as unverified/${name}`}>
-      <BadgeCheck size={14} aria-hidden /> Source verified
+    <a className="vf ok" href={`${REPO}/blob/main/docs/evidence.md#the-live-contracts`} target="_blank" rel="noreferrer" title={`Stellar Registry's unverified/${name} leads to this contract, and it runs the code published there. CI builds that code from commit ${commit} and compares.`}>
+      <BadgeCheck size={14} aria-hidden /> Source verified · <span className="vf-c">{commit}</span>
     </a>
   );
 }

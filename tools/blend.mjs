@@ -40,9 +40,10 @@ const S7 = 10_000_000n; // 7 decimals, Blend's scalar and both tokens'
 const LP_TARGET = 23_000n * S7; // about 185k BLND + 14k USDC underlying: over Blend's threshold
 const SUPPLY_USDC = 20_000n * S7;
 const STOCK = { code: "AAPLtest", ticker: "AAPL" };
-// The feed a new pool gets: NavFeed 2, which lists what each token counts in. `npm run
-// build:deployed` makes it. The sMAG7 and XLM pools read feeds deployed before it.
-const NAVFEED = "target/wasm32v1-none/release/orbit7_navfeed_2.wasm";
+// The feed a new pool gets: NavFeed 2, which lists what each token counts in. After `npm run
+// build:deployed` that is orbit7_navfeed_2.wasm (orbit7_navfeed.wasm is then the first one, which
+// the sMAG7 and XLM pools read). In a checkout that was only built, it is orbit7_navfeed.wasm.
+const NAVFEED = ["orbit7_navfeed_2", "orbit7_navfeed"].map((n) => `target/wasm32v1-none/release/${n}.wasm`).find((f) => existsSync(new URL(`../${f}`, import.meta.url)));
 const OPEN = process.argv.includes("--open");
 const STRICT = process.argv.includes("--strict");
 const XLM = Asset.native().contractId(Networks.TESTNET);

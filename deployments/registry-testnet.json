@@ -8,7 +8,8 @@
     "version": "1.0.0",
     "hash": "1f8a4164456e09506e73bf04e80847bbe330464f36d7a4219fca33a2b3ac5172",
     "local": "orbit7_clock",
-    "tx": "d5309f12734d4d1edc0d0389e563666d282f59cbaaf2b06b2d90928e762b5a2f"
+    "tx": "d5309f12734d4d1edc0d0389e563666d282f59cbaaf2b06b2d90928e762b5a2f",
+    "commit": "f7d79f0"
    }
   ],
   "orbit7-signed-feed": [
@@ -16,7 +17,8 @@
     "version": "1.0.0",
     "hash": "f101649d3218d37096fe847db342479f8b1680c89f23020980ab54d12fe37c6a",
     "local": "orbit7_signed",
-    "tx": "fe433ba05dc9854f2710d7b882bab73de88e87927dea46e0ec1a39245272cea6"
+    "tx": "fe433ba05dc9854f2710d7b882bab73de88e87927dea46e0ec1a39245272cea6",
+    "commit": "f7d79f0"
    }
   ],
   "orbit7-witness": [
@@ -24,7 +26,8 @@
     "version": "1.0.0",
     "hash": "954b7c0ec9644debf91ff68c2f1b3808eef0335ac0080b632b84260841560f93",
     "local": "orbit7_witness",
-    "tx": "16014e2e429060650408da15ae09232fbd3b7ad8e6acce9a788c0222ed8dbc6a"
+    "tx": "16014e2e429060650408da15ae09232fbd3b7ad8e6acce9a788c0222ed8dbc6a",
+    "commit": "f7d79f0"
    }
   ],
   "orbit7-guard": [
@@ -32,7 +35,8 @@
     "version": "1.0.0",
     "hash": "10e36bed5b216c2daf9355e0a193c4ccd4f5c10209423cb718a0c507840d151e",
     "local": "orbit7_guard",
-    "tx": "d1392ba005f049d922b855650d4403584fc9092140a85c7a0968cade1388aa24"
+    "tx": "d1392ba005f049d922b855650d4403584fc9092140a85c7a0968cade1388aa24",
+    "commit": "f7d79f0"
    }
   ],
   "orbit7-vault": [
@@ -40,7 +44,8 @@
     "version": "1.0.0",
     "hash": "bc49703362f4c06a8a20d8d785d470882ad209fed96bd5f35df646cc68db7aea",
     "local": "orbit7_index",
-    "tx": "0d16468d06305671a00ffa27a51e71195329c90105eb553f3ed933cd938f5ddd"
+    "tx": "0d16468d06305671a00ffa27a51e71195329c90105eb553f3ed933cd938f5ddd",
+    "commit": "f7d79f0"
    }
   ],
   "orbit7-bundle": [
@@ -48,7 +53,8 @@
     "version": "1.0.0",
     "hash": "98ace6b9fa2b7846e89a395104fcf8b69aea358802d623143e54d5952917f7ee",
     "local": "orbit7_bundle",
-    "tx": "1d7fb8c4775ed6a308542d4d1a3ee96bd645e85693857bea03b6bc0c28dc73f8"
+    "tx": "1d7fb8c4775ed6a308542d4d1a3ee96bd645e85693857bea03b6bc0c28dc73f8",
+    "commit": "f7d79f0"
    }
   ],
   "orbit7-oracle-adapter": [
@@ -56,7 +62,8 @@
     "version": "1.0.0",
     "hash": "18ffa785426aaccea89d339af1a074a954088f908a5f59ca558aa91f231ee418",
     "local": "orbit7_oracle",
-    "tx": "fa83269422624ffa7f81f959ac820e1e6402c625e537a3f975bb2dd87fdb6931"
+    "tx": "fa83269422624ffa7f81f959ac820e1e6402c625e537a3f975bb2dd87fdb6931",
+    "commit": "f7d79f0"
    }
   ],
   "orbit7-nav-feed": [
@@ -64,13 +71,42 @@
     "version": "1.0.0",
     "hash": "69662a7090d63ff634f8773b2cb4c543dbbc1ef7cf5c29a2d8619d951fce6ca0",
     "local": "orbit7_navfeed",
-    "tx": "fe99d4c2dd2162651b4031e9b407fb1d1e4a26b43a716ddcdb644521ffc46415"
+    "tx": "fe99d4c2dd2162651b4031e9b407fb1d1e4a26b43a716ddcdb644521ffc46415",
+    "commit": "f7d79f0"
    },
    {
     "version": "2.0.0",
     "hash": "7329df910acf28b91dba6003633f2444960eca1b54f86f127d812ab01715e6b8",
     "local": "orbit7_navfeed_2",
-    "tx": "408f14c4313659ffabafeca34d823c147f01d295553785ba3e6a7f0c1c6ee4f3"
+    "tx": "408f14c4313659ffabafeca34d823c147f01d295553785ba3e6a7f0c1c6ee4f3",
+    "commit": "e8bd980"
+   }
+  ],
+  "orbit7-always-clock": [
+   {
+    "version": "1.0.0",
+    "hash": "feedb88fa5bbdbd1d6b5bdf37fe74e96979df3e4da4dd47e12ecac7ea9678f23",
+    "local": "orbit7_always",
+    "commit": "f7d79f0",
+    "tx": "8b87ed21e68ee896701cdafee8aa9ade4c02c739eeaaa28de3fec4912995f525"
+   }
+  ],
+  "orbit7-replay": [
+   {
+    "version": "1.0.0",
+    "hash": "74c6183bbdf7f0ab833a3622250c35bc41e7dc00bdccdd341b7ef97e2317106b",
+    "local": "orbit7_replay",
+    "commit": "f7d79f0",
+    "tx": "9d5d633b425c46d71c9200bee103c48640e895c06f3accd71eb557642df4d7f7"
+   }
+  ],
+  "orbit7-replay-stage": [
+   {
+    "version": "1.0.0",
+    "hash": "a9133ea93250bb0f6f3df9f17d82729055fd2f68466ca77b571de8194b9ff18d",
+    "local": "orbit7_stage",
+    "commit": "f7d79f0",
+    "tx": "361c03b7660e9b0686856df96a51d2964610185751afcf6caa9af561ff490839"
    }
   ]
  },
@@ -134,6 +170,56 @@
    "id": "CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT",
    "wasm": "orbit7-nav-feed@2.0.0",
    "tx": "4667b660179baf14e484e60c75dd4af118ee16d50f70cb49c412b035a245ad1c"
+  },
+  "orbit7-open-clock": {
+   "id": "CB5NH7Z5IJ4EWXZ7ODYGW2BMDBROYHC34YJB5ZJTIF5T7KWBDALNAW7E",
+   "wasm": "orbit7-always-clock@1.0.0",
+   "tx": "7253a9b50ec14141f42d57efc88b165cb6357c9deacdaeec1d1e11996d498c9c"
+  },
+  "orbit7-oracle-chainlink": {
+   "id": "CDJRXJ7NAZGIUXLTNDMZHASIALKXOJVZ53OG4RTW2JYAYEOKCMD4SVW3",
+   "wasm": "orbit7-oracle-adapter@1.0.0",
+   "tx": "40e7a2f0127cd6a7f95af0c69e9304ebf27c8f9d20a6eced6ad4469f5185267e"
+  },
+  "orbit7-oracle-redstone": {
+   "id": "CBF7WJDLSMV3J3A5FAQH4HKXJCLRUQK4YG64YP6O52FV56F2KWZSLZPV",
+   "wasm": "orbit7-oracle-adapter@1.0.0",
+   "tx": "22b54a1b69795f596e47c3641abec806a09db00de6ca064718fd3c38994c3d07"
+  },
+  "orbit7-oracle-reflector": {
+   "id": "CC7HWDPKTSW6RKENB524R6YB4EPMF2DIXHMP4SLHFQWMAWSLEH7HRLVQ",
+   "wasm": "orbit7-oracle-adapter@1.0.0",
+   "tx": "2c2c19fb1f405ad2fa40b0cde5dc035b94fec3ef77bd90954dae96183947ab39"
+  },
+  "orbit7-replay": {
+   "id": "CB75LKONSMPEF572T4DIZQVCDYS6PUR6TVUIL7EQ567457AFXDFYBT22",
+   "wasm": "orbit7-replay@1.0.0",
+   "tx": "4ded9e6c39378ad0d5fa1235b7c7b7326a14dbaa39f7bc6a3ad81c5bdb9f820f"
+  },
+  "orbit7-replay-guard": {
+   "id": "CCBEN75L5OE4FKW47UK4IUTTHAKIALLLGPBXOEBR6UGLGVUNGX2WZB2M",
+   "wasm": "orbit7-guard@1.0.0",
+   "tx": "2de20c5a0fed6fbc7105099f16e7212902bc3d245f0752e93d30e83973ee6284"
+  },
+  "orbit7-replay-clock": {
+   "id": "CBRVXLYA5TA37TWDLZPU6XGFMQLJQWEVNUCB5J5VBJFQW6LWGNGXZ7UP",
+   "wasm": "orbit7-replay-stage@1.0.0",
+   "tx": "60ec076b851fa02e4375a2447d3d82ef469db31374400b3d3946a7e0d65021c4"
+  },
+  "orbit7-replay-primary": {
+   "id": "CA5V4VSZPFN4VMZEJGTRFQFUUNKTFKEA6ZUUCZVGSRW2YAW7REZ3OOFI",
+   "wasm": "orbit7-replay-stage@1.0.0",
+   "tx": "cc854e62026702920fa3bee53b39ba3d8b73eab8cd519fd2545684400c0cc954"
+  },
+  "orbit7-replay-check": {
+   "id": "CBKCWSCN4VPMALE3VZWV4IYF4UA6V3HJ6PLZIRR5AG33YNMX5JA7A2GB",
+   "wasm": "orbit7-replay-stage@1.0.0",
+   "tx": "51f44269f492154b658476580fcba6f567151aa55e85b1bb9117f44f811a2838"
+  },
+  "orbit7-replay-witness": {
+   "id": "CCGG3HLH7VDVKJTL6B6LUIJXN3P2UGDTJ2BD2O5ACPCUAMCTJL7YOQAM",
+   "wasm": "orbit7-replay-stage@1.0.0",
+   "tx": "6cd4eb30f69c01d8066d5715935fba77c7529803dc2b5c1717f7c9b1b470b24d"
   }
  },
  "author": "GCC3AKFZENEPU5S2M44H3WLAFL64UK7NA6PA2CCCSX3K7WWS4NOBDZIW",

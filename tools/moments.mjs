@@ -12,6 +12,7 @@
 // --loan borrows test dollars against ten test shares at 78% of their value from a private copy of
 // examples/lender, which lets anyone liquidate over 80%. At the wrong price of 21 October the loan
 // would be over it. The tokens are made by the script and stand for nothing.
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { Asset, Keypair, Operation, TransactionBuilder, contract, rpc, scValToNative } from "@stellar/stellar-sdk";
@@ -90,6 +91,10 @@ async function loans(d) {
     return { signed: primary[0].price, reason: verdict.reason };
   };
   const wasm = readFileSync(new URL("../target/wasm32v1-none/release/orbit7_lender.wasm", import.meta.url));
+  // The lender's code, so that the record names what ran. A lender from before the bonus would
+  // take the terms and drop it without a word.
+  if (!wasm.includes("bonus")) throw new Error("orbit7_lender.wasm is from before the bonus: build examples/lender from this checkout");
+  record.lenderWasm = createHash("sha256").update(wasm).digest("hex");
   const upload = await submit(issuer, Operation.uploadContractWasm({ wasm }));
   const lender = async (ticker) => {
     const terms = { guard: d.replay.replayGuard, ticker, stock: token(`${ticker}test`), dollar: token("USDtest"), borrow: 78n, liquidate: 80n, bonus: 5n };

@@ -29,6 +29,8 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run rotation -- --show` | Gives a contract with the old nodes June's change. Needs the Stellar CLI |
 | `npm run blend -- --demo` | Borrows on the Blend pool. Needs the test AAPL issuer's key (ours) |
 | `npm run blend -- --open --demo` | Borrows against XLM on the second pool, priced by Stellar's own oracles |
+| `npm run blend -- --strict --demo` | Borrows against the test AAPL token on the third pool, priced by the strict guard: regular hours only |
+| `npm run registry -- --check` | Resolves every name in Stellar Registry and compares the code behind it with the build here. No key. Part of `npm run verify` |
 | `npm run e2e` | The app in Chromium, with real orders. `E2E_TRADE=0` for none |
 
 ## Your own copy

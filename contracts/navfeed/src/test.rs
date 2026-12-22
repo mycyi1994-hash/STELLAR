@@ -458,6 +458,8 @@ fn the_vault_is_not_a_stock() {
 
 /// After a split the guard's price stays a token's that kept its value. A token that keeps its
 /// count is worth that; one whose count split with the share is worth it divided by the split.
+/// Here the guard's ratio and the token's count change in the same step. On chain they do not,
+/// and between the two this price is off by the split (SECURITY.md).
 #[test]
 fn a_token_counted_in_shares_is_priced_by_the_split_the_guard_applied() {
     let t = setup(info(true, 100 * ONE, 0));

@@ -3,17 +3,18 @@
 import registry from "../../deployments/registry-testnet.json" with { type: "json" };
 
 const CONTRACTS = registry.contracts as Record<string, { id: string; wasm: string } | undefined>;
-const WASMS = registry.wasms as Record<string, { version: string; hash: string }[] | undefined>;
+const WASMS = registry.wasms as Record<string, { version: string; hash: string; commit: string }[] | undefined>;
 
 export const REGISTRY = registry.registry;
 
-/** What the record says `name` is, if it is the contract `id`: the wasm it should run. */
+/** What the record says `name` is, if it is the contract `id`: the wasm it should run, and the
+ *  commit CI builds that wasm from. */
 export function recorded(name: string, id: string) {
   const c = CONTRACTS[name];
   if (!c || c.id !== id) return null;
   const [wasm, version] = c.wasm.split("@");
-  const hash = WASMS[wasm]?.find((w) => w.version === version)?.hash;
-  return hash ? { wasm, version, hash } : null;
+  const w = WASMS[wasm]?.find((x) => x.version === version);
+  return w ? { wasm, version, hash: w.hash, commit: w.commit } : null;
 }
 
 /** Verified only if the name leads to the contract, and the wasm published under the name and the

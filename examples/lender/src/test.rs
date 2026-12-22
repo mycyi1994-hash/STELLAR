@@ -1,3 +1,5 @@
+extern crate std;
+
 use super::*;
 use soroban_sdk::{
     testutils::{Address as _, MockAuth, MockAuthInvoke},
@@ -214,4 +216,34 @@ fn everyone_signs_for_themselves() {
     e.set_auths(&[]);
     assert!(l.try_repay(&t.user).is_err());
     assert!(l.try_liquidate(&t.other, &t.user).is_err());
+}
+
+#[test]
+fn terms_nobody_could_close_a_loan_on_are_refused() {
+    let env = Env::default();
+    let any = Address::generate(&env);
+    let terms = |borrow, liquidate, bonus| Terms {
+        guard: any.clone(),
+        ticker: symbol_short!("NVDA"),
+        stock: any.clone(),
+        dollar: any.clone(),
+        borrow,
+        liquidate,
+        bonus,
+    };
+    let refused = |t: Terms| {
+        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            env.register(Lender, (t,));
+        }));
+        made.is_err()
+    };
+    // A negative bonus would take from the payer; one under -100 makes every liquidation fail.
+    assert!(refused(terms(78, 80, -1)));
+    assert!(refused(terms(78, 80, 101)));
+    // A loan that could be liquidated the moment it is taken, or only when it is under water.
+    assert!(refused(terms(81, 80, 5)));
+    assert!(refused(terms(78, 101, 5)));
+    assert!(refused(terms(0, 80, 5)));
+    assert!(!refused(terms(78, 80, 0)));
+    assert!(!refused(terms(78, 80, 100)));
 }

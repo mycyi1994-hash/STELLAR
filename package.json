@@ -15,6 +15,7 @@
     "moments": "npm run moments -w tools --",
     "e2e": "npm run e2e -w web --",
     "verify": "npm run verify -w tools --",
+    "registry": "npm run registry -w tools --",
     "watchdog": "npm run watchdog -w tools --",
     "blend": "npm run blend -w tools --",
     "web": "npm run dev -w web --",

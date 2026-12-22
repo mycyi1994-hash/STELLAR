@@ -4,7 +4,7 @@ Every link is a Stellar testnet transaction. All of it was run by our own script
 
 ## Real incidents, with loans open
 
-`npm run moments -- --loan`, 2026-12-22 09:38 UTC. The prices are Chainlink's own signed reports of those minutes and Binance's candles. The [example lender](../examples/lender/src/lib.rs) lends test dollars against ten test shares at 78% of their value, and lets anyone liquidate above 80%.
+`npm run moments -- --loan`, 2026-12-22 09:38 UTC. The prices are Chainlink's own signed reports of those minutes and Binance's candles. The example lender lends test dollars against ten test shares at 78% of their value, and lets anyone liquidate above 80%. This run used the lender [as it was that morning](https://github.com/mycyi1994-hash/STELLAR/blob/f7d79f0/examples/lender/src/lib.rs), in which whoever pays a loan back takes all its shares. [Today's](../examples/lender/src/lib.rs) gives them shares worth what they paid and 5% more, and leaves the rest to the borrower; its tests show that, and no run of it is recorded here yet.
 
 | Step | Result | |
 | --- | --- | --- |
@@ -66,9 +66,9 @@ On 20 October at 20:05 New York the signed price said Tesla had lost 3%. Binance
 
 One account of ours borrowed test USDC against sMAG7 ([link](https://stellar.expert/explorer/testnet/tx/7332bfa48ef0497b0e3b1c3a885571161026094ec9dcfe6771e599205cb3e7e5)) and against a test AAPL token ([link](https://stellar.expert/explorer/testnet/tx/eba84bda97c3260171f78f0a7644c2400c0de8aebe9ef0c12e6e47adf7851875)). See [blend.md](blend.md).
 
-A third pool lends against the test AAPL token at the strict guard's price, in regular hours only: [the loan](https://stellar.expert/explorer/testnet/tx/fa9bd0d06a3344d1302043f85895c59b1a413a0d35ca3a653a39af8226963905), pool [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS).
+Another pool lends against the test AAPL token at the strict guard's price, in regular hours only: [the loan](https://stellar.expert/explorer/testnet/tx/fa9bd0d06a3344d1302043f85895c59b1a413a0d35ca3a653a39af8226963905), pool [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS).
 
-A second pool lends against XLM at the price Chainlink, RedStone and Reflector agree on, on Stellar, with no poster of ours: [the loan](https://stellar.expert/explorer/testnet/tx/8cf873a32c1115a7c27f3b8f1405be932634d27727ec6f55d83bfec646254fe1), pool [`CALT…TCH4`](https://stellar.expert/explorer/testnet/contract/CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4).
+Another lends against XLM at the price Chainlink, RedStone and Reflector agree on, on Stellar, with no poster of ours: [the loan](https://stellar.expert/explorer/testnet/tx/8cf873a32c1115a7c27f3b8f1405be932634d27727ec6f55d83bfec646254fe1), pool [`CALT…TCH4`](https://stellar.expert/explorer/testnet/contract/CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4).
 
 ## The posters, from the chain's own history
 
@@ -76,7 +76,7 @@ A second pool lends against XLM at the price Chainlink, RedStone and Reflector a
 
 ## The live contracts
 
-`npm run build:deployed && npm run verify` needs no key. It rebuilds every contract from commit `f7d79f0` and compares the hashes, compares each feed's node list and every stored price with Chainlink's own contracts on Base and Arbitrum, and Binance's with its candles. It also resolves every name in Stellar Registry and compares the code behind it. It does not check the signatures again: the contract stores nothing without them. The app does the price part in your browser: [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof).
+`npm run build:deployed && npm run verify` needs no key. It rebuilds every contract from the commit it was deployed from (`f7d79f0`; the strict pool's NavFeed from `e8bd980`) and compares the hashes, compares each feed's node list and every stored price with Chainlink's own contracts on Base and Arbitrum, and Binance's with its candles. It also resolves every name in Stellar Registry and compares the code behind it. It does not check the signatures again: the contract stores nothing without them. The app does the price part in your browser: [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof).
 
 CI runs `verify` on every push, and `scenarios`, `moments` and the app's test with real orders on weekdays. These contracts are from 22 December; look at the dates of the scheduled runs, and at the two that failed on 18 and 21 December, on the contracts before them ([runs](https://github.com/mycyi1994-hash/STELLAR/actions/workflows/ci.yml)).
 

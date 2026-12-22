@@ -10,6 +10,9 @@ test("both stock guards are on record under their names, running the same wasm",
   assert.ok(a && b);
   assert.equal(a.hash, b.hash);
   assert.equal(a.hash, registry.wasms["orbit7-guard"][0].hash);
+  // The badge names the commit CI builds that wasm from.
+  assert.match(a.commit, /^[0-9a-f]{7}$/);
+  assert.equal(a.commit, b.commit);
 });
 
 test("a name is not on record for another contract", () => {

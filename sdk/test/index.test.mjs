@@ -19,12 +19,17 @@ test("each question goes to the guard that answers it", async () => {
   const asked = [];
   const sdk = (options) => Object.assign(new Orbit7(options), { read: async (id, _method, args) => (asked.push([id, args.assets]), { reason: 0, prices: args.assets.map(() => 100_000_000n) }) });
   await sdk({ strict: false }).price("NVDA");
+  // A deployment of one's own with one guard: that guard, not testnet's strict one.
+  await sdk({ contracts: { guard: "CMINE" } }).price("NVDA");
+  await sdk({ contracts: { guard: "CMINE", strictGuard: "CSTRICT" } }).price("NVDA");
   // The strict guard is the one asked unless the caller says otherwise.
   await sdk().prices(["NVDA", "AAPL"]);
   await sdk().price("XLM");
   await sdk().prices(["BTC", "ETH"]);
   assert.deepEqual(asked, [
     [TESTNET.contracts.guard, ["NVDA"]],
+    ["CMINE", ["NVDA"]],
+    ["CSTRICT", ["NVDA"]],
     [TESTNET.contracts.strictGuard, ["NVDA", "AAPL"]],
     [TESTNET.contracts.openGuard, ["XLM"]],
     [TESTNET.contracts.openGuard, ["BTC", "ETH"]],

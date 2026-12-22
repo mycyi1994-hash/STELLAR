@@ -23,17 +23,26 @@ const blend = JSON.parse(readFileSync(new URL("../deployments/blend-testnet.json
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 const local = (name) => new URL(`../target/wasm32v1-none/release/${name}.wasm`, import.meta.url);
 
-/** Registry name -> versions, oldest first, each the binary `npm run build:deployed` leaves. */
+/** The commits the binaries are built from (tools/build-deployed.mjs). */
+const V1 = "f7d79f0";
+const V2 = "e8bd980";
+/** Registry name -> versions, oldest first: the binary `npm run build:deployed` leaves, and the
+ *  commit it builds it from. */
 const WASMS = {
-  "orbit7-clock": [["1.0.0", "orbit7_clock"]],
-  "orbit7-signed-feed": [["1.0.0", "orbit7_signed"]],
-  "orbit7-witness": [["1.0.0", "orbit7_witness"]],
-  "orbit7-guard": [["1.0.0", "orbit7_guard"]],
-  "orbit7-vault": [["1.0.0", "orbit7_index"]],
-  "orbit7-bundle": [["1.0.0", "orbit7_bundle"]],
-  "orbit7-oracle-adapter": [["1.0.0", "orbit7_oracle"]],
+  "orbit7-clock": [["1.0.0", "orbit7_clock", V1]],
+  "orbit7-signed-feed": [["1.0.0", "orbit7_signed", V1]],
+  "orbit7-witness": [["1.0.0", "orbit7_witness", V1]],
+  "orbit7-guard": [["1.0.0", "orbit7_guard", V1]],
+  "orbit7-vault": [["1.0.0", "orbit7_index", V1]],
+  "orbit7-bundle": [["1.0.0", "orbit7_bundle", V1]],
+  "orbit7-oracle-adapter": [["1.0.0", "orbit7_oracle", V1]],
   // 2.0.0 lists what each stock token counts in.
-  "orbit7-nav-feed": [["1.0.0", "orbit7_navfeed"], ["2.0.0", "orbit7_navfeed_2"]],
+  "orbit7-nav-feed": [["1.0.0", "orbit7_navfeed", V1], ["2.0.0", "orbit7_navfeed_2", V2]],
+  // The clock that is always open, for assets that trade at every hour.
+  "orbit7-always-clock": [["1.0.0", "orbit7_always", V1]],
+  // The replay of past moments, and the stand-ins it shows a guard.
+  "orbit7-replay": [["1.0.0", "orbit7_replay", V1]],
+  "orbit7-replay-stage": [["1.0.0", "orbit7_stage", V1]],
 };
 /** Registry name -> the contract, and the wasm it runs. */
 const CONTRACTS = {
@@ -49,6 +58,16 @@ const CONTRACTS = {
   "orbit7-nav-feed": [blend.navfeed, "orbit7-nav-feed@1.0.0"],
   "orbit7-nav-feed-xlm": [blend.open?.navfeed, "orbit7-nav-feed@1.0.0"],
   "orbit7-nav-feed-strict": [blend.strict?.navfeed, "orbit7-nav-feed@2.0.0"],
+  "orbit7-open-clock": [d.open.clock, "orbit7-always-clock@1.0.0"],
+  "orbit7-oracle-chainlink": [d.open.chainlink, "orbit7-oracle-adapter@1.0.0"],
+  "orbit7-oracle-redstone": [d.open.redstone, "orbit7-oracle-adapter@1.0.0"],
+  "orbit7-oracle-reflector": [d.open.reflector, "orbit7-oracle-adapter@1.0.0"],
+  "orbit7-replay": [d.replay.replay, "orbit7-replay@1.0.0"],
+  "orbit7-replay-guard": [d.replay.replayGuard, "orbit7-guard@1.0.0"],
+  "orbit7-replay-clock": [d.replay.clockStage, "orbit7-replay-stage@1.0.0"],
+  "orbit7-replay-primary": [d.replay.primaryStage, "orbit7-replay-stage@1.0.0"],
+  "orbit7-replay-check": [d.replay.checkStage, "orbit7-replay-stage@1.0.0"],
+  "orbit7-replay-witness": [d.replay.witnessStage, "orbit7-replay-stage@1.0.0"],
 };
 
 const record = existsSync(file)
@@ -72,12 +91,16 @@ if (!process.argv.includes("--check")) {
   record.author = author;
   for (const [name, versions] of Object.entries(WASMS)) {
     record.wasms[name] ??= [];
-    for (const [version, bin] of versions) {
-      if (record.wasms[name].some((w) => w.version === version)) continue;
+    for (const [version, bin, commit] of versions) {
+      const had = record.wasms[name].find((w) => w.version === version);
+      if (had) {
+        had.commit = commit;
+        continue;
+      }
       if (!existsSync(local(bin))) throw new Error(`${bin}.wasm is not built: npm run build:deployed`);
       const hash = sha(readFileSync(local(bin)));
       const tx = send("publish_hash", "--wasm_name", name, "--author", author, "--wasm_hash", hash, "--version", version);
-      record.wasms[name].push({ version, hash, local: bin, tx });
+      record.wasms[name].push({ version, hash, local: bin, commit, tx });
       save();
       console.log(`published ${name}@${version}  ${hash.slice(0, 16)}`);
     }
@@ -89,6 +112,7 @@ if (!process.argv.includes("--check")) {
     save();
     console.log(`registered ${name}  ${id}`);
   }
+  save();
 }
 
 // ---- check ------------------------------------------------------------------------------------
@@ -105,12 +129,18 @@ for (const [name, versions] of Object.entries(record.wasms)) {
     const h = Buffer.from((await registry.fetch_hash({ wasm_name: name, version: w.version })).result.unwrap()).toString("hex");
     hashOf[`${name}@${w.version}`] = h;
     const built = existsSync(local(w.local)) ? sha(readFileSync(local(w.local))) : null;
-    line(h === w.hash && (built === null || built === h), `wasm ${`unverified/${name}@${w.version}`.padEnd(40)} ${h.slice(0, 16)}${built === null ? "" : built === h ? "  = this repository's build" : "  the build here differs"}`);
+    // Without the binaries only the Registry and the record are compared. In CI they must be there.
+    line(h === w.hash && (built === null ? !process.env.CI : built === h), `wasm ${`unverified/${name}@${w.version}`.padEnd(40)} ${h.slice(0, 16)}${built === null ? "" : built === h ? "  = this repository's build" : "  the build here differs"}`);
   }
 }
 for (const [name, c] of Object.entries(record.contracts)) {
   const id = (await registry.fetch_contract_id({ contract_name: name })).result.unwrap();
   const code = sha(await server.getContractWasmByContractId(id));
   line(id === c.id && code === hashOf[c.wasm], `${`unverified/${name}`.padEnd(36)} ${id}${id === c.id ? "" : `  the record says ${c.id}`}${code === hashOf[c.wasm] ? `  runs ${c.wasm}` : "  runs other code"}`);
+}
+// The record is the deployment's: every contract in deployments/ is in it under its name.
+for (const [name, [id, wasm]] of Object.entries(CONTRACTS)) {
+  const c = record.contracts[name];
+  if (id && (c?.id !== id || c.wasm !== wasm)) line(false, `${`unverified/${name}`.padEnd(36)} the record is not of ${id}: run npm run registry`);
 }
 if (bad) throw new Error(`${bad} Registry name(s) do not match`);

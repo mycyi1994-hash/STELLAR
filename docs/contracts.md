@@ -33,7 +33,7 @@ Prices have 8 decimals, dollars and shares 7, times are Unix seconds. The rules 
 | NavFeed over the strict guard | [`CA2N…HYFT`](https://stellar.expert/explorer/testnet/contract/CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT) |
 | Blend pool, regular hours only | [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS) |
 
-Each is in [Stellar Registry](https://testnet.rgstry.xyz/contracts) under a name, with its code published by hash ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)). `npm run registry -- --check` resolves every name and compares the code behind it with this repository's build; the app's Build tab asks the chain the same and shows "Source verified". The binaries were built without a container, so the Registry's own page lists no SEP-58 build recipe for them: what reproduces them is `npm run build:deployed`, with the toolchain pinned in `rust-toolchain.toml` and the Stellar CLI 30.0.1.
+Every contract of ours on testnet is in [Stellar Registry](https://testnet.rgstry.xyz/contracts) under a name, with its code published by hash: these, the replay's, and those of the guard over Stellar's own oracles ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json); the Blend pools are Blend's code). `npm run registry -- --check` resolves every name and compares the code behind it with this repository's build. The app's Build tab asks the chain whether each guard still is the contract its name leads to and still runs the code published under it, and then shows "Source verified" with the commit that code is built from. The binaries were built without a container, so the Registry's own page lists no SEP-58 build recipe for them: what reproduces them is `npm run build:deployed`, with the toolchain pinned in `rust-toolchain.toml` and the Stellar CLI 30.0.1.
 
 | Name in Stellar Registry | Contract | Code |
 | --- | --- | --- |
@@ -49,6 +49,16 @@ Each is in [Stellar Registry](https://testnet.rgstry.xyz/contracts) under a name
 | `unverified/orbit7-nav-feed` | [`CAFH…4WLD`](https://stellar.expert/explorer/testnet/contract/CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD) | `orbit7-nav-feed@1.0.0` |
 | `unverified/orbit7-nav-feed-xlm` | [`CBMO…MORW`](https://stellar.expert/explorer/testnet/contract/CBMO6CMFNYDZBQYT5QNTLNGWVMNS3P6JJFSXXPJYZSC7DWEN5IQNMORW) | `orbit7-nav-feed@1.0.0` |
 | `unverified/orbit7-nav-feed-strict` | [`CA2N…HYFT`](https://stellar.expert/explorer/testnet/contract/CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT) | `orbit7-nav-feed@2.0.0` |
+| `unverified/orbit7-open-clock` | [`CB5N…AW7E`](https://stellar.expert/explorer/testnet/contract/CB5NH7Z5IJ4EWXZ7ODYGW2BMDBROYHC34YJB5ZJTIF5T7KWBDALNAW7E) | `orbit7-always-clock@1.0.0` |
+| `unverified/orbit7-oracle-chainlink` | [`CDJR…SVW3`](https://stellar.expert/explorer/testnet/contract/CDJRXJ7NAZGIUXLTNDMZHASIALKXOJVZ53OG4RTW2JYAYEOKCMD4SVW3) | `orbit7-oracle-adapter@1.0.0` |
+| `unverified/orbit7-oracle-redstone` | [`CBF7…LZPV`](https://stellar.expert/explorer/testnet/contract/CBF7WJDLSMV3J3A5FAQH4HKXJCLRUQK4YG64YP6O52FV56F2KWZSLZPV) | `orbit7-oracle-adapter@1.0.0` |
+| `unverified/orbit7-oracle-reflector` | [`CC7H…RLVQ`](https://stellar.expert/explorer/testnet/contract/CC7HWDPKTSW6RKENB524R6YB4EPMF2DIXHMP4SLHFQWMAWSLEH7HRLVQ) | `orbit7-oracle-adapter@1.0.0` |
+| `unverified/orbit7-replay` | [`CB75…BT22`](https://stellar.expert/explorer/testnet/contract/CB75LKONSMPEF572T4DIZQVCDYS6PUR6TVUIL7EQ567457AFXDFYBT22) | `orbit7-replay@1.0.0` |
+| `unverified/orbit7-replay-guard` | [`CCBE…ZB2M`](https://stellar.expert/explorer/testnet/contract/CCBEN75L5OE4FKW47UK4IUTTHAKIALLLGPBXOEBR6UGLGVUNGX2WZB2M) | `orbit7-guard@1.0.0` |
+| `unverified/orbit7-replay-clock` | [`CBRV…Z7UP`](https://stellar.expert/explorer/testnet/contract/CBRVXLYA5TA37TWDLZPU6XGFMQLJQWEVNUCB5J5VBJFQW6LWGNGXZ7UP) | `orbit7-replay-stage@1.0.0` |
+| `unverified/orbit7-replay-primary` | [`CA5V…OOFI`](https://stellar.expert/explorer/testnet/contract/CA5V4VSZPFN4VMZEJGTRFQFUUNKTFKEA6ZUUCZVGSRW2YAW7REZ3OOFI) | `orbit7-replay-stage@1.0.0` |
+| `unverified/orbit7-replay-check` | [`CBKC…A2GB`](https://stellar.expert/explorer/testnet/contract/CBKCWSCN4VPMALE3VZWV4IYF4UA6V3HJ6PLZIRR5AG33YNMX5JA7A2GB) | `orbit7-replay-stage@1.0.0` |
+| `unverified/orbit7-replay-witness` | [`CCGG…OQAM`](https://stellar.expert/explorer/testnet/contract/CCGG3HLH7VDVKJTL6B6LUIJXN3P2UGDTJ2BD2O5ACPCUAMCTJL7YOQAM) | `orbit7-replay-stage@1.0.0` |
 
 The replay runs the same guard on past prices: replay [`CB75…BT22`](https://stellar.expert/explorer/testnet/contract/CB75LKONSMPEF572T4DIZQVCDYS6PUR6TVUIL7EQ567457AFXDFYBT22), its guard [`CCBE…ZB2M`](https://stellar.expert/explorer/testnet/contract/CCBEN75L5OE4FKW47UK4IUTTHAKIALLLGPBXOEBR6UGLGVUNGX2WZB2M). It is not a price source. The same guard code also runs [over the oracles Stellar already has](#the-guard-over-stellars-own-oracles). Everything in one file: [`deployments/testnet.json`](../deployments/testnet.json).
 
@@ -107,7 +117,7 @@ A stock has a price when all of this holds:
 
 Ask for the stocks you need together: they pass or fail together. An empty list passes, so check that yours is not.
 
-**Without trusting Binance.** A second guard, [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L), reads the same sources with `witness_alone: false`: the two signed feeds must agree with each other, so it has prices in regular hours only, and Binance can only hold one back. It is the one a lender should read (`new Orbit7({ strict: true })` in the [SDK](../sdk/README.md)). With no witness at all nothing unsigned is involved, but nothing shows a halted stock either: its signed prices stand still together.
+**Without trusting Binance.** A second guard, [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L), reads the same sources with `witness_alone: false`: the two signed feeds must agree with each other, so it has prices in regular hours only, and Binance can only hold one back. It is the one a lender should read, and the one the [SDK](../sdk/README.md) asks unless told otherwise. With no witness at all nothing unsigned is involved, but nothing shows a halted stock either: its signed prices stand still together.
 
 ### A stock split
 
@@ -205,7 +215,7 @@ stellar contract deploy --wasm-hash 7329df910acf28b91dba6003633f2444960eca1b54f8
   --stocks '[{"token":"<your AAPL token>","ticker":"AAPL","shares":"One","unit":"Token"}]'
 ```
 
-`unit` is `Token` for a token that keeps its count through a stock split, and `Share` for one whose count splits with the share. Run as written on 22 Dec 2026, with our test token: [`CBII…TGND`](https://stellar.expert/explorer/testnet/contract/CBIISOPZOCN767PXBQZV2GJ67OHSZACNFU4V7FHCZ22H2X7YTZTGTGND).
+`unit` is `Token` for a token that keeps its count through a stock split, and `Share` for one whose count splits with the share. A `Share` token is priced right before a split, and again once both its issuer has changed the count and the guard has taken the ratio; between the two it is off by the split, so hold no loan against it across one ([limits](../SECURITY.md#known-limits)). Run as written on 22 Dec 2026, with our test token: [`CBII…TGND`](https://stellar.expert/explorer/testnet/contract/CBIISOPZOCN767PXBQZV2GJ67OHSZACNFU4V7FHCZ22H2X7YTZTGTGND).
 
 ## Bundle
 

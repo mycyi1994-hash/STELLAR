@@ -25,6 +25,7 @@ pub enum Error {
     NoLoan = 101,
     TooMuch = 102,
     Healthy = 103,
+    BadTerms = 104,
 }
 
 #[contracttype]
@@ -73,6 +74,12 @@ pub struct Lender;
 #[contractimpl]
 impl Lender {
     pub fn __constructor(env: Env, terms: Terms) {
+        // A loan is at most what may be liquidated, that at most the collateral, and the bonus is
+        // none to as much again. Anything else could make loans nobody can close.
+        let sane = 0 < terms.borrow && terms.borrow <= terms.liquidate && terms.liquidate <= 100;
+        if !sane || !(0..=100).contains(&terms.bonus) {
+            panic_with_error!(&env, Error::BadTerms);
+        }
         env.storage()
             .instance()
             .set(&symbol_short!("terms"), &terms);
@@ -117,7 +124,7 @@ impl Lender {
             panic_with_error!(&env, Error::Healthy);
         }
         let take = match worth {
-            // Rounded down: to the borrower's side.
+            // The last division rounds down, to the borrower's side.
             w if w > 0 => (l.shares * l.owed * (100 + t.bonus) / (w * 100)).min(l.shares),
             _ => l.shares,
         };

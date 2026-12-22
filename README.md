@@ -50,7 +50,7 @@ There are two guards, the same code. With real money a lender should ask the str
 
 The same call prices XLM, BTC, ETH and USDC from the oracles Stellar already has (Chainlink's price or RedStone's, if another of the three agrees), with [no poster of ours](docs/contracts.md#the-guard-over-stellars-own-oracles).
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 134 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.0.tgz`.
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 167 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.1.tgz`.
 
 ## Does it work?
 
@@ -97,10 +97,10 @@ Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends agai
 | NavFeed, read by the sMAG7 Blend pool | [`CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD`](https://stellar.expert/explorer/testnet/contract/CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD) |
 | NavFeed over the strict guard, and the Blend pool that reads it | [`CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT`](https://stellar.expert/explorer/testnet/contract/CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT) · [pool](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS) |
 
-Deployed 22 Dec 2026 from commit `f7d79f0`; the strict pool's NavFeed from `e8bd980`. Each is in [Stellar Registry](https://testnet.rgstry.xyz/contracts) under a name, such as `unverified/orbit7-strict-guard`. [All of them](docs/contracts.md#on-testnet). Two transactions to start from: the false Tesla price [refused](https://stellar.expert/explorer/testnet/tx/d92c14edd63059a169e15d0ab9adf11df276bc7bf07b2453cc9fffdea17c085b), and a [loan](https://stellar.expert/explorer/testnet/tx/184d399869baec2c13f7cebabc915519dfe14a7de2117532e6424e92d49da159) against the right one. [All the evidence](docs/evidence.md).
+Deployed 22 Dec 2026 from commit `f7d79f0`; the strict pool's NavFeed from `e8bd980`. Each of ours is in [Stellar Registry](https://testnet.rgstry.xyz/contracts) under a name, such as `unverified/orbit7-strict-guard`. [All of them](docs/contracts.md#on-testnet). Two transactions to start from: the false Tesla price [refused](https://stellar.expert/explorer/testnet/tx/d92c14edd63059a169e15d0ab9adf11df276bc7bf07b2453cc9fffdea17c085b), and a [loan](https://stellar.expert/explorer/testnet/tx/184d399869baec2c13f7cebabc915519dfe14a7de2117532e6424e92d49da159) against the right one. [All the evidence](docs/evidence.md).
 
 ## Check it yourself
 
-`npm run build:deployed && npm run verify` rebuilds every [contract on testnet](docs/contracts.md#on-testnet) and compares it with the chain, every name in Stellar Registry with the code behind it, and every stored price with its source. The app's Build tab asks the chain the same and shows "Source verified". CI does it again on weekdays.
+`npm run build:deployed && npm run verify` rebuilds every [contract on testnet](docs/contracts.md#on-testnet) and compares it with the chain, every name in Stellar Registry with the code behind it, and every stored price with its source. The app's Build tab asks the chain whether each guard still runs the code its Registry name leads to, and shows "Source verified" with the commit. CI does it again on weekdays.
 
 [Every command](docs/commands.md) · [Timeline](docs/timeline.md) · [Freeze plan](docs/freeze.md) · MIT licensed

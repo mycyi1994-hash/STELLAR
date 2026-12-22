@@ -40,8 +40,9 @@ test("every tab renders from the contracts", async ({ page }) => {
   const stock = page.locator(".stocks:not(.archive-stocks) .stock").nth(2);
   await stock.click();
   await expect(stock).toHaveAttribute("aria-pressed", "true");
-  // The legend names the same two sources as Stats (Binance checks off-hours, Arbitrum in regular hours).
-  const agreed = page.locator("dt", { hasText: /^Agreed · (Binance|Arbitrum)$/ });
+  // The legend names the same two sources as Stats. Binance agrees off-hours; in regular hours it is
+  // Arbitrum, or Coinbase when Arbitrum's price is the one in the middle and so the one in use.
+  const agreed = page.locator("dt", { hasText: /^Agreed · (Binance|Arbitrum|Coinbase)$/ });
   await expect(agreed).toBeVisible({ timeout: 30_000 });
   const check = (await agreed.innerText()).replace("Agreed · ", "");
   await expect(page.locator(`.legend[aria-label="Two price sources"]`)).toContainText(check, { timeout: 30_000 });
@@ -72,7 +73,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".bd-id code").nth(1)).toHaveText(deploy.contracts.guard);
   // Each guard's name in Stellar Registry leads to it, and it runs the code published there.
   await expect(page.locator(".bd-id .vf.ok")).toHaveCount(2, { timeout: 30_000 });
-  await expect(page.locator(".bd-id .vf.ok").first()).toHaveAttribute("href", /rgstry\.xyz\/contracts\/unverified\/orbit7-strict-guard$/);
+  await expect(page.locator(".bd-id .vf.ok").first()).toHaveText("Source verified · f7d79f0");
   await expect(page.locator(".bd-id code").nth(2)).toHaveText(/^npm install https:.*\.tgz$/);
 
   await tab(page, "Pool");

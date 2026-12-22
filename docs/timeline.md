@@ -14,7 +14,7 @@ The hackathon's page gives the opening as a date. Sites that list the hackathon 
 
 ## How much of the first day is left
 
-Most of it has been rewritten since. By `git blame` on 22 Dec 2026:
+By `git blame` on 22 Dec 2026. The holiday table, the script that makes it, the token and the downloader of price history are nearly as they were that day. Two thirds of the calendar rules are that day's. The vault, its tests and the app have been rewritten.
 
 | File | Lines from `de11a0a` / now |
 | --- | --- |
@@ -24,7 +24,10 @@ Most of it has been rewritten since. By `git blame` on 22 Dec 2026:
 | `contracts/sep41/src/lib.rs`, the token | 281 / 284 |
 | `contracts/index/src/lib.rs`, the vault | 438 / 1,637 |
 | `contracts/index/src/test.rs` | 144 / 2,223 |
+| `tools/history.mjs`, which downloads Chainlink's past prices | 104 / 107 |
+| `tools/data/feed-history.json`, what it downloaded (data, not code) | all of it |
+| `web/src/App.tsx` and `web/src/chain.ts`, the app | 31 / 843 |
 
 Reproduce: `git blame --line-porcelain HEAD -- <file> | grep -c '^de11a0a'`.
 
-The signature check, PriceGuard, the closure detection, NavFeed, Bundle, the replay, the example lender, the SDK, the Blend pools, the tools and the app's present form are not in the first commit at all.
+The signature check, PriceGuard, the closure detection, NavFeed, Bundle, the replay, the example lender, the SDK, the Blend pools and every tool but the downloader are not in the first commit at all.

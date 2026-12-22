@@ -12,7 +12,10 @@
 //!   says what it counts in (`Unit`): the guard's own unit, a token that keeps its value through a
 //!   stock split, or today's shares. For the second, the guard's price is divided by the split the
 //!   guard has applied for that stock (`scales`), so four tokens after a four-for-one split are
-//!   worth what one was before it.
+//!   worth what one was before it. That is right before the split, and again once both the issuer
+//!   has changed the count and the guard has taken the ratio. Nothing on chain ties the two, and
+//!   between them the price is off by the split: a pool must hold no loan against such a token
+//!   across a split (SECURITY.md).
 //! - **sMAG7** (the vault): the dollars the vault pays for one sMAG7 now (`quote_sell`): NAV less
 //!   the vault's fee, or a pro-rata share of the pool if the pool is ever short. A lender values
 //!   collateral at what it can be redeemed for, never at a NAV the pool cannot pay. Only while

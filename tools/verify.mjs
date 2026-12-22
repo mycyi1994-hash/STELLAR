@@ -49,6 +49,7 @@ for (const [name, id] of Object.entries(all)) {
   const wasm = WASM[name] ?? (name.endsWith("Stage") ? "stage" : name);
   const local = read(new URL(`../target/wasm32v1-none/release/orbit7_${wasm}.wasm`, import.meta.url));
   if (local) line(sha(local) === chain, `${name.padEnd(12)} ${id}  ${chain.slice(0, 16)}`);
+  else if (process.env.CI) line(false, `${name.padEnd(12)} ${id}  orbit7_${wasm}.wasm was not built`);
   else console.log(`  ?   ${name.padEnd(12)} ${id}  ${chain.slice(0, 16)}  (nothing built to compare)`);
 }
 

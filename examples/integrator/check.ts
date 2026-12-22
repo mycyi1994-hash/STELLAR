@@ -6,7 +6,9 @@ export async function show(orbit7: Orbit7, symbol: string): Promise<string> {
   const p: Price = await orbit7.price(symbol);
   if (p.ok) return p.price.toFixed(2);
   const reason: Reason = p.reason;
-  return reason === "MarketClosed" ? "Closed" : reason;
+  if (reason === "MarketClosed") return "Closed";
+  // The strict guard rests outside regular hours: that is no fault.
+  return reason === "StalePrice" && !(await orbit7.market()).regularHours ? "Opens 09:30 New York" : reason;
 }
 
 /** Borrow from a lender like examples/lender, with NVDA's newest signed prices in the same transaction. */

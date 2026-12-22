@@ -5,9 +5,11 @@
 // It builds the contracts from COMMIT, the commit they were deployed from, in a git worktree of its
 // own, and leaves the binaries in target/. A redeploy moves COMMIT. While it is null the deployment
 // was made from this checkout, and that is what is built. A contract deployed later, from a later
-// commit, is in LATER: it is built there and kept beside the others under another name.
+// commit, is in LATER: it is built there and kept beside the others under another name. The example
+// lender is no part of the deployment: `npm run moments -- --loan` deploys a fresh one each time,
+// so it is built from this checkout.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const COMMIT = "f7d79f0f1e41d49c9c0c00193605f9d42718ce5a";
@@ -34,5 +36,8 @@ const at = (commit, only, keep) => {
 if (!COMMIT) build(".");
 else at(COMMIT, [], (from, f) => copyFileSync(from, `${wasms}/${f}`));
 for (const l of LATER) {
+  rmSync(`${wasms}/${l.as}.wasm`, { force: true });
   at(l.commit, ["--package", l.wasm.replaceAll("_", "-")], (from, f) => f === `${l.wasm}.wasm` && copyFileSync(from, `${wasms}/${l.as}.wasm`));
+  if (!existsSync(`${wasms}/${l.as}.wasm`)) throw new Error(`${l.commit.slice(0, 7)} built no ${l.wasm}.wasm`);
 }
+if (COMMIT) build(".", ["--package", "orbit7-lender"]);
