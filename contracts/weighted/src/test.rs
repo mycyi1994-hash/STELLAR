@@ -334,7 +334,7 @@ fn an_order_about_to_fill_cannot_be_cancelled_and_a_waiting_one_can() {
     t.wait(301);
     t.vault.cancel(&w);
     assert_eq!(t.usd.balance(&w), 100 * D);
-    // Live for the whole wait and nobody settled: past the limit no price is read.
+    // Live for the whole wait and nobody settled: past the limit it can be taken back.
     t.heartbeat();
     t.vault.place_buy(&w, &(100 * D));
     t.wait(20 + CANCEL_ANY_TIME_AFTER - 1);
@@ -364,7 +364,10 @@ fn a_seller_who_cannot_be_paid_does_not_block_the_others() {
     t.wait(25);
     t.heartbeat();
     assert_eq!(t.vault.settle(&10), 2);
-    assert_eq!((t.vault.balance(&g), t.vault.order(&g)), (got, None));
+    // Sold, and its dollars wait for it.
+    let owed = t.vault.order(&g).unwrap();
+    assert_eq!((t.vault.balance(&g), owed.buy), (0, true));
+    assert_eq!(t.vault.pool().pending_usd, owed.amount);
     assert!(t.usd.balance(&holder) > 496 * D);
 }
 
@@ -1043,4 +1046,79 @@ fn edge_states_read_cleanly() {
     let u = t.user(0);
     assert_eq!(t.vault.lp_value(&u), 0);
     assert!(!t.vault.order_ready(&u));
+}
+
+/// Review PoC: an order placed on the weekend had waited its whole time by the reopening, so its
+/// owner could look at the first live price and take back only an order that loses. The wait now
+/// counts from the reopening.
+#[test]
+fn a_weekend_order_cannot_be_cancelled_at_the_reopening_price() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.at(SAT_TS);
+    t.vault.place_buy(&u, &(100 * D));
+    t.at(REOPEN_TS + 60);
+    t.move_all(-10);
+    t.push_backup();
+    assert!(t.vault.nav_info().live && t.vault.order_ready(&u));
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    t.wait(CANCEL_ANY_TIME_AFTER - 62);
+    t.push();
+    t.push_backup();
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    t.wait(1);
+    t.push();
+    t.push_backup();
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+}
+
+/// The same within a session: a `settle` that finds the guard refusing starts the wait again.
+#[test]
+fn the_wait_starts_again_when_prices_come_back() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(2 * CANCEL_ANY_TIME_AFTER);
+    assert!(!t.vault.nav_info().live);
+    assert_eq!(t.vault.settle(&10), 0);
+    t.wait(1);
+    t.heartbeat();
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    t.wait(CANCEL_ANY_TIME_AFTER);
+    t.heartbeat();
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+}
+
+/// Review PoC: a sell whose payout failed was undone, so a seller could make its own account
+/// unpayable once it saw a price it did not like. The sale stands, and its dollars wait for it.
+#[test]
+fn a_seller_cannot_undo_a_sell_by_refusing_the_dollars() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    let shares = t.buy(&u, 100 * D);
+    t.vault.place_sell(&u, &shares);
+    t.wait(25);
+    t.move_all(10);
+    let supply = t.vault.total_supply();
+    let lp = t.vault.pool().assets;
+    t.usd.sac.set_authorized(&u, &false);
+    assert_eq!(t.vault.settle(&10), 1);
+    let owed = t.vault.order(&u).unwrap();
+    assert!(owed.buy && owed.amount > 109 * D);
+    assert_eq!(t.vault.balance(&u), 0);
+    assert_eq!(t.vault.total_supply(), supply - shares);
+    let pool = t.vault.pool();
+    assert_eq!(
+        (pool.pending_usd, pool.assets),
+        (owed.amount, lp - owed.amount)
+    );
+    t.usd.sac.set_authorized(&u, &true);
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), owed.amount);
+    assert_eq!((t.vault.pool().pending_usd, t.vault.order(&u)), (0, None));
 }

@@ -211,7 +211,7 @@ pub struct Verdict {
     pub prices: Vec<i128>,
     /// The price of the source that agreed with it.
     pub checks: Vec<i128>,
-    /// Gap between the two per stock, in basis points of the agreeing price.
+    /// Gap between the two per stock, in basis points of the larger.
     pub gaps: Vec<u32>,
     /// Source (`updatedAt`) time of each price used.
     pub source_times: Vec<u64>,
@@ -255,18 +255,20 @@ fn config(env: &Env) -> GuardConfig {
         .unwrap_or_else(|| panic_with_error!(env, Error::InvalidConfig))
 }
 
-/// Gap between a price and its check, in basis points of the check (saturating), or `None` when
-/// `|price - check| * 10_000` does not fit in an i128 or the check is zero.
+/// Gap between two prices, in basis points of the larger (saturating), or `None` when
+/// `|price - check| * 10_000` does not fit in an i128 or the larger is zero. The same whichever
+/// comes first: whether two sources agree must not depend on which of them a third one makes the
+/// median.
 fn checked_gap_bps(price: i128, check: i128) -> Option<u32> {
     let g = price
         .checked_sub(check)?
         .checked_abs()?
         .checked_mul(BPS)?
-        .checked_div(check)?;
+        .checked_div(price.max(check))?;
     Some(g.min(u32::MAX as i128) as u32)
 }
 
-/// Gap between a price and its check, in basis points of the check (saturating). A gap too large
+/// Gap between two prices, in basis points of the larger (saturating). A gap too large
 /// to compute is `u32::MAX` as well, so any limit refuses it, and the guard counts such a pair as
 /// not agreeing.
 pub fn gap_bps(price: i128, check: i128) -> u32 {

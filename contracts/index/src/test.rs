@@ -1376,6 +1376,7 @@ fn every_error_has_a_name_for_the_explorer() {
         (Error::ZeroAmount, "zero_amount"),
         (Error::TooSmall, "too_small"),
         (Error::PayoutFailed, "payout_failed"),
+        (Error::SplitUnclear, "split_unclear"),
     ];
     for (e, name) in named {
         assert_eq!(reason_name(&env, e), Symbol::new(&env, name));
@@ -1490,7 +1491,7 @@ fn a_broken_guard_never_traps_an_order() {
 }
 
 /// An order nobody settled for `CANCEL_ANY_TIME_AFTER` after it could first fill is stuck: its
-/// owner can cancel it without any price read, even while prices are live.
+/// owner can cancel it even while prices are live.
 #[test]
 fn a_stuck_order_can_always_be_cancelled() {
     let t = T::new();
@@ -1573,7 +1574,7 @@ fn a_relay_key_pumping_a_price_cannot_trap_orders() {
 
 /// Review PoC: sMAG7 needs no trustline, so anyone could send $1 of it to an account that cannot
 /// hold USDC and place a sell. The payout failed, and with it every `settle`, for as long as the
-/// order stayed. Now that order alone goes back and the queue moves on.
+/// order stayed. Now its dollars wait for it and the queue moves on.
 #[test]
 fn a_seller_who_cannot_be_paid_does_not_block_the_others() {
     let t = T::new();
@@ -1596,27 +1597,28 @@ fn a_seller_who_cannot_be_paid_does_not_block_the_others() {
     let (supply, assets) = (t.vault.total_supply(), t.vault.pool().assets);
     assert_eq!(t.vault.settle(&1), 1);
     // Checked before any other call: it lists the last one's events.
-    let refund = Refunded {
+    let events = t.env.events().all();
+    let owed = t.vault.order(&g).unwrap().amount;
+    let unpaid = Unpaid {
         user: g.clone(),
-        buy: false,
-        amount: got,
+        amount: owed,
         reason: Error::PayoutFailed as u32,
         reason_name: Symbol::new(&t.env, "payout_failed"),
     }
     .to_xdr(&t.env, &t.vault.address);
-    assert!(t
-        .env
-        .events()
-        .all()
+    assert!(events
         .filter_by_contract(&t.vault.address)
         .events()
-        .contains(&refund));
-    // Nothing was burned or paid, and its sMAG7 is back.
+        .contains(&unpaid));
+    // Sold: its sMAG7 is burned, and its dollars are out of the pool.
     assert_eq!(
         (t.vault.total_supply(), t.vault.pool().assets),
-        (supply, assets)
+        (supply - got, assets - owed)
     );
-    assert_eq!((t.vault.balance(&g), t.vault.order(&g)), (got, None));
+    assert_eq!(
+        (t.vault.balance(&g), t.vault.pool().pending_usd),
+        (0, owed + 100 * D)
+    );
     assert_eq!(t.vault.settle(&10), 2);
     assert!(t.usd.balance(&holder) > 496 * D); // $500 less two fees
     assert!(t.vault.balance(&late) > 0);
@@ -1726,7 +1728,7 @@ fn a_split_doubles_the_units_when_the_price_halves_and_nav_does_not_move() {
 fn an_announced_split_that_does_not_happen_changes_nothing() {
     let (mut t, _) = split_vault();
     let units = t.vault.components().get(2).unwrap().units;
-    set_nvda(&mut t, 100 * P); // a third lower: 33% from the 75 a split would give
+    set_nvda(&mut t, 137 * P); // an ordinary fall, under 10%
     t.vault.lp_deposit(&t.user(D), &D);
     assert_eq!(t.vault.components().get(2).unwrap().units, units);
     // A second one waits until the first has lapsed or is withdrawn.
@@ -1783,4 +1785,162 @@ fn a_split_needs_notice_a_known_stock_and_a_clear_ratio() {
     }
     t.vault.schedule_split(&nvda, &1, &10, &ok);
     assert_eq!(t.vault.pending_split().unwrap().price_before, 150 * P);
+}
+
+/// Review PoC: an order placed on the weekend had waited its whole time by the reopening, so its
+/// owner could look at the first live price and take back only an order that loses. The wait now
+/// counts from the reopening.
+#[test]
+fn a_weekend_order_cannot_be_cancelled_at_the_reopening_price() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.at(SAT_TS);
+    t.vault.place_buy(&u, &(100 * D));
+    t.at(REOPEN_TS + 60);
+    t.move_all(-10);
+    t.push_backup();
+    assert!(t.vault.nav_info().live && t.vault.order_ready(&u));
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    t.wait(CANCEL_ANY_TIME_AFTER - 62);
+    t.push();
+    t.push_backup();
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    t.wait(1);
+    t.push();
+    t.push_backup();
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+}
+
+/// The same within a session: a `settle` that finds the guard refusing starts the wait again.
+#[test]
+fn the_wait_starts_again_when_prices_come_back() {
+    let t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(100 * D));
+    t.wait(2 * CANCEL_ANY_TIME_AFTER);
+    assert!(!t.vault.nav_info().live);
+    assert_eq!(t.vault.settle(&10), 0);
+    t.wait(1);
+    t.heartbeat();
+    assert_eq!(t.vault.try_cancel(&u).unwrap_err(), err(Error::OrderReady));
+    t.wait(CANCEL_ANY_TIME_AFTER);
+    t.heartbeat();
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), 100 * D);
+}
+
+/// Review PoC: a sell whose payout failed was undone, so a seller could make its own account
+/// unpayable once it saw a price it did not like. The sale stands, and its dollars wait for it.
+#[test]
+fn a_seller_cannot_undo_a_sell_by_refusing_the_dollars() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let u = t.user(100 * D);
+    let shares = t.buy(&u, 100 * D);
+    t.vault.place_sell(&u, &shares);
+    t.wait(25);
+    t.move_all(10);
+    let supply = t.vault.total_supply();
+    let lp = t.vault.pool().assets;
+    t.usd.sac.set_authorized(&u, &false);
+    assert_eq!(t.vault.settle(&10), 1);
+    let owed = t.vault.order(&u).unwrap();
+    assert!(owed.buy && owed.amount > 109 * D);
+    assert_eq!(t.vault.balance(&u), 0);
+    assert_eq!(t.vault.total_supply(), supply - shares);
+    let pool = t.vault.pool();
+    assert_eq!(
+        (pool.pending_usd, pool.assets),
+        (owed.amount, lp - owed.amount)
+    );
+    t.usd.sac.set_authorized(&u, &true);
+    t.vault.cancel(&u);
+    assert_eq!(t.usd.balance(&u), owed.amount);
+    assert_eq!((t.vault.pool().pending_usd, t.vault.order(&u)), (0, None));
+}
+
+/// Review PoC: a stock that rallies between the announcement and the split. The ratio is measured
+/// from its last price before the split, not from the announcement's.
+#[test]
+fn a_split_applies_after_the_stock_has_drifted() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let at = t.now() + SPLIT_NOTICE;
+    t.vault.schedule_split(&symbol_short!("NVDA"), &2, &1, &at);
+    let units = t.vault.components().get(2).unwrap().units;
+    // Settled on the way, as a keeper does, with no order waiting.
+    for price in [170 * P, 182 * P] {
+        t.prices[2] = price;
+        t.checks = t.prices.clone();
+        t.wait(1);
+        t.push();
+        t.push_check();
+        t.vault.settle(&1);
+    }
+    assert_eq!(t.vault.pending_split().unwrap().price_before, 182 * P);
+    t.at(at);
+    t.push();
+    t.push_check();
+    let nav = t.vault.nav_info().nav;
+    set_nvda(&mut t, 91 * P);
+    assert!((t.vault.nav_info().nav - nav).abs() <= 2);
+    t.vault.settle(&1);
+    assert_eq!(t.vault.pending_split(), None);
+    assert_eq!(t.vault.components().get(2).unwrap().units, 2 * units);
+}
+
+/// Review PoC: a 3:2 split is announced, and the stock falls 20% without it. The price says
+/// neither, so orders wait and can be cancelled; the units stay, and withdrawing the announcement
+/// brings trading back at the lower price.
+#[test]
+fn an_unclear_price_holds_orders_while_a_split_is_announced() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let at = t.now() + SPLIT_NOTICE;
+    t.vault.schedule_split(&symbol_short!("NVDA"), &3, &2, &at);
+    t.at(at);
+    t.push();
+    t.push_check();
+    let u = t.user(100 * D);
+    t.vault.place_buy(&u, &(50 * D));
+    let (nav, units) = (
+        t.vault.nav_info().nav,
+        t.vault.components().get(2).unwrap().units,
+    );
+    t.wait(25);
+    set_nvda(&mut t, 120 * P);
+    let n = t.vault.nav_info();
+    assert!(!n.live && n.nav < nav);
+    assert_eq!(n.blocked_by, Error::SplitUnclear as u32);
+    assert_eq!(t.vault.settle(&10), 0);
+    assert_eq!(
+        t.vault.try_lp_deposit(&u, &(10 * D)).unwrap_err(),
+        err(Error::SplitUnclear)
+    );
+    t.vault.cancel(&u);
+    assert_eq!(t.vault.components().get(2).unwrap().units, units);
+    t.vault.cancel_split();
+    assert!(t.vault.nav_info().live);
+    assert!(t.buy(&u, 50 * D) > 0);
+}
+
+/// A price that jumps by the ratio before the announced time is not explained either: it waits
+/// for that time.
+#[test]
+fn a_split_that_comes_early_waits_for_its_time() {
+    let mut t = T::new();
+    t.lp(10_000 * D);
+    let at = t.now() + SPLIT_NOTICE;
+    t.vault.schedule_split(&symbol_short!("NVDA"), &2, &1, &at);
+    let nav = t.vault.nav_info().nav;
+    set_nvda(&mut t, 75 * P);
+    assert!(!t.vault.nav_info().live);
+    t.at(at);
+    t.push();
+    t.push_check();
+    let n = t.vault.nav_info();
+    assert!(n.live && (n.nav - nav).abs() <= 2);
 }

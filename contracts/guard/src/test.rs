@@ -353,15 +353,15 @@ fn refuses_when_no_two_sources_agree() {
 fn a_gap_exactly_at_the_limit_passes() {
     let mut t = T::new();
     let far = [358 * P, 110 * P];
-    // 300 bps of the backup price: 3% exactly. The check is far off, so only that pair can agree.
-    t.post([358 * P, 103 * P], [358 * P, 100 * P], far);
+    // 300 bps of the larger price: 3% exactly. The check is far off, so only that pair can agree.
+    t.post([358 * P, 97 * P], [358 * P, 100 * P], far);
     assert_eq!(t.guard.verdict(&t.syms).max_gap_bps, 300);
     assert_eq!(t.reason(), 0);
     t.wait(1);
-    t.post([358 * P, 103 * P + 1], [358 * P, 100 * P], far);
+    t.post([358 * P, 97 * P - 1], [358 * P, 100 * P], far);
     assert_eq!(t.reason(), 0); // 300.000001 bps rounds down to 300
     t.wait(1);
-    t.post([358 * P, 103_01000000], [358 * P, 100 * P], far);
+    t.post([358 * P, 96_99000000], [358 * P, 100 * P], far);
     assert_eq!(t.reason(), 9);
 }
 
@@ -1009,9 +1009,11 @@ fn raw_guard(t: &T, prices: [[i128; 2]; 3]) -> PriceGuardClient<'static> {
 /// (It used to fail every read with `Overflow`; see `one_key_pumping_its_relay_cannot_halt_the_guard`.)
 #[test]
 fn a_gap_too_large_to_compute_is_a_disagreement() {
-    assert_eq!(crate::gap_bps(103 * 100_000_000, 100 * 100_000_000), 300);
+    // Of the larger price, so the same both ways round.
+    assert_eq!(crate::gap_bps(100 * P, 97 * P), 300);
+    assert_eq!(crate::gap_bps(97 * P, 100 * P), 300);
     assert_eq!(crate::gap_bps(i128::MAX / 2, 1), u32::MAX);
-    assert_eq!(crate::gap_bps(1, 0), u32::MAX);
+    assert_eq!(crate::gap_bps(0, 0), u32::MAX);
     assert_eq!(checked_gap_bps(i128::MAX / 2, 1), None);
     assert_eq!(checked_gap_bps(i128::MIN, 1), None);
     let t = T::new();
@@ -1093,9 +1095,9 @@ fn a_broken_dollar_oracle_holds_prices_and_never_fails_the_guard() {
     assert_eq!(g.verdict(&t.syms).reason, 0);
 }
 
-/// A gap that fits in i128 but not in u32 saturates and is refused as a mismatch.
+/// A huge gap that can still be computed is close to 100% and is refused as a mismatch.
 #[test]
-fn a_huge_but_computable_gap_saturates_and_refuses() {
+fn a_huge_but_computable_gap_is_refused() {
     let t = T::new();
     let g = raw_guard(
         &t,
@@ -1106,9 +1108,25 @@ fn a_huge_but_computable_gap_saturates_and_refuses() {
         ],
     );
     let v = g.verdict(&t.syms);
-    assert_eq!((v.reason, v.max_gap_bps), (9, u32::MAX));
+    assert_eq!((v.reason, v.max_gap_bps), (9, 9_999));
     assert_eq!(
         g.try_checked_prices(&t.syms).unwrap_err(),
         err(Error::PriceMismatch)
     );
+}
+
+/// Review PoC: the gap used to be a share of the other source's price, so two sources that agreed
+/// at the limit stopped agreeing when a third, wrong one made the other of them the median.
+#[test]
+fn a_wrong_third_source_cannot_break_a_pair_that_agrees() {
+    for wrong in [1, 50, 90, 116, 1_000_000] {
+        for (x, y) in [(100, 97), (97, 100)] {
+            for nvda in [[wrong, x, y], [x, wrong, y], [x, y, wrong]] {
+                let mut t = T::new();
+                let [a, b, c] = nvda.map(|p| [358 * P, p * P]);
+                t.post(a, b, c);
+                assert_eq!(t.reason(), 0, "{nvda:?}");
+            }
+        }
+    }
 }

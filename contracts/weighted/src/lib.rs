@@ -11,11 +11,12 @@
 //!   held by the vault) and fills only at a price the relayer confirmed at least `fill_delay` after
 //!   the order. Nobody, the relayer included, can trade against a price they already know is old.
 //!   Anyone may call `settle`. While the guard passes, an order is about to fill and cannot be
-//!   cancelled; it can whenever the guard refuses the prices or cannot answer, and always once it
-//!   has waited `CANCEL_ANY_TIME_AFTER` past its fill delay. One open order per account, worth at
+//!   cancelled; it can whenever the guard refuses the prices or cannot answer, and once it could
+//!   have filled for `CANCEL_ANY_TIME_AFTER` and nobody settled it. One open order per account, worth at
 //!   least `MIN_ORDER` ($1).
-//! - **One order never blocks the others.** A seller who cannot be paid gets its tokens back and
-//!   `settle` moves on. Dollars that cannot be refunded wait, out of the queue, for `cancel`.
+//! - **One order never blocks the others.** A sale to an account that cannot be paid still
+//!   happens. Dollars that cannot be delivered, for it or for a refund, wait outside the pool for
+//!   the owner's `cancel`.
 //! - **Price guard.** Every price comes through `PriceGuard` (`orbit7-guard`), a separate contract
 //!   any protocol can call. NAV uses the Chainlink tokenized-stock NAV feeds; every stock is checked
 //!   against a second, independent feed (the US stock price). Fills and LP moves happen only while
@@ -55,7 +56,8 @@ pub const MAX_FILLS_PER_CALL: u32 = 10;
 pub const RECENT_FILLS: u32 = 10;
 /// The smallest order, in dollars (7 decimals): $1.
 pub const MIN_ORDER: i128 = 10_000_000;
-/// Seconds after an order could first fill from which `cancel` reads no price at all.
+/// Seconds from which an order that could have filled (its delay over, the guard passing) can be
+/// cancelled at live prices: nobody settles it, so it is stuck.
 pub const CANCEL_ANY_TIME_AFTER: u64 = 900;
 /// LP shares the first deposit leaves locked for good ($0.10 of it), so no one can hold the whole
 /// pool in a single share and round a later deposit down to it.
@@ -233,6 +235,8 @@ enum Key {
     Order(Address),
     Queue,
     PendingUsd,
+    /// When `settle` last found orders waiting and the guard refusing.
+    HeldAt,
     Fills,
 }
 
@@ -273,8 +277,8 @@ pub struct Refunded {
     pub reason: u32,
 }
 
-/// A buy was refunded but its dollars could not be delivered. The order is out of the queue and
-/// keeps its dollars until its owner calls `cancel`, once the account can hold them again.
+/// Dollars owed to `user`, for a sale (22) or a refunded buy, could not be delivered. They stay
+/// under its order, out of the queue, until it calls `cancel`, once the account can hold them.
 #[contractevent(topics = ["unpaid"], data_format = "vec")]
 pub struct Unpaid {
     #[topic]
@@ -433,12 +437,18 @@ fn nav_of(units: &Vec<i128>, v: &Verdict) -> Option<i128> {
     Some(nav)
 }
 
-/// Whether the guard passes prices the vault can use now. A guard that fails does not.
-fn passes(env: &Env, cfg: &Config) -> bool {
-    match GuardClient::new(env, &cfg.guard).try_verdict(&cfg.components) {
-        Ok(Ok(v)) => v.reason == 0 && nav_of(&units(env), &v).is_some(),
-        _ => false,
+/// While the guard passes prices the vault can use: the earliest time it may have done so without a
+/// break, as far as the vault knows (the session's opening, or the last `settle` that found it
+/// refusing). None while it refuses or cannot answer.
+fn passing_since(env: &Env, cfg: &Config) -> Option<u64> {
+    let Ok(Ok(v)) = GuardClient::new(env, &cfg.guard).try_verdict(&cfg.components) else {
+        return None;
+    };
+    if v.reason != 0 || nav_of(&units(env), &v).is_none() {
+        return None;
     }
+    let held: u64 = env.storage().instance().get(&Key::HeldAt).unwrap_or(0);
+    Some(v.market.stretch_open.max(held))
 }
 
 /// Prices for an action that needs the market open and every price live.
@@ -586,6 +596,30 @@ fn try_pay(env: &Env, cfg: &Config, to: &Address, amount: i128) -> bool {
     )
 }
 
+/// Pay a seller, or, if the dollars cannot be delivered, keep them for its `cancel`. The sale
+/// stands either way: if it were undone, a seller could choose after seeing the price, by making
+/// its own account unpayable.
+fn pay_or_keep(env: &Env, cfg: &Config, user: &Address, amount: i128) {
+    if amount <= 0 || try_pay(env, cfg, user, amount) {
+        return;
+    }
+    env.storage().persistent().set(
+        &Key::Order(user.clone()),
+        &Order {
+            buy: true,
+            amount,
+            placed_at: env.ledger().timestamp(),
+        },
+    );
+    keep_order(env, user);
+    set_pending_usd(env, add(env, pending_usd(env), amount));
+    env.events().publish_event(&Unpaid {
+        user: user.clone(),
+        amount,
+        reason: Error::PayoutFailed as u32,
+    });
+}
+
 /// Close an order without a fill and return what it holds. Tokens always go back. Dollars that
 /// cannot be delivered stay with the order, out of the queue, for its owner to `cancel`.
 fn refund(env: &Env, cfg: &Config, user: &Address, o: &Order, reason: Error) {
@@ -686,11 +720,9 @@ fn fill(env: &Env, cfg: &Config, user: &Address, o: &Order, nav: i128, gap: u32)
             return refund(env, cfg, user, o, Error::TradeTooLarge);
         }
         let (fee, usd_out) = take_fee(env, gross, cfg.fee_bps);
-        if !try_pay(env, cfg, user, usd_out) {
-            return refund(env, cfg, user, o, Error::PayoutFailed);
-        }
         close_order(env, user);
         orbit7_sep41::burn_unchecked(env, &me, o.amount);
+        pay_or_keep(env, cfg, user, usd_out);
         let remaining = sub(env, supply, o.amount);
         let left = sub(env, assets, usd_out);
         policy.settle(
@@ -868,8 +900,8 @@ impl IndexVault {
 
     /// Cancel `user`'s open order and return its dollars or tokens. Not while the guard passes: the
     /// order is then about to fill (anyone can call `settle`). Always possible when the guard
-    /// refuses the prices or cannot answer, once the order has waited `CANCEL_ANY_TIME_AFTER` past
-    /// its fill delay (no price is read then), and for a refund that could not be delivered.
+    /// refuses the prices or cannot answer, once the order could have filled for
+    /// `CANCEL_ANY_TIME_AFTER`, and for dollars that could not be delivered.
     pub fn cancel(env: Env, user: Address) {
         user.require_auth();
         let cfg = config(&env);
@@ -877,12 +909,14 @@ impl IndexVault {
             Some(o) => o,
             None => panic_with_error!(&env, Error::NoOrder),
         };
-        let stuck = o
-            .placed_at
-            .saturating_add(cfg.fill_delay)
-            .saturating_add(CANCEL_ANY_TIME_AFTER);
-        if env.ledger().timestamp() < stuck && queue(&env).contains(&user) && passes(&env, &cfg) {
-            panic_with_error!(&env, Error::OrderReady);
+        // A guard that fails is no price: a broken feed never keeps an order from its owner.
+        if queue(&env).contains(&user) {
+            if let Some(opened) = passing_since(&env, &cfg) {
+                let first = o.placed_at.saturating_add(cfg.fill_delay).max(opened);
+                if env.ledger().timestamp() < first.saturating_add(CANCEL_ANY_TIME_AFTER) {
+                    panic_with_error!(&env, Error::OrderReady);
+                }
+            }
         }
         close_order(&env, &user);
         let me = env.current_contract_address();
@@ -915,6 +949,9 @@ impl IndexVault {
         if let Some(e) = p.blocked() {
             let waiting = q.len();
             if waiting > 0 {
+                env.storage()
+                    .instance()
+                    .set(&Key::HeldAt, &env.ledger().timestamp());
                 env.events().publish_event(&Held {
                     reason: e as u32,
                     waiting,

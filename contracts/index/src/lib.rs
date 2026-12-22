@@ -13,11 +13,11 @@
 //!   Anyone may call `settle`. While the guard passes, an order is about to fill and cannot be
 //!   cancelled: its owner could otherwise watch the market for the seconds before the fill and
 //!   take back only the orders that lose. It can be cancelled whenever the guard refuses the
-//!   prices or cannot answer (a closed market, a broken feed), and always once it has waited
-//!   `CANCEL_ANY_TIME_AFTER` past its fill delay.
+//!   prices or cannot answer (a closed market, a broken feed), and once it could have filled for
+//!   `CANCEL_ANY_TIME_AFTER` and nobody settled it.
 //! - **One order never blocks the others.** If a seller cannot be paid (an account with no USDC
-//!   trustline), its sMAG7 goes back and `settle` moves on. If a refunded buyer cannot take the
-//!   dollars back, the order leaves the queue and its dollars wait for its owner's `cancel`.
+//!   trustline), the sale still happens; if a refunded buyer cannot take the dollars back, the
+//!   order still closes. Either way the dollars wait, outside the pool, for the owner's `cancel`.
 //!   One open order per account, and every order is worth at least `MIN_ORDER` ($1): a buy pays
 //!   at least $1, a sell is worth at least $1 at the NAV when it is placed (`TooSmall`).
 //! - **Price guard.** Every price comes through `PriceGuard` (`orbit7-guard`), a separate contract
@@ -42,8 +42,9 @@
 //! - The admin can pause new buys and LP deposits. Sells, cancels and LP withdrawals cannot be paused.
 //! - **A stock split.** The admin announces it at least `SPLIT_NOTICE` ahead (`schedule_split`).
 //!   The units change by the split ratio at the first use after that time at which the guard's
-//!   price has itself moved by the ratio, so NAV does not jump. Announcing a split that does not
-//!   happen changes nothing.
+//!   price has itself jumped by the ratio from its last one, so NAV does not jump. While a price is
+//!   near neither the old level nor the new one, orders wait (`SplitUnclear`); the admin can
+//!   withdraw the announcement. Announcing a split that does not happen changes nothing.
 //! - `rebalance` (anyone, at most every `rebalance_interval`) resets the units to equal weight at the
 //!   current NAV. It does not change NAV.
 #![no_std]
@@ -67,8 +68,8 @@ pub const MAX_OPEN_ORDERS: u32 = 50;
 pub const MIN_ORDER: i128 = 10_000_000;
 /// Orders one `settle` call processes at most.
 pub const MAX_FILLS_PER_CALL: u32 = 10;
-/// Seconds after an order could first fill (`placed_at + fill_delay`) from which `cancel` reads no
-/// price at all: an order still open then is stuck, and its owner can always take it back.
+/// Seconds from which an order that could have filled (its delay over, the guard passing) can be
+/// cancelled at live prices: nobody settles it, so it is stuck.
 pub const CANCEL_ANY_TIME_AFTER: u64 = 900;
 /// Fills kept for anyone to read.
 pub const RECENT_FILLS: u32 = 10;
@@ -79,8 +80,10 @@ pub const LP_LOCKED: i128 = 1_000_000;
 pub const SPLIT_NOTICE: u64 = 86_400;
 /// How far ahead a split may be announced, and how long after its time it can still take effect.
 pub const SPLIT_WINDOW: u64 = 7 * 86_400;
-/// How far from `price_before / ratio` the guard's price may be for the split to have happened.
-pub const SPLIT_TOLERANCE_BPS: i128 = 2_000;
+/// How close to its last price before the split, or to that price divided by the ratio, a stock must
+/// be for the vault to tell whether the split has happened. The two bands never touch: a ratio is
+/// at least 3:2.
+pub const SPLIT_BAND_BPS: i128 = 1_000;
 const TTL_THRESHOLD: u32 = 100_000;
 const TTL_EXTEND: u32 = 500_000;
 
@@ -114,6 +117,8 @@ pub enum Error {
     TooSmall = 21,
     /// The dollars for a sell or a refund could not be delivered (no USDC trustline, usually).
     PayoutFailed = 22,
+    /// A split is announced and the price does not say whether it has happened: prices wait.
+    SplitUnclear = 23,
     /// An arithmetic result does not fit its integer type (or a division by zero).
     Overflow = 90,
 }
@@ -187,7 +192,8 @@ pub struct Split {
     pub symbol: Symbol,
     pub num: u32,
     pub den: u32,
-    /// The guard's price when the split was announced (8 decimals).
+    /// The stock's last price before the split (8 decimals): the guard's at the announcement, then
+    /// at every `settle` until the split takes effect.
     pub price_before: i128,
     pub at: u64,
 }
@@ -277,6 +283,8 @@ enum Key {
     Order(Address),
     Queue,
     PendingUsd,
+    /// When `settle` last found orders waiting and the guard refusing.
+    HeldAt,
     Fills,
     Split,
 }
@@ -321,8 +329,9 @@ pub struct Refunded {
     pub reason_name: Symbol,
 }
 
-/// A buy was refunded but its dollars could not be delivered. The order is out of the queue and
-/// keeps its dollars until its owner calls `cancel`, once the account can hold them again.
+/// Dollars owed to `user`, for a sale (`payout_failed`) or a refunded buy, could not be delivered.
+/// They stay under its order, out of the queue, until it calls `cancel`, once the account can hold
+/// them.
 #[contractevent(topics = ["unpaid"], data_format = "vec")]
 pub struct Unpaid {
     #[topic]
@@ -417,14 +426,26 @@ pub struct IndexVault;
 orbit7_sep41::impl_sep41!(IndexVault);
 
 /// The guard's verdict on the components, which sources priced each, and NAV at those prices
-/// (`None` if it does not fit an i128). `units` are the units NAV used: the stored ones, or, with
-/// `split`, those after an announced split whose new price has arrived.
+/// (`None` if it does not fit an i128). `units` are the units NAV used: the stored ones, or those
+/// after an announced split whose new price has arrived.
 struct Priced {
     nav: Option<i128>,
     units: Vec<i128>,
-    split: Option<Split>,
+    split: SplitStep,
     v: Verdict,
     picks: Vec<Pick>,
+}
+
+/// What an announced split means at the prices just read.
+enum SplitStep {
+    /// None announced, or it does not matter now.
+    None,
+    /// Not in the price yet: remember this one as the last before the split.
+    Before(Split),
+    /// The price has jumped by the ratio: the units change with it.
+    Done(Split),
+    /// The price is near neither level, or has jumped before the announced time.
+    Unclear,
 }
 
 impl Priced {
@@ -432,6 +453,7 @@ impl Priced {
     /// held with `Overflow`, never filled at.
     fn blocked(&self) -> Option<Error> {
         match self.v.reason {
+            0 if matches!(self.split, SplitStep::Unclear) => Some(Error::SplitUnclear),
             0 if self.nav.is_none() => Some(Error::Overflow),
             0 => None,
             4 => Some(Error::MarketClosed),
@@ -476,6 +498,7 @@ fn reason_name(env: &Env, e: Error) -> Symbol {
             Error::RelayChanged => "relay_changed",
             Error::TooSmall => "too_small",
             Error::PayoutFailed => "payout_failed",
+            Error::SplitUnclear => "split_unclear",
             Error::Overflow => "overflow",
         },
     )
@@ -563,10 +586,8 @@ fn units(env: &Env) -> Vec<i128> {
 /// NAV of `units` at the verdict's prices, `None` if it does not fit: any price a guard may hold,
 /// however absurd, gives a verdict the vault can read.
 fn priced(env: &Env, cfg: &Config, units: &Vec<i128>, v: Verdict, picks: Vec<Pick>) -> Priced {
-    let (units, split) = match split_units(env, cfg, units, &v) {
-        Some((u, s)) => (u, Some(s)),
-        None => (units.clone(), None),
-    };
+    let mut units = units.clone();
+    let split = split_step(env, cfg, &mut units, &v);
     let mut nav = Some(0i128);
     for (u, p) in units.iter().zip(v.prices.iter()) {
         nav = nav.and_then(|n| n.checked_add(u.checked_mul(p)?.checked_div(UNIT_SCALE)?));
@@ -585,35 +606,64 @@ fn split(env: &Env) -> Option<Split> {
     env.storage().instance().get(&Key::Split)
 }
 
-/// `units` after the announced split, if its time has come and the guard passes a price for that
-/// stock near `price_before * den / num`: the sources now quote the new shares. None otherwise.
-fn split_units(
-    env: &Env,
-    cfg: &Config,
-    units: &Vec<i128>,
-    v: &Verdict,
-) -> Option<(Vec<i128>, Split)> {
-    let s = split(env)?;
-    let now = env.ledger().timestamp();
-    if v.reason != 0 || now < s.at || now > s.at.saturating_add(SPLIT_WINDOW) {
-        return None;
-    }
-    let i = cfg.components.first_index_of(&s.symbol)?;
-    let (num, den) = (s.num as i128, s.den as i128);
-    let expected = s.price_before.checked_mul(den)?.checked_div(num)?;
-    let off = v.prices.get(i)?.checked_sub(expected)?.checked_abs()?;
-    if off.checked_mul(BPS)? > expected.checked_mul(SPLIT_TOLERANCE_BPS)? {
-        return None;
-    }
-    let mut out = units.clone();
-    out.set(i, units.get(i)?.checked_mul(num)?.checked_div(den)?);
-    Some((out, s))
+/// Whether `p` is within `SPLIT_BAND_BPS` of `level`.
+fn near(p: i128, level: i128) -> Option<bool> {
+    let off = p.checked_sub(level)?.checked_abs()?.checked_mul(BPS)?;
+    Some(off <= level.checked_mul(SPLIT_BAND_BPS)?)
 }
 
-/// Store the units after a split that `p` found in effect. Every call that moves money at a NAV
-/// does this first, so the units it priced with are the units it leaves.
+/// Where an announced split stands at the verdict's price for that stock. `units` change here if
+/// the split is in the price.
+fn split_step(env: &Env, cfg: &Config, units: &mut Vec<i128>, v: &Verdict) -> SplitStep {
+    let now = env.ledger().timestamp();
+    let Some(s) = split(env) else {
+        return SplitStep::None;
+    };
+    if v.reason != 0 || now > s.at.saturating_add(SPLIT_WINDOW) {
+        return SplitStep::None;
+    }
+    // None: a number that does not fit, so nothing can be told.
+    let step = || {
+        let i = cfg.components.first_index_of(&s.symbol)?;
+        let p = v.prices.get(i)?;
+        let (num, den) = (s.num as i128, s.den as i128);
+        let after = s.price_before.checked_mul(den)?.checked_div(num)?;
+        if near(p, after)? {
+            if now < s.at {
+                return None;
+            }
+            let u = units.get(i)?.checked_mul(num)?.checked_div(den)?;
+            return Some((SplitStep::Done(s.clone()), Some((i, u))));
+        }
+        // Before its time, any other price is an ordinary move.
+        if now >= s.at && !near(p, s.price_before)? {
+            return None;
+        }
+        let mut s = s.clone();
+        s.price_before = p;
+        Some((SplitStep::Before(s), None))
+    };
+    let Some((step, change)) = step() else {
+        return SplitStep::Unclear;
+    };
+    if let Some((i, u)) = change {
+        units.set(i, u);
+    }
+    step
+}
+
+/// Store what `p` found out about an announced split: the units after it, or the stock's latest
+/// price before it. Every call that moves money at a NAV does this first, so the units it priced
+/// with are the units it leaves.
 fn keep_split(env: &Env, cfg: &Config, p: &Priced) {
-    let Some(s) = &p.split else { return };
+    let s = match &p.split {
+        SplitStep::Done(s) => s,
+        SplitStep::Before(s) => {
+            env.storage().instance().set(&Key::Split, s);
+            return;
+        }
+        _ => return,
+    };
     env.storage().instance().set(&Key::Units, &p.units);
     env.storage().instance().remove(&Key::Split);
     let i = cfg.components.first_index_of(&s.symbol).unwrap_or(0);
@@ -629,6 +679,15 @@ fn keep_split(env: &Env, cfg: &Config, p: &Priced) {
 fn price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Priced {
     let (v, picks) = GuardClient::new(env, &cfg.guard).verdict_and_sources(&cfg.components);
     priced(env, cfg, units, v, picks)
+}
+
+/// While the guard passes: the earliest time it may have done so without a break, as far as the
+/// vault knows (the session's opening, or the last `settle` that found it refusing). None while it
+/// refuses or cannot answer.
+fn passing_since(env: &Env, cfg: &Config) -> Option<u64> {
+    let p = try_price_all(env, cfg, &units(env)).filter(|p| p.blocked().is_none())?;
+    let held: u64 = env.storage().instance().get(&Key::HeldAt).unwrap_or(0);
+    Some(p.v.market.stretch_open.max(held))
 }
 
 /// `price_all`, or None if the guard cannot answer.
@@ -781,6 +840,31 @@ fn try_pay(env: &Env, cfg: &Config, to: &Address, amount: i128) -> bool {
     )
 }
 
+/// Pay a seller, or, if the dollars cannot be delivered, keep them for its `cancel`. The sale
+/// stands either way: if it were undone, a seller could choose after seeing the price, by making
+/// its own account unpayable.
+fn pay_or_keep(env: &Env, cfg: &Config, user: &Address, amount: i128) {
+    if amount <= 0 || try_pay(env, cfg, user, amount) {
+        return;
+    }
+    env.storage().persistent().set(
+        &Key::Order(user.clone()),
+        &Order {
+            buy: true,
+            amount,
+            placed_at: env.ledger().timestamp(),
+        },
+    );
+    keep_order(env, user);
+    set_pending_usd(env, add(env, pending_usd(env), amount));
+    env.events().publish_event(&Unpaid {
+        user: user.clone(),
+        amount,
+        reason: Error::PayoutFailed as u32,
+        reason_name: reason_name(env, Error::PayoutFailed),
+    });
+}
+
 /// Close an order without a fill and return what it holds. sMAG7 always goes back. Dollars that
 /// cannot be delivered stay with the order, out of the queue, for its owner to `cancel`.
 fn refund(env: &Env, cfg: &Config, user: &Address, o: &Order, reason: Error) {
@@ -885,11 +969,9 @@ fn fill(env: &Env, cfg: &Config, user: &Address, o: &Order, nav: i128) {
             nav,
             at: now,
         };
-        if !try_pay(env, cfg, user, f.usd) {
-            return refund(env, cfg, user, o, Error::PayoutFailed);
-        }
         close_order(env, user);
         orbit7_sep41::burn_unchecked(env, &me, o.amount);
+        pay_or_keep(env, cfg, user, f.usd);
         record(env, f, fee);
     }
 }
@@ -1015,8 +1097,8 @@ impl IndexVault {
 
     /// Cancel `user`'s open order and return its dollars or sMAG7. Not while the guard passes:
     /// the order is then about to fill (anyone can call `settle`). Always possible when the guard
-    /// refuses the prices or cannot answer, once the order has waited `CANCEL_ANY_TIME_AFTER` past
-    /// its fill delay (no price is read then), and for a refund that could not be delivered.
+    /// refuses the prices or cannot answer, once the order could have filled for
+    /// `CANCEL_ANY_TIME_AFTER`, and for dollars that could not be delivered.
     pub fn cancel(env: Env, user: Address) {
         user.require_auth();
         let cfg = config(&env);
@@ -1024,14 +1106,11 @@ impl IndexVault {
             Some(o) => o,
             None => panic_with_error!(&env, Error::NoOrder),
         };
-        let stuck = o
-            .placed_at
-            .saturating_add(cfg.fill_delay)
-            .saturating_add(CANCEL_ANY_TIME_AFTER);
-        if env.ledger().timestamp() < stuck && queue(&env).contains(&user) {
-            // A guard that fails is no price: a broken feed never keeps an order from its owner.
-            if let Some(p) = try_price_all(&env, &cfg, &units(&env)) {
-                if p.blocked().is_none() {
+        // A guard that fails is no price: a broken feed never keeps an order from its owner.
+        if queue(&env).contains(&user) {
+            if let Some(opened) = passing_since(&env, &cfg) {
+                let first = o.placed_at.saturating_add(cfg.fill_delay).max(opened);
+                if env.ledger().timestamp() < first.saturating_add(CANCEL_ANY_TIME_AFTER) {
                     panic_with_error!(&env, Error::OrderReady);
                 }
             }
@@ -1071,6 +1150,9 @@ impl IndexVault {
         }
         if let Some(e) = p.blocked() {
             if !q.is_empty() {
+                env.storage()
+                    .instance()
+                    .set(&Key::HeldAt, &env.ledger().timestamp());
                 env.events().publish_event(&Held {
                     reason: e as u32,
                     waiting: q.len(),
@@ -1238,7 +1320,8 @@ impl IndexVault {
     /// `at`, between a day and a week from now. Admin only, one at a time, with live prices. The
     /// ratio must be at least 3:2 (or 2:3 for a reverse split): a smaller one could not be told
     /// from an ordinary price move. The units change only once the guard's price for the stock has
-    /// moved by the ratio, so an announcement alone cannot change NAV.
+    /// jumped by the ratio from its last price before `at`, so an announcement alone cannot change
+    /// NAV. Any `settle` records that last price: call it shortly before `at` if nobody trades.
     pub fn schedule_split(env: Env, symbol: Symbol, num: u32, den: u32, at: u64) {
         let cfg = config(&env);
         cfg.admin.require_auth();
@@ -1394,8 +1477,8 @@ impl IndexVault {
         }
     }
 
-    /// `user`'s open order, if any. One that is not in `queue` was refunded but could not be paid:
-    /// `cancel` returns its dollars.
+    /// `user`'s open order, if any. One that is not in `queue` holds dollars that could not be paid,
+    /// for a sale or a refund: `cancel` returns them.
     pub fn order(env: Env, user: Address) -> Option<Order> {
         order(&env, &user)
     }

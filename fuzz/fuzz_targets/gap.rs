@@ -26,15 +26,13 @@ fuzz_target!(|x: (i128, i128)| {
         return;
     }
     let g = gap_bps(price, check);
-    // Reference: |price - check| * 10_000 / check, computed without overflow and saturated to u32.
-    let diff = (price - check).unsigned_abs();
-    let check = check as u128;
-    let whole = diff / check;
-    let want = if whole > u32::MAX as u128 / 10_000 + 1 {
-        u32::MAX
+    // Reference: |price - check| * 10_000 / the larger, computed without overflow. Under 100%.
+    let (diff, larger) = ((price - check).unsigned_abs(), price.max(check) as u128);
+    let want = if larger > u128::MAX / 10_000 {
+        (diff / (larger / 10_000)) as u32
     } else {
-        let r = whole * 10_000 + (diff % check) * 10_000 / check;
-        r.min(u32::MAX as u128) as u32
+        (diff * 10_000 / larger) as u32
     };
     assert_eq!(g, want, "price {price} check {check}");
+    assert_eq!(g, gap_bps(check, price), "price {price} check {check}");
 });
