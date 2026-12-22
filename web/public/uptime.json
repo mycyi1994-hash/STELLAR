@@ -1,7 +1,7 @@
 {
- "generated": "2026-12-22T07:56:11.000Z",
- "from": "2026-12-22T05:48:13.000Z",
- "deployment": "2026-12-22T05:48:13.110Z",
+ "generated": "2026-12-22T10:29:48.000Z",
+ "from": "2026-12-22T09:36:37.000Z",
+ "deployment": "2026-12-22T09:31:54.056Z",
  "max_age_s": 300,
  "source": "https://horizon-testnet.stellar.org/accounts/<key>/operations",
  "keys": {
@@ -11,17 +11,17 @@
  },
  "sources": {
   "primary": {
-   "contract": "CAW7SQ6RKPPAGQIUWO5RJIANFVEEHE7J6DMAAB26FVMWDGR2EEX7VWUK",
-   "confirmations": 205,
+   "contract": "CC5AYBDR4CIMDV6RXNJ4EXWYOHC34KQ3MDXFKSZV4TOJP4DNZPXVB6QL",
+   "confirmations": 91,
    "not_applied": 0,
-   "open_minutes": 128,
-   "fresh_pct": 99.219,
-   "longest_wait_s": 138,
-   "longest_wait_until": "2026-12-22T06:05:00.000Z"
+   "open_minutes": 53,
+   "fresh_pct": 100,
+   "longest_wait_s": 38,
+   "longest_wait_until": "2026-12-22T10:07:00.000Z"
   },
   "check": {
-   "contract": "CCYEMYV74OCEZUYHXTNLEHBFWAGK32KSG7MNUJ34HPFZBZVLJXTMW565",
-   "confirmations": 216,
+   "contract": "CA6Q3L67AQIRDOSFO7JRCLZRINUCEDUDSDB5DK4F3JI63AJVJ45BZD3V",
+   "confirmations": 91,
    "not_applied": 0,
    "open_minutes": 0,
    "fresh_pct": null,
@@ -29,17 +29,17 @@
    "longest_wait_until": null
   },
   "witness": {
-   "contract": "CCJAUOGIMPYYIQ5EGXEWLEFZ2C3YBEUQMBKCKBKRVBWITHNG7BDPO4QK",
-   "confirmations": 212,
+   "contract": "CAUYPXYOARGXFDTENZASVOVL2CZPBB773YMBBYTFTSL67I2AUQ26DQYD",
+   "confirmations": 90,
    "not_applied": 0,
-   "open_minutes": 128,
-   "fresh_pct": 99.219,
-   "longest_wait_s": 38,
-   "longest_wait_until": "2026-12-22T06:13:00.000Z"
+   "open_minutes": 53,
+   "fresh_pct": 100,
+   "longest_wait_s": 33,
+   "longest_wait_until": "2026-12-22T09:39:00.000Z"
   }
  },
  "enough_for_a_price": {
-  "open_minutes": 128,
-  "pct": 99.219
+  "open_minutes": 53,
+  "pct": 100
  }
 }

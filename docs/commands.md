@@ -14,6 +14,8 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run test:js`, `cargo test` | Unit tests. CI also measures coverage, fuzzes and runs Scout |
 | `npm run rotation` | Fetches Chainlink's change of nodes of 18 June 2026 |
 | `npm run limits` | Replays the guard over every open minute since August. Takes a few minutes |
+| `npm run uptime` | Counts the posters' confirmations from Stellar's own history: the share of open minutes with fresh prices |
+| `npm run split` | The split ratios in force and announced, on both guards |
 | `npm run closures`, `economics`, `median`, `chart` | Rebuild the other measurements and the chart |
 | `npm run web` | The app at http://localhost:5173 |
 
@@ -26,6 +28,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run moments -- --loan` | Takes loans and tries to liquidate them at past prices |
 | `npm run rotation -- --show` | Gives a contract with the old nodes June's change. Needs the Stellar CLI |
 | `npm run blend -- --demo` | Borrows on the Blend pool. Needs the test AAPL issuer's key (ours) |
+| `npm run blend -- --open --demo` | Borrows against XLM on the second pool, priced by Stellar's own oracles |
 | `npm run e2e` | The app in Chromium, with real orders. `E2E_TRADE=0` for none |
 
 ## Your own copy
@@ -33,11 +36,11 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 With your own keys as watchers: [run your own](run-your-own.md).
 
 ```bash
-npm run deploy                       # clock, feeds, guard, vault, replay; writes deployments/testnet.json
+npm run deploy                       # clock, feeds, both guards, vault, replay, the guard over Stellar's oracles; writes deployments/testnet.json
 npm run deploy -- --keep clock       # keep some of the current ones (a list, with commas)
 npm run deploy -- --start --lp 1000  # start the vault and give it dollars
 RELAYER_SECRET="$(stellar keys secret <name>)" RELAY_SOURCE=primary npm run relay -- --loop   # also: check, witness
-npm run blend                        # NavFeed and a Blend pool
+npm run blend                        # NavFeed and a Blend pool; with -- --open, the pool that lends against XLM
 ```
 
 The posters read public endpoints. Set `BASE_RPC_URL`, `ARBITRUM_RPC_URL`, `STELLAR_RPC_URL` or `BINANCE_API_URL` to use your own.

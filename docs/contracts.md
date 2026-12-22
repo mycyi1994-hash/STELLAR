@@ -20,17 +20,18 @@ Prices have 8 decimals, dollars and shares 7, times are Unix seconds. The rules 
 
 | | Contract |
 | --- | --- |
-| SignedFeed, Coinbase on Base | [`CAW7…VWUK`](https://stellar.expert/explorer/testnet/contract/CAW7SQ6RKPPAGQIUWO5RJIANFVEEHE7J6DMAAB26FVMWDGR2EEX7VWUK) |
-| SignedFeed, exchange price on Arbitrum | [`CCYE…W565`](https://stellar.expert/explorer/testnet/contract/CCYEMYV74OCEZUYHXTNLEHBFWAGK32KSG7MNUJ34HPFZBZVLJXTMW565) |
-| Witness, Binance | [`CCJA…O4QK`](https://stellar.expert/explorer/testnet/contract/CCJAUOGIMPYYIQ5EGXEWLEFZ2C3YBEUQMBKCKBKRVBWITHNG7BDPO4QK) |
-| MarketClock | [`CDRC…NN6J`](https://stellar.expert/explorer/testnet/contract/CDRCWP7BEKIRKF4RG5SEZGPA2ABJCZTR2KTN2PGCNM26RD6ROZKYNN6J) |
-| **PriceGuard** | [`CDDJ…RACL`](https://stellar.expert/explorer/testnet/contract/CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL) |
-| Bundle | [`CBPP…AL7F`](https://stellar.expert/explorer/testnet/contract/CBPPYPQOUJ52YAPRBC5DONBOXJYZ7U3EP5YVJ4CSGABLLU474KUNAL7F) |
-| sMAG7 vault | [`CDV7…RJ4Z`](https://stellar.expert/explorer/testnet/contract/CDV7SZQJCSSL43F5I76WKFUIMNKKPLHFVQLAVMQOET23POKFXXJIRJ4Z) |
-| NavFeed | [`CB5A…KYQZ`](https://stellar.expert/explorer/testnet/contract/CB5ATE2AZLW2BUBDKSPV7ILRGOWIUZI3IZ2QSQX765Q6UPDDJR6EKYQZ) |
-| Blend pool | [`CBUT…MANW`](https://stellar.expert/explorer/testnet/contract/CBUTOK363FA4DMALWIM2JRNM6OOTOGZI4VPBHBH7JLGNMIWWJRGUMANW) |
+| SignedFeed, Coinbase on Base | [`CC5A…B6QL`](https://stellar.expert/explorer/testnet/contract/CC5AYBDR4CIMDV6RXNJ4EXWYOHC34KQ3MDXFKSZV4TOJP4DNZPXVB6QL) |
+| SignedFeed, exchange price on Arbitrum | [`CA6Q…ZD3V`](https://stellar.expert/explorer/testnet/contract/CA6Q3L67AQIRDOSFO7JRCLZRINUCEDUDSDB5DK4F3JI63AJVJ45BZD3V) |
+| Witness, Binance | [`CAUY…DQYD`](https://stellar.expert/explorer/testnet/contract/CAUYPXYOARGXFDTENZASVOVL2CZPBB773YMBBYTFTSL67I2AUQ26DQYD) |
+| MarketClock | [`CDAQ…CPR6`](https://stellar.expert/explorer/testnet/contract/CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6) |
+| **PriceGuard** | [`CA7B…WTSG`](https://stellar.expert/explorer/testnet/contract/CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG) |
+| PriceGuard, regular hours only (two signed prices) | [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L) |
+| Bundle | [`CALL…R5AL`](https://stellar.expert/explorer/testnet/contract/CALLY6NDQTUJYCT5ZXFTYXQJSVFWRDPP7AX6JWVOO3OADMJD436WR5AL) |
+| sMAG7 vault | [`CDPF…GZBD`](https://stellar.expert/explorer/testnet/contract/CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD) |
+| NavFeed | [`CAFH…4WLD`](https://stellar.expert/explorer/testnet/contract/CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD) |
+| Blend pool | [`CCOY…AWL3`](https://stellar.expert/explorer/testnet/contract/CCOYHKY4DHQWIVQD4L3P5R7T3RAGA6WMY7QLWBESEAG4PMUODPXHAWL3) |
 
-The replay runs the same guard on past prices: replay [`CAOI…EIWZ`](https://stellar.expert/explorer/testnet/contract/CAOIZPHPKEW4OI2VBUJXBYE3KF642AR45GKIGIMLAMZCGJMISAMSEIWZ), its guard [`CBFC…HXYK`](https://stellar.expert/explorer/testnet/contract/CBFCQDYXT3B4W4ZFFLR55FC3Z5WNKA67I3OUJ4RIXYKN6TJ2SFQCHXYK). It is not a price source. Everything in one file: [`deployments/testnet.json`](../deployments/testnet.json).
+The replay runs the same guard on past prices: replay [`CB75…BT22`](https://stellar.expert/explorer/testnet/contract/CB75LKONSMPEF572T4DIZQVCDYS6PUR6TVUIL7EQ567457AFXDFYBT22), its guard [`CCBE…ZB2M`](https://stellar.expert/explorer/testnet/contract/CCBEN75L5OE4FKW47UK4IUTTHAKIALLLGPBXOEBR6UGLGVUNGX2WZB2M). It is not a price source. The same guard code also runs [over the oracles Stellar already has](#the-guard-over-stellars-own-oracles). Everything in one file: [`deployments/testnet.json`](../deployments/testnet.json).
 
 ## SignedFeed
 
@@ -42,12 +43,14 @@ The replay runs the same guard on past prices: replay [`CAOI…EIWZ`](https://st
 | `verify(report)` | anyone, free | What a report says, or the reason it is refused. Stores nothing |
 | `confirm(by, reports, newest)` | a watcher | Posts, and says which stored rounds are still the newest |
 | `replace_nodes(config, report)` | anyone | Takes Chainlink's new node list for a stock, if enough of the present nodes signed a report under it |
-| `propose(by, asset, nodes)`, `withdraw(by, asset)` | a watcher | Announces a feed's new nodes when the old ones cannot hand over, which count a week later; calls one off |
+| `propose(by, asset, nodes)`, `withdraw(by, asset)` | a watcher | Announces a feed's new nodes when the old ones cannot hand over, which count a week later; calls one off. The present nodes call it off too, by signing |
 | `quotes`, `moved_at`, `nodes`, `next_nodes`, `watchers`, `source` | anyone | Reads |
 
 A report's price is the median of what the nodes observed. The hash they signed is `keccak256(keccak256(report) ‖ context)`, and the context begins with the feed's config digest. Checking one report costs about 10 million instructions, of the 400 million a transaction may use.
 
 Errors: `3` another feed's report, `4` a signature that is not a node's, `5` too few nodes, `6` malformed, `7` not a price, `8` from the future, `9` not a watcher, `12` not a later configuration of this feed.
+
+**A node list Chainlink did not choose.** A watcher's announcement waits a week, and in that week two things call it off: the other watcher, or the present nodes themselves, by signing one more report, which anyone can post. So an announcement stands only for a feed whose nodes have signed nothing since it was made. That has two costs. When Chainlink moves a feed to a new contract and the old nodes cannot hand over, the feed has no price here for a week. And if a feed's node keys are ever stolen, the thieves can call off every announcement, so that feed cannot be taken back here: it needs a new deployment. With one feed's keys they still set no price, because the guard needs a second source to agree.
 
 **When a price counts as a move.** Chainlink makes a new round 24 hours after the last one even if nothing trades, and on Arbitrum that daily renewal is often a few hundredths of a percent off the round before it. So a change that comes 24 hours (± 30 minutes) after the last round does not show that the market is open. On 40 closed days since 10 August that rule never took a renewal for trading, and after each of 21 reopenings a real move was seen within 33 seconds.
 
@@ -60,7 +63,7 @@ A stock has a price when all of this holds:
 1. MarketClock says the market is open.
 2. Some price of the source has moved since it opened, and since the last 09:30 for the feed that runs day and night. Without that, no price from it counts (`24`).
 3. The price was confirmed as the newest in the last 5 minutes, and is under 26 hours old (Binance's last trade: 1 hour).
-4. Another source is within 1%, and none that votes is over 2% away. With three sources the price is the middle one, or the signed one nearest to it if the middle one is Binance's. The price is never Binance's. The last price of a signed feed that does not vote, such as Arbitrum's in the evening, still counts for one thing: if it is over 30% from the price used, a split is likely and there is no price. (Arbitrum's stops counting after a week, in case Chainlink ends that feed.)
+4. Another source is within 1%, and none that votes is over 2% away. With three sources the price is the middle one, or the signed one nearest to it if the middle one is Binance's. The price is never Binance's. The last price of a signed feed that does not vote, such as Arbitrum's in the evening, still counts for one thing: if it is over 30% from the price used, a split is likely and there is no price until [its ratio is in force](#a-stock-split). (Arbitrum's stops counting after a week, in case Chainlink ends that feed.)
 5. USDC is within 2% of $1 on Reflector, quoted in the last hour.
 
 | Function | Gives |
@@ -70,6 +73,8 @@ A stock has a price when all of this holds:
 | `sources(assets)` | For each stock, which source priced it and which agreed: 0 Coinbase, 1 Binance, 2 exchange, 3 none |
 | `lastprice(asset)`, `price`, `prices` | SEP-40: the price while the guard passes, else `None` |
 | `dollar()`, `config()` | USDC's quote; the rules and the addresses it reads |
+| `scales(asset)`, `was(asset)`, `next_split(asset)` | The ratios in force for a stock's check and witness prices, the ones before them, and the announced ones |
+| `announce_split`, `withdraw_split`, `apply_split` | [A stock split](#a-stock-split) |
 
 | Code | Reason |
 | --- | --- |
@@ -79,51 +84,87 @@ A stock has a price when all of this holds:
 | 14 | Not a price |
 | 19 | USDC is off its peg |
 | 24 | The calendar says open, but nothing has moved |
+| 25 to 29 | A split ratio: not a watcher, already announced, none announced (or its week is over), too early, not shown by the prices |
 
 Ask for the stocks you need together: they pass or fail together. An empty list passes, so check that yours is not.
 
-**Without trusting Binance.** With `witness_alone: false` the witness can only hold a price back: the two signed feeds must agree with each other, so there are prices in regular hours only. With no witness at all nothing unsigned is involved, but nothing shows a halted stock either: its signed prices stand still together.
+**Without trusting Binance.** A second guard, [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L), reads the same sources with `witness_alone: false`: the two signed feeds must agree with each other, so it has prices in regular hours only, and Binance can only hold one back. It is the one a lender should read (`new Orbit7({ strict: true })` in the [SDK](../sdk/README.md)). With no witness at all nothing unsigned is involved, but nothing shows a halted stock either: its signed prices stand still together.
+
+### A stock split
+
+Coinbase's token keeps its value through a split, and the exchange price on Arbitrum falls by the ratio. The guard's price stays in Coinbase's unit, and a ratio per stock brings the check's and the witness's prices into it. A ratio takes two things, and neither is enough alone:
+
+1. A watcher announces it (`announce_split`). It waits a week, and lapses a week after that if nobody used it. A watcher can call it off. A ratio changes by the step a split makes, or not at all: a whole number for one up to twenty, either way round, or three for two. Twenty for one is the most any of the seven has made.
+2. Then anyone applies it (`apply_split`). That works only in regular hours, at a moment when both signed prices are of that session and of the last hour, both vote, the stock passes under the new ratio, and Arbitrum's price under it is within 1% of Coinbase's.
+
+So a watcher cannot set a ratio the signed prices do not show, and a wrong print cannot set one nobody announced. The limits in step 1 are there for the watchers too. With a ratio of 1.02 they could lean a price by 2%, and with 2.04 on the day of a real two-for-one. No two steps a split makes are that close: nineteen and twenty for one are 5% apart. With an announcement that waits for years they could wait for the morning a stock opens 50% up against yesterday's close.
+
+What is left to a watcher: on a day a stock moves by a third within an hour, one who also keeps a signed price from being renewed could bring in a ratio that no split made. On the day of a real nineteen or twenty for one, the number next to the true one could go in the same way, at a moment a source stands 3% off. No wrong price comes of either. The stock has none until the ratio is put right, a week or more. A number one off can be put right because the split next to the last one may be announced too, from the ratio before it (`was`): twenty for one where nineteen went in. The same door stands open the other way: after a real twenty for one a watcher could announce nineteen, and it would go in if the stock then moved 5% within an hour while a signed price was kept from renewing. The right number is back a week later. A number two off would take a source 8% off, and could not be put right on this guard. And the price of the rule: dividends move Coinbase's token and the share apart by about 0.1% a year, and no ratio can take that back. In years that takes a new guard.
+
+Nobody knows ahead how Binance's token will count a split. So the witness has a ratio of its own, and one announcement names both. The check's goes in on the two signed prices. The witness's goes in only at a moment when the witness votes as well and is within 2% of Coinbase's price under it, as far as it may stand on any other day: with the check's or after it, never before, and never at all if Binance's price does not show it.
+
+Announced between two weeks and one week before the split's day, the stock keeps its price through it: the posters apply the ratio the moment the prices show it. `npm run split` prints the ratios; [`split.yml`](../.github/workflows/split.yml) announces one.
 
 ### The limits, measured
 
-`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,234 signed rounds and 238,224 Binance candles ([`limits.json`](../tools/data/limits.json)).
+`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,242 signed rounds and 238,447 Binance candles ([`limits.json`](../tools/data/limits.json)).
 
 | Minutes with a price | Regular hours | Other open hours |
 | --- | --- | --- |
-| **As deployed** | **99.73%** | **99.90%** |
-| Second source within 0.5%, instead of 1% | 99.71% | 98.47% |
-| Second source within 2% | 99.73% | 99.94% |
-| No source over 1% away, instead of 2% | 99.64% | 99.90% |
-| No limit on how far a third source is | 99.74% | 99.90% |
-| Binance trade up to 10 minutes old, instead of 1 hour | 99.73% | 96.80% |
-| Still for 1 hour counts as shut, instead of 12 | 99.11% | 69.19% |
+| **As deployed** | **99.73%** | **99.70%** |
+| Second source within 0.5%, instead of 1% | 99.71% | 98.28% |
+| Second source within 2% | 99.73% | 99.75% |
+| No source over 1% away, instead of 2% | 99.64% | 99.70% |
+| No limit on how far a third source is | 99.74% | 99.70% |
+| Binance trade up to 10 minutes old, instead of 1 hour | 99.73% | 96.06% |
+| Binance votes however little it traded, instead of $250 in the hour | 99.73% | 99.90% |
+| Binance votes only over $1,000 in the hour | 99.73% | 97.50% |
+| Still for 1 hour counts as shut, instead of 12 | 99.11% | 69.17% |
 | No Binance | 99.70% | 0.00% |
 
-Most of the 0.27% missing in regular hours is the first minute after 09:30, before anything has moved. Closed minutes are not counted. This is a replay of recorded prices, and it assumes that our posters never stop.
+Most of the 0.27% missing in regular hours is the first minute after 09:30, before anything has moved. Closed minutes are not counted. This is a replay of recorded prices, and it assumes that our posters never stop; what they did is on the app's Guard tab, counted from Stellar's own history (`npm run uptime`).
+
+The replay's rule is TypeScript ([`web/src/vote.ts`](../web/src/vote.ts)), not the contract. So it keeps 745 of its minutes, a few of every kind ([`corpus.json`](../tools/data/corpus.json)), and [a test](../contracts/guard/src/corpus_test.rs) puts each of them through the guard. They give the same answer, or CI fails.
+
+**Binance's floor.** Binance does not vote for a stock that traded under $250 in the last hour. All seven stocks had a price together, which is what sMAG7 needs, in 98.3% of the minutes outside regular hours; without a floor it would be 99.6%, at $1,000 an hour 84.7%. The floor keeps out a dead book, not a liar: one's own trades count as dollars too.
 
 **In a fast fall it stops more often.** In the 455 minutes in which a stock had lost 3% or more within half an hour on Binance, that stock had a price 96.3% of the time. The longest it went without one was 4 minutes.
 
-**The longest time without a price**, over all open minutes: AAPL 32 minutes (20 Oct), MSFT 34 minutes (20 Oct), NVDA 35 minutes (20 Oct), AMZN 109 minutes (10 Sep), META 18 minutes (20 Oct), TSLA 37 minutes (20 Oct), GOOGL 3 minutes (11 Dec). The long ones on 10 September and 20 October are evenings on which Chainlink's nodes signed wrong prices.
+**The longest time without a price**, over all open minutes: AAPL 32 minutes (20 Oct), MSFT 249 minutes (24 Aug), NVDA 35 minutes (20 Oct), AMZN 109 minutes (10 Sep), META 18 minutes (20 Oct), TSLA 37 minutes (20 Oct), GOOGL 4 minutes (28 Aug). The long ones on 10 September and 20 October are evenings on which Chainlink's nodes signed wrong prices.
 
 **How thin Binance is** outside regular hours, by five-minute candles while the feeds are open:
 
 | | Traded in a typical five minutes | Five minutes with no trade |
 | --- | --- | --- |
-| AAPL | $903 | 5% |
+| AAPL | $901 | 5% |
 | MSFT | $48 | 27% |
-| NVDA | $17,106 | 1% |
-| AMZN | $76 | 22% |
-| META | $308 | 12% |
-| TSLA | $2,376 | 1% |
-| GOOGL | $4,052 | 5% |
+| NVDA | $17,145 | 1% |
+| AMZN | $77 | 21% |
+| META | $307 | 12% |
+| TSLA | $2,378 | 1% |
+| GOOGL | $4,066 | 5% |
 
 Whoever trades against that can hold a price back.
 
 The signed prices were 0.15% from Binance's in the median and 0.6% at the 99th percentile. At worst it was 3.8% on Base and 11.8% on Arbitrum.
 
+## The guard over Stellar's own oracles
+
+[`contracts/oracle`](../contracts/oracle/src/lib.rs), [`contracts/always`](../contracts/always/src/lib.rs). Chainlink Data Feeds, RedStone and Reflector each keep XLM, BTC, ETH and USDC on Stellar already, each behind an interface of its own. One `OracleSource` stands in front of one of them and answers the way the guard asks its sources. It stores nothing but its configuration, nobody posts to it, and it has no admin. The guard's code is the same: a price needs a second oracle within 1% and none over 2% away, and it is Chainlink's or RedStone's, never Reflector's alone. The clock is one that is always open.
+
+| | Contract | Reads |
+| --- | --- | --- |
+| PriceGuard for XLM, BTC, ETH, USDC | [`CAFS…L4SK`](https://stellar.expert/explorer/testnet/contract/CAFSLUXPAKRHTKBKJMWSDQZGLJFNVWJN6VRMCPK3DEBVOJIYUOABL4SK) | the three below |
+| OracleSource, Chainlink Data Feeds (price) | [`CDJR…SVW3`](https://stellar.expert/explorer/testnet/contract/CDJRXJ7NAZGIUXLTNDMZHASIALKXOJVZ53OG4RTW2JYAYEOKCMD4SVW3) | [`CBUF…K6O4`](https://stellar.expert/explorer/testnet/contract/CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4) |
+| OracleSource, RedStone (check) | [`CBF7…LZPV`](https://stellar.expert/explorer/testnet/contract/CBF7WJDLSMV3J3A5FAQH4HKXJCLRUQK4YG64YP6O52FV56F2KWZSLZPV) | [`CBIH…6BK3`](https://stellar.expert/explorer/testnet/contract/CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3) |
+| OracleSource, Reflector (witness) | [`CC7H…RLVQ`](https://stellar.expert/explorer/testnet/contract/CC7HWDPKTSW6RKENB524R6YB4EPMF2DIXHMP4SLHFQWMAWSLEH7HRLVQ) | [`CCYO…RN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
+| AlwaysOpen | [`CB5N…AW7E`](https://stellar.expert/explorer/testnet/contract/CB5NH7Z5IJ4EWXZ7ODYGW2BMDBROYHC34YJB5ZJTIF5T7KWBDALNAW7E) | |
+
+A feed the oracle cannot answer gets an empty quote, so one missing feed does not silence the others. So does a price over 26 hours old: an oracle that stopped has no say, however far the market has gone since. A [Blend pool](blend.md#against-xlm) lends against XLM at this price.
+
 ## MarketClock
 
-[`contracts/clock`](../contracts/clock/src/lib.rs), calendar in [`contracts/session`](../contracts/session/src/lib.rs). No admin. `status()` gives the state (0 open, 1 weekend, 2 holiday, 3 early close, 4 outside 2026–2035), when it opened, closes and next opens, and whether regular hours are on. `status_at(t)` gives it for any time, `is_trading_day(y, m, d)` for a date.
+[`contracts/clock`](../contracts/clock/src/lib.rs), calendar in [`contracts/session`](../contracts/session/src/lib.rs). No admin. `status()` gives the state (0 open, 1 weekend, 2 holiday, 3 early close, 4 outside 2026–2035), when it opened, closes and next opens, and whether regular hours are on. `status_at(t)` gives it for any time (state 4 outside the verified years, however far), `is_trading_day(y, m, d)` for a date.
 
 Open means the price feeds' week, Sunday 20:00 to Friday 20:00 New York, less NYSE holidays and early closes. Nasdaq and NYSE Arca have traded nearly around the clock on weekdays since 6 December 2026; regular hours, 09:30 to 16:00, did not change. Tested day by day against `exchange_calendars`.
 
@@ -139,7 +180,7 @@ While the guard refuses, or a contract it reads fails, the first two are `None`.
 
 ```sh
 stellar contract deploy --wasm target/wasm32v1-none/release/orbit7_navfeed.wasm --source <you> --network testnet -- \
-  --dollars '["<USDC contract>"]' --guard CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL \
+  --dollars '["<USDC contract>"]' --guard CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG \
   --stocks '[{"token":"<your AAPL token>","ticker":"AAPL","shares":"One"}]'
 ```
 
@@ -150,6 +191,6 @@ stellar contract deploy --wasm target/wasm32v1-none/release/orbit7_navfeed.wasm 
 ## Vault, witness, replay
 
 - [`contracts/index`](../contracts/index/src/lib.rs): the sMAG7 vault ([how it works](smag7.md)).
-- [`contracts/witness`](../contracts/witness/src/lib.rs): Binance's price, posted by one key: the median close of the last five one-minute candles with a trade.
+- [`contracts/witness`](../contracts/witness/src/lib.rs): Binance's price, posted by one key: the median close of the last five one-minute candles with a trade, and the dollars traded in the hour. A post under the floor ($250) changes no price, so the stock's last one there ages out.
 - [`contracts/replay`](../contracts/replay/src/lib.rs), [`contracts/stage`](../contracts/stage/src/lib.rs): play a past moment through the guard.
 - [`examples/lender`](../examples/lender/src/lib.rs): the example to copy.

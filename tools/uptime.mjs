@@ -4,8 +4,9 @@
 //
 //   node uptime.mjs [--days 7]      writes ../web/public/uptime.json (the Guard tab shows it)
 //
-// Nothing here is the relayers' own account of themselves: a confirmation counts if the network
-// applied it. It measures whether prices arrived, not whether they agreed; what the guard would have
+// The count starts at the relayers' first confirmations on this deployment (`from`), a few minutes
+// after the contracts went up. Nothing here is the relayers' own account of themselves: a
+// confirmation counts if the network applied it. It measures whether prices arrived, not whether they agreed; what the guard would have
 // answered minute by minute over four months of prices is limits.mjs.
 import { writeFileSync } from "node:fs";
 import { scValToNative, xdr } from "@stellar/stellar-sdk";
@@ -68,14 +69,19 @@ export function record(times, from, to, isOpen, maxAge) {
 async function main() {
   const d = deployment();
   const to = Math.floor(Date.now() / 1000);
-  const from = Math.max(Math.floor(Date.parse(d.deployedAt) / 1000), to - days * 86_400);
-  const all = (await Promise.all(Object.values(d.keys).map((k) => calls(k, from)))).flat();
+  const deployed = Math.max(Math.floor(Date.parse(d.deployedAt) / 1000), to - days * 86_400);
+  const all = (await Promise.all(Object.values(d.keys).map((k) => calls(k, deployed)))).flat();
   const maxAge = d.guard.max_age;
   const sources = {};
   const times = {};
+  const sent = (role) => all.filter((c) => c.contract === d.contracts[ROLES[role].contract] && c.fn === (role === "witness" ? "post" : "confirm"));
+  for (const role of Object.keys(ROLES)) times[role] = sent(role).filter((c) => c.ok).map((c) => c.time).sort((a, b) => a - b);
+  // The record starts when the relayers do: the contracts are deployed first, and the posters are
+  // pointed at them by the commit that follows. From the first confirmation of both sources that a
+  // price needs at any open hour.
+  const from = Math.max(deployed, times.primary[0] ?? deployed, times.witness[0] ?? deployed);
   for (const [role, { contract }] of Object.entries(ROLES)) {
-    const mine = all.filter((c) => c.contract === d.contracts[contract] && c.fn === (role === "witness" ? "post" : "confirm"));
-    times[role] = mine.filter((c) => c.ok).map((c) => c.time).sort((a, b) => a - b);
+    const mine = sent(role);
     const isOpen = (t) => (role === "check" ? regularOpen(t) : stretchOpen(t)) !== null;
     sources[role] = { contract: d.contracts[contract], confirmations: times[role].length, not_applied: mine.length - times[role].length, ...record(times[role], from, to, isOpen, maxAge) };
   }

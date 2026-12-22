@@ -4,20 +4,20 @@ Every link is a Stellar testnet transaction. All of it was run by our own script
 
 ## Real incidents, with loans open
 
-`npm run moments -- --loan`, 2026-12-22 05:49 UTC. The prices are Chainlink's own signed reports of those minutes and Binance's candles. The [example lender](../examples/lender/src/lib.rs) lends test dollars against ten test shares at 78% of their value, and lets anyone liquidate above 80%.
+`npm run moments -- --loan`, 2026-12-22 09:38 UTC. The prices are Chainlink's own signed reports of those minutes and Binance's candles. The [example lender](../examples/lender/src/lib.rs) lends test dollars against ten test shares at 78% of their value, and lets anyone liquidate above 80%.
 
 | Step | Result | |
 | --- | --- | --- |
-| 2026-10-20 23:55 UTC: Chainlink signed $379.10 for TSLA | Priced at $379.10 | [link](https://stellar.expert/explorer/testnet/tx/d610e2d8a4a83ab3b89b6fc251bea2d1054fc0199607b689ab41768af055fef3) |
-| Borrow $2956.98 against 10 shares worth $3791.00 | Lent | [link](https://stellar.expert/explorer/testnet/tx/631cd8fe7db645999a5271adcb10175912aa0a64dc10914e8eb65f989468ad44) |
-| 2026-10-21 00:05 UTC: Chainlink signed $367.63 for TSLA | Refused, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/ca24e17e87ea106f31b79f6976edb3029875d36d9e2f735c08d51d93bade9c44) |
+| 2026-10-20 23:55 UTC: Chainlink signed $379.10 for TSLA | Priced at $379.10 | [link](https://stellar.expert/explorer/testnet/tx/a1fa70755c3f50eaa3a1423cdbc32ad5114230beb7e8fccf9ea7e84e80387705) |
+| Borrow $2956.98 against 10 shares worth $3791.00 | Lent | [link](https://stellar.expert/explorer/testnet/tx/184d399869baec2c13f7cebabc915519dfe14a7de2117532e6424e92d49da159) |
+| 2026-10-21 00:05 UTC: Chainlink signed $367.63 for TSLA | Refused, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/d92c14edd63059a169e15d0ab9adf11df276bc7bf07b2453cc9fffdea17c085b) |
 | A liquidator tries to take the shares | Refused, #9: The price sources disagree, so orders wait. | — |
-| 2026-10-21 00:45 UTC: Chainlink signed $381.90 for TSLA | Priced at $381.90 | [link](https://stellar.expert/explorer/testnet/tx/7cb730c4460fa1491e667952e8134f91ec401cddfd238d188041fbd9e794b197) |
+| 2026-10-21 00:45 UTC: Chainlink signed $381.90 for TSLA | Priced at $381.90 | [link](https://stellar.expert/explorer/testnet/tx/db30da71e79613d80b2c5b5a6ce1059c6c8456b4a08b87556dbaeef859bdad11) |
 | A liquidator tries to take the shares | Refused, #103: the loan is covered | — |
-| 2026-10-29 18:30 UTC: Chainlink signed $244.58 for AMZN | Priced at $244.58 | [link](https://stellar.expert/explorer/testnet/tx/feb26e589ab314b90f806b9975d66086820d77ddc3ed33935dbff6e89e3a9aa5) |
-| Borrow $1907.70 against 10 shares worth $2445.77 | Lent | [link](https://stellar.expert/explorer/testnet/tx/46ae5cb8c1e59bf4ec9a0d0ae28a29a0b37d1f4037fef471ace2cd906193029c) |
-| 2026-10-29 20:20 UTC: Chainlink signed $228.26 for AMZN | Priced at $228.26 | [link](https://stellar.expert/explorer/testnet/tx/d0f93c1fd985b771ed7a47eb2a821f90217a8c6e8d290b7d193cd595807dccbc) |
-| A liquidator tries to take the shares | Liquidated | [link](https://stellar.expert/explorer/testnet/tx/5c14ac79f5dffb44373cd073faa2c1054785c0416f3c8eb4958725b410ceca69) |
+| 2026-10-29 18:30 UTC: Chainlink signed $244.58 for AMZN | Priced at $244.58 | [link](https://stellar.expert/explorer/testnet/tx/da6aba1c71a76ecad05275cf0e5f91e30a6e0ed629732441776fcaafb2864e2e) |
+| Borrow $1907.70 against 10 shares worth $2445.77 | Lent | [link](https://stellar.expert/explorer/testnet/tx/13eab9705763ddc42175fff1fcf92cff881e070e70bff7b0f7653663f76652f4) |
+| 2026-10-29 20:20 UTC: Chainlink signed $228.26 for AMZN | Priced at $228.26 | [link](https://stellar.expert/explorer/testnet/tx/c7465d666a2209a7501082e23f83166a83dff028c827042f06b93d626ea44009) |
+| A liquidator tries to take the shares | Liquidated | [link](https://stellar.expert/explorer/testnet/tx/16c68d6dcd5355e53bc7bad3382f672ef05e2997f4b21ec50cf827b203734466) |
 
 On 20 October at 20:05 New York the signed price said Tesla had lost 3%. Binance and, 40 minutes later, Chainlink itself said it had not. Without the second source the loan would have been over its limit. On 29 October Amazon really fell after its results, and there the guard did not stand in the way.
 
@@ -25,50 +25,56 @@ On 20 October at 20:05 New York the signed price said Tesla had lost 3%. Binance
 
 ## A change of nodes
 
-`npm run rotation -- --show`, 2026-12-22 05:49 UTC. On 18 June 2026 Chainlink replaced one of the ten nodes of its Arbitrum stock feeds. We deployed a [feed contract](https://stellar.expert/explorer/testnet/contract/CDXEFPDCCGT2VX4WPBD5ZMLJ26A7GIH7M2YMDDJ62NLPMXIN6IFMGDZQ) with the lists of the day before, and gave it the new configuration and the first report under it for each stock. It took the new nodes from the old ones' signatures. Nobody's key was involved:
+`npm run rotation -- --show`, 2026-12-22 09:38 UTC. On 18 June 2026 Chainlink replaced one of the ten nodes of its Arbitrum stock feeds. We deployed a [feed contract](https://stellar.expert/explorer/testnet/contract/CBKPATDTTQQ4O5VIWGZC5DAWZI3Z2KFE5LDVS26YMXUEU7GBNPKCUNNG) with the lists of the day before, and gave it the new configuration and the first report under it for each stock. It took the new nodes from the old ones' signatures. Nobody's key was involved:
 
 | Stock | Signed by old nodes | Took over | |
 | --- | --- | --- | --- |
-| AAPL | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/5c6520bf1ae9cfdbb31cc93cb729a0cb11aed13fc3c2535e39edb848bddbaf56) |
-| MSFT | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/d5393b4f3321e7924670dff36561546a7a6fe92b7a3eb7972b58c33d8f322da9) |
-| NVDA | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/9903dc3b0cec7987b9a99a8e041c77f2e05b6766dabce8206f1f2e3af9b7cc50) |
-| AMZN | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/d46a320084c6699f4518b0e78af73b49856996577351cb52cfb2963d70eeca6b) |
-| META | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/1bf9016dd9ab8836fb349599f001b891c05861e87cf31238051ac74e3d66678b) |
-| TSLA | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/8f50447f9e46e88d7052aded5663de326de25772bd4d133ec2670209b5d6390c) |
-| GOOGL | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/c006c744e96fd3e16e0aa26b4fd30feb0d8d9d60f4140b1c951924bab4dd742d) |
+| AAPL | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/b1a20fbf7324ca5922a7c009b052fb07b689883b8b39c757effa890f12475bbe) |
+| MSFT | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/fbc91aff033c67553e677cb21ee72a68bfbe8eae2009666c303da375efd2881d) |
+| NVDA | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/08f21906115bb97ad78101bd90547ae91f74e1e56c6ac93d7ccbd44a878e9ab4) |
+| AMZN | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/c4e4c43fc330853a48a904c515ce4efe2ed169640d7cd978f811d4742b26b5fc) |
+| META | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/ad3055d6f8c75113d96204885da2d944abdd47785f229acb94f5cf1446f0528e) |
+| TSLA | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/eb4fb1505a24581341bab17f4c84f7cf818517505be7deb8de1f119439c82953) |
+| GOOGL | 4 of 4 needed | yes | [link](https://stellar.expert/explorer/testnet/tx/7288bcd350af5ddc813afb5a3b55b401343ef3bf99b6470d373e14ae1f6e28a3) |
 
 ## Broken on purpose
 
-`npm run scenarios`, 2026-12-22 06:03 UTC, on a private copy of the guard and the vault (the same code as the live ones) whose sources, clock and dollar oracle the script controls. The prices here are invented.
+`npm run scenarios`, 2026-12-22 09:45 UTC, on a private copy of the guard and the vault (the same code as the live ones) whose sources, clock and dollar oracle the script controls. The prices here are invented.
 
 | What was broken | What happened | |
 | --- | --- | --- |
-| The three sources agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/e6cca044c7b75b2355af102affe0f09a9b91174f2abfd81fd6b2163c6889eb6f) |
-| Regular hours: one signed feed is 1.5% off, the other two agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/5da89c8cfac9bb09d1f60feefd19cb3b05fb6f2086a4ed108202e79006d24d6c) |
+| The three sources agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/09c0b4a9d772c0bccc05f214ad891ff65fa2baf7f6f3636f9bc92cc21b1a78a6) |
+| Regular hours: one signed feed is 1.5% off, the other two agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/ba670a837b3569e6b6a782da4fd99ae42963a2cdc549e9bd26dea3b5d29fa310) |
 | … the price used | The other signed feed's | — |
-| Evening: the second signed feed does not trade, the first is 10% off | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/b9c78df86ff75eee3ee622b3cccf6a992ca0f79aa923415b8233b947291781b0) |
+| Evening: the second signed feed does not trade, the first is 10% off | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/cd07f66451129a9f3432d822646770663cd549121522970e6cda70dd8a138e48) |
 | … any app that asks the guard | Refused, #9: The price sources disagree, so orders wait. | — |
-| Regular hours: all three say something else | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/04ea8e4442f64d5f47a58f93e649acb4ebab35c1a3446ef1696dfb4301ec586f) |
-| One stock is halted: both signed prices stand still, Binance is 20% lower | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/a118c9e2d7d910660d5eb603fa5f3a10f89a1b2a365d9ca93a7a1038e19b3fd2) |
-| Evening after a 10-for-1 split that the first signed feed does not follow | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/fd18ccbaa06110c635193373f7412fbf083ae6890660dcfaad541173ac2bb07d) |
-| The morning of that split: the first has not moved yet, the other two agree on a tenth | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/d24c8a1b22ad696e3f57e10b45d3122beae49f16a3099ee3c41f386003f0f132) |
-| The calendar says open, but no price has moved since 09:30 | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/2dfbdef0c21f71394b5902281e257c154f5cff2b35c6a680eae8b1c8fe12d9e1) |
-| The evening of such a day | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/4a71d2e3e8a396da9591c3802eb57bd1909b0326a14f15891f1d906eaac5037f) |
-| Weekend | Waits, #4: The US market is closed, so no price may be used. | [link](https://stellar.expert/explorer/testnet/tx/159adf979c5a8fc9ebc22b4d7e066b20f31521b0d1cf81ef83c825a5bce71529) |
-| USDC trades at $0.96 | Waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused. | [link](https://stellar.expert/explorer/testnet/tx/02c0c48336b1c4a8ec1503055d457318cacf378fcc8ff7229c82a4201e8730bd) |
-| Nobody confirmed a price for 60 seconds | Waits, #5: A price is too old, or nobody has confirmed it in the last five minutes. | [link](https://stellar.expert/explorer/testnet/tx/dbe9be59f8fac3de67fc589fde24aa5363f808ac62b908cdbc8a206300f24a23) |
-| All is well again | Fills | [link](https://stellar.expert/explorer/testnet/tx/ec5057f0544c69d56d2a70a5da09950e35419e355b146bc61dde5e5b903d380e) |
-| A buy that would take holders' claims past 80% of the pool | Refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity. | [link](https://stellar.expert/explorer/testnet/tx/33326bb94b35c529f1cb9fc8d42309f5f9bd2b22520e0cc1153a8482d6c4e42f) |
+| Regular hours: all three say something else | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/351290afbbf99b109009cbfa8daeae7548d9321e4de01ad3c0bb76abf6297062) |
+| One stock is halted: both signed prices stand still, Binance is 20% lower | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/6e93bcf2ad1b4f7317945baa0b1654352303759fdd0ada8b19521d19a936adc0) |
+| Evening after a 10-for-1 split that the first signed feed does not follow | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/ccbe345dab6c4767b94c8d9bf646bb1e156e9df21815e404bc2c12813f5f56df) |
+| The morning of that split: the first has not moved yet, the other two agree on a tenth | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/0abc20864e6f646865669a981718435c0afbc16ec2cbac697d2aa7e3993a62ad) |
+| The calendar says open, but no price has moved since 09:30 | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/af7d3675694ff3770d0777db7d250ceba1a0462a97f7eeb8b803fc6db315026f) |
+| The evening of such a day | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/95b5f83e47dab8b338356151ce68aed0faa0c7862fe9014e758f315e55b5d99c) |
+| Weekend | Waits, #4: The US market is closed, so no price may be used. | [link](https://stellar.expert/explorer/testnet/tx/a937c10b093cba9d9c72e01c38823110b928d6a8b7c5267e66f68483e5ad8982) |
+| USDC trades at $0.96 | Waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused. | [link](https://stellar.expert/explorer/testnet/tx/215d0a481a6358e115067c7faad93d6a233367e8bb136c27c2e7ad0966cda623) |
+| Nobody confirmed a price for 60 seconds | Waits, #5: A price is too old, or nobody has confirmed it in the last five minutes. | [link](https://stellar.expert/explorer/testnet/tx/a27ce4a1fbe580e500dfc3f3df451215f5caf4634cc05fda2dee6ee36e351c52) |
+| All is well again | Fills | [link](https://stellar.expert/explorer/testnet/tx/8e8268f25f511fef6b4bf4967322a524022760b7d9ec95183e41861239580ebe) |
+| A buy that would take holders' claims past 80% of the pool | Refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity. | [link](https://stellar.expert/explorer/testnet/tx/f2481d734e538f2eff813b94b62c154cf124566f34f30017b2623c6d6a78c4e7) |
 | A $250 order where the limit is $200 | Refused, #8: The order is over the vault's per-order limit. | — |
 | A 50-cent order | Refused, #21: Order below the $1 minimum. | — |
 
 ## Lending on Blend
 
-One account of ours borrowed test USDC against sMAG7 ([link](https://stellar.expert/explorer/testnet/tx/9626cbe71a642071c968f02a4ad56e963041e4d331f51652549937f82ca17787)) and against a test AAPL token ([link](https://stellar.expert/explorer/testnet/tx/2721373ef95ccb7cd8589bd1371458ad77464fc0915df35b14fbe414b9beeb5c)), the first with Chainlink's newest signed report in the same transaction. See [blend.md](blend.md).
+One account of ours borrowed test USDC against sMAG7 ([link](https://stellar.expert/explorer/testnet/tx/7332bfa48ef0497b0e3b1c3a885571161026094ec9dcfe6771e599205cb3e7e5)) and against a test AAPL token ([link](https://stellar.expert/explorer/testnet/tx/eba84bda97c3260171f78f0a7644c2400c0de8aebe9ef0c12e6e47adf7851875)). See [blend.md](blend.md).
+
+A second pool lends against XLM at the price Chainlink, RedStone and Reflector agree on, on Stellar, with no poster of ours: [the loan](https://stellar.expert/explorer/testnet/tx/8cf873a32c1115a7c27f3b8f1405be932634d27727ec6f55d83bfec646254fe1), pool [`CALT…TCH4`](https://stellar.expert/explorer/testnet/contract/CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4).
+
+## The posters, from the chain's own history
+
+`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-22 10:29 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): prices were fresh enough for the guard in 100.00% of 53 open minutes; the longest wait for a confirmation of the Coinbase feed was 38 seconds. The app's Guard tab shows the same count, refreshed every hour.
 
 ## The live contracts
 
-`npm run build:deployed && npm run verify` needs no key. It rebuilds every contract from commit `a4b9a85` and compares the hashes, compares each feed's node list and every stored price with Chainlink's own contracts on Base and Arbitrum, and Binance's with its candles. It does not check the signatures again: the contract stores nothing without them. The app does the price part in your browser: [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof).
+`npm run build:deployed && npm run verify` needs no key. It rebuilds every contract from commit `f7d79f0` and compares the hashes, compares each feed's node list and every stored price with Chainlink's own contracts on Base and Arbitrum, and Binance's with its candles. It does not check the signatures again: the contract stores nothing without them. The app does the price part in your browser: [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof).
 
 CI runs `verify` on every push, and `scenarios`, `moments` and the app's test with real orders on weekdays. These contracts are from 22 December; look at the dates of the scheduled runs, and at the two that failed on 18 and 21 December, on the contracts before them ([runs](https://github.com/mycyi1994-hash/STELLAR/actions/workflows/ci.yml)).
 

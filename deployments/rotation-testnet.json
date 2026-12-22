@@ -1,57 +1,57 @@
 {
-  "ranAt": "2026-12-22T05:49:43.193Z",
+  "ranAt": "2026-12-22T09:38:53.610Z",
   "scripted": true,
-  "account": "GCADOHMXUS65UAPRVB5LEKOQAUPNNX5BNNMUSUTHFI6OYKS72Q6VX2CF",
-  "feed": "CDXEFPDCCGT2VX4WPBD5ZMLJ26A7GIH7M2YMDDJ62NLPMXIN6IFMGDZQ",
+  "account": "GA4RLAMBOPQZLUWXI3LLCT7FK7QNIKU3Y5QWDMRGPMLWNA75KU22V5SH",
+  "feed": "CBKPATDTTQQ4O5VIWGZC5DAWZI3Z2KFE5LDVS26YMXUEU7GBNPKCUNNG",
   "steps": [
     {
       "asset": "AAPL",
       "signed_by_old": 4,
       "needed": 4,
       "ok": true,
-      "tx": "5c6520bf1ae9cfdbb31cc93cb729a0cb11aed13fc3c2535e39edb848bddbaf56"
+      "tx": "b1a20fbf7324ca5922a7c009b052fb07b689883b8b39c757effa890f12475bbe"
     },
     {
       "asset": "MSFT",
       "signed_by_old": 4,
       "needed": 4,
       "ok": true,
-      "tx": "d5393b4f3321e7924670dff36561546a7a6fe92b7a3eb7972b58c33d8f322da9"
+      "tx": "fbc91aff033c67553e677cb21ee72a68bfbe8eae2009666c303da375efd2881d"
     },
     {
       "asset": "NVDA",
       "signed_by_old": 4,
       "needed": 4,
       "ok": true,
-      "tx": "9903dc3b0cec7987b9a99a8e041c77f2e05b6766dabce8206f1f2e3af9b7cc50"
+      "tx": "08f21906115bb97ad78101bd90547ae91f74e1e56c6ac93d7ccbd44a878e9ab4"
     },
     {
       "asset": "AMZN",
       "signed_by_old": 4,
       "needed": 4,
       "ok": true,
-      "tx": "d46a320084c6699f4518b0e78af73b49856996577351cb52cfb2963d70eeca6b"
+      "tx": "c4e4c43fc330853a48a904c515ce4efe2ed169640d7cd978f811d4742b26b5fc"
     },
     {
       "asset": "META",
       "signed_by_old": 4,
       "needed": 4,
       "ok": true,
-      "tx": "1bf9016dd9ab8836fb349599f001b891c05861e87cf31238051ac74e3d66678b"
+      "tx": "ad3055d6f8c75113d96204885da2d944abdd47785f229acb94f5cf1446f0528e"
     },
     {
       "asset": "TSLA",
       "signed_by_old": 4,
       "needed": 4,
       "ok": true,
-      "tx": "8f50447f9e46e88d7052aded5663de326de25772bd4d133ec2670209b5d6390c"
+      "tx": "eb4fb1505a24581341bab17f4c84f7cf818517505be7deb8de1f119439c82953"
     },
     {
       "asset": "GOOGL",
       "signed_by_old": 4,
       "needed": 4,
       "ok": true,
-      "tx": "c006c744e96fd3e16e0aa26b4fd30feb0d8d9d60f4140b1c951924bab4dd742d"
+      "tx": "7288bcd350af5ddc813afb5a3b55b401343ef3bf99b6470d373e14ae1f6e28a3"
     }
   ]
 }

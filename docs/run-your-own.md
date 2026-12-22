@@ -33,10 +33,13 @@ RELAYER_SECRET="$(stellar keys secret mine-c)" RELAY_SOURCE=witness npm run rela
 | both | No price after five minutes |
 | `witness` | Prices in regular hours only, after five minutes |
 
+Your two watcher keys are also the ones that can announce a split ratio (`npm run split -- announce AAPL 4/1`).
+
 `npm run watchdog` says which of them went quiet and whether anybody announced a node list, and exits with an error if so. Set `BASE_RPC_URL`, `ARBITRUM_RPC_URL`, `STELLAR_RPC_URL` to endpoints of your own.
 
 ## Watch for
 
-- The event `nodes_next`: somebody announced a node list. Your posters call it off by themselves unless Chainlink's contract uses it.
+- The event `nodes_next`: somebody announced a node list. Your posters call it off by themselves unless Chainlink's contract uses it, and so does the next report the present nodes sign (`nodes_off`).
+- The event `split_next` on a guard: a watcher announced a split ratio. It counts a week later, once both signed prices show it.
 - The event `nodes`: a list changed. Compare it with `latestConfigDetails()` on Base or Arbitrum.
 - Halts, splits and dividends: [what the guard does](../SECURITY.md#if-something-goes-wrong).

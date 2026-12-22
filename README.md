@@ -86,13 +86,13 @@ Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends agai
 
 | Contract | |
 | --- | --- |
-| PriceGuard | [`CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL`](https://stellar.expert/explorer/testnet/contract/CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL) |
-| SignedFeed, Coinbase on Base | [`CAW7SQ6RKPPAGQIUWO5RJIANFVEEHE7J6DMAAB26FVMWDGR2EEX7VWUK`](https://stellar.expert/explorer/testnet/contract/CAW7SQ6RKPPAGQIUWO5RJIANFVEEHE7J6DMAAB26FVMWDGR2EEX7VWUK) |
-| SignedFeed, exchange price on Arbitrum | [`CCYEMYV74OCEZUYHXTNLEHBFWAGK32KSG7MNUJ34HPFZBZVLJXTMW565`](https://stellar.expert/explorer/testnet/contract/CCYEMYV74OCEZUYHXTNLEHBFWAGK32KSG7MNUJ34HPFZBZVLJXTMW565) |
-| MarketClock | [`CDRCWP7BEKIRKF4RG5SEZGPA2ABJCZTR2KTN2PGCNM26RD6ROZKYNN6J`](https://stellar.expert/explorer/testnet/contract/CDRCWP7BEKIRKF4RG5SEZGPA2ABJCZTR2KTN2PGCNM26RD6ROZKYNN6J) |
-| NavFeed, read by the Blend pool | [`CB5ATE2AZLW2BUBDKSPV7ILRGOWIUZI3IZ2QSQX765Q6UPDDJR6EKYQZ`](https://stellar.expert/explorer/testnet/contract/CB5ATE2AZLW2BUBDKSPV7ILRGOWIUZI3IZ2QSQX765Q6UPDDJR6EKYQZ) |
+| PriceGuard | [`CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG`](https://stellar.expert/explorer/testnet/contract/CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG) |
+| SignedFeed, Coinbase on Base | [`CC5AYBDR4CIMDV6RXNJ4EXWYOHC34KQ3MDXFKSZV4TOJP4DNZPXVB6QL`](https://stellar.expert/explorer/testnet/contract/CC5AYBDR4CIMDV6RXNJ4EXWYOHC34KQ3MDXFKSZV4TOJP4DNZPXVB6QL) |
+| SignedFeed, exchange price on Arbitrum | [`CA6Q3L67AQIRDOSFO7JRCLZRINUCEDUDSDB5DK4F3JI63AJVJ45BZD3V`](https://stellar.expert/explorer/testnet/contract/CA6Q3L67AQIRDOSFO7JRCLZRINUCEDUDSDB5DK4F3JI63AJVJ45BZD3V) |
+| MarketClock | [`CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6`](https://stellar.expert/explorer/testnet/contract/CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6) |
+| NavFeed, read by the Blend pool | [`CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD`](https://stellar.expert/explorer/testnet/contract/CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD) |
 
-Deployed 22 Dec 2026 from commit `a4b9a85`. [All of them](docs/contracts.md#on-testnet). Two transactions to start from: the false Tesla price [refused](https://stellar.expert/explorer/testnet/tx/ca24e17e87ea106f31b79f6976edb3029875d36d9e2f735c08d51d93bade9c44), and a [loan](https://stellar.expert/explorer/testnet/tx/631cd8fe7db645999a5271adcb10175912aa0a64dc10914e8eb65f989468ad44) against the right one. [All the evidence](docs/evidence.md).
+Deployed 22 Dec 2026 from commit `f7d79f0`. [All of them](docs/contracts.md#on-testnet). Two transactions to start from: the false Tesla price [refused](https://stellar.expert/explorer/testnet/tx/d92c14edd63059a169e15d0ab9adf11df276bc7bf07b2453cc9fffdea17c085b), and a [loan](https://stellar.expert/explorer/testnet/tx/184d399869baec2c13f7cebabc915519dfe14a7de2117532e6424e92d49da159) against the right one. [All the evidence](docs/evidence.md).
 
 ## Check it yourself
 
