@@ -251,8 +251,8 @@ mod test {
         assert_eq!(vote(MONDAY, p(11_000), p(9_000)).0, 9);
         assert_eq!(vote(MONDAY, p(9_700), p(10_300)).0, 9);
         // On a Saturday ledger the check sits out, whatever the fixtures replay: two votes, and the
-        // price is the first one within 1%.
+        // price is the first one, within 1% of the larger.
         assert_eq!(vote(SATURDAY, p(10_100), p(10_000)), (0, p(10_100)));
-        assert_eq!(vote(SATURDAY, p(10_101), p(10_000)).0, 9);
+        assert_eq!(vote(SATURDAY, p(10_103), p(10_000)).0, 9);
     }
 }
