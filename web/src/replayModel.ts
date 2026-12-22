@@ -38,13 +38,14 @@ export function story(data: Data, e: Incident): { tab: string; line: string } {
   }
 }
 
-/** What the guard made of a moment. */
-export type Shown = { reason: number; price: number; gapBps: number; signatures: number };
+/** What the guard made of a moment. `by`: the source the signed price was measured against, the nearest
+ *  one that voted. In regular hours that is often Chainlink's feed on Arbitrum, not Binance. */
+export type Shown = { reason: number; price: number; gapBps: number; by: string; signatures: number };
 
 /** The contract's answer in a few words. */
 export function verdictText(s: Shown, limitBps: number): { word: string; why: string } {
-  if (s.reason === 0) return { word: `Priced at $${s.price.toFixed(2)}`, why: `Sources ${(s.gapBps / 100).toFixed(2)}% apart` };
-  if (s.reason === 9) return { word: "Refused", why: `Sources ${(s.gapBps / 100).toFixed(1)}% apart, limit ${limitBps / 100}%` };
+  if (s.reason === 0) return { word: `Priced at $${s.price.toFixed(2)}`, why: `${(s.gapBps / 100).toFixed(2)}% from ${s.by}` };
+  if (s.reason === 9) return { word: "Refused", why: `${(s.gapBps / 100).toFixed(1)}% from ${s.by}, limit ${limitBps / 100}%` };
   if (s.reason === 4) return { word: "Refused", why: "The US market is closed" };
   return { word: "Refused", why: `Reason #${s.reason}` };
 }

@@ -137,7 +137,7 @@ export function gapSeries(h: History): number[] {
       if (h.backups) {
         // The guard's rule (vote.ts). Binance votes within an hour of its last trade, Arbitrum in
         // regular hours only. One vote: shown over the limit, as the guard holds.
-        const v = vote([p, h.backups[s][i], regular && c ? c : null], gapLimit());
+        const v = vote([p, h.backups[s][i], regular && c ? c : null], gapLimit(), DEPLOY.guard.max_spread_bps);
         g = v.reason === 5 ? limit * 1.5 : v.gap / 1e4;
       } else {
         g = c ? gap(p, c) : 0;

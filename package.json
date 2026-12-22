@@ -30,6 +30,7 @@
     "closures": "node tools/closures.mjs",
     "refusal": "node tools/refusal.mjs",
     "median": "node tools/median.mjs",
+    "rotation": "node tools/rotation.mjs",
     "limits": "npm run limits -w tools --"
   }
 }

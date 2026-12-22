@@ -7,7 +7,7 @@ import { bits, type Incident, type Moment, type Shown, type SignedReport } from 
 
 const reports = data.reports as unknown as Record<string, SignedReport>;
 type Answer = { price: bigint; time: bigint; signed_by: number };
-type Played = { verdict: { reason: number; prices: bigint[]; gaps: number[] }; primary: Answer[] };
+type Played = { verdict: { reason: number; prices: bigint[]; checks: bigint[]; gaps: number[] }; primary: Answer[]; check: Answer[] };
 
 const asked = new Map<string, Promise<Shown>>();
 /** The guard's verdict on one moment of an incident. Asked once per page. */
@@ -24,8 +24,9 @@ export function ask(e: Incident, m: Moment): Promise<Shown> {
       witness: [{ asset: e.symbol, price: BigInt(m.witness.price), time: BigInt(m.witness.time) }],
       assets: [e.symbol],
     });
-    const { verdict, primary } = tx.result as Played;
-    return { reason: verdict.reason, price: Number(verdict.prices[0] ?? 0n) / 1e8, gapBps: verdict.gaps[0] ?? 0, signatures: bits(primary[0].signed_by) };
+    const { verdict, primary, check } = tx.result as Played;
+    const arbitrum = verdict.checks[0] === check[0]?.price && verdict.checks[0] !== BigInt(m.witness.price);
+    return { by: arbitrum ? "Arbitrum's signed price" : "Binance", reason: verdict.reason, price: Number(verdict.prices[0] ?? 0n) / 1e8, gapBps: verdict.gaps[0] ?? 0, signatures: bits(primary[0].signed_by) };
   })();
   asked.set(key, p);
   p.catch(() => asked.delete(key));

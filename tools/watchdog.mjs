@@ -1,15 +1,16 @@
 // Orbit7 watchdog: are the prices on Stellar still being confirmed?
 //
 // Reads, with no key, when each of the three sources was last confirmed, the MarketClock, the guard's
-// verdict and the XLM of the three keys that post. A source is confirmed every 30 s while the market
+// verdict, whether somebody announced a node list for a stock (a person should look at each one), and
+// the XLM of the three keys that post. A source is confirmed every 30 s while the market
 // is open and every 5 minutes while it is closed, so STALE_AFTER seconds without one means that its
 // process has stopped, or that what it reads has.
 //
 //   node watchdog.mjs [--report file.md] [--stale file]
 //
 // --stale writes the sources that stopped, as the names relayer.yml takes (primary check witness).
-// Exit code: 0 ok · 1 down (nothing confirmed) · 2 degraded (a source not confirmed, or a key low on
-// XLM) · 3 the chain could not be read.
+// Exit code: 0 ok · 1 down (nothing confirmed) · 2 degraded (a source not confirmed, a node
+// list announced, or a key low on XLM) · 3 the chain could not be read.
 //
 // Who acts on it: the three jobs watch each other every two minutes (keep-relaying.mjs) and start one
 // that stopped. .github/workflows/watchdog.yml is the check from outside, for when no job is left to
@@ -32,12 +33,14 @@ const REASON = { 0: "prices pass", 4: "market closed", 5: "stale price", 9: "no 
 /**
  * The verdict from what was read. `ages`: seconds since each source's newest confirmation, or null
  * when it has no price. `xlm`: the balance of each source's key, or null when it could not be read.
+ * `announced`: the node lists that wait to count, as { role, symbol, from }.
  */
-export function assess({ ages, xlm = {} }) {
+export function assess({ ages, xlm = {}, announced = [] }) {
   const keys = Object.keys(ages);
   const stale = keys.filter((k) => ages[k] == null || ages[k] > STALE_AFTER);
   const problems = stale.map((k) => (ages[k] == null ? `${NAME[k]} prices never confirmed` : `${NAME[k]} prices not confirmed for ${Math.floor(ages[k] / 60)} min`));
   for (const [k, n] of Object.entries(xlm)) if (n != null && n < MIN_XLM) problems.push(`the ${k} key holds ${Math.floor(n)} XLM, under ${MIN_XLM}`);
+  for (const a of announced) problems.push(`new nodes for ${a.symbol} on ${NAME[a.role]} are announced and count from ${new Date(a.from * 1000).toISOString().slice(0, 16)}Z. Compare them with Chainlink's contract`);
   const status = stale.length === keys.length ? "down" : problems.length ? "degraded" : "ok";
   return { status, problems, stale };
 }
@@ -80,9 +83,16 @@ async function read() {
       .then((r) => (r.ok ? r.json() : null))
       .then((a) => Number(a?.balances?.find((b) => b.asset_type === "native")?.balance ?? NaN))
       .then((n) => (Number.isFinite(n) ? n : null), () => null);
+  const announced = [];
+  for (const [role, { contract, source }] of Object.entries(ROLES)) {
+    if (!source) continue;
+    const feed = await client(d, d.contracts[contract]);
+    const next = await Promise.all(SYMBOLS.map((asset) => retry(() => feed.next_nodes({ asset }))));
+    next.forEach(({ result: p }, i) => p && announced.push({ role, symbol: SYMBOLS[i], from: Number(p.from) }));
+  }
   const xlm = {};
   for (const [role, who] of Object.entries(d.keys)) xlm[role] = await balance(who);
-  return { d, ages, state, reason, xlm };
+  return { d, ages, state, reason, xlm, announced };
 }
 
 function report({ d, ages, state, reason, xlm }, verdict) {

@@ -2,8 +2,10 @@
 
 US stock prices for lenders and vaults on Stellar. The contract takes a price only with the signatures of Chainlink's own nodes, checks it against a second source, and gives none while the market is shut.
 
-- **SignedFeed** recovers the node signatures of a Chainlink report on Soroban: at least 4 of the feed's 10 nodes must have signed it. Anyone can post one. Nobody can make one up, whoever deployed the contract included.
-- **PriceGuard** gives the price only if the market is open and trading, the price is current, a second source is within 1%, and USDC is worth a dollar. Otherwise it gives the reason.
+![The replay on the front page: Chainlink's nodes signed Tesla at $367.63, Binance said $380.35, and the contract refuses the price](docs/replay.png)
+
+- **SignedFeed** recovers the node signatures of a Chainlink report on Soroban: at least 4 of the feed's 10 nodes must have signed it. Anyone can post one. Nobody can make one up. When Chainlink replaces its nodes, the old ones' signatures prove the new list ([the one exception](SECURITY.md#who-can-do-what)).
+- **PriceGuard** gives the price only if the market is open and trading, the price is current, a second source is within 1%, none is over 2% away, and USDC is worth a dollar. Otherwise it gives the reason.
 - **NavFeed** gives the same answer as a SEP-40 oracle, so a Blend pool stops lending when there is no price to lend at.
 
 [**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [Use it](https://mycyi1994-hash.github.io/STELLAR/#build) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
@@ -36,37 +38,40 @@ let price = GuardClient::new(&env, &guard)
     .get_unchecked(0); // 8 decimals
 ```
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 129 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet; the [release file](https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.5.0.tgz) installs the same way.
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 131 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.5.1.tgz`.
 
 ## Does it work?
 
 - **On real incidents.** With loans open [on testnet](docs/evidence.md#real-incidents-with-loans-open), nobody could liquidate at the false Tesla price of 20 October. At Amazon's real 7% fall of 29 October the liquidation went through.
 - **Without getting in the way.** Replayed over every open minute from 10 Aug to 22 Dec 2026, it has a price in 99.7% of regular-hours minutes and 99.9% of the others ([limits, measured](docs/contracts.md#the-limits-measured)).
-- **On broken input.** 14 scripted checks on testnet, from a feed 10% off to USDC at $0.96, [all as expected](docs/evidence.md#broken-on-purpose).
+- **On broken input.** {{steps}} scripted checks on testnet, from a halted stock to USDC at $0.96, [all as expected](docs/evidence.md#broken-on-purpose).
 
 ## What is new, and what is not
 
-Not new: stock prices on Stellar (Pyth, since September 2026), contracts that compare oracles ([Parallax](https://parallax-2neb.vercel.app) and [CrossCheck](https://crosscheck-five-flame.vercel.app) in this hackathon), and prices signed by a data provider (Guarded Feed, Weekend Bell).
+Not new: stock prices on Stellar (Pyth, since September 2026); Chainlink reports checked on Stellar (Chainlink's [own verifier](https://docs.chain.link/data-streams/tutorials/stellar-onchain-report-verification) does it for its Data Streams, for accounts it admits); and guards that compare oracles, of which this hackathon has several, such as [Parallax](https://parallax-2neb.vercel.app) and [CrossCheck](https://crosscheck-five-flame.vercel.app).
 
 Not found elsewhere on Stellar (searched 22 Dec 2026, by project descriptions, not code):
 
-1. **Chainlink's own node signatures checked in Soroban**, on the report the nodes sent to another chain. No bridge.
-2. **A market that is shut without notice.** The contract knows the NYSE calendar to 2035, and also notices when no price moves on a day that should be open.
+1. **The reports Chainlink's nodes publish on other chains, checked in Soroban.** No account, no bridge, and anyone can compare the result with the chain it came from. The contract follows a change of nodes by the nodes' own signatures.
+2. **A market that stops without notice.** The contract knows the NYSE calendar to 2035. It also notices when nothing moves on a day that should be open, and when one stock is halted.
 3. **Past incidents replayed on-chain** with the signatures of that day.
 
 ## What you still trust
 
 - **Chainlink.** Both signed feeds are its (Coinbase's tokenized stocks on Base, the exchange price on Arbitrum). Four dishonest nodes of ten could sign a false price; then the second source has to stop it.
 - **Our copy of Binance's price.** Nobody signs that one. It is never the price used, but outside regular hours it is the only second source: its key could hold a price back, or let through a signed one that the real Binance price would have stopped.
-- **Us, to keep it running.** Three keys of ours confirm that prices are still the newest. If they stop, there is no price.
+- **Us, to keep it running.** Three keys of ours confirm that prices are still the newest. If they stop, there is no price. [Run your own](docs/run-your-own.md) instead.
+- **Us, if Chainlink moves a feed to another contract.** Then our two watcher keys together could name false nodes, after a week in public.
 
 Every key and every known limit: [SECURITY.md](SECURITY.md).
+
+**Before real money:** an audit, a second operator, and Chainlink's agreement. It asks everyone who builds on its stock feeds to [contact it first](https://docs.chain.link/data-feeds/tokenized-equity-feeds/coinbase), and we have not done so yet. [What mainnet takes](docs/mainnet.md).
 
 ## Who it is for
 
 Builders who lend against tokenized stocks on Soroban, or price them. DTCC expects its tokenized assets on Stellar in the first half of 2027. No lender has said it will use this. [Market, and why the price stops at weekends](docs/market.md).
 
-Two demos use it: a [Blend v2 pool](docs/blend.md) that lends against a stock token, and [sMAG7](docs/smag7.md), a synthetic index of seven stocks. sMAG7 is not shares and its liquidity providers are not hedged.
+Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends against a stock token, and [sMAG7](docs/smag7.md), a synthetic index of seven stocks. sMAG7 is not shares and its liquidity providers are not hedged.
 
 ## Check it yourself
 

@@ -91,7 +91,7 @@ export default function Home() {
         <h2>Three checks, or no price.</h2>
         <div className="how">
           <How icon={<BadgeCheck size={20} />} title="Signed">At least 4 of 10 Chainlink nodes signed it. The contract checks each signature itself.</How>
-          <How icon={<Scale size={20} />} title="Agreed">A second source is within {LIMIT}.</How>
+          <How icon={<Scale size={20} />} title="Agreed">A second source is within {LIMIT}, and none is over {DEPLOY.guard.max_spread_bps / 100}% away.</How>
           <How icon={<Clock size={20} />} title="In session">The US market is open and prices are moving.</How>
         </div>
       </section>
@@ -108,12 +108,12 @@ export default function Home() {
 
       <section className="home-sec">
         <span className="home-eyebrow">Running on it</span>
-        <h2>Three apps use it today.</h2>
-        <p className="sec-p">All built by us, all open source.</p>
+        <h2>Three examples, all ours.</h2>
+        <p className="sec-p">Nobody else uses it yet. Copy what you need.</p>
         <div className="how">
-          <Use href="#portfolio" icon={<HandCoins size={20} />} title="Blend pool">Borrow test USDC against stocks.</Use>
+          <Use href="#guard/blend" icon={<HandCoins size={20} />} title="Blend pool">Lends test USDC against stocks.</Use>
           <Use href="#market" icon={<Layers size={20} />} title="sMAG7">Seven stocks in one token.</Use>
-          <Use href={`${REPO}/tree/main/examples/lender`} icon={<Landmark size={20} />} title="Example lender">Copy this one.</Use>
+          <Use href={`${REPO}/tree/main/examples/lender`} icon={<Landmark size={20} />} title="Example lender">One short contract.</Use>
         </div>
       </section>
 
@@ -179,10 +179,10 @@ function Row({ icon, title, href }: { icon: ReactNode; title: string; href: stri
 }
 
 const FAQ: [string, string][] = [
-  ["Can you change a price?", "No. The contract takes a price only with the signatures of Chainlink's own nodes, and it has no admin. We can stop confirming that a price is still the newest. Then there is no price, for anyone."],
-  ["What if the nodes sign a wrong price?", `It has happened: the replay above shows two. The contract compares each price with a second source and gives none when they are more than ${LIMIT} apart.`],
-  ["What is the second source?", "In New York hours, Chainlink's feed on Arbitrum, also signed, and Binance's stock tokens. Outside them only Binance, whose prices nobody signs: we copy them, and they can hold a price back but never set one."],
-  ["When is there no price?", "On weekends and NYSE holidays, when prices stand still, when sources disagree, and when the dollar oracle is off its peg."],
+  ["Can you change a price?", "Not on our own word. The contract takes a price only with the signatures of Chainlink's nodes, and it has no admin. If Chainlink moves a feed to another contract, two of our keys can name its new nodes, and that takes a week in public. We can also stop confirming prices. Then there are none, for anyone."],
+  ["What if the nodes sign a wrong price?", `It has happened: the replay above shows two. The contract compares each price with a second source and gives none when they are too far apart.`],
+  ["What is the second source?", "In New York hours, Chainlink's feed on Arbitrum, also signed, and Binance's stock tokens. Outside them only Binance, whose prices nobody signs. We copy them. They can hold a price back but never set one. If someone stole that key, they could hold prices back, or wave through a wrong price that Chainlink's nodes had signed."],
+  ["When is there no price?", "On weekends and NYSE holidays, when a stock is halted or prices stand still, when sources disagree, and when the dollar oracle is off its peg."],
   ["Which stocks?", `${DEPLOY.config.components.join(", ")}.`],
 ];
 

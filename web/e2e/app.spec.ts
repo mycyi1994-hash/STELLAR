@@ -52,10 +52,11 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".source-compare")).toHaveCount(0);
 
   await tab(page, "Guard");
-  await page.getByRole("button", { name: "Compare source prices" }).click();
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
+  await expect(page.locator(".gaps.prices .gap-row span").first()).toHaveText(/^\$\d/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Show gap bars" }).click();
   await expect(page.locator(".gap-bar")).toHaveCount(7);
+  await expect(page.locator(".gd-blend dd").nth(1)).toHaveText(/^\$/, { timeout: 30_000 });
   await expect(page.locator(".hero-word")).toBeVisible();
   await expect(page.locator(".cal-grid:not(.skel)")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator(".proof li")).toHaveCount(scenarios.steps.length);
@@ -66,7 +67,8 @@ test("every tab renders from the contracts", async ({ page }) => {
 
   await tab(page, "Build");
   await expect(page.locator(".code")).toHaveCount(3);
-  await expect(page.locator(".bd-id code")).toHaveText(deploy.contracts.guard);
+  await expect(page.locator(".bd-id code").first()).toHaveText(deploy.contracts.guard);
+  await expect(page.locator(".bd-id code").nth(1)).toHaveText(/^npm install https:.*\.tgz$/);
 
   await tab(page, "Pool");
   await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();

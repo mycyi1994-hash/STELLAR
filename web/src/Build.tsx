@@ -11,10 +11,11 @@ import "./tabs/build.css";
 declare const __SDK_VERSION__: string;
 
 const SDK = `orbit7-sdk-${__SDK_VERSION__}.tgz`;
+const INSTALL = `npm install https://mycyi1994-hash.github.io/STELLAR/${SDK}`;
 const MEANS: Record<number, string> = {
   4: "Weekend or holiday",
   5: "Not confirmed in the last 5 minutes",
-  9: "No second source within 1%",
+  9: "The sources disagree",
   14: "Not a price",
   19: "USDC more than 2% off $1",
   24: "Open by the calendar, but nothing trades",
@@ -25,7 +26,7 @@ export function Build() {
     <main className="view bd">
       <header className="gd-head">
         <h1>Build</h1>
-        <p>Three ways to use the guard. No key, no fee, no sign-up.</p>
+        <p>Three ways to use the guard. No key, no fee, no sign-up with us.</p>
       </header>
 
       <section className="bd-step">
@@ -33,7 +34,7 @@ export function Build() {
           <h2>In your contract</h2>
           <p>Ask for the price where you need it. If there is none, your call fails with the reason.</p>
           <div className="bd-id"><span>PriceGuard on testnet</span><code>{C.guard}</code><CopyButton text={C.guard} label="Copy the PriceGuard address" /></div>
-          <a className="text-link" href={`${REPO}/blob/main/examples/lender/src/lib.rs`} target="_blank" rel="noreferrer">A whole lender in 130 lines <ArrowUpRight size={15} aria-hidden /></a>
+          <a className="text-link" href={`${REPO}/blob/main/examples/lender/src/lib.rs`} target="_blank" rel="noreferrer">A whole lender in one short file <ArrowUpRight size={15} aria-hidden /></a>
         </div>
         <Code lang="Rust" code={RUST} />
       </section>
@@ -42,7 +43,8 @@ export function Build() {
         <div>
           <h2>On your screen</h2>
           <p>Show the price, or say why borrowing is paused.</p>
-          <a className="bd-get" href={`./${SDK}`} download><Download size={16} aria-hidden /> {SDK}</a>
+          <div className="bd-id"><span>Install</span><code>{INSTALL}</code><CopyButton text={INSTALL} label="Copy the install command" /></div>
+          <a className="text-link" href={`./${SDK}`} download>Or download the file <Download size={15} aria-hidden /></a>
         </div>
         <Code lang="TypeScript" code={TYPESCRIPT} />
       </section>
@@ -55,6 +57,8 @@ export function Build() {
         </div>
         <Code lang="TypeScript" code={BUNDLE} />
       </section>
+
+      <p className="bd-note">This is a testnet. Before real money, note that Chainlink asks everyone who builds on its stock feeds to <a href="https://docs.chain.link/data-feeds/tokenized-equity-feeds/coinbase" target="_blank" rel="noreferrer">contact it first</a>. We have not done so yet.</p>
 
       <section className="card bd-codes">
         <h2>When there is no price</h2>

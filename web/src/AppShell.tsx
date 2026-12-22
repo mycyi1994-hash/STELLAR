@@ -1,5 +1,6 @@
 // What an app tab shows while its code loads: the real header and tab bar (from the first chunk), and
 // two quiet placeholders. No data: the tab's own skeleton replaces this as soon as it runs.
+import { Fragment } from "react";
 import { Code2, Layers, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 
 const TABS = [
@@ -17,11 +18,14 @@ const current = () => {
 
 export function AppShell() {
   const tab = current();
-  const items = TABS.map((t) => (
-    <button key={t.id} aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => { location.hash = t.id; }}>
+  const items = (demo: boolean) => TABS.map((t) => (
+    <Fragment key={t.id}>
+    {demo && t.id === "market" && <span className="tabs-demo" aria-hidden>Demo</span>}
+    <button aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => { location.hash = t.id; }}>
       {t.icon}
       <span>{t.label}</span>
     </button>
+    </Fragment>
   ));
   return (
     <div className="app app-shell" data-tab={tab}>
@@ -30,7 +34,7 @@ export function AppShell() {
           <img src="./logo.svg" alt="" width={28} height={28} />
           <span>Orbit7</span>
         </a>
-        <nav className="tabs" aria-label="Sections">{items}</nav>
+        <nav className="tabs" aria-label="Sections">{items(true)}</nav>
         <div className="top-end"><span className="market-network"><span />Testnet<em>· no real money</em></span></div>
       </header>
       <main className="view" aria-busy="true">
@@ -38,7 +42,7 @@ export function AppShell() {
         <span className="shell-sk big" />
         <span className="shell-sk" />
       </main>
-      <nav className="tabbar" aria-label="Sections">{items}</nav>
+      <nav className="tabbar" aria-label="Sections">{items(false)}</nav>
     </div>
   );
 }

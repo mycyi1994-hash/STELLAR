@@ -3,6 +3,7 @@
 // and a second guard on four stages for the replay of past moments. Writes deployments/testnet.json.
 //
 //   node deploy.mjs [--admin <identity>] [--keep clock,primaryFeed,...]
+//                   [--primary G… --check G… --witness G…]
 //   node deploy.mjs --start [--lp <USDC>] [--wait-live <minutes>]
 //
 // The first run deploys and posts each stock's last two signed rounds. Then the record has to reach
@@ -15,6 +16,9 @@
 //
 // --keep reuses contracts of the present record, by their names in it. A new clock, feed or witness
 // needs a new guard, and a new guard needs a new vault.
+//
+// --primary, --check and --witness name the keys of your own posters instead of ours
+// (docs/run-your-own.md).
 //
 // Identities are stellar CLI keys; a missing one is generated and funded by Friendbot. Secrets stay in
 // the CLI's keystore and are never printed.
@@ -45,9 +49,9 @@ const USDC_CONTRACT = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA"
 const REFLECTOR = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
 // The public keys of the three secrets in GitHub Actions.
 const KEYS = {
-  primary: "GAEEJR2KCZQXVJFU2XBA7GDR2ZAPEIUYE23VS6SOSS56D7USOWB5XR6U",
-  check: "GB2C5VQHP76TDPLCDLC6HIQMKVMZQGKJKRJLB64OVEUP6XLQLCVAMB2L",
-  witness: "GC36OAMELRN4IEWHWCVBTWZLMV7JVVICVOPIVA36GRLPJKP3XTBFITRO",
+  primary: arg("primary", "GAEEJR2KCZQXVJFU2XBA7GDR2ZAPEIUYE23VS6SOSS56D7USOWB5XR6U"),
+  check: arg("check", "GB2C5VQHP76TDPLCDLC6HIQMKVMZQGKJKRJLB64OVEUP6XLQLCVAMB2L"),
+  witness: arg("witness", "GC36OAMELRN4IEWHWCVBTWZLMV7JVVICVOPIVA36GRLPJKP3XTBFITRO"),
 };
 
 const stellar = (args, opts = {}) =>
@@ -93,8 +97,7 @@ async function deploy() {
   const feeds = async (source) =>
     Promise.all(
       SOURCES[source].feeds.map(async (f) => {
-        const { aggregator, digest, signers, need } = await nodesOf(source, f.feed);
-        return { asset: f.symbol, nodes: { aggregator, digest, signers, need } };
+        return { asset: f.symbol, nodes: await nodesOf(source, f.feed) };
       }),
     );
   const watchers = [KEYS.primary, KEYS.check];
@@ -105,7 +108,9 @@ async function deploy() {
   put("witness", "witness", { poster: KEYS.witness, source: BINANCE_NAME, assets: SYMBOLS });
   // docs/contracts.md gives the measurement behind each number.
   const rules = {
+    witness_alone: true,
     max_gap_bps: 100,
+    max_spread_bps: 200,
     max_age: 300,
     signed_max_age: 93600,
     witness_max_age: 3600,

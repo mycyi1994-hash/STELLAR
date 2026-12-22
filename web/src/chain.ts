@@ -311,7 +311,7 @@ const VAULT_ERRORS: Record<number, string> = {
   6: "New buys are paused. Selling still works.",
   7: "Enter an amount.",
   8: "That is over the $1,000 limit per order.",
-  9: "No two price sources agree, so orders wait.",
+  9: "The price sources disagree, so orders wait.",
   10: "The pool cannot take that much right now. Try less.",
   11: "The pool is short. Buys are off.",
   12: "You do not have that many pool units.",

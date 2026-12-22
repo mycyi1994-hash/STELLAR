@@ -98,7 +98,7 @@ function Compare() {
                 const ok = r && r.samePrice && r.sameNodes;
                 return (
                   <td key={f.key} title={r ? `Observed ${nyTime(r.time, { date: true })}` : undefined}>
-                    {r ? <>${r.price.toFixed(2)} {ok ? <Check size={15} strokeWidth={3} className="ev-ok" aria-label="the same on Chainlink" /> : <X size={15} strokeWidth={3} className="ev-bad" aria-label={r.samePrice ? "another node list" : "another price"} />}</> : rows ? <span className="ev-none">–</span> : <span className="sk ev-sk" />}
+                    {r ? <><small>{nyTime(r.time).replace(" New York", "")}</small> ${r.price.toFixed(2)} {ok ? <Check size={15} strokeWidth={3} className="ev-ok" aria-label="the same on Chainlink" /> : <X size={15} strokeWidth={3} className="ev-bad" aria-label={r.samePrice ? "another node list" : "another price"} />}</> : rows ? <span className="ev-none">–</span> : <span className="sk ev-sk" />}
                   </td>
                 );
               })}
@@ -106,6 +106,7 @@ function Compare() {
           ))}
         </tbody>
       </table>
+      <p className="ev-hint">New York time. Arbitrum's prices rest outside 09:30 to 16:00.</p>
     </div>
   );
 }

@@ -1,6 +1,7 @@
-// Decode the vault's events in a testnet transaction, so a refusal reads as a reason and not as
-// `settle(10) -> 0`. A `held` event's first value is the guard's reason code; `refund` carries the
-// vault's; both are printed as a sentence (tools/explain.mjs). Needs no key and sends nothing.
+// Say why a testnet transaction refused, so that it reads as a reason and not as `settle(10) -> 0`.
+// From the vault's events: `held` carries the guard's reason code, `refund` the vault's. From a replay
+// (`play`), which has no event, the verdict it returned. Printed as a sentence (tools/explain.mjs).
+// Needs no key and sends nothing.
 //
 //   node tools/refusal.mjs <tx hash> [more hashes]
 //
@@ -44,6 +45,19 @@ export function contractEvents(metaB64) {
     });
 }
 
+/** What the transaction's contract call returned, as native values, or null. */
+export function returned(metaB64) {
+  const value = xdr.TransactionMeta.fromXDR(metaB64, "base64").value.sorobanMeta?.returnValue;
+  return value ? scValToNative(value) : null;
+}
+
+/** The guard's answer in what a replay returned, or null for anything else. */
+export function judged(value) {
+  const v = value?.verdict;
+  if (typeof v?.reason !== "number") return null;
+  return v.reason ? `the guard refused, reason #${v.reason}: ${explainCode(v.reason)}` : `the guard priced it at $${(Number(v.prices[0]) / 1e8).toFixed(2)}`;
+}
+
 /** One line per vault event that says what happened to waiting orders. */
 export function describe(events) {
   const out = [];
@@ -69,9 +83,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     process.exit(1);
   }
   for (const h of hashes) {
-    const events = contractEvents(await metaXdr(h));
-    const lines = describe(events);
-    console.log(`${h.slice(0, 8)}…  ${lines.length ? lines.join("; ") : "no held, refund or fill event"}`);
+    const meta = await metaXdr(h);
+    const events = contractEvents(meta);
+    const lines = [judged(returned(meta)), ...describe(events)].filter(Boolean);
+    console.log(`${h.slice(0, 8)}…  ${lines.length ? lines.join("; ") : "no refusal, refund, fill or replay in it"}`);
     if (process.env.VERBOSE) for (const e of events) console.log("   ", JSON.stringify(e, (_k, v) => (typeof v === "bigint" ? String(v) : v)));
   }
 }

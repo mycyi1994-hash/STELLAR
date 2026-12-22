@@ -2,7 +2,7 @@
 // phones, and the state every tab shares. Prices come from Coinbase, Binance and Arbitrum, checked
 // by the guard (history from web/public/history.json, the live point from the vault); balances,
 // orders, fills and your activity are read from the contracts and their events.
-import { lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
 import { CircleAlert, Code2, Play, Check, ExternalLink, KeyRound, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
@@ -39,6 +39,7 @@ const archived = (h: History | null) => Object.keys(h?.prices ?? NAMES).map((sym
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "guard", label: "Guard", icon: <ShieldCheck size={20} /> },
   { id: "build", label: "Build", icon: <Code2 size={20} /> },
+  // The demo: an index on the guard, and an account to try it with.
   { id: "market", label: "Index", icon: <TrendingUp size={20} /> },
   { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
   { id: "pool", label: "Pool", icon: <Layers size={20} /> },
@@ -354,10 +355,13 @@ export function App() {
         </a>
         <nav className="tabs" aria-label="Sections">
           {TABS.map((t) => (
-            <button key={t.id} aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-              {t.icon}
-              <span>{t.label}</span>
-            </button>
+            <Fragment key={t.id}>
+              {t.id === "market" && <span className="tabs-demo" aria-hidden>Demo</span>}
+              <button aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+                {t.icon}
+                <span>{t.label}</span>
+              </button>
+            </Fragment>
           ))}
         </nav>
         <div className="top-end">

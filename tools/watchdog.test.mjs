@@ -49,3 +49,10 @@ test("each low key is named", () => {
   assert.deepEqual(v.problems, [`the witness key holds ${MIN_XLM - 1} XLM, under ${MIN_XLM}`]);
   assert.equal(assess({ ages: fresh, xlm: { primary: 9000, witness: 9000, check: 9000 } }).status, "ok");
 });
+
+test("an announced node list is a warning, with nothing to restart", () => {
+  const v = assess({ ages: fresh, announced: [{ role: "check", symbol: "TSLA", from: 1798000000 }] });
+  assert.equal(v.status, "degraded");
+  assert.deepEqual(v.stale, []);
+  assert.match(v.problems[0], /^new nodes for TSLA on Arbitrum are announced and count from 2026-12-23T/);
+});

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { closures, regularOpen, stretchOpen } from "./session.mjs";
+import { closures, lastRegularOpen, regularOpen, stretchOpen } from "./session.mjs";
 
 const utc = (...a) => { const [y, m, d, h = 0, n = 0] = a; return Date.UTC(y, m - 1, d, h, n) / 1000; };
 
@@ -26,6 +26,17 @@ test("regular hours: 09:30 to 16:00 New York, 13:00 on an early close, daylight 
   assert.equal(regularOpen(utc(2026, 11, 27, 18, 0)), null);
   assert.equal(regularOpen(utc(2027, 3, 15, 13, 30)), utc(2027, 3, 15, 13, 30));
   assert.equal(regularOpen(utc(2026, 12, 25, 15, 0)), null);
+});
+
+test("the last 09:30 holds until the next one or the end of the stretch", () => {
+  const monday = utc(2026, 12, 21, 14, 30);
+  assert.equal(lastRegularOpen(utc(2026, 12, 21, 1, 0)), null); // Sunday 20:00 New York
+  assert.equal(lastRegularOpen(monday - 1), null);
+  assert.equal(lastRegularOpen(monday), monday);
+  assert.equal(lastRegularOpen(utc(2026, 12, 21, 21, 0)), monday); // 16:00
+  assert.equal(lastRegularOpen(monday + 86_399), monday);
+  assert.equal(lastRegularOpen(monday + 86_400), monday + 86_400);
+  assert.equal(lastRegularOpen(utc(2026, 12, 25, 15, 0)), null);
 });
 
 test("a session's start is the reopening of the closure before it, all year", () => {

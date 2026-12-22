@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
+import { provable } from "./nodes.mjs";
 import { missing, nodeStep } from "./relay.mjs";
 
 test("a report is fetched for each stock whose newest round the contract does not have", () => {
@@ -11,7 +13,22 @@ test("a report is fetched for each stock whose newest round the contract does no
 test("a node list is announced only when Chainlink uses it, and called off when it does not", () => {
   assert.equal(nodeStep({ live: "a", present: "a", next: null }), null);
   assert.equal(nodeStep({ live: "b", present: "a", next: null }), "propose");
-  assert.equal(nodeStep({ live: "b", present: "a", next: "b" }), null); // waiting out the three days
+  assert.equal(nodeStep({ live: "b", present: "a", next: "b" }), null); // waiting out the week
   assert.equal(nodeStep({ live: "b", present: "a", next: "c" }), "withdraw");
   assert.equal(nodeStep({ live: "a", present: "a", next: "c" }), "withdraw"); // a list nobody uses
+  // The present nodes signed for the new list: no wait, announced or not.
+  assert.equal(nodeStep({ live: "b", present: "a", next: null, proof: true }), "replace");
+  assert.equal(nodeStep({ live: "b", present: "a", next: "b", proof: true }), "replace");
+  assert.equal(nodeStep({ live: "a", present: "a", next: null, proof: true }), null);
+});
+
+test("the present nodes can show a change if it is their contract's, later, and enough of them stay", () => {
+  const { before, after } = JSON.parse(readFileSync(new URL("../replays/rotation.json", import.meta.url), "utf8")).TSLA;
+  assert.equal(provable(before, after), true); // what happened on 18 June 2026
+  assert.equal(provable(after, before), false);
+  assert.equal(provable(before, { ...after, aggregator: "00".repeat(20) }), false);
+  assert.equal(provable(before, { ...after, chain: 8453 }), false);
+  assert.equal(provable(before, { ...after, signers: before.signers.slice(0, before.need + 1) }), true);
+  assert.equal(provable(before, { ...after, signers: before.signers.slice(0, before.need) }), false);
+  assert.equal(provable(before, { ...after, need: before.need - 1 }), false); // its reports then carry too few
 });

@@ -44,6 +44,7 @@ code { font-family: "JetBrains Mono", monospace; font-size: .92em; background: v
 .tabs button svg { width: 17px; height: 17px; }
 .tabs button:hover { color: var(--text); }
 .tabs button.on { background: var(--text); color: var(--bg); }
+.tabs-demo { align-self: center; margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; }
 .tabbar { display: none; }
 .pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .pill.open { color: var(--green-ink); border-color: var(--ok-line); }
@@ -286,6 +287,8 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
   .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--tabbar-bg); backdrop-filter: blur(12px); border-top: 1px solid var(--tabbar-line); }
   .tabbar button { position: relative; display: grid; justify-items: center; gap: 3px; padding: 6px 0; border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 700; }
   .tabbar button.on { color: var(--yellow); }
+  /* Guard and Build, then the demo's three */
+  .tabbar button:nth-of-type(3)::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--line); }
   .tabbar .badge-dot { position: absolute; top: 4px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); animation: pulse-y 1.4s infinite; }
   .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }

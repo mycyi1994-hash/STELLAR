@@ -9,7 +9,7 @@
 import { SOURCES, endpoints } from "./feeds.mjs";
 
 const TRANSMIT = "b1dc65a4"; // transmit(bytes32[3],bytes,bytes32[],bytes32[],bytes32)
-const NEW_TRANSMISSION = "0xc797025feeeaf2cd924c99e9205acb8ec04d5cad21c41ce637a38fb6dee6016a";
+export const NEW_TRANSMISSION = "0xc797025feeeaf2cd924c99e9205acb8ec04d5cad21c41ce637a38fb6dee6016a";
 const SELECTOR = {
   aggregator: "0x245a7bfc",
   latestRoundData: "0xfeaf968c",

@@ -132,7 +132,7 @@ export default function Replay({ start = 0 }: { start?: number }) {
       )}
       <dl className="rp-prices">
         <div><dt><i className="signed" />Chainlink, signed</dt><dd>${signedPrice(all, m).toFixed(2)}</dd><dd className="rp-note"><BadgeCheck size={14} /> {s ? s.signatures : report.signatures.length} node signatures</dd></div>
-        <div><dt><i className="seen" />Binance</dt><dd>${seenPrice(m).toFixed(2)}</dd><dd className="rp-note">second source</dd></div>
+        <div><dt><i className="seen" />Binance</dt><dd>${seenPrice(m).toFixed(2)}</dd><dd className="rp-note">not signed</dd></div>
       </dl>
       <div className={`rp-verdict ${v ? (s!.reason ? "no" : "yes") : "wait"}`} aria-live="polite">
         {v ? (s!.reason ? <CircleSlash size={22} /> : <ShieldCheck size={22} />) : <ShieldCheck size={22} />}

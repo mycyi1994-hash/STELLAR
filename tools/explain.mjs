@@ -15,7 +15,7 @@ export const ERRORS = {
   6: "New buys are paused. Selling, cancelling and withdrawing still work.",
   7: "The amount is zero.",
   8: "The order is over the vault's per-order limit.",
-  9: "No two price sources agree within 1%, so orders wait.",
+  9: "The price sources disagree, so orders wait.",
   10: "The pool cannot take that much: holders' claims would pass 80% of LP equity.",
   11: "The pool is short, so buys are off and sellers are paid pro rata.",
   12: "You do not have that many pool shares.",

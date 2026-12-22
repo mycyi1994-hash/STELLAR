@@ -19,7 +19,7 @@ import { BINANCE_NAME, expectedAt, pair } from "./binance.mjs";
 import { checkFeeds, clientFor } from "./chainlink.mjs";
 import { explainCode, stateText } from "./explain.mjs";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
-import { nodesOf } from "./nodes.mjs";
+import { fromNodes, nodesOf } from "./nodes.mjs";
 import { ROLES } from "./relay.mjs";
 import { round } from "../sdk/src/reports.mjs";
 import { client, deployment } from "./stellar.mjs";
@@ -29,7 +29,6 @@ const server = new rpc.Server(d.rpcUrl);
 const read = (f) => (existsSync(f) ? readFileSync(f) : null);
 const json = (name) => JSON.parse(read(new URL(`../deployments/${name}`, import.meta.url)) ?? "null");
 const sha = (b) => createHash("sha256").update(b).digest("hex");
-const hex = (b) => Buffer.from(b).toString("hex");
 const usd = (p) => `$${(Number(p) / 1e8).toFixed(2)}`;
 let bad = 0;
 const line = (ok, text) => {
@@ -60,13 +59,12 @@ for (const { contract, source } of Object.values(ROLES).filter((r) => r.source))
   await Promise.all(
     feeds.map(async (f, i) => {
       const [nodes, mine, next] = await Promise.all([nodesOf(source, f.feed), feed.nodes({ asset: f.symbol }), feed.next_nodes({ asset: f.symbol })]);
-      const got = mine.result;
-      const right = hex(got.digest) === nodes.digest && hex(got.aggregator) === nodes.aggregator && same(got.signers.map(hex), nodes.signers) && got.need === nodes.need;
+      const right = same(fromNodes(mine.result), nodes);
       // The round number inside a report is the epoch, so find the round by its time.
       let r = await round(source, f.feed);
       while (r.time > Number(quotes[i].source_time)) r = await round(source, f.feed, r.round - 1n);
       const match = r.price === BigInt(quotes[i].price) && r.time === Number(quotes[i].source_time);
-      return { right, match, r, announced: next.result ? ", ANOTHER LIST IS ANNOUNCED" : "", n: got };
+      return { right, match, r, announced: next.result ? ", ANOTHER LIST IS ANNOUNCED" : "", n: nodes };
     }),
   ).then((rows) =>
     rows.forEach((x, i) =>
@@ -93,7 +91,7 @@ const sorted = (o) => (o && typeof o === "object" ? Object.fromEntries(Object.en
 const live = plain((await guard.config()).result);
 line(same(sorted(live), sorted(d.guard)), "its sources and rules are the ones in deployments/testnet.json");
 const again = plain((await (await client(d, d.replay.replayGuard)).config()).result);
-const numbers = ({ max_gap_bps, max_age, signed_max_age, witness_max_age, max_still }) => ({ max_gap_bps, max_age, signed_max_age, witness_max_age, max_still });
+const numbers = ({ witness_alone, max_gap_bps, max_spread_bps, max_age, signed_max_age, witness_max_age, max_still }) => ({ witness_alone, max_gap_bps, max_spread_bps, max_age, signed_max_age, witness_max_age, max_still });
 line(same(numbers(again), numbers(live)), "the replay's guard has the same rules");
 const NAMES = ["Coinbase", "Binance", "Arbitrum", "none"];
 const [v, picks] = (await guard.verdict_and_sources({ assets: SYMBOLS })).result;

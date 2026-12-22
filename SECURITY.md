@@ -6,9 +6,9 @@ Testnet only, unaudited. Please report problems by opening an issue.
 
 | Key | Can | Cannot |
 | --- | --- | --- |
-| **Anyone** | Post a newer signed report, settle sMAG7 orders, replay a past moment | Change a price |
-| **Watchers** (two keys, both watch both signed feeds) | Say a price is still the newest; announce a new node list, which counts three days later; call off any announced list | Store a price the nodes did not sign, unless a false node list stood for three days first |
-| **Binance poster** (one key) | Set the Binance copy: hold a price back by disagreeing, or agree when Binance does not | Set the price that is used. It is always a signed one |
+| **Anyone** | Post a newer signed report; show that Chainlink replaced a feed's nodes, with the old nodes' signatures; settle sMAG7 orders; replay a past moment | Change a price |
+| **Watchers** (two keys, both watch both signed feeds) | Say a price is still the newest; announce a feed's new nodes when the old ones cannot hand over (Chainlink moved the feed to another contract, or kept too few of them), which count a week later; call off any announced list | Store a price the nodes did not sign, unless a false list stood for a week first |
+| **Binance poster** (one key) | Set the Binance copy: hold a price back by being over 2% away, or agree when Binance does not | Set the price that is used. It is always a signed one |
 | **sMAG7 admin** | Pause new buys and LP deposits; announce a stock split | Touch prices, orders, sells or withdrawals |
 | **Blend pool admin** | Freeze our demo pool; change its reserves after Blend's one-week wait | Change NavFeed or the guard |
 
@@ -20,24 +20,32 @@ The keys were made for this project on testnet. The three that run all the time 
 
 A report is the calldata of the transaction that updated a Chainlink feed on Base or Arbitrum. The contract recovers the signers and stores the median only if at least four different nodes of the feed's list of ten signed. The signed bytes begin with a hash over the chain, the feed's address and its node list, so a report for another stock or another chain is refused. We compared the hashing with Chainlink's `OCR2Aggregator` source, and the tests use real reports.
 
-They do not prove that a price is still the newest. A watcher says that. One that lies can keep an older signed price looking current until anyone posts the newer report, and then only if a second source still agrees within 1%.
+**When Chainlink replaces its nodes,** the hash in the report changes, and the contract asks for the configuration it is a hash of. If enough of the old nodes signed a report under it, for the same feed contract, the list in it is the new one. Nobody's word is needed. On 18 June 2026 Chainlink replaced one of ten nodes on all seven Arbitrum feeds; the first report signed by enough of the old ones came 33 to 68 seconds later. The contract tests use those reports, and [a contract that held June's old list](docs/evidence.md#a-change-of-nodes) took the new one from them on testnet.
+
+They do not prove that a price is still the newest. A watcher says that. One that lies can keep an older signed price looking current until anyone posts the newer report, and only while the other sources still agree.
 
 ## If something goes wrong
 
 | What | Then |
 | --- | --- |
-| Chainlink's nodes sign a wrong price ([it happened](docs/evidence.md#real-incidents-with-loans-open)) | It needs a second source within 1%. In the evening that is Binance alone |
-| The poster of the Binance copy is stolen | Outside regular hours it can stop prices, or let through a wrong price that the nodes signed. In regular hours, only when the two signed prices disagree does it decide which of them counts |
-| One watcher key is stolen | It can call off every new node list. When Chainlink next replaces its nodes, that stock has no price until the feed and what is built on it are deployed again. It cannot make a wrong price |
-| Both watcher keys are stolen, or nobody looks for three days | A false node list can take effect, and its nodes can sign any price. If that happens on both feeds, the guard passes it. Our watchers call off by themselves any list Chainlink does not use. Watch for the `nodes_next` event |
+| Chainlink's nodes sign a wrong price ([it happened](docs/evidence.md#real-incidents-with-loans-open)) | It needs a second source within 1%, and none that votes over 2% away. In the evening the second source is Binance alone |
+| One stock is halted | Its two signed prices stand still and agree with each other. Binance keeps trading; once it is 2% away there is no price |
+| The poster of the Binance copy is stolen | Outside regular hours it can stop prices, or let through a wrong price that the nodes signed. In regular hours it can stop prices, and when the two signed ones disagree it decides which of them counts |
+| One watcher key is stolen | It can call off every announced list. If the old nodes cannot hand over just then, that stock has no price until our contracts are deployed again. It cannot make a wrong price, and it cannot stop a handover signed by the old nodes |
+| Both watcher keys are stolen, or nobody looks for a week | A false node list can take effect, and its nodes can sign any price. If that happens on both feeds, or on one while the thief also holds the Binance key, the guard passes it. Our watchers call off by themselves any list Chainlink does not use. Watch for the `nodes_next` event |
 | All our processes stop | No price after five minutes. Loans stay as they are; anyone may still post reports, but not confirm them |
-| The exchange shuts without notice | The calendar still says open. From 09:30 no signed price counts until some stock has moved since then, so there is none. Before 09:30, the evening price passes while Binance agrees |
-| Chainlink retires a node after a break-in | The old list still counts here until the new one does, three days or more |
+| The exchange shuts without notice | The calendar still says open. From 09:30 no signed price counts until some stock has moved, so there is none, that evening included. Before 09:30 the night's prices still pass while Binance agrees |
+| Chainlink retires a node after a break-in | The old list counts here until somebody shows the new one. Our posters look when a report is refused, and every ten minutes |
+| A stock splits | Coinbase's price is for a token that keeps its value; the exchange price is for a share. The two part by the ratio and there is no price for that stock until a new version of the guard counts the split ([what to do](docs/freeze.md#a-stock-split)) |
 | USDC loses its peg | Beyond 2% from $1 on Reflector there is no price |
 
 ## Known limits
 
-- **Two sources, one company.** Both signed feeds are Chainlink's. In regular hours the guard can pass on those two alone.
+- **Two sources, one company.** Both signed feeds are Chainlink's.
+- **A price of a token, not of a share.** Coinbase's token counts dividends: its price is the share's times a multiplier that grows with each one, 0.14% so far at most (Microsoft, December 2026). The two signed prices drift apart by that much. In years it would use up the 1%.
+- **Binance's market is thin.** Outside regular hours it is the second source, and in Microsoft it trades $48 in a typical five minutes ([measured](docs/contracts.md#the-limits-measured)). Someone with enough money can move it and hold a price back for as long as they pay for it. To let a wrong price through they would also need Chainlink's nodes to sign it.
+- **A real fall or rise of over 30% after the close** looks like a split. There is no price until 09:30, so nobody can be liquidated that night either.
+- **Chainlink has not agreed to this use.** It asks builders to [contact it first](https://docs.chain.link/data-feeds/tokenized-equity-feeds/coinbase). We have not yet.
 - **A confirmation counts from when it lands**, not from when the watcher looked: normally seconds later, at most the transaction's time limit of five minutes.
 - **The calendar ends in 2035**, and holidays announced after deployment are not in it. The line above is what covers them.
 - **Weekends.** No price means no liquidation from Friday 20:00 to Sunday 20:00. A lender needs a margin that survives the reopening ([measured](docs/market.md#how-much-margin-a-closure-needs)).
@@ -48,9 +56,9 @@ They do not prove that a price is still the newest. A watcher says that. One tha
 
 ## How it was tested
 
-- 171 contract tests, among them every day of ten years of the calendar, real Chainlink reports, and 300 random steps through the vault's books. CI fails under 90% line coverage.
+- 185 contract tests, among them every day of ten years of the calendar, real Chainlink reports, and 300 random steps through the vault's books. CI fails under 90% line coverage.
 - Hand-made mutations of the signature check, the guard and the split logic. Where one survived, we added a test that fails on it.
 - Four fuzz targets: the signature check, the gap arithmetic, the calendar and the vault. Two found problems, noted in the targets.
 - Scout, a static analyser, on every push ([findings explained](audits/SCOUT.md)).
-- A review by an AI agent that had not written the code (22 Dec 2026). One high finding: on closed days Chainlink's daily renewal on Arbitrum often carries a slightly different price, and the guard took that for trading. Fixed, and measured again on 40 closed days: none counts now. It did not read the source of Bundle and the replay stage. This is not an audit.
+- A review by an AI agent that had not written the code (22 Dec 2026). One high finding: on closed days Chainlink's daily renewal on Arbitrum often carries a slightly different price, and the guard took that for trading. Fixed, and measured again on 40 closed days: none counts now. It did not read the source of Bundle and the replay stage. A second one read the change that added the handover, the halt and the split rules, and found nine things, most of them proven with a test. Two mattered: on the morning of a split the smaller price could pass before Coinbase's feed had moved, and a real change of nodes at an old contract called off the announced move to a new one. Both are fixed, with four others. What we keep: the 30% above; a three-for-two split of a stock that also rose 5% that day passes; and a watcher could announce one stock's next nodes for another, which, like any false list, has to go unnoticed for a week. This is not an audit.
 - The browser app never sees a key of ours. Accounts made in it are testnet accounts whose keys stay in that browser.

@@ -44,7 +44,9 @@ const guard = await deploy(d.contracts.guard, {
     primary: id(stages.primary),
     check: id(stages.check),
     witness: id(stages.witness),
+    witness_alone: true,
     max_gap_bps: 100,
+    max_spread_bps: 200,
     max_age: BigInt(MAX_AGE),
     signed_max_age: 93600n,
     witness_max_age: 3600n,
@@ -66,6 +68,7 @@ async function show({ primary = 100, check = 100, witness = 100, hours = "regula
     state: hours === "weekend" ? 1 : 0,
     stretch_open: BigInt(hours === "weekend" ? 0 : t - 20 * HOUR),
     regular_open: BigInt(hours === "regular" ? t - 2 * HOUR : 0),
+    last_regular_open: BigInt(hours === "weekend" ? 0 : t - (hours === "regular" ? 2 : 10) * HOUR),
     closes_at: BigInt(hours === "weekend" ? 0 : t + 20 * HOUR),
     next_open: BigInt(hours === "weekend" ? t + 20 * HOUR : 0),
   };
@@ -115,14 +118,17 @@ await send(await vault.lp_deposit({ user: me, usd_in: 400n * D }));
 await buy(50);
 await play("the three sources agree", {}, "fills");
 await buy(50);
-await play("regular hours: one signed feed is 10% off, the other two agree", { primary: 110 }, "fills");
+await play("regular hours: one signed feed is 1.5% off, the other two agree", { primary: 101.5 }, "fills");
 const [{ price }] = (await guard.sources({ assets: ["NVDA"] })).result;
 step("  the price used", "the other signed feed's", price === 2 ? "the other signed feed's" : `source ${price}`);
 await buy(50);
 await play("evening: the second signed feed does not trade, the first is 10% off", { primary: 110, hours: "extended" }, held(9));
 step("  any app that asks the guard", refused(9), await answer(guard.checked_prices({ assets: SYMBOLS })));
 await play("regular hours: all three say something else", { primary: 110, witness: 105, check: 95 }, held(9));
+await play("one stock is halted: both signed prices stand still, Binance is 20% lower", { witness: 80 }, held(9));
+await play("evening after a 10-for-1 split that the first signed feed does not follow", { check: 10, hours: "extended" }, held(9));
 await play("the calendar says open, but no price has moved since 09:30", { moved: 3 * HOUR }, held(24));
+await play("the evening of such a day", { moved: 11 * HOUR, hours: "extended" }, held(24));
 await play("weekend", { hours: "weekend" }, held(4));
 await play("USDC trades at $0.96", { usdc: 0.96 }, held(19));
 await show();

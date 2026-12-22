@@ -10,15 +10,19 @@ import { writeFileSync } from "node:fs";
 import { BINANCE_API, pair } from "./binance.mjs";
 import { clientFor, roundsSince } from "./chainlink.mjs";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
-import { instant, isTradingDay, newYork, regularOpen, stretchOpen } from "./session.mjs";
+import { instant, isTradingDay, lastRegularOpen, newYork, regularOpen, stretchOpen } from "./session.mjs";
 import { gapBps, vote } from "../web/src/vote.ts";
 import { deployment } from "./stellar.mjs";
 
+/** `SPLIT_BPS` and `RESTING_AGE` in contracts/guard: how far a signed price that does not vote may be
+ *  from the one used, and for how long it counts. */
+const SPLIT = 3_000;
+const RESTING = 7 * 86_400;
 const secs = (iso) => Math.floor(Date.parse(iso) / 60_000) * 60;
 const FROM = secs(process.argv[2] ?? "2026-08-10T00:00:00Z");
 const TO = secs(process.argv[3] ?? new Date().toISOString());
 const { guard } = deployment();
-const DEPLOYED = { gap: guard.max_gap_bps, signed: guard.signed_max_age, witness: guard.witness_max_age, still: guard.max_still };
+const DEPLOYED = { gap: guard.max_gap_bps, spread: guard.max_spread_bps ?? 200, signed: guard.signed_max_age, witness: guard.witness_max_age, still: guard.max_still };
 
 /** [time, price] of each round or trade, oldest first. */
 async function chainlink(key) {
@@ -27,13 +31,17 @@ async function chainlink(key) {
   for (const f of SOURCES[key].feeds) out[f.symbol] = (await roundsSince(client, f.feed, FROM - 7 * 86_400)).map((r) => [r.updatedAt, Number(r.answer) / 1e8]);
   return out;
 }
+/** Dollars traded in each five-minute candle outside regular hours, while the market is open. */
+const quiet = {};
 async function binance(symbol) {
   const rows = [];
+  const volumes = (quiet[symbol] = []);
   for (let ms = (FROM - 86_400) * 1000; ms < TO * 1000; ) {
     const r = await fetch(`${BINANCE_API}/api/v3/klines?symbol=${pair(symbol)}&interval=5m&startTime=${ms}&limit=1000`, { signal: AbortSignal.timeout(20_000) });
     if (!r.ok) throw new Error(`Binance ${pair(symbol)}: HTTP ${r.status}`);
     const candles = await r.json();
     if (!candles.length) break;
+    for (const k of candles) if (k[0] >= FROM * 1000 && stretchOpen(k[0] / 1000) !== null && regularOpen(k[0] / 1000) === null) volumes.push(Number(k[7]));
     for (const k of candles) if (Number(k[8]) > 0) rows.push([Math.ceil(Number(k[6]) / 1000), Number(k[4])]);
     ms = Number(candles.at(-1)[6]) + 1;
   }
@@ -66,14 +74,21 @@ function replay(l) {
   const before = Object.fromEntries(SYMBOLS.map((s) => [s, cursor(witness[s].map(([t]) => t))]));
   const count = { regular: {}, extended: {}, falling: {}, rising: {} };
   const held = Object.fromEntries(SYMBOLS.map((s) => [s, 0]));
+  // The longest a stock had no price while the market was open, over the whole window.
+  const gone = Object.fromEntries(SYMBOLS.map((s) => [s, 0]));
+  const outage = Object.fromEntries(SYMBOLS.map((s) => [s, { minutes: 0 }]));
+  let splits = 0;
   let longest = { minutes: 0 };
   let stops = 0;
   const stopped = {};
   for (let t = FROM; t < TO; t += 60) {
     const opened = stretchOpen(t);
-    if (opened === null) continue;
+    if (opened === null) {
+      for (const s of SYMBOLS) gone[s] = 0;
+      continue;
+    }
     const regular = regularOpen(t);
-    const since = [Math.max(opened, regular ?? 0), opened, regular ?? Infinity];
+    const since = [Math.max(opened, lastRegularOpen(t) ?? 0), opened, regular ?? Infinity];
     const trades = moved.map((m, s) => {
       const last = m[movedAt[s](t)] ?? 0;
       return last >= since[s] && t <= last + l.still;
@@ -83,9 +98,10 @@ function replay(l) {
       const quote = feeds.map((f, s) => f[symbol][at[s][symbol](t)]);
       const fresh = quote.map((q, s) => !!q && t <= q[0] + (s === 1 ? l.witness : l.signed) && (s === 2 || q[0] >= opened));
       const votes = quote.map((q, s) => (fresh[s] && trades[s] ? q[1] : null));
-      let { reason } = vote(votes, l.gap);
+      let { reason, price } = vote(votes, l.gap, l.spread);
+      if (price && [0, 2].some((s) => votes[s] === null && quote[s] && t <= quote[s][0] + RESTING && gapBps(price, quote[s][1]) > SPLIT)) [reason, price, splits] = [9, null, splits + 1];
       // The contract's own order: a price held only because nothing has moved says so.
-      if (reason === 5 && vote(quote.map((q, s) => (fresh[s] && (s !== 2 || regular !== null) ? q[1] : null)), 1e9).reason === 0) reason = 24;
+      if (reason === 5 && vote(quote.map((q, s) => (fresh[s] && (s !== 2 || regular !== null) ? q[1] : null)), 1e9, 1e9).reason === 0) reason = 24;
       sum[reason] = (sum[reason] ?? 0) + 1;
       // The minutes a lender cares about most: the stock itself moved 3% or more in the last half hour
       // on Binance, the one source that trades all the time.
@@ -93,6 +109,8 @@ function replay(l) {
       const change = now && then && t <= now[0] + l.witness ? now[1] / then[1] - 1 : 0;
       const way = change <= -0.03 ? "falling" : change >= 0.03 ? "rising" : null;
       if (way) count[way][reason] = (count[way][reason] ?? 0) + 1;
+      gone[symbol] = reason ? gone[symbol] + 1 : 0;
+      if (gone[symbol] > outage[symbol].minutes) outage[symbol] = { minutes: gone[symbol], until: new Date(t * 1000).toISOString(), reason };
       held[symbol] = way && reason ? held[symbol] + 1 : 0;
       if (held[symbol] > longest.minutes) longest = { minutes: held[symbol], symbol, until: new Date(t * 1000).toISOString() };
       if (reason === 9 && !stopped[symbol]) stops++;
@@ -107,7 +125,9 @@ function replay(l) {
     regular: share(count.regular),
     extended: share(count.extended),
     moving_3pct_in_30min: { falling: share(count.falling, 1), rising: share(count.rising, 1), longest_without_price: longest },
+    longest_outage: outage,
     mismatches: stops,
+    taken_for_a_split: splits,
   };
 }
 const pct = (a, b) => Math.round((a / b) * 100_000) / 1000;
@@ -161,6 +181,7 @@ const out = {
   limits: DEPLOYED,
   deployed: replay(DEPLOYED),
   gap_bps: Object.fromEntries([50, 100, 200, 300].map((gap) => [gap, replay({ ...DEPLOYED, gap })])),
+  spread_bps: Object.fromEntries([100, 150, 200, 300, 500, 1000, 10_000].map((spread) => [spread, replay({ ...DEPLOYED, spread })])),
   witness_max_age: Object.fromEntries([600, 1800, 3600, 7200].map((w) => [w, replay({ ...DEPLOYED, witness: w })])),
   no_witness: replay({ ...DEPLOYED, witness: -1 }),
   max_still: Object.fromEntries([3600, 14400, 43200].map((still) => [still, replay({ ...DEPLOYED, still })])),
@@ -168,6 +189,7 @@ const out = {
   stillness: { base: stillness(moved[0], stretchOpen), arbitrum: stillness(moved[2], regularOpen) },
   reopenings: { base: reopenings(moved[0]) },
   closed_days: { base: closedDays(primary), arbitrum: closedDays(check) },
+  evening_trading: Object.fromEntries(SYMBOLS.map((s) => [s, { no_trade_pct: pct(quiet[s].filter((v) => !v).length, quiet[s].length), median_usd: Math.round(quantile(quiet[s], 0.5)) }])),
   round_age_s: Object.fromEntries([["base", primary], ["arbitrum", check]].map(([k, f]) => [k, Math.max(...Object.values(f).flatMap((r) => r.slice(1).map(([t], i) => (stretchOpen(t) !== null && stretchOpen(t) === stretchOpen(r[i][0]) ? t - r[i][0] : 0))))])),
 };
 writeFileSync(new URL("./data/limits.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");

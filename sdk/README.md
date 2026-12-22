@@ -15,10 +15,10 @@ else console.log(nvda.reason); // "MarketClosed"
 No key and no wallet: every read is a simulation. Node 22.12 or newer, or a bundler set up for the
 Stellar SDK (it needs `Buffer` and `global`; see `web/src/main.tsx`).
 
-It is not on npm yet. Get the tarball from the site's Build page, or make it with `npm pack ./sdk`:
+It is not on npm yet. Install the file from the site, or make it with `npm pack ./sdk`:
 
 ```sh
-npm install ./orbit7-sdk-0.5.0.tgz
+npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.5.1.tgz
 ```
 
 | Method | Gives |
@@ -56,7 +56,7 @@ that was changed by one cent.
 | --- | --- | --- |
 | 4 | `MarketClosed` | Weekend or holiday. Open from Sunday 20:00 to Friday 20:00 New York. |
 | 5 | `StalePrice` | Nobody confirmed a price in the last five minutes, or it is too old. |
-| 9 | `PriceMismatch` | No second source is within 1%. |
+| 9 | `PriceMismatch` | No second source is within 1%, or one that votes is more than 2% away. |
 | 14 | `BadPrice` | A price that is not a price. |
 | 19 | `DollarOffPeg` | USDC is more than 2% off $1. |
 | 24 | `NotTrading` | The calendar says open, but no price has moved. |

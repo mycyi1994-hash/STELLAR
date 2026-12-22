@@ -1,15 +1,16 @@
 {
  "window": {
   "from": "2026-08-10T00:00:00.000Z",
-  "to": "2026-12-22T04:48:00.000Z"
+  "to": "2026-12-22T05:39:00.000Z"
  },
  "rounds": {
-  "base": 11285,
+  "base": 11287,
   "arbitrum": 7947,
-  "binance_candles": 238148
+  "binance_candles": 238217
  },
  "limits": {
   "gap": 100,
+  "spread": 200,
   "signed": 93600,
   "witness": 3600,
   "still": 43200
@@ -17,14 +18,14 @@
  "deployed": {
   "regular": {
    "minutes": 36480,
-   "priced_pct": 99.738,
+   "priced_pct": 99.729,
    "refused_pct": {
-    "9": 0.001,
+    "9": 0.011,
     "24": 0.26
    }
   },
   "extended": {
-   "minutes": 98688,
+   "minutes": 98739,
    "priced_pct": 99.898,
    "refused_pct": {
     "5": 0.033,
@@ -34,17 +35,17 @@
   "moving_3pct_in_30min": {
    "falling": {
     "minutes": 455,
-    "priced_pct": 96.484,
+    "priced_pct": 96.264,
     "refused_pct": {
-     "9": 3.297,
+     "9": 3.516,
      "24": 0.22
     }
    },
    "rising": {
     "minutes": 535,
-    "priced_pct": 96.262,
+    "priced_pct": 95.888,
     "refused_pct": {
-     "9": 3.364,
+     "9": 3.738,
      "24": 0.374
     }
    },
@@ -54,40 +55,78 @@
     "until": "2026-11-23T14:14:00.000Z"
    }
   },
-  "mismatches": 106
+  "longest_outage": {
+   "AAPL": {
+    "minutes": 32,
+    "until": "2026-10-21T00:36:00.000Z",
+    "reason": 9
+   },
+   "MSFT": {
+    "minutes": 34,
+    "until": "2026-10-21T00:36:00.000Z",
+    "reason": 9
+   },
+   "NVDA": {
+    "minutes": 35,
+    "until": "2026-10-21T00:37:00.000Z",
+    "reason": 9
+   },
+   "AMZN": {
+    "minutes": 109,
+    "until": "2026-09-11T01:49:00.000Z",
+    "reason": 9
+   },
+   "META": {
+    "minutes": 18,
+    "until": "2026-10-21T03:19:00.000Z",
+    "reason": 9
+   },
+   "TSLA": {
+    "minutes": 37,
+    "until": "2026-10-21T00:37:00.000Z",
+    "reason": 9
+   },
+   "GOOGL": {
+    "minutes": 3,
+    "until": "2026-12-11T11:34:00.000Z",
+    "reason": 9
+   }
+  },
+  "mismatches": 123,
+  "taken_for_a_split": 0
  },
  "gap_bps": {
   "50": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.719,
+    "priced_pct": 99.71,
     "refused_pct": {
-     "9": 0.021,
+     "9": 0.029,
      "24": 0.26
     }
    },
    "extended": {
-    "minutes": 98688,
-    "priced_pct": 98.466,
+    "minutes": 98739,
+    "priced_pct": 98.467,
     "refused_pct": {
      "5": 0.033,
-     "9": 1.501
+     "9": 1.5
     }
    },
    "moving_3pct_in_30min": {
     "falling": {
      "minutes": 455,
-     "priced_pct": 87.473,
+     "priced_pct": 87.253,
      "refused_pct": {
-      "9": 12.308,
+      "9": 12.527,
       "24": 0.22
      }
     },
     "rising": {
      "minutes": 535,
-     "priced_pct": 90.654,
+     "priced_pct": 90.28,
      "refused_pct": {
-      "9": 8.972,
+      "9": 9.346,
       "24": 0.374
      }
     },
@@ -97,19 +136,57 @@
      "until": "2026-11-23T14:22:00.000Z"
     }
    },
-   "mismatches": 1758
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 240,
+     "until": "2026-08-12T02:34:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 72,
+     "until": "2026-12-08T05:56:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 40,
+     "until": "2026-10-23T04:09:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 162,
+     "until": "2026-10-21T06:31:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 124,
+     "until": "2026-08-13T05:13:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 36,
+     "until": "2026-10-21T03:43:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 1770,
+   "taken_for_a_split": 0
   },
   "100": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.738,
+    "priced_pct": 99.729,
     "refused_pct": {
-     "9": 0.001,
+     "9": 0.011,
      "24": 0.26
     }
    },
    "extended": {
-    "minutes": 98688,
+    "minutes": 98739,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -119,17 +196,17 @@
    "moving_3pct_in_30min": {
     "falling": {
      "minutes": 455,
-     "priced_pct": 96.484,
+     "priced_pct": 96.264,
      "refused_pct": {
-      "9": 3.297,
+      "9": 3.516,
       "24": 0.22
      }
     },
     "rising": {
      "minutes": 535,
-     "priced_pct": 96.262,
+     "priced_pct": 95.888,
      "refused_pct": {
-      "9": 3.364,
+      "9": 3.738,
       "24": 0.374
      }
     },
@@ -139,18 +216,57 @@
      "until": "2026-11-23T14:14:00.000Z"
     }
    },
-   "mismatches": 106
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 123,
+   "taken_for_a_split": 0
   },
   "200": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.74,
+    "priced_pct": 99.73,
     "refused_pct": {
+     "9": 0.009,
      "24": 0.26
     }
    },
    "extended": {
-    "minutes": 98688,
+    "minutes": 98739,
     "priced_pct": 99.937,
     "refused_pct": {
      "5": 0.033,
@@ -160,17 +276,17 @@
    "moving_3pct_in_30min": {
     "falling": {
      "minutes": 455,
-     "priced_pct": 98.681,
+     "priced_pct": 98.462,
      "refused_pct": {
-      "9": 1.099,
+      "9": 1.319,
       "24": 0.22
      }
     },
     "rising": {
      "minutes": 535,
-     "priced_pct": 98.505,
+     "priced_pct": 98.131,
      "refused_pct": {
-      "9": 1.121,
+      "9": 1.495,
       "24": 0.374
      }
     },
@@ -180,124 +296,239 @@
      "until": "2026-10-29T20:09:00.000Z"
     }
    },
-   "mismatches": 33
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 5,
+     "until": "2026-08-10T00:04:00.000Z",
+     "reason": 5
+    },
+    "MSFT": {
+     "minutes": 14,
+     "until": "2026-08-25T02:09:00.000Z",
+     "reason": 5
+    },
+    "NVDA": {
+     "minutes": 5,
+     "until": "2026-10-21T00:19:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 108,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 5,
+     "until": "2026-08-10T00:04:00.000Z",
+     "reason": 5
+    },
+    "TSLA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 2,
+     "until": "2026-08-14T13:31:00.000Z",
+     "reason": 24
+    }
+   },
+   "mismatches": 50,
+   "taken_for_a_split": 0
   },
   "300": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.74,
+    "priced_pct": 99.73,
     "refused_pct": {
+     "9": 0.009,
      "24": 0.26
     }
    },
    "extended": {
-    "minutes": 98688,
-    "priced_pct": 99.959,
+    "minutes": 98739,
+    "priced_pct": 99.937,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.008
+     "9": 0.029
     }
    },
    "moving_3pct_in_30min": {
     "falling": {
      "minutes": 455,
-     "priced_pct": 99.121,
+     "priced_pct": 98.462,
      "refused_pct": {
-      "9": 0.659,
+      "9": 1.319,
       "24": 0.22
      }
     },
     "rising": {
      "minutes": 535,
-     "priced_pct": 99.439,
+     "priced_pct": 98.131,
      "refused_pct": {
-      "9": 0.187,
+      "9": 1.495,
       "24": 0.374
      }
     },
     "longest_without_price": {
-     "minutes": 1,
+     "minutes": 2,
      "symbol": "AMZN",
      "until": "2026-10-29T20:09:00.000Z"
     }
    },
-   "mismatches": 15
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 5,
+     "until": "2026-08-10T00:04:00.000Z",
+     "reason": 5
+    },
+    "MSFT": {
+     "minutes": 14,
+     "until": "2026-08-25T02:09:00.000Z",
+     "reason": 5
+    },
+    "NVDA": {
+     "minutes": 5,
+     "until": "2026-10-21T00:19:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 108,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 5,
+     "until": "2026-08-10T00:04:00.000Z",
+     "reason": 5
+    },
+    "TSLA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 2,
+     "until": "2026-08-14T13:31:00.000Z",
+     "reason": 24
+    }
+   },
+   "mismatches": 50,
+   "taken_for_a_split": 0
   }
  },
- "witness_max_age": {
-  "600": {
+ "spread_bps": {
+  "100": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.738,
+    "priced_pct": 99.643,
     "refused_pct": {
-     "9": 0.001,
+     "9": 0.097,
      "24": 0.26
     }
    },
    "extended": {
-    "minutes": 98688,
-    "priced_pct": 96.795,
+    "minutes": 98739,
+    "priced_pct": 99.898,
     "refused_pct": {
-     "5": 3.139,
-     "9": 0.066
-    }
-   },
-   "moving_3pct_in_30min": {
-    "falling": {
-     "minutes": 455,
-     "priced_pct": 96.484,
-     "refused_pct": {
-      "9": 3.297,
-      "24": 0.22
-     }
-    },
-    "rising": {
-     "minutes": 535,
-     "priced_pct": 96.262,
-     "refused_pct": {
-      "9": 3.364,
-      "24": 0.374
-     }
-    },
-    "longest_without_price": {
-     "minutes": 4,
-     "symbol": "NVDA",
-     "until": "2026-11-23T14:14:00.000Z"
-    }
-   },
-   "mismatches": 108
-  },
-  "1800": {
-   "regular": {
-    "minutes": 36480,
-    "priced_pct": 99.738,
-    "refused_pct": {
-     "9": 0.001,
-     "24": 0.26
-    }
-   },
-   "extended": {
-    "minutes": 98688,
-    "priced_pct": 99.778,
-    "refused_pct": {
-     "5": 0.153,
+     "5": 0.033,
      "9": 0.068
     }
    },
    "moving_3pct_in_30min": {
     "falling": {
      "minutes": 455,
-     "priced_pct": 96.484,
+     "priced_pct": 94.945,
      "refused_pct": {
-      "9": 3.297,
+      "9": 4.835,
       "24": 0.22
      }
     },
     "rising": {
      "minutes": 535,
-     "priced_pct": 96.262,
+     "priced_pct": 93.645,
      "refused_pct": {
-      "9": 3.364,
+      "9": 5.981,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 7,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:34:00.000Z"
+    }
+   },
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 249,
+   "taken_for_a_split": 0
+  },
+  "150": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.715,
+    "refused_pct": {
+     "9": 0.025,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98739,
+    "priced_pct": 99.898,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.264,
+     "refused_pct": {
+      "9": 3.516,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 95.14,
+     "refused_pct": {
+      "9": 4.486,
       "24": 0.374
      }
     },
@@ -307,19 +538,137 @@
      "until": "2026-11-23T14:14:00.000Z"
     }
    },
-   "mismatches": 106
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 147,
+   "taken_for_a_split": 0
   },
-  "3600": {
+  "200": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.738,
+    "priced_pct": 99.729,
     "refused_pct": {
-     "9": 0.001,
+     "9": 0.011,
      "24": 0.26
     }
    },
    "extended": {
-    "minutes": 98688,
+    "minutes": 98739,
+    "priced_pct": 99.898,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.264,
+     "refused_pct": {
+      "9": 3.516,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 95.888,
+     "refused_pct": {
+      "9": 3.738,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
+    }
+   },
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 123,
+   "taken_for_a_split": 0
+  },
+  "300": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.002,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98739,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -349,9 +698,47 @@
      "until": "2026-11-23T14:14:00.000Z"
     }
    },
-   "mismatches": 106
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 107,
+   "taken_for_a_split": 0
   },
-  "7200": {
+  "500": {
    "regular": {
     "minutes": 36480,
     "priced_pct": 99.738,
@@ -361,10 +748,10 @@
     }
    },
    "extended": {
-    "minutes": 98688,
-    "priced_pct": 99.9,
+    "minutes": 98739,
+    "priced_pct": 99.898,
     "refused_pct": {
-     "5": 0.031,
+     "5": 0.033,
      "9": 0.068
     }
    },
@@ -391,7 +778,527 @@
      "until": "2026-11-23T14:14:00.000Z"
     }
    },
-   "mismatches": 106
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 106,
+   "taken_for_a_split": 0
+  },
+  "1000": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98739,
+    "priced_pct": 99.898,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
+    }
+   },
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 106,
+   "taken_for_a_split": 0
+  },
+  "10000": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.738,
+    "refused_pct": {
+     "9": 0.001,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98739,
+    "priced_pct": 99.898,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
+    }
+   },
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 106,
+   "taken_for_a_split": 0
+  }
+ },
+ "witness_max_age": {
+  "600": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.729,
+    "refused_pct": {
+     "9": 0.011,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98739,
+    "priced_pct": 96.796,
+    "refused_pct": {
+     "5": 3.138,
+     "9": 0.066
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.264,
+     "refused_pct": {
+      "9": 3.516,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 95.888,
+     "refused_pct": {
+      "9": 3.738,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
+    }
+   },
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 64,
+     "until": "2026-08-25T02:09:00.000Z",
+     "reason": 5
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 5
+    },
+    "META": {
+     "minutes": 49,
+     "until": "2026-08-10T04:14:00.000Z",
+     "reason": 5
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 24,
+     "until": "2026-08-11T00:04:00.000Z",
+     "reason": 5
+    }
+   },
+   "mismatches": 125,
+   "taken_for_a_split": 0
+  },
+  "1800": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.729,
+    "refused_pct": {
+     "9": 0.011,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98739,
+    "priced_pct": 99.778,
+    "refused_pct": {
+     "5": 0.153,
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.264,
+     "refused_pct": {
+      "9": 3.516,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 95.888,
+     "refused_pct": {
+      "9": 3.738,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
+    }
+   },
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 44,
+     "until": "2026-08-25T02:09:00.000Z",
+     "reason": 5
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 29,
+     "until": "2026-08-10T04:14:00.000Z",
+     "reason": 5
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 4,
+     "until": "2026-08-11T00:04:00.000Z",
+     "reason": 5
+    }
+   },
+   "mismatches": 123,
+   "taken_for_a_split": 0
+  },
+  "3600": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.729,
+    "refused_pct": {
+     "9": 0.011,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98739,
+    "priced_pct": 99.898,
+    "refused_pct": {
+     "5": 0.033,
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.264,
+     "refused_pct": {
+      "9": 3.516,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 95.888,
+     "refused_pct": {
+      "9": 3.738,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
+    }
+   },
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 123,
+   "taken_for_a_split": 0
+  },
+  "7200": {
+   "regular": {
+    "minutes": 36480,
+    "priced_pct": 99.729,
+    "refused_pct": {
+     "9": 0.011,
+     "24": 0.26
+    }
+   },
+   "extended": {
+    "minutes": 98739,
+    "priced_pct": 99.9,
+    "refused_pct": {
+     "5": 0.031,
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.264,
+     "refused_pct": {
+      "9": 3.516,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 95.888,
+     "refused_pct": {
+      "9": 3.738,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
+    }
+   },
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 123,
+   "taken_for_a_split": 0
   }
  },
  "no_witness": {
@@ -404,7 +1311,7 @@
    }
   },
   "extended": {
-   "minutes": 98688,
+   "minutes": 98739,
    "priced_pct": 0,
    "refused_pct": {
     "5": 100
@@ -425,41 +1332,79 @@
     "minutes": 0
    }
   },
-  "mismatches": 25
+  "longest_outage": {
+   "AAPL": {
+    "minutes": 1054,
+    "until": "2026-08-19T13:33:00.000Z",
+    "reason": 24
+   },
+   "MSFT": {
+    "minutes": 1054,
+    "until": "2026-08-19T13:33:00.000Z",
+    "reason": 24
+   },
+   "NVDA": {
+    "minutes": 1054,
+    "until": "2026-08-19T13:33:00.000Z",
+    "reason": 24
+   },
+   "AMZN": {
+    "minutes": 1054,
+    "until": "2026-08-19T13:33:00.000Z",
+    "reason": 24
+   },
+   "META": {
+    "minutes": 1054,
+    "until": "2026-08-19T13:33:00.000Z",
+    "reason": 24
+   },
+   "TSLA": {
+    "minutes": 1054,
+    "until": "2026-08-19T13:33:00.000Z",
+    "reason": 24
+   },
+   "GOOGL": {
+    "minutes": 1054,
+    "until": "2026-08-19T13:33:00.000Z",
+    "reason": 24
+   }
+  },
+  "mismatches": 25,
+  "taken_for_a_split": 0
  },
  "max_still": {
   "3600": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.116,
+    "priced_pct": 99.107,
     "refused_pct": {
-     "9": 0.001,
+     "9": 0.011,
      "24": 0.883
     }
    },
    "extended": {
-    "minutes": 98688,
-    "priced_pct": 69.171,
+    "minutes": 98739,
+    "priced_pct": 69.187,
     "refused_pct": {
      "5": 0.033,
      "9": 0.064,
-     "24": 30.732
+     "24": 30.716
     }
    },
    "moving_3pct_in_30min": {
     "falling": {
      "minutes": 455,
-     "priced_pct": 96.484,
+     "priced_pct": 96.264,
      "refused_pct": {
-      "9": 3.297,
+      "9": 3.516,
       "24": 0.22
      }
     },
     "rising": {
      "minutes": 535,
-     "priced_pct": 96.262,
+     "priced_pct": 95.888,
      "refused_pct": {
-      "9": 3.364,
+      "9": 3.738,
       "24": 0.374
      }
     },
@@ -469,40 +1414,78 @@
      "until": "2026-11-23T14:14:00.000Z"
     }
    },
-   "mismatches": 106
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 507,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "MSFT": {
+     "minutes": 507,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "NVDA": {
+     "minutes": 507,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "AMZN": {
+     "minutes": 507,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "META": {
+     "minutes": 507,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "TSLA": {
+     "minutes": 507,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "GOOGL": {
+     "minutes": 507,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    }
+   },
+   "mismatches": 123,
+   "taken_for_a_split": 0
   },
   "14400": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.738,
+    "priced_pct": 99.729,
     "refused_pct": {
-     "9": 0.001,
+     "9": 0.011,
      "24": 0.26
     }
    },
    "extended": {
-    "minutes": 98688,
-    "priced_pct": 96.484,
+    "minutes": 98739,
+    "priced_pct": 96.486,
     "refused_pct": {
      "5": 0.033,
      "9": 0.068,
-     "24": 3.414
+     "24": 3.412
     }
    },
    "moving_3pct_in_30min": {
     "falling": {
      "minutes": 455,
-     "priced_pct": 96.484,
+     "priced_pct": 96.264,
      "refused_pct": {
-      "9": 3.297,
+      "9": 3.516,
       "24": 0.22
      }
     },
     "rising": {
      "minutes": 535,
-     "priced_pct": 96.262,
+     "priced_pct": 95.888,
      "refused_pct": {
-      "9": 3.364,
+      "9": 3.738,
       "24": 0.374
      }
     },
@@ -512,19 +1495,57 @@
      "until": "2026-11-23T14:14:00.000Z"
     }
    },
-   "mismatches": 106
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 327,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "MSFT": {
+     "minutes": 327,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "NVDA": {
+     "minutes": 327,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "AMZN": {
+     "minutes": 327,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "META": {
+     "minutes": 327,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "TSLA": {
+     "minutes": 327,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    },
+    "GOOGL": {
+     "minutes": 327,
+     "until": "2026-08-11T11:01:00.000Z",
+     "reason": 24
+    }
+   },
+   "mismatches": 123,
+   "taken_for_a_split": 0
   },
   "43200": {
    "regular": {
     "minutes": 36480,
-    "priced_pct": 99.738,
+    "priced_pct": 99.729,
     "refused_pct": {
-     "9": 0.001,
+     "9": 0.011,
      "24": 0.26
     }
    },
    "extended": {
-    "minutes": 98688,
+    "minutes": 98739,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
@@ -534,17 +1555,17 @@
    "moving_3pct_in_30min": {
     "falling": {
      "minutes": 455,
-     "priced_pct": 96.484,
+     "priced_pct": 96.264,
      "refused_pct": {
-      "9": 3.297,
+      "9": 3.516,
       "24": 0.22
      }
     },
     "rising": {
      "minutes": 535,
-     "priced_pct": 96.262,
+     "priced_pct": 95.888,
      "refused_pct": {
-      "9": 3.364,
+      "9": 3.738,
       "24": 0.374
      }
     },
@@ -554,7 +1575,45 @@
      "until": "2026-11-23T14:14:00.000Z"
     }
    },
-   "mismatches": 106
+   "longest_outage": {
+    "AAPL": {
+     "minutes": 32,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "MSFT": {
+     "minutes": 34,
+     "until": "2026-10-21T00:36:00.000Z",
+     "reason": 9
+    },
+    "NVDA": {
+     "minutes": 35,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "AMZN": {
+     "minutes": 109,
+     "until": "2026-09-11T01:49:00.000Z",
+     "reason": 9
+    },
+    "META": {
+     "minutes": 18,
+     "until": "2026-10-21T03:19:00.000Z",
+     "reason": 9
+    },
+    "TSLA": {
+     "minutes": 37,
+     "until": "2026-10-21T00:37:00.000Z",
+     "reason": 9
+    },
+    "GOOGL": {
+     "minutes": 3,
+     "until": "2026-12-11T11:34:00.000Z",
+     "reason": 9
+    }
+   },
+   "mismatches": 123,
+   "taken_for_a_split": 0
   }
  },
  "gap_to_binance_bps": {
@@ -611,6 +1670,36 @@
    "days": 40,
    "changed_price": 21,
    "counted_as_trading": 0
+  }
+ },
+ "evening_trading": {
+  "AAPL": {
+   "no_trade_pct": 4.714,
+   "median_usd": 903
+  },
+  "MSFT": {
+   "no_trade_pct": 26.712,
+   "median_usd": 48
+  },
+  "NVDA": {
+   "no_trade_pct": 0.866,
+   "median_usd": 17106
+  },
+  "AMZN": {
+   "no_trade_pct": 21.511,
+   "median_usd": 76
+  },
+  "META": {
+   "no_trade_pct": 12.239,
+   "median_usd": 308
+  },
+  "TSLA": {
+   "no_trade_pct": 1.266,
+   "median_usd": 2377
+  },
+  "GOOGL": {
+   "no_trade_pct": 5.023,
+   "median_usd": 4052
   }
  },
  "round_age_s": {

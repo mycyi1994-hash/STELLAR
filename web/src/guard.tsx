@@ -10,6 +10,7 @@ import { Head } from "./ui";
 import { Badge, Pt } from "./viz";
 import { sessionPart } from "./chartTime";
 import { GapChart, GapScale } from "./guardChart";
+import { BlendPool } from "./blend";
 import { Evidence } from "./Evidence";
 import ERRORS from "./guardErrors";
 
@@ -57,7 +58,7 @@ function GuardHead() {
   );
 }
 
-/** `#guard/proof`, `#guard/code` and `#guard/tests` open Guard at that card. */
+/** `#guard/proof`, `#guard/code`, `#guard/tests` and `#guard/blend` open Guard at that card. */
 function useSection() {
   const ref = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(() => location.hash.split("/")[1] ?? "");
@@ -85,6 +86,7 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
         <GapNow m={m} now={now} />
         <Calendar hist={hist} now={now} />
       </div>
+      <BlendPool />
       <GapHistory hist={hist} now={now} live={maxGap(m) === null ? null : maxGap(m)! / 100} />
       <Proof open={at === "tests"} />
       <Evidence />
@@ -135,6 +137,7 @@ export function GuardSkeleton({ hist = null, now: given }: { hist?: History | nu
           <SkGaps note={note} />
           <Calendar hist={null} now={now} />
         </div>
+        <BlendPool />
         <GapHistory hist={null} now={now} live={null} />
         <Proof />
         <Evidence />
@@ -195,16 +198,14 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
 function SkGaps({ note }: { note: string }) {
   return (
     <div className="card gd-agree gd-sk-gaps" aria-busy="true">
-      <Head icon={<Scale size={18} />} title="Source gap by stock" right={<button className="gap-switch" disabled>Compare source prices</button>} />
+      <Head icon={<Scale size={18} />} title="Prices now" right={<button className="gap-switch" disabled>Show gap bars</button>} />
       <p className="gd-sub sk-note" role="status">{note || "\u00a0"}</p>
-      <div className="gd-axis" aria-hidden><span /><span className="gd-axis-bar" /><span>Gap</span></div>
-      <div className="gaps">
+      <div className="gap-labels"><span>Stock</span><span>Price</span><span>Check</span><span>Gap</span></div>
+      <div className="gaps prices">
         {Object.keys(NAMES).map((sym) => (
           <div key={sym} className="gap-row">
-            <Badge sym={sym} size={26} />
             <b className="gap-sym">{sym}</b>
-            <span className="gap-bar" />
-            <span className="gap-val"><span className="sk sk-val" /></span>
+            {[0, 1, 2].map((k) => <span key={k} className="gap-val"><span className="sk sk-val" /></span>)}
           </div>
         ))}
       </div>
@@ -460,9 +461,9 @@ function ymdAfter(y: number, m: number, d: number, n: number): [number, number, 
   return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()];
 }
 
-/* ---------- each stock's price gap now ---------- */
+/* ---------- each stock's price now, the source that agrees, and how close ---------- */
 function GapNow({ m, now }: { m: Market; now: number }) {
-  const [prices, setPrices] = useState(false);
+  const [prices, setPrices] = useState(true);
   const closed = m.nav.state !== 0 || reasonOf(m) === 4;
   const limit = gapLimit(now);
   const scale = Math.max(limit * 1.5, ...m.components.map((c) => readable(c.gap_bps) ?? 0));
@@ -485,14 +486,14 @@ function GapNow({ m, now }: { m: Market; now: number }) {
   };
   return (
     <div className={"card gd-agree" + (closed ? " closed" : "")}>
-      <Head icon={<Scale size={18} />} title="Source gap by stock" right={
+      <Head icon={<Scale size={18} />} title={closed ? "Last prices" : "Prices now"} right={
         <button className="gap-switch" aria-pressed={prices} onClick={() => setPrices(!prices)}>
-          {prices ? "Show gap bars" : "Compare source prices"}
+          {prices ? "Show gap bars" : "Show prices"}
         </button>
       } />
       {shared && (
         <p className="gd-sub">
-          {closed && <>Last prices · </>}{SOURCE[shared.price]} vs {SOURCE[shared.check]}
+          {SOURCE[shared.price]} vs {SOURCE[shared.check]}
           {shared.spare === 2 && !closed && !regularHours(now) && <> · Arbitrum rests until 09:30</>}
         </p>
       )}

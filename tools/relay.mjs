@@ -11,9 +11,11 @@
 // in one `confirm`. If the other feed was not confirmed for COVER seconds, it does the same for that
 // one, so either process keeps both feeds alive.
 //
-// About every ten minutes it also compares the node lists the contract accepts with the ones
-// Chainlink uses. If Chainlink replaced its nodes it announces the new list, which counts three days
-// later. If somebody announced a list that Chainlink does not use, it calls that off.
+// About every ten minutes, and as soon as the contract refuses a report, it also compares the node
+// lists the contract accepts with the ones Chainlink uses. If Chainlink replaced its nodes it shows
+// the contract a report in which the old nodes signed for the new list, which counts at once. If
+// Chainlink moved the feed to another contract it announces the new list, which counts a week later.
+// If somebody announced a list that Chainlink does not use, it calls that off.
 //
 // In GitHub Actions each process has its own job, kept running by keep-relaying.mjs.
 //
@@ -29,7 +31,8 @@ import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { checkFeeds, clientFor, readLatest } from "./chainlink.mjs";
 import { readBinance } from "./binance.mjs";
 import { aggregator, config, signedReport, toContract } from "../sdk/src/reports.mjs";
-import { nodesOf, toNodes } from "./nodes.mjs";
+import { configurationOf, fromNodes, handOver, provable, toNodes } from "./nodes.mjs";
+import { errorCode } from "./explain.mjs";
 import { client, deployment, send } from "./stellar.mjs";
 
 /** What each process looks after: its contract in deployments/testnet.json and its source. */
@@ -53,12 +56,14 @@ export const missing = (newest, stored) => newest.filter((n, i) => !stored[i] ||
 
 /**
  * What to do about a stock's node list, given the digests Chainlink's contract uses now (`live`), the
- * feed accepts (`present`) and somebody announced (`next`, or null).
+ * feed accepts (`present`) and somebody announced (`next`, or null), and whether the present nodes can
+ * show the change themselves (`proof`).
  */
-export function nodeStep({ live, present, next }) {
+export function nodeStep({ live, present, next, proof = false }) {
   if (next && next !== live) return "withdraw";
-  if (live !== present && !next) return "propose";
-  return null;
+  if (live === present) return null;
+  if (proof) return "replace";
+  return next ? null : "propose";
 }
 
 /** The feed's quotes, one per stock, null where there is none yet. */
@@ -123,19 +128,30 @@ async function main() {
     process.exit(2);
   }
 
+  const looked = {};
   /** Bring one signed feed up to date. */
   async function watch(name) {
     const { contract, source } = ROLES[name];
     const feed = await connect(contract);
     let [newest, have] = await Promise.all([readLatest(evm[source], SOURCES[source].feeds), stored(feed)]);
     let at = now();
-    const { reports, failed } = await fetchReports(source, missing(newest, have));
+    const { reports: fetched, failed } = await fetchReports(source, missing(newest, have));
+    // One report the contract refuses would refuse the whole call, and with it the other six stocks.
+    const reports = [];
+    for (const report of fetched) {
+      const error = (await feed.verify({ report })).simulation?.error;
+      if (!error) reports.push(report);
+      else {
+        failed.push(`${report.asset} refused, #${errorCode(error)}`);
+        looked[name] = 0; // its nodes may have changed
+      }
+    }
     // What is said to be the newest round must have been read just now.
     if (now() - at > MAX_READ_AGE) [newest, at] = [await readLatest(evm[source], SOURCES[source].feeds), now()];
     const tx = await feed.confirm({ by: me, reports, newest: newest.map((n) => ({ asset: n.symbol, price: n.price, source_time: BigInt(n.time) })) });
     const confirmed = tx.result;
     const hash = await send(tx);
-    return `${name} ${reports.length} new, ${confirmed} confirmed ${hash.slice(0, 10)}${failed.length ? ` (no report: ${failed.join("; ")})` : ""}`;
+    return `${name} ${reports.length} new, ${confirmed} confirmed ${hash.slice(0, 10)}${failed.length ? ` (left out: ${failed.join("; ")})` : ""}`;
   }
 
   async function witness() {
@@ -144,7 +160,6 @@ async function main() {
     return `witness ${(await send(await own.post({ posts }))).slice(0, 10)}`;
   }
 
-  const looked = {};
   /** Follow Chainlink's node lists for one feed. */
   async function followNodes(name) {
     if (now() - (looked[name] ?? 0) < NODES_EVERY) return;
@@ -152,15 +167,16 @@ async function main() {
     const feed = await connect(contract);
     for (const f of SOURCES[source].feeds) {
       const live = (await config(source, await aggregator(source, f.feed))).digest;
-      const present = hex((await feed.nodes({ asset: f.symbol })).result.digest);
+      const mine = fromNodes((await feed.nodes({ asset: f.symbol })).result);
       const p = (await feed.next_nodes({ asset: f.symbol })).result;
-      let step = nodeStep({ live, present, next: p ? hex(p.nodes.digest) : null });
-      if (!step && !p) continue;
-      const nodes = await nodesOf(source, f.feed);
+      if (live === mine.digest && !p) continue;
+      const { nodes, config: configuration } = await configurationOf(source, f.feed);
+      let step = nodeStep({ live, present: mine.digest, next: p ? hex(p.nodes.digest) : null, proof: provable(mine, nodes) });
       // The right digest with other signers is as wrong as another digest.
       if (!step && JSON.stringify(p.nodes.signers.map(hex)) !== JSON.stringify(nodes.signers)) step = "withdraw";
       if (step === "withdraw") log(`${name} ${f.symbol}: called off a node list Chainlink does not use`, await send(await feed.withdraw({ by: me, asset: f.symbol })));
-      if (step === "propose") log(`${name} ${f.symbol}: Chainlink replaced its nodes; announced the new list`, await send(await feed.propose({ by: me, asset: f.symbol, nodes: toNodes(nodes) })));
+      if (step === "replace") log(`${name} ${f.symbol}: Chainlink replaced its nodes; the old ones signed for the new list`, (await handOver(feed, source, f, configuration)) ?? "in none of the last ten rounds, so the next look tries again");
+      if (step === "propose") log(`${name} ${f.symbol}: the old nodes cannot hand over; announced Chainlink's new ones`, await send(await feed.propose({ by: me, asset: f.symbol, nodes: toNodes(nodes) })));
     }
     looked[name] = now();
   }

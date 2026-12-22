@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describe } from "./refusal.mjs";
+import { describe, judged } from "./refusal.mjs";
 
 test("held and refund events read as their reason; a fill as filled", () => {
   const lines = describe([
@@ -11,9 +11,16 @@ test("held and refund events read as their reason; a fill as filled", () => {
     { topics: ["fill", "G…"], data: [true, "1000000000"] },
   ]);
   assert.deepEqual(lines, [
-    "held, reason #9: No two price sources agree within 1%, so orders wait.",
+    "held, reason #9: The price sources disagree, so orders wait.",
     "refunded, reason #10: The pool cannot take that much: holders' claims would pass 80% of LP equity.",
     "held, reason #19: USDC is more than 2% off $1 on Reflector, so every price is refused.",
     "filled",
   ]);
+});
+
+test("a replay reads as the verdict it returned; any other call says nothing", () => {
+  assert.equal(judged({ verdict: { reason: 9, prices: [0n] } }), "the guard refused, reason #9: The price sources disagree, so orders wait.");
+  assert.equal(judged({ verdict: { reason: 0, prices: [24458000000n] } }), "the guard priced it at $244.58");
+  assert.equal(judged(3), null);
+  assert.equal(judged(null), null);
 });

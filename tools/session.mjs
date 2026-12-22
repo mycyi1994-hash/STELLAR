@@ -128,6 +128,15 @@ export function regularOpen(t) {
   return instant(day, 570);
 }
 
+/** While the feeds are open: when regular hours last began in this stretch; null before the first time. */
+export function lastRegularOpen(t) {
+  const opened = stretchOpen(t);
+  if (opened === null) return null;
+  const { day, minute } = newYork(t);
+  const open = instant(minute < 570 ? day - 1 : day, 570);
+  return open >= opened ? open : null;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href && process.argv.includes("--regular")) {
   const open = regularOpen(Math.floor(Date.now() / 1000)) !== null;
   console.log(open ? "in regular NYSE hours" : "outside regular NYSE hours");

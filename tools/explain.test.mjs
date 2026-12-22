@@ -60,7 +60,7 @@ test("open market: trade when tradable; explain a refusal or a pause otherwise",
   assert.equal(plan({ tradable: true, state: 0, blocked_by: 0, next_open: 0 }, 0).action, "trade");
   const held = plan({ tradable: false, state: 0, blocked_by: 9, next_open: 0 }, 0);
   assert.equal(held.action, "explain");
-  assert.deepEqual(held.lines, ["guard verdict: #9: No two price sources agree within 1%, so orders wait."]);
+  assert.deepEqual(held.lines, ["guard verdict: #9: The price sources disagree, so orders wait."]);
   const paused = plan({ tradable: false, state: 0, blocked_by: 0, next_open: 0 }, 0);
   assert.match(paused.lines[0], /paused/);
 });
