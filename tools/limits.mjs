@@ -63,7 +63,10 @@ function replay(l) {
   const feeds = [primary, witness, check];
   const at = feeds.map((f) => Object.fromEntries(SYMBOLS.map((s) => [s, cursor(f[s].map(([t]) => t))])));
   const movedAt = moved.map(cursor);
-  const count = { regular: {}, extended: {} };
+  const before = Object.fromEntries(SYMBOLS.map((s) => [s, cursor(witness[s].map(([t]) => t))]));
+  const count = { regular: {}, extended: {}, falling: {}, rising: {} };
+  const held = Object.fromEntries(SYMBOLS.map((s) => [s, 0]));
+  let longest = { minutes: 0 };
   let stops = 0;
   const stopped = {};
   for (let t = FROM; t < TO; t += 60) {
@@ -84,15 +87,28 @@ function replay(l) {
       // The contract's own order: a price held only because nothing has moved says so.
       if (reason === 5 && vote(quote.map((q, s) => (fresh[s] && (s !== 2 || regular !== null) ? q[1] : null)), 1e9).reason === 0) reason = 24;
       sum[reason] = (sum[reason] ?? 0) + 1;
+      // The minutes a lender cares about most: the stock itself moved 3% or more in the last half hour
+      // on Binance, the one source that trades all the time.
+      const [now, then] = [quote[1], witness[symbol][before[symbol](t - 1800)]];
+      const change = now && then && t <= now[0] + l.witness ? now[1] / then[1] - 1 : 0;
+      const way = change <= -0.03 ? "falling" : change >= 0.03 ? "rising" : null;
+      if (way) count[way][reason] = (count[way][reason] ?? 0) + 1;
+      held[symbol] = way && reason ? held[symbol] + 1 : 0;
+      if (held[symbol] > longest.minutes) longest = { minutes: held[symbol], symbol, until: new Date(t * 1000).toISOString() };
       if (reason === 9 && !stopped[symbol]) stops++;
       stopped[symbol] = reason === 9;
     }
   }
-  const share = (c) => {
+  const share = (c, stocks = SYMBOLS.length) => {
     const all = Object.values(c).reduce((a, b) => a + b, 0);
-    return { minutes: all / SYMBOLS.length, priced_pct: pct(c[0] ?? 0, all), refused_pct: Object.fromEntries(Object.entries(c).filter(([r]) => r !== "0").map(([r, n]) => [r, pct(n, all)])) };
+    return { minutes: all / stocks, priced_pct: pct(c[0] ?? 0, all), refused_pct: Object.fromEntries(Object.entries(c).filter(([r]) => r !== "0").map(([r, n]) => [r, pct(n, all)])) };
   };
-  return { regular: share(count.regular), extended: share(count.extended), mismatches: stops };
+  return {
+    regular: share(count.regular),
+    extended: share(count.extended),
+    moving_3pct_in_30min: { falling: share(count.falling, 1), rising: share(count.rising, 1), longest_without_price: longest },
+    mismatches: stops,
+  };
 }
 const pct = (a, b) => Math.round((a / b) * 100_000) / 1000;
 const quantile = (xs, q) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * q))];

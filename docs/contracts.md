@@ -85,7 +85,7 @@ Ask for the stocks you need together: they pass or fail together. An empty list 
 
 ### The limits, measured
 
-`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,227 signed rounds and 238,088 Binance candles ([`limits.json`](../tools/data/limits.json)).
+`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,232 signed rounds and 238,148 Binance candles ([`limits.json`](../tools/data/limits.json)).
 
 | Minutes with a price | Regular hours | Other open hours |
 | --- | --- | --- |
@@ -97,6 +97,8 @@ Ask for the stocks you need together: they pass or fail together. An empty list 
 | No Binance | 99.70% | 0% |
 
 Most of the 0.26% missing in regular hours is the first minute after 09:30, before anything has moved. Closed minutes are not counted. This is a replay of recorded prices, and it assumes that our posters never stop.
+
+**In a fast fall it stops more often.** In the 455 minutes in which a stock had lost 3% or more within half an hour on Binance, that stock had a price 96.5% of the time. The longest it went without one was 4 minutes.
 
 The signed prices were 0.15% from Binance's in the median and 0.6% at the 99th percentile. At worst it was 3.8% on Base and 11.8% on Arbitrum.
 

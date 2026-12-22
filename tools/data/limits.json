@@ -1,12 +1,12 @@
 {
  "window": {
   "from": "2026-08-10T00:00:00.000Z",
-  "to": "2026-12-22T04:00:00.000Z"
+  "to": "2026-12-22T04:48:00.000Z"
  },
  "rounds": {
-  "base": 11280,
+  "base": 11285,
   "arbitrum": 7947,
-  "binance_candles": 238088
+  "binance_candles": 238148
  },
  "limits": {
   "gap": 100,
@@ -24,11 +24,34 @@
    }
   },
   "extended": {
-   "minutes": 98640,
+   "minutes": 98688,
    "priced_pct": 99.898,
    "refused_pct": {
     "5": 0.033,
-    "9": 0.069
+    "9": 0.068
+   }
+  },
+  "moving_3pct_in_30min": {
+   "falling": {
+    "minutes": 455,
+    "priced_pct": 96.484,
+    "refused_pct": {
+     "9": 3.297,
+     "24": 0.22
+    }
+   },
+   "rising": {
+    "minutes": 535,
+    "priced_pct": 96.262,
+    "refused_pct": {
+     "9": 3.364,
+     "24": 0.374
+    }
+   },
+   "longest_without_price": {
+    "minutes": 4,
+    "symbol": "NVDA",
+    "until": "2026-11-23T14:14:00.000Z"
    }
   },
   "mismatches": 106
@@ -44,14 +67,37 @@
     }
    },
    "extended": {
-    "minutes": 98640,
-    "priced_pct": 98.465,
+    "minutes": 98688,
+    "priced_pct": 98.466,
     "refused_pct": {
      "5": 0.033,
      "9": 1.501
     }
    },
-   "mismatches": 1757
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 87.473,
+     "refused_pct": {
+      "9": 12.308,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 90.654,
+     "refused_pct": {
+      "9": 8.972,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 16,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:22:00.000Z"
+    }
+   },
+   "mismatches": 1758
   },
   "100": {
    "regular": {
@@ -63,11 +109,34 @@
     }
    },
    "extended": {
-    "minutes": 98640,
+    "minutes": 98688,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.069
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
     }
    },
    "mismatches": 106
@@ -81,11 +150,34 @@
     }
    },
    "extended": {
-    "minutes": 98640,
+    "minutes": 98688,
     "priced_pct": 99.937,
     "refused_pct": {
      "5": 0.033,
      "9": 0.029
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 98.681,
+     "refused_pct": {
+      "9": 1.099,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 98.505,
+     "refused_pct": {
+      "9": 1.121,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 2,
+     "symbol": "AMZN",
+     "until": "2026-10-29T20:09:00.000Z"
     }
    },
    "mismatches": 33
@@ -99,11 +191,34 @@
     }
    },
    "extended": {
-    "minutes": 98640,
+    "minutes": 98688,
     "priced_pct": 99.959,
     "refused_pct": {
      "5": 0.033,
      "9": 0.008
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 99.121,
+     "refused_pct": {
+      "9": 0.659,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 99.439,
+     "refused_pct": {
+      "9": 0.187,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 1,
+     "symbol": "AMZN",
+     "until": "2026-10-29T20:09:00.000Z"
     }
    },
    "mismatches": 15
@@ -120,11 +235,34 @@
     }
    },
    "extended": {
-    "minutes": 98640,
-    "priced_pct": 96.798,
+    "minutes": 98688,
+    "priced_pct": 96.795,
     "refused_pct": {
-     "5": 3.136,
+     "5": 3.139,
      "9": 0.066
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
     }
    },
    "mismatches": 108
@@ -139,11 +277,34 @@
     }
    },
    "extended": {
-    "minutes": 98640,
-    "priced_pct": 99.781,
+    "minutes": 98688,
+    "priced_pct": 99.778,
     "refused_pct": {
-     "5": 0.151,
-     "9": 0.069
+     "5": 0.153,
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
     }
    },
    "mismatches": 106
@@ -158,11 +319,34 @@
     }
    },
    "extended": {
-    "minutes": 98640,
+    "minutes": 98688,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.069
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
     }
    },
    "mismatches": 106
@@ -177,11 +361,34 @@
     }
    },
    "extended": {
-    "minutes": 98640,
+    "minutes": 98688,
     "priced_pct": 99.9,
     "refused_pct": {
      "5": 0.031,
-     "9": 0.069
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
     }
    },
    "mismatches": 106
@@ -197,10 +404,25 @@
    }
   },
   "extended": {
-   "minutes": 98640,
+   "minutes": 98688,
    "priced_pct": 0,
    "refused_pct": {
     "5": 100
+   }
+  },
+  "moving_3pct_in_30min": {
+   "falling": {
+    "minutes": 0,
+    "priced_pct": null,
+    "refused_pct": {}
+   },
+   "rising": {
+    "minutes": 0,
+    "priced_pct": null,
+    "refused_pct": {}
+   },
+   "longest_without_price": {
+    "minutes": 0
    }
   },
   "mismatches": 25
@@ -216,12 +438,35 @@
     }
    },
    "extended": {
-    "minutes": 98640,
-    "priced_pct": 69.156,
+    "minutes": 98688,
+    "priced_pct": 69.171,
     "refused_pct": {
      "5": 0.033,
      "9": 0.064,
-     "24": 30.747
+     "24": 30.732
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
     }
    },
    "mismatches": 106
@@ -236,12 +481,35 @@
     }
    },
    "extended": {
-    "minutes": 98640,
-    "priced_pct": 96.483,
+    "minutes": 98688,
+    "priced_pct": 96.484,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.069,
-     "24": 3.415
+     "9": 0.068,
+     "24": 3.414
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
     }
    },
    "mismatches": 106
@@ -256,11 +524,34 @@
     }
    },
    "extended": {
-    "minutes": 98640,
+    "minutes": 98688,
     "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.069
+     "9": 0.068
+    }
+   },
+   "moving_3pct_in_30min": {
+    "falling": {
+     "minutes": 455,
+     "priced_pct": 96.484,
+     "refused_pct": {
+      "9": 3.297,
+      "24": 0.22
+     }
+    },
+    "rising": {
+     "minutes": 535,
+     "priced_pct": 96.262,
+     "refused_pct": {
+      "9": 3.364,
+      "24": 0.374
+     }
+    },
+    "longest_without_price": {
+     "minutes": 4,
+     "symbol": "NVDA",
+     "until": "2026-11-23T14:14:00.000Z"
     }
    },
    "mismatches": 106
