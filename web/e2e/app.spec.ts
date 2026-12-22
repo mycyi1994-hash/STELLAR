@@ -63,7 +63,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   // Every price on Stellar against Chainlink's own contracts, read by this browser.
   await page.locator("#g-proof").scrollIntoViewIfNeeded();
   await expect(page.locator("#g-proof [role=status]")).toContainText(/^(\d+)\/\1 have Chainlink's price and node list/, { timeout: 60_000 });
-  await expect(page.locator(".ev-list li")).toHaveCount(8);
+  await expect(page.locator(".ev-list li")).toHaveCount(9);
 
   await tab(page, "Build");
   await expect(page.locator(".code")).toHaveCount(3);
