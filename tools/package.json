@@ -8,7 +8,7 @@
     "relay:keep": "node keep-relaying.mjs",
     "relay:once": "node relay.mjs",
     "relay:dry": "node relay.mjs --dry",
-    "verify": "node verify.mjs && node registry.mjs --check",
+    "verify": "node verify.mjs && node registry.mjs --check && node scenarios.mjs --check",
     "registry": "node registry.mjs",
     "watchdog": "node watchdog.mjs",
     "ttl": "node ttl.mjs",

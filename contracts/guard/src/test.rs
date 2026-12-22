@@ -2015,25 +2015,29 @@ fn every_use_keeps_the_guard_alive() {
     assert_eq!(left(), 500_000);
 }
 
-/// The split rule on 150 random days. A watcher announces one of the steps a split makes. A week
-/// later the stock has split by a step of its own, or not at all, and the sources report it with a
-/// little noise. Then anyone applies. Whatever the mix: the ratio goes in exactly when the split
-/// that happened is the one announced, a ratio that did not go in changes nothing, and the price
-/// is the token's, from the signed source in the middle, or there is none.
+/// The split rule on 400 random days. A watcher announces any step a split makes. A week later
+/// the stock has split by that step, by the one beside it (19 for 1 where 20 was announced), by
+/// some other, or not at all, and the sources report it with noise: on half the days a little,
+/// on the others up to 1.5% and 2.5%, past both limits. Then anyone applies. Whatever the mix:
+/// a ratio that goes in is the split that happened, one that did not changes nothing, with
+/// little noise the split announced always goes in, and a price is in the token's unit, from
+/// the three sources, or there is none.
 #[test]
 fn on_random_days_a_ratio_goes_in_only_when_the_signed_prices_show_it() {
-    const STEPS: [(u32, u32); 10] = [
-        (2, 1),
-        (3, 1),
-        (4, 1),
-        (5, 1),
-        (10, 1),
-        (20, 1),
-        (3, 2),
-        (1, 2),
-        (1, 4),
-        (1, 10),
-    ];
+    // Every step `announce_split` takes: k for 1 and 1 for k up to twenty, and three for two.
+    let mut steps = std::vec::Vec::new();
+    for k in 2..=MAX_SPLIT as u32 {
+        steps.extend([(k, 1), (1, k)]);
+    }
+    steps.extend([(3, 2), (2, 3)]);
+    let beside = |(n, d): (u32, u32)| match (n, d) {
+        (3, 2) => (2, 1),
+        (2, 3) => (1, 2),
+        (k, 1) if k < 20 => (k + 1, 1),
+        (k, 1) => (k - 1, 1),
+        (1, k) if k < 20 => (1, k + 1),
+        (_, k) => (1, k - 1),
+    };
     let mut seed = 0x9E37_79B9_7F4A_7C15_u64;
     let mut next = move || {
         seed ^= seed << 13;
@@ -2041,50 +2045,97 @@ fn on_random_days_a_ratio_goes_in_only_when_the_signed_prices_show_it() {
         seed ^= seed << 17;
         seed
     };
-    let (mut went_in, mut held) = (0, 0);
-    for round in 0..150 {
+    let (mut went_in, mut held, mut one_off, mut noisy) = (0, 0, 0, 0);
+    for round in 0..400 {
         let (t, w, _) = watched();
         let nvda = symbol_short!("NVDA");
         t.all(150 * P, 150 * P, 150 * P);
         t.env.mock_all_auths();
-        let announced = STEPS[(next() % 10) as usize];
-        // One day in three there is no split at all.
-        let real = (next() % 3 != 0).then(|| STEPS[(next() % 10) as usize]);
+        let announced = steps[(next() % steps.len() as u64) as usize];
+        let real = match next() % 4 {
+            0 => None,
+            1 => Some(beside(announced)),
+            2 => Some(steps[(next() % steps.len() as u64) as usize]),
+            _ => Some(announced),
+        };
         t.guard
             .announce_split(&w, &nvda, &times(announced.0, announced.1));
         t.env.set_auths(&[]);
         // A week later, in regular hours. The token's price is what it would have been anyway; a
-        // share's has fallen by the split, and each source is up to 0.4% off.
+        // share's has fallen by the split.
         t.at(OPEN_TS + SPLIT_DELAY + next() % 3_600);
         let token = 150 * P + (next() % 3_000) as i128 * P / 100;
         let share = real.map_or(token, |(n, d)| token * d as i128 / n as i128);
-        let near = |r: u64| share + share * ((r % 81) as i128 - 40) / 10_000;
-        t.all(token, near(next()), near(next()));
+        // In hundredths of a percent: within 0.4% each, or the check within 1.5% (its limit is
+        // 1%) and the witness within 2.5% (its limit is 2%).
+        let quiet = next() % 2 == 0;
+        let (check_off, witness_off) = if quiet {
+            ((next() % 81) as i128 - 40, (next() % 81) as i128 - 40)
+        } else {
+            ((next() % 301) as i128 - 150, (next() % 501) as i128 - 250)
+        };
+        let off = |by: i128| share + share * by / 10_000;
+        let (witness, check) = (off(witness_off), off(check_off));
+        t.all(token, witness, check);
         let before = (t.guard.scales(&nvda), t.guard.next_split(&nvda));
         let applied = t.guard.try_apply_split(&nvda).is_ok();
-        let what = (round, announced, real);
-        // A price in the token's unit, no further from the primary's than a source can be.
-        let tokens =
-            |p: Result<i128, u32>| p.is_ok_and(|p| (p - token).abs() * 10_000 <= token * 41);
-        assert_eq!(applied, real == Some(announced), "{what:?}");
+        let what = (round, announced, real, check_off, witness_off);
+        // A price in the token's unit: no further from the token's than a source was.
+        let tokens = |p: i128| (p - token).abs() * 10_000 <= token * 251;
         if applied {
             went_in += 1;
+            assert_eq!(real, Some(announced), "{what:?}");
             assert_eq!(t.guard.scales(&nvda), times(announced.0, announced.1));
             assert_eq!(t.guard.next_split(&nvda), None);
-            assert!(tokens(t.nvda()), "{what:?}");
         } else {
             held += 1;
+            assert!(!(quiet && real == Some(announced)), "{what:?}");
             assert_eq!((t.guard.scales(&nvda), t.guard.next_split(&nvda)), before);
-            // No split: the old ratio still fits and there is a price. A split that was not the
-            // one announced: no price until the right ratio is.
-            match real {
-                None => assert!(tokens(t.nvda()), "{what:?}"),
-                Some(_) => assert_eq!(t.nvda(), Err(MISMATCH), "{what:?}"),
-            }
+            one_off += (real == Some(beside(announced))) as u32;
+            noisy += (real == Some(announced)) as u32;
+        }
+        match (t.nvda(), applied, real) {
+            (Ok(p), ..) => assert!(tokens(p), "{what:?}"),
+            // A split with the old ratio still in force: the sources are a split apart.
+            (Err(e), false, Some(_)) => assert_eq!(e, MISMATCH, "{what:?}"),
+            // No split, or the right ratio, and a source past its limit.
+            (Err(e), ..) => assert!(e == MISMATCH && !quiet, "{what:?}"),
         }
         // The other stock never moved.
         assert_eq!(t.guard.scales(&symbol_short!("AAPL")), times(1, 1));
     }
-    // The run saw both outcomes, many times each.
-    assert!(went_in >= 5 && held >= 50, "{went_in} went in, {held} held");
+    // The run saw every case many times: a ratio going in, a split one beside the announced
+    // one refused, and the announced one refused for the noise.
+    assert!(
+        went_in >= 40 && held >= 150 && one_off >= 50 && noisy >= 10,
+        "{went_in} went in, {held} held, {one_off} one off, {noisy} too noisy"
+    );
+}
+
+/// The check shows the split announced, but the witness is somewhere else altogether: the guard
+/// would give no price, so no ratio goes in. Once the witness agrees again, the check's ratio
+/// does. A dollar off its peg does not hold it back: the peg says nothing about a split.
+#[test]
+fn a_ratio_does_not_go_in_while_a_source_that_votes_disagrees() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.all(150 * P, 150 * P, 150 * P);
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(10, 1));
+    t.env.set_auths(&[]);
+    t.at(OPEN_TS + SPLIT_DELAY + 60);
+    // The token is $150, a share is $15, and the witness says $100: neither.
+    t.all(150 * P, 100 * P, 15 * P);
+    assert!(t.guard.try_apply_split(&nvda).is_err());
+    assert_eq!(t.guard.scales(&nvda), times(1, 1));
+    assert!(t.guard.next_split(&nvda).is_some());
+    // The witness is back at the token's price, in the unit it had.
+    t.all(150 * P, 150 * P, 15 * P);
+    t.usdc(P * 96 / 100);
+    t.guard.apply_split(&nvda);
+    let now = t.guard.scales(&nvda);
+    assert_eq!(
+        (now.check, now.witness),
+        (Ratio { n: 10, d: 1 }, Ratio { n: 1, d: 1 })
+    );
 }

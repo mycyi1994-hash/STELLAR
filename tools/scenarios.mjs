@@ -1,6 +1,7 @@
 // What the guard and the vault do when something is wrong, one transaction per step.
 //
 //   node scenarios.mjs
+//   node scenarios.mjs --check     sends nothing: reads the recorded run's transactions back from the chain
 //
 // The live feeds take only prices that Chainlink's nodes signed, so nobody can put a wrong one on them
 // for a demonstration, us included. This script deploys a private copy of the live guard and vault, by
@@ -8,8 +9,8 @@
 // a dollar oracle that repeat whatever is put on them. The scenes are invented. It runs at any hour,
 // needs no key, takes about four minutes and writes deployments/scenarios-testnet.json.
 import { createHash } from "node:crypto";
-import { writeFileSync } from "node:fs";
-import { Keypair, contract, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { readFileSync, writeFileSync } from "node:fs";
+import { Keypair, StrKey, contract, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { ERRORS, errorCode } from "./explain.mjs";
 import { SYMBOLS } from "./feeds.mjs";
 import { buyUsdc, client, deployment, explorer, friendbot, send } from "./stellar.mjs";
@@ -24,6 +25,37 @@ const STAGES = ["clock", "primary", "check", "witness", "dollar"];
 const PRICES = { AAPL: 340, MSFT: 460, NVDA: 140, AMZN: 270, META: 725, TSLA: 390, GOOGL: 290 };
 const now = () => Math.floor(Date.now() / 1000) - 5; // no later than the ledger's clock
 const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
+
+const RECORD = new URL("../deployments/scenarios-testnet.json", import.meta.url);
+const refused = (code) => `refused, #${code}: ${ERRORS[code]}`;
+const held = (code) => `waits, #${code}: ${ERRORS[code]}`;
+/** What became of the waiting order, from the vault's events in one settle. */
+const outcome = (ev) => (ev.held ? held(ev.held[0]) : ev.refund ? `refunded, #${ev.refund[2]}: ${ERRORS[ev.refund[2]]}` : ev.fill ? "fills" : "nothing");
+
+if (process.argv.includes("--check")) {
+  const rec = JSON.parse(readFileSync(RECORD, "utf8"));
+  console.log(`the run of ${rec.ranAt}, by ${rec.account}\n`);
+  let bad = 0;
+  for (const s of rec.steps.filter((x) => x.tx)) {
+    const t = await server.getTransaction(s.tx);
+    let got;
+    if (t.status === "SUCCESS") {
+      const ours = t.events.contractEventsXdr.flat().filter((e) => e.contractId && StrKey.encodeContract(Buffer.from(e.contractId.value ?? e.contractId)) === rec.contracts.vault);
+      got = outcome(Object.fromEntries(ours.map((e) => [scValToNative(e.body.v0.topics[0]), scValToNative(e.body.v0.data)])));
+    } else {
+      // The RPC keeps a week of transactions. After that Horizon still has it, without its events.
+      let h = {};
+      for (let tries = 3; tries-- && !h.hash; ) h = await fetch(`https://horizon-testnet.stellar.org/transactions/${s.tx}`).then((r) => r.json(), () => ({}));
+      got = h.successful && h.source_account === rec.account ? s.got : "not on chain";
+      if (got === s.got) console.log("    (older than the RPC keeps: Horizon has the transaction, not its events)");
+    }
+    const ok = got === s.got && s.ok;
+    bad += !ok;
+    console.log(`${ok ? "ok " : "BAD"} ${s.scene}\n    ${got}  ${explorer(s.tx)}${ok ? "" : `\n    recorded ${s.got}`}`);
+  }
+  console.log(bad ? `\n${bad} step(s) are not on chain as recorded` : "\nevery recorded transaction is on chain and says what the record says");
+  process.exit(bad ? 1 : 0);
+}
 
 const kp = Keypair.random();
 const me = kp.publicKey();
@@ -87,8 +119,6 @@ const step = (scene, expected, got, tx = null) => {
   steps.push({ scene, expected, got, ok, tx });
   console.log(`${ok ? "ok " : "BAD"} ${scene}\n    ${got}${tx ? `  ${explorer(tx)}` : ""}${ok ? "" : `\n    expected ${expected}`}`);
 };
-const refused = (code) => `refused, #${code}: ${ERRORS[code]}`;
-const held = (code) => `waits, #${code}: ${ERRORS[code]}`;
 /** What a call is answered with, without sending it. */
 const answer = async (call) => {
   const code = errorCode((await call).simulation?.error);
@@ -103,8 +133,7 @@ async function settle() {
   const { ledger } = await server.getTransaction(hash);
   const { events } = await server.getEvents({ startLedger: ledger, endLedger: ledger + 1, filters: [{ type: "contract", contractIds: [contracts.vault] }], limit: 100 });
   const ev = Object.fromEntries(events.filter((e) => e.txHash === hash).map((e) => [scValToNative(e.topic[0]), scValToNative(e.value)]));
-  const got = ev.held ? held(ev.held[0]) : ev.refund ? `refunded, #${ev.refund[2]}: ${ERRORS[ev.refund[2]]}` : ev.fill ? "fills" : "nothing";
-  return [got, hash];
+  return [outcome(ev), hash];
 }
 /** One scene with an order waiting: `now` it is put up after the order's delay, then settled. */
 async function play(what, scene, expected) {
@@ -143,8 +172,7 @@ await play("a buy that would take holders' claims past 80% of the pool", {}, `re
 step("a $250 order where the limit is $200", refused(8), await answer(vault.place_buy({ user: me, usd_in: 250n * D })));
 step("a 50-cent order", refused(21), await answer(vault.place_buy({ user: me, usd_in: D / 2n })));
 
-const out = new URL("../deployments/scenarios-testnet.json", import.meta.url);
-writeFileSync(out, JSON.stringify({ ranAt: new Date().toISOString(), scripted: true, account: me, contracts, codeOf: { guard: d.contracts.guard, vault: d.contracts.vault }, steps }, null, 2) + "\n");
+writeFileSync(RECORD, JSON.stringify({ ranAt: new Date().toISOString(), scripted: true, account: me, contracts, codeOf: { guard: d.contracts.guard, vault: d.contracts.vault }, steps }, null, 2) + "\n");
 const bad = steps.filter((s) => !s.ok).length;
 console.log(bad ? `\n${bad} step(s) did not go as expected` : "\nevery step went as expected");
 process.exit(bad ? 1 : 0);

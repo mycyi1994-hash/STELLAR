@@ -293,7 +293,7 @@ impl NavFeed {
             return None;
         }
         // The guard's price is a token's that keeps its value through a split. A share is worth
-        // that divided by the split the guard has applied; until it has, the guard has no price.
+        // that divided by the split the guard has applied (the header says when that is off).
         let price = match stock.unit {
             Unit::Token => v.prices.get(0)?,
             Unit::Share => {

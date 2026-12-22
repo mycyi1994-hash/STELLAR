@@ -50,6 +50,8 @@ Pool [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI
 | Ask for another 20%: Blend refuses (`1205`, health factor) | — |
 | Repay 137.6 USDC | [link](https://stellar.expert/explorer/testnet/tx/e17ff609085937e6ddaa0d560ab141aa923cdc38af5881c479a4945e7fca82c3) |
 
+The two earlier pools keep NavFeed 1.0.0. Version 2.0.0 differs from it only in the `unit` a stock token is listed with, and the test AAPL token is a `Token` in both, so the two versions give the same prices for everything those pools list. A Blend pool's oracle is fixed when the pool is made.
+
 This NavFeed is the one that lists what each token counts in ([NavFeed](contracts.md#navfeed)).
 
 ## Against XLM

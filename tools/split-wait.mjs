@@ -1,10 +1,14 @@
 // On a trading day, how long after 09:30 until both signed prices of a stock are dated after the open
 // and under an hour old together? That is the soonest a split could come into force.
+//
+//   node split-wait.mjs [YYYY-MM-DD]
+//
+// It counts the 35 whole days before that day (today, without one), so the answer is the same at any hour.
 import { clientFor, roundsSince } from "./chainlink.mjs";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { regularOpen } from "./session.mjs";
 
-const TO = Math.floor(Date.now() / 60_000) * 60;
+const TO = Date.parse(`${process.argv[2] ?? new Date().toISOString().slice(0, 10)}T00:00:00Z`) / 1000;
 const FROM = TO - 35 * 86_400;
 async function times(key) {
   const client = clientFor(SOURCES[key]);

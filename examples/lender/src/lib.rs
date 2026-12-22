@@ -62,6 +62,16 @@ fn loan(env: &Env, who: &Address) -> Loan {
     env.storage().persistent().get(who).unwrap_or_default()
 }
 
+/// A month of ledgers. A loan that is written stays, and the contract with it, for that long from
+/// then: the network archives an entry nobody pays for, and a loan's collateral is in it.
+const MONTH: u32 = 535_680;
+
+fn keep(env: &Env, who: &Address, l: &Loan) {
+    env.storage().persistent().set(who, l);
+    env.storage().persistent().extend_ttl(who, MONTH / 2, MONTH);
+    env.storage().instance().extend_ttl(MONTH / 2, MONTH);
+}
+
 /// What the shares are worth now, in dollars, or the guard's reason as a contract error.
 fn value(env: &Env, t: &Terms, shares: i128) -> i128 {
     let price = GuardClient::new(env, &t.guard).checked_prices(&vec![env, t.ticker.clone()]);
@@ -97,7 +107,7 @@ impl Lender {
         if shares < 0 || dollars < 0 || (dollars > 0 && too_much()) {
             panic_with_error!(&env, Error::TooMuch);
         }
-        env.storage().persistent().set(&user, &l);
+        keep(&env, &user, &l);
         let me = env.current_contract_address();
         TokenClient::new(&env, &t.stock).transfer(&user, &me, &shares);
         // An account that has closed its dollar trustline can still add shares.
@@ -147,7 +157,8 @@ impl Lender {
         }
         match l.shares - take {
             0 => env.storage().persistent().remove(user),
-            left => env.storage().persistent().set(
+            left => keep(
+                env,
                 user,
                 &Loan {
                     shares: left,

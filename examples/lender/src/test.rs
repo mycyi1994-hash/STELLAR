@@ -247,3 +247,24 @@ fn terms_nobody_could_close_a_loan_on_are_refused() {
     assert!(!refused(terms(78, 80, 0)));
     assert!(!refused(terms(78, 80, 100)));
 }
+
+#[test]
+fn a_loan_that_is_written_is_kept_for_a_month() {
+    use soroban_sdk::testutils::{storage::Persistent as _, Ledger as _};
+    let t = setup();
+    t.lender.borrow(&t.user, &(2 * D), &(100 * D));
+    let left = |t: &T| {
+        let user = t.user.clone();
+        t.env.as_contract(&t.lender.address, || {
+            t.env.storage().persistent().get_ttl(&user)
+        })
+    };
+    assert_eq!(left(&t), MONTH);
+    // Three weeks on, more collateral: a month again from then.
+    t.env
+        .ledger()
+        .with_mut(|l| l.sequence_number += MONTH * 2 / 3);
+    assert_eq!(left(&t), MONTH / 3);
+    t.lender.borrow(&t.user, &D, &0);
+    assert_eq!(left(&t), MONTH);
+}

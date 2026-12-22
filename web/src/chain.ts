@@ -3,10 +3,13 @@ import { Address, SorobanDataBuilder, Transaction, TransactionBuilder, contract,
 import deploy from "../../deployments/testnet.json";
 import blend from "../../deployments/blend-testnet.json";
 import specs from "./specs.json";
+import { retry429 } from "./retry";
 
 export * from "./units";
 import { C, D7, P8, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
 export const server = new rpc.Server(deploy.rpcUrl);
+// Every read and every send goes through this one server, so one rule covers them all.
+server.httpClient.interceptors.response.use((answer) => answer, retry429((config) => server.httpClient.defaults.adapter!(config as never)));
 
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -18,7 +21,7 @@ export function reader(id: string): Promise<Any> {
     // Deployed contracts ship their interface in specs.json (tools/specs.mjs), so the first read is
     // one simulation. Any other id loads its interface from the chain.
     const spec = (specs as Record<string, string[]>)[id];
-    const opts = { contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl };
+    const opts = { contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl, server };
     if (spec) {
       clients.set(id, Promise.resolve(new contract.Client(new contract.Spec(spec), opts)));
       return clients.get(id)!;

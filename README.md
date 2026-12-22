@@ -50,7 +50,7 @@ There are two guards, the same code. With real money a lender should ask the str
 
 The same call prices XLM, BTC, ETH and USDC from the oracles Stellar already has (Chainlink's price or RedStone's, if another of the three agrees), with [no poster of ours](docs/contracts.md#the-guard-over-stellars-own-oracles).
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 167 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.1.tgz`.
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 178 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.1.tgz`.
 
 ## Does it work?
 
@@ -81,7 +81,7 @@ Every key and every known limit: [SECURITY.md](SECURITY.md).
 
 ## Who it is for
 
-Builders who lend against tokenized stocks on Soroban, or price them. DTCC expects its tokenized assets on Stellar in the first half of 2027. No lender has said it will use this. [Market, and why the price stops at weekends](docs/market.md).
+Builders who lend against tokenized stocks on Soroban, or price them. DTCC expects its tokenized assets on Stellar in the first half of 2027. [Market, and why the price stops at weekends](docs/market.md).
 
 Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends against a stock token, and [sMAG7](docs/smag7.md), a synthetic index of seven stocks. sMAG7 is not shares and its liquidity providers are not hedged.
 

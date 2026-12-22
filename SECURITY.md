@@ -62,7 +62,7 @@ They do not prove that a price is still the newest. A watcher says that. One tha
 
 ## How it was tested
 
-- 254 contract tests, among them every day of ten years of the calendar, real Chainlink reports, and 300 random steps through the vault's books. CI fails under 90% line coverage.
+- 261 contract tests, among them every day of ten years of the calendar, real Chainlink reports, and 300 random steps through the vault's books. CI fails under 90% line coverage.
 - The measured limits come from a replay written in TypeScript, not from the contract. So the replay keeps 745 of its minutes, a few of every kind (`tools/data/corpus.json`), and a test puts each through the guard: the same answer every time, or CI fails.
 - Hand-made mutations of the signature check, the guard and the split logic. Where one survived, we added a test that fails on it.
 - Four fuzz targets: the signature check, the gap arithmetic, the calendar and the vault. Two found problems, noted in the targets.

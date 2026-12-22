@@ -25,6 +25,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | --- | --- |
 | `npm run demo` | Buys and sells $100 of sMAG7. Needs the market open; otherwise it says when that is |
 | `npm run scenarios` | Breaks a private copy of the guard and the vault on purpose |
+| `npm run scenarios -- --check` | Sends nothing: reads the recorded run's transactions back from the chain and compares what each did with the record |
 | `npm run moments -- --loan` | Takes loans and tries to liquidate them at past prices |
 | `npm run rotation -- --show` | Gives a contract with the old nodes June's change. Needs the Stellar CLI |
 | `npm run blend -- --demo` | Borrows on the Blend pool. Needs the test AAPL issuer's key (ours) |
