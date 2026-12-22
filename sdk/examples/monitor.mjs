@@ -3,7 +3,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { Orbit7, SYMBOLS, jsonReplacer, verifyVerdict } from "@orbit7/sdk";
 
 const sdk = new Orbit7({ rpcUrl: process.env.STELLAR_RPC_URL });
-const policy = { max_gap_bps: 300, max_age: 300n, check_max_age: 172_800n };
+const policy = { max_gap_bps: 100, max_age: 300n, check_max_age: 172_800n };
 let previous;
 do {
   let event;

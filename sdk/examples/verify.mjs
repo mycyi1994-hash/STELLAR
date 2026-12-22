@@ -12,7 +12,7 @@ const [config, clock, guard, nav, feed] = await Promise.all([
 
 // Fail closed if this app's expected clock or maximum limits change.
 if (config.clock !== orbit.contracts.clock || config.primary === config.check ||
-    config.max_age > 300n || config.check_max_age > 172_800n || config.max_gap_bps > 300) {
+    config.max_age > 300n || config.check_max_age > 172_800n || config.max_gap_bps > 100) {
   throw new Error("Guard deployment differs from consumer policy.");
 }
 const result = verifyVerdict(guard, config);

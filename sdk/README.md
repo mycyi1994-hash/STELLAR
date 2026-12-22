@@ -38,7 +38,7 @@ for every call.
 | `market.status()` | Read the feed session at ledger time. State codes 0 through 4 mean open, weekend, holiday, early close and outside the calendar. |
 | `market.statusAt(1797692400n)` | Check an instant in Unix seconds against the deployed clock. |
 | `guard.price("MSFT")` | Read a stock's SEP-40 quote. Returns its price and source timestamp, or null. |
-| `guard.prices(["AAPL", "MSFT"])` | Request the basket in a single call. This rejects when any component fails. |
+| `guard.prices(["AAPL", "MSFT"])` | Request the basket in a single call (`checked_prices` on the contract). This rejects when any component fails. |
 | `guard.config()` | Inspect the clock, relay addresses and gap and freshness limits. |
 | `guard.verdict()` | Inspect diagnostics for all seven stocks. Pass a ticker list to limit the check. Order matches the request. |
 | `index.nav("sMAG7")` | Read the configured vault's live NAV or null. The optional symbol selects only the default product. |
@@ -100,7 +100,7 @@ import { Orbit7, verifyVerdict } from "@orbit7/sdk";
 const orbit = new Orbit7();
 const symbols = ["NVDA", "META"];
 const verdict = await orbit.guard.verdict(symbols);
-const policy = { max_gap_bps: 200, max_age: 120n, check_max_age: 86400n };
+const policy = { max_gap_bps: 50, max_age: 120n, check_max_age: 86400n };
 const decision = verifyVerdict(verdict, policy);
 if (decision.accepted) {
   console.log(symbols, verdict.prices);

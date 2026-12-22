@@ -48,15 +48,17 @@ export type RelayPins =
   | { relayer: string; max_move_bps: number };
 export interface GuardConfig {
   clock: string;
-  /** Coinbase NAV (Base): the price used when it agrees with another source. */
+  /** Coinbase NAV (Base): the price used when only two sources vote. With three, the median is. */
   primary: string;
-  /** Binance bStocks: confirms the primary at any hour, prices when it cannot. */
+  /** Binance bStocks: votes at any hour. */
   backup: string;
   /** Chainlink (Arbitrum): a third vote in regular NYSE hours. */
   check: string;
-  /** Largest gap allowed between the two sources that price a stock. */
+  /** Largest gap allowed between the price used and the nearest other source. */
   max_gap_bps: number;
   max_age: bigint;
+  /** The primary's own round may be at most this old to vote (guards from before this rule omit it). */
+  primary_max_age?: bigint;
   /** The backup's last trade may be at most this old to vote. */
   backup_max_age: bigint;
   check_max_age: bigint;
@@ -224,7 +226,7 @@ export function verifyVerdict(
  * pool is short), so it is never above NAV; `price` is that quote. */
 export function collateralCheck(v: Verdict, nav: NavInfo, quote: PriceData | null, now = BigInt(Math.floor(Date.now()/1000))) {
   const reject = (reason:string) => ({ accepted:false as const, reason, price:null });
-  const guard = verifyVerdict(v, {max_age:300n,check_max_age:172800n,max_gap_bps:300}, now);
+  const guard = verifyVerdict(v, {max_age:300n,check_max_age:172800n,max_gap_bps:100}, now);
   if (!guard.accepted) return reject(guard.reason);
   if (v.prices.length !== SYMBOLS.length) return reject("Incomplete basket");
   if (!nav.live || nav.blocked_by !== 0 || nav.state !== 0 || !quote) return reject("Quote withheld");
@@ -362,10 +364,10 @@ export class Orbit7 {
       const asset = { tag: "Other", values: basket([symbol]) };
       return quote(await this.read<PriceData | undefined>(this.contracts.guard, "lastprice", { asset }));
     },
-    /** Atomic check across the basket. Rejects if any individual price is blocked. */
+    /** Atomic check across the basket (`checked_prices` on the guard). Rejects if any individual price is blocked. */
     prices: async (symbols: readonly Symbol[] = SYMBOLS) => {
       const assets = basket(symbols);
-      const result = await this.read<bigint[]>(this.contracts.guard, "prices", { assets });
+      const result = await this.read<bigint[]>(this.contracts.guard, "checked_prices", { assets });
       if (!Array.isArray(result) || result.length !== assets.length || result.some(p => typeof p !== "bigint" || p <= 0n))
         throw new TypeError("Invalid basket prices");
       return result;
