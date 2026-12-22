@@ -30,7 +30,7 @@ Measured on every signed round and every Binance minute from 30 Nov to 12 Dec 20
 ## In the app
 
 - **Account.** A passkey (Face ID, Touch ID, Windows Hello) through Stellar's [Smart Account Kit](https://github.com/stellar/smart-account-kit): no seed phrase, no XLM. Or your own wallet, through [Stellar Wallets Kit](https://stellarwalletskit.dev/). A throwaway account in the browser pays the testnet fees and buys test USDC. It cannot move your money.
-- **Buy, sell, borrow.** Trades from $1; one tap borrows Blend's test USDC against your sMAG7 or test AAPL.
+- **Buy, sell, borrow.** Trades from $1; one tap borrows Blend's test USDC against your sMAG7.
 - **Portfolio.** What you hold, your profit from your own fills, and every action with its transaction, read from the contracts' events. Testnet keeps about seven days of them.
 - **Practice.** The same flow without a wallet or a network, at `#demo`.
 

@@ -31,7 +31,7 @@ on:
         options: [all, primary, check, witness]
         default: all
   push:
-    branches: [main, codex/orbit7-studio] # the second only while a new deployment is tried on it
+    branches: [main] # and, for as long as a new deployment is tried on it, the branch it is on
     # A change to what the jobs run or post to replaces the running ones at once.
     paths:
       - .github/workflows/relayer.yml

@@ -14,7 +14,7 @@
 // blnd^4 * usdc >= 100k^5 (Blend's threshold). Blend's testnet faucet gives 5,000 BLND and 1,000
 // USDC per account, so helper accounts collect it for the pool admin, who joins Blend's comet pool
 // and deposits the LP tokens in Blend's backstop. Keys: the CLI identity `orbit7-blend` (admin);
-// helper and demo keys in tools/.blend/ (gitignored, testnet only).
+// the helpers' and the issuer's keys in tools/.blend/ (gitignored, testnet only).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { Asset, Keypair, Networks, Operation, Transaction, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
@@ -295,10 +295,10 @@ async function sendWithPrices(kp, id, method, args) {
 
 async function demo() {
   if (!state.pool) throw new Error("run `node blend.mjs` first");
-  const kp = localKey("demo.json");
+  const kp = Keypair.random();
   const me = kp.publicKey();
   const sign = (id) => client(d, id, kp.secret());
-  await friendbot(me).catch(() => {});
+  await friendbot(me);
   const vault = await sign(d.contracts.vault);
   const out = { account: me, steps: [] };
   const step = (what, hash) => {
@@ -306,20 +306,16 @@ async function demo() {
     console.log(`${what}: ${explorer(hash)}`);
   };
 
-  let shares = await balance(d.contracts.vault, me);
-  if (shares === 0n) {
-    if (!(await vault.order({ user: me })).result) {
-      step("buy USDC on the DEX", await buyUsdc(d, kp, 250));
-      step("order $200 of sMAG7", (await send(vault, "place_buy", { user: me, usd_in: 200n * S7 })).hash);
-    }
-    for (let i = 0; i < 40 && shares === 0n; i++) {
-      await sleep(10_000);
-      const ready = (await vault.settle({ max: 10 })).result;
-      if (ready > 0) step("fill", (await send(vault, "settle", { max: 10 })).hash);
-      shares = await balance(d.contracts.vault, me);
-    }
-    if (shares === 0n) throw new Error("the order did not fill (market closed or prices held?)");
+  step("buy USDC on the DEX", await buyUsdc(d, kp, 250));
+  step("order $200 of sMAG7", (await send(vault, "place_buy", { user: me, usd_in: 200n * S7 })).hash);
+  let shares = 0n;
+  for (let i = 0; i < 40 && shares === 0n; i++) {
+    await sleep(10_000);
+    const ready = (await vault.settle({ max: 10 })).result;
+    if (ready > 0) step("fill", (await send(vault, "settle", { max: 10 })).hash);
+    shares = await balance(d.contracts.vault, me);
   }
+  if (shares === 0n) throw new Error("the order did not fill (market closed or prices held?)");
   // A classic account needs a trustline to receive Blend's USDC.
   const usdcAsset = await classicAsset(BLEND.USDC);
   const t = new TransactionBuilder(await server.getAccount(me), { fee: "10000", networkPassphrase: d.passphrase })
@@ -352,7 +348,8 @@ async function demo() {
     to: me,
     requests: [{ request_type: 4, address: BLEND.USDC, amount: (value * 20n) / 100n }],
   });
-  out.over_borrow_refused = /Error\(Contract, #\d+\)/.exec(tooMuch.simulation?.error ?? "")?.[0] ?? "accepted?";
+  out.over_borrow_refused = /Error\(Contract, #\d+\)/.exec(tooMuch.simulation?.error ?? "")?.[0];
+  if (!out.over_borrow_refused) throw new Error("Blend did not refuse a loan past the limit");
   console.log(`borrowing another 20% of the value: ${out.over_borrow_refused}`);
   const repay = await send(pool, "submit", {
     from: me,

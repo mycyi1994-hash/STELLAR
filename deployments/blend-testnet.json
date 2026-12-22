@@ -34,8 +34,26 @@
    "vault": "CAOQYHXJ3I62BFO4LXKVIQYICJHZONXEG3UYTVLQZXULGF35V4GRNBMJ",
    "navfeed": "CCONSJ4K3VFRB2JP3P2USU4CB6FVI4WMDPJPHESD3L22H5A3C6MVZTBB",
    "pool": "CBFGY7QPXEKVMTST5YKGOMQPGEKJ3W6766VENQZ2CYJW3GT44HCOWHPZ"
+  },
+  {
+   "vault": "CCOVQY6ACOPJ22RFZCIO3ZJQI24S2H4S6HDFD5WVEIEKDJVIOIYP6ZOQ",
+   "navfeed": "CBZWEJ2BHSZTT2QY3WQ3TVT37Z2S3FQW42CNGBJHUZIK3PEY37NQF7RX",
+   "pool": "CDQDRSRPYL3XOHKHVGYKEHLBK4FAPR5NAXRFYL32AZ3XTKZNB6A4BY5P"
+  },
+  {
+   "vault": "CA3HXBEXU5QRNHOZORUTA5YYEGGYSFVD4LHBVHTYL6NA4ECDOGJVFGZD",
+   "navfeed": "CBP2BS7RCO5NQGYOE6TQKJJSG5ARM5C6WS3HKR7JPLB2375GB46Y25GR",
+   "pool": "CCIKH2DA5SS6VUNSTXSMC5HMFD2RICCCA7DEWA736TPP3CG4BYBIWKIW"
   }
  ],
+ "stock": {
+  "code": "AAPLtest",
+  "ticker": "AAPL",
+  "issuer": "GBWR525625GEOGYGHNAVHUM6RSKRGRC7FC2N5FC7TIYKLGC5YARTNOCW",
+  "token": "CARTMPTEYQPFRLK5EZG3YHSE44ZJ2S2DZLYNJKYNGSHMABLM26L3ZV2N",
+  "deploy": "6a633ef3dfaccd75345543bc1935960511c0d9acc86de27bfbf02e7c9511606e",
+  "note": "issued by tools/blend.mjs for this test; not a real security and not backed by one"
+ },
  "admin": "GB6VDA5PAOFPKR4FHYMVA44M7L23KRVTG4VQDDB4A5CDGQW3CQ46QUST",
  "blend": {
   "factory": "CDV6RX4CGPCOKGTBFS52V3LMWQGZN3LCQTXF5RVPOOCG4XVMHXQ4NTF6",
@@ -46,25 +64,17 @@
   "faucet": "https://ewqw4hx7oa.execute-api.us-east-1.amazonaws.com/getAssets",
   "source": "https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json"
  },
- "vault": "CCOVQY6ACOPJ22RFZCIO3ZJQI24S2H4S6HDFD5WVEIEKDJVIOIYP6ZOQ",
- "stock": {
-  "code": "AAPLtest",
-  "ticker": "AAPL",
-  "issuer": "GBWR525625GEOGYGHNAVHUM6RSKRGRC7FC2N5FC7TIYKLGC5YARTNOCW",
-  "token": "CARTMPTEYQPFRLK5EZG3YHSE44ZJ2S2DZLYNJKYNGSHMABLM26L3ZV2N",
-  "deploy": "6a633ef3dfaccd75345543bc1935960511c0d9acc86de27bfbf02e7c9511606e",
-  "note": "issued by tools/blend.mjs for this test; not a real security and not backed by one"
- },
- "navfeed": "CBZWEJ2BHSZTT2QY3WQ3TVT37Z2S3FQW42CNGBJHUZIK3PEY37NQF7RX",
+ "vault": "CC7G7JYIC2OGQYHUKPCJHVTN6KRBEXGSMLE2IRDOBK2HDL47U4ZP6VNK",
+ "navfeed": "CBPYRY5CLRS4I5D2SPN5P6KQ7RSVS7QJF5G56YM546GFTWVW2263WCXP",
  "adminFaucet": "served for an earlier pool",
- "helpers": 74,
- "cometJoin": "01a450a9504cb3490991bb62449d4032e4368f50a960fe67bbabed256fca0ae4",
- "pool": "CDQDRSRPYL3XOHKHVGYKEHLBK4FAPR5NAXRFYL32AZ3XTKZNB6A4BY5P",
- "poolDeploy": "c573cac8d78087428b79e97331b0949e1c655dc5732c1a2ba273aeefe31ac40e",
+ "helpers": 148,
+ "cometJoin": "7cd6f05471fd629c98bf831897c7c26c54df1bd537ab195bd2c95089d26cce16",
+ "pool": "CCOP52GQHW7E5XZIWRFDXW5EEEDVKPUUWSPJKI5S3YZXZUIDIYZ2VA53",
+ "poolDeploy": "b8b3288e002e0129d26aaccd11be1a856f0326202a042996b8980e4defae2b17",
  "reserves": {
-  "CCOVQY6ACOPJ22RFZCIO3ZJQI24S2H4S6HDFD5WVEIEKDJVIOIYP6ZOQ": {
-   "queue": "371662b9bb4279aea822c2472c0721a944e61304fd25239f39b3ba34ae714517",
-   "set": "0c8d851b36db635a915f38433e3afac69d4a51d5d0afc8592ebbef3ef19e9cac",
+  "CC7G7JYIC2OGQYHUKPCJHVTN6KRBEXGSMLE2IRDOBK2HDL47U4ZP6VNK": {
+   "queue": "a296219f859c63e5b61cde0c380c37e95268855557a802b57711db3aa5bc2bea",
+   "set": "5a6093463b1218ffa6ddcd6318695305c634c630657a515138f0809c2f039d8a",
    "index": 0,
    "decimals": 7,
    "c_factor": 5000000,
@@ -80,8 +90,8 @@
    "enabled": true
   },
   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU": {
-   "queue": "9adf25115115054cee3aba53e7735f37ccbc23d814d70ef4534db28e5fa65382",
-   "set": "c7092e08acf7238cf53c51e4a8aa81e5fc73471f0e7e13a53035bdcfd6ce8fde",
+   "queue": "3f4f674c2301df4b0a4d319de539eeb7c7d8191a020f44ef4f889cd305ffc699",
+   "set": "45672a92c495ba44301a482fcb3b17c98b23fd9965d898efe988ffca596f447c",
    "index": 1,
    "decimals": 7,
    "c_factor": 0,
@@ -97,8 +107,8 @@
    "enabled": true
   },
   "CARTMPTEYQPFRLK5EZG3YHSE44ZJ2S2DZLYNJKYNGSHMABLM26L3ZV2N": {
-   "queue": "d118ae6acdf130085bf64e401685a0186226eaea5a4f4f24da576bbd6ca993a7",
-   "set": "725dafe0343d1a5336134dd32e66cc7988efc9ad58ca7107c5834234e5c721e8",
+   "queue": "28daaf923f6b640e413831c01a5cbedded3ca7b16f3a3ee9f2b2b024764453a5",
+   "set": "211bb969c2c6ac87f2f25cfcd29005ec567f5751772d8dc829ea9d500ae2df30",
    "index": 2,
    "decimals": 7,
    "c_factor": 5000000,
@@ -114,45 +124,41 @@
    "enabled": true
   }
  },
- "backstopDeposit": "abef883013cda74216fff56849c695d8a93d6f9d304cdfcd7c62453bfadf0ab0",
+ "backstopDeposit": "94fbc5fa8a8e68cd02ed80b8d5eeb8a9d2a39757c5228e5ccfe9b1f4be0b6945",
  "backstop": {
   "blnd": "1850420725000",
   "usdc": "137894683000",
   "threshold_pct": 161.66
  },
- "activate": "03c0e9cd51d1ec6164e653687c9b8698f0a8de3e884cd78958dd90d5a74064cf",
- "supply": "d2e43b640ccdcc860b33ac5070dd1ac718d3435f60574bb1067709ae157a6920",
+ "activate": "5bb9f28eca2b68f6added2907f7751ecdda3c1ca1d0a249dfca661638c4a7b3b",
+ "supply": "d0753113e5f6f8496404292872a870a294e2748ffdfeebb95e661a5887839d58",
  "demo": {
-  "at": "2026-12-22T00:36:38.997Z",
+  "at": "2026-12-22T04:28:08.216Z",
   "account": "GCQONKHQIRE45YUIWBIFZGGJTMGHZGH6EZAODXQ75PYHRTWR2PPAKS62",
   "steps": [
    {
     "what": "buy USDC on the DEX",
-    "tx": "78c82c29e8976ac2fb7af8a3d3c975373242599daf8d7daee9fdc905b29ac707"
+    "tx": "b7b6d7c52e971462ebb2780fc5de556a8622cc6adcc9b4406ab52a746020ea39"
    },
    {
     "what": "order $200 of sMAG7",
-    "tx": "85eee831912b3c43ad5a1e60b4463716fa918f9f8c5138a5b20bbadb1871ebe4"
+    "tx": "7778c72c02310a00814ab1b30a2fc4360af028f5c34d57352ab3311858395304"
    },
    {
-    "what": "fill",
-    "tx": "d6de3a52aaf20c67a7454222799c58cccf086c9fb58c132c7660002c5c865dd0"
-   },
-   {
-    "what": "post 1.99 sMAG7 ($198.8) and borrow 79.52 USDC",
-    "tx": "eb9f731c6141609787fc6298d13305adc473be54d17234dcbbb593e418b3f55b"
+    "what": "post 2 sMAG7 ($198.8) and borrow 79.52 USDC",
+    "tx": "b41482807b1d6da94667afd89e5cf6155d2a4f1bcd2d1e7595d84ec3d53b10ab"
    },
    {
     "what": "repay 39.76 USDC",
-    "tx": "42dfb7942a026bc530c18a09692db1174224841508c0812a038844fc9a969d58"
+    "tx": "26a6a86edef5db059804b2e26a7404dbed1a2ff4f2d18ba83af0e537260abac4"
    },
    {
     "what": "receive 2 AAPLtest from the test issuer",
-    "tx": "71e6f77c12f928c2f4f81ab6a96b450f135f596e667e8daf98c95290a553a1d4"
+    "tx": "cba9ca3cdbf9595025cd1e0561f199152ff1135e45b21edebe57b09e714c72ad"
    },
    {
     "what": "post 2 AAPLtest ($684.57 at the guard's AAPL price) and borrow 273.83 USDC",
-    "tx": "51328f5779be0b1132e22e7d4a0bea53f156f1c5847afa335ddbd7205295e706"
+    "tx": "ef594437700087d23f5dbd8595bd42b6b4d268169b5fc14adef6a3db387d0a7a"
    }
   ],
   "over_borrow_refused": "Error(Contract, #1205)",
@@ -160,7 +166,7 @@
    "collateral": [
     [
      0,
-     "19940000"
+     "19969269"
     ],
     [
      2,
@@ -170,7 +176,7 @@
    "liabilities": [
     [
      1,
-     "3135887522"
+     "3135887498"
     ]
    ],
    "supply": []
