@@ -627,6 +627,7 @@ dependencies = [
  "elliptic-curve",
  "rfc6979",
  "signature 2.2.0",
+ "spki 0.7.3",
 ]
 
 [[package]]
@@ -684,6 +685,7 @@ dependencies = [
  "ff",
  "generic-array",
  "group",
+ "pkcs8 0.10.2",
  "rand_core",
  "sec1",
  "subtle",
@@ -1113,7 +1115,9 @@ dependencies = [
  "cfg-if",
  "ecdsa",
  "elliptic-curve",
+ "once_cell",
  "sha2",
+ "signature 2.2.0",
 ]
 
 [[package]]
@@ -1248,11 +1252,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
-name = "orbit7-backing"
+name = "orbit7-bundle"
 version = "0.1.0"
 dependencies = [
- "orbit7-index",
- "orbit7-sep41",
  "soroban-sdk",
 ]
 
@@ -1265,27 +1267,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "orbit7-factory"
-version = "0.1.0"
-dependencies = [
- "orbit7-weighted",
- "soroban-sdk",
-]
-
-[[package]]
 name = "orbit7-guard"
 version = "0.1.0"
 dependencies = [
  "orbit7-clock",
- "orbit7-oracle",
- "orbit7-session",
- "soroban-sdk",
-]
-
-[[package]]
-name = "orbit7-hedge"
-version = "0.1.0"
-dependencies = [
+ "orbit7-test-feed",
  "soroban-sdk",
 ]
 
@@ -1296,17 +1282,15 @@ dependencies = [
  "orbit7-clock",
  "orbit7-guard",
  "orbit7-navfeed",
- "orbit7-oracle",
  "orbit7-sep41",
+ "orbit7-test-feed",
  "soroban-sdk",
 ]
 
 [[package]]
-name = "orbit7-lab-fixture"
+name = "orbit7-lender"
 version = "0.1.0"
 dependencies = [
- "orbit7-guard",
- "orbit7-session",
  "soroban-sdk",
 ]
 
@@ -1318,18 +1302,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "orbit7-oracle"
-version = "0.1.0"
-dependencies = [
- "soroban-sdk",
-]
-
-[[package]]
-name = "orbit7-quorum"
+name = "orbit7-replay"
 version = "0.1.0"
 dependencies = [
  "orbit7-clock",
  "orbit7-guard",
+ "orbit7-lender",
+ "orbit7-signed",
+ "orbit7-stage",
+ "serde_json",
  "soroban-sdk",
 ]
 
@@ -1346,14 +1327,32 @@ name = "orbit7-session"
 version = "0.1.0"
 
 [[package]]
-name = "orbit7-weighted"
+name = "orbit7-signed"
 version = "0.1.0"
 dependencies = [
- "orbit7-clock",
- "orbit7-guard",
- "orbit7-navfeed",
- "orbit7-oracle",
- "orbit7-sep41",
+ "k256",
+ "serde_json",
+ "soroban-sdk",
+]
+
+[[package]]
+name = "orbit7-stage"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "orbit7-test-feed"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "orbit7-witness"
+version = "0.1.0"
+dependencies = [
  "soroban-sdk",
 ]
 
@@ -1593,6 +1592,7 @@ dependencies = [
  "base16ct",
  "der 0.7.10",
  "generic-array",
+ "pkcs8 0.10.2",
  "subtle",
  "zeroize",
 ]

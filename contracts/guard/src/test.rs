@@ -1,192 +1,144 @@
 extern crate std;
 use super::*;
 use orbit7_clock::MarketClock;
-use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
+use orbit7_test_feed::{Post, TestFeed, TestFeedClient};
 use soroban_sdk::{
     symbol_short,
-    testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke},
-    vec, Env, IntoVal, String,
+    testutils::{Address as _, Ledger},
+    vec, Env,
 };
 
-// Tuesday 15 Dec 2026 15:00 UTC = 10:00 New York: open since Sunday 13 Dec 20:00 New York.
+// Tuesday 15 Dec 2026 15:00 UTC = 10:00 New York, half an hour after the open.
 const OPEN_TS: u64 = 1_797_346_800;
+const REGULAR_OPEN: u64 = OPEN_TS - 1_800;
+// The same day 09:00 UTC = 04:00 New York: feeds live, exchange not yet open.
+const EARLY_TS: u64 = OPEN_TS - 6 * 3_600;
+// Sunday 13 Dec 20:00 New York, when this week's feeds started.
 const STRETCH_OPEN: u64 = 1_797_210_000;
-// Saturday 19 Dec 2026 15:00 UTC: weekend.
+// Saturday 19 Dec 2026 15:00 UTC, and Sunday 20 Dec 20:00 New York.
 const SAT_TS: u64 = 1_797_692_400;
-// Sunday 20 Dec 2026 20:00 New York: the feeds reopen.
 const REOPEN_TS: u64 = 1_797_814_800;
 const P: i128 = 100_000_000;
+const HOUR: u64 = 3_600;
 
 struct T {
     env: Env,
-    primary: PriceRelayClient<'static>,
-    backup: PriceRelayClient<'static>,
-    check: PriceRelayClient<'static>,
+    /// Primary, witness, check.
+    sources: [TestFeedClient<'static>; 3],
+    dollar: TestFeedClient<'static>,
     guard: PriceGuardClient<'static>,
-    dollar: PriceRelayClient<'static>,
-    admin: Address,
-    /// The relayer of each relay: primary, backup, check.
-    relayers: [Address; 3],
     syms: Vec<Symbol>,
-    round: u128,
 }
 
-fn cfg(
-    env: &Env,
-    primary: &Address,
-    backup: &Address,
-    check: &Address,
-    relayers: &[Address; 3],
-    dollar: &Address,
-) -> GuardConfig {
-    GuardConfig {
-        clock: env.register(MarketClock, ()),
-        primary: primary.clone(),
-        backup: backup.clone(),
-        check: check.clone(),
-        max_gap_bps: 300,
-        max_age: 300,
-        primary_max_age: 93_600,
-        backup_max_age: 3_600,
-        check_max_age: 3_600,
-        pins: RelayPins::Pinned(Pins {
-            primary_relayer: relayers[0].clone(),
-            backup_relayer: relayers[1].clone(),
-            check_relayer: relayers[2].clone(),
-            max_move_bps: 2_000,
-        }),
-        dollar: DollarRule::Checked(DollarCheck {
-            oracle: dollar.clone(),
-            asset: symbol_short!("USDC"),
-            max_depeg_bps: 200,
-            max_age: 3_600,
-        }),
-    }
+fn feed(env: &Env) -> TestFeedClient<'static> {
+    TestFeedClient::new(env, &env.register(TestFeed, ()))
 }
 
 impl T {
     fn new() -> T {
+        T::with(|_| {})
+    }
+
+    fn with(change: impl FnOnce(&mut GuardConfig)) -> T {
         let env = Env::default();
-        env.mock_all_auths();
         env.cost_estimate().budget().reset_unlimited();
         env.ledger().set_timestamp(OPEN_TS);
-        let admin = Address::generate(&env);
-        // One key per relay, as the guard requires when it pins them.
-        let relayers = [
-            Address::generate(&env),
-            Address::generate(&env),
-            Address::generate(&env),
-        ];
-        let syms = vec![&env, symbol_short!("AAPL"), symbol_short!("NVDA")];
-        let relay = |name: &str, relayer: &Address, assets: &Vec<Symbol>| {
-            env.register(
-                PriceRelay,
-                (
-                    admin.clone(),
-                    relayer.clone(),
-                    String::from_str(&env, name),
-                    assets.clone(),
-                    2_000u32,
-                ),
-            )
+        let sources = [feed(&env), feed(&env), feed(&env)];
+        let dollar = feed(&env);
+        let mut cfg = GuardConfig {
+            clock: env.register(MarketClock, ()),
+            primary: sources[0].address.clone(),
+            check: sources[2].address.clone(),
+            witness: Some(sources[1].address.clone()),
+            max_gap_bps: 100,
+            max_age: 300,
+            signed_max_age: 26 * HOUR,
+            witness_max_age: HOUR,
+            max_still: 12 * HOUR,
+            dollar: DollarRule::Checked(DollarCheck {
+                oracle: dollar.address.clone(),
+                asset: symbol_short!("USDC"),
+                max_depeg_bps: 200,
+                max_age: HOUR,
+            }),
         };
-        let (p, b, c) = (
-            relay("primary", &relayers[0], &syms),
-            relay("backup", &relayers[1], &syms),
-            relay("check", &relayers[2], &syms),
-        );
-        let d = relay("dollar", &admin, &vec![&env, symbol_short!("USDC")]);
-        let guard = env.register(PriceGuard, (cfg(&env, &p, &b, &c, &relayers, &d),));
+        change(&mut cfg);
         let t = T {
-            primary: PriceRelayClient::new(&env, &p),
-            backup: PriceRelayClient::new(&env, &b),
-            check: PriceRelayClient::new(&env, &c),
-            guard: PriceGuardClient::new(&env, &guard),
-            dollar: PriceRelayClient::new(&env, &d),
-            admin,
-            relayers,
+            guard: PriceGuardClient::new(&env, &env.register(PriceGuard, (cfg,))),
+            syms: vec![&env, symbol_short!("AAPL"), symbol_short!("NVDA")],
             env,
-            syms,
-            round: 0,
+            sources,
+            dollar,
         };
-        t.set_dollar(P);
+        t.usdc(P);
         t
     }
 
-    /// USDC/USD on the dollar oracle (8 decimals), as of now.
-    fn set_dollar(&self, price: i128) {
-        let time = self.now();
-        self.dollar.post(&vec![
-            &self.env,
-            Post {
-                asset: symbol_short!("USDC"),
-                price,
-                source_time: time,
-                round: time as u128,
-            },
-        ]);
+    fn at(&self, ts: u64) {
+        self.env.ledger().set_timestamp(ts);
+        self.usdc(P);
     }
 
     fn now(&self) -> u64 {
         self.env.ledger().timestamp()
     }
 
-    fn wait(&self, secs: u64) {
-        self.env.ledger().set_timestamp(self.now() + secs);
-    }
-
-    fn posts(&self, prices: [i128; 2], source_time: u64, round: u128) -> Vec<Post> {
-        let mut out = Vec::new(&self.env);
-        for (i, s) in self.syms.iter().enumerate() {
-            out.push_back(Post {
-                asset: s,
-                price: prices[i],
+    fn usdc(&self, price: i128) {
+        let source_time = self.now();
+        self.dollar.post(&vec![
+            &self.env,
+            Post {
+                asset: symbol_short!("USDC"),
+                price,
                 source_time,
-                round,
-            });
-        }
-        out
+                round: 1,
+            },
+        ]);
     }
 
-    /// A new round on all three relays, set one second ago.
-    fn post(&mut self, primary: [i128; 2], backup: [i128; 2], check: [i128; 2]) {
-        self.round += 1;
-        let t = self.now() - 1;
-        self.primary.post(&self.posts(primary, t, self.round));
-        self.backup.post(&self.posts(backup, t, self.round));
-        self.check.post(&self.posts(check, t, self.round));
-    }
-
-    /// The same prices on all three relays.
-    fn agree(&mut self, prices: [i128; 2]) {
-        self.post(prices, prices, prices);
-    }
-
-    /// A new round on one relay, set one second ago.
-    fn post_one(&mut self, relay: u32, prices: [i128; 2]) {
-        self.round += 1;
-        let t = self.now() - 1;
-        let posts = self.posts(prices, t, self.round);
-        match relay {
-            PRIMARY => self.primary.post(&posts),
-            BACKUP => self.backup.post(&posts),
-            _ => self.check.post(&posts),
+    /// Source `s` says AAPL is $300 and NVDA is `nvda`, both set at `time` and confirmed now.
+    fn say_at(&self, s: u32, nvda: i128, time: u64) {
+        let post = |asset, price| Post {
+            asset,
+            price,
+            source_time: time,
+            round: 1,
         };
+        self.sources[s as usize].post(&vec![
+            &self.env,
+            post(symbol_short!("AAPL"), 300 * P),
+            post(symbol_short!("NVDA"), nvda),
+        ]);
     }
 
-    /// (price source, agreeing source, fresh mask) for NVDA.
-    fn nvda_pick(&self) -> (u32, u32, u32) {
-        let p = self.guard.sources(&self.syms).get(1).unwrap();
-        (p.price, p.check, p.fresh)
+    fn say(&self, s: u32, nvda: i128) {
+        self.say_at(s, nvda, self.now() - 1);
+    }
+
+    fn all(&self, primary: i128, witness: i128, check: i128) {
+        self.say(PRIMARY, primary);
+        self.say(WITNESS, witness);
+        self.say(CHECK, check);
     }
 
     fn reason(&self) -> u32 {
         self.guard.verdict(&self.syms).reason
     }
-}
 
-fn err(e: Error) -> Result<soroban_sdk::Error, soroban_sdk::InvokeError> {
-    Ok(e.into())
+    /// NVDA's (price source, agreeing source, votes).
+    fn pick(&self) -> (u32, u32, u32) {
+        let p = self.guard.sources(&self.syms).get(1).unwrap();
+        (p.price, p.check, p.fresh)
+    }
+
+    /// NVDA's price, or the reason there is none.
+    fn nvda(&self) -> Result<i128, u32> {
+        let v = self.guard.verdict(&self.syms);
+        match v.reason {
+            0 => Ok(v.prices.get(1).unwrap()),
+            r => Err(r),
+        }
+    }
 }
 
 fn nvda() -> Asset {
@@ -194,939 +146,659 @@ fn nvda() -> Asset {
 }
 
 const ALL: u32 = 0b111;
+const STALE: u32 = Error::StalePrice as u32;
+const MISMATCH: u32 = Error::PriceMismatch as u32;
+const NOT_TRADING: u32 = Error::NotTrading as u32;
 
 #[test]
-fn passes_live_agreeing_prices() {
-    let mut t = T::new();
-    t.post([358 * P, 150 * P], [358 * P, 151 * P], [358 * P, 149 * P]);
+fn a_price_that_passes_and_everything_the_guard_says_about_it() {
+    let t = T::new();
+    t.all(150 * P, 151 * P, 149 * P);
     let v = t.guard.verdict(&t.syms);
     assert_eq!(v.reason, 0);
-    assert_eq!(v.prices, vec![&t.env, 358 * P, 150 * P]);
-    assert_eq!(v.checks, vec![&t.env, 358 * P, 151 * P]);
+    assert_eq!(v.prices, vec![&t.env, 300 * P, 150 * P]);
+    assert_eq!(v.checks, vec![&t.env, 300 * P, 151 * P]);
     assert_eq!(v.gaps, vec![&t.env, 0, 66]);
     assert_eq!(v.max_gap_bps, 66);
     assert_eq!((v.market.state, v.market.stretch_open), (0, STRETCH_OPEN));
-    assert_eq!(v.primary_confirmed, OPEN_TS);
-    assert_eq!(t.nvda_pick(), (PRIMARY, BACKUP, ALL));
+    assert_eq!(v.market.regular_open, REGULAR_OPEN);
     assert_eq!(
-        t.guard.checked_prices(&t.syms),
-        vec![&t.env, 358 * P, 150 * P]
+        (v.oldest_source, v.check_oldest_source),
+        (OPEN_TS - 1, OPEN_TS - 1)
     );
     assert_eq!(
-        t.guard.lastprice(&nvda()),
-        Some(PriceData {
-            price: 150 * P,
-            timestamp: OPEN_TS - 1
+        (v.primary_confirmed, v.oldest_confirmed),
+        (OPEN_TS, OPEN_TS)
+    );
+    assert_eq!(t.pick(), (PRIMARY, WITNESS, ALL));
+    let both = t.guard.verdict_and_sources(&t.syms);
+    assert_eq!(both, (v, t.guard.sources(&t.syms)));
+    assert_eq!(t.guard.checked_prices(&t.syms), both.0.prices);
+}
+
+/// The rule the whole design rests on, over every combination of prices around a dollar and of
+/// silent sources: whatever passes is a number a signed source gave, and another source is within
+/// the limit of it.
+#[test]
+fn the_price_is_always_a_signed_one_that_another_source_confirms() {
+    let t = T::new();
+    let cfg = t.guard.config();
+    let levels = [90, 985, 990, 995, 1_000, 1_005, 1_010, 1_015, 2_000].map(|x| x * P / 1_000);
+    let quote = |price| {
+        Some(Quote {
+            price,
+            source_time: 0,
+            round: 0,
+            checked_at: 0,
         })
-    );
-    assert_eq!(t.guard.decimals(), 8);
-    assert_eq!(t.guard.resolution(), 300);
-    assert_eq!(t.guard.config().max_gap_bps, 300);
-    assert_eq!(t.guard.base(), Asset::Other(Symbol::new(&t.env, "USD")));
-    assert_eq!(t.guard.assets().len(), 2);
-    let d = t.guard.dollar().unwrap();
-    assert_eq!((d.price, d.depeg_bps), (P, 0));
-}
-
-#[test]
-fn verdict_and_sources_is_both_reads_in_one() {
-    let mut t = T::new();
-    t.post(
-        [358 * P, 150 * P],
-        [358 * P, 157_50000000],
-        [358 * P, 157 * P],
-    );
-    let (v, picks) = t.guard.verdict_and_sources(&t.syms);
-    assert_eq!(v, t.guard.verdict(&t.syms));
-    assert_eq!(picks, t.guard.sources(&t.syms));
-    assert_eq!(picks.get(1).unwrap().price, CHECK);
-}
-
-#[test]
-fn a_wrong_primary_is_outvoted_by_the_other_two() {
-    let mut t = T::new();
-    // NVDA's primary is 5% low; backup and check agree, and the price is the middle one of three.
-    t.post(
-        [358 * P, 150 * P],
-        [358 * P, 157_50000000],
-        [358 * P, 157 * P],
-    );
-    let v = t.guard.verdict(&t.syms);
-    assert_eq!(v.reason, 0);
-    assert_eq!(v.prices, vec![&t.env, 358 * P, 157 * P]);
-    assert_eq!(v.checks, vec![&t.env, 358 * P, 157_50000000]);
-    assert_eq!(t.nvda_pick(), (CHECK, BACKUP, ALL));
-    // A 5% move on the primary alone never reaches a consumer.
-    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 157 * P);
-}
-
-/// Every way three votes can be ordered prices at the middle one, and the source that agrees is
-/// the nearer of the other two.
-#[test]
-fn three_votes_price_at_the_median() {
-    let (lo, mid, hi) = (149 * P, 150 * P, 152 * P);
-    for (posts, pick) in [
-        ([lo, mid, hi], (BACKUP, PRIMARY)),
-        ([lo, hi, mid], (CHECK, PRIMARY)),
-        ([mid, lo, hi], (PRIMARY, BACKUP)),
-        ([mid, hi, lo], (PRIMARY, CHECK)),
-        ([hi, lo, mid], (CHECK, BACKUP)),
-        ([hi, mid, lo], (BACKUP, CHECK)),
-    ] {
-        let mut t = T::new();
-        t.post(
-            [358 * P, posts[0]],
-            [358 * P, posts[1]],
-            [358 * P, posts[2]],
-        );
-        assert_eq!(t.reason(), 0);
-        assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, mid);
-        assert_eq!(t.nvda_pick(), (pick.0, pick.1, ALL));
-    }
-}
-
-/// One key posting just inside the gap, on either side, never moves the price past the two honest
-/// sources: buying low and selling high against the pool earns nothing.
-#[test]
-fn one_key_cannot_bias_three_votes_past_the_honest_two() {
-    for relay in [PRIMARY, BACKUP, CHECK] {
-        for posted in [146 * P, 149 * P, 151 * P, 154 * P] {
-            let mut t = T::new();
-            t.agree([358 * P, 150 * P]);
-            t.wait(1);
-            t.post_one(relay, [358 * P, posted]);
-            assert_eq!(t.reason(), 0);
-            assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
+    };
+    let (mut passed, mut refused) = (0, 0);
+    for a in levels {
+        for w in levels {
+            for c in levels {
+                let q = [quote(a), quote(w), quote(c)];
+                for mask in 0..8u32 {
+                    let near = |x: i128, y: i128| gap_bps(x, y) <= cfg.max_gap_bps;
+                    let on = |s: u32| mask & (1 << s) != 0;
+                    let pair = (on(0) && on(1) && near(a, w))
+                        || (on(0) && on(2) && near(a, c))
+                        || (on(1) && on(2) && near(w, c));
+                    let Some((used, agreed, gap)) = vote(&cfg, &q, mask) else {
+                        // Refused although two sources agreed: only if the signed prices are both
+                        // there and the nearest pair did not include the one that would be used.
+                        assert!(!pair, "refused {a} {w} {c} with votes {mask:03b}");
+                        refused += 1;
+                        continue;
+                    };
+                    let price = |s: u32| q[s as usize].as_ref().unwrap().price;
+                    assert_ne!(used, WITNESS);
+                    assert!(on(used) && on(agreed) && used != agreed);
+                    assert_eq!(gap, gap_bps(price(used), price(agreed)));
+                    assert!(near(price(used), price(agreed)));
+                    passed += 1;
+                }
+            }
         }
     }
+    assert!(passed > 500 && refused > 500, "{passed} {refused}");
 }
 
 #[test]
-fn refuses_a_primary_round_older_than_its_limit() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    let old = t.now();
-    // The relayer keeps confirming a primary round that no longer changes; the others move on.
-    let confirm = |t: &mut T| {
-        t.primary.post(&t.posts([358 * P, 150 * P], old - 1, 1));
-        t.post_one(BACKUP, [358 * P, 150 * P]);
-        t.post_one(CHECK, [358 * P, 150 * P]);
-        t.set_dollar(P);
-    };
-    // 25 hours later, Wednesday 11:00 New York, it still votes.
-    t.wait(25 * 3_600);
-    confirm(&mut t);
-    assert_eq!(t.nvda_pick().2, ALL);
-    // Past 26 hours it does not, and the other two price without it.
-    t.wait(3_600 + 1);
-    confirm(&mut t);
-    assert_eq!(t.reason(), 0);
-    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
+fn one_wrong_source_never_gets_through() {
+    let t = T::new();
+    for wrong in [1, 90 * P, 148 * P, 152 * P, 1_000 * P, MAX] {
+        // The primary is wrong: the check feed's price, confirmed by the witness.
+        t.all(wrong, 150 * P, 150 * P + 1);
+        assert_eq!(t.nvda(), Ok(150 * P + 1));
+        assert_eq!(t.pick(), (CHECK, WITNESS, ALL));
+        // The check feed is wrong.
+        t.all(150 * P, 150 * P + 1, wrong);
+        assert_eq!(t.nvda(), Ok(150 * P));
+        // The witness is wrong: it cannot even slow the two signed ones down.
+        t.all(150 * P, wrong, 150 * P + 1);
+        assert_eq!(t.nvda().map(|p| p / P), Ok(150));
+        assert_ne!(t.pick().0, WITNESS);
+    }
+}
+const MAX: i128 = i128::MAX;
+
+/// With three votes the price is the middle one. A witness in the middle hands over to the signed
+/// price nearest to it.
+#[test]
+fn a_witness_in_the_middle_is_not_the_price() {
+    let t = T::new();
+    t.all(10_100 * P, 10_030 * P, 10_000 * P);
+    assert_eq!(t.nvda(), Ok(10_000 * P));
+    assert_eq!(t.pick(), (CHECK, WITNESS, ALL));
+    t.all(10_100 * P, 10_080 * P, 10_000 * P);
+    assert_eq!(t.nvda(), Ok(10_100 * P));
+    assert_eq!(t.pick(), (PRIMARY, WITNESS, ALL));
+}
+
+/// What the witness key can do at most: when the two signed prices disagree, say which is right.
+#[test]
+fn when_the_signed_sources_disagree_the_witness_settles_it_and_nobody_else_can() {
+    let t = T::new();
+    t.all(150 * P, 160 * P, 160 * P);
+    assert_eq!(t.nvda(), Ok(160 * P));
+    t.all(150 * P, 150 * P, 160 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    // Siding with neither, or gone: no price.
+    t.all(150 * P, 155 * P, 160 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    let t = T::with(|c| c.witness = None);
+    t.all(150 * P, 160 * P, 160 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
 }
 
 #[test]
-fn refuses_when_no_two_sources_agree() {
-    let mut t = T::new();
-    // NVDA 150 / 157.5 / 165: every pair is more than 3% apart. AAPL alone still passes.
-    t.post(
-        [358 * P, 150 * P],
-        [358 * P, 157_50000000],
-        [358 * P, 165 * P],
-    );
-    let v = t.guard.verdict(&t.syms);
-    assert_eq!((v.reason, v.max_gap_bps), (9, 476));
-    assert_eq!(t.nvda_pick(), (PRIMARY, BACKUP, ALL));
+fn a_gap_exactly_at_the_limit_passes_and_one_step_more_does_not() {
+    let t = T::new();
+    t.all(100 * P, 99 * P, 99 * P);
+    // The middle is the check's 99: its nearest is the witness, not the primary 1% away.
+    assert_eq!(t.pick(), (CHECK, WITNESS, ALL));
+    t.at(EARLY_TS);
+    t.say(PRIMARY, 100 * P);
+    t.say(WITNESS, 99 * P);
+    assert_eq!(t.nvda(), Ok(100 * P));
+    // A gap is a share of the larger price, rounded down to a basis point.
+    t.say(WITNESS, 98_990_000 * 100);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+}
+
+#[test]
+fn outside_regular_hours_the_primary_needs_the_witness() {
+    let t = T::new();
+    t.at(EARLY_TS);
+    t.all(150 * P, 151 * P, 150 * P);
+    // The check feed is confirmed and recent, but its market is shut.
+    assert_eq!(t.pick(), (PRIMARY, WITNESS, 0b011));
+    assert_eq!(t.nvda(), Ok(150 * P));
+    t.say(WITNESS, 153 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    // The witness gone quiet, then the primary: neither prices alone.
+    t.say_at(WITNESS, 150 * P, EARLY_TS - HOUR - 1);
+    assert_eq!(t.nvda(), Err(STALE));
+    t.say(WITNESS, 150 * P);
+    t.say_at(PRIMARY, 150 * P, STRETCH_OPEN - 1);
+    assert_eq!(t.nvda(), Err(STALE));
+}
+
+/// A guard with no witness trusts signatures only, and so has prices in regular hours only.
+#[test]
+fn without_a_witness_two_signed_sources_price_regular_hours() {
+    let t = T::with(|c| c.witness = None);
+    t.all(150 * P, 999 * P, 151 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    assert_eq!(t.pick(), (PRIMARY, CHECK, 0b101));
+    t.at(EARLY_TS);
+    t.all(150 * P, 150 * P, 150 * P);
+    assert_eq!(t.nvda(), Err(STALE));
+}
+
+/// The day the exchange stays shut and no calendar knew. Chainlink stamps yesterday's close with
+/// today's time on both chains, someone confirms it, and Binance trades near it. Nothing moved.
+#[test]
+fn an_unannounced_closure_is_not_trading() {
+    let t = T::new();
+    t.all(150 * P, 150 * P, 150 * P);
+    for s in [PRIMARY, CHECK] {
+        t.sources[s as usize].set_moved(&(REGULAR_OPEN - 1));
+    }
+    assert_eq!(t.nvda(), Err(NOT_TRADING));
+    assert_eq!(t.pick().2, 1 << WITNESS);
     assert_eq!(
         t.guard.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::PriceMismatch)
+        Ok(Error::NotTrading.into())
     );
-    assert_eq!(t.guard.lastprice(&nvda()), None);
-    assert!(t
-        .guard
-        .lastprice(&Asset::Other(symbol_short!("AAPL")))
-        .is_some());
-    let aapl = vec![&t.env, symbol_short!("AAPL")];
-    assert_eq!(t.guard.verdict(&aapl).reason, 0);
+    // Any one stock of the feed moving is enough: the exchange is open.
+    t.sources[CHECK as usize].set_moved(&REGULAR_OPEN);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    assert_eq!(t.pick(), (CHECK, WITNESS, 0b110));
 }
 
 #[test]
-fn a_gap_exactly_at_the_limit_passes() {
-    let mut t = T::new();
-    let far = [358 * P, 110 * P];
-    // 300 bps of the larger price: 3% exactly. The check is far off, so only that pair can agree.
-    t.post([358 * P, 97 * P], [358 * P, 100 * P], far);
-    assert_eq!(t.guard.verdict(&t.syms).max_gap_bps, 300);
-    assert_eq!(t.reason(), 0);
-    t.wait(1);
-    t.post([358 * P, 97 * P - 1], [358 * P, 100 * P], far);
-    assert_eq!(t.reason(), 0); // 300.000001 bps rounds down to 300
-    t.wait(1);
-    t.post([358 * P, 96_99000000], [358 * P, 100 * P], far);
-    assert_eq!(t.reason(), 9);
+fn a_session_starts_with_its_first_move() {
+    let t = T::new();
+    // One second before 09:30 the primary may still stand on a move from the night.
+    t.at(REGULAR_OPEN - 1);
+    t.all(150 * P, 150 * P, 150 * P);
+    t.sources[PRIMARY as usize].set_moved(&(REGULAR_OPEN - 5 * HOUR));
+    assert_eq!(t.nvda(), Ok(150 * P));
+    // At 09:30 it has to move again.
+    t.at(REGULAR_OPEN);
+    assert_eq!(t.nvda(), Err(NOT_TRADING));
+    t.at(REGULAR_OPEN + 40);
+    t.say(PRIMARY, 150 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
 }
 
 #[test]
-fn the_primary_down_in_regular_hours_backup_and_check_price() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    // Five minutes later only backup and check are confirmed.
-    t.wait(301);
-    t.set_dollar(P);
-    t.post_one(BACKUP, [358 * P, 151 * P]);
-    t.post_one(CHECK, [358 * P, 150 * P]);
-    let v = t.guard.verdict(&t.syms);
-    assert_eq!(v.reason, 0);
-    assert_eq!(v.prices.get(1), Some(151 * P));
-    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
+fn a_feed_that_stands_still_for_too_long_is_not_trading() {
+    let t = T::new();
+    t.at(EARLY_TS);
+    t.all(150 * P, 150 * P, 150 * P);
+    t.sources[PRIMARY as usize].set_moved(&(EARLY_TS - 12 * HOUR));
+    assert_eq!(t.nvda(), Ok(150 * P));
+    t.sources[PRIMARY as usize].set_moved(&(EARLY_TS - 12 * HOUR - 1));
+    assert_eq!(t.nvda(), Err(NOT_TRADING));
+}
+
+/// After a weekend each stock needs its own price from the new session, even once others moved.
+#[test]
+fn fridays_price_does_not_vote_on_sunday_night() {
+    let t = T::new();
+    t.at(REOPEN_TS + 60);
+    t.say(WITNESS, 150 * P);
+    t.say_at(PRIMARY, 150 * P, REOPEN_TS - 60);
+    t.sources[PRIMARY as usize].set_moved(&(REOPEN_TS + 30));
+    assert_eq!(t.nvda(), Err(STALE));
+    t.say(PRIMARY, 150 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+}
+
+/// The check feed only writes a price that moved half a percent. Once it is trading, yesterday's
+/// last price still holds.
+#[test]
+fn the_check_feeds_price_from_yesterday_votes_once_the_feed_trades() {
+    let t = T::new();
+    t.say_at(PRIMARY, 150 * P, STRETCH_OPEN - 1);
+    t.say(WITNESS, 150 * P);
+    t.say_at(CHECK, 150 * P, OPEN_TS - 20 * HOUR);
+    t.sources[CHECK as usize].set_moved(&(REGULAR_OPEN + 30));
+    assert_eq!(t.nvda(), Ok(150 * P));
+    assert_eq!(t.pick(), (CHECK, WITNESS, 0b110));
 }
 
 #[test]
-fn outside_regular_hours_primary_and_backup_must_both_agree() {
-    let mut t = T::new();
-    // Tuesday 19:00 New York: after-hours. The check feed holds the 16:00 price and does not vote.
-    t.wait(9 * 3600);
-    t.set_dollar(P);
-    t.post([358 * P, 103 * P], [358 * P, 100 * P], [358 * P, 103 * P]);
-    assert_eq!(t.reason(), 0);
-    assert_eq!(t.nvda_pick(), (PRIMARY, BACKUP, 0b011));
-    // A 20% after-hours move is fine while both markets carry it.
-    t.wait(1);
-    t.agree([358 * P, 120 * P]);
-    assert_eq!(t.reason(), 0);
-    // A 5% gap is refused even though the check agrees with the primary.
-    t.wait(1);
-    t.post([358 * P, 105 * P], [358 * P, 100 * P], [358 * P, 105 * P]);
-    assert_eq!(t.reason(), 9);
-    // The primary down: one vote left, so the price waits.
-    t.wait(301);
-    t.set_dollar(P);
-    t.post_one(BACKUP, [358 * P, 105 * P]);
-    assert_eq!(t.reason(), 5);
-    assert_eq!(t.nvda_pick().2, 0b010);
-    // Wednesday 09:30 New York: regular hours, backup and check vote again.
-    t.wait(14 * 3600 + 1800 - 302);
-    t.set_dollar(P);
-    t.post_one(BACKUP, [358 * P, 105 * P]);
-    t.post_one(CHECK, [358 * P, 104 * P]);
-    assert_eq!(t.reason(), 0);
-    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
+fn every_age_limit_holds_to_the_second() {
+    // Confirmed 300 seconds ago counts; 301 does not.
+    let t = T::new();
+    t.all(150 * P, 150 * P, 150 * P);
+    t.at(OPEN_TS + 300);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    t.at(OPEN_TS + 301);
+    assert_eq!(t.nvda(), Err(STALE));
+    // A signed price 26 hours old, and the witness's trade an hour old.
+    t.say(WITNESS, 150 * P);
+    t.say_at(CHECK, 150 * P, t.now() - 26 * HOUR);
+    t.sources[CHECK as usize].set_moved(&(t.now() - 1));
+    assert_eq!(t.nvda(), Ok(150 * P));
+    t.say_at(CHECK, 150 * P, t.now() - 26 * HOUR - 1);
+    assert_eq!(t.nvda(), Err(STALE));
+    t.say(CHECK, 150 * P);
+    t.say_at(WITNESS, 150 * P, t.now() - HOUR);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    t.say_at(WITNESS, 150 * P, t.now() - HOUR - 1);
+    assert_eq!(t.nvda(), Err(STALE));
 }
 
-// Monday 21 Dec 2026 09:30 New York (14:30 UTC): the regular session opens.
-const MON_0930: u64 = 1_797_863_400;
-
-/// Review PoC: Chainlink's Arbitrum equity feeds re-stamp the last close with a fresh round on
-/// their 24-hour heartbeat, weekends included. At 09:30 on Monday after an 8% gap down, a leaked
-/// primary key re-posts Friday's close: the backup disagrees, but the check still carries Friday's
-/// close under a fresh time and agreed with the primary, so the primary priced. A check round from
-/// before today's 09:30 open now sits out.
+/// A source with no price for a stock, or no contract at all, is a missing vote.
 #[test]
-fn a_heartbeat_of_fridays_close_does_not_vote_on_monday_morning() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    let friday = [358 * P, 150 * P];
-    // 8% lower.
-    let gapped = [329_36000000, 138 * P];
-    // Monday 09:00: the check feed's heartbeat round, still at Friday's close.
-    t.env.ledger().set_timestamp(MON_0930 - 1_800);
-    t.post_one(CHECK, friday);
-    let heartbeat = t.posts(friday, MON_0930 - 1_801, t.round);
-    // 09:30:05: the backup trades 8% lower; the leaked primary key posts Friday's close; the check
-    // relayer confirms its round is still the newest.
-    t.env.ledger().set_timestamp(MON_0930 + 5);
-    t.set_dollar(P);
-    t.post_one(BACKUP, gapped);
-    t.post_one(PRIMARY, friday);
-    t.check.post(&heartbeat);
-    let v = t.guard.verdict(&t.syms);
-    assert_eq!(v.reason, 9);
-    assert_eq!(t.nvda_pick().2, 0b011);
+fn a_source_that_cannot_answer_is_a_missing_vote() {
+    let t = T::new();
+    t.say(PRIMARY, 150 * P);
+    t.say(CHECK, 151 * P);
+    assert_eq!(t.pick(), (PRIMARY, CHECK, 0b101));
+    let t = T::with(|c| {
+        let nobody = Address::generate(c.clock.env());
+        c.witness = Some(nobody);
+    });
+    t.all(150 * P, 150 * P, 151 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    // None of the three: no price, and no failure.
+    let v = T::new();
+    let v = v.guard.verdict(&v.syms);
     assert_eq!(
-        t.guard.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::PriceMismatch)
+        (v.reason, v.prices.get(1), v.max_gap_bps),
+        (STALE, Some(0), u32::MAX)
     );
-    // 09:31: the first check round of the session carries the real price and outvotes the primary.
-    t.wait(55);
-    t.post_one(CHECK, gapped);
-    let v = t.guard.verdict(&t.syms);
-    assert_eq!(v.reason, 0);
-    assert_eq!(v.prices, vec![&t.env, 329_36000000, 138 * P]);
-    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, ALL));
 }
 
-/// The check votes from a round set at today's 09:30 open, not a second earlier.
-#[test]
-fn the_check_votes_only_with_a_round_from_todays_regular_session() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    // Wednesday 16 Dec: the primary is down; backup and check could price alone.
-    let wed_0930 = OPEN_TS + 84_600;
-    t.env.ledger().set_timestamp(wed_0930 - 1);
-    t.post_one(CHECK, [358 * P, 150 * P]); // set 09:29:58
-    let before_open = t.posts([358 * P, 150 * P], wed_0930 - 2, t.round);
-    t.env.ledger().set_timestamp(wed_0930 + 1);
-    t.set_dollar(P);
-    t.post_one(BACKUP, [358 * P, 150 * P]);
-    t.check.post(&before_open);
-    assert_eq!(t.reason(), 5);
-    assert_eq!(t.nvda_pick().2, 0b010);
-    // A round set at 09:30:00 exactly votes.
-    t.wait(1);
-    t.round += 1;
-    t.check
-        .post(&t.posts([358 * P, 150 * P], wed_0930, t.round));
-    assert_eq!(t.reason(), 0);
-    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
-    // On an early-close day the session still opens at 09:30: Thursday 24 Dec, 10:00.
-    let thu_1000 = OPEN_TS + 9 * 86_400;
-    t.env.ledger().set_timestamp(thu_1000);
-    t.set_dollar(P);
-    t.post_one(BACKUP, [358 * P, 150 * P]);
-    t.post_one(CHECK, [358 * P, 150 * P]);
-    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, 0b110));
+/// A source that answers with something that is no list of prices has no vote either.
+#[contract]
+struct Garbage;
+
+#[contractimpl]
+impl Garbage {
+    pub fn quotes(_env: Env, assets: Vec<Symbol>) -> Vec<Symbol> {
+        assets
+    }
+    pub fn moved_at(_env: Env) -> u64 {
+        OPEN_TS
+    }
 }
 
 #[test]
-fn refuses_a_backup_round_older_than_its_limit() {
-    let mut t = T::new();
-    t.wait(9 * 3600);
-    t.set_dollar(P);
-    t.agree([358 * P, 150 * P]);
-    let r = t.round;
-    // An hour of heartbeats on the backup without a trade, while the primary keeps moving.
-    t.wait(3_599);
-    t.set_dollar(P);
-    t.post_one(PRIMARY, [358 * P, 150 * P]);
-    t.backup
-        .post(&t.posts([358 * P, 150 * P], OPEN_TS + 9 * 3600 - 1, r));
-    assert_eq!(t.reason(), 0); // exactly an hour old
-    t.wait(2);
-    t.post_one(PRIMARY, [358 * P, 150 * P]);
-    t.backup
-        .post(&t.posts([358 * P, 150 * P], OPEN_TS + 9 * 3600 - 1, r));
-    assert_eq!(t.reason(), 5);
+fn a_source_that_answers_nonsense_is_a_missing_vote() {
+    let t = T::with(|c| {
+        let env = c.clock.env().clone();
+        c.witness = Some(env.register(Garbage, ()));
+    });
+    t.all(150 * P, 150 * P, 151 * P);
+    assert_eq!((t.nvda(), t.pick().2), (Ok(150 * P), 0b101));
+    let t = T::with(|c| {
+        let env = c.clock.env().clone();
+        c.primary = env.register(Garbage, ());
+    });
+    t.all(150 * P, 150 * P, 151 * P);
+    assert_eq!((t.nvda(), t.pick().2), (Ok(151 * P), 0b110));
+}
+
+/// A source that answers for fewer stocks than it was asked about has no vote on any.
+#[contract]
+struct Short;
+
+#[contractimpl]
+impl Short {
+    pub fn quotes(env: Env, assets: Vec<Symbol>) -> Vec<Quote> {
+        assert_eq!(assets.len(), 2);
+        let q = Quote {
+            price: 300 * P,
+            source_time: OPEN_TS - 1,
+            round: 1,
+            checked_at: OPEN_TS,
+        };
+        vec![&env, q]
+    }
+    pub fn moved_at(_env: Env) -> u64 {
+        OPEN_TS
+    }
 }
 
 #[test]
-fn refuses_with_only_one_confirmed_source() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    // Five minutes pass; only the primary relay is confirmed again (a heartbeat of the same round).
-    t.wait(301);
-    t.primary
-        .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
-    assert_eq!(t.reason(), 5);
-    assert_eq!(
-        t.guard.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::StalePrice)
-    );
-    assert_eq!(t.guard.lastprice(&nvda()), None);
-    // The backup is confirmed too: live again.
-    t.backup
-        .post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round));
-    assert_eq!(t.reason(), 0);
+fn a_source_that_answers_for_some_stocks_votes_on_none() {
+    let t = T::with(|c| {
+        let env = c.clock.env().clone();
+        c.witness = Some(env.register(Short, ()));
+    });
+    t.all(150 * P, 150 * P, 150 * P);
+    let fresh = t.guard.sources(&t.syms).iter().map(|p| p.fresh);
+    assert_eq!(std::vec::Vec::from_iter(fresh), [0b101, 0b101]);
+}
+
+/// A clock that does not say it is open is closed, whichever half of its answer says so.
+#[contract]
+struct OddClock;
+
+#[contractimpl]
+impl OddClock {
+    pub fn __constructor(env: Env, state: u32, stretch_open: u64) {
+        let s = MarketStatus {
+            state,
+            stretch_open,
+            closes_at: OPEN_TS + HOUR,
+            next_open: 0,
+            regular_open: REGULAR_OPEN,
+        };
+        env.storage().instance().set(&symbol_short!("s"), &s);
+    }
+    pub fn status(env: Env) -> MarketStatus {
+        env.storage().instance().get(&symbol_short!("s")).unwrap()
+    }
 }
 
 #[test]
-fn refuses_a_check_round_older_than_its_limit() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    let r = t.round;
-    // Two hours later the primary is down; the check relay only heartbeats its old round.
-    t.wait(7_200);
-    t.set_dollar(P);
-    t.post_one(BACKUP, [358 * P, 150 * P]);
-    t.check.post(&t.posts([358 * P, 150 * P], OPEN_TS - 1, r));
-    assert_eq!(t.reason(), 5);
+fn a_clock_has_to_say_open_and_since_when() {
+    for (state, since, reason) in [
+        (0u32, STRETCH_OPEN, 0),
+        (1, STRETCH_OPEN, Error::MarketClosed as u32),
+        (0, 0, Error::MarketClosed as u32),
+    ] {
+        let t = T::with(|c| {
+            let env = c.clock.env().clone();
+            c.clock = env.register(OddClock, (state, since));
+        });
+        t.all(150 * P, 150 * P, 150 * P);
+        assert_eq!(t.reason(), reason, "{state} {since}");
+    }
+}
+
+/// A dollar oracle that counts in another number of decimals, as Reflector does with 14.
+#[contract]
+struct FineDollar;
+
+#[contractimpl]
+impl FineDollar {
+    pub fn __constructor(env: Env, price: i128, decimals: u32) {
+        let s = env.storage().instance();
+        s.set(&symbol_short!("p"), &price);
+        s.set(&symbol_short!("d"), &decimals);
+    }
+    pub fn lastprice(env: Env, _asset: Asset) -> Option<PriceData> {
+        Some(PriceData {
+            price: env.storage().instance().get(&symbol_short!("p")).unwrap(),
+            timestamp: env.ledger().timestamp(),
+        })
+    }
+    pub fn decimals(env: Env) -> u32 {
+        env.storage().instance().get(&symbol_short!("d")).unwrap()
+    }
 }
 
 #[test]
-fn a_relay_without_a_quote_is_a_missing_vote() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    // A guard whose backup relay never posted these stocks still prices from primary and check.
-    let mut c = t.guard.config();
-    c.backup = t.env.register(
-        PriceRelay,
+fn a_dollar_is_a_dollar_in_any_decimals() {
+    let off = Error::DollarOffPeg as u32;
+    for (price, decimals, reason, read) in [
+        (99_000_000_000_000i128, 14u32, 0, 99_000_000),
+        (97_000_000_000_000, 14, off, 97_000_000),
+        (100_000_000, 8, 0, 100_000_000),
+        (99, 2, 0, 99_000_000),
+        (97, 2, off, 97_000_000),
+        (1, 0, 0, 100_000_000),
+        // A scale nobody can use is no price, not a failure.
+        (1, 60, STALE, 0),
+        (i128::MAX, 2, STALE, 0),
+    ] {
+        let t = T::with(|c| {
+            let env = c.clock.env().clone();
+            let DollarRule::Checked(d) = &mut c.dollar else {
+                unreachable!()
+            };
+            d.oracle = env.register(FineDollar, (price, decimals));
+        });
+        t.all(150 * P, 150 * P, 150 * P);
+        assert_eq!(t.reason(), reason, "{price} with {decimals}");
+        assert_eq!(t.guard.dollar().unwrap().price, read);
+    }
+}
+
+/// Of a basket, a verdict's times are those of its oldest price, wherever it stands in the list.
+#[test]
+fn the_oldest_price_of_a_basket_counts_first_or_last() {
+    let both = |reverse: bool| {
+        let t = T::new();
+        let say = |s: u32, asset: Symbol, time: u64| {
+            t.sources[s as usize].post(&vec![
+                &t.env,
+                Post {
+                    asset,
+                    price: 150 * P,
+                    source_time: time,
+                    round: 1,
+                },
+            ]);
+        };
+        let (aapl, nvda) = (symbol_short!("AAPL"), symbol_short!("NVDA"));
+        // Confirmed at -40, -30, -20 and -10 seconds, by source and stock.
+        for (ago, s, asset) in [
+            (40, CHECK, aapl.clone()),
+            (30, PRIMARY, aapl.clone()),
+            (20, CHECK, nvda.clone()),
+            (10, PRIMARY, nvda.clone()),
+        ] {
+            t.at(OPEN_TS - ago);
+            say(s, asset, OPEN_TS - 100 - ago);
+        }
+        t.at(OPEN_TS);
+        let v = t.guard.verdict(&match reverse {
+            true => vec![&t.env, nvda, aapl],
+            false => vec![&t.env, aapl, nvda],
+        });
+        assert_eq!(v.reason, 0);
         (
-            t.admin.clone(),
-            t.relayers[1].clone(),
-            String::from_str(&t.env, "empty"),
-            t.syms.clone(),
-            2_000u32,
-        ),
-    );
-    let g = PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)));
-    assert_eq!(g.verdict(&t.syms).reason, 0);
-    assert_eq!(g.sources(&t.syms).get(1).unwrap().check, CHECK);
-}
-
-#[test]
-fn a_rotated_relay_loses_its_vote_and_two_stop_every_price() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    assert_eq!(t.reason(), 0);
-    let other = Address::generate(&t.env);
-    t.check.set_relayer(&other);
-    assert_eq!((t.reason(), t.nvda_pick()), (0, (PRIMARY, BACKUP, 0b011)));
-    // A raised move limit counts the same way.
-    t.backup.set_max_move_bps(&3_000);
-    assert_eq!(t.reason(), 20);
-    assert_eq!(
-        t.guard.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::RelayChanged)
-    );
-    t.check.set_relayer(&t.relayers[2]);
-    assert_eq!(t.reason(), 0);
-    t.backup.set_max_move_bps(&2_000);
-    assert_eq!(t.nvda_pick().2, ALL);
-}
-
-#[test]
-fn refuses_when_usdc_leaves_its_peg() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    // 2% exactly passes; $0.97 is refused.
-    t.wait(1);
-    t.set_dollar(98_000_000);
-    assert_eq!(t.reason(), 0);
-    t.wait(1);
-    t.set_dollar(97_000_000);
-    assert_eq!(t.reason(), 19);
-    assert_eq!(t.guard.dollar().unwrap().depeg_bps, 300);
-    assert_eq!(
-        t.guard.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::DollarOffPeg)
-    );
-    assert_eq!(t.guard.lastprice(&nvda()), None);
-    // Above the peg counts the same way.
-    t.wait(1);
-    t.set_dollar(103_000_000);
-    assert_eq!(t.reason(), 19);
-    t.wait(1);
-    t.set_dollar(100_100_000);
-    assert_eq!(t.reason(), 0);
-}
-
-#[test]
-fn refuses_without_a_recent_dollar_price() {
-    let mut t = T::new();
-    // An hour later the stock prices are fresh, but the dollar price is from the start.
-    t.wait(3_601);
-    t.agree([358 * P, 150 * P]);
-    assert_eq!(t.reason(), 5);
-    t.set_dollar(P);
-    assert_eq!(t.reason(), 0);
-}
-
-#[test]
-fn refuses_while_the_market_is_closed_and_prices_from_before_the_reopening() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    let heartbeat = |t: &T| {
-        let posts = t.posts([358 * P, 150 * P], OPEN_TS - 1, t.round);
-        t.primary.post(&posts);
-        t.backup.post(&posts);
-        t.check.post(&posts);
+            (v.oldest_source, v.check_oldest_source),
+            (v.primary_confirmed, v.oldest_confirmed),
+        )
     };
-    t.env.ledger().set_timestamp(SAT_TS);
-    heartbeat(&t);
+    let want = ((OPEN_TS - 130, OPEN_TS - 140), (OPEN_TS - 30, OPEN_TS - 40));
+    assert_eq!((both(false), both(true)), (want, want));
+}
+
+/// Too few prices is said to be that, and not a market that stands still, when the only source
+/// standing still is the witness.
+#[test]
+fn a_witness_standing_still_is_not_the_exchange_standing_still() {
+    let t = T::new();
+    t.at(EARLY_TS);
+    t.say(WITNESS, 150 * P);
+    t.sources[WITNESS as usize].set_moved(&(STRETCH_OPEN - 1));
+    assert_eq!(t.reason(), STALE);
+    t.say(PRIMARY, 150 * P);
+    t.sources[PRIMARY as usize].set_moved(&(STRETCH_OPEN - 1));
+    assert_eq!(t.reason(), NOT_TRADING);
+}
+
+/// A price from the second the week's session opened is this session's, a second before is not, for
+/// the witness as for the signed feed.
+#[test]
+fn a_session_starts_to_the_second() {
+    let t = T::new();
+    t.at(REOPEN_TS + 60);
+    let both = |primary: u64, witness: u64| {
+        t.say_at(PRIMARY, 150 * P, primary);
+        t.say_at(WITNESS, 150 * P, witness);
+        for s in [PRIMARY, WITNESS] {
+            t.sources[s as usize].set_moved(&REOPEN_TS);
+        }
+        t.pick().2
+    };
+    assert_eq!(both(REOPEN_TS, REOPEN_TS), 0b11);
+    assert_eq!(both(REOPEN_TS - 1, REOPEN_TS), 0b10);
+    assert_eq!(both(REOPEN_TS, REOPEN_TS - 1), 0b01);
+}
+
+#[test]
+fn a_new_guard_stays_a_month_without_being_used() {
+    use soroban_sdk::testutils::storage::Instance as _;
+    let t = T::new();
+    let read = || t.env.storage().instance().get_ttl();
+    assert_eq!(t.env.as_contract(&t.guard.address, read), 500_000);
+}
+
+#[test]
+fn one_bad_stock_stops_a_basket_but_not_the_others() {
+    let t = T::new();
+    t.all(150 * P, 160 * P, 170 * P);
+    assert_eq!(t.reason(), MISMATCH);
+    assert_eq!(t.guard.lastprice(&nvda()), None);
+    let aapl = t.guard.lastprice(&Asset::Other(symbol_short!("AAPL")));
+    assert_eq!(aapl.map(|p| p.price), Some(300 * P));
+}
+
+#[test]
+fn a_closed_market_has_no_price() {
+    let t = T::new();
+    t.all(150 * P, 150 * P, 150 * P);
+    t.at(SAT_TS);
+    t.say(WITNESS, 150 * P);
     let v = t.guard.verdict(&t.syms);
-    assert_eq!((v.reason, v.market.state), (4, 1));
-    assert_eq!(v.market.next_open, REOPEN_TS);
     assert_eq!(
-        t.guard.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::MarketClosed)
+        (v.reason, v.market.state, v.market.next_open),
+        (4, 1, REOPEN_TS)
     );
     assert_eq!(t.guard.lastprice(&nvda()), None);
-    // After the reopening, Friday's price is confirmed again but still refused: it is not from
-    // this session.
-    t.env.ledger().set_timestamp(REOPEN_TS + 60);
-    heartbeat(&t);
-    assert_eq!(t.reason(), 5);
-    // The first round of the new session passes, with a dollar price from this session too.
-    t.wait(1);
-    t.set_dollar(P);
-    t.agree([359 * P, 151 * P]);
-    assert_eq!(t.reason(), 0);
+    assert_eq!(
+        t.guard.try_checked_prices(&t.syms).unwrap_err(),
+        Ok(Error::MarketClosed.into())
+    );
 }
 
 #[test]
-fn a_guard_without_pins_or_dollar_check_ignores_both() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    let mut c = t.guard.config();
-    c.pins = RelayPins::Unpinned;
-    c.dollar = DollarRule::Unchecked;
-    let plain = PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)));
-    t.check.set_relayer(&Address::generate(&t.env));
-    t.backup.set_relayer(&Address::generate(&t.env));
-    t.wait(1);
-    t.set_dollar(85_000_000);
-    assert_eq!(t.reason(), 20);
-    assert_eq!(plain.verdict(&t.syms).reason, 0);
-    assert_eq!(plain.dollar(), None);
+fn a_dollar_off_its_peg_stops_every_price() {
+    let t = T::new();
+    t.all(150 * P, 150 * P, 150 * P);
+    let reason = |price| {
+        t.usdc(price);
+        t.reason()
+    };
+    assert_eq!(reason(98_000_000), 0);
+    assert_eq!(reason(97_990_000), Error::DollarOffPeg as u32);
+    assert_eq!(reason(102_040_000), 0);
+    assert_eq!(reason(102_060_000), Error::DollarOffPeg as u32);
+    assert_eq!(t.guard.dollar().unwrap().depeg_bps, 201);
+    // No price, or one that cannot be scaled, is a missing dollar price, never a failure.
+    for bad in [0, -1] {
+        assert_eq!(reason(bad), STALE);
+    }
+    t.usdc(P);
+    t.env.ledger().set_timestamp(OPEN_TS + HOUR + 1);
+    t.all(150 * P, 150 * P, 150 * P);
+    assert_eq!(t.reason(), STALE);
 }
 
 #[test]
-fn only_tickers_are_priced() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    let a = Asset::Stellar(Address::generate(&t.env));
-    assert_eq!(t.guard.lastprice(&a), None);
-    assert_eq!(t.guard.price(&a, &(OPEN_TS - 1)), None);
-    assert_eq!(t.guard.prices(&a, &5), None);
+fn a_guard_without_a_dollar_check_ignores_the_dollar() {
+    let t = T::with(|c| c.dollar = DollarRule::Unchecked);
+    t.all(150 * P, 150 * P, 150 * P);
+    t.usdc(50_000_000);
+    assert_eq!((t.reason(), t.guard.dollar()), (0, None));
 }
 
-/// SEP-40 asks for `price` and `prices` too. The guard keeps no history, so they answer from the
-/// current price, and only while it passes.
 #[test]
-fn sep40_price_and_prices_answer_from_the_current_price() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
+fn sep40_answers_from_the_current_price() {
+    let t = T::new();
+    t.all(150 * P, 150 * P, 150 * P);
     let now = PriceData {
         price: 150 * P,
         timestamp: OPEN_TS - 1,
     };
+    assert_eq!(t.guard.lastprice(&nvda()), Some(now.clone()));
     assert_eq!(t.guard.prices(&nvda(), &5), Some(vec![&t.env, now.clone()]));
     assert_eq!(t.guard.prices(&nvda(), &0), None);
     assert_eq!(t.guard.price(&nvda(), &(OPEN_TS - 1)), Some(now));
-    assert_eq!(t.guard.price(&nvda(), &(OPEN_TS - 1 - 300)), None);
-    t.env.ledger().set_timestamp(SAT_TS);
-    assert_eq!(t.guard.prices(&nvda(), &5), None);
-    assert_eq!(t.guard.price(&nvda(), &(OPEN_TS - 1)), None);
+    assert_eq!(t.guard.price(&nvda(), &(OPEN_TS - 900)), None);
+    let token = Asset::Stellar(Address::generate(&t.env));
+    assert_eq!(t.guard.lastprice(&token), None);
+    assert_eq!((t.guard.decimals(), t.guard.resolution()), (8, 300));
+    assert_eq!(t.guard.base(), Asset::Other(symbol_short!("USD")));
+    assert_eq!(t.guard.assets().len(), 0); // what the primary lists: the test feed lists nothing
 }
 
-fn bad_cfg(change: impl Fn(&mut GuardConfig, &Address)) {
-    let env = Env::default();
-    let a = Address::generate(&env);
-    let (p, b, c) = (
-        Address::generate(&env),
-        Address::generate(&env),
-        Address::generate(&env),
-    );
-    let relayers = [
-        Address::generate(&env),
-        Address::generate(&env),
-        Address::generate(&env),
+/// A price so far off that the gap does not fit a number is a disagreement, not a failure.
+#[test]
+fn absurd_prices_are_disagreements() {
+    let t = T::new();
+    t.all(i128::MAX, 1, i128::MAX / 2);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    t.all(i128::MAX, 150 * P, 150 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    t.all(0, -5, 150 * P);
+    assert_eq!(t.nvda(), Err(STALE));
+    assert_eq!(gap_bps(i128::MAX, 1), u32::MAX);
+}
+
+#[test]
+fn a_guard_that_could_not_do_its_job_cannot_be_deployed() {
+    type Change = fn(&mut GuardConfig);
+    let bad: [(&str, Change); 14] = [
+        ("no gap", |c| c.max_gap_bps = 0),
+        ("gap over 100%", |c| c.max_gap_bps = 10_001),
+        ("no confirmation age", |c| c.max_age = 0),
+        ("no signed age", |c| c.signed_max_age = 0),
+        ("no witness age", |c| c.witness_max_age = 0),
+        ("no still limit", |c| c.max_still = 0),
+        ("primary checks itself", |c| c.check = c.primary.clone()),
+        ("primary is the witness", |c| {
+            c.witness = Some(c.primary.clone())
+        }),
+        ("check is the witness", |c| {
+            c.witness = Some(c.check.clone())
+        }),
+        ("primary is both", |c| c.primary = c.check.clone()),
+        ("no depeg limit", |c| dollar(c).max_depeg_bps = 0),
+        ("depeg over 100%", |c| dollar(c).max_depeg_bps = 10_001),
+        ("no dollar age", |c| dollar(c).max_age = 0),
+        ("all of it", |c| {
+            c.max_age = 0;
+            c.max_still = 0;
+        }),
     ];
-    let mut cfg = cfg(&env, &p, &b, &c, &relayers, &a);
-    change(&mut cfg, &p);
-    env.register(PriceGuard, (cfg,));
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn a_relay_cannot_back_up_itself() {
-    bad_cfg(|c, p| c.backup = p.clone());
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn a_relay_cannot_check_itself() {
-    bad_cfg(|c, p| c.check = p.clone());
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn backup_and_check_must_differ() {
-    bad_cfg(|c, _| c.check = c.backup.clone());
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn a_zero_gap_limit_is_refused() {
-    bad_cfg(|c, _| c.max_gap_bps = 0);
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn a_zero_backup_age_is_refused() {
-    bad_cfg(|c, _| c.backup_max_age = 0);
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn a_zero_depeg_limit_is_refused() {
-    bad_cfg(|c, _| {
-        if let DollarRule::Checked(d) = &mut c.dollar {
-            d.max_depeg_bps = 0;
-        }
-    });
-}
-
-/// The pins of a pinned config, to change one field.
-fn pins(c: &mut GuardConfig) -> &mut Pins {
-    match &mut c.pins {
-        RelayPins::Pinned(p) => p,
-        RelayPins::Unpinned => panic!("pinned config expected"),
-    }
-}
-
-#[test]
-fn bad_cfg_accepts_three_distinct_relayers() {
-    // The base config of `bad_cfg` deploys: the refusals below come from the one change each.
-    bad_cfg(|_, _| {});
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn primary_and_backup_need_different_relayer_keys() {
-    bad_cfg(|c, _| {
-        let p = pins(c);
-        p.backup_relayer = p.primary_relayer.clone();
-    });
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn primary_and_check_need_different_relayer_keys() {
-    bad_cfg(|c, _| {
-        let p = pins(c);
-        p.check_relayer = p.primary_relayer.clone();
-    });
-}
-
-#[test]
-#[should_panic(expected = "Error(Contract, #1)")]
-fn backup_and_check_need_different_relayer_keys() {
-    bad_cfg(|c, _| {
-        let p = pins(c);
-        p.check_relayer = p.backup_relayer.clone();
-    });
-}
-
-#[test]
-fn an_unpinned_guard_needs_no_relayer_keys() {
-    // Without pins nothing is compared, so there is nothing to keep distinct.
-    let env = Env::default();
-    let a = Address::generate(&env);
-    let mut c = cfg(
-        &env,
-        &Address::generate(&env),
-        &Address::generate(&env),
-        &Address::generate(&env),
-        &[a.clone(), a.clone(), a.clone()],
-        &a,
-    );
-    c.pins = RelayPins::Unpinned;
-    env.register(PriceGuard, (c,));
-}
-
-#[test]
-fn each_relay_is_compared_with_its_own_pin() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    assert_eq!(t.nvda_pick().2, ALL);
-    // The relayers of primary and check swapped: each is a pinned key, but not its relay's.
-    t.primary.set_relayer(&t.relayers[2]);
-    t.check.set_relayer(&t.relayers[0]);
-    assert_eq!(t.reason(), 20);
-    assert_eq!(t.nvda_pick().2, 0b010);
-    t.primary.set_relayer(&t.relayers[0]);
-    t.check.set_relayer(&t.relayers[2]);
-    assert_eq!((t.reason(), t.nvda_pick().2), (0, ALL));
-}
-
-#[test]
-fn a_rotated_relay_loses_only_its_own_vote() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    // The backup relay handed to the primary's key: one key would now post two relays, so the
-    // backup loses its vote. Primary and check still vote and price.
-    t.backup.set_relayer(&t.relayers[0]);
-    assert_eq!(t.reason(), 0);
-    assert_eq!(t.nvda_pick(), (PRIMARY, CHECK, 0b101));
-    // The same for a key nobody pinned: only that relay's vote goes.
-    t.backup.set_relayer(&Address::generate(&t.env));
-    assert_eq!(t.nvda_pick(), (PRIMARY, CHECK, 0b101));
-    // Outside regular hours the check does not vote, so one rotated relay is enough to stop.
-    t.wait(9 * 3600);
-    t.set_dollar(P);
-    t.agree([358 * P, 150 * P]);
-    assert_eq!(t.reason(), 20);
-    t.backup.set_relayer(&t.relayers[1]);
-    assert_eq!((t.reason(), t.nvda_pick()), (0, (PRIMARY, BACKUP, 0b011)));
-}
-
-#[test]
-fn one_compromised_key_cannot_price_alone() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    // The primary key posts NVDA 10% high. Backup and check agree with each other: the stolen
-    // key's price is outvoted and never used.
-    t.wait(1);
-    t.post_one(PRIMARY, [358 * P, 165 * P]);
-    t.post_one(BACKUP, [358 * P, 150 * P]);
-    t.post_one(CHECK, [358 * P, 150 * P]);
-    assert_eq!(t.reason(), 0);
-    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, ALL));
-    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
-    // The other two relays go quiet: the stolen key is the only vote left, and one vote never
-    // prices.
-    t.wait(301);
-    t.set_dollar(P);
-    t.post_one(PRIMARY, [358 * P, 165 * P]);
-    assert_eq!(t.reason(), 5);
-    assert_eq!(t.nvda_pick().2, 0b001);
-    assert_eq!(t.guard.lastprice(&nvda()), None);
-    // Its key cannot post to another relay: each relay takes posts from its own relayer only.
-    let posts = t.posts([358 * P, 165 * P], t.now() - 1, t.round + 1);
-    let signed_by = |key: &Address| {
-        t.env.mock_auths(&[MockAuth {
-            address: key,
-            invoke: &MockAuthInvoke {
-                contract: &t.backup.address,
-                fn_name: "post",
-                args: (posts.clone(),).into_val(&t.env),
-                sub_invokes: &[],
-            },
-        }]);
-    };
-    signed_by(&t.relayers[0]);
-    assert!(t.backup.try_post(&posts).is_err());
-    // The same post signed by the backup's own key is accepted: the refusal above was the key.
-    signed_by(&t.relayers[1]);
-    assert!(t.backup.try_post(&posts).is_ok());
-    t.env.mock_all_auths();
-    // While only two sources vote, a price inside the gap does count: the residual is a bias of at
-    // most `max_gap_bps` when its relay is the first of the two. Tuesday 17:00 New York.
-    t.env.ledger().set_timestamp(OPEN_TS + 7 * 3_600);
-    t.set_dollar(P);
-    t.agree([358 * P, 150 * P]);
-    t.wait(1);
-    t.post_one(PRIMARY, [358 * P, 154 * P]);
-    assert_eq!(t.reason(), 0);
-    let pick = t.nvda_pick();
-    assert_eq!((pick.0, pick.1), (PRIMARY, BACKUP));
-    assert!(t.guard.verdict(&t.syms).gaps.get(1).unwrap() <= 300);
-}
-
-/// Review PoC: the primary's key alone pumped NVDA into the range where the guard's gap no
-/// longer fits an i128, and every `verdict`, `prices` and `lastprice` then failed with `Overflow`
-/// although backup and check were fresh and agreed. A relay now changes a price once per ledger
-/// and never above `MAX_PRICE`, and the other two sources keep pricing.
-#[test]
-fn one_key_pumping_its_relay_cannot_halt_the_guard() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    let mut price = 150 * P;
-    let mut ledgers = 0;
-    // +20% (the relays' limit) in every ledger, until the primary's relay refuses.
-    while ledgers < 1_000 {
-        t.wait(5);
-        t.round += 1;
-        let next = price * 12 / 10;
-        let pump = vec![
-            &t.env,
-            Post {
-                asset: symbol_short!("NVDA"),
-                price: next,
-                source_time: t.now() - 1,
-                round: t.round,
-            },
-        ];
-        if t.primary.try_post(&pump).is_err() {
-            break;
-        }
-        price = next;
-        ledgers += 1;
-    }
-    assert!(
-        price <= orbit7_oracle::MAX_PRICE && ledgers > 50,
-        "{price} {ledgers}"
-    );
-    // The honest relays stay fresh and agree.
-    t.post_one(BACKUP, [358 * P, 150 * P]);
-    t.post_one(CHECK, [358 * P, 150 * P]);
-    let v = t.guard.verdict(&t.syms);
-    assert_eq!(v.reason, 0);
-    assert_eq!(v.prices, vec![&t.env, 358 * P, 150 * P]);
-    assert_eq!(t.nvda_pick(), (BACKUP, CHECK, ALL));
-    assert_eq!(t.guard.checked_prices(&t.syms), v.prices);
-    assert_eq!(t.guard.lastprice(&nvda()).unwrap().price, 150 * P);
-}
-
-/// A relay that serves whatever quotes it was given, including prices a real relay refuses
-/// (above `orbit7_oracle::MAX_PRICE`): the guard must stand on its own against any input.
-#[soroban_sdk::contract]
-struct RawRelay;
-
-#[soroban_sdk::contractimpl]
-impl RawRelay {
-    /// `prices`: AAPL's and NVDA's.
-    pub fn __constructor(env: Env, relayer: Address, prices: Vec<i128>) {
-        env.storage().instance().set(&0u32, &relayer);
-        env.storage().instance().set(&1u32, &prices);
-    }
-
-    pub fn quotes(env: Env, assets: Vec<Symbol>) -> Vec<Quote> {
-        let prices: Vec<i128> = env.storage().instance().get(&1u32).unwrap();
-        let now = env.ledger().timestamp();
-        let mut out = Vec::new(&env);
-        for a in assets.iter() {
-            out.push_back(Quote {
-                price: prices.get((a == symbol_short!("NVDA")) as u32).unwrap(),
-                source_time: now - 1,
-                round: 1,
-                checked_at: now,
-            });
-        }
-        out
-    }
-
-    pub fn assets(env: Env) -> Vec<Asset> {
-        vec![&env, Asset::Other(symbol_short!("AAPL"))]
-    }
-
-    pub fn relayer(env: Env) -> Address {
-        env.storage().instance().get(&0u32).unwrap()
-    }
-
-    pub fn max_move_bps(_env: Env) -> u32 {
-        2_000
-    }
-}
-
-/// A guard over three `RawRelay`s holding these prices for AAPL and NVDA, in regular hours.
-fn raw_guard(t: &T, prices: [[i128; 2]; 3]) -> PriceGuardClient<'static> {
-    let mut c = t.guard.config();
-    let relays = prices.map(|p| {
-        t.env.register(
-            RawRelay,
-            (Address::generate(&t.env), vec![&t.env, p[0], p[1]]),
-        )
-    });
-    c.primary = relays[0].clone();
-    c.backup = relays[1].clone();
-    c.check = relays[2].clone();
-    c.pins = RelayPins::Unpinned;
-    PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)))
-}
-
-/// Found by fuzzing (`fuzz/fuzz_targets/gap.rs`): a gap too large to compute in i128. Such a
-/// pair simply does not agree: it never stops the guard, so the other pairs still vote.
-/// (It used to fail every read with `Overflow`; see `one_key_pumping_its_relay_cannot_halt_the_guard`.)
-#[test]
-fn a_gap_too_large_to_compute_is_a_disagreement() {
-    // Of the larger price, so the same both ways round.
-    assert_eq!(crate::gap_bps(100 * P, 97 * P), 300);
-    assert_eq!(crate::gap_bps(97 * P, 100 * P), 300);
-    assert_eq!(crate::gap_bps(i128::MAX / 2, 1), u32::MAX);
-    assert_eq!(crate::gap_bps(0, 0), u32::MAX);
-    assert_eq!(checked_gap_bps(i128::MAX / 2, 1), None);
-    assert_eq!(checked_gap_bps(i128::MIN, 1), None);
-    let t = T::new();
-    let huge = [[i128::MAX / 2, 150 * P], [1, 150 * P], [1, 150 * P]];
-    let g = raw_guard(&t, huge);
-    // Regular hours: backup and check agree on AAPL and price it; the primary is outvoted.
-    let v = g.verdict(&t.syms);
-    assert_eq!(v.reason, 0);
-    assert_eq!(v.prices, vec![&t.env, 1, 150 * P]);
-    assert_eq!(g.sources(&t.syms).get(0).unwrap().price, BACKUP);
-    assert_eq!(g.checked_prices(&t.syms), v.prices);
-    let aapl = Asset::Other(symbol_short!("AAPL"));
-    assert_eq!(g.lastprice(&aapl).unwrap().price, 1);
-    assert_eq!(g.lastprice(&nvda()).unwrap().price, 150 * P);
-    // After hours only primary and backup vote: no pair agrees, so AAPL is held, not a failure.
-    t.wait(9 * 3600);
-    t.set_dollar(P);
-    let g = raw_guard(&t, huge);
-    let v = g.verdict(&t.syms);
-    assert_eq!((v.reason, v.max_gap_bps), (9, u32::MAX));
-    assert_eq!(
-        g.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::PriceMismatch)
-    );
-    assert_eq!(g.lastprice(&aapl), None);
-    assert_eq!(g.lastprice(&nvda()).unwrap().price, 150 * P);
-}
-
-/// A SEP-40 dollar oracle with a fixed price and any number of decimals.
-#[soroban_sdk::contract]
-struct OddDollar;
-
-#[soroban_sdk::contractimpl]
-impl OddDollar {
-    pub fn __constructor(env: Env, decimals: u32) {
-        env.storage().instance().set(&0u32, &decimals);
-    }
-
-    pub fn lastprice(env: Env, _asset: Asset) -> Option<PriceData> {
-        Some(PriceData {
-            price: 100_000_000,
-            timestamp: env.ledger().timestamp(),
-        })
-    }
-
-    pub fn decimals(env: Env) -> u32 {
-        env.storage().instance().get(&0u32).unwrap()
-    }
-}
-
-/// A dollar oracle that fails, or answers a price that cannot be scaled, holds every price
-/// (`StalePrice`). It never makes the guard itself fail.
-#[test]
-fn a_broken_dollar_oracle_holds_prices_and_never_fails_the_guard() {
-    let mut t = T::new();
-    t.agree([358 * P, 150 * P]);
-    let with_dollar = |oracle: Address| {
-        let mut c = t.guard.config();
-        if let DollarRule::Checked(d) = &mut c.dollar {
-            d.oracle = oracle;
-        }
-        PriceGuardClient::new(&t.env, &t.env.register(PriceGuard, (c,)))
-    };
-    // A contract with no `lastprice` at all.
-    let g = with_dollar(t.env.register(MarketClock, ()));
-    assert_eq!(g.verdict(&t.syms).reason, 5);
-    assert_eq!(
-        g.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::StalePrice)
-    );
-    assert_eq!(g.lastprice(&nvda()), None);
-    assert_eq!(g.dollar().unwrap().depeg_bps, u32::MAX);
-    // 60 decimals: the price does not fit once scaled.
-    let g = with_dollar(t.env.register(OddDollar, (60u32,)));
-    assert_eq!(g.verdict(&t.syms).reason, 5);
-    assert_eq!(g.dollar().unwrap().price, 0);
-    // 8 decimals: the same oracle is fine.
-    let g = with_dollar(t.env.register(OddDollar, (8u32,)));
-    assert_eq!(g.verdict(&t.syms).reason, 0);
-}
-
-/// A huge gap that can still be computed is close to 100% and is refused as a mismatch.
-#[test]
-fn a_huge_but_computable_gap_is_refused() {
-    let t = T::new();
-    let g = raw_guard(
-        &t,
-        [
-            [100_000_000_000_000 * P, 150 * P],
-            [1, 150 * P],
-            [2, 150 * P],
-        ],
-    );
-    let v = g.verdict(&t.syms);
-    assert_eq!((v.reason, v.max_gap_bps), (9, 9_999));
-    assert_eq!(
-        g.try_checked_prices(&t.syms).unwrap_err(),
-        err(Error::PriceMismatch)
-    );
-}
-
-/// Review PoC: the gap used to be a share of the other source's price, so two sources that agreed
-/// at the limit stopped agreeing when a third, wrong one made the other of them the median.
-#[test]
-fn a_wrong_third_source_cannot_break_a_pair_that_agrees() {
-    for wrong in [1, 50, 90, 116, 1_000_000] {
-        for (x, y) in [(100, 97), (97, 100)] {
-            for nvda in [[wrong, x, y], [x, wrong, y], [x, y, wrong]] {
-                let mut t = T::new();
-                let [a, b, c] = nvda.map(|p| [358 * P, p * P]);
-                t.post(a, b, c);
-                assert_eq!(t.reason(), 0, "{nvda:?}");
-            }
+    fn dollar(c: &mut GuardConfig) -> &mut DollarCheck {
+        match &mut c.dollar {
+            DollarRule::Checked(d) => d,
+            DollarRule::Unchecked => unreachable!(),
         }
     }
+    for (what, change) in bad {
+        let r = std::panic::catch_unwind(|| T::with(change));
+        let e = r.err().unwrap_or_else(|| panic!("deployed with {what}"));
+        let text = e.downcast_ref::<std::string::String>().unwrap();
+        assert!(text.contains("Error(Contract, #1)"), "{what}: {text}");
+    }
+    // Without a witness its age limit means nothing.
+    T::with(|c| {
+        c.witness = None;
+        c.witness_max_age = 0;
+    });
 }

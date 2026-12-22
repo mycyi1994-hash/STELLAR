@@ -1,0 +1,10 @@
+[package]
+name = "orbit7-test-feed"
+description = "Tests only: a price source that says whatever a test tells it to"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+soroban-sdk = { workspace = true }

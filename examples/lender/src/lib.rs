@@ -1,0 +1,129 @@
+//! Example: a lender that takes tokenized stock as collateral, priced with PriceGuard.
+//!
+//! The two lines that matter are the trait and the call in `value`. While the guard refuses, that
+//! call fails with the reason, so nobody borrows against a wrong price and nobody is liquidated at
+//! one. Paying back needs no price and always works.
+//!
+//! It lends out of its own balance and charges no interest. Copy it to start, not to ship.
+#![no_std]
+
+use soroban_sdk::{
+    contract, contractclient, contracterror, contractimpl, contracttype, panic_with_error,
+    symbol_short, token::TokenClient, vec, Address, Env, Symbol, Vec,
+};
+
+#[contractclient(name = "GuardClient")]
+pub trait Guard {
+    fn checked_prices(env: Env, assets: Vec<Symbol>) -> Vec<i128>;
+}
+
+#[contracterror]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
+#[repr(u32)]
+pub enum Error {
+    NoLoan = 101,
+    TooMuch = 102,
+    Healthy = 103,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Terms {
+    pub guard: Address,
+    pub ticker: Symbol,
+    /// One token stands for one share. Both tokens have 7 decimals.
+    pub stock: Address,
+    pub dollar: Address,
+    /// The most a loan may be when it is taken, and before anyone may liquidate it, in percent of
+    /// the collateral's value.
+    pub borrow: i128,
+    pub liquidate: i128,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct Loan {
+    pub shares: i128,
+    pub owed: i128,
+}
+
+fn terms(env: &Env) -> Terms {
+    env.storage()
+        .instance()
+        .get(&symbol_short!("terms"))
+        .unwrap()
+}
+
+fn loan(env: &Env, who: &Address) -> Loan {
+    env.storage().persistent().get(who).unwrap_or_default()
+}
+
+/// What the shares are worth now, in dollars, or the guard's reason as a contract error.
+fn value(env: &Env, t: &Terms, shares: i128) -> i128 {
+    let price = GuardClient::new(env, &t.guard).checked_prices(&vec![env, t.ticker.clone()]);
+    shares * price.get_unchecked(0) / 100_000_000
+}
+
+#[contract]
+pub struct Lender;
+
+#[contractimpl]
+impl Lender {
+    pub fn __constructor(env: Env, terms: Terms) {
+        env.storage()
+            .instance()
+            .set(&symbol_short!("terms"), &terms);
+    }
+
+    /// Add `shares` as collateral and borrow `dollars` against all of it.
+    pub fn borrow(env: Env, user: Address, shares: i128, dollars: i128) {
+        user.require_auth();
+        let t = terms(&env);
+        let mut l = loan(&env, &user);
+        l.shares += shares;
+        l.owed += dollars;
+        if shares < 0 || dollars < 0 || l.owed * 100 > value(&env, &t, l.shares) * t.borrow {
+            panic_with_error!(&env, Error::TooMuch);
+        }
+        env.storage().persistent().set(&user, &l);
+        let me = env.current_contract_address();
+        TokenClient::new(&env, &t.stock).transfer(&user, &me, &shares);
+        TokenClient::new(&env, &t.dollar).transfer(&me, &user, &dollars);
+    }
+
+    /// Pay the whole loan back and take the shares home. Needs no price.
+    pub fn repay(env: Env, user: Address) {
+        user.require_auth();
+        Self::close(&env, &user, &user);
+    }
+
+    /// Pay back a loan that is no longer covered and take its shares.
+    pub fn liquidate(env: Env, by: Address, user: Address) {
+        by.require_auth();
+        let (t, l) = (terms(&env), loan(&env, &user));
+        if l.owed * 100 <= value(&env, &t, l.shares) * t.liquidate {
+            panic_with_error!(&env, Error::Healthy);
+        }
+        Self::close(&env, &by, &user);
+    }
+
+    pub fn loan(env: Env, user: Address) -> Loan {
+        loan(&env, &user)
+    }
+}
+
+impl Lender {
+    fn close(env: &Env, payer: &Address, user: &Address) {
+        let (t, l) = (terms(env), loan(env, user));
+        if l.owed == 0 && l.shares == 0 {
+            panic_with_error!(env, Error::NoLoan);
+        }
+        env.storage().persistent().remove(user);
+        let me = env.current_contract_address();
+        TokenClient::new(env, &t.dollar).transfer(payer, &me, &l.owed);
+        TokenClient::new(env, &t.stock).transfer(&me, payer, &l.shares);
+    }
+}
+
+#[cfg(test)]
+mod test;

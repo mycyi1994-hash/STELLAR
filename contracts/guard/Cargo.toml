@@ -1,6 +1,6 @@
 [package]
 name = "orbit7-guard"
-description = "PriceGuard: a US stock price only when the market is in session, the price is fresh and a second, independent source agrees; SEP-40 reads for any Soroban protocol"
+description = "PriceGuard: a US stock price only when Chainlink nodes signed it, the market is trading and a second source agrees; SEP-40 reads for any Soroban protocol"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,9 +12,8 @@ doctest = false
 
 [dependencies]
 soroban-sdk = { workspace = true }
-orbit7-session = { path = "../session" }
 
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
-orbit7-oracle = { path = "../oracle" }
 orbit7-clock = { path = "../clock" }
+orbit7-test-feed = { path = "../../testing/feed" }

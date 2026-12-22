@@ -21,11 +21,10 @@
 //!   One open order per account, and every order is worth at least `MIN_ORDER` ($1): a buy pays
 //!   at least $1, a sell is worth at least $1 at the NAV when it is placed (`TooSmall`).
 //! - **Price guard.** Every price comes through `PriceGuard` (`orbit7-guard`), a separate contract
-//!   any protocol can call. NAV uses the Chainlink tokenized-stock NAV feeds; every stock is checked
-//!   against other feeds: the median of three, or the first of two that agree. Fills and LP moves happen only while
-//!   the guard passes all seven: the market is in session (`MarketClock`), every price was set in
-//!   this session (never one frozen across a weekend, holiday or early close) and recently
-//!   confirmed, and two feeds agree within the guard's limit. Otherwise orders wait, and a
+//!   any protocol can call. Every price it passes was signed by Chainlink's nodes and agrees with a
+//!   second source. Fills and LP moves happen only while the guard passes all seven: the market is
+//!   in session (`MarketClock`) and trading, every price is from this session (never one frozen
+//!   across a weekend, holiday or early close) and recently confirmed. Otherwise orders wait, and a
 //!   `settle` that finds them waiting records why (`held`, with the reason's code and name). A
 //!   `settle` that closes orders records which two sources priced each stock (`priced`). Orders
 //!   can be placed any time, and every `settle` keeps the queued orders from expiring.
@@ -43,8 +42,11 @@
 //! - **A stock split.** The admin announces it at least `SPLIT_NOTICE` ahead (`schedule_split`).
 //!   The units change by the split ratio at the first use after that time at which the guard's
 //!   price has itself jumped by the ratio from its last one, so NAV does not jump. While a price is
-//!   near neither the old level nor the new one, orders wait (`SplitUnclear`); the admin can
-//!   withdraw the announcement. Announcing a split that does not happen changes nothing.
+//!   near neither the old level nor the new one, orders wait (`SplitUnclear`), for as long as it
+//!   takes. The admin then ends the announcement (`end_split`), or anyone a day later, and the units
+//!   follow the level the price is nearer to: the price decides, not the caller. Announcing a split
+//!   that does not happen changes nothing, unless the stock then moves most of the way to the
+//!   announced level by itself.
 //! - `rebalance` (anyone, at most every `rebalance_interval`) resets the units to equal weight at the
 //!   current NAV. It does not change NAV.
 #![no_std]
@@ -78,8 +80,10 @@ pub const RECENT_FILLS: u32 = 10;
 pub const LP_LOCKED: i128 = 1_000_000;
 /// Seconds of notice before an announced split can take effect.
 pub const SPLIT_NOTICE: u64 = 86_400;
-/// How far ahead a split may be announced, and how long after its time it can still take effect.
+/// How far ahead a split may be announced.
 pub const SPLIT_WINDOW: u64 = 7 * 86_400;
+/// How long after its time an unclear split waits for the admin before anyone may end it.
+pub const SPLIT_PATIENCE: u64 = 86_400;
 /// How close to its last price before the split, or to that price divided by the ratio, a stock must
 /// be for the vault to tell whether the split has happened. The two bands never touch: a ratio is
 /// at least 3:2.
@@ -111,14 +115,15 @@ pub enum Error {
     QueueFull = 18,
     /// USDC is off its $1 peg on the guard's dollar oracle.
     DollarOffPeg = 19,
-    /// A price relay's relayer or move limit changed since the guard was deployed.
-    RelayChanged = 20,
     /// An order worth less than `MIN_ORDER` ($1).
     TooSmall = 21,
     /// The dollars for a sell or a refund could not be delivered (no USDC trustline, usually).
     PayoutFailed = 22,
     /// A split is announced and the price does not say whether it has happened: prices wait.
     SplitUnclear = 23,
+    /// The calendar says the market is open, but no signed price has moved since it should have
+    /// opened.
+    NotTrading = 24,
     /// An arithmetic result does not fit its integer type (or a division by zero).
     Overflow = 90,
 }
@@ -131,6 +136,7 @@ pub struct MarketStatus {
     pub stretch_open: u64,
     pub closes_at: u64,
     pub next_open: u64,
+    pub regular_open: u64,
 }
 
 /// `PriceGuard::verdict`: the prices of the components and whether they may be used.
@@ -150,7 +156,7 @@ pub struct Verdict {
     pub market: MarketStatus,
 }
 
-/// `PriceGuard`'s per-stock pick: the source whose price is used (0 primary, 1 backup, 2 check,
+/// `PriceGuard`'s per-stock pick: the source whose price is used (0 primary, 1 witness, 2 check,
 /// 3 none), the source that agreed with it, and a bit `1 << source` for each fresh source.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -164,7 +170,7 @@ pub struct Pick {
 #[contractclient(name = "GuardClient")]
 pub trait Guard {
     fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict;
-    /// `verdict` plus each stock's `Pick`, from one read of the relays.
+    /// `verdict` plus each stock's `Pick`, from one read of the sources.
     fn verdict_and_sources(env: Env, assets: Vec<Symbol>) -> (Verdict, Vec<Pick>);
 }
 
@@ -196,6 +202,34 @@ pub struct Split {
     /// at every `settle` until the split takes effect.
     pub price_before: i128,
     pub at: u64,
+}
+
+impl Split {
+    /// The last price before the split, divided by the ratio.
+    fn level_after(&self) -> Option<i128> {
+        self.price_before
+            .checked_mul(self.den as i128)?
+            .checked_div(self.num as i128)
+    }
+
+    /// Units per share after the split.
+    fn scale(&self, units: i128) -> Option<i128> {
+        units
+            .checked_mul(self.num as i128)?
+            .checked_div(self.den as i128)
+    }
+
+    /// Whether `p` is nearer to the level after the split than to the one before it. Nearer as a
+    /// ratio: the line between them is the geometric mean, `p * p == before * after`.
+    fn happened(&self, p: i128) -> Option<bool> {
+        let line = self.price_before.checked_mul(self.level_after()?)?;
+        let square = p.checked_mul(p)?;
+        Some(if self.num > self.den {
+            square < line
+        } else {
+            square > line
+        })
+    }
 }
 
 /// An open order. `amount` is dollars for a buy, sMAG7 for a sell (both 7 decimals).
@@ -247,7 +281,7 @@ pub struct NavInfo {
     pub stretch_open: u64,
     pub live: bool,
     /// 0 live; else the `Error` code that blocks fills (4 closed, 5 stale, 9 mismatch, 19 dollar
-    /// off its peg, 20 a relay changed).
+    /// off its peg, 23 an announced split is unclear, 24 the market is not trading).
     pub blocked_by: u32,
     pub state: u32,
     pub next_open: u64,
@@ -342,9 +376,9 @@ pub struct Unpaid {
 }
 
 /// `settle` found orders waiting and the guard refusing the prices. `reason` is an `Error` code
-/// (4 market closed, 5 stale price, 9 no two sources agree, 19 dollar off its peg, 20 a relay
-/// changed) and `reason_name` the same in words (`market_closed`, `stale_price`,
-/// `price_mismatch`, `dollar_off_peg`, `relay_changed`). `reason_name` is last, so readers of the
+/// (4 market closed, 5 stale price, 9 no two sources agree, 19 dollar off its peg, 24 not trading)
+/// and `reason_name` the same in words (`market_closed`, `stale_price`, `price_mismatch`,
+/// `dollar_off_peg`, `not_trading`). `reason_name` is last, so readers of the
 /// first three fields are unaffected.
 #[contractevent(topics = ["held"], data_format = "vec")]
 pub struct Held {
@@ -355,7 +389,7 @@ pub struct Held {
 }
 
 /// `settle` closed orders at `nav`. For each stock (in `stocks` order), the two sources that
-/// agreed on its price, the one whose price is used first: `primary_backup`, `backup_check`, ...
+/// agreed on its price, the one whose price is used first: `primary_witness`, `check_witness`, ...
 #[contractevent(topics = ["priced"], data_format = "map")]
 pub struct PricedBy {
     pub nav: i128,
@@ -399,8 +433,9 @@ pub struct SplitScheduled {
     pub at: u64,
 }
 
+/// The announcement ended without the split taking effect.
 #[contractevent(topics = ["split_off"], data_format = "single-value")]
-pub struct SplitCancelled {
+pub struct SplitEnded {
     pub symbol: Symbol,
 }
 
@@ -452,22 +487,29 @@ impl Priced {
     /// Why the prices cannot be used now, or None if they can. Prices whose NAV does not fit are
     /// held with `Overflow`, never filled at.
     fn blocked(&self) -> Option<Error> {
-        match self.v.reason {
-            0 if matches!(self.split, SplitStep::Unclear) => Some(Error::SplitUnclear),
-            0 if self.nav.is_none() => Some(Error::Overflow),
-            0 => None,
-            4 => Some(Error::MarketClosed),
-            5 => Some(Error::StalePrice),
-            19 => Some(Error::DollarOffPeg),
-            20 => Some(Error::RelayChanged),
-            _ => Some(Error::PriceMismatch),
-        }
+        refusal(&self.v).or(match self.split {
+            SplitStep::Unclear => Some(Error::SplitUnclear),
+            _ if self.nav.is_none() => Some(Error::Overflow),
+            _ => None,
+        })
     }
 
     /// NAV, failing with `Overflow` if it does not fit.
     fn nav(&self, env: &Env) -> i128 {
         self.nav
             .unwrap_or_else(|| panic_with_error!(env, Error::Overflow))
+    }
+}
+
+/// The guard's reason for refusing its prices, as this contract's error of the same number.
+fn refusal(v: &Verdict) -> Option<Error> {
+    match v.reason {
+        0 => None,
+        4 => Some(Error::MarketClosed),
+        5 => Some(Error::StalePrice),
+        19 => Some(Error::DollarOffPeg),
+        24 => Some(Error::NotTrading),
+        _ => Some(Error::PriceMismatch),
     }
 }
 
@@ -495,7 +537,7 @@ fn reason_name(env: &Env, e: Error) -> Symbol {
             Error::OrderReady => "order_ready",
             Error::QueueFull => "queue_full",
             Error::DollarOffPeg => "dollar_off_peg",
-            Error::RelayChanged => "relay_changed",
+            Error::NotTrading => "not_trading",
             Error::TooSmall => "too_small",
             Error::PayoutFailed => "payout_failed",
             Error::SplitUnclear => "split_unclear",
@@ -505,17 +547,15 @@ fn reason_name(env: &Env, e: Error) -> Symbol {
 }
 
 /// The pair of sources that priced a stock, as a word, the one whose price is used first:
-/// `primary_backup`, `backup_check`, ... (`none` if no pair agreed).
+/// `primary_witness`, `check_witness`, ... (`none` if no pair agreed).
 fn pair_name(env: &Env, p: &Pick) -> Symbol {
     Symbol::new(
         env,
         match (p.price, p.check) {
-            (0, 1) => "primary_backup",
+            (0, 1) => "primary_witness",
             (0, 2) => "primary_check",
-            (1, 0) => "backup_primary",
-            (1, 2) => "backup_check",
             (2, 0) => "check_primary",
-            (2, 1) => "check_backup",
+            (2, 1) => "check_witness",
             _ => "none",
         },
     )
@@ -619,24 +659,26 @@ fn split_step(env: &Env, cfg: &Config, units: &mut Vec<i128>, v: &Verdict) -> Sp
     let Some(s) = split(env) else {
         return SplitStep::None;
     };
-    if v.reason != 0 || now > s.at.saturating_add(SPLIT_WINDOW) {
+    // A refused price fills nothing, and cannot show a split either.
+    if v.reason != 0 {
         return SplitStep::None;
     }
     // None: a number that does not fit, so nothing can be told.
     let step = || {
         let i = cfg.components.first_index_of(&s.symbol)?;
         let p = v.prices.get(i)?;
-        let (num, den) = (s.num as i128, s.den as i128);
-        let after = s.price_before.checked_mul(den)?.checked_div(num)?;
-        if near(p, after)? {
+        if near(p, s.level_after()?)? {
             if now < s.at {
                 return None;
             }
-            let u = units.get(i)?.checked_mul(num)?.checked_div(den)?;
-            return Some((SplitStep::Done(s.clone()), Some((i, u))));
+            return Some((
+                SplitStep::Done(s.clone()),
+                Some((i, s.scale(units.get(i)?)?)),
+            ));
         }
-        // Before its time, any other price is an ordinary move.
-        if now >= s.at && !near(p, s.price_before)? {
+        // Before its time a price further off is an ordinary move, but not one nearer to the level
+        // after the split: that one may be the split come early, on a day the stock also moved.
+        if s.happened(p)? || (now >= s.at && !near(p, s.price_before)?) {
             return None;
         }
         let mut s = s.clone();
@@ -652,6 +694,19 @@ fn split_step(env: &Env, cfg: &Config, units: &mut Vec<i128>, v: &Verdict) -> Sp
     step
 }
 
+/// Give the stock its units after the split and drop the announcement.
+fn apply_split(env: &Env, s: &Split, units: &Vec<i128>, i: u32, nav: i128) {
+    env.storage().instance().set(&Key::Units, units);
+    env.storage().instance().remove(&Key::Split);
+    env.events().publish_event(&SplitApplied {
+        symbol: s.symbol.clone(),
+        num: s.num,
+        den: s.den,
+        units: nth(env, units, i),
+        nav,
+    });
+}
+
 /// Store what `p` found out about an announced split: the units after it, or the stock's latest
 /// price before it. Every call that moves money at a NAV does this first, so the units it priced
 /// with are the units it leaves.
@@ -664,16 +719,8 @@ fn keep_split(env: &Env, cfg: &Config, p: &Priced) {
         }
         _ => return,
     };
-    env.storage().instance().set(&Key::Units, &p.units);
-    env.storage().instance().remove(&Key::Split);
     let i = cfg.components.first_index_of(&s.symbol).unwrap_or(0);
-    env.events().publish_event(&SplitApplied {
-        symbol: s.symbol.clone(),
-        num: s.num,
-        den: s.den,
-        units: nth(env, &p.units, i),
-        nav: p.nav(env),
-    });
+    apply_split(env, s, &p.units, i, p.nav(env));
 }
 
 fn price_all(env: &Env, cfg: &Config, units: &Vec<i128>) -> Priced {
@@ -1343,7 +1390,7 @@ impl IndexVault {
         };
         // A split announced earlier takes effect here if it is due.
         let p = live_prices(&env, &cfg);
-        if split(&env).is_some_and(|s| now <= s.at.saturating_add(SPLIT_WINDOW)) {
+        if split(&env).is_some() {
             panic_with_error!(&env, Error::AlreadyStarted);
         }
         let s = Split {
@@ -1363,15 +1410,53 @@ impl IndexVault {
         bump(&env);
     }
 
-    /// Withdraw the announced split. Admin only.
-    pub fn cancel_split(env: Env) {
-        config(&env).admin.require_auth();
+    /// End the announced split. Before its time that withdraws it. After, for a price that has moved
+    /// too far for the vault to tell on its own, the units follow the level the live price is nearer
+    /// to: they change if that is the one after the split, and stay if it is the one before.
+    ///
+    /// Admin only, except that anyone may once orders have waited for a day (`SPLIT_PATIENCE`), so a
+    /// silent admin cannot hold sells and withdrawals back.
+    pub fn end_split(env: Env) {
+        let cfg = config(&env);
         let Some(s) = split(&env) else {
             panic_with_error!(&env, Error::NotStarted)
         };
+        let now = env.ledger().timestamp();
+        let verdict = || GuardClient::new(&env, &cfg.guard).verdict(&cfg.components);
+        let unclear = |v| {
+            matches!(
+                split_step(&env, &cfg, &mut units(&env), v),
+                SplitStep::Unclear
+            )
+        };
+        if now < s.at.saturating_add(SPLIT_PATIENCE) || !unclear(&verdict()) {
+            cfg.admin.require_auth();
+        }
+        if now >= s.at {
+            let v = verdict();
+            if let Some(e) = refusal(&v) {
+                panic_with_error!(&env, e);
+            }
+            let i = cfg.components.first_index_of(&s.symbol).unwrap_or(0);
+            let p = nth(&env, &v.prices, i);
+            let overflow = || panic_with_error!(&env, Error::Overflow);
+            if s.happened(p).unwrap_or_else(overflow) {
+                let mut u = units(&env);
+                let scaled = s.scale(nth(&env, &u, i));
+                u.set(
+                    i,
+                    scaled.unwrap_or_else(|| panic_with_error!(&env, Error::Overflow)),
+                );
+                let mut nav = 0;
+                for (u, p) in u.iter().zip(v.prices.iter()) {
+                    nav = add(&env, nav, mul_div(&env, u, p, UNIT_SCALE));
+                }
+                apply_split(&env, &s, &u, i, nav);
+                return;
+            }
+        }
         env.storage().instance().remove(&Key::Split);
-        env.events()
-            .publish_event(&SplitCancelled { symbol: s.symbol });
+        env.events().publish_event(&SplitEnded { symbol: s.symbol });
     }
 
     /// Pause or resume new buys and LP deposits. Admin only. Sells, cancels and withdrawals stay

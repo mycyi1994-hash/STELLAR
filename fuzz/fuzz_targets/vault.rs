@@ -9,12 +9,12 @@
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
 use orbit7_clock::MarketClock;
-use orbit7_guard::{DollarRule, GuardConfig, PriceGuard, RelayPins};
+use orbit7_guard::{DollarRule, GuardConfig, PriceGuard};
 use orbit7_index::{Config, Error, IndexVault, IndexVaultClient, PRICE_SCALE};
-use orbit7_oracle::{Post, PriceRelay, PriceRelayClient};
+use orbit7_test_feed::{Post, TestFeed, TestFeedClient};
 use soroban_sdk::{
     symbol_short, testutils::Address as _, testutils::IssuerFlags, testutils::Ledger, token, vec,
-    Address, Env, InvokeError, String, Symbol, Vec,
+    Address, Env, InvokeError, Symbol, Vec,
 };
 
 const OPEN_TS: u64 = 1_797_346_800; // Tuesday 15 Dec 2026, 10:00 New York
@@ -43,7 +43,7 @@ enum Step {
     Settle {
         max: u8,
     },
-    /// Every price on both sources moves by this many percent (clamped to 15%, under the relay's 20% limit).
+    /// Every price on both sources moves by this many percent (clamped to 60%).
     Move {
         pct: i8,
     },
@@ -54,7 +54,7 @@ enum Step {
     },
     /// The check source catches up with the main one.
     Agree,
-    /// Time passes (up to about four days: across a weekend or a holiday), then both relays confirm.
+    /// Time passes (up to about four days: across a weekend or a holiday), then both feeds confirm.
     Wait {
         mins: u16,
         confirm: bool,
@@ -70,20 +70,20 @@ enum Step {
         who: u8,
         frozen: bool,
     },
-    /// The admin announces a split, or withdraws the announcement.
+    /// The admin announces a split, or ends the announcement.
     Announce {
         asset: u8,
         num: u8,
         den: u8,
-        cancel: bool,
+        end: bool,
     },
 }
 
 struct W {
     env: Env,
     usd: token::TokenClient<'static>,
-    relay: PriceRelayClient<'static>,
-    check: PriceRelayClient<'static>,
+    primary: TestFeedClient<'static>,
+    check: TestFeedClient<'static>,
     vault: IndexVaultClient<'static>,
     syms: Vec<Symbol>,
     prices: [i128; 7],
@@ -110,14 +110,14 @@ impl W {
     }
     fn push(&mut self) {
         self.round = self.round.max(self.now() - 1) + 1;
-        self.relay.post(&self.posts(&self.prices, self.round));
+        self.primary.post(&self.posts(&self.prices, self.round));
     }
     fn push_check(&mut self) {
         self.check_round = self.check_round.max(self.now() - 1) + 1;
         self.check.post(&self.posts(&self.checks, self.check_round));
     }
     fn confirm(&self) {
-        self.relay.post(&self.posts(&self.prices, self.round));
+        self.primary.post(&self.posts(&self.prices, self.round));
         self.check.post(&self.posts(&self.checks, self.check_round));
     }
 }
@@ -162,32 +162,20 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
     usd.issuer().set_flag(IssuerFlags::RevocableFlag);
     let usd_id = usd.address();
     let sac = token::StellarAssetClient::new(&env, &usd_id);
-    let relay = |name: &str| {
-        env.register(
-            PriceRelay,
-            (
-                admin.clone(),
-                admin.clone(),
-                String::from_str(&env, name),
-                syms.clone(),
-                2_000u32,
-            ),
-        )
-    };
-    let (relay_id, backup_id, check_id) = (relay("index"), relay("backup"), relay("check"));
+    let feed = || env.register(TestFeed, ());
+    let (primary_id, check_id) = (feed(), feed());
     let guard = env.register(
         PriceGuard,
         (GuardConfig {
             clock: env.register(MarketClock, ()),
-            primary: relay_id.clone(),
-            backup: backup_id,
+            primary: primary_id.clone(),
             check: check_id.clone(),
+            witness: None,
             max_gap_bps: 100,
             max_age: 300,
-            primary_max_age: 93_600,
-            backup_max_age: 3_600,
-            check_max_age: 2 * 86_400,
-            pins: RelayPins::Unpinned,
+            signed_max_age: 93_600,
+            witness_max_age: 3_600,
+            max_still: 43_200,
             dollar: DollarRule::Unchecked,
         },),
     );
@@ -217,8 +205,8 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
     ];
     let mut w = W {
         usd: token::TokenClient::new(&env, &usd_id),
-        relay: PriceRelayClient::new(&env, &relay_id),
-        check: PriceRelayClient::new(&env, &check_id),
+        primary: TestFeedClient::new(&env, &primary_id),
+        check: TestFeedClient::new(&env, &check_id),
         vault: IndexVaultClient::new(&env, &vault_id),
         env: env.clone(),
         syms,
@@ -298,10 +286,10 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
                 asset,
                 num,
                 den,
-                cancel,
+                end,
             } => {
-                if cancel {
-                    ok_or_refused(w.vault.try_cancel_split(), ());
+                if end {
+                    ok_or_refused(w.vault.try_end_split(), ());
                 } else {
                     let s = w.syms.get(asset as u32 % 7).unwrap();
                     let at = w.now() + 86_400;
@@ -313,9 +301,8 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
                 }
             }
             Step::Move { pct } => {
-                // Both sources move by the same percent and keep any split between them: setting
-                // the check to the new main price could move it past the relay's 20% post limit.
-                let pct = (pct as i128).clamp(-15, 15);
+                // Both sources move by the same percent and keep any gap between them.
+                let pct = (pct as i128).clamp(-60, 60);
                 for p in w.prices.iter_mut().chain(w.checks.iter_mut()) {
                     *p = (*p * (100 + pct) / 100).max(P / 100);
                 }

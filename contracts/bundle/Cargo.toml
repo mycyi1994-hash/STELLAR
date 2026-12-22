@@ -1,0 +1,17 @@
+[package]
+name = "orbit7-bundle"
+description = "Bundle: fresh signed prices and the call that needs them, in one transaction"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

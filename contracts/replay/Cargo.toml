@@ -1,0 +1,23 @@
+[package]
+name = "orbit7-replay"
+description = "Demo only: a past moment, with the prices Chainlink's nodes signed that day, judged by an ordinary PriceGuard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+orbit7-clock = { path = "../clock" }
+orbit7-guard = { path = "../guard" }
+orbit7-lender = { path = "../../examples/lender" }
+orbit7-signed = { path = "../signed" }
+orbit7-stage = { path = "../stage" }
+serde_json = "1"

@@ -12,7 +12,7 @@ orbit7-sep41={path="../sep41"}
 soroban-sdk={workspace=true}
 [dev-dependencies]
 soroban-sdk={workspace=true,features=["testutils"]}
-orbit7-oracle={path="../oracle"}
+orbit7-test-feed={path="../../testing/feed"}
 orbit7-clock={path="../clock"}
 orbit7-guard={path="../guard"}
 orbit7-navfeed={path="../navfeed"}

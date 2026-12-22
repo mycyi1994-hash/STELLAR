@@ -29,14 +29,19 @@ pub struct MarketStatus {
     pub closes_at: u64,
     /// While closed: when the next session starts (0 if beyond 2035).
     pub next_open: u64,
+    /// In regular NYSE hours (09:30 to 16:00 New York, 13:00 on an early close): when they began
+    /// today. 0 outside them.
+    pub regular_open: u64,
 }
 
-fn to_status(s: session::Status) -> MarketStatus {
+fn to_status(t: u64) -> MarketStatus {
+    let s = session::status(t);
     MarketStatus {
         state: s.state as u32,
         stretch_open: s.stretch_open,
         closes_at: s.closes_at,
         next_open: s.next_open,
+        regular_open: session::regular_open(t).unwrap_or(0),
     }
 }
 
@@ -52,12 +57,12 @@ impl MarketClock {
 
     /// The market at the current ledger time.
     pub fn status(env: Env) -> MarketStatus {
-        to_status(session::status(env.ledger().timestamp()))
+        to_status(env.ledger().timestamp())
     }
 
-    /// The market at any unix time.
+    /// The market at a unix time. Outside 2026 to 2035 the answer is `OutOfRange`.
     pub fn status_at(_env: Env, t: u64) -> MarketStatus {
-        to_status(session::status(t))
+        to_status(t)
     }
 
     /// Whether a New York calendar date is an NYSE trading day (false outside 2026 to 2035).
@@ -68,7 +73,15 @@ impl MarketClock {
         {
             return false;
         }
-        session::is_trading_day(session::date(year as u64, month as u64, day as u64))
+        let (y, m) = (year as u64, month as u64);
+        let next = if m == 12 {
+            session::date(y + 1, 1, 1)
+        } else {
+            session::date(y, m + 1, 1)
+        };
+        let d = session::date(y, m, day as u64);
+        // 30 February is not a day of March.
+        d < next && session::is_trading_day(d)
     }
 }
 
@@ -88,7 +101,10 @@ mod test {
         let s = c.status();
         assert_eq!(s.state, 0);
         assert_eq!(s.stretch_open, 1_797_210_000); // Sunday 13 Dec 20:00 New York
-                                                   // Saturday 19 Dec 2026 15:00 UTC.
+        assert_eq!(s.regular_open, 1_797_345_000); // Tuesday 09:30 New York
+                                                   // A second before it.
+        assert_eq!(c.status_at(&1_797_344_999).regular_open, 0);
+        // Saturday 19 Dec 2026 15:00 UTC.
         env.ledger().set_timestamp(1_797_692_400);
         assert!(!c.is_open());
         assert_eq!(c.status().state, 1);
@@ -98,5 +114,12 @@ mod test {
         assert!(!c.is_trading_day(&2026, &12, &25));
         assert!(!c.is_trading_day(&2036, &1, &2));
         assert!(!c.is_trading_day(&2026, &13, &1));
+        // Dates that do not exist, though the day they would run into is a trading day.
+        for (m, d) in [(2, 30), (2, 31), (4, 31), (6, 31)] {
+            assert!(!c.is_trading_day(&2026, &m, &d));
+        }
+        assert!(!c.is_trading_day(&2027, &2, &29));
+        assert!(c.is_trading_day(&2028, &2, &29));
+        assert!(c.is_trading_day(&2026, &12, &31));
     }
 }

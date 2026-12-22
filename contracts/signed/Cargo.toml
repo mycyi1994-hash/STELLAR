@@ -1,0 +1,19 @@
+[package]
+name = "orbit7-signed"
+description = "SignedFeed: Chainlink stock prices on Soroban, accepted only with the signatures of the Chainlink nodes that reported them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+k256 = { version = "0.13", features = ["ecdsa"] }
+serde_json = "1"

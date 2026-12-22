@@ -12,9 +12,11 @@ libfuzzer-sys = "0.4"
 arbitrary = { version = "1", features = ["derive"] }
 soroban-sdk = { version = "30.0.0", features = ["testutils"] }
 orbit7-index = { path = "../contracts/index" }
-orbit7-oracle = { path = "../contracts/oracle" }
+orbit7-test-feed = { path = "../testing/feed" }
+orbit7-signed = { path = "../contracts/signed" }
 orbit7-clock = { path = "../contracts/clock" }
 orbit7-guard = { path = "../contracts/guard" }
+k256 = { version = "0.13", features = ["ecdsa"] }
 orbit7-session = { path = "../contracts/session" }
 
 # Not part of the contracts' workspace.
@@ -38,6 +40,13 @@ bench = false
 [[bin]]
 name = "gap"
 path = "fuzz_targets/gap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "report"
+path = "fuzz_targets/report.rs"
 test = false
 doc = false
 bench = false

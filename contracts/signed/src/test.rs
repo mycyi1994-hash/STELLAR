@@ -1,0 +1,841 @@
+extern crate std;
+use super::*;
+use k256::ecdsa::{RecoveryId, Signature, SigningKey};
+use soroban_sdk::{
+    symbol_short,
+    testutils::{Address as _, Events as _, Ledger, MockAuth, MockAuthInvoke},
+    vec, IntoVal,
+};
+use std::{string::String as Text, vec::Vec as List};
+
+const NOW: u64 = 1_797_346_800;
+const P: i128 = 100_000_000;
+
+// ---- what Chainlink's nodes really signed -----------------------------------------------------
+
+fn moments() -> serde_json::Value {
+    serde_json::from_str(include_str!("../../../replays/moments.json")).unwrap()
+}
+
+fn hex(s: &serde_json::Value) -> List<u8> {
+    let s = s.as_str().unwrap();
+    (0..s.len() / 2)
+        .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
+        .collect()
+}
+
+fn fixed<const N: usize>(env: &Env, s: &serde_json::Value) -> BytesN<N> {
+    BytesN::from_array(env, &hex(s).try_into().unwrap())
+}
+
+fn list<const N: usize>(env: &Env, s: &serde_json::Value) -> Vec<BytesN<N>> {
+    Vec::from_iter(env, s.as_array().unwrap().iter().map(|x| fixed(env, x)))
+}
+
+fn real_nodes(env: &Env, n: &serde_json::Value) -> Nodes {
+    Nodes {
+        aggregator: fixed(env, &n["aggregator"]),
+        digest: fixed(env, &n["digest"]),
+        signers: list(env, &n["signers"]),
+        need: n["need"].as_u64().unwrap() as u32,
+    }
+}
+
+fn real_report(env: &Env, r: &serde_json::Value) -> Report {
+    Report {
+        asset: Symbol::new(env, r["asset"].as_str().unwrap()),
+        context: fixed(env, &r["context"]),
+        report: Bytes::from_slice(env, &hex(&r["report"])),
+        signatures: list(env, &r["signatures"]),
+    }
+}
+
+/// A feed with the real node lists of TSLA and AMZN on one chain.
+fn real_feed(env: &Env, source: &str) -> SignedFeedClient<'static> {
+    env.ledger().set_timestamp(NOW);
+    let m = moments();
+    let mut feeds = Vec::new(env);
+    for (symbol, n) in m["nodes"][source].as_object().unwrap() {
+        feeds.push_back(Feed {
+            asset: Symbol::new(env, symbol),
+            nodes: real_nodes(env, n),
+        });
+    }
+    let watchers = vec![env, Address::generate(env)];
+    let id = env.register(SignedFeed, (String::from_str(env, source), feeds, watchers));
+    SignedFeedClient::new(env, &id)
+}
+
+#[test]
+fn accepts_what_chainlinks_nodes_signed_on_both_chains() {
+    let m = moments();
+    let mut seen = 0;
+    for source in ["index", "check"] {
+        let env = Env::default();
+        let feed = real_feed(&env, source);
+        for (name, r) in m["reports"].as_object().unwrap() {
+            let report = real_report(&env, r);
+            if !name.starts_with(source) {
+                // The same stock, signed for the other chain's feed.
+                let e = feed.try_post(&vec![&env, report]).unwrap_err();
+                assert_eq!(e, Ok(Error::WrongFeed.into()), "{name}");
+                continue;
+            }
+            let a = feed.verify(&report);
+            let price: i128 = r["price"].as_str().unwrap().parse().unwrap();
+            assert_eq!(
+                (a.price, a.time),
+                (price, r["time"].as_u64().unwrap()),
+                "{name}"
+            );
+            assert!(a.low <= a.price && a.price <= a.high && a.round > 0);
+            assert_eq!(a.signed_by.count_ones(), 4);
+            feed.post(&vec![&env, report.clone()]);
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, m["reports"].as_object().unwrap().len());
+}
+
+/// Change any one byte of a real report, its context or a signature: nobody signed that.
+#[test]
+fn refuses_a_real_report_with_any_byte_changed() {
+    let env = Env::default();
+    env.cost_estimate().budget().reset_unlimited();
+    let feed = real_feed(&env, "index");
+    let m = moments();
+    let name = m["events"][0]["moments"][1]["primary"].as_str().unwrap();
+    let good = real_report(&env, &m["reports"][name]);
+    let refused = |bad: Report| {
+        assert!(feed.try_verify(&bad).is_err());
+        assert!(feed.try_post(&vec![&env, bad]).is_err());
+    };
+    for i in 0..good.report.len() {
+        let mut bad = good.clone();
+        bad.report.set(i, bad.report.get(i).unwrap() ^ 1);
+        refused(bad);
+    }
+    for i in 0..96usize {
+        let mut c = good.context.to_array();
+        c[i] ^= 1;
+        refused(Report {
+            context: BytesN::from_array(&env, &c),
+            ..good.clone()
+        });
+    }
+    for s in 0..4u32 {
+        for i in 0..65usize {
+            let mut x = good.signatures.get(s).unwrap().to_array();
+            x[i] ^= 1;
+            let mut bad = good.clone();
+            bad.signatures.set(s, BytesN::from_array(&env, &x));
+            refused(bad);
+        }
+    }
+    assert_eq!(feed.post(&vec![&env, good]), 1);
+}
+
+// ---- nodes made for the test ------------------------------------------------------------------
+
+struct T {
+    env: Env,
+    feed: SignedFeedClient<'static>,
+    watcher: Address,
+    other: Address,
+    keys: List<SigningKey>,
+}
+
+fn address_of(k: &SigningKey) -> [u8; 20] {
+    let p = k.verifying_key().to_encoded_point(false);
+    let e = Env::default();
+    let h = e
+        .crypto()
+        .keccak256(&Bytes::from_slice(&e, &p.as_bytes()[1..]))
+        .to_array();
+    h[12..].try_into().unwrap()
+}
+
+fn keys(from: u8, n: u8) -> List<SigningKey> {
+    (from..from + n)
+        .map(|i| SigningKey::from_slice(&[i; 32]).unwrap())
+        .collect()
+}
+
+fn nodes(env: &Env, digest: u8, keys: &[SigningKey], need: u32) -> Nodes {
+    Nodes {
+        aggregator: BytesN::from_array(env, &[digest; 20]),
+        digest: BytesN::from_array(env, &[digest; 32]),
+        signers: Vec::from_iter(
+            env,
+            keys.iter().map(|k| BytesN::from_array(env, &address_of(k))),
+        ),
+        need,
+    }
+}
+
+const TSLA_DIGEST: u8 = 1;
+const NVDA_DIGEST: u8 = 2;
+
+impl T {
+    /// TSLA and NVDA, five nodes each, two signatures needed.
+    fn new() -> T {
+        let env = Env::default();
+        env.ledger().set_timestamp(NOW);
+        let keys = keys(1, 5);
+        let feeds = vec![
+            &env,
+            Feed {
+                asset: symbol_short!("TSLA"),
+                nodes: nodes(&env, TSLA_DIGEST, &keys, 2),
+            },
+            Feed {
+                asset: symbol_short!("NVDA"),
+                nodes: nodes(&env, NVDA_DIGEST, &keys, 2),
+            },
+        ];
+        let (watcher, other) = (Address::generate(&env), Address::generate(&env));
+        let args = (
+            String::from_str(&env, "test"),
+            feeds,
+            vec![&env, watcher.clone(), other.clone()],
+        );
+        T {
+            feed: SignedFeedClient::new(&env, &env.register(SignedFeed, args)),
+            env,
+            watcher,
+            other,
+            keys,
+        }
+    }
+
+    fn sign(&self, asset: &str, digest: u8, body: &[u8], signers: &[&SigningKey]) -> Report {
+        self.sign_round(asset, digest, 7, body, signers)
+    }
+
+    fn sign_round(
+        &self,
+        asset: &str,
+        digest: u8,
+        round: u8,
+        body: &[u8],
+        signers: &[&SigningKey],
+    ) -> Report {
+        let mut context = [0u8; 96];
+        context[..32].fill(digest);
+        context[63] = round;
+        let e = &self.env;
+        let mut m: Bytes = e
+            .crypto()
+            .keccak256(&Bytes::from_slice(e, body))
+            .to_bytes()
+            .into();
+        m.extend_from_array(&context);
+        let hash = e.crypto().keccak256(&m).to_array();
+        let sigs = signers.iter().map(|k| {
+            let (s, v): (Signature, RecoveryId) = k.sign_prehash_recoverable(&hash).unwrap();
+            let mut x = [0u8; 65];
+            x[..64].copy_from_slice(&s.to_bytes());
+            x[64] = v.to_byte();
+            BytesN::from_array(e, &x)
+        });
+        Report {
+            asset: Symbol::new(e, asset),
+            context: BytesN::from_array(e, &context),
+            report: Bytes::from_slice(e, body),
+            signatures: Vec::from_iter(e, sigs),
+        }
+    }
+
+    /// A TSLA report at `price`, by two nodes.
+    fn tsla(&self, price: i128, time: u64) -> Report {
+        let body = body(time, &[price - 1, price, price + 1]);
+        self.sign("TSLA", TSLA_DIGEST, &body, &[&self.keys[0], &self.keys[3]])
+    }
+
+    fn post(&self, r: Report) -> Result<u32, Error> {
+        match self.feed.try_post(&vec![&self.env, r]) {
+            Ok(n) => Ok(n.unwrap()),
+            Err(e) => Err(Error::try_from(e.unwrap()).unwrap()),
+        }
+    }
+
+    fn quote(&self) -> Quote {
+        self.feed
+            .quotes(&vec![&self.env, symbol_short!("TSLA")])
+            .get(0)
+            .unwrap()
+    }
+
+    fn newest(&self, price: i128, source_time: u64) -> Vec<Newest> {
+        vec![
+            &self.env,
+            Newest {
+                asset: symbol_short!("TSLA"),
+                price,
+                source_time,
+            },
+        ]
+    }
+}
+
+fn word32(x: i128) -> [u8; 32] {
+    let mut w = [if x < 0 { 255 } else { 0 }; 32];
+    w[16..].copy_from_slice(&x.to_be_bytes());
+    w
+}
+
+fn body(time: u64, observations: &[i128]) -> List<u8> {
+    let mut b = List::new();
+    for w in [time as i128, 0, 128, 0, observations.len() as i128] {
+        b.extend(word32(w));
+    }
+    for o in observations {
+        b.extend(word32(*o));
+    }
+    b
+}
+
+#[test]
+fn stores_the_median_and_ignores_reports_that_are_not_newer() {
+    let t = T::new();
+    assert_eq!(t.post(t.tsla(400 * P, NOW - 90)), Ok(1));
+    let first = Quote {
+        price: 400 * P,
+        source_time: NOW - 90,
+        round: 7,
+        checked_at: NOW - 90,
+    };
+    assert_eq!(t.quote(), first);
+    // The first price is not a move; a repeat and an older report change nothing.
+    assert_eq!(t.feed.moved_at(), 0);
+    assert_eq!(t.post(t.tsla(400 * P, NOW - 90)), Ok(0));
+    assert_eq!(t.post(t.tsla(390 * P, NOW - 91)), Ok(0));
+    assert_eq!(t.quote(), first);
+    // The same price with a new time is not a move either: Chainlink's daily renewal.
+    assert_eq!(t.post(t.tsla(400 * P, NOW - 60)), Ok(1));
+    assert_eq!((t.quote().source_time, t.feed.moved_at()), (NOW - 60, 0));
+    // Another price is. All that is known of the time is that it was after the last report.
+    assert_eq!(t.post(t.tsla(401 * P, NOW - 30)), Ok(1));
+    assert_eq!((t.quote().price, t.feed.moved_at()), (401 * P, NOW - 60));
+}
+
+/// The exchange stays shut on Tuesday and no calendar knew. Nobody had posted Monday's last report,
+/// and on Tuesday Chainlink renews that price with a new time: a new price here, but no trade today.
+#[test]
+fn a_report_nobody_posted_yesterday_is_not_a_move_today() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let monday = NOW - 18 * 3_600;
+    t.post(t.tsla(400 * P, monday - 60)).unwrap();
+    t.post(t.tsla(402 * P, NOW - 30)).unwrap();
+    assert_eq!(t.feed.moved_at(), monday - 60);
+    // A watcher's word that the old price was the newest a minute ago makes the next one a move now.
+    t.feed
+        .confirm(&t.watcher, &Vec::new(&t.env), &t.newest(402 * P, NOW - 30));
+    t.env.ledger().set_timestamp(NOW + 60);
+    t.post(t.tsla(403 * P, NOW + 50)).unwrap();
+    assert_eq!(t.feed.moved_at(), NOW);
+    // Never later than the report that shows it, and never backwards.
+    t.feed
+        .confirm(&t.watcher, &Vec::new(&t.env), &t.newest(403 * P, NOW + 50));
+    t.post(t.tsla(404 * P, NOW + 55)).unwrap();
+    assert_eq!(t.feed.moved_at(), NOW + 55);
+    for (price, time) in [(180 * P, NOW + 10), (181 * P, NOW + 20)] {
+        let signers = [&t.keys[0], &t.keys[1]];
+        let r = t.sign("NVDA", NVDA_DIGEST, &body(time, &[price; 3]), &signers);
+        assert_eq!(t.post(r), Ok(1));
+        assert_eq!(t.feed.moved_at(), NOW + 55);
+    }
+}
+
+/// 24 hours after a stock's last round Chainlink makes another, on a closed day too, and on Arbitrum
+/// its price is often not the last round's. It is a new price, but it is not trading.
+#[test]
+fn a_daily_renewal_is_not_a_move_whatever_its_price() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let confirm = |price, time| {
+        t.feed
+            .confirm(&t.watcher, &Vec::new(&t.env), &t.newest(price, time))
+    };
+    t.post(t.tsla(400 * P, NOW - 60)).unwrap();
+    // Thanksgiving: the watcher confirms yesterday's round until its renewal comes.
+    let renewal = NOW - 60 + 24 * 3_600;
+    t.env.ledger().set_timestamp(renewal);
+    assert_eq!(confirm(400 * P, NOW - 60), 1);
+    assert_eq!(t.post(t.tsla(401 * P, renewal)), Ok(1));
+    assert_eq!((t.quote().price, t.feed.moved_at()), (401 * P, 0));
+    // A second less than `RENEWAL` after its last round, a change is a move.
+    let open = renewal + RENEWAL;
+    t.env.ledger().set_timestamp(open);
+    assert_eq!(confirm(401 * P, renewal), 1);
+    t.post(t.tsla(402 * P, open - 1)).unwrap();
+    assert_eq!(t.feed.moved_at(), open - 1);
+    // Exactly `RENEWAL` after it is a renewal again.
+    t.env.ledger().set_timestamp(open - 1 + RENEWAL);
+    assert_eq!(confirm(402 * P, open - 1), 1);
+    t.post(t.tsla(403 * P, open - 1 + RENEWAL)).unwrap();
+    assert_eq!(t.feed.moved_at(), open - 1);
+}
+
+/// What is stored outlives the month without anyone paying for it apart from those who use it.
+#[test]
+fn every_use_keeps_what_it_stores() {
+    use soroban_sdk::testutils::storage::Persistent as _;
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let sequence = |n: u32| t.env.ledger().set_sequence_number(n);
+    let left = |k: Key| {
+        let read = || t.env.storage().persistent().get_ttl(&k);
+        t.env.as_contract(&t.feed.address, read)
+    };
+    let (quote, nodes_of) = (|| Key::Quote(tsla.clone()), || Key::Nodes(tsla.clone()));
+    t.post(t.tsla(400 * P, NOW - 90)).unwrap();
+    assert_eq!((left(quote()), left(nodes_of())), (TTL_EXTEND, TTL_EXTEND));
+    sequence(TTL_EXTEND - TTL_THRESHOLD + 1);
+    let none = Vec::new(&t.env);
+    t.feed
+        .confirm(&t.watcher, &none, &t.newest(400 * P, NOW - 90));
+    assert_eq!(left(quote()), TTL_EXTEND);
+    t.post(t.tsla(401 * P, NOW - 80)).unwrap();
+    assert_eq!(left(nodes_of()), TTL_EXTEND);
+    let next = nodes(&t.env, 9, &t.keys, 2);
+    t.feed.propose(&t.watcher, &tsla, &next);
+    assert_eq!(left(Key::Next(tsla.clone())), TTL_EXTEND);
+    use soroban_sdk::testutils::storage::Instance as _;
+    let read = || t.env.storage().instance().get_ttl();
+    assert_eq!(t.env.as_contract(&t.feed.address, read), TTL_EXTEND);
+}
+
+/// A change of nodes is announced, called off and made in the open.
+#[test]
+fn a_change_of_nodes_leaves_events() {
+    use soroban_sdk::Event as _;
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let new_keys = keys(20, 3);
+    let next = nodes(&t.env, 9, &new_keys, 2);
+    let (asset, digest) = (tsla.clone(), next.digest.clone());
+    let said = |want: soroban_sdk::xdr::ContractEvent| {
+        let ev = t.env.events().all().filter_by_contract(&t.feed.address);
+        assert!(ev.events().contains(&want), "{want:?}");
+    };
+    t.feed.propose(&t.watcher, &tsla, &next);
+    let from = NOW + NODES_DELAY;
+    let want = NodesProposed {
+        asset: asset.clone(),
+        digest: digest.clone(),
+        from,
+    };
+    said(want.to_xdr(&t.env, &t.feed.address));
+    t.feed.withdraw(&t.other, &tsla);
+    let want = NodesWithdrawn {
+        asset: asset.clone(),
+        digest: digest.clone(),
+    };
+    said(want.to_xdr(&t.env, &t.feed.address));
+    t.feed.propose(&t.watcher, &tsla, &next);
+    t.env.ledger().set_timestamp(from);
+    let b = body(from, &[400 * P; 3]);
+    t.post(t.sign("TSLA", 9, &b, &[&new_keys[0], &new_keys[1]]))
+        .unwrap();
+    said(NodesChanged { asset, digest }.to_xdr(&t.env, &t.feed.address));
+}
+
+#[test]
+fn of_two_rounds_in_one_second_the_later_counts() {
+    let t = T::new();
+    let round = |n: u8, price: i128| {
+        let b = body(NOW - 5, &[price; 3]);
+        t.sign_round("TSLA", TSLA_DIGEST, n, &b, &[&t.keys[0], &t.keys[1]])
+    };
+    assert_eq!(t.post(round(8, 400 * P)), Ok(1));
+    assert_eq!(t.post(round(8, 401 * P)), Ok(0));
+    assert_eq!(t.post(round(7, 402 * P)), Ok(0));
+    assert_eq!(t.post(round(9, 403 * P)), Ok(1));
+    assert_eq!((t.quote().price, t.quote().round), (403 * P, 9));
+}
+
+#[test]
+fn needs_enough_different_nodes_of_this_feed() {
+    let t = T::new();
+    let b = body(NOW - 1, &[400 * P; 3]);
+    let k = &t.keys;
+    let stranger = keys(99, 1).remove(0);
+    let by = |signers: &[&SigningKey]| t.post(t.sign("TSLA", TSLA_DIGEST, &b, signers));
+    assert_eq!(by(&[]), Err(Error::TooFewNodes));
+    assert_eq!(by(&[&k[0]]), Err(Error::TooFewNodes));
+    assert_eq!(by(&[&k[0], &k[0]]), Err(Error::TooFewNodes));
+    assert_eq!(by(&[&k[0], &stranger]), Err(Error::NotANode));
+    assert_eq!(by(&[&k[0], &k[1], &stranger]), Err(Error::NotANode));
+    let mut strange = t.sign("TSLA", TSLA_DIGEST, &b, &[&k[0], &k[1]]);
+    let mut s = strange.signatures.get(1).unwrap().to_array();
+    s[64] = 2; // a recovery id Ethereum does not know
+    strange.signatures.set(1, BytesN::from_array(&t.env, &s));
+    assert_eq!(t.post(strange), Err(Error::Malformed));
+    assert_eq!(by(&[&k[4], &k[2], &k[0]]), Ok(1));
+    let a = t
+        .feed
+        .verify(&t.sign("TSLA", TSLA_DIGEST, &b, &[&k[4], &k[2]]));
+    assert_eq!(a.signed_by, 0b10100);
+}
+
+/// The nodes sign for both stocks, but each report names its feed in the signed bytes.
+#[test]
+fn a_report_for_one_stock_is_no_good_for_another() {
+    let t = T::new();
+    let r = t.tsla(400 * P, NOW - 1);
+    let as_nvda = Report {
+        asset: symbol_short!("NVDA"),
+        ..r.clone()
+    };
+    assert_eq!(t.post(as_nvda), Err(Error::WrongFeed));
+    let unknown = Report {
+        asset: symbol_short!("ORCL"),
+        ..r
+    };
+    assert_eq!(t.post(unknown), Err(Error::UnknownAsset));
+    // And with its own digest written over the other's, the signatures are for something else.
+    let b = body(NOW - 1, &[400 * P; 3]);
+    let mut forged = t.sign("NVDA", NVDA_DIGEST, &b, &[&t.keys[0], &t.keys[1]]);
+    forged.asset = symbol_short!("TSLA");
+    let mut c = forged.context.to_array();
+    c[..32].fill(TSLA_DIGEST);
+    forged.context = BytesN::from_array(&t.env, &c);
+    assert_eq!(t.post(forged), Err(Error::NotANode));
+}
+
+#[test]
+fn refuses_signed_nonsense() {
+    let t = T::new();
+    let by_nodes = |b: &[u8]| t.post(t.sign("TSLA", TSLA_DIGEST, b, &[&t.keys[0], &t.keys[1]]));
+    let one = body(NOW, &[400 * P; 3]);
+    assert_eq!(by_nodes(&[]), Err(Error::Malformed));
+    assert_eq!(by_nodes(&one[..one.len() - 1]), Err(Error::Malformed));
+    assert_eq!(by_nodes(&[&one[..], &[0]].concat()), Err(Error::Malformed));
+    assert_eq!(by_nodes(&body(NOW, &[])), Err(Error::Malformed));
+    // Two of them could choose the median.
+    assert_eq!(by_nodes(&body(NOW, &[P; 2])), Err(Error::Malformed));
+    assert_eq!(by_nodes(&body(NOW, &[P; 32])), Err(Error::Malformed));
+    // A number too large for a price must not lose its high half and become one.
+    let mut huge = one.clone();
+    huge[6 * 32] = 1;
+    assert_eq!(by_nodes(&huge), Err(Error::Malformed));
+    let mut elsewhere = one.clone();
+    elsewhere[95] = 160; // observations not where they belong
+    assert_eq!(by_nodes(&elsewhere), Err(Error::Malformed));
+    assert_eq!(by_nodes(&body(NOW, &[-P; 3])), Err(Error::Malformed));
+    assert_eq!(by_nodes(&body(NOW, &[0; 3])), Err(Error::BadPrice));
+    assert_eq!(
+        by_nodes(&body(NOW, &[MAX_PRICE + 1; 3])),
+        Err(Error::BadPrice)
+    );
+    assert_eq!(by_nodes(&body(NOW + 1, &[P; 3])), Err(Error::FromTheFuture));
+    assert_eq!(by_nodes(&body(NOW, &[MAX_PRICE; 3])), Ok(1));
+}
+
+#[test]
+fn one_bad_report_refuses_the_whole_post() {
+    let t = T::new();
+    let mut bad = t.tsla(500 * P, NOW - 1);
+    bad.asset = symbol_short!("NVDA");
+    let both = vec![&t.env, t.tsla(400 * P, NOW - 1), bad];
+    assert!(t.feed.try_post(&both).is_err());
+    let none = t.feed.try_quotes(&vec![&t.env, symbol_short!("TSLA")]);
+    assert_eq!(none.unwrap_err(), Ok(Error::UnknownAsset.into()));
+}
+
+/// One node of the few that may be wrong cannot stop the price, whatever it reports.
+#[test]
+fn one_nodes_nonsense_changes_only_the_lowest_and_highest() {
+    let t = T::new();
+    let by_nodes = |o: &[i128]| {
+        let r = t.sign(
+            "TSLA",
+            TSLA_DIGEST,
+            &body(NOW, o),
+            &[&t.keys[0], &t.keys[1]],
+        );
+        let a = t.feed.verify(&r);
+        (a.low, a.price, a.high)
+    };
+    assert_eq!(by_nodes(&[-1, P, P]), (0, P, P));
+    assert_eq!(by_nodes(&[1, P, MAX_PRICE * 2]), (1, P, MAX_PRICE * 2));
+}
+
+/// A watcher keeps a price current. It cannot do that for a price that is not the stored one.
+#[test]
+fn a_watcher_confirms_only_the_stored_round() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    t.post(t.tsla(400 * P, NOW - 90)).unwrap();
+    let confirm = |price, time| {
+        let none = Vec::new(&t.env);
+        t.feed.confirm(&t.watcher, &none, &t.newest(price, time))
+    };
+    assert_eq!(confirm(400 * P, NOW - 89), 0);
+    assert_eq!(confirm(401 * P, NOW - 90), 0);
+    assert_eq!(t.quote().checked_at, NOW - 90);
+    assert_eq!(confirm(400 * P, NOW - 90), 1);
+    assert_eq!((t.quote().checked_at, t.quote().price), (NOW, 400 * P));
+    // A newer report starts again from its own time, not from the watcher's word on the old one.
+    t.post(t.tsla(402 * P, NOW - 5)).unwrap();
+    assert_eq!(t.quote().checked_at, NOW - 5);
+    // Posting and confirming in one call.
+    t.env.ledger().set_timestamp(NOW + 30);
+    let r = vec![&t.env, t.tsla(403 * P, NOW + 20)];
+    assert_eq!(
+        t.feed.confirm(&t.watcher, &r, &t.newest(403 * P, NOW + 20)),
+        1
+    );
+    assert_eq!((t.quote().price, t.quote().checked_at), (403 * P, NOW + 30));
+    // A stock without a price yet is skipped.
+    let mut n = t.newest(P, NOW);
+    n.set(
+        0,
+        Newest {
+            asset: symbol_short!("NVDA"),
+            ..n.get(0).unwrap()
+        },
+    );
+    assert_eq!(t.feed.confirm(&t.watcher, &Vec::new(&t.env), &n), 0);
+}
+
+#[test]
+fn new_nodes_count_only_after_the_delay() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let new_keys = keys(20, 4);
+    let next = nodes(&t.env, 9, &new_keys, 2);
+    let by_new = |price, time| {
+        t.sign(
+            "TSLA",
+            9,
+            &body(time, &[price; 3]),
+            &[&new_keys[0], &new_keys[1]],
+        )
+    };
+    t.post(t.tsla(400 * P, NOW - 1)).unwrap();
+    t.feed.propose(&t.watcher, &tsla, &next);
+    let p = t.feed.next_nodes(&tsla).unwrap();
+    assert_eq!((p.nodes, p.from), (next.clone(), NOW + NODES_DELAY));
+    t.env.ledger().set_timestamp(NOW + NODES_DELAY - 1);
+    assert_eq!(t.post(by_new(410 * P, NOW + 1)), Err(Error::WrongFeed));
+    // The old nodes work until the new ones sign for the first time.
+    assert_eq!(t.post(t.tsla(401 * P, NOW + 2)), Ok(1));
+    t.env.ledger().set_timestamp(NOW + NODES_DELAY);
+    assert_eq!(t.post(t.tsla(402 * P, NOW + 3)), Ok(1));
+    assert_eq!(
+        t.feed.nodes(&tsla).digest,
+        BytesN::from_array(&t.env, &[1; 32])
+    );
+    // Nor may the new nodes sign for a list nobody announced.
+    let b = body(NOW + 4, &[410 * P; 3]);
+    let other = t.sign("TSLA", 8, &b, &[&new_keys[0], &new_keys[1]]);
+    assert_eq!(t.post(other), Err(Error::WrongFeed));
+    // An old report by the new nodes changes nothing, the list included.
+    assert_eq!(t.post(by_new(1, NOW + 3)), Ok(0));
+    assert_eq!(t.post(by_new(410 * P, NOW + 4)), Ok(1));
+    assert_eq!(
+        (t.feed.nodes(&tsla), t.feed.next_nodes(&tsla)),
+        (next, None)
+    );
+    assert_eq!(t.post(t.tsla(403 * P, NOW + 5)), Err(Error::WrongFeed));
+    assert_eq!(t.quote().price, 410 * P);
+}
+
+#[test]
+fn one_watcher_can_stop_a_node_list_another_announced() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let bad = keys(66, 3);
+    let mine = nodes(&t.env, 6, &bad, 1);
+    t.feed.propose(&t.watcher, &tsla, &mine);
+    // It cannot be swapped for another while it waits, which would hide the change.
+    let again = t
+        .feed
+        .try_propose(&t.watcher, &tsla, &nodes(&t.env, 7, &bad, 1));
+    assert_eq!(again.unwrap_err(), Ok(Error::AlreadyProposed.into()));
+    t.feed.withdraw(&t.other, &tsla);
+    assert_eq!(t.feed.next_nodes(&tsla), None);
+    let twice = t.feed.try_withdraw(&t.other, &tsla);
+    assert_eq!(twice.unwrap_err(), Ok(Error::NotProposed.into()));
+    t.env.ledger().set_timestamp(NOW + NODES_DELAY);
+    let r = t.sign("TSLA", 6, &body(NOW, &[P]), &[&bad[0]]);
+    assert_eq!(t.post(r), Err(Error::WrongFeed));
+    let orcl = t
+        .feed
+        .try_propose(&t.watcher, &symbol_short!("ORCL"), &mine);
+    assert_eq!(orcl.unwrap_err(), Ok(Error::UnknownAsset.into()));
+    let refused = |n: &Nodes| {
+        let e = t.feed.try_propose(&t.watcher, &tsla, n).unwrap_err();
+        assert_eq!(e, Ok(Error::InvalidConfig.into()));
+    };
+    refused(&Nodes { need: 0, ..mine });
+    // The other stock's list, now or announced, would let its reports price this one; the list in
+    // use would be announced and never count.
+    let nvda = symbol_short!("NVDA");
+    refused(&t.feed.nodes(&nvda));
+    refused(&Nodes {
+        need: 1,
+        ..t.feed.nodes(&tsla)
+    });
+    let nvdas = nodes(&t.env, 8, &bad, 2);
+    t.feed.propose(&t.watcher, &nvda, &nvdas);
+    refused(&nvdas);
+}
+
+/// Every call that takes somebody's word: refused without their signature, with another watcher's,
+/// and from someone who is no watcher at all.
+#[test]
+fn a_watchers_calls_need_that_watchers_signature() {
+    let t = T::new();
+    let tsla = symbol_short!("TSLA");
+    let (e, feed) = (&t.env, &t.feed);
+    t.post(t.tsla(400 * P, NOW - 1)).unwrap();
+    let next = nodes(e, 9, &t.keys, 2);
+    let newest = t.newest(400 * P, NOW - 1);
+    let none: Vec<Report> = Vec::new(e);
+    let calls: [(&str, Vec<Val>); 3] = [
+        (
+            "confirm",
+            (t.watcher.clone(), none.clone(), newest.clone()).into_val(e),
+        ),
+        (
+            "propose",
+            (t.watcher.clone(), tsla.clone(), next.clone()).into_val(e),
+        ),
+        ("withdraw", (t.watcher.clone(), tsla.clone()).into_val(e)),
+    ];
+    let run = |name: &str| match name {
+        "confirm" => feed.try_confirm(&t.watcher, &none, &newest).is_ok(),
+        "propose" => feed.try_propose(&t.watcher, &tsla, &next).is_ok(),
+        _ => feed.try_withdraw(&t.watcher, &tsla).is_ok(),
+    };
+    for (name, args) in calls {
+        let signed_by = |who: &Address| {
+            e.mock_auths(&[MockAuth {
+                address: who,
+                invoke: &MockAuthInvoke {
+                    contract: &feed.address,
+                    fn_name: name,
+                    args: args.clone(),
+                    sub_invokes: &[],
+                },
+            }]);
+        };
+        e.set_auths(&[]);
+        assert!(!run(name), "{name} ran unsigned");
+        signed_by(&t.other);
+        assert!(!run(name), "{name} ran with another's signature");
+        signed_by(&t.watcher);
+        assert!(run(name), "{name} refused its own watcher");
+    }
+    // A signature is not enough: the signer has to be a watcher.
+    e.mock_all_auths();
+    let nobody = Address::generate(e);
+    let refused = Ok(Error::NotWatcher.into());
+    assert_eq!(
+        feed.try_confirm(&nobody, &none, &newest).unwrap_err(),
+        refused
+    );
+    assert_eq!(
+        feed.try_propose(&nobody, &tsla, &next).unwrap_err(),
+        refused
+    );
+    assert_eq!(feed.try_withdraw(&nobody, &tsla).unwrap_err(), refused);
+}
+
+#[test]
+fn a_feed_that_could_be_fooled_cannot_be_deployed() {
+    let refused = |change: fn(&Env, &mut Vec<Feed>, &mut Vec<Address>)| {
+        let r = std::panic::catch_unwind(|| {
+            let env = Env::default();
+            let feed = |asset, digest| Feed {
+                asset,
+                nodes: nodes(&env, digest, &keys(1, 4), 2),
+            };
+            let mut feeds = vec![
+                &env,
+                feed(symbol_short!("TSLA"), 1),
+                feed(symbol_short!("NVDA"), 2),
+            ];
+            let mut watchers = vec![&env, Address::generate(&env)];
+            change(&env, &mut feeds, &mut watchers);
+            env.register(SignedFeed, (String::from_str(&env, "x"), feeds, watchers));
+        });
+        let e = r.expect_err("deployed");
+        let text = e.downcast_ref::<Text>().unwrap();
+        assert!(text.contains("Error(Contract, #1)"), "{text}");
+    };
+    fn first(feeds: &mut Vec<Feed>, change: impl Fn(&mut Nodes)) {
+        let mut f = feeds.get(0).unwrap();
+        change(&mut f.nodes);
+        feeds.set(0, f);
+    }
+    refused(|e, f, _| *f = Vec::new(e));
+    refused(|e, _, w| *w = Vec::new(e));
+    refused(|_, f, _| f.push_back(f.get(0).unwrap()));
+    // The same stock again, with another list.
+    refused(|_, f, _| {
+        let asset = f.get(1).unwrap().asset;
+        f.set(
+            0,
+            Feed {
+                asset,
+                ..f.get(0).unwrap()
+            },
+        );
+    });
+    refused(|_, f, _| first(f, |n| n.need = 0));
+    refused(|_, f, _| first(f, |n| n.need = 5));
+    refused(|e, f, _| {
+        let many = nodes(e, 1, &keys(1, 32), 2).signers;
+        first(f, move |n| n.signers = many.clone());
+    });
+    // One node listed twice could sign twice.
+    refused(|_, f, _| first(f, |n| n.signers.set(1, n.signers.get(0).unwrap())));
+    // Two stocks with one digest would take each other's reports.
+    refused(|_, f, _| {
+        let digest = f.get(1).unwrap().nodes.digest;
+        first(f, move |n| n.digest = digest.clone());
+    });
+}
+
+#[test]
+fn describes_itself_and_says_who_signed() {
+    let t = T::new();
+    t.post(t.tsla(400 * P, NOW - 1)).unwrap();
+    let ev = t.env.events().all().filter_by_contract(&t.feed.address);
+    let want = Priced {
+        asset: symbol_short!("TSLA"),
+        price: 400 * P,
+        source_time: NOW - 1,
+        round: 7,
+        signed_by: 0b1001,
+    };
+    use soroban_sdk::Event as _;
+    assert_eq!(
+        ev.events().first(),
+        Some(&want.to_xdr(&t.env, &t.feed.address))
+    );
+    assert_eq!(t.feed.decimals(), 8);
+    assert_eq!(t.feed.source(), String::from_str(&t.env, "test"));
+    assert_eq!(
+        t.feed.watchers(),
+        vec![&t.env, t.watcher.clone(), t.other.clone()]
+    );
+    assert_eq!(
+        t.feed.assets(),
+        vec![
+            &t.env,
+            Asset::Other(symbol_short!("TSLA")),
+            Asset::Other(symbol_short!("NVDA"))
+        ]
+    );
+    assert_eq!(t.feed.nodes(&symbol_short!("NVDA")).need, 2);
+}

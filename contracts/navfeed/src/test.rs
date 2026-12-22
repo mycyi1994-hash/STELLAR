@@ -27,7 +27,7 @@ impl FakeVault {
     pub fn quote_sell(env: Env, shares: i128) -> i128 {
         assert_eq!(shares, ONE_SHARE);
         if env.storage().instance().get(&2u32).unwrap_or(false) {
-            panic_with_error!(&env, Error::Overflow);
+            panic_with_error!(&env, Error::InvalidConfig);
         }
         let nav: NavInfo = env.storage().instance().get(&0u32).unwrap();
         env.storage()
@@ -66,7 +66,7 @@ impl FakeGuard {
     pub fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict {
         let (reason, fails) = env.storage().instance().get(&0u32).unwrap_or((0u32, false));
         if fails {
-            panic_with_error!(&env, Error::Overflow);
+            panic_with_error!(&env, Error::InvalidConfig);
         }
         assert_eq!(assets.len(), 1);
         let aapl = assets.get(0) == Some(Symbol::new(&env, "AAPL"));
@@ -86,6 +86,7 @@ impl FakeGuard {
                 stretch_open: 600,
                 closes_at: 5_000,
                 next_open: 0,
+                regular_open: 0,
             },
         }
     }
@@ -105,6 +106,7 @@ fn stock(env: &Env, token: &Address, ticker: &str) -> Stock {
     Stock {
         token: token.clone(),
         ticker: Symbol::new(env, ticker),
+        shares: Shares::One,
     }
 }
 
@@ -264,7 +266,7 @@ fn describes_itself() {
 }
 
 /// A lender lists a stock token by its address and gets the guard's price for its ticker, stamped
-/// with the time the relayers last confirmed it.
+/// with the time its sources last confirmed it.
 #[test]
 fn a_stock_token_is_priced_by_its_ticker() {
     let t = setup(info(true, 100 * ONE, 0));
@@ -283,7 +285,7 @@ fn a_stock_token_is_priced_by_its_ticker() {
 fn a_stock_token_has_no_price_while_the_guard_refuses_or_fails() {
     let t = setup(info(true, 100 * ONE, 0));
     let guard = FakeGuardClient::new(&t.env, &t.guard);
-    for code in [4u32, 5, 9, 19, 20] {
+    for code in [4u32, 5, 9, 19, 24] {
         guard.set(&code, &false);
         assert_eq!(t.feed.lastprice(&Asset::Stellar(t.aapl.clone())), None);
     }
@@ -291,6 +293,84 @@ fn a_stock_token_has_no_price_while_the_guard_refuses_or_fails() {
     assert_eq!(t.feed.lastprice(&Asset::Stellar(t.aapl.clone())), None);
     // The lender's other reserves keep their prices.
     assert!(t.feed.lastprice(&Asset::Stellar(t.usdc.clone())).is_some());
+}
+
+/// A stock token that knows how many shares its holders have: a SEP-56 vault, or an issuer's token.
+#[contract]
+struct FakeRatio;
+
+#[contractimpl]
+impl FakeRatio {
+    pub fn set(env: Env, shares_per_token: i128) {
+        env.storage().instance().set(&0u32, &shares_per_token);
+    }
+    pub fn convert_to_assets(env: Env, shares: i128) -> i128 {
+        let ratio: i128 = env.storage().instance().get(&0u32).unwrap();
+        shares * ratio / ONE_SHARE
+    }
+}
+
+/// Dividends paid in shares, and a split, raise what one token is worth. A ratio out of bounds, or
+/// none at all, is no price: a broken or hostile token contract cannot invent collateral.
+#[test]
+fn a_token_that_stands_for_more_than_a_share_is_priced_by_its_ratio() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let token = t.env.register(FakeRatio, ());
+    let ratio = FakeRatioClient::new(&t.env, &token);
+    let listed = Stock {
+        shares: Shares::Reported(Reported {
+            by: token.clone(),
+            min: ONE_SHARE,
+            max: 3 * ONE_SHARE,
+        }),
+        ..stock(&t.env, &token, "AAPL")
+    };
+    let args = (
+        None::<Address>,
+        Vec::<Address>::new(&t.env),
+        t.guard.clone(),
+        vec![&t.env, listed],
+    );
+    let feed = NavFeedClient::new(&t.env, &t.env.register(NavFeed, args));
+    let price = || {
+        feed.lastprice(&Asset::Stellar(token.clone()))
+            .map(|p| p.price)
+    };
+    // No answer yet.
+    assert_eq!(price(), None);
+    ratio.set(&ONE_SHARE);
+    assert_eq!(price(), Some(150 * ONE));
+    ratio.set(&10_042_000); // 0.42% of dividends reinvested
+    assert_eq!(price(), Some(15_063_000_000));
+    ratio.set(&(3 * ONE_SHARE));
+    assert_eq!(price(), Some(450 * ONE));
+    for bad in [3 * ONE_SHARE + 1, ONE_SHARE - 1, 0, -ONE_SHARE] {
+        ratio.set(&bad);
+        assert_eq!(price(), None, "{bad}");
+    }
+}
+
+#[test]
+fn limits_that_hold_nothing_are_refused() {
+    for (min, max) in [(0, 1), (-1, 1), (2, 1)] {
+        let deployed = std::panic::catch_unwind(|| {
+            register_with(|t| {
+                let shares = Shares::Reported(Reported {
+                    by: t.guard.clone(),
+                    min,
+                    max,
+                });
+                vec![
+                    &t.env,
+                    Stock {
+                        shares,
+                        ..stock(&t.env, &t.aapl, "AAPL")
+                    },
+                ]
+            })
+        });
+        assert!(deployed.is_err());
+    }
 }
 
 /// SEP-40 asks for `price` and `prices` too: they answer from the current price.

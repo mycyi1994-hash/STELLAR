@@ -1,0 +1,17 @@
+[package]
+name = "orbit7-witness"
+description = "Witness: an unsigned second opinion on US stock prices, which PriceGuard may use to confirm or block a signed price but never to set one"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

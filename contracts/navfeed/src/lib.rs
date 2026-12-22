@@ -4,8 +4,10 @@
 //! contract answers for three kinds of token:
 //!
 //! - **stock tokens**, each listed at deployment with its ticker: the share price from PriceGuard,
-//!   for one token that stands for one share. A token whose balance or multiplier changes with
-//!   dividends or splits needs that factor applied first; this feed does not know it.
+//!   times the shares one token stands for. That is one for a plain token. A token that collects
+//!   dividends or splits in its own ratio names the contract that reports it (SEP-56's
+//!   `convert_to_assets`), with the lowest and highest ratio this feed will believe. A ratio outside
+//!   them, or a contract that fails, is no price.
 //! - **sMAG7** (the vault): the dollars the vault pays for one sMAG7 now (`quote_sell`): NAV less
 //!   the vault's fee, or a pro-rata share of the pool if the pool is ever short. A lender values
 //!   collateral at what it can be redeemed for, never at a NAV the pool cannot pay. Only while
@@ -31,7 +33,7 @@ pub const DECIMALS: u32 = 8;
 pub const ONE: i128 = 100_000_000;
 /// The relayer posts about every 30 seconds.
 pub const RESOLUTION: u32 = 30;
-/// One sMAG7. The vault's token and its dollars both have 7 decimals.
+/// One token. sMAG7, its dollars and the stock tokens all have 7 decimals.
 pub const ONE_SHARE: i128 = 10_000_000;
 
 /// The vault's `nav_info`, field for field.
@@ -66,6 +68,7 @@ pub struct MarketStatus {
     pub stretch_open: u64,
     pub closes_at: u64,
     pub next_open: u64,
+    pub regular_open: u64,
 }
 
 /// `PriceGuard::verdict`, field for field.
@@ -90,12 +93,54 @@ pub trait Guard {
     fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict;
 }
 
-/// A token that stands for one share, and the ticker `PriceGuard` prices it by.
+/// A contract that knows how many shares its tokens stand for. SEP-56 vaults answer this call.
+#[contractclient(name = "RatioClient")]
+pub trait Ratio {
+    /// Shares (7 decimals) behind `shares` tokens (7 decimals).
+    fn convert_to_assets(env: Env, shares: i128) -> i128;
+}
+
+/// How many shares one token stands for.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum Shares {
+    /// One.
+    One,
+    /// What the contract reports, if it is between the two limits.
+    Reported(Reported),
+}
+
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Reported {
+    pub by: Address,
+    /// The least and the most shares one token can stand for, 7 decimals.
+    pub min: i128,
+    pub max: i128,
+}
+
+/// A stock token, the ticker `PriceGuard` prices it by, and the shares behind one token.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Stock {
     pub token: Address,
     pub ticker: Symbol,
+    pub shares: Shares,
+}
+
+impl Stock {
+    /// Shares behind one token (7 decimals), or None if there is no number to believe.
+    fn per_token(&self, env: &Env) -> Option<i128> {
+        match &self.shares {
+            Shares::One => Some(ONE_SHARE),
+            Shares::Reported(r) => {
+                match RatioClient::new(env, &r.by).try_convert_to_assets(&ONE_SHARE) {
+                    Ok(Ok(n)) if n >= r.min && n <= r.max => Some(n),
+                    _ => None,
+                }
+            }
+        }
+    }
 }
 
 /// SEP-40 asset.
@@ -126,10 +171,8 @@ enum Key {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    /// A setting the constructor writes is missing.
+    /// A token listed twice, limits that cannot hold, or a setting that is missing.
     InvalidConfig = 1,
-    /// Kept so the codes stay stable; a price too large to scale is now `None`.
-    Overflow = 90,
 }
 
 #[contract]
@@ -150,7 +193,10 @@ impl NavFeed {
                 .iter()
                 .skip(i.saturating_add(1))
                 .any(|o| o.token == s.token);
-            if again || Some(&s.token) == vault.as_ref() || dollars.contains(&s.token) {
+            let bad_limits =
+                matches!(&s.shares, Shares::Reported(r) if r.min <= 0 || r.max < r.min);
+            if again || bad_limits || Some(&s.token) == vault.as_ref() || dollars.contains(&s.token)
+            {
                 panic_with_error!(&env, Error::InvalidConfig);
             }
         }
@@ -200,14 +246,20 @@ impl NavFeed {
             .iter()
             .find(|s| s.token == token)?;
         let guard = GuardClient::new(&env, &Self::guard(env.clone()));
-        let Ok(Ok(v)) = guard.try_verdict(&vec![&env, stock.ticker]) else {
+        let Ok(Ok(v)) = guard.try_verdict(&vec![&env, stock.ticker.clone()]) else {
             return None;
         };
         if v.reason != 0 {
             return None;
         }
+        let price = v
+            .prices
+            .get(0)?
+            .checked_mul(stock.per_token(&env)?)?
+            .checked_div(ONE_SHARE)
+            .filter(|p| *p > 0)?;
         // The confirmation time, as for sMAG7: a stock's own round can be hours old and right.
-        v.prices.get(0).filter(|p| *p > 0).map(|price| PriceData {
+        Some(PriceData {
             price,
             timestamp: v.oldest_confirmed,
         })
