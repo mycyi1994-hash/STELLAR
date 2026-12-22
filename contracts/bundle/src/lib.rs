@@ -54,6 +54,8 @@ impl Bundle {
         args: Vec<Val>,
     ) -> Val {
         user.require_auth();
+        // Every use keeps this contract alive.
+        env.storage().instance().extend_ttl(100_000, 500_000);
         for p in prices.iter() {
             FeedClient::new(&env, &p.feed).post(&p.reports);
         }

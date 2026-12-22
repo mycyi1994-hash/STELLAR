@@ -61,6 +61,8 @@ impl MarketClock {
 
     /// The market at the current ledger time.
     pub fn status(env: Env) -> MarketStatus {
+        // Whoever asks in a transaction keeps the clock alive.
+        env.storage().instance().extend_ttl(100_000, 500_000);
         to_status(env.ledger().timestamp())
     }
 
@@ -116,6 +118,9 @@ mod test {
         assert_eq!(c.status().state, 1);
         assert_eq!(c.status().next_open, 1_797_814_800); // Sunday 20 Dec 20:00 New York
         assert_eq!(c.status_at(&1_797_346_800).state, 0);
+        // Any time gets an answer, however far out.
+        assert_eq!(c.status_at(&10u64.pow(15)).state, 4);
+        assert_eq!(c.status_at(&u64::MAX).state, 4);
         assert!(c.is_trading_day(&2026, &12, &24));
         assert!(!c.is_trading_day(&2026, &12, &25));
         assert!(!c.is_trading_day(&2036, &1, &2));

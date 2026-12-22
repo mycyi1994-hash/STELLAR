@@ -211,6 +211,8 @@ impl NavFeed {
 
     /// The latest price of `asset`, or `None` when there is no price a lender should use.
     pub fn lastprice(env: Env, asset: Asset) -> Option<PriceData> {
+        // A pool that asks in a transaction keeps the feed alive.
+        env.storage().instance().extend_ttl(100_000, 500_000);
         let token = match asset {
             Asset::Stellar(a) => a,
             Asset::Other(_) => return None,

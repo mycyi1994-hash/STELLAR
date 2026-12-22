@@ -68,6 +68,7 @@ fn guard_config(env: &Env, primary: &Address, witness: &Address, check: &Address
         witness_max_age: 3_600,
         max_still: 43_200,
         dollar: DollarRule::Unchecked,
+        watchers: Vec::new(env),
     }
 }
 

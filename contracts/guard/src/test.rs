@@ -63,6 +63,7 @@ impl T {
                 max_depeg_bps: 200,
                 max_age: HOUR,
             }),
+            watchers: Vec::new(&env),
         };
         change(&mut cfg);
         let t = T {
@@ -986,4 +987,266 @@ fn a_guard_that_could_not_do_its_job_cannot_be_deployed() {
         c.witness = None;
         c.witness_max_age = 0;
     });
+}
+
+// ---- a stock split ------------------------------------------------------------------------------
+
+/// A guard with two watchers.
+fn watched() -> (T, Address, Address) {
+    let t = T::with(|c| {
+        let env = c.clock.env().clone();
+        c.watchers = vec![&env, Address::generate(&env), Address::generate(&env)];
+    });
+    let w = t.guard.config().watchers;
+    (t, w.get(0).unwrap(), w.get(1).unwrap())
+}
+
+fn times(n: u32, d: u32) -> Scales {
+    let r = Ratio { n, d };
+    Scales {
+        check: r,
+        witness: r,
+    }
+}
+
+fn refused<T: core::fmt::Debug>(
+    r: Result<T, Result<soroban_sdk::Error, soroban_sdk::InvokeError>>,
+) -> Error {
+    let code = match r.unwrap_err() {
+        Ok(e) => e,
+        Err(e) => panic!("{e:?}"),
+    };
+    [
+        Error::InvalidConfig,
+        Error::NotWatcher,
+        Error::AlreadyAnnounced,
+        Error::NotAnnounced,
+        Error::TooEarly,
+        Error::NotShown,
+    ]
+    .into_iter()
+    .find(|e| soroban_sdk::Error::from(*e) == code)
+    .unwrap()
+}
+
+/// Ten for one, announced a week ahead. From the split the stock has no price; once both signed feeds
+/// show the ratio anyone puts it in force, and the price is the token's again, as if nothing happened.
+#[test]
+fn a_split_announced_and_shown_brings_the_price_back() {
+    use soroban_sdk::{testutils::Events as _, Event as _};
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.all(150 * P, 150 * P, 150 * P);
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(10, 1));
+    let from = OPEN_TS + SPLIT_DELAY;
+    assert_eq!(
+        t.guard.next_split(&nvda),
+        Some(AnnouncedSplit {
+            scales: times(10, 1),
+            from
+        })
+    );
+    t.env.set_auths(&[]);
+    // Announced is not in force: nothing changes until the feeds show it.
+    assert_eq!(t.nvda(), Ok(150 * P));
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::TooEarly);
+    // Tuesday a week later, 10:00 New York: the share is a tenth, the token is not.
+    t.at(from - 1);
+    t.all(151 * P, 1510 * P / 100, 1505 * P / 100);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::TooEarly);
+    t.at(from);
+    t.all(151 * P, 1510 * P / 100, 1505 * P / 100);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    // Nobody signs this call.
+    t.guard.apply_split(&nvda);
+    let applied = SplitApplied {
+        asset: nvda.clone(),
+        scales: times(10, 1),
+    };
+    let ev = t.env.events().all().filter_by_contract(&t.guard.address);
+    assert!(ev
+        .events()
+        .contains(&applied.to_xdr(&t.env, &t.guard.address)));
+    assert_eq!(
+        (t.guard.scales(&nvda), t.guard.next_split(&nvda)),
+        (times(10, 1), None)
+    );
+    // The price is the primary's, and the others are shown in its unit.
+    let v = t.guard.verdict(&t.syms);
+    assert_eq!((v.reason, v.prices.get(1)), (0, Some(151 * P)));
+    assert_eq!(v.checks.get(1), Some(151 * P));
+    assert_eq!(t.pick(), (PRIMARY, WITNESS, ALL));
+    // The other stock was never touched.
+    assert_eq!(t.guard.scales(&symbol_short!("AAPL")), times(1, 1));
+    assert_eq!(v.prices.get(0), Some(300 * P));
+    // In the evening the witness alone confirms the token's price, counted in tens.
+    t.at(from + 12 * HOUR);
+    t.say(PRIMARY, 152 * P);
+    t.say(WITNESS, 1521 * P / 100);
+    assert_eq!(t.nvda(), Ok(152 * P));
+    // A witness that counts like the primary after all is against it now.
+    t.say(WITNESS, 152 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+}
+
+/// The watchers alone can do nothing: a ratio the two signed prices do not show is never applied,
+/// whoever asks and however long it waits.
+#[test]
+fn watchers_cannot_set_a_ratio_the_signed_prices_do_not_show() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(2, 1));
+    let from = OPEN_TS + SPLIT_DELAY;
+    t.at(from);
+    let not_shown = |primary, witness, check| {
+        t.all(primary, witness, check);
+        assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+        assert_eq!(t.guard.scales(&nvda), times(1, 1));
+    };
+    // No split happened.
+    not_shown(150 * P, 150 * P, 150 * P);
+    // Another ratio happened.
+    not_shown(150 * P, 15 * P, 15 * P);
+    // Only the witness shows it: an unsigned price proves nothing.
+    not_shown(150 * P, 75 * P, 150 * P);
+    // The check shows it and a witness that votes does not: one of the ratios is wrong.
+    not_shown(150 * P, 150 * P, 75 * P);
+    // The check shows it, but does not vote: before the open its price is yesterday's.
+    t.at(from + 20 * HOUR);
+    t.say(PRIMARY, 150 * P);
+    t.say(WITNESS, 75 * P);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    // Shown, it goes in, a day late or not.
+    t.at(from + 24 * HOUR);
+    t.all(150 * P, 75 * P, 75 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.nvda(), Ok(150 * P));
+}
+
+/// Two prices within the limit agree under 1 and under 1.009. A ratio is applied only if the signed
+/// prices are closer under it, so the watchers cannot lean a price by announcing small ratios.
+#[test]
+fn a_ratio_that_fits_no_better_is_not_applied() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(1009, 1000));
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(150 * P, 150 * P, 150 * P);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    // Years of dividends have moved the token 0.9% above the share: now it fits better.
+    t.all(15135 * P / 100, 150 * P, 150 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.nvda(), Ok(15135 * P / 100));
+    assert_eq!(t.guard.verdict(&t.syms).gaps.get(1), Some(0));
+}
+
+/// Announcing and calling off are the watchers' alone, each with their own signature. One watcher
+/// stops what the other announced.
+#[test]
+fn a_split_is_announced_and_called_off_by_watchers_only() {
+    use soroban_sdk::{testutils::MockAuth, testutils::MockAuthInvoke, IntoVal};
+    let (t, w, other) = watched();
+    let nvda = symbol_short!("NVDA");
+    let stranger = Address::generate(&t.env);
+    let signed_by = |who: &Address, f: &str, args: soroban_sdk::Vec<soroban_sdk::Val>| {
+        t.env.mock_auths(&[MockAuth {
+            address: who,
+            invoke: &MockAuthInvoke {
+                contract: &t.guard.address,
+                fn_name: f,
+                args,
+                sub_invokes: &[],
+            },
+        }]);
+    };
+    let announce = |by: &Address, signer: &Address| {
+        signed_by(
+            signer,
+            "announce_split",
+            (by, &nvda, times(4, 1)).into_val(&t.env),
+        );
+        t.guard.try_announce_split(by, &nvda, &times(4, 1))
+    };
+    let withdraw = |by: &Address, signer: &Address| {
+        signed_by(signer, "withdraw_split", (by, &nvda).into_val(&t.env));
+        t.guard.try_withdraw_split(by, &nvda)
+    };
+    // Not without the watcher's own signature, and not from anyone else with theirs.
+    assert!(announce(&w, &stranger).is_err());
+    assert!(announce(&w, &other).is_err());
+    assert_eq!(refused(announce(&stranger, &stranger)), Error::NotWatcher);
+    assert_eq!(refused(withdraw(&w, &w)), Error::NotAnnounced);
+    announce(&w, &w).unwrap().unwrap();
+    assert_eq!(refused(announce(&other, &other)), Error::AlreadyAnnounced);
+    assert!(withdraw(&other, &stranger).is_err());
+    assert_eq!(refused(withdraw(&stranger, &stranger)), Error::NotWatcher);
+    withdraw(&other, &other).unwrap().unwrap();
+    assert_eq!(t.guard.next_split(&nvda), None);
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(150 * P, 3750 * P / 100, 3750 * P / 100);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotAnnounced);
+    // Ratios that mean nothing, and the one already in force.
+    t.env.mock_all_auths();
+    for bad in [
+        times(0, 1),
+        times(1, 0),
+        times(MAX_RATIO + 1, 1),
+        times(1, 1),
+    ] {
+        let r = t.guard.try_announce_split(&w, &nvda, &bad);
+        assert_eq!(refused(r), Error::InvalidConfig);
+    }
+    // A guard without watchers never changes a ratio.
+    let plain = T::new();
+    plain.env.mock_all_auths();
+    let nobody = Address::generate(&plain.env);
+    let r = plain.guard.try_announce_split(&nobody, &nvda, &times(4, 1));
+    assert_eq!(refused(r), Error::NotWatcher);
+}
+
+/// A reverse split, and the way back to 1: the same two steps.
+#[test]
+fn a_ratio_can_be_a_fraction_and_can_return_to_one() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(1, 5));
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(150 * P, 750 * P, 750 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    t.guard.announce_split(&w, &nvda, &times(1, 1));
+    t.at(OPEN_TS + 2 * SPLIT_DELAY);
+    t.all(150 * P, 150 * P, 150 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.nvda()),
+        (times(1, 1), Ok(150 * P))
+    );
+    // A price that does not fit after the ratio is a missing vote, never a panic.
+    t.guard.announce_split(&w, &nvda, &times(MAX_RATIO, 1));
+    t.at(OPEN_TS + 3 * SPLIT_DELAY);
+    t.all(150 * P, i128::MAX / 2, i128::MAX / 2);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+}
+
+/// Every read of a price in a transaction keeps the guard alive.
+#[test]
+fn every_use_keeps_the_guard_alive() {
+    use soroban_sdk::testutils::storage::Instance as _;
+    let t = T::new();
+    t.all(150 * P, 150 * P, 150 * P);
+    let left = || {
+        let read = || t.env.storage().instance().get_ttl();
+        t.env.as_contract(&t.guard.address, read)
+    };
+    t.env.ledger().set_sequence_number(450_000);
+    assert_eq!(left(), 50_000);
+    t.guard.lastprice(&nvda());
+    assert_eq!(left(), 500_000);
 }

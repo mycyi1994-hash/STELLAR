@@ -27,10 +27,12 @@
 //!   feed to another contract, because nothing the nodes sign says which stock the new one is for, and
 //!   when too few of the present nodes stay, or a report now needs fewer signatures than before. The
 //!   announced nodes count from their first report made at least `NODES_DELAY` later, in the open the
-//!   whole time, and any watcher can call it off (`withdraw`). So one honest watcher is
-//!   enough to stop a false list. The other side of that: one stolen watcher key can stop a true one,
-//!   and the stock then has no price, never a wrong one. Only if every watcher is dishonest can a false
-//!   list pass, after a week in public, and its nodes could then sign any price.
+//!   whole time. Two things call an announcement off. Any watcher can (`withdraw`). And so do the
+//!   present nodes, by signing anything after it was made: whoever posts such a report, and anyone
+//!   may, ends the announcement. So watchers can name nodes only for a feed whose own nodes have
+//!   signed nothing for a week, or whose reports nobody in the world posted in that week. The cost: a
+//!   feed Chainlink moves has no price here for a week after its last report at the old contract, and
+//!   one stolen watcher key can stop a true list. Neither gives a wrong price.
 //!
 //! `moved_at` is a time after which some price this feed carries is known to have changed. A fresh
 //! report alone does not show that the market is trading: 24 hours after a stock's last round,
@@ -218,6 +220,7 @@ pub struct NodesProposed {
     pub from: u64,
 }
 
+/// An announcement is off: a watcher withdrew it, or the present nodes signed after it.
 #[contractevent(topics = ["nodes_off"], data_format = "single-value")]
 pub struct NodesWithdrawn {
     #[topic]
@@ -411,22 +414,31 @@ fn check(env: &Env, r: &Report) -> Result<(Answer, bool), Error> {
 }
 
 /// Store every report that is newer than what is stored. Returns how many were. The first one by
-/// announced nodes also puts them in place of the present ones, newer or not.
+/// announced nodes also puts them in place of the present ones, newer or not. One the present nodes
+/// made after an announcement calls that announcement off, newer or not.
 fn take(env: &Env, reports: &Vec<Report>) -> u32 {
     let mut moved: u64 = setting(env, &Key::MovedAt);
     let (before, mut taken) = (moved, 0u32);
     for r in reports.iter() {
         let (a, next) = check(env, &r).unwrap_or_else(|e| panic_with_error!(env, e));
-        // The announced nodes signed, and their time has come: from here on only they count, even if this
-        // report is not the newest.
-        if next {
-            let announced = Key::Next(r.asset.clone());
-            if let Some(p) = stored::<Proposal>(env, &announced) {
+        let announced = Key::Next(r.asset.clone());
+        if let Some(p) = stored::<Proposal>(env, &announced) {
+            if next {
+                // The announced nodes signed, and their time has come: from here on only they count,
+                // even if this report is not the newest.
                 let nodes = Key::Nodes(r.asset.clone());
                 env.storage().persistent().set(&nodes, &p.nodes);
                 env.storage().persistent().remove(&announced);
                 keep(env, &nodes);
                 env.events().publish_event(&NodesChanged {
+                    asset: r.asset.clone(),
+                    digest: p.nodes.digest,
+                });
+            } else if a.time >= p.from.saturating_sub(NODES_DELAY) {
+                // The present nodes signed after the announcement was made: they are still the
+                // feed's, so it is off. Watchers cannot name nodes over a feed that is alive.
+                env.storage().persistent().remove(&announced);
+                env.events().publish_event(&NodesWithdrawn {
                     asset: r.asset.clone(),
                     digest: p.nodes.digest,
                 });
@@ -519,7 +531,8 @@ impl SignedFeed {
     }
 
     /// Post signed reports. Anyone may. Returns how many were newer than the stored prices; the rest
-    /// change no price. One report that does not verify refuses the whole call.
+    /// change no price. One report that does not verify refuses the whole call. A report the stock's
+    /// present nodes made after other nodes were announced for it calls the announcement off.
     pub fn post(env: Env, reports: Vec<Report>) -> u32 {
         take(&env, &reports)
     }
@@ -559,8 +572,8 @@ impl SignedFeed {
     /// Take over the nodes Chainlink replaced a stock's nodes with. Anyone may show it: `config` is the
     /// new configuration of the stock's own contract, and `report` a report under it that enough of the
     /// present nodes signed. Their signatures cover the digest of `config`, so nobody else's word is
-    /// needed. The report is then posted, and must pass under the new nodes as well. An announcement of
-    /// other nodes stays: the old contract's nodes have no say in a move to another one.
+    /// needed. The report is then posted, and must pass under the new nodes as well. Like any report
+    /// of the stock's own nodes, one made after an announcement of other nodes calls that off.
     pub fn replace_nodes(env: Env, config: Bytes, report: Report) {
         let key = Key::Nodes(report.asset.clone());
         let old: Nodes =
@@ -590,7 +603,8 @@ impl SignedFeed {
     }
 
     /// Announce the nodes Chainlink uses for `asset` now, when the present ones cannot hand over
-    /// themselves. Watchers only. They count from `NODES_DELAY` on; until then only the present ones do.
+    /// themselves. Watchers only. They count from `NODES_DELAY` on; until then only the present ones
+    /// do, and any report those make from now on calls this off (see `post`).
     pub fn propose(env: Env, by: Address, asset: Symbol, nodes: Nodes) {
         watcher(&env, &by);
         let key = Key::Next(asset.clone());

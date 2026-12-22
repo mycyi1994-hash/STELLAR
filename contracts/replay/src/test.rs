@@ -93,6 +93,7 @@ fn setup() -> T {
             witness_max_age: 3_600,
             max_still: 43_200,
             dollar: DollarRule::Unchecked,
+            watchers: Vec::new(&env),
         },),
     );
     let cast = Cast {

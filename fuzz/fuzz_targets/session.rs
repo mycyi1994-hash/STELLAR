@@ -2,10 +2,10 @@
 //! itself one second either side of every boundary it names, regular hours (`regular_open`,
 //! `last_regular_open`) included.
 //!
-//! Found by this target: `status` at a time millions of years out (above about 2^40 s) is slow,
-//! because the year is found by counting up from an estimate that drifts by a day every 180
-//! years. The clock contract only meets such a time through the read `status_at`, where it runs
-//! out of budget and fails; `status` uses the ledger's time. Inputs above 2^40 s are skipped.
+//! Found by this target: `status` at a time millions of years out was slow, because the year was
+//! found by counting up from an estimate that drifted by a day every 180 years, and the read
+//! `status_at` ran out of budget there. Fixed: a time outside the verified years is answered before
+//! the calendar is asked, and the year is found in constant time. Every u64 is an input now.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 use orbit7_session::{is_regular, last_regular_open, regular_open, status, State};
@@ -18,8 +18,10 @@ fuzz_target!(|t: u64| {
     // Bias half the inputs into the verified years, where the interesting answers are.
     let t = if t & 1 == 0 {
         1_767_225_600 + t % (10 * 366 * 86_400)
-    } else {
+    } else if t & 2 == 0 {
         t >> 24
+    } else {
+        t
     };
     // Regular hours: today's 09:30 open is a regular instant, the second before it is not, and
     // regular hours always fall inside the 24/5 session.

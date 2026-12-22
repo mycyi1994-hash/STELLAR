@@ -179,6 +179,7 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
             witness_max_age: 3_600,
             max_still: 43_200,
             dollar: DollarRule::Unchecked,
+            watchers: soroban_sdk::Vec::new(&env),
         },),
     );
     let vault_id = env.register(

@@ -83,9 +83,13 @@ pub fn date(y: u64, m: u64, d: u64) -> u64 {
         - 1
 }
 
-/// The year a day number falls in.
+/// The year a day number falls in. Four hundred years are 146,097 days, so the estimate is at most
+/// a year off at any day number, and the two loops run once or not at all.
 fn year_of(day: u64) -> u64 {
-    let mut y = 1970 + day / 366;
+    let mut y = 1970 + day / 146_097 * 400 + day % 146_097 * 400 / 146_097;
+    while date(y, 1, 1) > day {
+        y -= 1;
+    }
     while date(y + 1, 1, 1) <= day {
         y += 1;
     }
@@ -135,6 +139,16 @@ fn observed(day: u64) -> u64 {
 
 fn in_range(day: u64) -> bool {
     day >= date(FIRST_YEAR, 1, 1) && day < date(LAST_YEAR + 1, 1, 1)
+}
+
+/// 1 January of `FIRST_YEAR` and 2 January after `LAST_YEAR`, 00:00 UTC. No time outside them is a
+/// New York day of the verified years, so every answer about one is known without the calendar, and
+/// no time however large costs more than a comparison.
+const FIRST_TIME: u64 = 1_767_225_600;
+const LAST_TIME: u64 = 2_082_844_800;
+
+fn known(t: u64) -> bool {
+    (FIRST_TIME..LAST_TIME).contains(&t)
 }
 
 fn thanksgiving(y: u64) -> u64 {
@@ -211,6 +225,9 @@ pub const REGULAR_END: u64 = 16 * 60;
 /// Whether `t` falls in regular NYSE hours (09:30 to 16:00 New York, 13:00 on an early close,
 /// trading days only). Pre-market, after-hours and overnight are outside.
 pub fn is_regular(t: u64) -> bool {
+    if !known(t) {
+        return false;
+    }
     let (day, minute) = new_york(t);
     let end = if is_early_close(day) {
         EARLY_END
@@ -225,6 +242,15 @@ pub fn is_open(t: u64) -> bool {
 }
 
 pub fn status(t: u64) -> Status {
+    let outside = Status {
+        state: State::OutOfRange,
+        stretch_open: 0,
+        closes_at: 0,
+        next_open: 0,
+    };
+    if !known(t) {
+        return outside;
+    }
     let (day, minute) = new_york(t);
     // From 20:00 on, the session in play is the next day's.
     let sd = if minute >= SESSION_START {
@@ -233,12 +259,7 @@ pub fn status(t: u64) -> Status {
         day
     };
     if !in_range(day) || !in_range(sd) {
-        return Status {
-            state: State::OutOfRange,
-            stretch_open: 0,
-            closes_at: 0,
-            next_open: 0,
-        };
+        return outside;
     }
 
     if is_trading_day(sd) && (sd != day || minute < session_end(sd)) {
@@ -286,6 +307,9 @@ pub fn status(t: u64) -> Status {
 /// While `t` is in regular NYSE hours: when today's regular session opened (09:30 New York).
 /// `None` outside regular hours. A price set before it is from an earlier session.
 pub fn regular_open(t: u64) -> Option<u64> {
+    if !known(t) {
+        return None;
+    }
     let (day, minute) = new_york(t);
     let end = if is_early_close(day) {
         EARLY_END
@@ -331,6 +355,22 @@ mod test {
         assert_eq!(weekday(date(2026, 12, 14)), 1); // Monday
         assert_eq!(year_of(date(2028, 12, 31)), 2028);
         assert_eq!(year_of(date(2029, 1, 1)), 2029);
+        // Every first and last day of a year for 2,500 years, and day numbers no calendar reaches.
+        for y in 1970..4470 {
+            let first = date(y, 1, 1);
+            assert_eq!(
+                (year_of(first), year_of(first - (y > 1970) as u64)),
+                (y, y - (y > 1970) as u64)
+            );
+        }
+        assert_eq!(year_of(u64::MAX / DAY), 584_554_051_223);
+        assert_eq!(
+            (FIRST_TIME, LAST_TIME),
+            (
+                date(FIRST_YEAR, 1, 1) * DAY,
+                (date(LAST_YEAR + 1, 1, 1) + 1) * DAY
+            )
+        );
         assert_eq!(easter(2026), date(2026, 4, 5));
         assert_eq!(easter(2027), date(2027, 3, 28));
         assert_eq!(easter(2035), date(2035, 3, 25));
@@ -523,6 +563,20 @@ mod test {
         assert_eq!(status(utc(2036, 1, 8, 15, 0)).state, State::OutOfRange);
         assert_eq!(status(utc(2025, 12, 10, 15, 0)).state, State::OutOfRange);
         assert_eq!(status(0).state, State::OutOfRange);
+        // Any time at all gets an answer at once. `year_of` used to count up year by year from a
+        // poor estimate, and a time far enough out ran a contract call out of budget.
+        for t in [10u64.pow(15), 10u64.pow(18), u64::MAX - 1, u64::MAX] {
+            assert_eq!(status(t).state, State::OutOfRange);
+            assert_eq!(
+                (regular_open(t), last_regular_open(t), is_regular(t)),
+                (None, None, false)
+            );
+        }
+        // The verified years end with the session of Monday 31 Dec 2035, at 20:00 New York.
+        let end = utc(2036, 1, 1, 1, 0);
+        assert_eq!(status(end - 1).state, State::Open);
+        assert_eq!(status(end).state, State::OutOfRange);
+        assert_eq!(status(FIRST_TIME - 1).state, State::OutOfRange);
         // Monday 31 Dec 2035 is the last session.
         assert!(is_open(utc(2035, 12, 31, 15, 0)));
         assert_eq!(
