@@ -39,26 +39,26 @@ On 20 October at 20:05 New York the signed price said Tesla had lost 3%. Binance
 
 ## Broken on purpose
 
-`npm run scenarios`, 2026-12-22 16:10 UTC, on a private copy of the guard and the vault (the same code as the live ones) whose sources, clock and dollar oracle the script controls. The prices here are invented.
+`npm run scenarios`, 2026-12-22 09:45 UTC, on a private copy of the guard and the vault (the same code as the live ones) whose sources, clock and dollar oracle the script controls. The prices here are invented.
 
 | What was broken | What happened | |
 | --- | --- | --- |
-| The three sources agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/3b4861f16524ef1d4eb7a97b54fce5d2f8a2f1cd59ec08c157ccd1802bc23345) |
-| Regular hours: one signed feed is 1.5% off, the other two agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/22ad21e502365eab4dde0e7f3a672a3e64e9f482cbe8fcd35531c295129bf2de) |
+| The three sources agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/09c0b4a9d772c0bccc05f214ad891ff65fa2baf7f6f3636f9bc92cc21b1a78a6) |
+| Regular hours: one signed feed is 1.5% off, the other two agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/ba670a837b3569e6b6a782da4fd99ae42963a2cdc549e9bd26dea3b5d29fa310) |
 | … the price used | The other signed feed's | — |
-| Evening: the second signed feed does not trade, the first is 10% off | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/f217fc1ca041474bb02b25fb014e9716208c162a0f444786dcd77fe30636f232) |
+| Evening: the second signed feed does not trade, the first is 10% off | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/cd07f66451129a9f3432d822646770663cd549121522970e6cda70dd8a138e48) |
 | … any app that asks the guard | Refused, #9: The price sources disagree, so orders wait. | — |
-| Regular hours: all three say something else | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/2374f7d0f11ad8de6a561ed28a77c04c3c59cb5aab23bd9e5c647bb603ba5dfc) |
-| One stock is halted: both signed prices stand still, Binance is 20% lower | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/9fc670aecece0d379c76ad35e2594c668447260e3b6e468bcbdfd5415c58f201) |
-| Evening after a 10-for-1 split that the first signed feed does not follow | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/16e912c44c9e73c7cf83a96a9214e3968f6c7b4ef4fbb2f812df47d681a6b526) |
-| The morning of that split: the first has not moved yet, the other two agree on a tenth | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/d3306aff1521361704665d10f32939713b4e7448b7c94584f1ee882375aa8c38) |
-| The calendar says open, but no price has moved since 09:30 | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/62e7d5034be3d7daa17ab8d0ed70c48bf0708d583a8c1c079f3bbb9cb33e00f1) |
-| The evening of such a day | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/7049ddf5a7fc6dec0f1874170085b5ef98bb999ffd6d349971db749bf4f4569d) |
-| Weekend | Waits, #4: The US market is closed, so no price may be used. | [link](https://stellar.expert/explorer/testnet/tx/27d8a1aab84b4665fab43630d33aa07955f235f7b3388abf170492a2808aa231) |
-| USDC trades at $0.96 | Waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused. | [link](https://stellar.expert/explorer/testnet/tx/401365e225798d8ce0e89c6654a03e6cc9c2deaf6789c165dd7f4b6b7ca85b94) |
-| Nobody confirmed a price for 60 seconds | Waits, #5: A price is too old, or nobody has confirmed it in the last five minutes. | [link](https://stellar.expert/explorer/testnet/tx/87dbb976efc7677a53f099e99c5aadc0291a67cca8d149bc312289050b68d6c1) |
-| All is well again | Fills | [link](https://stellar.expert/explorer/testnet/tx/2b3618b505eb6c856d49afd5092b218909d562e2bc278c79ef33bf59126fd2cb) |
-| A buy that would take holders' claims past 80% of the pool | Refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity. | [link](https://stellar.expert/explorer/testnet/tx/25350b1494b9a342869216b3594bc962ae84442d61eec02c51d31cb6255f1648) |
+| Regular hours: all three say something else | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/351290afbbf99b109009cbfa8daeae7548d9321e4de01ad3c0bb76abf6297062) |
+| One stock is halted: both signed prices stand still, Binance is 20% lower | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/6e93bcf2ad1b4f7317945baa0b1654352303759fdd0ada8b19521d19a936adc0) |
+| Evening after a 10-for-1 split that the first signed feed does not follow | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/ccbe345dab6c4767b94c8d9bf646bb1e156e9df21815e404bc2c12813f5f56df) |
+| The morning of that split: the first has not moved yet, the other two agree on a tenth | Waits, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/0abc20864e6f646865669a981718435c0afbc16ec2cbac697d2aa7e3993a62ad) |
+| The calendar says open, but no price has moved since 09:30 | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/af7d3675694ff3770d0777db7d250ceba1a0462a97f7eeb8b803fc6db315026f) |
+| The evening of such a day | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/95b5f83e47dab8b338356151ce68aed0faa0c7862fe9014e758f315e55b5d99c) |
+| Weekend | Waits, #4: The US market is closed, so no price may be used. | [link](https://stellar.expert/explorer/testnet/tx/a937c10b093cba9d9c72e01c38823110b928d6a8b7c5267e66f68483e5ad8982) |
+| USDC trades at $0.96 | Waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused. | [link](https://stellar.expert/explorer/testnet/tx/215d0a481a6358e115067c7faad93d6a233367e8bb136c27c2e7ad0966cda623) |
+| Nobody confirmed a price for 60 seconds | Waits, #5: A price is too old, or nobody has confirmed it in the last five minutes. | [link](https://stellar.expert/explorer/testnet/tx/a27ce4a1fbe580e500dfc3f3df451215f5caf4634cc05fda2dee6ee36e351c52) |
+| All is well again | Fills | [link](https://stellar.expert/explorer/testnet/tx/8e8268f25f511fef6b4bf4967322a524022760b7d9ec95183e41861239580ebe) |
+| A buy that would take holders' claims past 80% of the pool | Refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity. | [link](https://stellar.expert/explorer/testnet/tx/f2481d734e538f2eff813b94b62c154cf124566f34f30017b2623c6d6a78c4e7) |
 | A $250 order where the limit is $200 | Refused, #8: The order is over the vault's per-order limit. | — |
 | A 50-cent order | Refused, #21: Order below the $1 minimum. | — |
 
