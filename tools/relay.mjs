@@ -93,12 +93,6 @@ async function clients() {
   }
   // Only the primary's process settles: one settle per tick is enough.
   if (SOURCE === "primary") stellar.vault = await client(d, d.contracts.vault, secret);
-  // The primary also posts the older relays that are still on its key (legacyRelays: Studio's guard
-  // reads them), with the same readings as the new ones.
-  stellar.legacy = {};
-  if (SOURCE === "primary")
-    for (const [k, id] of Object.entries(d.legacyRelays ?? {}))
-      if (k !== "note") stellar.legacy[k] = { post: await client(d, id, secret), read: await client(d, id) };
   const holder = await relayerOf(stellar.read[OWN]).catch((e) => {
     stellar = undefined;
     throw e;
@@ -158,13 +152,6 @@ async function tick() {
     const r = snaps[i];
     if (r.status === "rejected") out.push(`${s.key} FAILED ${short(r.reason)}`);
     else out.push(await post(c[s.key], s, r.value).catch((e) => `${s.key} FAILED ${short(e)}`));
-  }
-  for (const [k, l] of Object.entries(c.legacy)) {
-    const s = sources.find((x) => x.key === k);
-    if (!s || (await relayerOf(l.read).catch(() => null)) !== c.me) continue;
-    const i = due.indexOf(s);
-    const snap = i >= 0 && snaps[i].status === "fulfilled" ? snaps[i].value : await read(s).catch(() => null);
-    if (snap) out.push(await post(l.post, { key: `old ${k}`, load: s.load }, snap).catch((e) => `old ${k} FAILED ${short(e)}`));
   }
   const queue = c.vault ? (await c.vault.queue()).result : [];
   if (queue.length > 0) {

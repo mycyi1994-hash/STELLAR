@@ -57,25 +57,25 @@ node --experimental-strip-types tools/lab.mjs outvoted 11000 --submit
 node --experimental-strip-types tools/lab.mjs outvoted 11000 --both --submit
 ```
 
-The runs below used the guard deployed before 22 Dec 2026, with its 3% limit and pair order. Recorded on Sunday 20 Dec 2026 around 13:07 UTC (08:07 New York, off-hours), all matching the prediction:
+Recorded on 22 Dec 2026 around 00:35 UTC (19:35 New York on the 21st, off-hours), on a copy of the live guard, all matching the prediction:
 
 | Run | Result | Transactions |
 | --- | --- | --- |
-| Coinbase $102.00 (within 3%) | NVDA priced at $102.00 by Coinbase + Binance | [verdict](https://stellar.expert/explorer/testnet/tx/d6f12b03ce58d0e30e849cd0aef8070b58457685529c3e20000c3d1a4db75e05), [prices](https://stellar.expert/explorer/testnet/tx/169bd76cf4dce2f4fa16a9a4bbc4ccc325e2f905bf0b57bb63f66a4c5b3dd275) |
-| Coinbase $110.00 (beyond 3%) | Held, reason 9: off-hours, Arbitrum sat out | [verdict](https://stellar.expert/explorer/testnet/tx/1b95dac063b49198e8bb76305105c9fc7b5cefd9688277361d1c4615908840cf) |
-| Coinbase $110.00, Binance $90.00 | Held, reason 9 | [verdict](https://stellar.expert/explorer/testnet/tx/4fcff1a3f39b0f4079a021d4fefe8bd65b69f44e4a37cf2072daa8431ff2bf14) |
+| Coinbase $101.00 (within 1%) | NVDA priced at $101.00: Arbitrum sat out, so the first of two sources prices | [verdict](https://stellar.expert/explorer/testnet/tx/75488c4721ad68e4289950aa80bb45b565e476608eaa5d982523b4da2998b63b), [prices](https://stellar.expert/explorer/testnet/tx/060761a51de1e4f17c2bb567444fb268838756236853437c550f5a9dd9d0e285) |
+| Coinbase $110.00 (beyond 1%) | Held, reason 9: off-hours, Arbitrum sat out | [verdict](https://stellar.expert/explorer/testnet/tx/20e76f0d619f3c44831802fc638095b59949617839b26b0ef6339f1df79a32ac) |
+| Coinbase $110.00, Binance $90.00 | Held, reason 9 | [verdict](https://stellar.expert/explorer/testnet/tx/6bc5ace7ccfa24cfd9fc846ad2fbd05eb718e82869ff9683c81974329e7f5881) |
 
-Recorded in regular hours on Monday 21 Dec 2026 at 10:40 New York ([`deployments/lab-outvoted-testnet.json`](../deployments/lab-outvoted-testnet.json)):
+Recorded in regular hours on Monday 21 Dec 2026 at 10:40 New York, on the guard before the current one (3% limit) ([`deployments/lab-outvoted-testnet.json`](../deployments/lab-outvoted-testnet.json)):
 
 | Run | Result | Transactions |
 | --- | --- | --- |
-| Coinbase $110.00 (beyond 3%), regular hours | NVDA priced at $100.00 by Binance + Arbitrum: Coinbase outvoted | [verdict](https://stellar.expert/explorer/testnet/tx/7ff65efc9437990ca0f96ab0c205da7bceff1ef383f14a5cadc679e389b9f29d), [prices](https://stellar.expert/explorer/testnet/tx/dfd2d2b6b529b90c33defc444b32ad7bc297f47d7a8d65c36c12f3c4f11735c4) |
+| Coinbase $110.00, regular hours | NVDA priced at $100.00 by Binance + Arbitrum: Coinbase outvoted | [verdict](https://stellar.expert/explorer/testnet/tx/7ff65efc9437990ca0f96ab0c205da7bceff1ef383f14a5cadc679e389b9f29d), [prices](https://stellar.expert/explorer/testnet/tx/dfd2d2b6b529b90c33defc444b32ad7bc297f47d7a8d65c36c12f3c4f11735c4) |
 
-The same rule on the live market setup is [scenario step 3, Coinbase outvoted](https://stellar.expert/explorer/testnet/tx/2a8ae0bf17fa7a313133f3df1a635563f60ec13f3a212e020e6202d12ebd3c46), and `cargo test -p orbit7-lab-fixture` runs the three fixtures against the guard at a Monday and a Saturday ledger.
+The same rule on a copy of the whole market is [scenario step 3](evidence.md#the-guard-refusing-on-chain-scripted), and `cargo test -p orbit7-lab-fixture` runs the three fixtures against the guard at a Monday and a Saturday ledger.
 
 ## Recorded early close
 
-[This transaction](https://stellar.expert/explorer/testnet/tx/7de8befaa3f397dd0f33a465dccba7d661711ea6ea29a87afae27995cbd11850) replays the start of the 13:00 New York early close on Dec 24, 2026. Both inputs agree. The fixture clock reports state 3, so PriceGuard returns reason 4 (closed). The guard and fixture addresses are recorded in [lab-testnet.json](../deployments/lab-testnet.json).
+[This transaction](https://stellar.expert/explorer/testnet/tx/b885976206190a4a6816c6c80849c5d06f42f0c7be0f74620e34710d56df7bae) replays the start of the 13:00 New York early close on Dec 24, 2026. Both inputs agree. The fixture clock reports state 3, so PriceGuard returns reason 4 (closed). The guard and fixture addresses are recorded in [lab-testnet.json](../deployments/lab-testnet.json).
 
 Run `node tools/lab-verify.mjs` to compare the deployed code against the local fixture and the app’s guard, inspect the isolated configuration (fixture pair, idle third source, no pin, no dollar check) and repeat the verdict through read-only calls. The script also checks the original transaction while available in the RPC history.
 

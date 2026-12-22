@@ -29,6 +29,11 @@
    "vault": "CCQOOWDVIDRA4SRN7CGD2ZUCWGX262KK7AOK5FMFU6MMVA2MYLNUNV2Z",
    "navfeed": "CC5SNXIPDFOD74KKID2LLDLVDA7R6RZ6TPZ3PVEESXWIQNRPBZPY4A52",
    "pool": "CAG7FR6JUVQ5JRI26XO7RBJNMDII444KTHSJWON6OWAVGA6R2EK7WJB3"
+  },
+  {
+   "vault": "CAOQYHXJ3I62BFO4LXKVIQYICJHZONXEG3UYTVLQZXULGF35V4GRNBMJ",
+   "navfeed": "CCONSJ4K3VFRB2JP3P2USU4CB6FVI4WMDPJPHESD3L22H5A3C6MVZTBB",
+   "pool": "CBFGY7QPXEKVMTST5YKGOMQPGEKJ3W6766VENQZ2CYJW3GT44HCOWHPZ"
   }
  ],
  "admin": "GB6VDA5PAOFPKR4FHYMVA44M7L23KRVTG4VQDDB4A5CDGQW3CQ46QUST",
@@ -41,17 +46,25 @@
   "faucet": "https://ewqw4hx7oa.execute-api.us-east-1.amazonaws.com/getAssets",
   "source": "https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json"
  },
- "vault": "CAOQYHXJ3I62BFO4LXKVIQYICJHZONXEG3UYTVLQZXULGF35V4GRNBMJ",
- "navfeed": "CCONSJ4K3VFRB2JP3P2USU4CB6FVI4WMDPJPHESD3L22H5A3C6MVZTBB",
- "adminFaucet": "f43090e483035d24c95d2135647e401e1d2a8ee01ee9bfcd1fccbaccc9c07e0c",
- "helpers": 37,
- "cometJoin": "6004072f7334886273c6d20bda5a9ffc3ba9061b71f418689dfcd29afa283854",
- "pool": "CBFGY7QPXEKVMTST5YKGOMQPGEKJ3W6766VENQZ2CYJW3GT44HCOWHPZ",
- "poolDeploy": "89a56230d78fd678cd4df28eac921042c84dbf2b3a015b0d7bc43d53ae41e82c",
+ "vault": "CCOVQY6ACOPJ22RFZCIO3ZJQI24S2H4S6HDFD5WVEIEKDJVIOIYP6ZOQ",
+ "stock": {
+  "code": "AAPLtest",
+  "ticker": "AAPL",
+  "issuer": "GBWR525625GEOGYGHNAVHUM6RSKRGRC7FC2N5FC7TIYKLGC5YARTNOCW",
+  "token": "CARTMPTEYQPFRLK5EZG3YHSE44ZJ2S2DZLYNJKYNGSHMABLM26L3ZV2N",
+  "deploy": "6a633ef3dfaccd75345543bc1935960511c0d9acc86de27bfbf02e7c9511606e",
+  "note": "issued by tools/blend.mjs for this test; not a real security and not backed by one"
+ },
+ "navfeed": "CBZWEJ2BHSZTT2QY3WQ3TVT37Z2S3FQW42CNGBJHUZIK3PEY37NQF7RX",
+ "adminFaucet": "served for an earlier pool",
+ "helpers": 74,
+ "cometJoin": "01a450a9504cb3490991bb62449d4032e4368f50a960fe67bbabed256fca0ae4",
+ "pool": "CDQDRSRPYL3XOHKHVGYKEHLBK4FAPR5NAXRFYL32AZ3XTKZNB6A4BY5P",
+ "poolDeploy": "c573cac8d78087428b79e97331b0949e1c655dc5732c1a2ba273aeefe31ac40e",
  "reserves": {
-  "CAOQYHXJ3I62BFO4LXKVIQYICJHZONXEG3UYTVLQZXULGF35V4GRNBMJ": {
-   "queue": "9e9c74495a56815961760341d0e5d711d9c833dc029d1708b7f78793b91abf6f",
-   "set": "a4bb4cdda80aaa06b9b5374c1e9b01574ae7d86f9a4d787700a7cb1d0a58e5f8",
+  "CCOVQY6ACOPJ22RFZCIO3ZJQI24S2H4S6HDFD5WVEIEKDJVIOIYP6ZOQ": {
+   "queue": "371662b9bb4279aea822c2472c0721a944e61304fd25239f39b3ba34ae714517",
+   "set": "0c8d851b36db635a915f38433e3afac69d4a51d5d0afc8592ebbef3ef19e9cac",
    "index": 0,
    "decimals": 7,
    "c_factor": 5000000,
@@ -67,8 +80,8 @@
    "enabled": true
   },
   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU": {
-   "queue": "130d53b7cdbdb54e3f58a4dce62e3984418169e56c56c4419575cf7a8fa04779",
-   "set": "073954e8a4649109bc7443aad5c35587fd1de991f54832b97dd573aa115f6e97",
+   "queue": "9adf25115115054cee3aba53e7735f37ccbc23d814d70ef4534db28e5fa65382",
+   "set": "c7092e08acf7238cf53c51e4a8aa81e5fc73471f0e7e13a53035bdcfd6ce8fde",
    "index": 1,
    "decimals": 7,
    "c_factor": 0,
@@ -82,39 +95,64 @@
    "reactivity": 20,
    "supply_cap": "100000000000000",
    "enabled": true
+  },
+  "CARTMPTEYQPFRLK5EZG3YHSE44ZJ2S2DZLYNJKYNGSHMABLM26L3ZV2N": {
+   "queue": "d118ae6acdf130085bf64e401685a0186226eaea5a4f4f24da576bbd6ca993a7",
+   "set": "725dafe0343d1a5336134dd32e66cc7988efc9ad58ca7107c5834234e5c721e8",
+   "index": 2,
+   "decimals": 7,
+   "c_factor": 5000000,
+   "l_factor": 0,
+   "util": 5000000,
+   "max_util": 9000000,
+   "r_base": 1000,
+   "r_one": 0,
+   "r_two": 0,
+   "r_three": 0,
+   "reactivity": 0,
+   "supply_cap": "100000000000",
+   "enabled": true
   }
  },
- "backstopDeposit": "4c5ae1ca7c1a893322293d66b61ba914f04d08c9fb7c0440d498b185b3aff4bc",
+ "backstopDeposit": "abef883013cda74216fff56849c695d8a93d6f9d304cdfcd7c62453bfadf0ab0",
  "backstop": {
-  "blnd": "1849894715000",
-  "usdc": "138051129000",
+  "blnd": "1850420725000",
+  "usdc": "137894683000",
   "threshold_pct": 161.66
  },
- "activate": "d75387a2e9b9323420a5919ca29e97a6c437ed7527faf09ac860d8f0643e89e9",
- "supply": "115ddbc226fc1a6ef9c42689f8da59e5d7c66e2bbae8721a52f5cdf9cf3eb15a",
+ "activate": "03c0e9cd51d1ec6164e653687c9b8698f0a8de3e884cd78958dd90d5a74064cf",
+ "supply": "d2e43b640ccdcc860b33ac5070dd1ac718d3435f60574bb1067709ae157a6920",
  "demo": {
-  "at": "2026-12-21T12:53:58.630Z",
+  "at": "2026-12-22T00:36:38.997Z",
   "account": "GCQONKHQIRE45YUIWBIFZGGJTMGHZGH6EZAODXQ75PYHRTWR2PPAKS62",
   "steps": [
    {
     "what": "buy USDC on the DEX",
-    "tx": "39eeaa16ea0f73c92e01a0726c024e001fd5b6fee899e43edc76a4b441a23a41"
+    "tx": "78c82c29e8976ac2fb7af8a3d3c975373242599daf8d7daee9fdc905b29ac707"
    },
    {
     "what": "order $200 of sMAG7",
-    "tx": "d05da57642ad68f7d5e56c7b8eef2fd8a580aa09a79ec8ad661eb3d5d9f16cde"
+    "tx": "85eee831912b3c43ad5a1e60b4463716fa918f9f8c5138a5b20bbadb1871ebe4"
    },
    {
     "what": "fill",
-    "tx": "217d19d7607d621f9a237ca3613d262fb3b44075dc847cd6d17c76b6a46f7e02"
+    "tx": "d6de3a52aaf20c67a7454222799c58cccf086c9fb58c132c7660002c5c865dd0"
    },
    {
     "what": "post 1.99 sMAG7 ($198.8) and borrow 79.52 USDC",
-    "tx": "fc1064874cbced7d70e8882f4126c109633178dda7a86bd39352eb22a08a8623"
+    "tx": "eb9f731c6141609787fc6298d13305adc473be54d17234dcbbb593e418b3f55b"
    },
    {
     "what": "repay 39.76 USDC",
-    "tx": "6081a3f22e3376943651f4ec9fdabf361c20724b55453e7da5b296e6074a855a"
+    "tx": "42dfb7942a026bc530c18a09692db1174224841508c0812a038844fc9a969d58"
+   },
+   {
+    "what": "receive 2 AAPLtest from the test issuer",
+    "tx": "71e6f77c12f928c2f4f81ab6a96b450f135f596e667e8daf98c95290a553a1d4"
+   },
+   {
+    "what": "post 2 AAPLtest ($684.57 at the guard's AAPL price) and borrow 273.83 USDC",
+    "tx": "51328f5779be0b1132e22e7d4a0bea53f156f1c5847afa335ddbd7205295e706"
    }
   ],
   "over_borrow_refused": "Error(Contract, #1205)",
@@ -122,13 +160,17 @@
    "collateral": [
     [
      0,
-     "19941655"
+     "19940000"
+    ],
+    [
+     2,
+     "20000000"
     ]
    ],
    "liabilities": [
     [
      1,
-     "397603586"
+     "3135887522"
     ]
    ],
    "supply": []

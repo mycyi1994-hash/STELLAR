@@ -54,11 +54,11 @@ This is synthetic testnet exposure. Rising prices reduce LP equity. A fee reserv
 
 ## Inspect the deployed example
 
-The [testnet sAI vault](https://stellar.expert/explorer/testnet/contract/CAZYJUHGA2VCNV7RKDEFGDEGO5NCPUOS3P4PN3KIAJK4BMP7SZD5ZDMI) launched with 50% NVDA, 30% MSFT and 20% GOOGL. A disposable development account deposited 100 test USDC. These transactions are scripted test evidence and carry no user adoption claim.
+The [testnet sAI vault](https://stellar.expert/explorer/testnet/contract/CCNVLC2ALVCKLU3BVBMQS5XB2PU54RU2A7EQNVU2MPI7L34FD3TOYOKG) launched with 50% NVDA, 30% MSFT and 20% GOOGL. A disposable development account deposited 100 test USDC (0.1 LP share of it stays locked). These transactions are scripted test evidence and carry no user adoption claim.
 
-- [Factory deployment](https://stellar.expert/explorer/testnet/tx/ec0b2b665a4dee4e1c83187710f5e7028bdc74bdb342209eb83095d79329b9d6)
-- [USDC purchase with test XLM](https://stellar.expert/explorer/testnet/tx/eb0d7dfcf1ed0167027d47715b22d6daea330cb065efb01ccfdb3798963a9954)
-- [Create, launch and seed](https://stellar.expert/explorer/testnet/tx/0f40376d5993a4644737159d51f2e847a714bad440207ace1e05689f4b96a96c)
+- [Factory deployment](https://stellar.expert/explorer/testnet/tx/cce10e8d49d603b5b901cb7658500471d9af7fb76403077f5fc40244d0c59d2e)
+- [USDC purchase with test XLM](https://stellar.expert/explorer/testnet/tx/be3691899edf2fd60fa24bb1b68949d763ff4f530450709f49c174b96c575a28)
+- [Create, launch and seed](https://stellar.expert/explorer/testnet/tx/d1822ec0c284f5f8b577b1bbf13013190778cb0a279ec1b2073caf9e63fb1ffc)
 
 Run `node tools/factory-verify.mjs` to compare this example to the registry, factory configuration, plan and on-chain WASM. If local release artifacts exist the command compares those too. Testnet resets can erase the live example. The local host test remains usable offline after dependencies have been installed.
 
@@ -69,7 +69,7 @@ A second disposable account bought sAI and sold the full balance. [Machine-reada
 | State | Next buy fee | Sell fee | Locked fee reserve |
 | --- | ---: | ---: | ---: |
 | Before trade | 30 bps | 30 bps | 0 USDC |
-| [Buy order](https://stellar.expert/explorer/testnet/tx/c0dc034cd4f87331a69b161b536435bf5a4cec4f906f033305b0761311c04707) [settled](https://stellar.expert/explorer/testnet/tx/0c01dc1d0313440f3aaeaf185008791a9bf89e4a5893ad86ca6522309438a370) | 55 bps | 30 bps | 0.015 USDC |
-| [Sell order](https://stellar.expert/explorer/testnet/tx/52b59e6efea85f8b194b33966e315df17e2f8960c566f7f4aa3f4e8d8bb2808e) [settled](https://stellar.expert/explorer/testnet/tx/b14a3c03583ab8b717b08c1f30051d6e825056d180088b987c633da3c2479098) | 30 bps | 30 bps | 0 USDC |
+| [Buy order](https://stellar.expert/explorer/testnet/tx/e31650b13fff2eb2ae4fd8f3c62108545d1199411c3a8fa1d001e5d7a6b365aa) [settled](https://stellar.expert/explorer/testnet/tx/8a4e190d301b2c1501f362520f6209eb2587afc8c08f6143f4f3c2d7b229b415) | 40 bps | 30 bps | 0.015 USDC |
+| [Sell order](https://stellar.expert/explorer/testnet/tx/aefeea436afa41dab9af4c28aba3696c79409c1426730bc349a33264a6260cac) [settled](https://stellar.expert/explorer/testnet/tx/766518636d3ff9796cffc93c4e8d95842db19060cdf965b6e1a73e5ab51edffc) | 30 bps | 30 bps | 0 USDC |
 
 `node tools/factory-smoke.mjs --send` repeats the round trip with a new temporary account. It needs the market open, passing prices and enough unused capacity. Later results depend on prices and pool activity.

@@ -1,10 +1,10 @@
 {
-  "user": "GBEJDPCN5OHR5JXEQLZFK2EG7JTKTYX64YWJYCRBKGERY4G5U5EGLIQI",
-  "vault": "CAZYJUHGA2VCNV7RKDEFGDEGO5NCPUOS3P4PN3KIAJK4BMP7SZD5ZDMI",
+  "user": "GBA2CYLIEXIONGXLJOCCNZFMCB6ZEPG66MUVVOAYKTNAPCRV4E27XH6C",
+  "vault": "CCNVLC2ALVCKLU3BVBMQS5XB2PU54RU2A7EQNVU2MPI7L34FD3TOYOKG",
   "symbol": "sAI",
   "testnet": true,
   "seed": 25,
-  "fund": "0b012049b5c90b1fd4c792f16e608c8f81a2da94c61b43ac64520e13521bdbea",
+  "fund": "753a5bc34608935ab3a6c078f9ab8c784cf4f8c5cf1429618bfe798ef7860907",
   "before": {
     "cash": "250000000",
     "shares": "0",
@@ -12,17 +12,17 @@
     "sellFeeBps": 30,
     "reserve": "0"
   },
-  "buy": "c0dc034cd4f87331a69b161b536435bf5a4cec4f906f033305b0761311c04707",
-  "buySettle": "0c01dc1d0313440f3aaeaf185008791a9bf89e4a5893ad86ca6522309438a370",
+  "buy": "e31650b13fff2eb2ae4fd8f3c62108545d1199411c3a8fa1d001e5d7a6b365aa",
+  "buySettle": "8a4e190d301b2c1501f362520f6209eb2587afc8c08f6143f4f3c2d7b229b415",
   "holding": {
     "cash": "0",
     "shares": "2492500",
-    "buyFeeBps": 55,
+    "buyFeeBps": 40,
     "sellFeeBps": 30,
     "reserve": "150000"
   },
-  "sell": "52b59e6efea85f8b194b33966e315df17e2f8960c566f7f4aa3f4e8d8bb2808e",
-  "sellSettle": "b14a3c03583ab8b717b08c1f30051d6e825056d180088b987c633da3c2479098",
+  "sell": "aefeea436afa41dab9af4c28aba3696c79409c1426730bc349a33264a6260cac",
+  "sellSettle": "766518636d3ff9796cffc93c4e8d95842db19060cdf965b6e1a73e5ab51edffc",
   "after": {
     "cash": "248502250",
     "shares": "0",

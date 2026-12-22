@@ -3,11 +3,11 @@ import { Orbit7, verifyVerdict, jsonReplacer, formatPrice } from "@orbit7/sdk";
 import assert from "node:assert/strict";
 
 const pins = {
-  creator: "GDY4Z3CC7KMYEE7JQTPO3BJCAKPFZHHIPTWX43VVCUUTGXCVSMOWIFJB",
+  creator: "GACSSVLAYVNA3ZSZNYA3IQP7X53ENK5OVYXIQYW7SVJWQWY6SK2SVLWC",
   symbol: "sAI",
-  vault: "CAZYJUHGA2VCNV7RKDEFGDEGO5NCPUOS3P4PN3KIAJK4BMP7SZD5ZDMI",
-  // The guard this vault was launched on (17 Dec 2026). The sMAG7 market has since moved to a newer one.
-  guard: "CCMCGKCG2TJ27XZM7PQXMWKANVMJHB2TZRUEEVCLM2QB2QMZQZVOMJ2C",
+  vault: "CCNVLC2ALVCKLU3BVBMQS5XB2PU54RU2A7EQNVU2MPI7L34FD3TOYOKG",
+  // The guard this vault reads, the same as the sMAG7 market's.
+  guard: "CD6OMIQP2FIBLCA3BHKZRJ5RGDFJZHFR4QCF3FKNRQBXPFDCCCY5YTNV",
   components: ["NVDA", "MSFT", "GOOGL"],
   weights: [5000, 3000, 2000],
   quorumDemo: "CCSNL3K4LOI6SQ5BHHUKT23AT4NF23M72HLTEZRALGDZMLLNSJBIOA26",
@@ -17,7 +17,7 @@ const pins = {
     "CCACQU4ZXFOH7AHH3PSD76WPL5W7MSBDUDWIHLZLRWYLF4Q5QZOKIN2H",
   ],
 };
-// Guard reads go to the vault's own guard, not the SDK's default (the sMAG7 market's).
+// Guard reads go to the pinned guard, whatever the SDK's default is.
 const orbit = new Orbit7({
   network: "testnet",
   rpcUrl: process.env.STELLAR_RPC_URL,

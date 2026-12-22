@@ -3,7 +3,7 @@
 Copy this directory outside the repository. Install the tarball from the Orbit7 web build in this directory using Node 22.12+.
 
 ```sh
-npm install --ignore-scripts --no-save /path/to/orbit7-sdk-0.3.1.tgz
+npm install --ignore-scripts --no-save /path/to/orbit7-sdk-0.4.0.tgz
 npm start
 ```
 

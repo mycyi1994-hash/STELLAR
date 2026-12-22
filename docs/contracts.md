@@ -1,8 +1,8 @@
 # Contracts
 
-> **What runs on testnet.** This page describes the contracts on `main`. The sMAG7 market on testnet runs the same code: it was redeployed on 21 Dec 2026 from commit `896a29a`, which `npm run build:deployed` rebuilds byte for byte.
+> **What runs on testnet.** This page describes the contracts on `main`. The sMAG7 market on testnet runs the same code: it was redeployed on 22 Dec 2026 from commit `d55f430`, which `npm run build:deployed` rebuilds byte for byte.
 
-Seven contracts run the sMAG7 market: three price relays from one wasm, and four others. Their ids are in [`deployments/testnet.json`](../deployments/testnet.json). The Stellar Registry names below, and the wasm versions published under them, still point to the 18 Dec 2026 contracts and code ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)): they belong to the 18 Dec admin key, which was lost, so they cannot be moved to the 21 Dec contracts. `npm run verify` checks that each name still resolves to its 18 Dec contract and code, and that the live contracts' code matches this repository's build.
+Seven contracts run the sMAG7 market: three price relays from one wasm, and four others. Their ids are in [`deployments/testnet.json`](../deployments/testnet.json). The Stellar Registry names below, and the wasm versions published under them, still point to the 18 Dec 2026 contracts and code ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)): they belong to the 18 Dec admin key, which was lost, so they cannot be moved to the live contracts. `npm run verify` checks that each name still resolves to its 18 Dec contract and code, and that the live contracts' code matches this repository's build.
 
 You can reuse MarketClock, PriceGuard and NavFeed without the vault. MarketClock and NavFeed have no admin. PriceGuard has no admin and fixes its limits at deployment.
 

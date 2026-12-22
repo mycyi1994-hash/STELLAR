@@ -273,12 +273,12 @@ await place(50);
 r = await settle();
 record(`3. Coinbase 10% away on NVDA (${reg ? "regular hours" : "outside regular hours"})`, reg ? "filled" : "held: sources disagree", r.got, r.hash);
 const pick = (await guard.sources({ assets: SYMBOLS })).result[nvda];
-console.log(`    guard: NVDA priced by ${NAMES[pick.price]}, agreed by ${NAMES[pick.check]}`);
+if (r.got === "filled") console.log(`    guard: NVDA priced by ${NAMES[pick.price]}, agreed by ${NAMES[pick.check]}`);
 
 // 4. All three apart on NVDA: no pair within 1%.
 await post("backup", scale(5));
 await post("check", scale(-5));
-await place(50);
+if (r.got === "filled") await place(50); // outside regular hours step 3's order is still waiting
 r = await settle();
 record("4. all three sources apart on NVDA", "held: sources disagree", r.got, r.hash);
 let refused = await attempt(guard.checked_prices({ assets: SYMBOLS }));
@@ -288,6 +288,11 @@ record("   guard.checked_prices(), as any app would call it", "refused: #9 Price
 await all(scale(1));
 r = await settle();
 record("5. sources back within 1%", "filled", r.got, r.hash);
+// Outside regular hours step 3 did not fill: buy the same $50 now, so step 8 starts from the same claims.
+if (!reg) {
+  await place(50);
+  await settle();
+}
 
 // 6. The relayer goes quiet for longer than the guard allows.
 await place(50);

@@ -2,7 +2,7 @@
 
 Orbit7 runs on Stellar **testnet** only. Nothing here is audited, and testnet USDC has no value. Please report problems by opening an issue.
 
-> **What runs on testnet.** This page describes the contracts on `main`. The sMAG7 market on testnet runs the same code: it was redeployed on 21 Dec 2026 from commit `896a29a`, which `npm run build:deployed` rebuilds byte for byte. Studio's contracts are older; see [Studio contracts](#studio-contracts).
+> **What runs on testnet.** This page describes the contracts on `main`. The sMAG7 market on testnet runs the same code: it was redeployed on 22 Dec 2026 from commit `d55f430`, which `npm run build:deployed` rebuilds byte for byte. So were Studio's factory and weighted vault; see [Studio contracts](#studio-contracts).
 
 ## Who can do what
 
@@ -72,7 +72,7 @@ A leaked primary key cannot price at the previous close on Monday morning. The A
 
 ## Studio contracts
 
-Studio's contracts run only on testnet and are separate from the sMAG7 vault, its guard and the Blend pool. A review of them found two problems and one maintenance gap; all three were fixed before the current testnet deployment, and the recorded runs were repeated on the fixed code:
+Studio's contracts run only on testnet. Its vaults read the live PriceGuard and share no money with sMAG7 or the Blend pool; the quorum, basket and hedge contracts are separate demonstrations. A review of them found two problems and one maintenance gap; all three were fixed before the current testnet deployment, and the recorded runs were repeated on the fixed code:
 
 - **LP shares in weighted vaults were priced against equity net of the fee reserve.** A late LP bought shares below what the reserve made them worth, and a leaver forfeited their part of it to the LPs who stayed. Deposits and withdrawals now both use gross equity (assets less claims). A leaver takes their pro-rata part of the reserve; the cap check still leaves the remaining reserve out. `a_late_lp_pays_full_price_and_a_leaver_takes_only_their_part_of_the_reserve` pins it.
 - **A real price gap over 30% stopped a quorum relay for good.** Every honest post reverted and nothing could recover the feed, so vaults on it froze. Such a snapshot is now recorded and confirms only when all three signers agree; two signers alone still cannot move a price more than 30%.
