@@ -25,6 +25,9 @@ const XLM = 10_000_000n;
 /** Friendbot's 10,000 XLM, less a margin for the account reserve and rounding. */
 const PURSE = 9_900n * XLM;
 const BATCH = 20;
+/** A fee is a uint32 of stroops, 429 XLM at most, and the rent of a large contract's code to
+ *  2,000,000 ledgers is more than that: code is extended by this many ledgers per transaction. */
+const HOP = 800_000;
 
 /** Contract ids and all addresses named in a JSON text. */
 export function idsIn(text) {
@@ -37,6 +40,13 @@ export function due(entries, latest, below) {
   const out = { extend: [], enough: [] };
   for (const e of entries) (e.until - latest < below ? out.extend : out.enough).push(e);
   return out;
+}
+
+/** The ledgers-from-now to extend to, one transaction each, from `left` to `target`. */
+export function hops(left, target, step = HOP) {
+  const out = [];
+  for (let to = left + step; to < target; to += step) out.push(to);
+  return [...out, target];
 }
 
 export function chunks(xs, n) {
@@ -131,42 +141,47 @@ async function main() {
         if (i >= 5) throw e;
         await new Promise((r) => setTimeout(r, 5000 * i));
       }
-    purse = { kp, left: PURSE, account: null };
-    for (let i = 0; i < 20 && !purse.account; i++) {
-      purse.account = await server.getAccount(kp.publicKey()).catch(() => null);
-      if (!purse.account) await new Promise((r) => setTimeout(r, 2000));
+    purse = { kp, left: PURSE };
+    let account = null;
+    for (let i = 0; i < 20 && !account; i++) {
+      account = await server.getAccount(kp.publicKey()).catch(() => null);
+      if (!account) await new Promise((r) => setTimeout(r, 2000));
     }
   }
-  async function extendKeys(list) {
+  async function extendKeys(list, to = target) {
     if (!purse) await newPurse();
-    const build = () =>
-      new TransactionBuilder(purse.account, { fee: "100000", networkPassphrase: d.passphrase })
-        .addOperation(Operation.extendFootprintTtl({ extendTo: target }))
+    // The sequence number is read every time: a transaction built and then not sent has used one up.
+    const build = async () =>
+      new TransactionBuilder(await server.getAccount(purse.kp.publicKey()), { fee: "100000", networkPassphrase: d.passphrase })
+        .addOperation(Operation.extendFootprintTtl({ extendTo: to }))
         .setSorobanData(new SorobanDataBuilder().setReadOnly(list.map((e) => e.key)).build())
         .setTimeout(120)
         .build();
-    let tx = await server.prepareTransaction(build());
+    let tx = await server.prepareTransaction(await build());
     if (BigInt(tx.fee) > purse.left) {
       if (purse.left === PURSE) throw new Error(`costs ${BigInt(tx.fee) / XLM} XLM, more than one Friendbot account holds`);
       await newPurse();
-      tx = await server.prepareTransaction(build());
+      tx = await server.prepareTransaction(await build());
     }
     tx.sign(purse.kp);
     const sent = await server.sendTransaction(tx);
     const r = sent.status === "PENDING" ? await server.pollTransaction(sent.hash, { attempts: 40 }) : sent;
     if (r.status !== "SUCCESS") {
-      purse = null; // its sequence number is unknown now
-      throw new Error(`${r.status} ${sent.hash}`);
+      purse = null; // it may still land: do not reuse its sequence number
+      throw new Error(`${r.status} ${r.errorResult?.result?.type ?? ""} ${sent.hash}`);
     }
     purse.left -= BigInt(tx.fee);
     spent += BigInt(tx.fee);
     return sent.hash;
   }
+  const isCode = (e) => e.name.startsWith("code ");
   /** A batch that fails is halved, so one bad entry cannot hold back the others. */
   let failed = 0;
   async function run(list) {
     try {
-      const hash = await extendKeys(list);
+      let hash;
+      if (list.length === 1 && isCode(list[0])) for (const to of hops(list[0].until - latest, target)) hash = await extendKeys(list, to);
+      else hash = await extendKeys(list);
       console.log(`extended ${list.length === 1 ? list[0].name : `${list.length} entries`}  ${hash}`);
     } catch (e) {
       if (list.length > 1) {
@@ -179,9 +194,8 @@ async function main() {
       }
     }
   }
-  const isCode = (e) => e.name.startsWith("code ");
   for (const part of chunks(extend.filter((e) => !isCode(e)), BATCH)) await run(part);
-  for (const e of extend.filter(isCode)) await run([e]); // the rent of code is large: one at a time
+  for (const e of extend.filter(isCode)) await run([e]); // the rent of code is large: one at a time, in steps
 
   const after = await load(extend);
   const short = after.filter((e) => e.until - latest < below);
