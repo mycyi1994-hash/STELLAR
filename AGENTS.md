@@ -5,7 +5,8 @@
 Node 22.12+. No environment variables, no keys.
 
 ```bash
-npm ci && npm run demo
+npm ci && npm run demo -- --dry-run   # reads and simulates, sends nothing
+npm run demo                          # sends testnet transactions from a new account
 ```
 
 With the market open, it makes a new testnet account, gets $1,000 of testnet USDC on the Stellar DEX, buys $100 of sMAG7, waits for the fill, sells it back and prints a link for every transaction, in about two minutes. When the market is closed or the guard holds the price, it reads MarketClock and the guard, prints the reason and the next open, and sends nothing (no account, no order).

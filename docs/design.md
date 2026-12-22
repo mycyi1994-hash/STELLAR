@@ -12,10 +12,11 @@ Chainlink NAV, Base          Binance bStocks spot           Chainlink US price, 
                                      ▼
   PriceGuard passes a stock's price only if       (any app can call it; MarketClock inside)
     · the market is open, and the price is from after the last reopening
-    · two sources that vote now agree within 3%: Coinbase+Binance first, then Coinbase+Arbitrum,
-      then Binance+Arbitrum; the price is the first of the pair (Coinbase unless it is out)
+    · three sources vote: the middle price, if another source is within 1% of it
+      two sources vote: they must agree within 1%, and the first one prices (Coinbase, then Binance)
     · a source votes if its relay confirmed it in the last 5 minutes and it is current: Binance
-      traded in the last hour; Arbitrum only in regular hours, round under 2 days old
+      traded in the last hour; Coinbase's round under 26 hours old; Arbitrum only in regular
+      hours, round under 26 hours old and from today's session
     · its relay still has the relayer and move limit the guard pinned
   and USDC is within 2% of $1 on Reflector, quoted in the last hour
                                      ▼
@@ -25,15 +26,24 @@ Chainlink NAV, Base          Binance bStocks spot           Chainlink US price, 
                         sMAG7 (buy) or USDC (sell)
 ```
 
-**Who votes when.** In regular hours (09:30–16:00 New York) all three sources vote and any two that agree price a stock, so one source that is down or wrong cannot stop or move a price alone. Outside regular hours the Arbitrum feed is closed, so **only Coinbase and Binance vote, and both must be live and agree within 3%**: one of them down, or one Binance trade more than 3% from Coinbase, holds every order and the NavFeed price until they agree again. Every stock must pass: one disputed stock holds the whole index.
+**Who votes when.** In regular hours (09:30–16:00 New York) all three sources vote and the middle one prices a stock, so one source that is down or wrong cannot stop the price, or push it outside the other two. Outside regular hours the Arbitrum feed is closed, so **only Coinbase and Binance vote, and both must be live and agree within 1%**: one of them down, or Binance's median more than 1% from Coinbase, holds every order and the NavFeed price until they agree again. Every stock must pass: one disputed stock holds the whole index.
 
-**Why orders, not instant trades.** A relayed price is always a little old. If buys filled at the stored price, anyone watching Base could buy just before a rise reaches Stellar. Here an order fills only at a price confirmed 20 seconds or more after it was placed, and the relayer re-reads any price more than 15 seconds old before posting it. An order can be cancelled until its price has arrived, not after.
+**Why orders, not instant trades.** A relayed price is always a little old. If buys filled at the stored price, anyone watching Base could buy just before a rise reaches Stellar. Here an order fills only at a price confirmed 20 seconds or more after it was placed, and the relayer re-reads any price more than 15 seconds old before posting it. While the guard passes, an order is seconds from filling and cannot be cancelled: its owner could otherwise watch the market during the wait and take back only the losing orders. It can be cancelled whenever the guard holds prices, and once it has waited 15 minutes.
 
 **Why market hours.** Tokenized-stock feeds freeze from Friday's close to Sunday evening, then reprice. An order placed on Saturday waits, and fills only at a price set after the reopening, never at Friday's.
 
-**Why two of three.** The Arbitrum feed moves only in regular hours; overnight it holds the last close while the Coinbase NAV keeps trading, so against it alone a 3% rule stopped 10.5% of off-hours minutes, and any wider band would let a real 20% pre-market move through only by accident. Binance's tokenized stocks trade around the clock. `npm run backup-history` replays 30 Nov to 12 Dec 2026 minute by minute ([`tools/data/backup-history.json`](../tools/data/backup-history.json)): Coinbase and Binance were within 0.66% in 99% of regular-hours minutes and 0.64% outside them, and the oldest last Binance trade across the seven stocks was 40 minutes. Under the rule above, with Binance counted for an hour after its last trade, 0% of regular-hours minutes and 0.01% (one minute) of the rest would have stopped. A real 20% move passes when two markets show it.
+**Why two of three.** The Arbitrum feed moves only in regular hours; overnight it holds the last close while the Coinbase NAV keeps trading, so against it alone a 3% rule stopped 10.5% of off-hours minutes, and any wider band would let a real 20% pre-market move through only by accident. Binance's tokenized stocks trade around the clock. `npm run backup-history` replays 30 Nov to 12 Dec 2026 minute by minute ([`tools/data/backup-history.json`](../tools/data/backup-history.json)): Coinbase and Binance were within 0.66% in 99% of regular-hours minutes and 0.64% outside them, and the oldest last Binance trade across the seven stocks was 40 minutes. A real 20% move passes when two markets show it.
 
-**Why Coinbase prices first.** Binance's tokenized MSFT and AMZN trade about $0.2M a day, so one small trade sets the last price. A market that cheap to move may veto a fill; if it set the price whenever it agreed, anyone could move what the next buyer pays by up to 3% for a few dollars. So the pair Coinbase+Binance prices with Coinbase, and Binance's price is used only when Coinbase is out or, in regular hours, outvoted by Binance and Arbitrum ([economics.md](economics.md#1-the-fill-price-against-a-second-market)).
+**Why 1%.** The band is also how far one wrong source can move a price when only two vote, so it should be as narrow as the sources allow. Replayed minute by minute over 10 Aug to 18 Dec 2026, the rule above would have held this share of the time:
+
+| Limit | Regular hours | Other feed hours |
+| --- | --- | --- |
+| 0.75% | 0.067% | 0.434% |
+| **1%** | **0.022%** | **0.336%** |
+| 1.5% | 0% | 0.243% |
+| 3% (until 21 Dec) | 0% | 0.087% |
+
+**Whose price is used.** Binance's tokenized MSFT and AMZN trade about $0.2M a day, so a small trade moves that market. With three votes Binance's price is used only when it lies between the other two. With two votes Coinbase prices and Binance can only refuse, unless Coinbase is out. One source therefore moves a price by less than 1% off-hours, and in regular hours only within the range of the other two ([economics.md](economics.md#1-the-fill-price-against-a-second-market)). Coinbase's feed on Base and the Arbitrum feed are both run by Chainlink: they are two feeds with different inputs, not two independent oracle networks. Binance is the only source outside Chainlink.
 
 **The pool.** The vault holds no shares. Liquidity providers fund a dollar pool and take the other side of every trade: they gain when the index falls, pay when it rises, and keep the 0.30% fees. A buy is refunded if holders' claims would pass 80% of LP equity. If the pool is ever short, buys stop and sellers get a pro-rata share. The admin can pause new buys and LP deposits; sells, cancels and withdrawals cannot be paused.
 

@@ -1,9 +1,11 @@
 // Reproduce all testnet binaries with the Stellar CLI release that includes the optimizer.
 // No signing keys or writes to any network.
 //
-// Studio was deployed from commit STUDIO_COMMIT, optimized. Its binaries are rebuilt from that
-// commit in a temporary git worktree, so later changes to the shared guard do not touch them. The
-// quorum fixture's optimized guard and clock are kept under target/.../quorum/.
+// Studio's factory and weighted vault are built optimized from MARKET_COMMIT too. Studio's other
+// contracts (hedge venue, basket receipts, quorum fixture, lab fixture) were deployed earlier from
+// commit STUDIO_COMMIT, optimized, and are rebuilt from that commit in a temporary git worktree, so
+// later changes to the shared guard do not touch them. The quorum fixture's optimized guard and
+// clock are kept under target/.../quorum/.
 // The market (clock, relays, guard, vault, NavFeed) is built unoptimized from MARKET_COMMIT, the
 // commit its testnet contracts were deployed from, in its own worktree; the binaries are copied to
 // target/ for `npm run verify`. When this checkout's market contracts are ahead of the deployment
@@ -63,13 +65,16 @@ for (const [name, expected] of Object.entries(market)) {
   compare(name, expected, marketTree);
   copyFileSync(wasm(name, marketTree), wasm(name));
 }
+build(marketTree, "--package", "orbit7-weighted", "--package", "orbit7-factory", "--optimize=true");
+for (const [name, expected] of [["weighted", factory.vaultHash], ["factory", factory.factoryHash]]) {
+  compare(name, expected, marketTree);
+  copyFileSync(wasm(name, marketTree), wasm(name));
+}
 execFileSync("git", ["worktree", "remove", "--force", marketTree]);
 const tree = worktree(STUDIO_COMMIT);
 build(tree, "--optimize=true");
 const studio = {
   hedge: hedge.wasmHash,
-  weighted: factory.vaultHash,
-  factory: factory.factoryHash,
   backing: backing.wasmHash,
   ...quorum.wasm,
   lab_fixture: digest("web/public/lab-fixture.wasm"),

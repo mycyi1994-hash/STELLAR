@@ -44,17 +44,17 @@ It stores one relayer's copies of a set of feeds. Each post carries the source's
 It answers "may this stock price be used now?" for any list of tickers. A price passes only when all of these hold:
 
 1. The market is in session, and the price was set after the session opened.
-2. Two of three sources vote and agree within `max_gap_bps` (3%). The relays are `primary` (Coinbase NAV), `backup` (Binance bStocks) and `check` (Chainlink on Arbitrum). A source votes when its relay confirmed it within `max_age` (300 s) and it is current: the backup's last trade within `backup_max_age` (1 h); the check only in regular NYSE hours, round under `check_max_age` (26 h: the feed's heartbeat is 24 h) and set at or after that day's 09:30 open, since the heartbeat re-stamps the last close. Pairs are tried primary+backup, primary+check, backup+check; the price is the first source of the first agreeing pair (`sources()` says which). A pair whose gap does not fit an i128 does not agree.
+2. Two of three sources vote and agree within `max_gap_bps` (1%). The relays are `primary` (Coinbase NAV), `backup` (Binance bStocks) and `check` (Chainlink on Arbitrum). A source votes when its relay confirmed it within `max_age` (300 s) and it is current: the primary's round under `primary_max_age` (26 h); the backup's last trade within `backup_max_age` (1 h); the check only in regular NYSE hours, round under `check_max_age` (26 h: the feed's heartbeat is 24 h) and set at or after that day's 09:30 open, since the heartbeat re-stamps the last close. When all three vote, the price is the middle one, if at least one other source is within the limit of it. When two vote, both must agree and the price is the first one's (Coinbase before Binance). `sources()` says which source priced and which agreed. A gap that does not fit an i128 is a disagreement.
 3. Optional: each relay votes only while it has its own pinned relayer and the pinned move limit (`pins: Pinned { primary_relayer, backup_relayer, check_relayer, max_move_bps }`). The three relayers must be different keys (the constructor refuses otherwise), so one key casts at most one vote. If too few votes remain, the reason is `#20 RelayChanged`.
 4. Optional: USDC is within `max_depeg_bps` (2%) of $1 on a SEP-40 dollar oracle (Reflector), quoted in the last `max_age` (1 h) (`dollar`).
 
 | Function | Returns |
 | --- | --- |
-| `prices(assets)` | the prices in use (the primary's, or the backup's when the primary is out or outvoted), or the reason as a contract error |
+| `checked_prices(assets)` | the prices in use, all of them, or the reason as a contract error |
 | `verdict(assets)` | never refuses: `reason` (0 if usable), the prices used, the agreeing prices, gaps, ages, market status. It also does not refuse on absurd relay prices or a failing dollar oracle (that holds with `5`) |
 | `sources(assets)` | per stock: the source that priced it, the one that agreed (0 primary, 1 backup, 2 check, 3 none) and a bit per voting source |
 | `verdict_and_sources(assets)` | both of the above from one read of the relays, so they describe the same prices |
-| `lastprice(Other(symbol))` | SEP-40: a price only while that stock passes, otherwise `None` |
+| `lastprice(Other(symbol))`, `price(asset, timestamp)`, `prices(asset, records)` | SEP-40: a price only while that stock passes, otherwise `None`. The guard keeps no history: `price` answers for the current period and `prices` returns at most the current price |
 | `dollar()` | the dollar oracle's quote now: `{ price, time, depeg_bps }`, or `None` without a dollar check |
 | `config()`, `assets()`, `base()`, `decimals()`, `resolution()` | configuration and SEP-40 reads |
 
@@ -62,7 +62,7 @@ Refusal codes are shared with the vault: `4` market closed, `5` stale price, `9`
 
 ```rust
 let guard = PriceGuardClient::new(&env, &guard_id);
-let prices = guard.prices(&assets);             // or the reason as a contract error
+let prices = guard.checked_prices(&assets);             // or the reason as a contract error
 let p = guard.lastprice(&Asset::Other(symbol)); // SEP-40: None unless this stock passes
 ```
 
@@ -73,11 +73,12 @@ It issues sMAG7, a SEP-41 token whose NAV is the equal-weight basket at the guar
 | Function | Who | What |
 | --- | --- | --- |
 | `place_buy(user, usd_in)`, `place_sell(user, shares)` | user | queues an order. It fills at a price confirmed at least `fill_delay` (20 s) after it was placed |
-| `cancel(user)` | user | until the order's price has arrived. Also whenever the guard cannot answer, and always once the order has waited 15 minutes (`CANCEL_ANY_TIME_AFTER`) past its fill delay; before the fill delay and after that wait it reads no price |
-| `settle(max)` | anyone | fills ready orders and extends every queued order's storage. While the guard refuses, it emits `held` with the code and its name (`market_closed`, `price_mismatch`, …); before a fill, `priced` with the NAV and the pair of sources behind each stock (`primary_backup`, …); for each refunded buy, `refund` with the code and its name. Live prices whose NAV does not fit an i128 are held with `90` (`overflow`) instead of failing |
-| `lp_deposit(user, usd_in)`, `lp_withdraw(user, lp_shares)` | LP | at the pool's equity per share, less the 0.30% fee on the share of holders' claims the move takes over or hands back, paid to the other LPs (nothing when holders are owed nothing); needs live prices. [Why](economics.md#2-lps-stepping-out-and-back-in-the-gap-this-review-found) |
+| `cancel(user)` | user | returns the order's dollars or sMAG7. Refused (`#17 OrderReady`) while the guard passes, because the order is then about to fill. Always possible when the guard refuses or cannot answer, and once the order has waited 15 minutes (`CANCEL_ANY_TIME_AFTER`) past its fill delay, when it reads no price |
+| `settle(max)` | anyone | fills ready orders and extends every queued order's storage. While the guard refuses, it emits `held` with the code and its name (`market_closed`, `price_mismatch`, …); before a fill, `priced` with the NAV and the pair of sources behind each stock (`primary_backup`, …); for each order closed without a fill, `refund` with the code and its name. A seller who cannot be paid (no USDC trustline) gets the sMAG7 back (`#22 PayoutFailed`); a refund that cannot be paid leaves the queue and waits for the owner's `cancel` (`unpaid`). Neither stops the other orders. Live prices whose NAV does not fit an i128 are held with `90` (`overflow`) instead of failing |
+| `lp_deposit(user, usd_in)`, `lp_withdraw(user, lp_shares)` | LP | at the pool's equity per share, less the 0.30% fee on the share of holders' claims the move takes over or hands back, paid to the other LPs (nothing when holders are owed nothing); needs live prices. The first deposit is at least $1 and leaves 0.1 LP share ($0.10) locked for good. [Why](economics.md#2-lps-stepping-out-and-back-in-the-gap-this-review-found) |
 | `rebalance()` | anyone | resets equal weights, at most every 30 days |
 | `nav_info()`, `components()`, `pool()`, `order(user)`, `order_ready(user)`, `queue()`, `recent_fills()`, `quote_buy(usd)`, `quote_sell(shares)`, `lp_balance(who)`, `lp_value(who)` | anyone | reads |
+| `schedule_split(symbol, num, den, at)`, `cancel_split()`, `pending_split()` | admin; anyone reads | announces a stock split one to seven days ahead, at least 3:2 either way. The units change at the first use after `at` at which the guard's own price has moved by the ratio (within 20%), so NAV does not jump. A split that does not happen changes nothing and lapses after a week. [Runbook](freeze.md#a-stock-split) |
 | `set_paused(bool)` | admin | pauses buys and LP deposits only. Sells, cancels and withdrawals cannot be paused |
 | SEP-41 `transfer`, `approve`, `balance`, ... | holder | the token |
 
@@ -85,7 +86,23 @@ Limits: $1 to $1,000 per order (a sell is measured at the current NAV; below $1 
 
 ## NavFeed
 
-A SEP-40 oracle for lending pools. `lastprice(Stellar(vault))` returns what the vault pays for one sMAG7 now (its `quote_sell`: NAV less the 0.30% fee, or the pro-rata amount if the pool is short), only while PriceGuard accepts every price, and `None` otherwise, including when the vault cannot be read (it does not fail). The dollars given at deployment are priced at exactly $1. Blend's "Orbit7 sMAG7" pool uses it ([Blend](blend.md)).
+A SEP-40 oracle for lending pools, with no admin. Its `lastprice(Stellar(token))` answers for the tokens named at deployment:
+
+- **A stock token** (`stocks: [{ token, ticker }]`): PriceGuard's price for the ticker, for one token that stands for one share, with the time the relayers last confirmed it. A token whose balance or multiplier changes with dividends or splits needs that factor applied first; NavFeed does not know it.
+- **sMAG7** (`vault`, optional): what the vault pays for one now (its `quote_sell`: NAV less the 0.30% fee, or the pro-rata amount if the pool is short).
+- **Dollars** (`dollars`): exactly $1.
+
+The first two are `None` while PriceGuard refuses, and also when the vault or the guard cannot be read: NavFeed itself does not fail, so a pool can still act on its other reserves. `price` and `prices` answer from the current price only.
+
+An issuer or a lender lists its own stock token without us:
+
+```sh
+stellar contract deploy --wasm target/wasm32v1-none/release/orbit7_navfeed.wasm --source <you> --network testnet -- \
+  --dollars '["<USDC contract>"]' --guard <PriceGuard id> \
+  --stocks '[{"token":"<your AAPL token>","ticker":"AAPL"}]'
+```
+
+Our Blend pool uses NavFeed for sMAG7 and for a test AAPL token we issue ourselves ([Blend](blend.md)).
 
 ## TypeScript
 
