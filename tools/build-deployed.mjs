@@ -65,8 +65,8 @@ for (const [name, expected] of Object.entries(market)) {
   compare(name, expected, marketTree);
   copyFileSync(wasm(name, marketTree), wasm(name));
 }
-build(marketTree, "--package", "orbit7-weighted", "--package", "orbit7-factory", "--optimize=true");
 for (const [name, expected] of [["weighted", factory.vaultHash], ["factory", factory.factoryHash]]) {
+  build(marketTree, "--package", "orbit7-" + name, "--optimize=true");
   compare(name, expected, marketTree);
   copyFileSync(wasm(name, marketTree), wasm(name));
 }

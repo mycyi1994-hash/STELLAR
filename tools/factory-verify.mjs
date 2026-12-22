@@ -22,7 +22,7 @@ async function verifyCode(id, name, expected) {
   const chain = sha(await server.getContractWasmByContractId(id));
   assert.equal(chain, expected, name + " code differs from recorded deployment");
   const file = new URL("../target/wasm32v1-none/release/orbit7_" + name + ".wasm", import.meta.url);
-  // Studio code is the optimized build of commit d31a8bc (npm run build:deployed checks that). A
+  // Studio code is an optimized build (npm run build:deployed reproduces it from its commit). A
   // local build of a later checkout may differ without the deployment changing, so only report it.
   const local = existsSync(file) ? sha(readFileSync(file)) : null;
   const note = !local ? "matched record" : local === chain ? "matched local build" : "matched record; local build differs, see npm run build:deployed";
@@ -56,7 +56,8 @@ assert.equal(asset.result.rebalance_interval, BigInt(plan.rebalance_interval));
 assert.deepEqual(asset.result.components, plan.components);
 assert.deepEqual(weights.result, plan.weights_bps);
 assert.equal(policy.result.enabled, true);
-assert.equal(lp.result, BigInt(plan.seed_usdc) * 10_000_000n);
+// The first deposit leaves 0.1 LP share locked for good (LP_LOCKED).
+assert.equal(lp.result, BigInt(plan.seed_usdc) * 10_000_000n - 1_000_000n);
 assert.equal(token.result, plan.symbol);
 console.log("Verified registry, guard, dollar, creator, basket, risk policy and creator LP shares");
 console.log(explorer(sample.createTx));

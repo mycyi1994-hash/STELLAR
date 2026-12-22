@@ -1,7 +1,7 @@
 {
  "window": {
-  "from": "2026-12-06T13:03:00.000Z",
-  "to": "2026-12-20T13:03:00.000Z"
+  "from": "2026-12-08T00:02:00.000Z",
+  "to": "2026-12-22T00:02:00.000Z"
  },
  "rule": "median close of the last 5 traded 1m candles vs the newest traded close; bps = |newest / median - 1|",
  "stocks": {
@@ -10,52 +10,108 @@
    "medianBps": 1.2,
    "p99Bps": 18.2,
    "maxBps": 70.1,
-   "over3pct": 0
+   "over1pct": 0
   },
   "MSFT": {
    "minutes": 20160,
    "medianBps": 2.5,
-   "p99Bps": 26.9,
+   "p99Bps": 26.8,
    "maxBps": 110,
-   "over3pct": 0
+   "over1pct": 1
   },
   "NVDA": {
    "minutes": 20160,
-   "medianBps": 3.2,
-   "p99Bps": 44,
+   "medianBps": 3.1,
+   "p99Bps": 41.2,
    "maxBps": 363.6,
-   "over3pct": 1
+   "over1pct": 12
   },
   "AMZN": {
    "minutes": 20160,
    "medianBps": 2.4,
-   "p99Bps": 23.9,
+   "p99Bps": 23.6,
    "maxBps": 113.1,
-   "over3pct": 0
+   "over1pct": 1
   },
   "META": {
    "minutes": 20160,
    "medianBps": 2.5,
-   "p99Bps": 31.1,
-   "maxBps": 138.7,
-   "over3pct": 0
+   "p99Bps": 29.9,
+   "maxBps": 107.2,
+   "over1pct": 2
   },
   "TSLA": {
    "minutes": 20160,
-   "medianBps": 2.3,
-   "p99Bps": 35.1,
-   "maxBps": 1085.8,
-   "over3pct": 2
+   "medianBps": 2.2,
+   "p99Bps": 30.6,
+   "maxBps": 195,
+   "over1pct": 13
   },
   "GOOGL": {
    "minutes": 20160,
-   "medianBps": 1.9,
-   "p99Bps": 22.7,
+   "medianBps": 1.8,
+   "p99Bps": 22.8,
    "maxBps": 141.4,
-   "over3pct": 0
+   "over1pct": 2
   }
  },
- "over3pct": [
+ "over1pct": [
+  {
+   "stock": "MSFT",
+   "minute": "2026-12-09T11:32:00.000Z",
+   "newest": 466.8,
+   "median": 471.99,
+   "trades": 112,
+   "quoteVolume": 5938
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-08T19:32:00.000Z",
+   "newest": 130.22,
+   "median": 131.55,
+   "trades": 751,
+   "quoteVolume": 557048
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-08T19:33:00.000Z",
+   "newest": 130.11,
+   "median": 131.48,
+   "trades": 595,
+   "quoteVolume": 424776
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-09T12:39:00.000Z",
+   "newest": 131.6,
+   "median": 130.11,
+   "trades": 1165,
+   "quoteVolume": 441988
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-09T14:32:00.000Z",
+   "newest": 131.63,
+   "median": 130.13,
+   "trades": 1099,
+   "quoteVolume": 479882
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-09T14:37:00.000Z",
+   "newest": 133.47,
+   "median": 131.31,
+   "trades": 2050,
+   "quoteVolume": 1390426
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-09T14:38:00.000Z",
+   "newest": 133.81,
+   "median": 131.73,
+   "trades": 1262,
+   "quoteVolume": 499894
+  },
   {
    "stock": "NVDA",
    "minute": "2026-12-09T21:41:00.000Z",
@@ -65,20 +121,188 @@
    "quoteVolume": 3743734
   },
   {
-   "stock": "TSLA",
-   "minute": "2026-12-07T11:47:00.000Z",
-   "newest": 366.08,
-   "median": 410.67,
-   "trades": 5318,
-   "quoteVolume": 381691
+   "stock": "NVDA",
+   "minute": "2026-12-09T21:44:00.000Z",
+   "newest": 135.98,
+   "median": 132.92,
+   "trades": 6854,
+   "quoteVolume": 601500
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-09T21:45:00.000Z",
+   "newest": 136.29,
+   "median": 133.82,
+   "trades": 4082,
+   "quoteVolume": 1020368
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-16T14:32:00.000Z",
+   "newest": 123.04,
+   "median": 121.82,
+   "trades": 655,
+   "quoteVolume": 1296536
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-17T14:31:00.000Z",
+   "newest": 132.19,
+   "median": 130.55,
+   "trades": 1295,
+   "quoteVolume": 1295447
+  },
+  {
+   "stock": "NVDA",
+   "minute": "2026-12-17T14:32:00.000Z",
+   "newest": 132.57,
+   "median": 130.85,
+   "trades": 921,
+   "quoteVolume": 1019681
+  },
+  {
+   "stock": "AMZN",
+   "minute": "2026-12-16T14:31:00.000Z",
+   "newest": 247.41,
+   "median": 250.24,
+   "trades": 95,
+   "quoteVolume": 2207
+  },
+  {
+   "stock": "META",
+   "minute": "2026-12-11T11:45:00.000Z",
+   "newest": 662.64,
+   "median": 655.61,
+   "trades": 69,
+   "quoteVolume": 4912
+  },
+  {
+   "stock": "META",
+   "minute": "2026-12-11T14:32:00.000Z",
+   "newest": 674.87,
+   "median": 667.99,
+   "trades": 134,
+   "quoteVolume": 8787
   },
   {
    "stock": "TSLA",
-   "minute": "2026-12-07T11:48:00.000Z",
-   "newest": 377.83,
-   "median": 410.67,
-   "trades": 2090,
-   "quoteVolume": 171296
+   "minute": "2026-12-08T14:31:00.000Z",
+   "newest": 357,
+   "median": 360.64,
+   "trades": 841,
+   "quoteVolume": 100326
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-08T14:32:00.000Z",
+   "newest": 355,
+   "median": 360.21,
+   "trades": 595,
+   "quoteVolume": 73729
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-14T14:32:00.000Z",
+   "newest": 361.12,
+   "median": 357.49,
+   "trades": 365,
+   "quoteVolume": 33777
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-14T14:35:00.000Z",
+   "newest": 365.33,
+   "median": 361.12,
+   "trades": 663,
+   "quoteVolume": 45260
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-14T14:36:00.000Z",
+   "newest": 367.58,
+   "median": 363.54,
+   "trades": 749,
+   "quoteVolume": 47119
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-14T14:37:00.000Z",
+   "newest": 369.58,
+   "median": 365.33,
+   "trades": 823,
+   "quoteVolume": 57120
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-14T14:55:00.000Z",
+   "newest": 364.53,
+   "median": 368.55,
+   "trades": 224,
+   "quoteVolume": 9137
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-15T10:29:00.000Z",
+   "newest": 368.41,
+   "median": 364.7,
+   "trades": 457,
+   "quoteVolume": 182234
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-15T10:30:00.000Z",
+   "newest": 368.96,
+   "median": 364.89,
+   "trades": 211,
+   "quoteVolume": 61264
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-15T10:32:00.000Z",
+   "newest": 372.93,
+   "median": 368.96,
+   "trades": 233,
+   "quoteVolume": 51079
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-15T14:37:00.000Z",
+   "newest": 378.66,
+   "median": 373.19,
+   "trades": 330,
+   "quoteVolume": 35013
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-16T14:31:00.000Z",
+   "newest": 366.31,
+   "median": 371.86,
+   "trades": 530,
+   "quoteVolume": 48429
+  },
+  {
+   "stock": "TSLA",
+   "minute": "2026-12-16T14:32:00.000Z",
+   "newest": 364.61,
+   "median": 371.86,
+   "trades": 440,
+   "quoteVolume": 56555
+  },
+  {
+   "stock": "GOOGL",
+   "minute": "2026-12-11T11:31:00.000Z",
+   "newest": 267.01,
+   "median": 270.22,
+   "trades": 871,
+   "quoteVolume": 277584
+  },
+  {
+   "stock": "GOOGL",
+   "minute": "2026-12-11T11:32:00.000Z",
+   "newest": 266.32,
+   "median": 270.14,
+   "trades": 312,
+   "quoteVolume": 66286
   }
  ]
 }
