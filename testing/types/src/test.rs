@@ -1,6 +1,6 @@
 extern crate std;
 
-use soroban_sdk::xdr::{Limits, ReadXdr, ScSpecEntry, ScSpecTypeDef};
+use soroban_sdk::xdr::{Limits, ReadXdr, ScSpecEntry, ScSpecTypeDef, ScSpecUdtUnionCaseV0};
 use std::{
     format,
     string::{String, ToString},
@@ -14,19 +14,33 @@ fn shape(t: &ScSpecTypeDef) -> String {
         ScSpecTypeDef::Udt(_) => "one of ours".to_string(),
         ScSpecTypeDef::Vec(v) => format!("Vec<{}>", shape(&v.element_type)),
         ScSpecTypeDef::Option(o) => format!("Option<{}>", shape(&o.value_type)),
+        ScSpecTypeDef::Map(m) => format!("Map<{}, {}>", shape(&m.key_type), shape(&m.value_type)),
         other => format!("{other:?}"),
     }
 }
 
-/// A struct's fields, each with its type, from the description the contract publishes.
+/// A struct's fields or a union's cases, each with its type, from the description the contract
+/// publishes.
 fn fields(spec: &[u8]) -> Vec<(String, String)> {
-    let Ok(ScSpecEntry::UdtStructV0(s)) = ScSpecEntry::from_xdr(spec, Limits::none()) else {
-        panic!("not a struct");
-    };
-    s.fields
-        .iter()
-        .map(|f| (f.name.to_utf8_string_lossy(), shape(&f.type_)))
-        .collect()
+    match ScSpecEntry::from_xdr(spec, Limits::none()) {
+        Ok(ScSpecEntry::UdtStructV0(s)) => s
+            .fields
+            .iter()
+            .map(|f| (f.name.to_utf8_string_lossy(), shape(&f.type_)))
+            .collect(),
+        Ok(ScSpecEntry::UdtUnionV0(u)) => u
+            .cases
+            .iter()
+            .map(|c| match c {
+                ScSpecUdtUnionCaseV0::VoidV0(v) => (v.name.to_utf8_string_lossy(), String::new()),
+                ScSpecUdtUnionCaseV0::TupleV0(t) => (
+                    t.name.to_utf8_string_lossy(),
+                    t.type_.iter().map(shape).collect::<Vec<_>>().join(", "),
+                ),
+            })
+            .collect(),
+        _ => panic!("neither a struct nor a union"),
+    }
 }
 
 /// Every type after the first has the first one's fields.
@@ -79,4 +93,25 @@ fn every_copy_of_a_type_that_crosses_a_call_is_the_same_on_the_wire() {
     // The split the guard has applied, read by NavFeed.
     same!(orbit7_guard::Scales, orbit7_navfeed::Scales);
     same!(orbit7_guard::Ratio, orbit7_navfeed::Split);
+    // The sources the vault asks the guard to price by.
+    same!(orbit7_guard::Pick, orbit7_index::Pick);
+    // SEP-40's name for what is priced: the one union among them.
+    same!(
+        orbit7_guard::Asset,
+        orbit7_navfeed::Asset,
+        orbit7_oracle::Asset,
+        orbit7_signed::Asset,
+        orbit7_stage::Asset,
+        orbit7_witness::Asset,
+        orbit7_test_feed::Asset,
+    );
+    // A signed report, as the bundle and the replay hand it to the signed feed, and its answer.
+    same!(
+        orbit7_signed::Report,
+        orbit7_bundle::Report,
+        orbit7_replay::Report,
+    );
+    same!(orbit7_signed::Answer, orbit7_replay::Answer);
+    // What the replay sets on its stage.
+    same!(orbit7_stage::Scene, orbit7_replay::Scene);
 }

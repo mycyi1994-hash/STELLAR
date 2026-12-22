@@ -9,7 +9,8 @@ export * from "./units";
 import { C, D7, P8, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
 export const server = new rpc.Server(deploy.rpcUrl);
 // Our contract clients, the ones that read and the ones that sign, all use this one server, so one
-// rule covers them. The passkey kit makes a server of its own.
+// rule covers them. The passkey kit makes a server of its own, given the same rule where the kit is
+// made (account.ts).
 server.httpClient.interceptors.response.use(...patient((config) => server.httpClient.defaults.adapter!(config as never)));
 
 

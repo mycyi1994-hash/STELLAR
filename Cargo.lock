@@ -1372,6 +1372,7 @@ name = "orbit7-test-types"
 version = "0.1.0"
 dependencies = [
  "orbit7-always",
+ "orbit7-bundle",
  "orbit7-clock",
  "orbit7-guard",
  "orbit7-index",

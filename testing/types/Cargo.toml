@@ -12,6 +12,7 @@ doctest = false
 [dev-dependencies]
 soroban-sdk = { workspace = true, features = ["testutils"] }
 orbit7-always = { path = "../../contracts/always" }
+orbit7-bundle = { path = "../../contracts/bundle" }
 orbit7-clock = { path = "../../contracts/clock" }
 orbit7-guard = { path = "../../contracts/guard" }
 orbit7-index = { path = "../../contracts/index" }

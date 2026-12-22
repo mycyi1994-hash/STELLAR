@@ -13,6 +13,7 @@
 import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import type { SmartAccountKit } from "smart-account-kit";
 import { ACCOUNT_KEYS, BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
+import { patient } from "./retry";
 
 // Smart Account Kit testnet deployment (stellar-accounts v0.8.0 account, WebAuthn verifier),
 // from the kit's demo/.env.example.
@@ -151,6 +152,9 @@ async function makeKit(fee: Keypair) {
     deployerSecret: fee.secret(),
     rpName: "Orbit7",
   });
+  // The kit simulates again, sends and waits through a server of its own: the same patience as ours.
+  // (Creating the account simulates once through a client the kit makes inside; nothing here reaches it.)
+  kit.rpc.httpClient.interceptors.response.use(...patient((config) => kit.rpc.httpClient.defaults.adapter!(config as never)));
   // The kit re-simulates once the passkey has signed and sizes the transaction to that simulation
   // exactly; give it the same margin as every other transaction (see padData).
   // signResimulateAndPrepare is private in the kit's types, so it is reached through a cast.
