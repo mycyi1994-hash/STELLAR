@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const COMMIT = null;
+const COMMIT = "ee2b6c075d3eacca31370adfdbc36cb39c039b8e";
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 const run = (cmd, args, cwd = ".") => execFileSync(cmd, args, { stdio: "inherit", cwd });
