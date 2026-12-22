@@ -61,8 +61,9 @@ const contracts = { ...Object.fromEntries(STAGES.map((s) => [s, id(stages[s])]))
 console.log(`private copy: guard ${contracts.guard}, vault ${contracts.vault}\n`);
 
 /** Put a scene up, confirmed now. `primary`, `check`, `witness`: NVDA's price there, in percent of the
- *  usual. `hours`: "regular", "extended" or "weekend". `moved`: how long ago a price last changed. */
-async function show({ primary = 100, check = 100, witness = 100, hours = "regular", moved = 10, usdc = 1 } = {}) {
+ *  usual. `hours`: "regular", "extended" or "weekend". `moved`: how long ago a price last changed.
+ *  `rests`: a source that has not moved since the market opened. */
+async function show({ primary = 100, check = 100, witness = 100, hours = "regular", moved = 10, rests = null, usdc = 1 } = {}) {
   const t = now();
   const market = {
     state: hours === "weekend" ? 1 : 0,
@@ -76,7 +77,7 @@ async function show({ primary = 100, check = 100, witness = 100, hours = "regula
   // A contract map must arrive with its keys in order.
   const source = (nvda) => new Map([...SYMBOLS].sort().map((s) => [s, quote(PRICES[s], s === "NVDA" ? nvda : 100)]));
   const quotes = { clock: new Map(), primary: source(primary), check: source(check), witness: source(witness), dollar: new Map([["USDC", quote(usdc)]]) };
-  await Promise.all(STAGES.map(async (s, i) => send(await stages[s].put({ by: hands[i].publicKey(), scene: { market, quotes: quotes[s], moved_at: BigInt(t - moved) } }))));
+  await Promise.all(STAGES.map(async (s, i) => send(await stages[s].put({ by: hands[i].publicKey(), scene: { market, quotes: quotes[s], moved_at: BigInt(t - (s === rests ? 3 * HOUR : moved)) } }))));
 }
 
 const steps = [];
@@ -127,6 +128,7 @@ step("  any app that asks the guard", refused(9), await answer(guard.checked_pri
 await play("regular hours: all three say something else", { primary: 110, witness: 105, check: 95 }, held(9));
 await play("one stock is halted: both signed prices stand still, Binance is 20% lower", { witness: 80 }, held(9));
 await play("evening after a 10-for-1 split that the first signed feed does not follow", { check: 10, hours: "extended" }, held(9));
+await play("the morning of that split: the first has not moved yet, the other two agree on a tenth", { check: 10, witness: 10, rests: "primary" }, held(9));
 await play("the calendar says open, but no price has moved since 09:30", { moved: 3 * HOUR }, held(24));
 await play("the evening of such a day", { moved: 11 * HOUR, hours: "extended" }, held(24));
 await play("weekend", { hours: "weekend" }, held(4));
