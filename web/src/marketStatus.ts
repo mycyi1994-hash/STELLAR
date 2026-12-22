@@ -41,6 +41,13 @@ export function reopening(nextOpen: bigint | number | undefined, now = Date.now(
 /** The US market is closed (weekend, night, holiday), as opposed to the guard holding prices. */
 export const isClosed = (nav: Pick<Market["nav"], "state" | "blocked_by">) => nav.state !== 0 || nav.blocked_by === 4;
 
+/** How long the vault keeps an order from being cancelled once it could fill. */
+export const CANCEL_LOCK = 900;
+/** The vault refuses a cancel (`OrderReady`) while the guard accepts prices and the order is less than
+ * 15 minutes past its fill delay: it is about to fill. Prices held or market closed: cancel any time. */
+export const cancelLocked = (nav: Pick<Market["nav"], "live" | "state" | "blocked_by">, placedAt: number, now: number, fillDelay: number) =>
+  nav.live && !isClosed(nav) && now < placedAt + fillDelay + CANCEL_LOCK;
+
 // nav_info and components are separate reads. Name a stock only if its gap
 // agrees with the vault's reading. A newer component list may already differ.
 export function marketNotice({ nav, pool, components }: Snapshot, limitBps: number): MarketNotice {

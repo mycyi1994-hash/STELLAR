@@ -14,4 +14,7 @@ test("a label follows its step, wherever the step is in the list", () => {
   assert.match(got("Binance feed swapped"), /^held/);
   assert.match(got("50-cent order, $1 min"), /TooSmall/);
   assert.equal(stepLabel({ step: "a new step", got: "filled" }), null);
+  assert.equal(stepLabel({ step: "5. sources back within 1%", got: "filled" }), "Back within 1%");
+  for (const fn of ["prices", "checked_prices"])
+    assert.equal(stepLabel({ step: `   guard.${fn}(), as any app would call it`, got: "refused: #9 PriceMismatch" }), "An app asks: sources apart");
 });

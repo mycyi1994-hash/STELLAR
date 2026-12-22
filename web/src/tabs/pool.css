@@ -233,7 +233,7 @@
   .app[data-tab="pool"] .view > .grid.pl > .main,
   .app[data-tab="pool"] .view > .grid.pl > .side { display: contents; }
   .app[data-tab="pool"] .pl-head { order: 1; }
-  .app[data-tab="pool"] .pl-earn, .app[data-tab="pool"] .pl-stats { order: 2; }
+  .app[data-tab="pool"] .pl-earn, .app[data-tab="pool"] .pl-seeded, .app[data-tab="pool"] .pl-stats { order: 2; }
   .app[data-tab="pool"] .pl-panel { order: 3; }
   /* offline: the notice and its Retry come right under the title, before the greyed numbers */
   .app[data-tab="pool"] .pl-offline .card.center.error { order: 1; }
@@ -294,3 +294,5 @@
   .app[data-tab="pool"] .pl-head { flex-direction: column; align-items: flex-start; gap: 8px; }
   .app[data-tab="pool"] .pl-head h1 { flex: none; }
 }
+/* whose money these figures are: directly over the balance sheet */
+.app[data-tab="pool"] .pl-seeded { margin: 0 0 -8px; color: var(--muted); font-size: 13px; font-weight: 600; }

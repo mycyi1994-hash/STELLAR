@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { cases, display, evaluate, isRegular, vote } from "../src/labModel.ts";
 import { matches, probe, STAGES, stepOf } from "../src/labProbe.ts";
-import config from "../../deployments/testnet.json" with { type: "json" };
+import deployed from "../../deployments/testnet.json" with { type: "json" };
+
+// Fixed to a 1% limit, so a redeploy with another one does not move the figures below.
+const config = { ...deployed, guard: { ...deployed.guard, max_gap_bps: 100 } };
 
 function run(id, value, opts) {
   const c = cases.find((c) => c.id === id);
@@ -30,6 +33,8 @@ test("a new $300 pool charges a trading fee on successful orders and refunds amo
   assert.equal(run("fill", 240).decision, "Filled");
   assert.equal(run("fill", 245).decision, "Refunded");
   assert.equal(run("fill", 245).facts[1][1], "$0.00");
+  // $250 is a preset on the live ticket: here it is refused by the lab's own small pool, and says so.
+  assert.match(run("fill", 250).detail, /lab's own \$300 pool/);
   assert.throws(() => run("fill", 241), RangeError);
   assert.throws(() => run("fill", Infinity), RangeError);
 });
@@ -51,30 +56,27 @@ test("a quote set at reopening is usable, but a heartbeat cannot revive a pre-op
 
 test("gap denominator is the check price, with truncation to whole basis points", () => {
   assert.equal(run("gap").guard[2][1], "4.76%");
-  assert.equal(run("gap", 10310).reason, 0);
-  assert.equal(run("gap", 10311).reason, 9);
-  assert.equal(run("gap", 9700).reason, 9);
+  assert.equal(run("gap", 10101).reason, 0); // 101 / 10101 truncates to 99 bps
+  assert.equal(run("gap", 10102).reason, 0); // 102 / 10102: 100 bps
+  assert.equal(run("gap", 10103).reason, 9); // 103 / 10103: 101 bps
+  assert.equal(run("gap", 9900).reason, 9);
   assert.equal(run("gap", 10000).reason, 0);
 });
 
-test("one wrong source is outvoted in regular hours, two wrong sources hold the price", () => {
-  const cents = (r) => r.price;
-  // Within 3% Coinbase and Binance agree, and the first source of the pair (Coinbase) prices.
-  assert.equal(cents(run("outvoted", 10300)), 10300);
-  assert.equal(cents(run("outvoted", 9700)), 9700);
-  // Beyond 3% Binance and Arbitrum outvote Coinbase at $100, across the whole range.
-  for (const v of [8500, 9699, 10301, 11000, 11500]) {
+test("one wrong source never moves the price in regular hours, two wrong sources hold it", () => {
+  // Whatever Coinbase says, the middle of the three prices is $100.
+  for (const v of [8500, 9899, 9950, 10050, 10102, 11000, 11500]) {
     const r = run("outvoted", v);
     assert.deepEqual([r.reason, r.price, r.decision], [0, 10000, "NVDA at $100.00"]);
     assert.equal(r.guard[1][1], "Binance + Arbitrum");
-    // Off-hours the check sits out: the same input is held, never priced at Coinbase's value.
-    assert.deepEqual(r.offHours, { reason: 9, price: null });
   }
-  // Binance wrong too, the other way: held beyond 3%, priced by Coinbase and a $100 source within it.
+  // Off-hours the check sits out: within the limit Coinbase prices, beyond it the price is held.
+  assert.deepEqual(run("outvoted", 10050).offHours, { reason: 0, price: 10050 });
+  assert.deepEqual(run("outvoted", 11000).offHours, { reason: 9, price: null });
+  // Binance wrong too, the other way: Arbitrum's $100 is the middle; held once neither is near it.
   assert.equal(run("outvoted", 11000, { both: true }).reason, 9);
-  assert.equal(run("outvoted", 10301, { both: true }).reason, 9);
-  assert.equal(run("outvoted", 10300, { both: true }).guard[1][1], "Coinbase + Arbitrum");
-  assert.equal(run("outvoted", 10100, { both: true }).guard[1][1], "Coinbase + Binance");
+  assert.equal(run("outvoted", 10050, { both: true }).price, 10000);
+  assert.equal(run("outvoted", 10050, { both: true }).guard[1][1], "Arbitrum + Coinbase");
   // The fixtures carry the three prices at 8 decimals, at one regular-hours instant.
   const r = run("outvoted", 11000, { both: true });
   assert.deepEqual([r.scene.marked_price, r.check.marked_price, r.third.marked_price], [11_000_000_000n, 9_000_000_000n, 10_000_000_000n]);
@@ -82,14 +84,17 @@ test("one wrong source is outvoted in regular hours, two wrong sources hold the 
   for (const k of ["gap", "fill", "early"]) assert.equal(run(k).third, undefined);
 });
 
-test("the vote mirrors the guard: pair order, truncated gap over the second price, stale below two votes", () => {
-  assert.deepEqual(vote([10000, 10300, 10000], [true, true, true], 300).pair, [0, 1]);
-  // 310 / 10310 truncates to 300 bps: still agree. 320 / 10320 is 310 bps: Coinbase pairs with Arbitrum.
-  assert.deepEqual(vote([10000, 10310, 10000], [true, true, true], 300).pair, [0, 1]);
-  assert.deepEqual(vote([10000, 10320, 10000], [true, true, true], 300).pair, [0, 2]);
-  assert.equal(vote([10310, 10000, 10000], [true, true, true], 300).gap, 0);
-  assert.equal(vote([10310, 10000, 10000], [true, true, false], 300).gap, 310);
-  assert.equal(vote([10310, 10000, 10000], [true, false, false], 300).reason, 5);
+test("the vote mirrors the guard: median of three, first of two, gap to the nearest other vote", () => {
+  const all = [true, true, true];
+  assert.deepEqual(vote([10050, 10000, 10100], all, 100), { reason: 0, pair: [0, 2], gap: 49, price: 10050 });
+  assert.deepEqual(vote([10000, 10000, 12000], all, 100), { reason: 0, pair: [0, 1], gap: 0, price: 10000 });
+  assert.deepEqual(vote([12000, 10050, 10000], all, 100).pair, [1, 2]);
+  // Two votes: the first prices, whichever is missing.
+  assert.equal(vote([10050, 10000, 9000], [true, true, false], 100).price, 10050);
+  assert.deepEqual(vote([1, 10050, 10000], [false, true, true], 100).pair, [1, 2]);
+  assert.equal(vote([10310, 10000, 10000], [true, true, false], 100).gap, 310);
+  assert.equal(vote([10000, 10400, 10800], all, 100).reason, 9);
+  assert.equal(vote([10310, 10000, 10000], [true, false, false], 100).reason, 5);
 });
 
 test("regular NYSE hours follow the exchange calendar and New York daylight time", () => {

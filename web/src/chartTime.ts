@@ -126,6 +126,13 @@ function ny(t: number) {
   const p = Object.fromEntries(NY.formatToParts(new Date(t * 1000)).map((x) => [x.type, x.value]));
   return { wd: p.weekday as string, y: +p.year, m: +p.month, d: +p.day, h: +p.hour % 24, min: +p.minute };
 }
+/** The part of the 24/5 session a time falls in. The guard's calendar says whether it is open at all
+ *  (weekends, holidays); this only names the hour, so "Open" is never read as the NYSE's own hours. */
+export function sessionPart(t: number): "Regular hours" | "After hours" | "Overnight" | "Pre-market" {
+  const p = ny(t);
+  const min = p.h * 60 + p.min;
+  return min >= 1200 || min < 240 ? "Overnight" : min < 570 ? "Pre-market" : min < 960 ? "Regular hours" : "After hours";
+}
 const WDAY = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
 /** "Fri, Dec 18" in New York. */
 export const nyWeekday = (t: number) => WDAY.format(new Date(t * 1000));

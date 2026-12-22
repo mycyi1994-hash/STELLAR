@@ -6,7 +6,6 @@ const LABELS: Record<string, string> = {
   "2. fresh prices, all three agree": "All sources agree",
   "3. Coinbase 10% away on NVDA (regular hours)": "Coinbase 10% off, regular hours",
   "4. all three sources apart on NVDA": "All three apart",
-  "5. sources back within 3%": "Back within 3%",
   "6. no confirmation for 65s": "No price for 65 s",
   "7. Coinbase silent, the others confirmed (regular hours)": "Coinbase down, regular hours",
   "8. a buy past the exposure cap": "Over the holding cap",
@@ -23,6 +22,10 @@ const ASKED: Record<string, string> = { PriceMismatch: "An app asks: sources apa
 
 export function stepLabel({ step, got }: { step: string; got: string }): string | null {
   const text = step.trim();
-  if (text.startsWith("guard.prices()")) return ASKED[got.split(" ").at(-1) ?? ""] ?? null;
+  // The limit in the text is the one that run used: a 3% recording keeps saying 3%.
+  const back = /^5\. sources back within ([\d.]+%)$/.exec(text);
+  if (back) return "Back within " + back[1];
+  // `checked_prices` was `prices` before the guard took SEP-40's own `prices`
+  if (/^guard\.(checked_)?prices\(\)/.test(text)) return ASKED[got.split(" ").at(-1) ?? ""] ?? null;
   return LABELS[text] ?? null;
 }

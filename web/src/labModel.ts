@@ -1,10 +1,12 @@
 // Deterministic examples. No account, RPC or wall clock. The fixture uses the same relative
 // ages and checks calendar state independently with orbit7-session on the testnet ledger.
+import { vote } from "./vote.ts";
+export { vote };
 export const cases = [
   { id: "fill", name: "Buy sMAG7", control: "Buy order", min: 25, max: 400, step: 5, start: 50, compare: 250, action: "Exceed the cap", unit: "usd" },
   { id: "closed", name: "Weekend", control: "Sunday, Dec 20 · New York", min: 1080, max: 1320, step: 1, start: 1140, compare: 1205, action: "Reopen the market", unit: "clock" },
   { id: "outvoted", name: "One source wrong", control: "Coinbase NVDA price", min: 8500, max: 11500, step: 1, start: 11000, compare: 11000, action: "Binance wrong too", unit: "cents" },
-  { id: "gap", name: "Sources disagree", control: "NVDA check price", min: 9600, max: 10800, step: 1, start: 10500, compare: 10200, action: "Bring prices closer", unit: "cents" },
+  { id: "gap", name: "Sources disagree", control: "NVDA check price", min: 9600, max: 10800, step: 1, start: 10500, compare: 10050, action: "Bring prices closer", unit: "cents" },
   { id: "stale", name: "Old price", control: "Quote time vs. reopening", min: -120, max: 120, step: 1, start: -60, compare: 10, action: "Refresh the quote", unit: "minutes" },
   { id: "early", name: "Early close", control: "Thursday, Dec 24 · New York", min: 660, max: 900, step: 1, start: 795, compare: 765, action: "Before the close", unit: "clock" },
   { id: "offline", name: "Relayer offline", control: "Price age", min: 0, max: 600, step: 1, start: 360, compare: 10, action: "Restore the relay", unit: "seconds" },
@@ -58,20 +60,6 @@ export function sceneWhen(instant: number) {
   return `${WHEN.format(new Date(instant * 1000))} New York (${isRegular(instant) ? "regular hours" : "outside regular hours"})`;
 }
 const SOURCES = ["Coinbase", "Binance", "Arbitrum"] as const;
-// The guard's pairs, in its order: the first fresh pair within the gap limit prices with its first source.
-const PAIRS = [[0, 1], [0, 2], [1, 2]] as const;
-// Soroban truncates the ratio with the second price of the pair as denominator.
-const gapBps = (x: number, y: number) => Math.floor(Math.abs(x - y) * 10000 / y);
-/** PriceGuard's two-of-three vote for one stock (`judge` in contracts/guard). Prices in cents. */
-export function vote(prices: number[], fresh: boolean[], maxGap: number) {
-  for (const [a, b] of PAIRS) {
-    const g = gapBps(prices[a], prices[b]);
-    if (fresh[a] && fresh[b] && g <= maxGap) return { reason: 0, pair: [a, b], gap: g, price: prices[a] };
-  }
-  const order = [0, 1, 2].filter((s) => fresh[s]);
-  if (order.length < 2) return { reason: 5, pair: [] as number[], gap: 0, price: null };
-  return { reason: 9, pair: [] as number[], gap: gapBps(prices[order[0]], prices[order[1]]), price: null };
-}
 
 // --- Regular NYSE hours, ported from contracts/session (`is_regular`), so the probe can tell whether
 // the testnet ledger lets the check source vote. Integer day numbers since 1970-01-01.
@@ -151,8 +139,7 @@ export function evaluate(item: Episode, value: number, settings: Settings, opts:
       allowed: !v.reason,
       decision: v.reason ? "Price held" : "NVDA at " + cash(v.price!),
       detail: v.reason ? "No two sources agree within " + pc(max_gap_bps) + ", so NVDA is held."
-        : a ? "Binance and Arbitrum agree, so they outvote Coinbase."
-        : SOURCES[a] + " and " + SOURCES[b] + " agree within " + pc(max_gap_bps) + ", so " + SOURCES[a] + " prices NVDA.",
+        : "The middle price wins. " + SOURCES[b] + " agrees within " + pc(max_gap_bps) + ".",
       facts: SOURCES.map((name, i) => [name, cash(prices[i])]),
       guard: [
         ["Session", "Regular hours", true],
@@ -184,7 +171,7 @@ export function evaluate(item: Episode, value: number, settings: Settings, opts:
   const shares = (buy - fee) / 10000; // $100 NAV
   const capped = (buy - fee) * 10000 > (30000 + fee) * cap_bps;
   const facts: Result["facts"] = [["Order", cash(buy)], ["Fee", "$" + (fee / 100).toFixed(fee % 1 === 0 ? 2 : 3)], ["sMAG7 minted", capped ? "0" : shares.toFixed(4)]];
-  if (id === "fill" && capped) return output(false, "Refunded", "Over " + pc(cap_bps) + " of a new $300 pool's value, so the whole order is refunded.", [["Order", cash(buy)], ["Fee charged", "$0.00"], ["Refund", cash(buy)]]);
+  if (id === "fill" && capped) return output(false, "Refunded", "Over " + pc(cap_bps) + " of the lab's own $300 pool, so the whole order is refunded.", [["Order", cash(buy)], ["Fee charged", "$0.00"], ["Refund", cash(buy)]]);
   // The vault fills at a live price confirmed at least fill_delay after the order (is_ready in the
   // weighted vault); it need not be the first such check, so the line does not say "first".
   const completed = "Fills at a price confirmed " + fill_delay + " s or more after the order.";

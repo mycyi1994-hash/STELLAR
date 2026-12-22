@@ -23,12 +23,12 @@ const archive: Record<string, [string, string | null][]> = {
   outvoted: [[RUN_LABELS.outvoted, outvote.verdict], [RUN_LABELS.apart, run(4)]],
   gap: [[RUN_LABELS.outvoted, run(3)], [RUN_LABELS.apart, run(4)], [RUN_LABELS.recovered, run(5)]],
   early: [[RUN_LABELS.early, recorded.tx]],
+  stale: [[RUN_LABELS.preopen, run(1)]],
   offline: [[RUN_LABELS.silence, run(6)], [RUN_LABELS.backup, run(7)]],
   borrow: [[RUN_LABELS.borrow, BLEND_STEPS.borrow?.tx ?? null], [RUN_LABELS.repay, BLEND_STEPS.repay?.tx ?? null]],
 };
-// No recorded run shows a pre-open price being held (that testnet step was skipped), so Old price links the guard itself.
 const contract: Record<string, [string, string]> = {
-  closed: ["MarketClock", deployment.contracts.clock], stale: ["PriceGuard", deployment.contracts.guard], crash: ["Blend pool", blend.pool],
+  closed: ["MarketClock", deployment.contracts.clock], crash: ["Blend pool", blend.pool],
 };
 // A scenario can be linked: #studio/lab/<id> (e.g. #studio/lab/crash).
 const fromHash = () => Math.max(0, cases.findIndex((c) => c.id === location.hash.split("/")[2]));
@@ -206,6 +206,7 @@ export default function Lab({ switcher }: { switcher?: ReactNode }) {
           <h2>{item.name}</h2>
           {/* the three-source scene is set on a weekday morning, not now: say so next to its title */}
           {result.third && <span className="olab-when">Simulated · {sceneWhen(result.scene.instant)}</span>}
+          {item.id === "fill" && <span className="olab-when">The lab's own $300 pool, not the live one</span>}
           <select aria-label="Choose scenario" value={index} disabled={busy} onChange={(e) => jump(+e.target.value)}>
             {cases.map((c, i) => <option key={c.id} value={i}>{c.name}</option>)}
           </select>

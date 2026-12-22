@@ -110,8 +110,8 @@ const fmtTime = (t: number, long: boolean) => nyTime(t, { date: long });
  *  `view` names what is shown (a range): changing it swaps the line in place, without replaying
  *  the first draw. `onMarks` hears which fill colours ("b", "s") are drawn, after merging.
  *  With `hold`, the last point (the live price) sits at the right edge after a fixed-width tail:
- *  hatched and named "Closed" when the market was closed since the last record, "No record" when
- *  trading time went by unrecorded; a dashed line, not the price line, crosses it. Session breaks
+ *  hatched and named "Closed" when the market was closed since the last record, "Not saved" when
+ *  trading time went by since the history file was last built; a dashed line, not the price line, crosses it. Session breaks
  *  are hatched the same way. `caption` names what the chart shows (the trading day of a 1D). */
 export function Chart(p: {
   pts: Pt[];
@@ -273,7 +273,7 @@ export function Chart(p: {
             })}
           {geo.shut.map(([a, b], i) => <rect key={"c" + i} className="shade closed" x={a} y={0} width={Math.max(0, b - a)} height={height} fill={`url(#h${id})`} />)}
           {geo.tail > 0 && (
-            <text className="hold-label" x={w - geo.tail / 2} y={12} textAnchor="middle">{hold === "closed" ? "Closed" : "No record"}</text>
+            <text className="hold-label" x={w - geo.tail / 2} y={12} textAnchor="middle">{hold === "closed" ? "Closed" : "Not saved"}</text>
           )}
           {hline !== undefined && (
             <g className="hline">

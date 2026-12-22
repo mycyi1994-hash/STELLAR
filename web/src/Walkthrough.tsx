@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
+import { gapLimit } from "./lib";
 import { advance, dollars, FALL, fee, hold, initial, LIMIT, loan, LTV, nvda, SOURCE_NAMES, sourceGap, unit, type Fault } from "./walkthrough";
 import { createLabel, markPracticed, passkeys, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
@@ -119,7 +120,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
     { name: "Price age", value: s.fault === "stale" ? "6 min" : "Fresh", sub: "Max 5 min", ok: s.fault !== "stale" },
     { name: "Sources", value: votes + " of 3", sub: "2 must agree", ok: votes >= 2 },
     {
-      name: "Source gap · max 3%",
+      name: `Source gap · max ${gapLimit() / 100}%`,
       value: pct(sourceGap(quotes)),
       sub: (([c, b, a]) => `Coinbase $${c} · Binance $${b} · Arbitrum $${a}`)(quotes),
       ok: s.fault !== "gap",

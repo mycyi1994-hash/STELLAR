@@ -413,12 +413,12 @@
 
 /* Order in flight (Market and Portfolio): cancel is a labelled button under the tracker, and it asks
    once before it signs. Overrides the old corner "×" (styles.css .order .cancel). */
-.card.order .order-btn {
+:is(.card.order, .order-confirm) .order-btn {
   position: static; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; height: auto;
   min-height: 44px; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--line); background: none; color: var(--text);
   font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: border-color .15s, background .15s;
 }
-.card.order .order-btn:hover:not(:disabled) { border-color: var(--line-strong, var(--muted)); background: var(--soft); }
+:is(.card.order, .order-confirm) .order-btn:hover:not(:disabled) { border-color: var(--line-strong, var(--muted)); background: var(--soft); }
 .card.order .order-btn:disabled { cursor: default; color: var(--muted); opacity: .6; }
 .card.order > .order-btn.cancel { width: 100%; }
 .card.order .order-btn.danger { color: var(--danger-ink, var(--red)); border-color: color-mix(in srgb, var(--red) 45%, transparent); }

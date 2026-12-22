@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { holdKind, lastRecord, mergeMarks, nyClock, nyDay, nyWeekday, timeAxis, timeScale, timeTicks, tradingFrom, tradingPoints, linePath } from "../src/chartTime.ts";
+import { holdKind, lastRecord, mergeMarks, nyClock, nyDay, nyWeekday, sessionPart, timeAxis, timeScale, timeTicks, tradingFrom, tradingPoints, linePath } from "../src/chartTime.ts";
 
 // Two sessions of the 24/5 clock in history.json: Sun 20:00 New York to Fri 20:00 New York.
 const H = 3600;
@@ -116,4 +116,14 @@ test("the last record inside a session names the trading day a weekend 1D shows"
   // a shorter series ends earlier
   assert.equal(lastRecord(t0, step, 10, sat, sessions), t0 + 9 * step);
   assert.equal(lastRecord(sat, step, 1, sat, sessions), null);
+});
+
+test("the 24/5 session names its hour, in New York time", () => {
+  const at = (iso) => sessionPart(Date.parse(iso) / 1000);
+  assert.equal(at("2026-12-21T14:29:00Z"), "Pre-market");
+  assert.equal(at("2026-12-21T14:30:00Z"), "Regular hours");
+  assert.equal(at("2026-12-21T21:00:00Z"), "After hours");
+  assert.equal(at("2026-12-22T01:00:00Z"), "Overnight");
+  assert.equal(at("2026-12-22T09:00:00Z"), "Pre-market");
+  assert.equal(at("2026-07-06T13:30:00Z"), "Regular hours"); // daylight time
 });

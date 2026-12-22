@@ -12,13 +12,13 @@ type Config = Settings & {
 };
 type Guard = {
   verdict(args: { assets: string[] }): Promise<contract.AssembledTransaction<{ reason: number; max_gap_bps: number; prices: bigint[] }>>;
-  prices(args: { assets: string[] }): Promise<contract.AssembledTransaction<bigint[]>>;
+  checked_prices(args: { assets: string[] }): Promise<contract.AssembledTransaction<bigint[]>>;
 };
 export type Receipt = {
   tx: string; reason: number; expected: number; gap: number; guard: string; primary: string; check: string;
   /** Three-source scene only: the third fixture, whether the verdict's ledger was in regular NYSE
    *  hours (the check votes only then), NVDA's price in cents (null when refused), the predicted
-   *  price, and the `prices` transaction that returned it. */
+   *  price, and the `checked_prices` transaction that returned it. */
   third?: string; regular?: boolean; price?: number | null; expectedPrice?: number | null; pricesTx?: string;
 };
 /** Whether the chain gave the predicted reason and, in the three-source scene, the predicted price. */
@@ -37,8 +37,8 @@ export function stepOf(stage: string): 1 | 2 | 3 {
 // dollar oracle carries over. The fixtures are the voting pair (primary, backup). The guard's
 // third, NYSE-hours source is a third fixture in the three-source scene; otherwise it is the native
 // XLM token contract, which has no `quotes`, so it never votes and the result does not depend on the
-// hour of the run. The backup gets the check age limit, which is what labModel applies to the second
-// input. `Unpinned` and `Unchecked` encode the same in the live guard and in this repo's newer one.
+// hour of the run. The primary and the backup get the check age limit, which is what labModel applies
+// to both inputs. `Unpinned` and `Unchecked` encode the same in the live guard and in this repo's newer one.
 export function isolatedConfig(guard: Limits, primary: string, check: string, passphrase: string, third?: string) {
   return {
     clock: primary,
@@ -47,6 +47,7 @@ export function isolatedConfig(guard: Limits, primary: string, check: string, pa
     check: third ?? Asset.native().contractId(passphrase),
     max_gap_bps: guard.max_gap_bps,
     max_age: guard.max_age,
+    primary_max_age: guard.check_max_age,
     backup_max_age: guard.check_max_age,
     check_max_age: guard.check_max_age,
     pins: { tag: "Unpinned", values: undefined },
@@ -142,11 +143,11 @@ export async function probe(
     price: receipt.reason ? null : cents(sent.result.prices[nvda]),
   });
   if (receipt.reason) return receipt;
-  // `prices` returns only agreed prices and refuses with the reason otherwise: its receipt is the
+  // `checked_prices` returns only agreed prices and refuses with the reason otherwise: its receipt is the
   // price itself. The verdict above already records it, so a failure here keeps that receipt.
   progress(STAGES[4]);
   try {
-    const priced = await (await guard.prices({ assets })).signAndSend({ force: true });
+    const priced = await (await guard.checked_prices({ assets })).signAndSend({ force: true });
     if (priced.sendTransactionResponse?.hash && priced.getTransactionResponse?.status === "SUCCESS") {
       receipt.pricesTx = priced.sendTransactionResponse.hash;
       receipt.price = cents(priced.result[nvda]);

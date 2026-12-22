@@ -10,6 +10,7 @@ import { BUY_DEFAULT, BUY_PRESETS, saveBuyPreset } from "./buyPreset";
 import { DEPLOY, RELAYER_KEYS, type Market, fmt, savedAccount, usd7 } from "./units";
 import { FILL_DELAY, History, RANGES, gapLimit, guard, loadHistory, nyTime, orderNote, slice } from "./lib";
 import { marketNotice } from "./marketStatus";
+import { sessionPart } from "./chartTime";
 import { ThemeToggle } from "./theme";
 import "./home.css";
 import { BRAND, Fan, Spark } from "./viz";
@@ -82,7 +83,7 @@ export default function Home() {
   // An account saved on this device, read from storage before the first paint (no network).
   const [back] = useState(savedAccount);
   useEffect(() => { loadHistory().then(setHist); }, []);
-  useEffect(() => { document.title = "Orbit7: the Magnificent Seven in one token, on Stellar"; }, []);
+  useEffect(() => { document.title = "Orbit7: a price check for tokenized stocks"; }, []);
 
   return (
     <div className="home">
@@ -108,14 +109,14 @@ export default function Home() {
       <section className="h-hero">
         <div className="hero-copy">
           <span className="hero-tag"><i />Stellar testnet · no real money</span>
-          <h1><span className="nowrap">The Magnificent 7.</span><br />In <u>one token</u>.</h1>
-          {/* right under the headline, so a cropped hero still says what the token is not */}
-          <p className="hero-fine">Synthetic · not shares</p>
-          <p className="hero-sub">Tracks seven US tech giants in equal parts. <span className="nowrap">Buy and sell 24/5.</span></p>
+          <h1><span className="nowrap">A price check for</span> <span className="nowrap"><u>tokenized stocks</u>.</span></h1>
+          <p className="hero-sub">Is the US market open? Do two sources agree? Any Stellar app can ask before it trades or lends.</p>
           <div className="hero-actions">
-            <a className="home-cta" href={APP}>Launch app <ArrowRight size={14} /></a>
-            <a className="home-ghost" href="#demo"><Play size={15} fill="currentColor" /> Practice</a>
+            <a className="home-cta" href="#guard">See the guard <ArrowRight size={14} /></a>
+            <a className="home-ghost" href={APP}>Try sMAG7</a>
           </div>
+          {/* what the demo token is, and is not, in one line */}
+          <p className="hero-fine">Live demo: sMAG7, seven US tech stocks in one token. Synthetic, not shares.</p>
         </div>
         <HeroCard m={m} err={err} hist={hist} now={now} />
       </section>
@@ -185,12 +186,10 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
   const price = live ?? last?.v ?? null;
   const pts = hist && live !== null ? slice(hist, hist.nav, RANGES["1W"], now - (now % 60), live)
     : hist && last ? slice(hist, hist.nav, RANGES["1W"], last.t + 1) : [];
-  // The change is over the week the sparkline draws. Before the launch the history is rebuilt from
-  // the stocks' past prices, so while the week reaches back past it, the card measures from the
-  // launch price instead (the contract's launch NAV) and says so.
-  const launch = hist ? hist.launch : 0;
-  const since = pts.length > 1 && pts[0].t < launch;
-  const span = since ? [{ t: launch, v: Number(DEPLOY.config.launch_nav) / 1e8 }, ...pts.filter((p) => p.t > launch)] : pts;
+  // The change is over the week the sparkline draws, as on the Market tab. Before the launch the
+  // history is rebuilt from the stocks' past prices, so a week that reaches back past it says "estimated".
+  const recon = !!hist && pts.length > 1 && pts[0].t < hist.launch;
+  const span = pts;
   const week = live !== null && span.length > 1 ? (span[span.length - 1].v / span[0].v - 1) * 100 : null;
   const state = err ? { cls: "off", text: "Testnet unreachable" } : !g ? (late ? { cls: "warn", text: "Connecting…" } : null) : g.tone === "open" ? { cls: "ok", text: "Live" } : g.tone === "closed" ? { cls: "off", text: "Market closed" } : { cls: "warn", text: "Price on hold" };
   // Without a market read, or while buys are paused, no order can be placed: offer the practice run.
@@ -199,15 +198,15 @@ function HeroCard({ m, err, hist, now }: { m: Market | null; err: boolean; hist:
     <div className="hero-card-wrap">
       <article className="hero-card" aria-label="Order preview" aria-busy={loading}>
         <header>
-          <span className="hc-title"><img src="./smag7.svg" alt="" width={22} height={22} /> Order preview</span>
+          <span className="hc-title"><img src="./smag7.svg" alt="" width={22} height={22} /> Live demo · sMAG7</span>
           {state ? <span className={`hc-pill ${state.cls}`}><i />{state.text}</span> : <Sk w="104px" />}
         </header>
         <div className="hc-price">
           <div>
-            <small>sMAG7</small>
+            <small>Price</small>
             <b>{price === null ? <Sk w="128px" off={err} /> : "$" + price.toFixed(2)}</b>
             {last ? <span className="hc-stamp">As of {nyTime(last.t)}</span>
-              : week !== null ? <span className={week >= 0 ? "up" : "down"}>{`${week >= 0 ? "+" : "−"}${Math.abs(week).toFixed(2)}% ${since ? "since launch" : "past week"}`}</span>
+              : week !== null ? <span className={week >= 0 ? "up" : "down"}>{`${week >= 0 ? "+" : "−"}${Math.abs(week).toFixed(2)}% past week${recon ? " · estimated" : ""}`}</span>
               : <Sk w="120px" off={err} />}
           </div>
           {span.length > 1 && <Spark values={span.map((p) => p.v)} up={span[span.length - 1].v >= span[0].v} w={150} h={46} />}
@@ -361,7 +360,7 @@ function ArtGuard({ m, err }: { m: Market | null; err: boolean }) {
       <div className="art-read">
         <span><small>Source gap</small><b>{gap === null ? <Sk w="52px" off={err} /> : gap.toFixed(2) + "%"}</b></span>
         <span><small>Limit</small><b>{gapLimit() / 100}%</b></span>
-        <span><small>Market</small><b>{!g ? <Sk w="52px" off={err} /> : g.tone === "closed" ? "Closed" : "Open"}</b></span>
+        <span><small>Market</small><b>{!g ? <Sk w="52px" off={err} /> : g.tone === "closed" ? "Closed" : sessionPart(Date.now() / 1000)}</b></span>
       </div>
     </div>
   );
@@ -421,8 +420,8 @@ const FAQ: [string, string][] = [
   ["What is sMAG7?", `A token on Stellar testnet that follows seven US stocks in equal parts, rebalanced every ${DEPLOY.config.rebalance_interval / 86400} days. It is a price exposure, not shares, and nothing here has real value.`],
   ["Who holds my money?", "Your own Stellar account holds your test USDC and sMAG7. Open orders wait in the vault. A filled buy joins the pool that sMAG7 is a claim on. We can pause new buys and pool deposits, not sells or cancels. We run the price relay, and nothing fills without prices."],
   ["When can I buy?", "While the US market is open 24/5: Sun 20:00 to Fri 20:00 New York, NYSE holidays off. When it is closed, you can queue a buy for the next open."],
-  ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee each way. You can cancel until that price arrives.`],
-  ["What if one price source is wrong?", `In regular hours, any two of Coinbase, Binance and Arbitrum must agree within ${gapLimit() / 100}%. Outside them, Coinbase and Binance must both agree, so one missing source pauses fills. ${RELAYER_KEYS === 1 ? "One relayer posts all three today." : "Each source has its own relayer key; we run all three."}`],
+  ["What price do I get?", `The next confirmed price at least ${FILL_DELAY} s after your order, less a ${DEPLOY.config.fee_bps / 100}% fee each way. You can cancel while prices are held or the market is closed, not when a fill is moments away.`],
+  ["What if one price source is wrong?", `In regular hours, the middle of Coinbase, Binance and Arbitrum is used, and another must agree within ${gapLimit() / 100}%. Outside them, Coinbase and Binance must both agree, so one missing source pauses fills. ${RELAYER_KEYS === 1 ? "One relayer posts all three today." : "Each source has its own relayer key; we run all three."}`],
   ["Who is on the other side?", "A pool of test cash. The people who fund it gain when the index falls and lose when it rises. If the pool ever runs short, buys are refunded and sellers share what is left instead of the full price."],
 ];
 

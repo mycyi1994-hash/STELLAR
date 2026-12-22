@@ -159,7 +159,11 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await page.getByText(/^(Freighter|Varial)$/).first().click({ timeout: 30_000 });
   await expect(page.locator(".trade")).toBeVisible({ timeout: 180_000 });
   await expect(page.locator(".hold-total")).toHaveText("$1,000.00", { timeout: 30_000 });
-  await expect(page.locator('.acct button[title="' + kp.publicKey() + '"]')).toBeVisible();
+  // The app is on this very wallet: its account menu links the wallet's full address on the explorer.
+  await page.click('.acct button[aria-label="Account"]');
+  await expect(page.locator('.acct .menu a[href$="/account/' + kp.publicKey() + '"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".acct .menu")).toHaveCount(0);
 
   const n = await navInfo();
   await page.click('.presets button:has-text("$25")');
@@ -178,12 +182,41 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   expect(errors).toEqual([]);
 });
 
+test("the theme follows the system until the viewer picks one", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("./");
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.click('.home-top button[aria-label="Light theme"]');
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "light");
+});
+
+test("a test key is created only after a confirmation", async ({ page }) => {
+  let funded = false;
+  await page.route("https://friendbot.stellar.org/**", (route) => { funded = true; return route.abort(); });
+  await page.goto("./#market");
+  const link = page.locator('.alt-accounts button:has-text("Test key")');
+  await link.click({ timeout: 60_000 });
+  const ask = page.getByRole("group", { name: "Create a test key?" });
+  await expect(ask).toBeVisible();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(link).toBeVisible();
+  expect(funded).toBe(false);
+});
+
 test("home page: live order card, steps, theme switch and the way into the app", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./");
-  await expect(page.locator(".h-hero h1")).toContainText("The Magnificent 7.");
+  await expect(page.locator(".h-hero h1")).toContainText("A price check for tokenized stocks.");
   await expect(page.locator(".hc-price b")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 60_000 });
   await expect(page.locator(".hero-card .fan li")).toHaveCount(7);
+  await expect(page.locator('.h-hero a[href="#guard"]')).toBeVisible();
   await page.click('.steps button:has-text("The guard checks")');
   await expect(page.locator(".art-guard")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

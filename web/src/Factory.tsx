@@ -9,7 +9,7 @@ import type { StudioProps } from "./Studio";
 import { callArgs, equal, issues, type Field, Plan, presets, symbols, Weights } from "./factoryPlan";
 import example from "../../deployments/factory-example-testnet.json";
 import { fitWeights, readRoute, registryRoute, vaultRoute, within } from "./directory";
-import { checkTemplate, factoryBehind, factoryId } from "./directoryTrust";
+import { checkTemplate, exampleRetired, factoryId } from "./directoryTrust";
 import { ImportPlan, VaultDirectory, VerifiedVault } from "./directoryView";
 
 import { Titled } from "./ui";
@@ -219,8 +219,8 @@ export default function Factory({ market, account, onboard, down }: StudioProps)
             <Library size={15} aria-hidden />
             Vault directory
           </a>
-          {/* the demo vault is offered once it can be verified (after the factory update at market open) */}
-          {!factoryBehind && (
+          {/* the demo vault is offered only while it can be verified */}
+          {!exampleRetired && (
             <button className="chip in" disabled={pending} onClick={() => open(example.creator, example.symbol)}>
               Open sAI demo vault <ArrowRight size={14} />
             </button>
