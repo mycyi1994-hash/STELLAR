@@ -1252,6 +1252,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "orbit7-always"
+version = "0.1.0"
+dependencies = [
+ "orbit7-guard",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-bundle"
 version = "0.1.0"
 dependencies = [
@@ -1298,6 +1306,15 @@ dependencies = [
 name = "orbit7-navfeed"
 version = "0.1.0"
 dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "orbit7-oracle"
+version = "0.1.0"
+dependencies = [
+ "orbit7-always",
+ "orbit7-guard",
  "soroban-sdk",
 ]
 

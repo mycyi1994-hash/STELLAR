@@ -1,0 +1,18 @@
+[package]
+name = "orbit7-always"
+description = "AlwaysOpen: the market clock for assets that trade every hour of every day, so PriceGuard can price XLM, BTC or a stablecoin the way it prices stocks"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+orbit7-guard = { path = "../guard" }

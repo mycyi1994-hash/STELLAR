@@ -1,0 +1,19 @@
+[package]
+name = "orbit7-oracle"
+description = "OracleSource: Chainlink Data Feeds, RedStone or any SEP-40 oracle on Stellar, read as a PriceGuard source, so three independent oracles can vote on XLM, BTC, ETH and USDC with no relayer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+orbit7-always = { path = "../always" }
+orbit7-guard = { path = "../guard" }
