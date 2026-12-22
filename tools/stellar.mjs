@@ -56,13 +56,21 @@ export async function friendbot(address) {
 
 /**
  * Buy `dollars` of Circle's testnet USDC on the Stellar DEX with test XLM, for the account of `kp`
- * (adding the USDC trustline if needed). Pays at most `maxXlm`. Returns the transaction hash.
+ * (adding the USDC trustline if needed). Pays at most 5% over what the DEX asks now. Returns the
+ * transaction hash.
  */
-export async function buyUsdc(d, kp, dollars, maxXlm = dollars * 2.5) {
+export async function buyUsdc(d, kp, dollars) {
   const server = new rpc.Server(d.rpcUrl);
   const usdc = new Asset(d.usdc.code, d.usdc.issuer);
   const me = kp.publicKey();
   const horizon = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${me}`)).json();
+  // An offer to pay more than the account holds is never included, and no error says so.
+  const ask = `source_assets=native&destination_asset_type=credit_alphanum4&destination_asset_code=${d.usdc.code}&destination_asset_issuer=${d.usdc.issuer}&destination_amount=${dollars}`;
+  const paths = (await (await fetch(`https://horizon-testnet.stellar.org/paths/strict-receive?${ask}`)).json())._embedded?.records ?? [];
+  if (!paths.length) throw new Error(`nobody on the testnet DEX sells ${dollars} USDC now`);
+  const most = Math.min(...paths.map((x) => Number(x.source_amount))) * 1.05;
+  const has = Number((horizon.balances ?? []).find((b) => b.asset_type === "native")?.balance ?? 0);
+  if (has < most + 5) throw new Error(`${dollars} USDC cost up to ${Math.ceil(most)} test XLM and ${me} has ${Math.floor(has)}`);
   const trusted = (horizon.balances ?? []).some((b) => b.asset_code === d.usdc.code && b.asset_issuer === d.usdc.issuer);
   // A max fee of 0.2 XLM: testnet fees surge (on 21 Dec a purchase at 0.001 XLM was never included).
   const b = new TransactionBuilder(await server.getAccount(me), { fee: "2000000", networkPassphrase: d.passphrase });
@@ -70,7 +78,7 @@ export async function buyUsdc(d, kp, dollars, maxXlm = dollars * 2.5) {
   b.addOperation(
     Operation.pathPaymentStrictReceive({
       sendAsset: Asset.native(),
-      sendMax: String(maxXlm),
+      sendMax: most.toFixed(7),
       destination: me,
       destAsset: usdc,
       destAmount: String(dollars),
@@ -80,8 +88,8 @@ export async function buyUsdc(d, kp, dollars, maxXlm = dollars * 2.5) {
   const tx = b.setTimeout(60).build();
   tx.sign(kp);
   const sent = await server.sendTransaction(tx);
-  if (sent.status === "ERROR") {
-    throw new Error(`USDC purchase refused: ${xdrResultName(sent.errorResult) || "error"}`);
+  if (sent.status !== "PENDING") {
+    throw new Error(`USDC purchase refused: ${xdrResultName(sent.errorResult) || sent.status}`);
   }
   const r = await server.pollTransaction(sent.hash, { attempts: 30 });
   if (r.status !== "SUCCESS") throw new Error(`USDC purchase failed: ${r.status} (is the testnet XLM/USDC pool still there?)`);

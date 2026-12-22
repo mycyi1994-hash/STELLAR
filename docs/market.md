@@ -57,14 +57,14 @@ Single stocks jump on earnings, on weekday nights, when this price does run; the
 | --- | --- | --- |
 | **Orbit7** | Chainlink's signatures checked on Soroban, a second source, a calendar | No price |
 | Pyth on Stellar ([docs](https://docs.pyth.network/pro/use-prices-on-blockchain/stellar)) | Signed prices of many assets, stocks included, live on mainnet | The last price carried forward, with a session flag; the app decides ([reference](https://docs.pyth.network/pro/payload-reference)) |
-| Chainlink's Stellar feeds | None of these seven stocks (checked 19 Dec 2026) | — |
-| Oracle comparers such as Parallax, CrossCheck | Compare oracles that are already on Stellar | They know no market hours, by their descriptions |
+| Chainlink on Stellar | A [verifier for its Data Streams reports](https://docs.chain.link/data-streams/tutorials/stellar-onchain-report-verification), for accounts it admits. Its ordinary Stellar feeds have none of these seven stocks (checked 19 Dec 2026) | A market status in the report; the app decides |
+| Oracle guards such as Parallax, CrossCheck and several more in this hackathon | Compare oracles that are already on Stellar, or stop on a jump | They know no market hours, by their descriptions |
 
-**Where the others are better.** Pyth is on mainnet, has users, and covers far more assets. Orbit7 is on testnet, covers seven stocks, and depends on a poster we run to stay current.
+**Where the others are better.** Pyth and Chainlink are on mainnet, have users, and cover far more assets. Orbit7 is on testnet, covers seven stocks, and depends on a poster we run to stay current. What it adds is the refusal: a checked second source and the market's hours inside the contract, on reports anyone can compare with the chain they came from.
 
 ## What it would take
 
-1. **An audit, and a second operator** for the confirming keys.
-2. **Mainnet in regular hours first**, on the two signed feeds alone, with no unsigned source.
-3. **More stocks.** Each needs only its feed's address: the node list and digest are read from Chainlink's own contract.
+1. **Chainlink's agreement, an audit, and a second operator** for the confirming keys.
+2. **Mainnet in regular hours first**, where two signed prices must agree and Binance can only hold one back. [Cost and steps](mainnet.md).
+3. **More stocks.** Nineteen have a Coinbase feed on Base, but of those only our seven and Coinbase's own share also have an exchange price on Arbitrum. The others would have Binance as their only second source, or none.
 4. sMAG7 stays a demo. A synthetic stock product needs a licence in most countries, and its LPs would need a hedge.

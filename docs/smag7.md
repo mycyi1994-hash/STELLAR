@@ -17,7 +17,7 @@ One token that follows an equal-weight basket of AAPL, MSFT, NVDA, AMZN, META, T
 | A buy is refunded if holders' claims would pass 80% of LP equity | LP dollars are the first to be lost, so holders need them there |
 | If the pool is ever short, sellers are paid pro rata | Nobody gains by selling first |
 | An LP move pays the 0.30% fee on the exposure it shifts | Without it an LP could step out just before a known price change and back in after |
-| A split counts only when the price itself jumps by the ratio | The price decides, not the admin ([runbook](freeze.md#a-stock-split)) |
+| A split counts only when the price itself jumps by the ratio | The price decides, not the admin. Coinbase's feed does not jump in a split, so today a split stops the index instead ([what to do](freeze.md#a-stock-split)) |
 
 ## What the numbers say
 

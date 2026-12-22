@@ -129,8 +129,9 @@ export const BLEND = {
   pool: blend.pool,
   usdc: blend.blend.USDC,
   navfeed: blend.navfeed,
-  /** sMAG7 counts at c_factor of its value; USDC debt at 1 / l_factor. */
-  cFactor: blend.reserves[C.vault as keyof typeof blend.reserves].c_factor,
+  /** sMAG7 counts at c_factor of its value; USDC debt at 1 / l_factor. Nothing is lent on it while the
+   *  recorded pool still belongs to an earlier vault, between a redeploy and `node tools/blend.mjs`. */
+  cFactor: (blend.reserves as Record<string, { c_factor: number } | undefined>)[C.vault]?.c_factor ?? 0,
   lFactor: blend.reserves[blend.blend.USDC as keyof typeof blend.reserves].l_factor,
 };
 const R12 = 1_000_000_000_000n;

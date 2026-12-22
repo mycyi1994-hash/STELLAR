@@ -1,53 +1,53 @@
 {
-  "ranAt": "2026-12-22T04:08:03.339Z",
+  "ranAt": "2026-12-22T05:49:48.660Z",
   "scripted": true,
   "replay": {
-    "clockStage": "CA46AUQK7U7XUANW6BDNIENSVWR6AWB5PSEBY7R6QPPDF65TO2XDUZXG",
-    "primaryStage": "CCASDMS3VWEJJGRNC4DP3LGI7FZOQQFECEXDSQSPVK3FMEFMNMFLOWWY",
-    "checkStage": "CBNIHLO4IW7XHUKUSKFP7E7N23QT4O3O7J2F7VPWP3JRKBCLQJ7YLKTM",
-    "witnessStage": "CBZQMV372R2MBR4CPGF6FDM47NSWZKKXRFMA5AEBPV6QIJ5F6Y2YCE5Y",
-    "replayGuard": "CDW2WRIG4JE5BABDRP4SGDRBN7HC5W6PWXMBSBR2FRW5OAEL74FJWM5Z",
-    "replay": "CBKLYOQBUD3YIRQKXOWMUIYPCAJIRFEPZAE2EKQ5XWH3D4T7S73ZFUHC"
+    "clockStage": "CADMUIY2DDEEPDFWFOZBT7WJXRWOI2QDQHAPSIAA7QJH7HSXBGBB33JU",
+    "primaryStage": "CD3XF75PBDACO7GX427ALERBND3VL7TATEVILIZ5VPOAB2IDTT6U7ZZA",
+    "checkStage": "CBF3DQF4BFFRQ3UNTYCPFF5FJUYTWMI3K2EHQ4HGDUHXV6JBIDBMHXBC",
+    "witnessStage": "CBQY6D4LFWWTZVLV7XKGCNFNUHJN3MR6EA62ZKP6IALM27BZTHC2EXON",
+    "replayGuard": "CBFCQDYXT3B4W4ZFFLR55FC3Z5WNKA67I3OUJ4RIXYKN6TJ2SFQCHXYK",
+    "replay": "CAOIZPHPKEW4OI2VBUJXBYE3KF642AR45GKIGIMLAMZCGJMISAMSEIWZ"
   },
   "accounts": {
-    "issuer": "GBUXJQNLB7PYLKZUU4Y7QF2M7DFO26W7YV6IYPZZ4IF236ZXL2LGM4Y4",
-    "user": "GC5SSRFZXL3CYRJ5X2UOJLKLRPGQYIW37RF7OXMWCLTA2YXUJLOX6ETH",
-    "keeper": "GAD43IXU2GTYAFUEKSJ4AHPNHAYSE6R2CMVJLCSOMV7FDZKERNDHMH7D"
+    "issuer": "GBKPNWXGRRUF2R2UUNTQBOVUTEOEV6NQEY3CPWRNW7NZ7WT2REQNGD5H",
+    "user": "GDQ4QE2NVIIYKMF52ZHIHLLMZSJVZMQ4JYHUGMJSE44MK5QEZJOKCJJM",
+    "keeper": "GBSNIVJNI4IHHLVSHS6LKGUBW6MQY7PIA2SIVMFE7MIYS4WE4YCWHMFF"
   },
   "tokens": {
-    "TSLAtest": "CB6S73END5VEJBJGSJZCBPY2LMFWQG53YC6MZTNO5LPDBP4T3INSDBEX",
-    "AMZNtest": "CDDW3PJO4H3PVCCYZCWCYDSZJAISINKCGPETH3XXCPGTH3XTDVYWLI3R",
-    "USDtest": "CC53NZ4HMEHTN63FFHBX3X3GJ5ENKD54MIWBHBEEQSRCUQZOSGJOI7ZV"
+    "TSLAtest": "CBOZEE7766ZRHPVVZT3WRKEDPIMLXWJT2LCZXPAAZDGMEU5JNQSWCPM3",
+    "AMZNtest": "CBV2LDWCZP6AAACWT5I7W2SVTD6EFU254T7XJLP4TRYBHSHC376YLRSE",
+    "USDtest": "CCUUUEHXL5HF7LNDPNTZY3622CXSB6JKZ7DWJSO3DJNOZOZNAXGQH445"
   },
   "lenders": {
-    "TSLA": "CBCWMZRBW2XGW77TNSL7YJZ65LBUYC52MBQEPMRAI6SUHMUAQ26XTJCO",
-    "AMZN": "CBLAWBRUOBAVAVEPAB77NOIOTXI4DGD4ALAQGCEDBGFW7RGBYYTIKILE"
+    "TSLA": "CC7XUWM24TGF5QAQND6H6WIZQCT45OCFR6YEH2QFDRJK5TQS6VXTJ2FW",
+    "AMZN": "CDCSGMIEKPW7FVICPRTKQCLIY6WYPKFQIJHHZQWAEJ63QVUBSGBHNBA6"
   },
   "steps": [
     {
       "what": "2026-10-20 23:55 UTC: Chainlink signed $379.10 for TSLA",
       "result": "priced at $379.10",
-      "tx": "0ee4f8a5e8acd63e9f9f07eaa676d42750ad90053183cfb3c0cdbde6034e2577"
+      "tx": "d610e2d8a4a83ab3b89b6fc251bea2d1054fc0199607b689ab41768af055fef3"
     },
     {
       "what": "borrow $2956.98 against 10 shares worth $3791.00",
       "result": "lent",
-      "tx": "55329308c0ec41386871e5cdcb4377f0899023d4f852ac45fa84f3fc9c0dc448"
+      "tx": "631cd8fe7db645999a5271adcb10175912aa0a64dc10914e8eb65f989468ad44"
     },
     {
       "what": "2026-10-21 00:05 UTC: Chainlink signed $367.63 for TSLA",
-      "result": "refused, #9: No two price sources agree within 1%, so orders wait.",
-      "tx": "0cf56ec107174734845e4a33a378e070a3d79a3447a5c081cada56939b5bdf48"
+      "result": "refused, #9: The price sources disagree, so orders wait.",
+      "tx": "ca24e17e87ea106f31b79f6976edb3029875d36d9e2f735c08d51d93bade9c44"
     },
     {
       "what": "a liquidator tries to take the shares",
-      "result": "refused, #9: No two price sources agree within 1%, so orders wait.",
+      "result": "refused, #9: The price sources disagree, so orders wait.",
       "tx": null
     },
     {
       "what": "2026-10-21 00:45 UTC: Chainlink signed $381.90 for TSLA",
       "result": "priced at $381.90",
-      "tx": "e713775169218c55ff53fa1504e925bd0ddc7a119410ae650367d3212b4c8193"
+      "tx": "7cb730c4460fa1491e667952e8134f91ec401cddfd238d188041fbd9e794b197"
     },
     {
       "what": "a liquidator tries to take the shares",
@@ -57,22 +57,22 @@
     {
       "what": "2026-10-29 18:30 UTC: Chainlink signed $244.58 for AMZN",
       "result": "priced at $244.58",
-      "tx": "f057c053dd04b4620618a6ea8e8ce0744d2492a975d40ac9be44ce163da27db0"
+      "tx": "feb26e589ab314b90f806b9975d66086820d77ddc3ed33935dbff6e89e3a9aa5"
     },
     {
       "what": "borrow $1907.70 against 10 shares worth $2445.77",
       "result": "lent",
-      "tx": "49f2944b4843d9b711df9923f36a35863500bda30384e860eb9533c1723299e4"
+      "tx": "46ae5cb8c1e59bf4ec9a0d0ae28a29a0b37d1f4037fef471ace2cd906193029c"
     },
     {
       "what": "2026-10-29 20:20 UTC: Chainlink signed $228.26 for AMZN",
       "result": "priced at $228.26",
-      "tx": "a3fd0538d5215d3bd07953af5d5ffcdfc209553f7b034799335d253ae3339b82"
+      "tx": "d0f93c1fd985b771ed7a47eb2a821f90217a8c6e8d290b7d193cd595807dccbc"
     },
     {
       "what": "a liquidator tries to take the shares",
       "result": "liquidated",
-      "tx": "a4c958daf8e09a324b4e6e0cb1da25e2003f930657ddc9c437920fa7c85d69d4"
+      "tx": "5c14ac79f5dffb44373cd073faa2c1054785c0416f3c8eb4958725b410ceca69"
     }
   ]
 }

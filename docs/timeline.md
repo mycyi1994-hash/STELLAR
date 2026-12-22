@@ -12,8 +12,8 @@ What is left of `de11a0a`, by `git blame` on 22 Dec 2026:
 | `contracts/session/src/xnys.rs`, holidays 2026–2035 | 124 / 124 |
 | `scripts/xnys_calendar.py`, which generates them | 28 / 28 |
 | `contracts/sep41/src/lib.rs`, the token | 281 / 284 |
-| `contracts/index/src/lib.rs`, the vault | 438 / 1,636 |
-| `contracts/index/src/test.rs` | 144 / 2,218 |
+| `contracts/index/src/lib.rs`, the vault | 438 / 1,637 |
+| `contracts/index/src/test.rs` | 144 / 2,220 |
 
 Reproduce: `git blame --line-porcelain HEAD -- <file> | grep -c '^de11a0a'`.
 

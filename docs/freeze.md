@@ -28,14 +28,15 @@ The rules judge "your repository as it stood at the deadline", 29 Dec 2026, 20:0
 
 ## A stock split
 
-None is announced for the seven. If one is:
+None is announced for the seven. If one comes, that stock has no price from the split on, and nothing here can change that without a new deployment:
 
-1. A day or more ahead, and before 20:00 New York on the evening before its first day, the admin calls `schedule_split --symbol NVDA --num 10 --den 1 --at <unix time of that evening's 20:00>`.
-2. Just before that, while prices are live, anyone calls `settle --max 1`. The vault notes the stock's last price; the jump is measured from there.
-3. When the guard passes a price that has jumped by the ratio (within 10%), the units change and the index does not move. If one source has changed and the other has not, the guard refuses, and nothing fills.
-4. A price near neither level holds all orders (`23`). Call `end_split`: the units follow the nearer level. After a day anybody may.
+- Chainlink's Coinbase feed prices a token that keeps its value: in a 10-for-1 split the token becomes ten shares and [its price stays](https://docs.chain.link/data-feeds/tokenized-equity-feeds/coinbase). While the token is being changed the feed stands still.
+- The exchange price on Arbitrum falls to a tenth.
+- The two are then over 30% apart, so the guard refuses the stock at every hour (`9`). It never gives the wrong one of the two.
 
-A split smaller than 3:2 looks like an ordinary move, and needs a new vault.
+What to do: deploy a guard that multiplies the exchange price by the ratio, then what reads it. The same will be needed, years from now, when dividends have moved the two apart by close to 1%.
+
+The vault's own `schedule_split` is for a feed whose price jumps with the split. This one's does not, so leave it alone.
 
 ## The repository page
 

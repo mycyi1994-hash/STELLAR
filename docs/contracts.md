@@ -20,17 +20,17 @@ Prices have 8 decimals, dollars and shares 7, times are Unix seconds. The rules 
 
 | | Contract |
 | --- | --- |
-| SignedFeed, Coinbase on Base | [`CBT4…NP4X`](https://stellar.expert/explorer/testnet/contract/CBT4SJZKEKXYTCMR6XRJZ2PTWPJB3IC4ES3EDZWI5GLOV7QEJRGTNP4X) |
-| SignedFeed, exchange price on Arbitrum | [`CC7G…UXJV`](https://stellar.expert/explorer/testnet/contract/CC7G3XNV5XPZEPPK6CI2J2UYBSP4GTF6OFSWE3OMA4W73XYDD4DOUXJV) |
-| Witness, Binance | [`CDM5…OADY`](https://stellar.expert/explorer/testnet/contract/CDM5PDNNSTUDBJDKHSCMZ26N37MYWM3NDPI6FV2TCVJD365SOX5HOADY) |
-| MarketClock | [`CDBO…2YZ4`](https://stellar.expert/explorer/testnet/contract/CDBOHQUSFSI63GKUVEHP22GCKHVC5UKSYMPAYCVD6ZUQ4PZ4PKHM2YZ4) |
-| **PriceGuard** | [`CA7Q…QOWK`](https://stellar.expert/explorer/testnet/contract/CA7Q35OZRMKNY5XNXC63XDP4SL3NQV3M3JKDFRZI3OEE2JZAZJLIQOWK) |
-| Bundle | [`CDS2…PQL4`](https://stellar.expert/explorer/testnet/contract/CDS2M4Z5EHG3IS7SZSVTRCUTPYOU3U5KQCQD6FFAUEDP6MRWWGDNPQL4) |
-| sMAG7 vault | [`CC7G…6VNK`](https://stellar.expert/explorer/testnet/contract/CC7G7JYIC2OGQYHUKPCJHVTN6KRBEXGSMLE2IRDOBK2HDL47U4ZP6VNK) |
-| NavFeed | [`CBPY…WCXP`](https://stellar.expert/explorer/testnet/contract/CBPYRY5CLRS4I5D2SPN5P6KQ7RSVS7QJF5G56YM546GFTWVW2263WCXP) |
-| Blend pool | [`CCOP…VA53`](https://stellar.expert/explorer/testnet/contract/CCOP52GQHW7E5XZIWRFDXW5EEEDVKPUUWSPJKI5S3YZXZUIDIYZ2VA53) |
+| SignedFeed, Coinbase on Base | [`CAW7…VWUK`](https://stellar.expert/explorer/testnet/contract/CAW7SQ6RKPPAGQIUWO5RJIANFVEEHE7J6DMAAB26FVMWDGR2EEX7VWUK) |
+| SignedFeed, exchange price on Arbitrum | [`CCYE…W565`](https://stellar.expert/explorer/testnet/contract/CCYEMYV74OCEZUYHXTNLEHBFWAGK32KSG7MNUJ34HPFZBZVLJXTMW565) |
+| Witness, Binance | [`CCJA…O4QK`](https://stellar.expert/explorer/testnet/contract/CCJAUOGIMPYYIQ5EGXEWLEFZ2C3YBEUQMBKCKBKRVBWITHNG7BDPO4QK) |
+| MarketClock | [`CDRC…NN6J`](https://stellar.expert/explorer/testnet/contract/CDRCWP7BEKIRKF4RG5SEZGPA2ABJCZTR2KTN2PGCNM26RD6ROZKYNN6J) |
+| **PriceGuard** | [`CDDJ…RACL`](https://stellar.expert/explorer/testnet/contract/CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL) |
+| Bundle | [`CBPP…AL7F`](https://stellar.expert/explorer/testnet/contract/CBPPYPQOUJ52YAPRBC5DONBOXJYZ7U3EP5YVJ4CSGABLLU474KUNAL7F) |
+| sMAG7 vault | [`CDV7…RJ4Z`](https://stellar.expert/explorer/testnet/contract/CDV7SZQJCSSL43F5I76WKFUIMNKKPLHFVQLAVMQOET23POKFXXJIRJ4Z) |
+| NavFeed | [`CB5A…KYQZ`](https://stellar.expert/explorer/testnet/contract/CB5ATE2AZLW2BUBDKSPV7ILRGOWIUZI3IZ2QSQX765Q6UPDDJR6EKYQZ) |
+| Blend pool | [`CBUT…MANW`](https://stellar.expert/explorer/testnet/contract/CBUTOK363FA4DMALWIM2JRNM6OOTOGZI4VPBHBH7JLGNMIWWJRGUMANW) |
 
-The replay runs the same guard on past prices: replay [`CBKL…FUHC`](https://stellar.expert/explorer/testnet/contract/CBKLYOQBUD3YIRQKXOWMUIYPCAJIRFEPZAE2EKQ5XWH3D4T7S73ZFUHC), its guard [`CDW2…WM5Z`](https://stellar.expert/explorer/testnet/contract/CDW2WRIG4JE5BABDRP4SGDRBN7HC5W6PWXMBSBR2FRW5OAEL74FJWM5Z). It is not a price source. Everything in one file: [`deployments/testnet.json`](../deployments/testnet.json).
+The replay runs the same guard on past prices: replay [`CAOI…EIWZ`](https://stellar.expert/explorer/testnet/contract/CAOIZPHPKEW4OI2VBUJXBYE3KF642AR45GKIGIMLAMZCGJMISAMSEIWZ), its guard [`CBFC…HXYK`](https://stellar.expert/explorer/testnet/contract/CBFCQDYXT3B4W4ZFFLR55FC3Z5WNKA67I3OUJ4RIXYKN6TJ2SFQCHXYK). It is not a price source. Everything in one file: [`deployments/testnet.json`](../deployments/testnet.json).
 
 ## SignedFeed
 
@@ -41,12 +41,13 @@ The replay runs the same guard on past prices: replay [`CBKL…FUHC`](https://st
 | `post(reports)` | anyone | Stores each report that is newer than the stored one and signed by enough nodes |
 | `verify(report)` | anyone, free | What a report says, or the reason it is refused. Stores nothing |
 | `confirm(by, reports, newest)` | a watcher | Posts, and says which stored rounds are still the newest |
-| `propose(by, asset, nodes)`, `withdraw(by, asset)` | a watcher | Announces a new node list, which counts three days later; calls one off |
+| `replace_nodes(config, report)` | anyone | Takes Chainlink's new node list for a stock, if enough of the present nodes signed a report under it |
+| `propose(by, asset, nodes)`, `withdraw(by, asset)` | a watcher | Announces a feed's new nodes when the old ones cannot hand over, which count a week later; calls one off |
 | `quotes`, `moved_at`, `nodes`, `next_nodes`, `watchers`, `source` | anyone | Reads |
 
 A report's price is the median of what the nodes observed. The hash they signed is `keccak256(keccak256(report) ‖ context)`, and the context begins with the feed's config digest. Checking one report costs about 10 million instructions, of the 400 million a transaction may use.
 
-Errors: `3` another feed's report, `4` a signature that is not a node's, `5` too few nodes, `6` malformed, `7` not a price, `8` from the future, `9` not a watcher.
+Errors: `3` another feed's report, `4` a signature that is not a node's, `5` too few nodes, `6` malformed, `7` not a price, `8` from the future, `9` not a watcher, `12` not a later configuration of this feed.
 
 **When a price counts as a move.** Chainlink makes a new round 24 hours after the last one even if nothing trades, and on Arbitrum that daily renewal is often a few hundredths of a percent off the round before it. So a change that comes 24 hours (± 30 minutes) after the last round does not show that the market is open. On 40 closed days since 10 August that rule never took a renewal for trading, and after each of 21 reopenings a real move was seen within 33 seconds.
 
@@ -57,9 +58,9 @@ Errors: `3` another feed's report, `4` a signature that is not a node's, `5` too
 A stock has a price when all of this holds:
 
 1. MarketClock says the market is open.
-2. Some price of the source has moved since it opened. Without that, no price from it counts (`24`).
+2. Some price of the source has moved since it opened, and since the last 09:30 for the feed that runs day and night. Without that, no price from it counts (`24`).
 3. The price was confirmed as the newest in the last 5 minutes, and is under 26 hours old (Binance's last trade: 1 hour).
-4. Another source is within 1%. With three sources the price is the middle one, or the signed one nearest to it if the middle one is Binance's. The price is never Binance's.
+4. Another source is within 1%, and none that votes is over 2% away. With three sources the price is the middle one, or the signed one nearest to it if the middle one is Binance's. The price is never Binance's. The last price of a signed feed that does not vote, such as Arbitrum's in the evening, still counts for one thing: if it is over 30% from the price used, a split is likely and there is no price. (Arbitrum's stops counting after a week, in case Chainlink ends that feed.)
 5. USDC is within 2% of $1 on Reflector, quoted in the last hour.
 
 | Function | Gives |
@@ -74,31 +75,49 @@ A stock has a price when all of this holds:
 | --- | --- |
 | 4 | The market is closed |
 | 5 | A price is too old, or nobody confirmed it |
-| 9 | No second source within 1% |
+| 9 | The sources disagree: none within 1%, or one over 2% away |
 | 14 | Not a price |
 | 19 | USDC is off its peg |
 | 24 | The calendar says open, but nothing has moved |
 
 Ask for the stocks you need together: they pass or fail together. An empty list passes, so check that yours is not.
 
-**Without Binance.** The witness is optional. Without it no unsigned price is involved at all, and there are prices in regular hours only.
+**Without trusting Binance.** With `witness_alone: false` the witness can only hold a price back: the two signed feeds must agree with each other, so there are prices in regular hours only. With no witness at all nothing unsigned is involved, but nothing shows a halted stock either: its signed prices stand still together.
 
 ### The limits, measured
 
-`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,232 signed rounds and 238,148 Binance candles ([`limits.json`](../tools/data/limits.json)).
+`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,234 signed rounds and 238,224 Binance candles ([`limits.json`](../tools/data/limits.json)).
 
 | Minutes with a price | Regular hours | Other open hours |
 | --- | --- | --- |
-| **As deployed** | **99.74%** | **99.90%** |
-| Gap 0.5% instead of 1% | 99.72% | 98.47% |
-| Gap 2% | 99.74% | 99.94% |
-| Binance trade up to 10 minutes old, instead of 1 hour | 99.74% | 96.80% |
-| Still for 1 hour counts as shut, instead of 12 | 99.12% | 69.16% |
-| No Binance | 99.70% | 0% |
+| **As deployed** | **99.73%** | **99.90%** |
+| Second source within 0.5%, instead of 1% | 99.71% | 98.47% |
+| Second source within 2% | 99.73% | 99.94% |
+| No source over 1% away, instead of 2% | 99.64% | 99.90% |
+| No limit on how far a third source is | 99.74% | 99.90% |
+| Binance trade up to 10 minutes old, instead of 1 hour | 99.73% | 96.80% |
+| Still for 1 hour counts as shut, instead of 12 | 99.11% | 69.19% |
+| No Binance | 99.70% | 0.00% |
 
-Most of the 0.26% missing in regular hours is the first minute after 09:30, before anything has moved. Closed minutes are not counted. This is a replay of recorded prices, and it assumes that our posters never stop.
+Most of the 0.27% missing in regular hours is the first minute after 09:30, before anything has moved. Closed minutes are not counted. This is a replay of recorded prices, and it assumes that our posters never stop.
 
-**In a fast fall it stops more often.** In the 455 minutes in which a stock had lost 3% or more within half an hour on Binance, that stock had a price 96.5% of the time. The longest it went without one was 4 minutes.
+**In a fast fall it stops more often.** In the 455 minutes in which a stock had lost 3% or more within half an hour on Binance, that stock had a price 96.3% of the time. The longest it went without one was 4 minutes.
+
+**The longest time without a price**, over all open minutes: AAPL 32 minutes (20 Oct), MSFT 34 minutes (20 Oct), NVDA 35 minutes (20 Oct), AMZN 109 minutes (10 Sep), META 18 minutes (20 Oct), TSLA 37 minutes (20 Oct), GOOGL 3 minutes (11 Dec). The long ones on 10 September and 20 October are evenings on which Chainlink's nodes signed wrong prices.
+
+**How thin Binance is** outside regular hours, by five-minute candles while the feeds are open:
+
+| | Traded in a typical five minutes | Five minutes with no trade |
+| --- | --- | --- |
+| AAPL | $903 | 5% |
+| MSFT | $48 | 27% |
+| NVDA | $17,106 | 1% |
+| AMZN | $76 | 22% |
+| META | $308 | 12% |
+| TSLA | $2,376 | 1% |
+| GOOGL | $4,052 | 5% |
+
+Whoever trades against that can hold a price back.
 
 The signed prices were 0.15% from Binance's in the median and 0.6% at the 99th percentile. At worst it was 3.8% on Base and 11.8% on Arbitrum.
 
@@ -112,7 +131,7 @@ Open means the price feeds' week, Sunday 20:00 to Friday 20:00 New York, less NY
 
 [`contracts/navfeed`](../contracts/navfeed/src/lib.rs). A SEP-40 oracle for lending pools. No admin. `lastprice(Stellar(token))` gives:
 
-- **a stock token:** the guard's price times the shares one token stands for. That is one, or what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment;
+- **a stock token:** the guard's price times the shares one token stands for. (The guard's price is that of Coinbase's token: a share's, times a multiplier that grows a little with each dividend.) A token stands for one share, or for what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment;
 - **sMAG7:** what the vault pays for one now;
 - **a dollar token:** $1.
 
@@ -120,7 +139,7 @@ While the guard refuses, or a contract it reads fails, the first two are `None`.
 
 ```sh
 stellar contract deploy --wasm target/wasm32v1-none/release/orbit7_navfeed.wasm --source <you> --network testnet -- \
-  --dollars '["<USDC contract>"]' --guard CA7Q35OZRMKNY5XNXC63XDP4SL3NQV3M3JKDFRZI3OEE2JZAZJLIQOWK \
+  --dollars '["<USDC contract>"]' --guard CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL \
   --stocks '[{"token":"<your AAPL token>","ticker":"AAPL","shares":"One"}]'
 ```
 

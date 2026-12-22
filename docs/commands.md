@@ -12,6 +12,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run refusal -- <hash>` | Why a transaction was held, refunded or refused |
 | `npm run demo -- --dry-run` | The market, the guard's answer, and what $100 would buy |
 | `npm run test:js`, `cargo test` | Unit tests. CI also measures coverage, fuzzes and runs Scout |
+| `npm run rotation` | Fetches Chainlink's change of nodes of 18 June 2026 |
 | `npm run limits` | Replays the guard over every open minute since August. Takes a few minutes |
 | `npm run closures`, `economics`, `median`, `chart` | Rebuild the other measurements and the chart |
 | `npm run web` | The app at http://localhost:5173 |
@@ -23,10 +24,13 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run demo` | Buys and sells $100 of sMAG7. Needs the market open; otherwise it says when that is |
 | `npm run scenarios` | Breaks a private copy of the guard and the vault on purpose |
 | `npm run moments -- --loan` | Takes loans and tries to liquidate them at past prices |
+| `npm run rotation -- --show` | Gives a contract with the old nodes June's change. Needs the Stellar CLI |
 | `npm run blend -- --demo` | Borrows on the Blend pool. Needs the test AAPL issuer's key (ours) |
 | `npm run e2e` | The app in Chromium, with real orders. `E2E_TRADE=0` for none |
 
 ## Your own copy
+
+With your own keys as watchers: [run your own](run-your-own.md).
 
 ```bash
 npm run deploy                       # clock, feeds, guard, vault, replay; writes deployments/testnet.json
