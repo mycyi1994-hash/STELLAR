@@ -181,3 +181,6 @@
 .dir-later > span { display: grid; gap: 2px; }
 .dir-later small { display: block; }
 .app[data-tab="studio"] .view .dir-actions .dir-wait { color: var(--muted); font-size: 14px; font-weight: 600; }
+/* a refund that could not be paid out (trade.tsx RefundCard), inside the wallet card */
+.app[data-tab="studio"] .o7-open > .card.order { order: 0; position: relative; gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: var(--st-r-sm); background: var(--soft); box-shadow: none; }
+.app[data-tab="studio"] .o7-open .order-kind { justify-self: center; color: var(--muted); font-size: 14px; font-weight: 700; }

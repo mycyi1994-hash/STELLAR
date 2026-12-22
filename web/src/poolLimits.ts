@@ -23,21 +23,24 @@ export function lpFee(liability: bigint, part: bigint, whole: bigint, feeBps: nu
   return (((liability * part) / whole) * BigInt(feeBps)) / 10000n;
 }
 
+/** LP shares the first deposit leaves in the pool for good, held by no one (0.1 share). */
+export const LP_LOCKED = 1_000_000n;
 type PoolNow = Pick<Pool, "liability" | "lp_equity" | "lp_supply">;
 
 /** What `lp_deposit(usdIn)` mints and charges, and the depositor's `lp_value` right after, at
- * the pool's current reading. The first deposit mints 1:1 and pays no fee. */
+ * the pool's current reading. The first deposit mints 1:1 less the locked
+ * 0.1 share, and pays no fee. */
 export function lpDeposit(p: PoolNow, lp: bigint, usdIn: bigint, feeBps: number) {
   // The contract refuses a deposit into a deficit (and, past the first LP, into zero equity).
   if (usdIn <= 0n || p.lp_equity < 0n || (p.lp_supply > 0n && p.lp_equity === 0n)) return { shares: 0n, fee: 0n, after: 0n };
-  let shares = usdIn;
+  let shares = usdIn > LP_LOCKED ? usdIn - LP_LOCKED : 0n;
   let fee = 0n;
   if (p.lp_supply > 0n) {
     fee = lpFee(p.liability, usdIn, p.lp_equity + usdIn, feeBps);
     if (fee > usdIn) fee = usdIn;
     shares = ((usdIn - fee) * p.lp_supply) / (p.lp_equity + fee);
   }
-  const supply = p.lp_supply + shares;
+  const supply = (p.lp_supply > 0n ? p.lp_supply : LP_LOCKED) + shares;
   const equity = p.lp_equity + usdIn;
   const after = supply > 0n ? ((lp + shares) * equity) / supply : 0n;
   return { shares, fee, after };
@@ -56,7 +59,7 @@ export function lpWithdraw(p: PoolNow, lp: bigint, lpShares: bigint, feeBps: num
   return { usd, fee, after };
 }
 
-/** Pool value per LP share, to 7 decimals. The first deposit mints 1:1, so it starts at $1. */
+/** Pool value per LP share, to 7 decimals. The first deposit makes one per dollar (0.1 of them locked), so it starts at $1. */
 export function sharePrice(p: Pick<Pool, "lp_equity" | "lp_supply">): number | null {
   if (p.lp_supply <= 0n) return null;
   const e = p.lp_equity < 0n ? 0n : p.lp_equity;
