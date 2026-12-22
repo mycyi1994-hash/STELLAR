@@ -68,6 +68,7 @@ export default function Home() {
           <div className="hero-actions">
             <a className="home-cta" href="#build">Use it in your app <ArrowRight size={14} /></a>
             <a className="home-ghost" href="#guard">See live prices</a>
+            <a className="home-ghost" href="#demo">Practice, no wallet</a>
           </div>
         </div>
         <div className="hero-card-wrap">

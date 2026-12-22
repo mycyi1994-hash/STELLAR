@@ -26,6 +26,7 @@ npm run moments
 | 30 s | Open the [app](https://mycyi1994-hash.github.io/STELLAR/) | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
 | 30 s | On the same page, **Fake a price** | The same report with one cent added: the nodes did not sign that |
 | 1 min | [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof) | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
+| 2 min | [Practice](https://mycyi1994-hash.github.io/STELLAR/#demo) | Buy, borrow, repay and sell with pretend money. Nothing is sent, no wallet |
 | 1 min | `npm ci && npm run moments` | Nine real moments, each judged by the contract with the signatures of that day |
 | 2 min | `npm run demo`, while the market is open | A new testnet account buys and sells $100 of the demo index, with a link for every transaction |
 
@@ -45,21 +46,23 @@ let price = GuardClient::new(&env, &guard)
     .get_unchecked(0); // 8 decimals
 ```
 
-A lender should ask the strict guard: there, two signed prices must agree, so it answers in regular hours only and nothing unsigned can let a price through. The same call prices XLM, BTC, ETH and USDC from the oracles Stellar already has (Chainlink's price, if RedStone or Reflector agrees), with [no poster of ours](docs/contracts.md#the-guard-over-stellars-own-oracles).
+There are two guards, the same code. With real money a lender should ask the strict one, [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L): two signed prices must agree, so it answers in regular hours only and nothing unsigned can let a price through. The 24/5 one also answers in the evening and at night, when its second source is our copy of Binance's price. Our demo pool reads the 24/5 one, so that it can be tried at any hour.
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 134 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.6.0.tgz`.
+The same call prices XLM, BTC, ETH and USDC from the oracles Stellar already has (Chainlink's price or RedStone's, if another of the three agrees), with [no poster of ours](docs/contracts.md#the-guard-over-stellars-own-oracles).
+
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 134 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.6.1.tgz`.
 
 ## Does it work?
 
-- **On real incidents.** With loans open [on testnet](docs/evidence.md#real-incidents-with-loans-open), nobody could liquidate at the false Tesla price of 20 October. At Amazon's real 7% fall of 29 October the liquidation went through.
+- **On real incidents.** Replayed [on testnet](docs/evidence.md#real-incidents-with-loans-open) with loans of our own open: at the false Tesla price of 20 October nobody could liquidate. At Amazon's real 7% fall of 29 October the liquidation went through.
 - **Without getting in the way.** Replayed over every open minute from 10 Aug to 22 Dec 2026, it has a price in 99.7% of regular-hours minutes and 99.7% of the others ([limits, measured](docs/contracts.md#the-limits-measured)). That replay assumes our posters never stop; what they did since this deployment is counted from Stellar's own history on the app's Guard tab (`npm run uptime`).
 - **On broken input.** 18 scripted checks on testnet, from a halted stock to USDC at $0.96, [all as expected](docs/evidence.md#broken-on-purpose).
 
 ## What is new, and what is not
 
-Not new: stock prices on Stellar (Pyth, since September 2026); Chainlink reports checked on Stellar (Chainlink's [own verifier](https://docs.chain.link/data-streams/tutorials/stellar-onchain-report-verification) does it for its Data Streams, for accounts it admits); and guards that compare oracles, of which this hackathon has several, such as [Parallax](https://parallax-2neb.vercel.app) and [CrossCheck](https://crosscheck-five-flame.vercel.app).
+Not new: stock prices on Stellar (Pyth, since September 2026); signed stock prices that a Blend pool reads, in this hackathon too ([Guarded Feed](https://github.com/jf-cmyk/stellar-guarded-feed), by its description); Chainlink reports checked on Stellar (Chainlink's [own verifier](https://docs.chain.link/data-streams/tutorials/stellar-onchain-report-verification) does it for its Data Streams, for accounts it admits, and [Relink](https://github.com/RelinkServices/relink-contracts-rust-soroban) set out to bring Chainlink to Soroban in 2023; its repository last changed in February 2024); and guards that compare oracles, of which this hackathon has several, such as [Parallax](https://parallax-2neb.vercel.app) and [CrossCheck](https://crosscheck-five-flame.vercel.app).
 
-Not found elsewhere on Stellar (searched 22 Dec 2026, by project descriptions, not code):
+Not found running elsewhere on Stellar (searched 22 Dec 2026, by project descriptions, not code):
 
 1. **The reports Chainlink's nodes publish on other chains, checked in Soroban.** No account, no bridge, and anyone can compare the result with the chain it came from. The contract follows a change of nodes by the nodes' own signatures.
 2. **A market that stops without notice.** The contract knows the NYSE calendar to 2035. It also notices when nothing moves on a day that should be open, and when one stock is halted.
@@ -86,7 +89,8 @@ Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends agai
 
 | Contract | |
 | --- | --- |
-| PriceGuard | [`CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG`](https://stellar.expert/explorer/testnet/contract/CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG) |
+| PriceGuard, strict: two signed prices, regular hours | [`CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L) |
+| PriceGuard, 24/5: what the demo pool and the app read | [`CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG`](https://stellar.expert/explorer/testnet/contract/CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG) |
 | SignedFeed, Coinbase on Base | [`CC5AYBDR4CIMDV6RXNJ4EXWYOHC34KQ3MDXFKSZV4TOJP4DNZPXVB6QL`](https://stellar.expert/explorer/testnet/contract/CC5AYBDR4CIMDV6RXNJ4EXWYOHC34KQ3MDXFKSZV4TOJP4DNZPXVB6QL) |
 | SignedFeed, exchange price on Arbitrum | [`CA6Q3L67AQIRDOSFO7JRCLZRINUCEDUDSDB5DK4F3JI63AJVJ45BZD3V`](https://stellar.expert/explorer/testnet/contract/CA6Q3L67AQIRDOSFO7JRCLZRINUCEDUDSDB5DK4F3JI63AJVJ45BZD3V) |
 | MarketClock | [`CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6`](https://stellar.expert/explorer/testnet/contract/CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6) |

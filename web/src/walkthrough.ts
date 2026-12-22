@@ -65,7 +65,7 @@ export function hold(s: State) {
   if (s.fault === "stale") return "Price 6 min old. Max 5 min.";
   const on = s.online.filter(Boolean).length;
   if (on < 2) return on === 0 ? "No sources live. Need 2." : `Only ${on} of 3 sources live. Need 2.`;
-  if (s.fault === "gap") return "No two NVDA prices agree.";
+  if (s.fault === "gap") return "NVDA's prices disagree: no sMAG7 price.";
   return "";
 }
 export function advance(s: State, a: Action): State {

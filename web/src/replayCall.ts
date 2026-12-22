@@ -26,7 +26,7 @@ export function ask(e: Incident, m: Moment): Promise<Shown> {
     });
     const { verdict, primary, check } = tx.result as Played;
     const arbitrum = verdict.checks[0] === check[0]?.price && verdict.checks[0] !== BigInt(m.witness.price);
-    return { by: arbitrum ? "Arbitrum's signed price" : "Binance", reason: verdict.reason, price: Number(verdict.prices[0] ?? 0n) / 1e8, gapBps: verdict.gaps[0] ?? 0, signatures: bits(primary[0].signed_by) };
+    return { by: arbitrum ? `Arbitrum's signed $${(Number(check[0].price) / 1e8).toFixed(2)}` : "Binance", reason: verdict.reason, price: Number(verdict.prices[0] ?? 0n) / 1e8, gapBps: verdict.gaps[0] ?? 0, signatures: bits(primary[0].signed_by) };
   })();
   asked.set(key, p);
   p.catch(() => asked.delete(key));

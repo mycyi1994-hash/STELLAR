@@ -41,13 +41,13 @@ const ICON: Record<Tone, ReactNode> = {
   off: <Minus size={13} strokeWidth={3} />,
 };
 /** A guard's answer in one word, and its code when it gives no price. */
-function State({ v, down }: { v: Verdict | null; down: boolean }) {
+function State({ v, down, shut = false }: { v: Verdict | null; down: boolean; shut?: boolean }) {
   if (!v) return <p className={"gm-state off" + (down ? " down" : "")} role="status">{down ? "Could not be read" : <span className="sk sk-val" />}</p>;
-  const tone: Tone = v.reason === 0 ? "ok" : v.reason === 4 ? "off" : "warn";
+  const tone: Tone = v.reason === 0 ? "ok" : v.reason === 4 || shut ? "off" : "warn";
   return (
     <p className={`gm-state ${tone}`} role="status">
       <span className="gd-dot" aria-hidden>{ICON[tone]}</span>
-      <b>{v.reason === 0 ? "Prices pass" : v.reason === 4 ? "Closed" : "Waiting"}</b>
+      <b>{v.reason === 0 ? "Prices pass" : v.reason === 4 ? "Closed" : shut ? "Closed until 09:30" : "Waiting"}</b>
       {v.reason !== 0 && <code>Error {v.reason} · {ERRORS[v.reason] ?? "Unknown"}</code>}
     </p>
   );
@@ -72,7 +72,7 @@ function Strict() {
   return (
     <div className="gm-part" aria-busy={!r && !down}>
       <div className="gm-top"><h3>Regular hours only</h3><Link id={C.strictGuard}>Contract</Link></div>
-      <State v={r} down={down} />
+      <State v={r} down={down} shut={!regularHours(now)} />
       {(r || !down) && (
         <p className="gm-fig">
           {!r ? <span className="sk sk-val" /> : r.reason === 0 ? `${STOCKS.length} stocks · largest gap ${(r.max_gap_bps / 100).toFixed(2)}%` : strictWhy(r.reason, now)}

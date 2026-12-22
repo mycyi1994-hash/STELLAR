@@ -8,7 +8,7 @@ What is left of `de11a0a`, by `git blame` on 22 Dec 2026:
 
 | File | Lines from `de11a0a` / now |
 | --- | --- |
-| `contracts/session/src/lib.rs`, the calendar rules | 417 / 533 |
+| `contracts/session/src/lib.rs`, the calendar rules | 406 / 613 |
 | `contracts/session/src/xnys.rs`, holidays 2026–2035 | 124 / 124 |
 | `scripts/xnys_calendar.py`, which generates them | 28 / 28 |
 | `contracts/sep41/src/lib.rs`, the token | 281 / 284 |

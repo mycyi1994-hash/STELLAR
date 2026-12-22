@@ -129,6 +129,8 @@ export const BLEND = {
   pool: blend.pool,
   usdc: blend.blend.USDC,
   navfeed: blend.navfeed,
+  /** The test stock token the pool also takes: ours, backed by nothing. */
+  stock: blend.stock as { token: string; ticker: string },
   /** sMAG7 counts at c_factor of its value; USDC debt at 1 / l_factor. Nothing is lent on it while the
    *  recorded pool still belongs to an earlier vault, between a redeploy and `node tools/blend.mjs`. */
   cFactor: (blend.reserves as Record<string, { c_factor: number } | undefined>)[C.vault]?.c_factor ?? 0,

@@ -67,8 +67,10 @@ test("every tab renders from the contracts", async ({ page }) => {
 
   await tab(page, "Build");
   await expect(page.locator(".code")).toHaveCount(3);
-  await expect(page.locator(".bd-id code").first()).toHaveText(deploy.contracts.guard);
-  await expect(page.locator(".bd-id code").nth(1)).toHaveText(/^npm install https:.*\.tgz$/);
+  // The strict guard first: what a lender with real money asks.
+  await expect(page.locator(".bd-id code").first()).toHaveText(deploy.contracts.strictGuard);
+  await expect(page.locator(".bd-id code").nth(1)).toHaveText(deploy.contracts.guard);
+  await expect(page.locator(".bd-id code").nth(2)).toHaveText(/^npm install https:.*\.tgz$/);
 
   await tab(page, "Pool");
   await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();

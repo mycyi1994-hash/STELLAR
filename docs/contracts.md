@@ -103,7 +103,7 @@ What is left to a watcher: on a day a stock moves by a third within an hour, one
 
 Nobody knows ahead how Binance's token will count a split. So the witness has a ratio of its own, and one announcement names both. The check's goes in on the two signed prices. The witness's goes in only at a moment when the witness votes as well and is within 2% of Coinbase's price under it, as far as it may stand on any other day: with the check's or after it, never before, and never at all if Binance's price does not show it.
 
-Announced between two weeks and one week before the split's day, the stock keeps its price through it: the posters apply the ratio the moment the prices show it. `npm run split` prints the ratios; [`split.yml`](../.github/workflows/split.yml) announces one.
+Announced between two weeks and one week before the split's day, the stock is without a price only from the split until both signed prices have been renewed after 09:30 that morning, when the posters apply the ratio. On the 24 trading days to 22 Dec 2026 both were renewed 3 minutes after 09:30 in the median, 23 minutes at the 90th percentile, and once only after 284 (a quiet Apple morning). `npm run split` prints the ratios; [`split.yml`](../.github/workflows/split.yml) announces one.
 
 ### The limits, measured
 
@@ -160,7 +160,7 @@ The signed prices were 0.15% from Binance's in the median and 0.6% at the 99th p
 | OracleSource, Reflector (witness) | [`CC7H…RLVQ`](https://stellar.expert/explorer/testnet/contract/CC7HWDPKTSW6RKENB524R6YB4EPMF2DIXHMP4SLHFQWMAWSLEH7HRLVQ) | [`CCYO…RN63`](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) |
 | AlwaysOpen | [`CB5N…AW7E`](https://stellar.expert/explorer/testnet/contract/CB5NH7Z5IJ4EWXZ7ODYGW2BMDBROYHC34YJB5ZJTIF5T7KWBDALNAW7E) | |
 
-A feed the oracle cannot answer gets an empty quote, so one missing feed does not silence the others. So does a price over 26 hours old: an oracle that stopped has no say, however far the market has gone since. A [Blend pool](blend.md#against-xlm) lends against XLM at this price.
+A feed the oracle cannot answer gets an empty quote, so one missing feed does not silence the others. So does a price over 26 hours old: an oracle that stopped has no say, however far the market has gone since. The limit is that long because Chainlink renews a still price once a day; Reflector, the third, has its say for one hour. So two of them standing still together could give a price up to a day old while Reflector is silent ([SECURITY.md](../SECURITY.md#if-something-goes-wrong)). A [Blend pool](blend.md#against-xlm) lends against XLM at this price.
 
 ## MarketClock
 
@@ -176,7 +176,7 @@ Open means the price feeds' week, Sunday 20:00 to Friday 20:00 New York, less NY
 - **sMAG7:** what the vault pays for one now;
 - **a dollar token:** $1.
 
-While the guard refuses, or a contract it reads fails, the first two are `None`. List your own token without us:
+While the guard refuses, or a contract it reads fails, the first two are `None`. List your own token without us. This line asks the 24/5 guard, as our demo pool does; with real money, give it the strict one, [`CCDR…XK5L`](https://stellar.expert/explorer/testnet/contract/CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L), and the pool lends and liquidates in regular hours only:
 
 ```sh
 stellar contract deploy --wasm target/wasm32v1-none/release/orbit7_navfeed.wasm --source <you> --network testnet -- \

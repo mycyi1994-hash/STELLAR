@@ -53,9 +53,10 @@ test("a stock Orbit7 does not price is refused before any call", async () => {
 });
 
 test("the market's hours are dates", async () => {
-  const market = (s) => answering({ status: () => ({ state: 0, closes_at: 0n, next_open: 0n, ...s }) }).market();
-  assert.deepEqual(await market({ closes_at: 1_797_600_000n }), { open: true, opensAt: null, closesAt: new Date(1_797_600_000_000) });
-  assert.deepEqual(await market({ state: 1, next_open: 1_797_814_800n }), { open: false, opensAt: new Date(1_797_814_800_000), closesAt: null });
+  const market = (s) => answering({ status: () => ({ state: 0, closes_at: 0n, next_open: 0n, regular_open: 0n, ...s }) }).market();
+  assert.deepEqual(await market({ closes_at: 1_797_600_000n }), { open: true, regularHours: false, opensAt: null, closesAt: new Date(1_797_600_000_000) });
+  assert.deepEqual(await market({ closes_at: 1_797_600_000n, regular_open: 1_797_517_800n }), { open: true, regularHours: true, opensAt: null, closesAt: new Date(1_797_600_000_000) });
+  assert.deepEqual(await market({ state: 1, next_open: 1_797_814_800n }), { open: false, regularHours: false, opensAt: new Date(1_797_814_800_000), closesAt: null });
 });
 
 test("withPrices puts the reports and the call in one Bundle call", async (t) => {

@@ -47,16 +47,26 @@ const reasonOf = (code: number): Reason => (REASONS as Record<number, Reason>)[c
 export type Refused = { ok: false; reason: Reason; code: number };
 export type Price = { ok: true; /** US dollars. */ price: number; /** The same with 8 decimals, as contracts see it. */ raw: bigint } | Refused;
 export type Prices = { ok: true; prices: Record<string, number> } | Refused;
-export type Market = { open: boolean; /** When it next opens, or null while it is open. */ opensAt: Date | null; /** When it closes, or null while it is shut. */ closesAt: Date | null };
+export type Market = {
+  open: boolean;
+  /** Regular NYSE hours now (09:30 to 16:00 New York, 13:00 on an early close). The strict guard has prices in these only. */
+  regularHours: boolean;
+  /** When it next opens, or null while it is open. */
+  opensAt: Date | null;
+  /** When it closes, or null while it is shut. */
+  closesAt: Date | null;
+};
 /** Signed reports for one feed contract, as `Bundle.call` takes them. */
 export type FeedReports = { feed: string; reports: ContractReport[] };
 
 type Verdict = { reason: number; prices: bigint[]; market: Status };
-type Status = { state: number; closes_at: bigint; next_open: bigint };
+type Status = { state: number; closes_at: bigint; next_open: bigint; regular_open: bigint };
 type Tx = contract.AssembledTransaction<unknown>;
 
 export interface Options {
   rpcUrl?: string;
+  /** The network of `rpcUrl`, if it is not testnet. */
+  networkPassphrase?: string;
   /** Another deployment of the same contracts. */
   contracts?: Partial<Contracts>;
   /** Ask the guard in which two signed prices must agree. It has prices in regular New York hours
@@ -67,11 +77,13 @@ export interface Options {
 export class Orbit7 {
   readonly contracts: Contracts;
   readonly rpcUrl: string;
+  readonly networkPassphrase: string;
   readonly strict: boolean;
   private readonly clients = new Map<string, Promise<contract.Client>>();
 
-  constructor({ rpcUrl = TESTNET.rpcUrl, contracts = {}, strict = false }: Options = {}) {
+  constructor({ rpcUrl = TESTNET.rpcUrl, networkPassphrase = TESTNET.networkPassphrase, contracts = {}, strict = false }: Options = {}) {
     this.rpcUrl = rpcUrl;
+    this.networkPassphrase = networkPassphrase;
     this.strict = strict;
     this.contracts = { ...TESTNET.contracts, ...contracts };
   }
@@ -92,7 +104,8 @@ export class Orbit7 {
   async market(): Promise<Market> {
     const s = await this.read<Status>(this.contracts.clock, "status");
     const date = (t: bigint) => (t ? new Date(Number(t) * 1000) : null);
-    return s.state === 0 ? { open: true, opensAt: null, closesAt: date(s.closes_at) } : { open: false, opensAt: date(s.next_open), closesAt: null };
+    const regularHours = s.state === 0 && s.regular_open > 0n;
+    return s.state === 0 ? { open: true, regularHours, opensAt: null, closesAt: date(s.closes_at) } : { open: false, regularHours, opensAt: date(s.next_open), closesAt: null };
   }
 
   /**
@@ -138,7 +151,7 @@ export class Orbit7 {
     const bundle = await contract.Client.from({
       contractId: this.contracts.bundle,
       rpcUrl: this.rpcUrl,
-      networkPassphrase: TESTNET.networkPassphrase,
+      networkPassphrase: this.networkPassphrase,
       publicKey: user,
       signTransaction,
       signAuthEntry,
@@ -155,7 +168,7 @@ export class Orbit7 {
   private async read<T>(contractId: string, method: string, args?: object): Promise<T> {
     let client = this.clients.get(contractId);
     if (!client) {
-      client = contract.Client.from({ contractId, rpcUrl: this.rpcUrl, networkPassphrase: TESTNET.networkPassphrase, server: new rpc.Server(this.rpcUrl) });
+      client = contract.Client.from({ contractId, rpcUrl: this.rpcUrl, networkPassphrase: this.networkPassphrase, server: new rpc.Server(this.rpcUrl) });
       this.clients.set(contractId, client);
       // A failed connection is tried again on the next read.
       client.catch(() => this.clients.delete(contractId));

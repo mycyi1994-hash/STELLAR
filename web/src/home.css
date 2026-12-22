@@ -136,6 +136,8 @@ a.how-card:hover { border-color: var(--line-strong, var(--line)); }
   .h-hero h1 { font-size: min(40px, calc((100vw - 32px) / 9.4)); }
   .hero-sub { font-size: var(--t-m); margin: 16px 0 24px; }
   .hero-actions > a { flex: 1 1 100%; justify-content: center; }
+  /* Two quiet links share a row, so the replay stays on the first screen. */
+  .hero-actions > a.home-ghost { flex: 1 1 calc(50% - 6px); padding-inline: 8px; white-space: nowrap; }
   .home-sec { padding: 64px 16px 0; scroll-margin-top: 72px; }
   /* security on a phone: a flat list, no card */
   .checks-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; gap: 14px; }
