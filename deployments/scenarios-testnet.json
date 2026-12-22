@@ -1,17 +1,17 @@
 {
-  "ranAt": "2026-12-21T15:10:48.489Z",
-  "account": "GAS3OGU5AHG5NNLK7BQJCB5CJ5BWDHF6B5YNII7L6EQP67ZZOPOZEGQR",
+  "ranAt": "2026-12-22T00:56:28.497Z",
+  "account": "GDABQ3ILOIYB2OJACI4IT44ZWQJMVZ7YCYIQJBKDDTYSLCVRVKTAQHPU",
   "contracts": {
-    "primary": "CDHMZ77GOIWVB5H52HMATXH2NAR2WUWJGNNCCGDIIQO223ATUWPUAL5V",
-    "backup": "CBOTQZUL4INWEHTR5J2TXV3Y3HDJ2SVRZU5CJ2PLSZNGA2ZSNQE4XNOA",
-    "check": "CBMLGBR4OMDLJXTF5TT2LLFU72NAUYVORRAUQK4NUL2535GZWLCTYWZ5",
-    "dollar": "CAHEN52IZE3IHZ5EGTRKS3XT37MPXFBG3QIX7Q4XZWDLZOHFDDOEKMQY",
-    "guard": "CB3XVYEVLUQNQPG4OQL6WDEU5JFVXY4NSLJMQOPCJABQZF2PRRMXLR46",
-    "vault": "CBSJKME5VI4KB75HTJRSON453CFLSJEAJQOW5ID4JAB3REQXWQROABI2"
+    "primary": "CAAZ7LW4VDIL6XZISXX7NXH5RYTHW4EVNJFIEYEI3WSYHMXUWBGLRCGQ",
+    "backup": "CBOIVCIWABTLO7MFGMIJ2IBQ7A6EC43V5XL3JZO2WWEF3MC6NWCC3NCL",
+    "check": "CDGZZ2LBJKNBACLPCPNRHTTWDVT4A3DSK3XFGQ64GVH3EL3SNSWAAIX5",
+    "dollar": "CC57BVTAI5BZ2SNGZ7PZDSK2TZHL55VRZV4HJ6M74CVCCUTORHSR53QD",
+    "guard": "CCAQOZBNTU25PXWYHEM3VDGLD3I24HO5BUCL53QASNBK7QSQ65IL7Z6U",
+    "vault": "CDVSAKRQM2Q7PCXXKQCA2MEJNGNTPKK4RY5XHLPOPKETA4E3JLQPLJMZ"
   },
   "liveCodeFrom": {
-    "guard": "CB4PBHIUEHTOB5AFZ5XJQJI3LJURSRKYKYT4W76WPLAZGQ3QWAAPMIIL",
-    "vault": "CAOQYHXJ3I62BFO4LXKVIQYICJHZONXEG3UYTVLQZXULGF35V4GRNBMJ"
+    "guard": "CD6OMIQP2FIBLCA3BHKZRJ5RGDFJZHFR4QCF3FKNRQBXPFDCCCY5YTNV",
+    "vault": "CCOVQY6ACOPJ22RFZCIO3ZJQI24S2H4S6HDFD5WVEIEKDJVIOIYP6ZOQ"
   },
   "steps": [
     {
@@ -19,63 +19,70 @@
       "expect": "held: stale price",
       "got": "held: stale price",
       "ok": true,
-      "tx": "ce68e4d4e9808e0e51fd6a6c1cdd79588dcfe45ba92f7634d59d34a92d39a0d2"
+      "tx": "cd2bb1172f197d9d71309c72556672700e8e573a5e2f79b89b39f0b46d03da9e"
     },
     {
       "step": "2. fresh prices, all three agree",
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "91a09d3c017a4823367ce0f3e010a2d431c25fd266720cada7b16c8bb224f13e"
+      "tx": "644eda3589921b351b6455c79a1bf6f2565ae86c30e8e4686e45a1cdfde4d2ac"
     },
     {
-      "step": "3. Coinbase 10% away on NVDA (regular hours)",
-      "expect": "filled",
-      "got": "filled",
+      "step": "3. Coinbase 10% away on NVDA (outside regular hours)",
+      "expect": "held: sources disagree",
+      "got": "held: sources disagree",
       "ok": true,
-      "tx": "2a8ae0bf17fa7a313133f3df1a635563f60ec13f3a212e020e6202d12ebd3c46"
+      "tx": "2ab577c72c1b5a41bb623f4054e7e412f963d42866b273129b7df05e83d36cd2"
     },
     {
       "step": "4. all three sources apart on NVDA",
       "expect": "held: sources disagree",
       "got": "held: sources disagree",
       "ok": true,
-      "tx": "1ccb94447b4fefff6f770d20654c1b9268ffc3042968c88cf19b34f043f37b82"
+      "tx": "03f1bb2f1c630d5e3cd179f54670de8cf6c122f8c2c4d53d3ff9b34d7ab588e0"
     },
     {
-      "step": "   guard.prices(), as any app would call it",
+      "step": "   guard.checked_prices(), as any app would call it",
       "expect": "refused: #9 PriceMismatch",
       "got": "refused: #9 PriceMismatch",
       "ok": true,
       "tx": null
     },
     {
-      "step": "5. sources back within 3%",
+      "step": "5. sources back within 1%",
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "5c9d69acdc47ca8b238208fa14e7952774b32b4529e39a05fe5eb144465d2b12"
+      "tx": "080362bfe0453e445eca4405e34f6c8d133832e205fff20df09a7d27e5fe9ae6"
     },
     {
       "step": "6. no confirmation for 65s",
       "expect": "held: stale price",
       "got": "held: stale price",
       "ok": true,
-      "tx": "38b1cef3243ecea5d71b8f42680d3a4349c5ce29c1668ea568029d19d3ae34b3"
+      "tx": "1ae543639a074ffebe750c6fa248dff7b68d9a6708d60567334b4d437f4b7941"
     },
     {
-      "step": "7. Coinbase silent, the others confirmed (regular hours)",
+      "step": "7. Coinbase silent, the others confirmed (outside regular hours)",
+      "expect": "held: stale price",
+      "got": "held: stale price",
+      "ok": true,
+      "tx": "2ce1c2b4b0c7635a1a353848ed40318d4d3b944aa179e15cf4bb428ba8eba3ff"
+    },
+    {
+      "step": "   Coinbase confirmed again",
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "62c6eea36e5934b42dbd438ac669152baa2aa0ad9237b541c0a1efc5079764a3"
+      "tx": "c89b90c9ada5e863ca943b91cbc6f32440529e6d0bd67c606efe774c7b3f5342"
     },
     {
       "step": "8. a buy past the exposure cap",
       "expect": "refunded: exposure cap",
       "got": "refunded: exposure cap",
       "ok": true,
-      "tx": "ea9bb38ac21996edf3fc95506951630185c5af5045bc68e8333f82fae17ebcce"
+      "tx": "37fb96be0e39c6f2f1538a7178d4bdb51c9b21bbd01dae08c11528ae71a57d18"
     },
     {
       "step": "9. a $250 order above the $200 limit",
@@ -96,10 +103,10 @@
       "expect": "held: USDC off peg",
       "got": "held: USDC off peg",
       "ok": true,
-      "tx": "f66f088478632b707570fdfb11a02675db9297266c3e4a7f0cae41560d10b5b2"
+      "tx": "4793369d0cc0fb47c3d319a45dd499999d977ea540c432bb7cea99b854a53054"
     },
     {
-      "step": "   guard.prices(), as any app would call it",
+      "step": "   guard.checked_prices(), as any app would call it",
       "expect": "refused: #19 DollarOffPeg",
       "got": "refused: #19 DollarOffPeg",
       "ok": true,
@@ -110,28 +117,28 @@
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "62d48f2a30b36ec05cf875874d0a32e1239158a7ce89ceccf8065db34e9794f6"
+      "tx": "df03214b12b6da54455a6cb935abd698725345ec95a6a986927591e4539e0afa"
     },
     {
       "step": "12. the Arbitrum relay is handed to the primary's key: it loses its vote",
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "101d2af922b4f648bcb38423a6935698c4f471bc000b496dd9d364764977f6e0"
+      "tx": "4f582014cbeee7d4c1c1e35a625699c91f479377cd90a5b704911e7d756c726f"
     },
     {
       "step": "13. the Binance relay is rotated too",
       "expect": "held: relay changed",
       "got": "held: relay changed",
       "ok": true,
-      "tx": "bf0b5827686a236b05b06b40bf54468f79745aa1f710f82e663abe532d0f1744"
+      "tx": "1e437fda8a540ff0395baa5eb858a7fa8f4912cde260f27263749695d75d00ee"
     },
     {
       "step": "14. both relayers are put back",
       "expect": "filled",
       "got": "filled",
       "ok": true,
-      "tx": "ca9a6d9195eb246669e7860dd8c459301257974b69d5e6b50f550d408b663d57"
+      "tx": "8a88967960b447020ed52470ac3813227a03ca18ee691ac3f5118b376efe346c"
     }
   ]
 }

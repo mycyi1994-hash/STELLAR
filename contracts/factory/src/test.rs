@@ -162,7 +162,8 @@ fn factory_wasm_launch() {
     assert_eq!(v.config().admin, creator);
     assert_eq!(v.symbol(), spec.symbol);
     assert_eq!(v.target_weights(), Some(spec.weights_bps.clone()));
-    assert_eq!(v.lp_balance(&creator), seed);
+    // 0.1 LP share of a first deposit stays locked (`LP_LOCKED`).
+    assert_eq!(v.lp_balance(&creator), seed - 1_000_000);
     assert_eq!(v.pool().assets, seed);
     assert!(v.risk_info().enabled);
     assert!(f.try_create(&creator, &spec, &seed).is_err());
