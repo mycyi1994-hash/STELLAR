@@ -29,10 +29,11 @@ import { pathToFileURL } from "node:url";
 import { Keypair } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { checkFeeds, clientFor, readLatest } from "./chainlink.mjs";
-import { readBinance } from "./binance.mjs";
+import { FLOOR_USD, readBinance } from "./binance.mjs";
 import { aggregator, config, signedReport, toContract } from "../sdk/src/reports.mjs";
 import { configurationOf, fromNodes, handOver, provable, toNodes } from "./nodes.mjs";
 import { errorCode } from "./explain.mjs";
+import { applyDue } from "./split.mjs";
 import { client, deployment, send } from "./stellar.mjs";
 
 /** What each process looks after: its contract in deployments/testnet.json and its source. */
@@ -109,7 +110,7 @@ async function main() {
       log(key.padEnd(7), Array.isArray(r) ? r.map((x) => `${x.symbol} ${(Number(x.price) / 1e8).toFixed(2)}`).join(" ") : r);
     }
     const b = await readBinance(SYMBOLS).catch((e) => short(e));
-    log("binance", Array.isArray(b) ? b.map((x) => `${x.symbol} ${(Number(x.price) / 1e8).toFixed(2)}`).join(" ") : b);
+    log("binance", b.quotes ? b.quotes.map((x) => `${x.symbol} ${(Number(x.price) / 1e8).toFixed(2)} ($${Math.round(Number(x.volume) / 1e8)} in the hour)`).join(" ") : b);
     return;
   }
 
@@ -156,8 +157,13 @@ async function main() {
 
   async function witness() {
     const own = await connect("witness");
-    const posts = (await readBinance(SYMBOLS)).map((r) => ({ asset: r.symbol, price: r.price, source_time: r.sourceTime, round: r.round }));
-    return `witness ${(await send(await own.post({ posts }))).slice(0, 10)}`;
+    const { until, quotes } = await readBinance(SYMBOLS);
+    if (!quotes.length) return "witness: no stock traded in three hours";
+    const posts = quotes.map((r) => ({ asset: r.symbol, price: r.price, source_time: r.sourceTime, round: r.round, volume: r.volume }));
+    // The contract leaves a stock under its floor as it was; say which, so the log explains the guard.
+    const thin = quotes.filter((r) => r.volume < BigInt(FLOOR_USD) * 100_000_000n).map((r) => r.symbol);
+    const hash = await send(await own.post({ posts, until: BigInt(until) }));
+    return `witness ${hash.slice(0, 10)}${thin.length ? ` (under $${FLOOR_USD} in the hour: ${thin.join(" ")})` : ""}`;
   }
 
   /** Follow Chainlink's node lists for one feed. */
@@ -179,6 +185,14 @@ async function main() {
       if (step === "propose") log(`${name} ${f.symbol}: the old nodes cannot hand over; announced Chainlink's new ones`, await send(await feed.propose({ by: me, asset: f.symbol, nodes: toNodes(nodes) })));
     }
     looked[name] = now();
+  }
+
+  /** A split a watcher announced a week ago counts from the moment the signed prices show it. */
+  async function splits() {
+    if (now() - (looked.splits ?? 0) < NODES_EVERY) return null;
+    const done = await applyDue(d, secret);
+    looked.splits = now();
+    return done.join("; ") || null;
   }
 
   /** How long ago a feed was last confirmed. */
@@ -212,6 +226,7 @@ async function main() {
       const other = role === "primary" ? "check" : "primary";
       if (open && (await quiet(other).catch(() => 0)) > COVER) await run(other, () => watch(other));
       await run("nodes", () => followNodes(role));
+      await run("splits", splits);
       if (role === "primary") await run("settle", settle);
     }
     log(out.join(" | "));

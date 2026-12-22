@@ -4,7 +4,8 @@
 
 /**
  * Error codes of the vault and the guard, as one sentence each. The guard uses the vault's numbers
- * for the codes they share (1, 4, 5, 9, 14, 19, 24), so one table covers both.
+ * for the codes they share (1, 4, 5, 9, 14, 19, 24), so one table covers both. 25 to 29 are the
+ * guard's alone: its answers to a split ratio being announced, called off or applied.
  */
 export const ERRORS = {
   1: "The contract was set up with an invalid configuration.",
@@ -30,6 +31,11 @@ export const ERRORS = {
   22: "The dollars could not be delivered (no USDC trustline?), so they wait in the vault for the account to cancel, which collects them.",
   23: "A stock split is announced and the price does not say whether it has happened, so orders wait.",
   24: "The calendar says the market is open, but no price has moved since it should have opened.",
+  25: "Only one of the guard's watchers can announce a split ratio or call one off.",
+  26: "A split ratio is already announced for this stock.",
+  27: "No split ratio is announced for this stock.",
+  28: "The announced split ratio cannot be applied before its week is over.",
+  29: "The two signed prices do not show the announced split ratio now, so it is not applied.",
   90: "A number was too large to compute.",
 };
 

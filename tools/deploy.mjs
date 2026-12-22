@@ -1,6 +1,7 @@
 // Builds the contracts and deploys Orbit7 to Stellar testnet with the stellar CLI: the market clock,
-// the two signed Chainlink feeds, the Binance witness, the price guard, the sMAG7 vault, the bundle,
-// and a second guard on four stages for the replay of past moments. Writes deployments/testnet.json.
+// the two signed Chainlink feeds, the Binance witness, the price guard (24/5, and one for regular
+// hours only), the sMAG7 vault, the bundle, a guard on four stages for the replay of past moments,
+// and the same guard over the three oracles Stellar already has. Writes deployments/testnet.json.
 //
 //   node deploy.mjs [--admin <identity>] [--keep clock,primaryFeed,...]
 //                   [--primary G… --check G… --witness G…]
@@ -25,7 +26,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Keypair } from "@stellar/stellar-sdk";
-import { BINANCE_NAME } from "./binance.mjs";
+import { BINANCE_NAME, FLOOR_USD } from "./binance.mjs";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { nodesOf } from "./nodes.mjs";
 import { round, signedReport, toContract } from "../sdk/src/reports.mjs";
@@ -47,6 +48,15 @@ const USDC = { code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4N
 const USDC_CONTRACT = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
 // Reflector's oracle of external exchange rates on testnet, updated every 5 minutes.
 const REFLECTOR = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
+// The oracles that already live on Stellar testnet, and where each keeps the four prices they share.
+// Chainlink's ids are its data ids (docs.chain.link/data-feeds/stellar), padded to 32 bytes.
+const ORACLES = {
+  chainlink: { name: "Chainlink Data Feeds on Stellar", id: "CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4", kind: "Chainlink" },
+  redstone: { name: "RedStone on Stellar", id: "CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3", kind: "RedStone" },
+  reflector: { name: "Reflector, external exchanges (SEP-40)", id: REFLECTOR, kind: "Sep40" },
+};
+const CHAINLINK_IDS = { XLM: "017be2f55a000332", BTC: "01a0b4d920000332", ETH: "01d585327c000332", USDC: "01a80ff216000332" };
+const CRYPTO = Object.keys(CHAINLINK_IDS);
 // The public keys of the three secrets in GitHub Actions.
 const KEYS = {
   primary: arg("primary", "GAEEJR2KCZQXVJFU2XBA7GDR2ZAPEIUYE23VS6SOSS56D7USOWB5XR6U"),
@@ -83,7 +93,7 @@ async function deploy() {
 
   const contracts = { usd: USDC_CONTRACT };
   const put = (name, wasm, args = {}, record = contracts, before = old.contracts) => {
-    const id = keep.has(name)
+    const id = keep.has(name) && before[name]
       ? before[name]
       : stellar([
           "contract", "deploy", "--wasm", `target/wasm32v1-none/release/orbit7_${wasm}.wasm`, "--source", ADMIN, ...NET, "--",
@@ -105,7 +115,7 @@ async function deploy() {
   put("clock", "clock");
   put("primaryFeed", "signed", keep.has("primaryFeed") ? {} : { source: SOURCES.index.name, feeds: await feeds("index"), watchers });
   put("checkFeed", "signed", keep.has("checkFeed") ? {} : { source: SOURCES.check.name, feeds: await feeds("check"), watchers });
-  put("witness", "witness", { poster: KEYS.witness, source: BINANCE_NAME, assets: SYMBOLS });
+  put("witness", "witness", { poster: KEYS.witness, source: BINANCE_NAME, assets: SYMBOLS, floor: String(BigInt(FLOOR_USD) * 100_000_000n) });
   // docs/contracts.md gives the measurement behind each number.
   const rules = {
     witness_alone: true,
@@ -116,9 +126,15 @@ async function deploy() {
     witness_max_age: 3600,
     max_still: 43200,
     dollar: { Checked: { oracle: REFLECTOR, asset: USDC.code, max_depeg_bps: 200, max_age: 3600 } },
+    // Who may announce a split ratio. It counts only once both signed prices show it.
+    watchers,
   };
   const guard = { clock: contracts.clock, primary: contracts.primaryFeed, check: contracts.checkFeed, witness: contracts.witness, ...rules };
   put("guard", "guard", { cfg: guard });
+  // The same sources for a lender that wants no unsigned word to let a price through: two signed
+  // prices must agree, so there are prices in regular New York hours only.
+  const strict = { ...guard, witness_alone: false };
+  put("strictGuard", "guard", { cfg: strict });
   const config = {
     admin,
     usd: USDC_CONTRACT,
@@ -140,7 +156,7 @@ async function deploy() {
   const stage = (name, wasm, args) => put(name, wasm, args, replay, old.replay ?? {});
   for (const name of ["clockStage", "primaryStage", "checkStage", "witnessStage"]) stage(name, "stage");
   stage("replayGuard", "guard", {
-    cfg: { clock: replay.clockStage, primary: replay.primaryStage, check: replay.checkStage, witness: replay.witnessStage, ...rules, dollar: "Unchecked" },
+    cfg: { clock: replay.clockStage, primary: replay.primaryStage, check: replay.checkStage, witness: replay.witnessStage, ...rules, dollar: "Unchecked", watchers: [] },
   });
   stage("replay", "replay", {
     cast: {
@@ -155,7 +171,24 @@ async function deploy() {
     },
   });
 
-  const record = { network: "testnet", ...net, deployedAt: new Date().toISOString(), eventsFrom, admin, keys: KEYS, usdc: USDC, contracts, replay, guard, config };
+
+  // The guard's code again, over oracles that are on Stellar already: no key and no poster of ours.
+  // Chainlink's price or RedStone's, if another of the three agrees. These markets never close.
+  const open = {};
+  const here = (name, wasm, args) => put(name, wasm, args, open, old.open ?? {});
+  const lookup = { Chainlink: (s) => CHAINLINK_IDS[s].padEnd(64, "0"), RedStone: (s) => s, Sep40: (s) => s };
+  here("clock", "always");
+  for (const [name, o] of Object.entries(ORACLES)) {
+    here(name, "oracle", { source: o.name, oracle: o.id, feeds: CRYPTO.map((asset) => ({ asset, lookup: { [o.kind]: lookup[o.kind](asset) } })) });
+  }
+  const openRules = { ...rules, signed_max_age: 93600, max_still: 93600, dollar: "Unchecked", watchers: [] };
+  const openGuard = { clock: open.clock, primary: open.chainlink, check: open.redstone, witness: open.reflector, ...openRules };
+  here("guard", "guard", { cfg: openGuard });
+
+  const record = {
+    network: "testnet", ...net, deployedAt: new Date().toISOString(), eventsFrom, admin, keys: KEYS, usdc: USDC, contracts, replay, guard, strict, config,
+    open: { ...open, assets: CRYPTO, oracles: Object.fromEntries(Object.entries(ORACLES).map(([k, o]) => [k, o.id])), rules: openGuard },
+  };
   writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
 
   // Two rounds, so that the feed has seen a price change and the guard can tell that it is trading.

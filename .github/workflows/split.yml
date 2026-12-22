@@ -1,0 +1,50 @@
+# A stock split: a watcher announces the ratio that brings the check's and the witness's prices back
+# into the primary's unit, on both guards (tools/split.mjs). Started by hand, a week or more before
+# the split's day. The announcement only starts a week's wait: the ratio counts from the moment both
+# signed prices show it, and the relayer (or anyone) applies it then. `withdraw` calls it off.
+name: split
+run-name: split (${{ inputs.action }} ${{ inputs.stock }} ${{ inputs.check }})
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Announce a ratio, or call the announced one off
+        type: choice
+        options: [announce, withdraw]
+      stock:
+        description: The stock
+        type: choice
+        options: [AAPL, MSFT, NVDA, AMZN, META, TSLA, GOOGL]
+      check:
+        description: "Arbitrum's price times this is Coinbase's (a 4-for-1 split: 4/1)"
+        default: 1/1
+      witness:
+        description: "Binance's price times this is Coinbase's (1/1 if its token keeps its value)"
+        default: 1/1
+permissions:
+  contents: read
+concurrency:
+  group: split
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts -w tools
+      - name: Before
+        run: node tools/split.mjs
+      - name: ${{ inputs.action }}
+        env:
+          RELAYER_SECRET: ${{ secrets.RELAYER_SECRET }}
+          ACTION: ${{ inputs.action }}
+          STOCK: ${{ inputs.stock }}
+          CHECK: ${{ inputs.check }}
+          WITNESS: ${{ inputs.witness }}
+        run: node tools/split.mjs "$ACTION" "$STOCK" "$CHECK" "$WITNESS"
+      - name: After
+        run: node tools/split.mjs

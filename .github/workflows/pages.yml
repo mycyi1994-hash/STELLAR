@@ -30,6 +30,9 @@ jobs:
       - name: Price history for the chart (Chainlink on Base)
         run: npm run chart
         continue-on-error: true
+      - name: The relayers' record, counted from Stellar's history (Horizon)
+        run: npm run uptime
+        continue-on-error: true
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: web/dist }

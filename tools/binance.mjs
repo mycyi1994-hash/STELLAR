@@ -18,6 +18,15 @@
 // included, the market runs on and five traded minutes are the same market, so the rule is what it
 // was. The start of the session comes from the calendar (session.mjs), so anyone can recompute it.
 //
+// A market nobody trades has no opinion. Each post carries the dollars traded in the stock in the
+// hour before it: the quote volume of the sixty one-minute candles up to `until`, a whole minute a
+// little behind the clock. The witness contract was deployed with a floor (FLOOR_USD), and a post
+// under it changes no price there, so the guard stops counting that stock's witness until it trades
+// again. The floor keeps out a dead book, not a determined liar: one's own trades count as dollars
+// too. What it costs is in data/limits.json (limits.mjs, `witness_floor_usd`): replayed since 10 Aug
+// 2026, a stock has a price in 99.7% of the minutes outside regular hours with it and 99.9% without,
+// and all seven at once in 98.3% against 99.6%. At $1,000 that would be 84.7%.
+//
 // Public market data, no key: https://data-api.binance.vision (api.binance.com is geo-blocked for
 // some hosts; the data mirror serves the same klines). Anyone can check a post with
 //   GET /api/v3/klines?symbol=<SYM>BUSDT&interval=1m&endTime=<round>&limit=180
@@ -25,9 +34,23 @@ import { stretchOpen } from "./session.mjs";
 
 export const BINANCE_API = process.env.BINANCE_API_URL || "https://data-api.binance.vision";
 /** What the witness contract's source() says. */
-export const BINANCE_NAME = "Binance bStocks spot (<SYM>BUSDT), median close of the last 5 traded 1m candles";
+export const BINANCE_NAME = "Binance bStocks spot (<SYM>BUSDT), median close of the last 5 traded 1m candles; no vote under $250 traded in the hour";
 export const MEDIAN_OF = 5;
 const WINDOW_MIN = 180;
+/** Dollars a stock must have traded in an hour for the witness to count its price. */
+export const FLOOR_USD = 250;
+/** Seconds the hour's end stays behind the clock, so that the ledger's time has passed it. */
+const BEHIND = 15;
+
+/** The whole minute (unix seconds) the hour of a post made at `nowMs` ends at. */
+export const hourEnd = (nowMs) => Math.floor((nowMs - BEHIND * 1000) / 60_000) * 60;
+
+/** Dollars (8 decimals) traded in the hour up to `until`: the quote volume of the sixty one-minute
+ *  candles that opened in it. Pure, like postFrom. */
+export function tradedIn(klines, until) {
+  const end = until * 1000;
+  return klines.filter((k) => Number(k[0]) >= end - 3_600_000 && Number(k[0]) < end).reduce((sum, k) => sum + toUnits(k[7]), 0n);
+}
 
 export const pair = (symbol) => `${symbol}BUSDT`;
 
@@ -70,19 +93,22 @@ export function postFrom(klines, nowMs) {
   return { price, sourceTime: BigInt(Math.floor(Number(last[6]) / 1000)), round: BigInt(at), minutes: closes.length };
 }
 
-/** One read per symbol: { symbol, price, sourceTime, round, minutes }. Throws if a stock has no
- *  trade in the last three hours (the contract keeps the previous quote, which then ages out). */
+/** One read per symbol: { until, quotes: [{ symbol, price, sourceTime, round, minutes, volume }] },
+ *  `volume` being the dollars (8 decimals) traded in the hour up to `until`. A stock without a trade
+ *  in the last three hours is left out (the contract keeps its previous quote, which ages out). */
 export async function readBinance(symbols, { nowMs = Date.now() } = {}) {
+  const until = hourEnd(nowMs);
   // Twice the window: the median looks back three hours from the newest trade, which may itself
   // be up to three hours old.
-  return Promise.all(
+  const quotes = await Promise.all(
     symbols.map(async (symbol) => {
       const klines = await get(`/api/v3/klines?symbol=${pair(symbol)}&interval=1m&limit=${2 * WINDOW_MIN}`);
       const p = postFrom(klines, nowMs);
-      if (!p || nowMs - Number(p.round) > WINDOW_MIN * 60_000) throw new Error(`binance ${pair(symbol)}: no trade in ${WINDOW_MIN} min`);
-      return { symbol, ...p };
+      if (!p || nowMs - Number(p.round) > WINDOW_MIN * 60_000) return null;
+      return { symbol, ...p, volume: tradedIn(klines, until) };
     }),
   );
+  return { until, quotes: quotes.filter(Boolean) };
 }
 
 /** What a post with this round should hold, recomputed from Binance, or null if the
@@ -91,4 +117,11 @@ export async function expectedAt(symbol, round) {
   const klines = await get(`/api/v3/klines?symbol=${pair(symbol)}&interval=1m&endTime=${round}&limit=${WINDOW_MIN}`);
   const p = postFrom(klines, Number(round) + 60_000);
   return p && p.round === BigInt(round) ? p : null;
+}
+
+/** The dollars (8 decimals) traded in a stock in the hour up to `until`, recomputed from Binance.
+ *  For verification. */
+export async function tradedAt(symbol, until) {
+  const end = Number(until) * 1000;
+  return tradedIn(await get(`/api/v3/klines?symbol=${pair(symbol)}&interval=1m&startTime=${end - 3_600_000}&endTime=${end - 1}&limit=60`), Number(until));
 }

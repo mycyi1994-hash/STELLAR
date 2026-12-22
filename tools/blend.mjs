@@ -9,6 +9,9 @@
 //                             transaction with Chainlink's newest signed prices, then borrows against
 //                             test AAPL the script's issuer gives it. --wait=30: wait up to 30 minutes
 //                             (default 2) for a price that Stellar does not have yet
+//   node blend.mjs --open [--demo]   the same for a second pool that lends against XLM. Its NavFeed
+//                             asks the guard that reads Chainlink, RedStone and Reflector on Stellar
+//                             (`open` in deployments/testnet.json): no relayer of ours is involved.
 //
 // What a Blend pool needs before it lends: a backstop of BLND:USDC LP tokens large enough that
 // blnd^4 * usdc >= 100k^5 (Blend's threshold). Blend's testnet faucet gives 5,000 BLND and 1,000
@@ -34,6 +37,8 @@ const S7 = 10_000_000n; // 7 decimals, Blend's scalar and both tokens'
 const LP_TARGET = 23_000n * S7; // about 185k BLND + 14k USDC underlying: over Blend's threshold
 const SUPPLY_USDC = 20_000n * S7;
 const STOCK = { code: "AAPLtest", ticker: "AAPL" };
+const OPEN = process.argv.includes("--open");
+const XLM = Asset.native().contractId(Networks.TESTNET);
 
 const d = deployment();
 const server = new rpc.Server(d.rpcUrl);
@@ -43,9 +48,16 @@ mkdirSync(dir, { recursive: true });
 let state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
 // A pool belongs to one vault: after a vault redeploy, start a new pool and keep the old one's ids.
 if (state.vault && state.vault !== d.contracts.vault && !process.argv.includes("--demo")) {
-  const { vault, navfeed, pool, stock, previous = [] } = state;
-  state = { previous: pool ? [...previous, { vault, navfeed, pool }] : previous, stock };
+  const { vault, navfeed, pool, stock, previous = [], open } = state;
+  state = { previous: pool ? [...previous, { vault, navfeed, pool }] : previous, stock, open };
 }
+// The XLM pool belongs to one guard in the same way.
+if (OPEN && state.open?.guard && state.open.guard !== d.open.guard && !process.argv.includes("--demo")) {
+  const { guard, navfeed, pool, previous = [] } = state.open;
+  state.open = { previous: pool ? [...previous, { guard, navfeed, pool }] : previous };
+}
+/** What belongs to the pool this run is about. Accounts and the faucet's helpers are shared. */
+const st = OPEN ? (state.open ??= {}) : state;
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 1) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const big = (x) => BigInt(x);
@@ -155,9 +167,10 @@ async function setup() {
   const sign = (id) => client(d, id, admin.secret());
   state.admin = A;
   state.blend = BLEND;
-  state.vault = d.contracts.vault;
+  if (OPEN) st.guard = d.open.guard;
+  else state.vault = d.contracts.vault;
   // The stand-in for an issuer's stock token: one test unit counts as one AAPL share.
-  if (!state.stock) {
+  if (!OPEN && !state.stock) {
     const issuer = localKey("stock-issuer.json");
     await friendbot(issuer.publicKey()).catch(() => {});
     const asset = new Asset(STOCK.code, issuer.publicKey());
@@ -175,99 +188,107 @@ async function setup() {
     save();
   }
   // NavFeed prices this vault's sMAG7 and the test stock for Blend, and both testnet USDCs at $1.
-  state.navfeed ??=
+  // For the XLM pool: no vault, XLM under the guard's ticker, and Blend's USDC at $1.
+  const feed = OPEN
+    ? ["--dollars", JSON.stringify([BLEND.USDC]), "--guard", d.open.guard, "--stocks", JSON.stringify([{ token: XLM, ticker: "XLM", shares: "One" }])]
+    : ["--vault", JSON.stringify(d.contracts.vault), "--dollars", JSON.stringify([BLEND.USDC, d.contracts.usd]),
+        "--guard", d.contracts.guard, "--stocks", JSON.stringify([{ token: state.stock.token, ticker: STOCK.ticker, shares: "One" }])];
+  st.navfeed ??=
     process.env.NAVFEED_ID ||
     execFileSync(
       "stellar",
-      ["contract", "deploy", "--wasm", "target/wasm32v1-none/release/orbit7_navfeed.wasm", "--source", "orbit7-blend",
-        "--network", "testnet", "--", "--vault", JSON.stringify(d.contracts.vault), "--dollars", JSON.stringify([BLEND.USDC, d.contracts.usd]),
-        "--guard", d.contracts.guard, "--stocks", JSON.stringify([{ token: state.stock.token, ticker: STOCK.ticker, shares: "One" }])],
+      ["contract", "deploy", "--wasm", "target/wasm32v1-none/release/orbit7_navfeed.wasm", "--source", "orbit7-blend", "--network", "testnet", "--", ...feed],
       { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
     ).trim();
   save();
 
-  if (!state.backstopDeposit) await collect(admin);
+  if (!st.backstopDeposit) await collect(admin);
 
   // 1. BLND:USDC LP tokens from Blend's comet pool.
   const comet = await sign(BLEND.comet);
   let lp = await balance(BLEND.comet, A);
-  if (!state.backstopDeposit && lp < LP_TARGET) {
+  if (!st.backstopDeposit && lp < LP_TARGET) {
     const tokens = (await comet.get_tokens()).result;
     const max = tokens.map((t) => (t === BLEND.BLND ? 190_000n * S7 : 15_000n * S7));
     const r = await send(comet, "join_pool", { pool_amount_out: LP_TARGET - lp, max_amounts_in: max, user: A });
-    state.cometJoin = r.hash;
+    st.cometJoin = r.hash;
     save();
     lp = await balance(BLEND.comet, A);
   }
   console.log(`LP tokens: ${usd(lp)}`);
 
   // 2. The pool, from Blend's factory, priced by NavFeed.
-  if (!state.pool) {
+  if (!st.pool) {
     const factory = await sign(BLEND.factory);
     const r = await send(factory, "deploy", {
       admin: A,
-      name: "Orbit7 sMAG7",
+      name: OPEN ? "Orbit7 XLM" : "Orbit7 sMAG7",
       salt: Buffer.from(Keypair.random().rawPublicKey()),
-      oracle: state.navfeed,
+      oracle: st.navfeed,
       backstop_take_rate: 1_000_000, // 10% of interest to the backstop
       max_positions: 4,
       min_collateral: 0n,
     });
-    state.pool = r.result;
-    state.poolDeploy = r.hash;
+    st.pool = r.result;
+    st.poolDeploy = r.hash;
     save();
   }
-  console.log(`pool ${state.pool}`);
-  const pool = await sign(state.pool);
+  console.log(`pool ${st.pool}`);
+  const pool = await sign(st.pool);
 
   // 3. Reserves: sMAG7 and the test stock are collateral only (each counts at 50% of its value); USDC
   // can be borrowed.
-  const reserves = [
+  const collateral = (index, c_factor, supply_cap) => ({ index, decimals: 7, c_factor, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap, enabled: true });
+  const lent = { index: 1, decimals: 7, c_factor: 0, l_factor: 9_500_000, util: 8_000_000, max_util: 9_500_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000, reactivity: 20, supply_cap: 10_000_000n * S7, enabled: true };
+  // XLM counts at 75% of its value: it has three oracles and a deep market, a stock token has not.
+  const reserves = OPEN ? [[XLM, collateral(0, 7_500_000, 10_000_000n * S7)], [BLEND.USDC, lent]] : [
     [d.contracts.vault, { index: 0, decimals: 7, c_factor: 5_000_000, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap: 1_000_000n * S7, enabled: true }],
     [BLEND.USDC, { index: 1, decimals: 7, c_factor: 0, l_factor: 9_500_000, util: 8_000_000, max_util: 9_500_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000, reactivity: 20, supply_cap: 10_000_000n * S7, enabled: true }],
     [state.stock.token, { index: 2, decimals: 7, c_factor: 5_000_000, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap: 10_000n * S7, enabled: true }],
   ];
-  state.reserves ??= {};
+  st.reserves ??= {};
   for (const [asset, metadata] of reserves) {
-    if (state.reserves[asset]) continue;
+    if (st.reserves[asset]) continue;
     const q = await send(pool, "queue_set_reserve", { asset, metadata });
     const s = await send(pool, "set_reserve", { asset });
-    state.reserves[asset] = { queue: q.hash, set: s.hash, ...metadata, supply_cap: String(metadata.supply_cap) };
+    st.reserves[asset] = { queue: q.hash, set: s.hash, ...metadata, supply_cap: String(metadata.supply_cap) };
     save();
   }
 
   // 4. Backstop deposit, then the admin turns the pool on.
-  if (!state.backstopDeposit) {
+  if (!st.backstopDeposit) {
     const backstop = await sign(BLEND.backstop);
-    const r = await send(backstop, "deposit", { from: A, pool_address: state.pool, amount: lp });
-    state.backstopDeposit = r.hash;
+    const r = await send(backstop, "deposit", { from: A, pool_address: st.pool, amount: lp });
+    st.backstopDeposit = r.hash;
     save();
   }
-  const bs = (await (await client(d, BLEND.backstop)).pool_data({ pool: state.pool })).result;
+  const bs = (await (await client(d, BLEND.backstop)).pool_data({ pool: st.pool })).result;
   const b = big(bs.blnd) / S7;
   const u = big(bs.usdc) / S7;
   const threshold = Number((b ** 4n * u * 10_000n) / 10n ** 25n) / 100; // % of Blend's threshold
   console.log(`backstop: ${usd(bs.blnd)} BLND + ${usd(bs.usdc)} USDC = ${threshold}% of the threshold`);
-  state.backstop = { blnd: String(bs.blnd), usdc: String(bs.usdc), threshold_pct: threshold };
-  if (!state.activate) {
+  st.backstop = { blnd: String(bs.blnd), usdc: String(bs.usdc), threshold_pct: threshold };
+  if (!st.activate) {
     const r = await send(pool, "set_status", { pool_status: 0 });
-    state.activate = r.hash;
+    st.activate = r.hash;
     save();
   }
 
   // 5. USDC for borrowers.
-  if (!state.supply) {
+  if (!st.supply) {
+    // What the faucet's helpers brought beyond the backstop's share is what there is to lend.
+    const have = await balance(BLEND.USDC, A);
     const r = await send(pool, "submit", {
       from: A,
       spender: A,
       to: A,
-      requests: [{ request_type: 0, address: BLEND.USDC, amount: SUPPLY_USDC }],
+      requests: [{ request_type: 0, address: BLEND.USDC, amount: have < SUPPLY_USDC ? have : SUPPLY_USDC }],
     });
-    state.supply = r.hash;
+    st.supply = r.hash;
     save();
   }
   const cfg = (await pool.get_config()).result;
-  console.log(`pool status ${cfg.status}; ${usd(SUPPLY_USDC)} USDC to lend`);
+  console.log(`pool status ${cfg.status}; ${usd(await balance(BLEND.USDC, st.pool))} USDC in the pool`);
   save();
 }
 
@@ -388,5 +409,54 @@ async function demo() {
   save();
 }
 
-if (process.argv.includes("--demo")) await demo();
-else await setup();
+/** A new account posts XLM and borrows USDC, at the price three oracles on Stellar agree on. */
+async function demoOpen() {
+  if (!st.pool) throw new Error("run `node blend.mjs --open` first");
+  const kp = Keypair.random();
+  const me = kp.publicKey();
+  await friendbot(me);
+  const out = { account: me, steps: [] };
+  const step = (what, hash) => {
+    out.steps.push({ what, tx: hash });
+    console.log(`${what}: ${explorer(hash)}`);
+  };
+  const t = new TransactionBuilder(await server.getAccount(me), { fee: "10000", networkPassphrase: d.passphrase })
+    .addOperation(Operation.changeTrust({ asset: await classicAsset(BLEND.USDC) }))
+    .setTimeout(60)
+    .build();
+  t.sign(kp);
+  await server.pollTransaction((await server.sendTransaction(t)).hash, { attempts: 30 });
+  const [verdict, picks] = (await (await client(d, d.open.guard)).verdict_and_sources({ assets: ["XLM"] })).result;
+  const px = big((await (await client(d, st.navfeed)).lastprice({ asset: { tag: "Stellar", values: [XLM] } })).result?.price ?? 0);
+  if (px === 0n) throw new Error(`NavFeed has no XLM price now (the guard says ${verdict.reason}), so Blend would lend nothing`);
+  const NAMES = ["Chainlink", "Reflector", "RedStone"];
+  out.price = { usd: Number(px) / 1e8, from: NAMES[picks[0].price], agreed_by: NAMES[picks[0].check] };
+  console.log(`XLM $${out.price.usd}: ${out.price.from}'s price, ${out.price.agreed_by} agrees`);
+  const posted = 2_000n * S7;
+  const value = (posted * px) / 100_000_000n; // dollars, 7 decimals
+  const borrow = (value * 60n) / 100n; // 60% of the value: under the 75% collateral factor
+  const pool = await client(d, st.pool, kp.secret());
+  const loan = await send(pool, "submit", {
+    from: me,
+    spender: me,
+    to: me,
+    requests: [
+      { request_type: 2, address: XLM, amount: posted },
+      { request_type: 4, address: BLEND.USDC, amount: borrow },
+    ],
+  });
+  step(`post ${usd(posted)} XLM ($${usd(value)}) and borrow ${usd(borrow)} USDC`, loan.hash);
+  const tooMuch = await pool.submit({ from: me, spender: me, to: me, requests: [{ request_type: 4, address: BLEND.USDC, amount: (value * 20n) / 100n }] });
+  out.over_borrow_refused = /Error\(Contract, #\d+\)/.exec(tooMuch.simulation?.error ?? "")?.[0];
+  if (!out.over_borrow_refused) throw new Error("Blend did not refuse a loan past the limit");
+  console.log(`borrowing another 20% of the value: ${out.over_borrow_refused}`);
+  const repay = await send(pool, "submit", { from: me, spender: me, to: me, requests: [{ request_type: 5, address: BLEND.USDC, amount: borrow / 2n }] });
+  step(`repay ${usd(borrow / 2n)} USDC`, repay.hash);
+  const positions = (await pool.get_positions({ address: me })).result;
+  out.positions = JSON.parse(JSON.stringify(positions, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+  st.demo = { at: new Date().toISOString(), ...out };
+  save();
+}
+
+if (!process.argv.includes("--demo")) await setup();
+else await (OPEN ? demoOpen() : demo());

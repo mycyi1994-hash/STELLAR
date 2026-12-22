@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Account, Address, Operation, TransactionBuilder, contract, nativeToScVal } from "@stellar/stellar-sdk";
-import { Orbit7, REASONS, TESTNET } from "../dist/index.js";
+import { OPEN_ASSETS, Orbit7, REASONS, TESTNET } from "../dist/index.js";
 
 const deployment = JSON.parse(readFileSync(new URL("../../deployments/testnet.json", import.meta.url)));
 /** An Orbit7 whose contracts answer from a table of method names. */
@@ -10,8 +10,25 @@ const answering = (answers) => Object.assign(new Orbit7(), { read: async (_id, m
 const verdict = (reason, prices = []) => ({ verdict: () => ({ reason, prices }) });
 
 test("it reads the deployed contracts", () => {
-  for (const [name, id] of Object.entries(TESTNET.contracts)) assert.equal(id, deployment.contracts[name], name);
+  for (const [name, id] of Object.entries(TESTNET.contracts)) assert.equal(id, name === "openGuard" ? deployment.open.guard : deployment.contracts[name], name);
+  assert.deepEqual(OPEN_ASSETS, deployment.open.assets);
   assert.equal(TESTNET.networkPassphrase, deployment.passphrase);
+});
+
+test("each question goes to the guard that answers it", async () => {
+  const asked = [];
+  const sdk = (options) => Object.assign(new Orbit7(options), { read: async (id, _method, args) => (asked.push([id, args.assets]), { reason: 0, prices: args.assets.map(() => 100_000_000n) }) });
+  await sdk().price("NVDA");
+  await sdk({ strict: true }).prices(["NVDA", "AAPL"]);
+  await sdk({ strict: true }).price("XLM");
+  await sdk().prices(["BTC", "ETH"]);
+  assert.deepEqual(asked, [
+    [TESTNET.contracts.guard, ["NVDA"]],
+    [TESTNET.contracts.strictGuard, ["NVDA", "AAPL"]],
+    [TESTNET.contracts.openGuard, ["XLM"]],
+    [TESTNET.contracts.openGuard, ["BTC", "ETH"]],
+  ]);
+  await assert.rejects(sdk().prices(["XLM", "NVDA"]), /not XLM/);
 });
 
 test("a price, or the reason there is none", async () => {

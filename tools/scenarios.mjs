@@ -52,6 +52,7 @@ const guard = await deploy(d.contracts.guard, {
     witness_max_age: 3600n,
     max_still: 43200n,
     dollar: { tag: "Checked", values: [{ oracle: id(stages.dollar), asset: "USDC", max_depeg_bps: 200, max_age: 3600n }] },
+    watchers: [],
   },
 });
 const vault = await deploy(d.contracts.vault, {

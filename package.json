@@ -31,6 +31,8 @@
     "refusal": "node tools/refusal.mjs",
     "median": "node tools/median.mjs",
     "rotation": "node tools/rotation.mjs",
-    "limits": "npm run limits -w tools --"
+    "limits": "npm run limits -w tools --",
+    "uptime": "node tools/uptime.mjs",
+    "split": "node tools/split.mjs"
   }
 }

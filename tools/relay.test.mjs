@@ -32,3 +32,17 @@ test("the present nodes can show a change if it is their contract's, later, and 
   assert.equal(provable(before, { ...after, signers: before.signers.slice(0, before.need) }), false);
   assert.equal(provable(before, { ...after, need: before.need - 1 }), false); // its reports then carry too few
 });
+
+test("the record counts open minutes with a recent confirmation, and the longest wait while open", async () => {
+  const { record } = await import("./uptime.mjs");
+  const open = (t) => t < 600 || t >= 1200; // closed from minute 10 to minute 20
+  // Confirmed at 30 s, 90 s, then nothing until 1,230 s.
+  const r = record([30, 90, 1230], 0, 1500, open, 120);
+  assert.equal(r.open_minutes, 15); // minutes 0..9 and 20..24
+  // Fresh at 60, 120, 180 (90 + 120 = 210), 1260 and 1320.
+  assert.equal(r.fresh_pct, Math.round((5 / 15) * 100_000) / 1000);
+  // The closure is nobody's wait: the longest is from 90 to the last open minute before it.
+  assert.equal(r.longest_wait_s, 540 - 90);
+  assert.equal(r.longest_wait_until, new Date(540_000).toISOString());
+  assert.equal(record([], 0, 600, () => false, 120).fresh_pct, null);
+});

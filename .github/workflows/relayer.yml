@@ -47,6 +47,7 @@ on:
       - sdk/src/feeds.mjs
       - sdk/src/reports.mjs
       - tools/nodes.mjs
+      - tools/split.mjs
 permissions:
   contents: read
   actions: write

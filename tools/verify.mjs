@@ -15,7 +15,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { rpc } from "@stellar/stellar-sdk";
-import { BINANCE_NAME, expectedAt, pair } from "./binance.mjs";
+import { BINANCE_NAME, FLOOR_USD, expectedAt, pair, tradedAt } from "./binance.mjs";
 import { checkFeeds, clientFor } from "./chainlink.mjs";
 import { explainCode, stateText } from "./explain.mjs";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
@@ -39,8 +39,10 @@ const same = (a, b) => JSON.stringify(a, (_, v) => (typeof v === "bigint" ? Numb
 
 console.log("code");
 const blend = json("blend-testnet.json");
-const WASM = { primaryFeed: "signed", checkFeed: "signed", vault: "index", replayGuard: "guard" };
-const all = { ...d.contracts, ...d.replay, ...(blend ? { navfeed: blend.navfeed } : {}) };
+const WASM = { primaryFeed: "signed", checkFeed: "signed", vault: "index", replayGuard: "guard", strictGuard: "guard", openClock: "always", openGuard: "guard", openChainlink: "oracle", openRedstone: "oracle", openReflector: "oracle", openNavfeed: "navfeed" };
+const ORACLES = ["chainlink", "redstone", "reflector"];
+const named = (o, names) => Object.fromEntries(names.filter((k) => o?.[k]).map((k) => [`open${k[0].toUpperCase()}${k.slice(1)}`, o[k]]));
+const all = { ...d.contracts, ...d.replay, ...named(d.open, ["clock", ...ORACLES, "guard"]), ...(blend ? { navfeed: blend.navfeed, ...named(blend.open, ["navfeed"]) } : {}) };
 for (const [name, id] of Object.entries(all)) {
   if (name === "usd") continue; // Circle's
   const chain = sha(await server.getContractWasmByContractId(id));
@@ -78,10 +80,23 @@ const label = (await witness.source()).result;
 console.log(`\nwitness: ${label}`);
 line(label === BINANCE_NAME, "the rule is the one relay.mjs follows");
 line((await witness.poster()).result === d.keys.witness, `one poster, ${d.keys.witness}`);
+const floor = BigInt((await witness.floor()).result);
+line(floor === BigInt(FLOOR_USD) * 100_000_000n, `no vote under $${FLOOR_USD} traded in the hour`);
+const whole = (units) => `$${Math.round(Number(units) / 1e8).toLocaleString("en-US")}`;
 for (const [i, q] of (await witness.quotes({ assets: SYMBOLS })).result.entries()) {
+  const said = (await witness.volume({ asset: SYMBOLS[i] })).result;
+  const traded = said ? await tradedAt(SYMBOLS[i], said.until) : null;
+  const honest = !said || traded === BigInt(said.usd);
+  const dollars = !said ? "no post yet" : `${whole(said.usd)} in the hour${honest ? "" : `, but ${pair(SYMBOLS[i])} gives ${whole(traded)}`}`;
+  // A stock that never traded over the floor has no price here, and that is the rule working.
+  if (!BigInt(q.price)) {
+    line(honest && (!said || BigInt(said.usd) < floor), `${SYMBOLS[i].padEnd(6)}${"none".padStart(9)}  ${dollars}, under the floor`);
+    continue;
+  }
   const want = await expectedAt(SYMBOLS[i], q.round);
   const ok = !!want && want.price === BigInt(q.price) && want.sourceTime === BigInt(q.source_time);
-  line(ok, `${SYMBOLS[i].padEnd(6)}${usd(q.price).padStart(9)}  ${ok ? `median of ${want.minutes} traded minutes` : want ? `${pair(SYMBOLS[i])} gives ${usd(want.price)}` : "no such candle"}`);
+  const now = said && BigInt(said.usd) < floor ? ", under the floor now" : "";
+  line(ok && honest, `${SYMBOLS[i].padEnd(6)}${usd(q.price).padStart(9)}  ${ok ? `median of ${want.minutes} traded minutes` : want ? `${pair(SYMBOLS[i])} gives ${usd(want.price)}` : "no such candle"}; ${dollars}${now}`);
 }
 
 console.log("\nguard");
@@ -90,6 +105,11 @@ const plain = ({ dollar, ...cfg }) => ({ ...cfg, dollar: Array.isArray(dollar?.v
 const sorted = (o) => (o && typeof o === "object" ? Object.fromEntries(Object.entries(o).sort().map(([k, v]) => [k, sorted(v)])) : o);
 const live = plain((await guard.config()).result);
 line(same(sorted(live), sorted(d.guard)), "its sources and rules are the ones in deployments/testnet.json");
+line(same([...live.watchers].sort(), [d.keys.primary, d.keys.check].sort()), "a split ratio can be announced by the two watchers' keys only");
+for (const s of SYMBOLS) {
+  const [now, next] = [(await guard.scales({ asset: s })).result, (await guard.next_split({ asset: s })).result];
+  if (next || [now.check, now.witness].some((r) => r.n !== r.d)) console.log(`  ${s}: check × ${now.check.n}/${now.check.d}, witness × ${now.witness.n}/${now.witness.d}${next ? `; A SPLIT IS ANNOUNCED from ${new Date(Number(next.from) * 1000).toISOString()}` : ""}`);
+}
 const again = plain((await (await client(d, d.replay.replayGuard)).config()).result);
 const numbers = ({ witness_alone, max_gap_bps, max_spread_bps, max_age, signed_max_age, witness_max_age, max_still }) => ({ witness_alone, max_gap_bps, max_spread_bps, max_age, signed_max_age, witness_max_age, max_still });
 line(same(numbers(again), numbers(live)), "the replay's guard has the same rules");
@@ -100,6 +120,33 @@ picks.forEach((p, i) => console.log(`  ${SYMBOLS[i].padEnd(6)}${usd(v.prices[i])
 if (d.guard.dollar.Checked) {
   const q = (await guard.dollar()).result;
   console.log(`  USDC $${(Number(q.price) / 1e8).toFixed(4)} on Reflector`);
+}
+
+if (d.contracts.strictGuard) {
+  const strict = await client(d, d.contracts.strictGuard);
+  const cfg = plain((await strict.config()).result);
+  line(same(sorted(cfg), sorted({ ...d.guard, witness_alone: false })), `strict guard ${d.contracts.strictGuard}: the same sources and rules, but two signed prices must agree`);
+  const r = (await strict.verdict({ assets: SYMBOLS })).result;
+  console.log(`  ${r.reason ? `refuses, #${r.reason}: ${explainCode(r.reason)}` : "prices pass"}`);
+}
+
+if (d.open) {
+  console.log("
+the guard over the oracles Stellar already has");
+  const open = await client(d, d.open.guard);
+  line(same(sorted(plain((await open.config()).result)), sorted(d.open.rules)), `${d.open.guard}: its sources and rules are the ones in deployments/testnet.json`);
+  for (const k of ORACLES) {
+    const source = await client(d, d.open[k]);
+    line((await source.oracle()).result === d.open.oracles[k], `${k.padEnd(10)}${d.open[k]} reads ${d.open.oracles[k]} (${(await source.source()).result})`);
+  }
+  const [o, sources] = (await open.verdict_and_sources({ assets: d.open.assets })).result;
+  const WHO = ["Chainlink", "Reflector", "RedStone", "none"];
+  console.log(`  ${o.reason ? `refuses, #${o.reason}: ${explainCode(o.reason)}` : "prices pass"}`);
+  sources.forEach((p, i) => console.log(`  ${d.open.assets[i].padEnd(6)}${`$${(Number(o.prices[i]) / 1e8).toFixed(4)}`.padStart(12)}  price from ${WHO[p.price]}, agreed by ${WHO[p.check]}`));
+  if (blend?.open?.pool) {
+    const cfg = (await (await client(d, blend.open.pool)).get_config()).result;
+    line(cfg.oracle === blend.open.navfeed, `Blend pool ${blend.open.pool} lends against XLM at that price`);
+  }
 }
 
 const vault = await client(d, d.contracts.vault);

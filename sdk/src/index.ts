@@ -20,10 +20,17 @@ export const TESTNET = {
     primaryFeed: "CAW7SQ6RKPPAGQIUWO5RJIANFVEEHE7J6DMAAB26FVMWDGR2EEX7VWUK",
     checkFeed: "CCYEMYV74OCEZUYHXTNLEHBFWAGK32KSG7MNUJ34HPFZBZVLJXTMW565",
     guard: "CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL",
+    /** The same sources under the stricter rule: no unsigned word lets a price through. */
+    strictGuard: "CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL",
+    /** The same code over Chainlink, RedStone and Reflector on Stellar, for OPEN_ASSETS. */
+    openGuard: "CDDJEAKHETIT7EN7WYRZ5UVDYJVKLWK4XDOZZLIU27DIUIK5LU3RRACL",
     bundle: "CBPPYPQOUJ52YAPRBC5DONBOXJYZ7U3EP5YVJ4CSGABLLU474KUNAL7F",
   },
 };
 export type Contracts = typeof TESTNET.contracts;
+/** What the guard over Stellar's own oracles prices. These markets never close, and nobody posts
+ *  for them: each oracle keeps its price on Stellar itself. */
+export const OPEN_ASSETS = ["XLM", "BTC", "ETH", "USDC"];
 
 /** Why there is no price: the guard's error codes. */
 export const REASONS = {
@@ -52,19 +59,24 @@ export interface Options {
   rpcUrl?: string;
   /** Another deployment of the same contracts. */
   contracts?: Partial<Contracts>;
+  /** Ask the guard in which two signed prices must agree. It has prices in regular New York hours
+   *  only (09:30 to 16:00), and no unsigned source can let one through. What a lender should use. */
+  strict?: boolean;
 }
 
 export class Orbit7 {
   readonly contracts: Contracts;
   readonly rpcUrl: string;
+  readonly strict: boolean;
   private readonly clients = new Map<string, Promise<contract.Client>>();
 
-  constructor({ rpcUrl = TESTNET.rpcUrl, contracts = {} }: Options = {}) {
+  constructor({ rpcUrl = TESTNET.rpcUrl, contracts = {}, strict = false }: Options = {}) {
     this.rpcUrl = rpcUrl;
+    this.strict = strict;
     this.contracts = { ...TESTNET.contracts, ...contracts };
   }
 
-  /** The price of one stock, or why there is none. A network failure rejects. */
+  /** The price of one stock (or of one of OPEN_ASSETS), or why there is none. A network failure rejects. */
   async price(symbol: string): Promise<Price> {
     const v = await this.verdict([symbol]);
     return v.reason ? { ok: false, reason: reasonOf(v.reason), code: v.reason } : { ok: true, price: Number(v.prices[0]) / 1e8, raw: v.prices[0] };
@@ -136,7 +148,8 @@ export class Orbit7 {
   }
 
   private verdict(symbols: string[]) {
-    return this.read<Verdict>(this.contracts.guard, "verdict", { assets: known(symbols) });
+    if (symbols.length && symbols.every((s) => OPEN_ASSETS.includes(s))) return this.read<Verdict>(this.contracts.openGuard, "verdict", { assets: symbols });
+    return this.read<Verdict>(this.strict ? this.contracts.strictGuard : this.contracts.guard, "verdict", { assets: known(symbols) });
   }
 
   private async read<T>(contractId: string, method: string, args?: object): Promise<T> {
@@ -154,6 +167,6 @@ export class Orbit7 {
 
 function known(symbols: string[]): string[] {
   const wrong = symbols.filter((s) => !SYMBOLS.includes(s));
-  if (!symbols.length || wrong.length) throw new RangeError(`Orbit7 prices ${SYMBOLS.join(", ")}${wrong.length ? `, not ${wrong.join(", ")}` : ""}`);
+  if (!symbols.length || wrong.length) throw new RangeError(`Orbit7 prices ${SYMBOLS.join(", ")} (and, asked apart, ${OPEN_ASSETS.join(", ")})${wrong.length ? `, not ${wrong.join(", ")}` : ""}`);
   return symbols;
 }

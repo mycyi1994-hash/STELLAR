@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { postFrom } from "./binance.mjs";
+import { hourEnd, postFrom, tradedIn } from "./binance.mjs";
 
 const T0 = 1_797_771_600_000; // a minute boundary, ms
 // A one-minute kline as Binance returns it: [open, o, h, l, close, vol, closeTime, quoteVol, trades, ...].
@@ -56,4 +56,20 @@ test("09:30 and 16:00 New York do not cut the window: the session runs on", () =
     const c = (min, close) => [t + min * 60_000, "1", "1", "1", String(close), "1", t + min * 60_000 + 59_999, "1", 3];
     assert.equal(postFrom([c(-4, 1), c(-3, 2), c(-2, 3), c(-1, 4), c(0, 5)], t + 120_000).minutes, 5);
   }
+});
+
+test("the dollars of the hour are the sixty minutes before its end, no more", () => {
+  // [open, o, h, l, close, vol, closeTime, quoteVol, trades]
+  const c = (i, usd) => [T0 + i * 60_000, "1", "1", "1", "1", "1", T0 + i * 60_000 + 59_999, usd, 1];
+  const until = T0 / 1000 + 60 * 60;
+  const klines = [c(-1, "999.5"), c(0, "100.25"), c(30, "0.00000001"), c(59, "200"), c(60, "5000")];
+  assert.equal(tradedIn(klines, until), 30_025_000_001n); // minutes 0, 30 and 59
+  assert.equal(tradedIn([], until), 0n);
+  assert.equal(tradedIn(klines, until + 60), 520_000_000_001n); // a minute later: 0 left, 60 came in
+});
+
+test("the hour ends on a whole minute the ledger has passed", () => {
+  assert.equal(hourEnd(T0 + 14_999), T0 / 1000 - 60);
+  assert.equal(hourEnd(T0 + 15_000), T0 / 1000);
+  assert.equal(hourEnd(T0 + 74_999), T0 / 1000);
 });
