@@ -1202,11 +1202,12 @@ fn a_split_takes_both_signed_prices_of_this_session() {
     assert_eq!((t.guard.scales(&nvda), t.nvda()), (only_check, Ok(150 * P)));
 }
 
-/// A ratio changes by a split's worth or not at all. Two prices within the limits agree under 1
-/// and under 1.02, so a small ratio would let the watchers lean a price; and a morning gap of a
-/// tenth is no split.
+/// A ratio changes by the step a split makes or not at all. Two prices within the limits agree
+/// under 1 and under 1.02, so a small ratio would let the watchers lean a price, and one just off a
+/// real split's (51/25 for two for one) would lean it on the split's day. A morning gap of a tenth
+/// is no split.
 #[test]
-fn a_ratio_under_a_splits_worth_cannot_be_announced() {
+fn only_the_step_a_split_makes_can_be_announced() {
     let (t, w, _) = watched();
     let nvda = symbol_short!("NVDA");
     t.env.mock_all_auths();
@@ -1227,6 +1228,14 @@ fn a_ratio_under_a_splits_worth_cannot_be_announced() {
         times(5, 4),
         times(10, 7),
         times(7, 10),
+        // Far enough from 1, and no split: 2% off two for one, five for two, one over the most.
+        times(51, 25),
+        times(25, 51),
+        times(5, 2),
+        times(41, 2),
+        times(MAX_SPLIT as u32 + 1, 1),
+        times(1, MAX_SPLIT as u32 + 1),
+        times(MAX_RATIO, 1),
         // The same number written another way is no change either.
         times(2, 2),
         // One ratio a split away does not carry a small step in the other.
@@ -1236,7 +1245,17 @@ fn a_ratio_under_a_splits_worth_cannot_be_announced() {
         let r = t.guard.try_announce_split(&w, &nvda, &small);
         assert_eq!(refused(r), Error::InvalidConfig, "{small:?}");
     }
-    // Three for two is a split, either way round, and from a ratio in force as much as from 1.
+    // Every whole number for one up to the most is a split, either way round, and three for two.
+    let aapl = symbol_short!("AAPL");
+    for k in 2..=MAX_SPLIT as u32 {
+        for split in [times(k, 1), times(1, k), times(2 * k, 2)] {
+            t.guard.announce_split(&w, &aapl, &split);
+            t.guard.withdraw_split(&w, &aapl);
+        }
+    }
+    t.guard.announce_split(&w, &aapl, &times(2, 3));
+    t.guard.withdraw_split(&w, &aapl);
+    // From a ratio in force the step counts, not the ratio.
     t.guard.announce_split(&w, &nvda, &times(3, 2));
     t.at(OPEN_TS + SPLIT_DELAY);
     t.all(150 * P, 100 * P, 100 * P);
@@ -1419,6 +1438,129 @@ fn a_split_does_not_wait_for_the_dollar() {
     }
 }
 
+/// An announcement of two for one, for both ratios, waits for the split. Before it, the witness
+/// prints half for one post: a bad trade, or its key in other hands. Nobody can use that moment to
+/// put the witness's ratio in alone, which would part it from the two signed prices for a week.
+#[test]
+fn the_witness_ratio_never_goes_in_before_the_checks() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(2, 1));
+    t.env.set_auths(&[]);
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(150 * P, 75 * P, 150 * P);
+    assert_eq!(t.pick().2, ALL);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    assert_eq!(t.guard.scales(&nvda), times(1, 1));
+    // The next post is right again, and so is the price.
+    t.all(150 * P, 150 * P, 150 * P);
+    assert_eq!(t.nvda(), Ok(150 * P));
+    // The split comes, and the same announcement serves.
+    t.all(150 * P, 75 * P, 75 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.nvda()),
+        (times(2, 1), Ok(150 * P))
+    );
+}
+
+/// A source whose ratio changes has to come within the limit of the primary under it. Passing is
+/// not enough: with three votes a source may stand 2% from the price.
+#[test]
+fn a_new_ratio_brings_its_source_within_the_limit() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(2, 1));
+    t.at(OPEN_TS + SPLIT_DELAY);
+    // Doubled, the check and the witness are 1.2% above the primary: they agree with each other,
+    // the primary is within 2%, and the stock would pass at their price.
+    t.all(150 * P, 759 * P / 10, 759 * P / 10);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    assert_eq!(t.guard.scales(&nvda), times(1, 1));
+    // The check fits, and the witness has no vote: the check's ratio alone.
+    t.say(CHECK, 752 * P / 10);
+    t.say_at(WITNESS, 759 * P / 10, t.now() - 2 * HOUR);
+    t.guard.apply_split(&nvda);
+    let only_check = Scales {
+        check: Ratio { n: 2, d: 1 },
+        witness: Ratio { n: 1, d: 1 },
+    };
+    assert_eq!(t.guard.scales(&nvda), only_check);
+    // The witness votes, 1.2% above doubled: the stock would pass with its ratio, and it does not fit.
+    t.say(WITNESS, 759 * P / 10);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    t.say(WITNESS, 752 * P / 10);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.guard.scales(&nvda), times(2, 1));
+
+    // The same for the check alone. The witness's market keeps the token's value and stands 1.2%
+    // above the primary; so does the check, doubled. Those two agree and the stock would pass at
+    // their price, 1.2% above the token's.
+    let (t, w, _) = watched();
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &only_check);
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(150 * P, 1518 * P / 10, 759 * P / 10);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    t.say(CHECK, 752 * P / 10);
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.nvda()),
+        (only_check, Ok(1504 * P / 10))
+    );
+}
+
+/// No split happens. A stock falls by a third between the morning and the afternoon, and the
+/// check's morning price is still its newest here (nobody posted a later report, and a watcher
+/// keeps confirming it). A morning price against an afternoon price shows nothing: both have to
+/// be of the last hour.
+#[test]
+fn a_morning_price_against_the_afternoon_shows_nothing() {
+    let (t, w, _) = watched();
+    let (aapl, nvda) = (symbol_short!("AAPL"), symbol_short!("NVDA"));
+    let two_thirds = Scales {
+        check: Ratio { n: 2, d: 3 },
+        witness: Ratio { n: 1, d: 1 },
+    };
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &two_thirds);
+    // 10:01 New York: the check prints 150. By 15:00 the stock is at 100 on the primary.
+    let morning = OPEN_TS + SPLIT_DELAY + 60;
+    let post = |s: u32, asset: &Symbol, price: i128, source_time: u64| {
+        t.sources[s as usize].post(&vec![
+            &t.env,
+            Post {
+                asset: asset.clone(),
+                price,
+                source_time,
+                round: 1,
+            },
+        ]);
+    };
+    let at = |now: u64| {
+        t.at(now);
+        for src in [PRIMARY, CHECK] {
+            post(src, &aapl, 300 * P, now - 1);
+        }
+        post(PRIMARY, &nvda, 100 * P, now - 1);
+        post(CHECK, &nvda, 150 * P, morning);
+        for a in [&aapl, &nvda] {
+            post(WITNESS, a, 100 * P, now - 2 * HOUR);
+        }
+    };
+    at(morning + 5 * HOUR);
+    assert_eq!(t.pick().2, 0b101);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    // One second past the hour is too old, the hour itself is not.
+    at(morning + SHOWN_AGE + 1);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    at(morning + SHOWN_AGE);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.guard.scales(&nvda), two_thirds);
+}
+
 /// Announcing and calling off are the watchers' alone, each with their own signature. One watcher
 /// stops what the other announced.
 #[test]
@@ -1503,7 +1645,7 @@ fn a_ratio_can_be_a_fraction_and_can_return_to_one() {
         (times(1, 1), Ok(150 * P))
     );
     // A price that does not fit after the ratio is a missing vote, never a panic.
-    t.guard.announce_split(&w, &nvda, &times(MAX_RATIO, 1));
+    t.guard.announce_split(&w, &nvda, &times(50, 1));
     t.at(OPEN_TS + 3 * SPLIT_DELAY);
     t.all(150 * P, i128::MAX / 2, i128::MAX / 2);
     assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);

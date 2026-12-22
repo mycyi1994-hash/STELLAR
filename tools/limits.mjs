@@ -8,6 +8,11 @@
 // a few minutes older). A candle counts as a witness post only if the stock traded the witness's floor
 // in the hour up to it, as in contracts/witness. Not in the replay: outages of our posters, and the
 // dollar check.
+//
+// The rule here is TypeScript (web/src/vote.ts and the lines below), not the contract. So the run at
+// the deployed limits also keeps a sample of its moments, a few of every kind, in data/corpus.json:
+// what each source held, the calendar, and the answer. `cargo test -p orbit7-guard` puts every one
+// of them through the contract and fails on the first answer that differs.
 import { writeFileSync } from "node:fs";
 import { BINANCE_API, FLOOR_USD, pair } from "./binance.mjs";
 import { clientFor, roundsSince } from "./chainlink.mjs";
@@ -79,8 +84,17 @@ const cursor = (times) => {
   };
 };
 
-/** Every minute's answer for each stock under limits `l`: minutes by reason, split by regular hours. */
-function replay(l) {
+/** A price as the contracts hold it: 8 decimals, a whole number. */
+const units = (p) => Math.round(p * 1e8);
+/** Which case of each kind to keep (a kind is a stock, an answer, the hours, who voted and how far
+ *  apart): the 1st, 2nd, 3rd, 5th, 9th, 17th... so a kind that fills the whole window gives a dozen
+ *  or so spread over it, and a rare one gives all it has. */
+const kept = (n) => n <= 2 || Number.isInteger(Math.log2(n - 1));
+
+/** Every minute's answer for each stock under limits `l`: minutes by reason, split by regular hours.
+ *  With `corpus`, a sample of those minutes is added to it. */
+function replay(l, corpus) {
+  const seen = {};
   const witness = witnessAt(l.floor);
   const feeds = [primary, witness.rows, check];
   const at = feeds.map((f) => Object.fromEntries(SYMBOLS.map((s) => [s, cursor(f[s].map(([t]) => t))])));
@@ -119,8 +133,24 @@ function replay(l) {
       const votes = quote.map((q, s) => (fresh[s] && trades[s] ? q[1] : null));
       let { reason, price } = vote(votes, l.gap, l.spread);
       if (price && [0, 2].some((s) => votes[s] === null && quote[s] && (s === 0 || t <= quote[s][0] + RESTING) && gapBps(price, quote[s][1]) > SPLIT)) [reason, price, splits] = [9, null, splits + 1];
-      // The contract's own order: a price held only because nothing has moved says so.
-      if (reason === 5 && vote(quote.map((q, s) => (fresh[s] && (s !== 2 || regular !== null) ? q[1] : null)), 1e9, 1e9).reason === 0) reason = 24;
+      // The contract's own words: too few votes is "not trading" if a signed feed whose market is open
+      // holds a price in time and has only not moved, else "stale".
+      if (reason === 5 && [0, 2].some((s) => fresh[s] && !trades[s] && (s === 0 || regular !== null))) reason = 24;
+      if (corpus) {
+        const mask = votes.reduce((m, v, s) => m | ((v !== null) << s), 0);
+        const apart = votes.filter((v) => v !== null);
+        const gap = apart.length > 1 ? gapBps(Math.max(...apart), Math.min(...apart)) : -1;
+        const kind = [symbol, reason, regular !== null, mask, gap < 0 ? "" : gap <= l.gap / 2 ? "near" : gap <= l.gap ? "in" : gap <= l.spread ? "wide" : "out"].join();
+        if (kept((seen[kind] = (seen[kind] ?? 0) + 1))) {
+          corpus.push({
+            stock: symbol, t, stretch_open: opened, regular_open: regular ?? 0, last_regular_open: lastRegularOpen(t) ?? 0,
+            // Primary, witness, check: [time, price] as each held it, and when the source last moved.
+            quotes: quote.map((q) => (q ? [q[0], units(q[1])] : null)),
+            moved: moved.map((m, s) => m[movedAt[s](t)] ?? 0),
+            reason, price: price ? units(price) : 0,
+          });
+        }
+      }
       sum[reason] = (sum[reason] ?? 0) + 1;
       if (!reason) priced++;
       // The minutes a lender cares about most: the stock itself moved 3% or more in the last half hour
@@ -198,11 +228,12 @@ function gaps(feed) {
   return { ...spread(all), p99: quantile(all, 0.99) };
 }
 
+const corpus = [];
 const out = {
   window: { from: new Date(FROM * 1000).toISOString(), to: new Date(TO * 1000).toISOString() },
   rounds: { base: Object.values(primary).flat().length, arbitrum: Object.values(check).flat().length, binance_candles: Object.values(market).flat().length },
   limits: DEPLOYED,
-  deployed: replay(DEPLOYED),
+  deployed: replay(DEPLOYED, corpus),
   gap_bps: Object.fromEntries([50, 100, 200, 300].map((gap) => [gap, replay({ ...DEPLOYED, gap })])),
   spread_bps: Object.fromEntries([100, 150, 200, 300, 500, 1000, 10_000].map((spread) => [spread, replay({ ...DEPLOYED, spread })])),
   witness_max_age: Object.fromEntries([600, 1800, 3600, 7200].map((w) => [w, replay({ ...DEPLOYED, witness: w })])),
@@ -217,4 +248,7 @@ const out = {
   round_age_s: Object.fromEntries([["base", primary], ["arbitrum", check]].map(([k, f]) => [k, Math.max(...Object.values(f).flatMap((r) => r.slice(1).map(([t], i) => (stretchOpen(t) !== null && stretchOpen(t) === stretchOpen(r[i][0]) ? t - r[i][0] : 0))))])),
 };
 writeFileSync(new URL("./data/limits.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
+// One case a line, so a change in the sample reads as a change of lines.
+const cases = corpus.map((c) => " " + JSON.stringify(c)).join(",\n");
+writeFileSync(new URL("./data/corpus.json", import.meta.url), `{"window": ${JSON.stringify(out.window)}, "limits": ${JSON.stringify(DEPLOYED)}, "cases": [\n${cases}\n]}\n`);
 console.log(JSON.stringify(out, null, 1));

@@ -2,10 +2,12 @@
 // wrapped stock, which keeps its value through a split); a per-stock ratio brings the check's and the
 // witness's prices into that unit. A ratio takes two things, and neither is enough alone:
 //   1. a watcher announces it. It waits a week (SPLIT_DELAY in contracts/guard) and lapses a week
-//      after that (SPLIT_WINDOW). A ratio changes by three for two or more, or not at all;
+//      after that (SPLIT_WINDOW). A ratio changes by the step a split makes or not at all: a whole
+//      number for one up to fifty, either way round, or three for two;
 //   2. anyone applies it, which the contract allows only in regular hours, at a moment when both
-//      signed prices are from that day's session, both vote, and the stock passes under the new
-//      ratios. The witness's ratio goes in only at a moment when the witness votes too.
+//      signed prices are of that session and of the last hour, both vote, the stock passes under
+//      the new ratios, and each changed source is within 1% of the primary. The witness's ratio
+//      goes in only at a moment when the witness votes too, with the check's or after it.
 // Nobody knows ahead how Binance's token will count a split, so name the same ratio for both: the
 // check's goes in on the split's morning, the witness's with it or later if Binance shows it, and
 // never if Binance keeps the token's value (then `withdraw` the rest, or let it lapse).
@@ -34,11 +36,17 @@ const shown = (r) => `${r.n}/${r.d}`;
 /** Seconds an announcement can be applied in, from its day (SPLIT_WINDOW in contracts/guard). */
 export const SPLIT_WINDOW = 7 * 86400;
 
-/** Whether two ratios are a split apart, as the guard counts it: over 30% of the larger. */
-export const far = (a, b) => {
-  const [x, y] = [a.n * b.d, b.n * a.d];
-  return Math.abs(x - y) * 10 > Math.max(x, y) * 3;
-};
+/** The largest step a ratio takes at once (MAX_SPLIT in contracts/guard). */
+export const MAX_SPLIT = 50;
+const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+
+/** Whether the step from ratio `old` to `new` is one a split makes, as the guard counts it: a whole
+ *  number for one up to fifty, either way round, or three for two. */
+export function aSplit(next, old) {
+  const [x, y] = [next.n * old.d, next.d * old.n];
+  const [large, small] = [Math.max(x, y) / gcd(x, y), Math.min(x, y) / gcd(x, y)];
+  return (small === 1 && large >= 2 && large <= MAX_SPLIT) || (large === 3 && small === 2);
+}
 
 /**
  * Apply every announced ratio whose day has come, as far as the prices show it. One announcement can
@@ -87,7 +95,7 @@ async function main() {
   if (!secret) throw new Error("missing env RELAYER_SECRET (a watcher's key) or, to apply, SECRET of any funded account");
   if (action === "apply") {
     const done = await applyDue(d, secret);
-    return void console.log(done.length ? done.join("\n") : "nothing to apply: no announcement in its week, or the prices do not show it now (regular hours, both signed prices from today)");
+    return void console.log(done.length ? done.join("\n") : "nothing to apply: no announcement in its week, or the prices do not show it now (regular hours, both signed prices of the last hour)");
   }
   if (!["announce", "withdraw"].includes(action)) throw new Error(`announce, withdraw or apply, not "${action}"`);
   for (const [name, id] of guards(d)) {
@@ -99,7 +107,7 @@ async function main() {
       const now = (await guard.scales({ asset })).result;
       for (const k of ["check", "witness"]) {
         const [a, b] = [scales[k], now[k]];
-        if (a.n * b.d !== b.n * a.d && !far(a, b)) throw new Error(`${name}: the ${k}'s ratio is ${shown(b)} and ${shown(a)} is under three for two away: not a split`);
+        if (a.n * b.d !== b.n * a.d && !aSplit(a, b)) throw new Error(`${name}: the ${k}'s ratio is ${shown(b)}, and from there to ${shown(a)} is no split (a whole number for one up to ${MAX_SPLIT}, either way round, or three for two)`);
       }
       tx = await guard.announce_split({ by, asset, scales });
     } else tx = await guard.withdraw_split({ by, asset });

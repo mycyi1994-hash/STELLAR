@@ -35,7 +35,7 @@ export const ERRORS = {
   26: "A split ratio is already announced for this stock.",
   27: "No split ratio is announced for this stock.",
   28: "The announced split ratio cannot be applied before its week is over.",
-  29: "The prices do not show the announced split ratio now, so it is not applied. It takes regular hours and both signed prices from today.",
+  29: "The prices do not show the announced split ratio now, so it is not applied. It takes regular hours and both signed prices of the last hour.",
   90: "A number was too large to compute.",
 };
 

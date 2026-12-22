@@ -17,3 +17,4 @@ soroban-sdk = { workspace = true }
 soroban-sdk = { workspace = true, features = ["testutils"] }
 orbit7-clock = { path = "../clock" }
 orbit7-test-feed = { path = "../../testing/feed" }
+serde_json = "1"
