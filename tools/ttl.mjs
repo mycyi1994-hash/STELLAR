@@ -25,9 +25,14 @@ const XLM = 10_000_000n;
 /** Friendbot's 10,000 XLM, less a margin for the account reserve and rounding. */
 const PURSE = 9_900n * XLM;
 const BATCH = 20;
+const TOO_DEAR = "more than one Friendbot account holds";
 /** A fee is a uint32 of stroops, 429 XLM at most, and the rent of a large contract's code to
- *  2,000,000 ledgers is more than that: code is extended by this many ledgers per transaction. */
+ *  2,000,000 ledgers is more than that: code is extended by this many ledgers per transaction, and
+ *  by half as many whenever that still costs too much. What a ledger of rent costs follows the size
+ *  of testnet's whole state: on 22 Dec 2026 it rose about twenty times within an hour, and 13 kB of
+ *  code then cost 390 XLM for 80,000 ledgers. */
 const HOP = 800_000;
+const MIN_HOP = 10_000;
 
 /** Contract ids and all addresses named in a JSON text. */
 export function idsIn(text) {
@@ -42,11 +47,10 @@ export function due(entries, latest, below) {
   return out;
 }
 
-/** The ledgers-from-now to extend to, one transaction each, from `left` to `target`. */
-export function hops(left, target, step = HOP) {
-  const out = [];
-  for (let to = left + step; to < target; to += step) out.push(to);
-  return [...out, target];
+/** The step to try after `step` cost more than one transaction can pay: half, never under `min`.
+ *  Null when there is none smaller. */
+export function smaller(step, min = MIN_HOP) {
+  return step > min ? Math.max(min, step >> 1) : null;
 }
 
 export function chunks(xs, n) {
@@ -157,7 +161,7 @@ async function main() {
         .build();
     let tx = await server.prepareTransaction(await build());
     if (BigInt(tx.fee) > purse.left) {
-      if (purse.left === PURSE) throw new Error(`costs ${BigInt(tx.fee) / XLM} XLM, more than one Friendbot account holds`);
+      if (purse.left === PURSE) throw new Error(`costs ${BigInt(tx.fee) / XLM} XLM, ${TOO_DEAR}`);
       await newPurse();
       tx = await server.prepareTransaction(await build());
     }
@@ -173,12 +177,28 @@ async function main() {
     return sent.hash;
   }
   const isCode = (e) => e.name.startsWith("code ");
+  /** Code, in steps that one transaction can pay for. */
+  async function extendCode(e) {
+    let [hash, step] = [undefined, HOP];
+    for (let left = e.until - latest; left < target; ) {
+      const to = Math.min(target, left + step);
+      try {
+        hash = await extendKeys([e], to);
+        left = to;
+      } catch (err) {
+        const less = new RegExp(`exceeds the maximum uint32|${TOO_DEAR}`).test(String(err?.message ?? err)) ? smaller(step) : null;
+        if (less === null) throw err;
+        step = less;
+      }
+    }
+    return hash;
+  }
   /** A batch that fails is halved, so one bad entry cannot hold back the others. */
   let failed = 0;
   async function run(list) {
     try {
       let hash;
-      if (list.length === 1 && isCode(list[0])) for (const to of hops(list[0].until - latest, target)) hash = await extendKeys(list, to);
+      if (list.length === 1 && isCode(list[0])) hash = await extendCode(list[0]);
       else hash = await extendKeys(list);
       console.log(`extended ${list.length === 1 ? list[0].name : `${list.length} entries`}  ${hash}`);
     } catch (e) {
@@ -193,7 +213,8 @@ async function main() {
     }
   }
   for (const part of chunks(extend.filter((e) => !isCode(e)), BATCH)) await run(part);
-  for (const e of extend.filter(isCode)) await run([e]); // the rent of code is large: one at a time, in steps
+  // The rent of code is large: one at a time, in steps, the one that runs out soonest first.
+  for (const e of extend.filter(isCode).sort((a, b) => a.until - b.until)) await run([e]);
 
   const after = await load(extend);
   const short = after.filter((e) => e.until - latest < below);
