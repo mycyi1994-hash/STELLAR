@@ -1,16 +1,17 @@
-// The app shell: five tabs (Market, Portfolio, Guard, Pool, Studio), the header, the bottom tab bar on
+// The app shell: five tabs (Guard, Build, Index, Portfolio, Pool), the header, the bottom tab bar on
 // phones, and the state every tab shares. Prices come from Coinbase, Binance and Arbitrum, checked
 // by the guard (history from web/public/history.json, the live point from the vault); balances,
 // orders, fills and your activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { CircleAlert, Play, Shapes, Check, ExternalLink, KeyRound, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { CircleAlert, Code2, Play, Check, ExternalLink, KeyRound, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, C, Fill, Holdings, Market, NAMES, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
 import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
+import { REPO } from "./Evidence";
 import { GuardNotice, ProofLink } from "./MarketIntro";
 import { intentAmount, peekIntent, practiced } from "./handover";
 import { readBuyPreset } from "./buyPreset";
@@ -30,39 +31,33 @@ import "./tabs/portfolio.css";
 import "./tabs/guard.css";
 import "./tabs/pool.css";
 
-const Studio = lazy(() => import("./Studio"));
+const Build = lazy(() => import("./Build").then((m) => ({ default: m.Build })));
 
-type Tab = "studio" | "market" | "portfolio" | "guard" | "pool";
+type Tab = "guard" | "build" | "market" | "portfolio" | "pool";
 /** The seven stocks from the stored history, for the waiting ticket's split (no weights: it shows dashes). */
 const archived = (h: History | null) => Object.keys(h?.prices ?? NAMES).map((symbol) => ({ symbol, weight_bps: 0 })) as unknown as Market["components"];
 const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: "market", label: "Market", icon: <TrendingUp size={20} /> },
-  { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
   { id: "guard", label: "Guard", icon: <ShieldCheck size={20} /> },
+  { id: "build", label: "Build", icon: <Code2 size={20} /> },
+  { id: "market", label: "Index", icon: <TrendingUp size={20} /> },
+  { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
   { id: "pool", label: "Pool", icon: <Layers size={20} /> },
-  { id: "studio", label: "Studio", icon: <Shapes size={20} /> },
 ];
-/** The tab a route names, read by its first part and in any case: "#guard/", "#Guard" and "#guard/x"
- * open Guard. Anything unknown opens Market. */
+/** The tab a route names, read by its first part and in any case. Anything unknown opens Guard. */
 const tabOf = (h: string): Tab => {
   const first = h.slice(1).toLowerCase().split("/")[0];
-  return TABS.some((t) => t.id === first) ? (first as Tab) : "market";
+  return TABS.some((t) => t.id === first) ? (first as Tab) : "guard";
 };
 /** A route that only reached its tab by that loose reading is rewritten to the tab's own, so the
- * address bar, the highlighted tab and the page agree. Studio and Market's sub-routes are left to them. */
+ * address bar, the highlighted tab and the page agree. Guard's and Index's sub-routes are left to them. */
 function canonRoute() {
   const h = location.hash, t = tabOf(h);
-  if (t === "studio" ? /^#studio(\/|$)/.test(h) : h === `#${t}` || h.startsWith("#market/")) return;
-  // Studio: the page name is lowercased, anything after it (a contract id) is kept as typed.
-  const studio = () => { const [page = "", ...rest] = h.slice(8).split("/"); return ["#studio", page.toLowerCase(), ...rest].filter((x, i) => i < 2 || x !== "").join("/").replace(/\/$/, ""); };
-  history.replaceState(history.state, "", t === "studio" ? studio() : `#${t}`);
+  if (h !== `#${t}` && !/^#(market|guard)\//.test(h)) history.replaceState(history.state, "", `#${t}`);
 }
 
 export function App() {
   const [tab, setTabState] = useState<Tab>(() => tabOf(location.hash));
-  // The route itself, for what depends on a Studio sub-page (the footer's Proof center link).
-  const [route, setRoute] = useState(location.hash);
-  useLayoutEffect(() => { canonRoute(); setRoute(location.hash); }, []);
+  useLayoutEffect(canonRoute, []);
   const [m, setM] = useState<Market | null>(null);
   const [mErr, setMErr] = useState<string | null>(null);
   // The 20 s notice while a read is still running: the testnet is slow, not gone.
@@ -115,21 +110,18 @@ export function App() {
   const [draft, setDraft] = useState(() => (peekIntent() ? intentAmount() : readBuyPreset() ?? "100"));
 
   const setTab = useCallback((t: Tab) => {
-    if (t === "studio" && tabOf(location.hash) === t) { location.hash = "studio"; return; }
     setTabState(t);
     if (t === "market") setFocus(null); // tapping Market again returns to the index
     setSideLock(null);
     // A new history entry per tab, so the browser's and Android's Back step through the tabs
     // instead of leaving the app (Back fires hashchange, which sets the tab below).
     if (location.hash !== `#${t}`) history.pushState(null, "", `#${t}`);
-    setRoute(location.hash);
     scrollTo({ top: 0 });
   }, []);
   useEffect(() => {
     const on = () => {
       canonRoute();
       setTabState(tabOf(location.hash));
-      setRoute(location.hash);
       window.scrollTo(0, 0);
     };
     addEventListener("hashchange", on);
@@ -317,7 +309,6 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast, toastHold]);
   useEffect(() => {
-    if (tab === "studio") return;
     const name = TABS.find(t => t.id === tab)?.label;
     const market = focus || (m ? `$${fmt(m.nav.nav, 8)} · sMAG7` : "Market");
     document.title = `${tab === "market" ? market : name} · Orbit7`;
@@ -380,7 +371,7 @@ export function App() {
         </div>
       </header>
 
-      {tab === "studio" && <Boundary area="studio"><Suspense fallback={<Skeleton page />}><Studio market={offline ? null : m} account={me ?? null} onboard={onboard} down={!!mErr && !mSlow} /></Suspense></Boundary>}
+      {tab === "build" && <Boundary area="build"><Suspense fallback={<Skeleton page />}><Build /></Suspense></Boundary>}
       {tab === "market" && (
         <main className="view mk" data-gate={sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "" : undefined}>
           <div className="mk-main">
@@ -414,7 +405,7 @@ export function App() {
           </aside>
         </main>
       )}
-      {tab !== "studio" && tab !== "market" && offline && (() => {
+      {tab !== "build" && tab !== "market" && offline && (() => {
         // Loading, or a first read that is slow but still running: each page's own skeleton, so a slow
         // read never swaps layouts twice. Offline: what needs no network, with the notice in it.
         // (Tab skeletons take slow={mSlow}, and GuardSkeleton hist/now, once their pages accept them.)
@@ -429,7 +420,7 @@ export function App() {
         );
         return tab === "guard" ? <GuardOffline hist={hist} now={now}>{card}</GuardOffline> : tab === "pool" ? <PoolOffline slow={mSlow}>{card}</PoolOffline> : <PortfolioOffline me={me ?? null}>{card}</PortfolioOffline>;
       })()}
-      {tab !== "studio" && tab !== "market" && m && g && (
+      {tab !== "build" && tab !== "market" && m && g && (
         <main key={tab} className="view">
           {tab === "portfolio" &&
             (me ? (
@@ -446,11 +437,10 @@ export function App() {
       )}
 
       <footer className="foot">
-        <span>Testnet · no real money · not shares · unaudited · Coinbase, Binance and Arbitrum prices; two must agree within {gapLimit() / 100}% (Coinbase and Binance outside regular hours).</span>
-        {/* not where the page already links to it (Market's side card, the Guard hero) or is it */}
-        {tab !== "market" && tab !== "guard" && !route.startsWith("#studio/proof") && <a href="#studio/proof">Proof center</a>}
-        <a href={contractUrl(C.vault)} target="_blank" rel="noreferrer" aria-label="Vault contract" title="Vault contract">
-          Vault <ExternalLink size={14} />
+        <span>Testnet · no real money · not shares · unaudited</span>
+        <a href="#guard/proof">Check it yourself</a>
+        <a href={REPO} target="_blank" rel="noreferrer">
+          GitHub <ExternalLink size={14} />
         </a>
       </footer>
 

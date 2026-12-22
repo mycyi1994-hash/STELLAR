@@ -1,0 +1,48 @@
+# Commands
+
+Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stellar CLI 30.0.1 only for the contracts. Start with `npm ci`.
+
+## No key, sends nothing
+
+| Command | Does |
+| --- | --- |
+| `npm run moments` | Judges nine past moments with the signatures of that day |
+| `npm run build:deployed && npm run verify` | Rebuilds the contracts and compares them, and every stored price, with their sources |
+| `npm run watchdog` | How long ago each source was confirmed, and the guard's answer now |
+| `npm run refusal -- <hash>` | Why a transaction was held, refunded or refused |
+| `npm run demo -- --dry-run` | The market, the guard's answer, and what $100 would buy |
+| `npm run test:js`, `cargo test` | Unit tests. CI also measures coverage, fuzzes and runs Scout |
+| `npm run limits` | Replays the guard over every open minute since August. Takes a few minutes |
+| `npm run closures`, `economics`, `median`, `chart` | Rebuild the other measurements and the chart |
+| `npm run web` | The app at http://localhost:5173 |
+
+## Sends testnet transactions, from new accounts it makes itself
+
+| Command | Does |
+| --- | --- |
+| `npm run demo` | Buys and sells $100 of sMAG7. Needs the market open; otherwise it says when that is |
+| `npm run scenarios` | Breaks a private copy of the guard and the vault on purpose |
+| `npm run moments -- --loan` | Takes loans and tries to liquidate them at past prices |
+| `npm run blend -- --demo` | Borrows on the Blend pool. Needs the test AAPL issuer's key (ours) |
+| `npm run e2e` | The app in Chromium, with real orders. `E2E_TRADE=0` for none |
+
+## Your own copy
+
+```bash
+npm run deploy                       # clock, feeds, guard, vault, replay; writes deployments/testnet.json
+npm run deploy -- --keep clock       # keep some of the current ones (a list, with commas)
+npm run deploy -- --start --lp 1000  # start the vault and give it dollars
+RELAYER_SECRET="$(stellar keys secret <name>)" RELAY_SOURCE=primary npm run relay -- --loop   # also: check, witness
+npm run blend                        # NavFeed and a Blend pool
+```
+
+The posters read public endpoints. Set `BASE_RPC_URL`, `ARBITRUM_RPC_URL`, `STELLAR_RPC_URL` or `BINANCE_API_URL` to use your own.
+
+## The SDK
+
+```bash
+npm run release:sdk                  # builds the package twice, compares, installs it in an empty project and compiles against it
+npm run release:sdk -- -- --live     # and reads testnet from there
+```
+
+The check ends with a tarball in `sdk/dist-release`; the site serves the same file. Nothing here publishes to npm.

@@ -16,7 +16,6 @@ import { gapLimit } from "./lib";
 import { advance, dollars, FALL, fee, hold, initial, LIMIT, loan, LTV, nvda, SOURCE_NAMES, sourceGap, unit, type Fault } from "./walkthrough";
 import { createLabel, markPracticed, passkeys, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
-import { RELAYER_KEYS } from "./units";
 import "./tabs/demo.css";
 
 // [id, full name (the button's accessible name), short visible label for narrow phones]
@@ -27,7 +26,7 @@ const conditions: [Fault, string, string][] = [
   ["stale", "Old price", "Old"],
 ];
 const steps = ["Buy", "Fill", "Borrow", "Repay", "Sell", "Done"];
-// Practice prices are fixed at $100, so its quotes differ a little from Market's live ones.
+// Practice prices are fixed at $100, so its quotes differ a little from the live ones.
 const PRICE_LINE = "Fixed practice price $100";
 const pct = (n: number) => (n === 0 ? "0%" : n.toFixed(1) + "%");
 const shares = (n: number) => (n / (100 * unit)).toFixed(4);
@@ -170,7 +169,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
       <div className="tr-bg" aria-hidden />
       <header className="trial-top">
         <a className="tr-back" href="#market">
-          <ArrowLeft size={16} aria-hidden /> Market
+          <ArrowLeft size={16} aria-hidden /> Index
         </a>
         <span className="tr-brand">
           <a className="tr-home" href="./" aria-label="Orbit7 home">
@@ -380,8 +379,8 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                   <ArrowRight size={16} aria-hidden />
                 </a>
                 <p className="tr-next">
-                  {!signedIn && <span>{passkeys() ? "On Market, tap Create and confirm with your fingerprint or face." : "On Market, tap " + createLabel() + "."} Starts with $1,000 test USDC.</span>}
-                  <a href="#studio/proof">See recorded trades</a>
+                  {!signedIn && <span>{passkeys() ? "On Index, tap Create and confirm with your fingerprint or face." : "On Index, tap " + createLabel() + "."} Starts with $1,000 test USDC.</span>}
+                  <a href="#guard/tests">See it on testnet</a>
                 </p>
               </>
             )}
@@ -431,9 +430,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                           </button>
                         ))}
                       </div>
-                      <small className="tr-src-note">
-                        {RELAYER_KEYS === 1 ? "Live, one relayer posts all three." : "Live, each source has its own relayer key."}
-                      </small>
+                      <small className="tr-src-note">Live, Coinbase's and Arbitrum's prices are signed by Chainlink.</small>
                     </div>
                     <ul className="tr-checks" aria-label="Guard checks">
                       {checks.map((c) => (
@@ -495,9 +492,9 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
       <details className="tr-assume">
         <summary>How practice differs</summary>
         <p>
-          Prices stay at a fixed $100, so amounts differ a little from Market&apos;s live prices. No interest, and the market is open
-          unless you pick Weekend. Real loans charge interest, and part of your sMAG7 can be sold below its value if prices fall. The
-          live vault gets its prices from {RELAYER_KEYS === 1 ? "one relayer" : "three relayer keys, one per source"}. Balances show rounded cents.
+          Prices stay at a fixed $100, so amounts differ a little from live prices. No interest, and the market is open
+          unless you pick Weekend. Real loans charge interest, and part of your sMAG7 can be sold below its value if prices fall. Balances
+          show rounded cents.
         </p>
       </details>
     </main>

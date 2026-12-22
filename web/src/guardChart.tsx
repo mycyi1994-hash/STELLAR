@@ -79,7 +79,8 @@ export function GapChart(p: {
       if (a > cur) shut.push([cur, a]);
       cur = Math.max(cur, b);
     }
-    if (cur < w) shut.push([cur, w]);
+    // The free strip at the edge is hatched only if the chart ends in closed hours.
+    if (cur < span - 0.5) shut.push([cur, w]);
     // Stretches with no samples (between the archive's end and now, say) are named, not left blank.
     const holes: [number, number][] = [];
     for (let i = 1; i < segs.length; i++) {

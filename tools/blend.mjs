@@ -7,7 +7,8 @@
 //   node blend.mjs            set up the pool (resumes; state in deployments/blend-testnet.json)
 //   node blend.mjs --demo     a new account buys sMAG7, posts it as collateral and borrows USDC in one
 //                             transaction with Chainlink's newest signed prices, then borrows against
-//                             test AAPL the script's issuer gives it
+//                             test AAPL the script's issuer gives it. --wait=30: wait up to 30 minutes
+//                             (default 2) for a price that Stellar does not have yet
 //
 // What a Blend pool needs before it lends: a backstop of BLND:USDC LP tokens large enough that
 // blnd^4 * usdc >= 100k^5 (Blend's threshold). Blend's testnet faucet gives 5,000 BLND and 1,000
@@ -273,11 +274,13 @@ async function setup() {
 // ---- demo -------------------------------------------------------------------------------------
 
 /** `method` in one transaction with signed reports that the feeds do not have yet. Our relayer posts
- *  them too, so this waits for a fresh one and has to be quicker; after ten minutes the call goes alone. */
+ *  them too, so this waits for a fresh one and has to be quicker; after --wait minutes the call goes alone. */
 async function sendWithPrices(kp, id, method, args) {
   const orbit7 = new Orbit7({ contracts: d.contracts, rpcUrl: d.rpcUrl });
   const [bundle, target] = await Promise.all([client(d, d.contracts.bundle, kp.secret()), client(d, id, kp.secret())]);
-  for (const end = Date.now() + 600_000; Date.now() < end; await sleep(1_000)) {
+  const minutes = Number(/--wait=(\d+)/.exec(process.argv.join(" "))?.[1] ?? 2);
+  console.log(`waiting up to ${minutes} min for a price the feeds do not have yet`);
+  for (const end = Date.now() + minutes * 60_000; Date.now() < end; await sleep(500)) {
     const prices = await orbit7.newer(SYMBOLS).catch(() => []);
     if (!prices.length) continue;
     try {

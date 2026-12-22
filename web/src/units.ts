@@ -4,11 +4,6 @@ import deploy from "../../deployments/testnet.json";
 
 export const DEPLOY = deploy;
 export const C = deploy.contracts;
-/**
- * How many different keys post the three price relays: 3 once each relay has its own pinned
- * relayer (`relayers` in the deployment record), 1 for a record from before.
- */
-export const RELAYER_KEYS = new Set(Object.values((deploy as { relayers?: Record<string, string> }).relayers ?? { primary: deploy.relayer })).size;
 
 export type NavInfo = {
   nav: bigint;
@@ -50,9 +45,11 @@ export type Fill = { user: string; buy: boolean; usd: bigint; shares: bigint; na
 /** USDC on the guard's dollar oracle (Reflector): 8-decimal price, its time, distance from $1. */
 export type Dollar = { price: bigint; time: number; depeg_bps: number };
 /** Per stock, from the guard: the source that priced it, the one that agreed (0 Coinbase, 1 Binance,
- * 2 Arbitrum, 3 none), and a bit per source that was live. */
+ * 2 Arbitrum, 3 none), and a bit per source that could vote. */
 export type Pick = { price: number; check: number; fresh: number };
-export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null; sources?: Pick[] };
+/** What the guard answers for the seven stocks together: 0, or the code that stops them. */
+export type Verdict = { reason: number; prices: bigint[]; checks: bigint[]; gaps: number[]; max_gap_bps: number; oldest_confirmed: bigint };
+export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null; sources?: Pick[]; verdict?: Verdict };
 export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; order: Order | null; ready: boolean; /** Refunded, but its dollars could not be delivered: `cancel` pays them out. */ parked: boolean };
 
 export const D7 = 10_000_000n;

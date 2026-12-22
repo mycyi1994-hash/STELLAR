@@ -1,20 +1,19 @@
-// The Guard tab: whether an order fills now, and if not, when. The verdict and the checks behind it,
-// each stock's price gap, the market calendar read from the MarketClock contract, the gap over time
-// with the closed hours shaded, the guard tested on-chain in a scripted run, and the contracts.
-import { ReactNode, useEffect, useMemo, useState } from "react";
-import { ArrowRight, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, CircleDollarSign, Clock, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Landmark, Minus, Moon, Orbit as OrbitIcon, Pause, Radio, Scale, Server, ShieldCheck, SkipForward, Timer, Undo2, X } from "lucide-react";
-import { BLEND, C, DEPLOY, Market, NAMES, RELAYER_KEYS, contractUrl, fmt, readSessions, txUrl } from "./chain";
+// The Guard tab: whether a lending app gets prices now, and if not, why. The verdict and the checks
+// behind it, each stock's gap, the market calendar read from the MarketClock contract, the gap over
+// time with the closed hours shaded, the guard tested on-chain, and the evidence (Evidence.tsx).
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Minus, Moon, Pause, Scale, ShieldCheck, Undo2, X } from "lucide-react";
+import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
-import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, regularHours, until, useNarrow } from "./lib";
-import { isClosed, marketNotice, type MarketNotice } from "./marketStatus";
+import { Guard, History, RANGES, SOURCE, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, regularHours, until, useNarrow } from "./lib";
 import { Head } from "./ui";
 import { Badge, Pt } from "./viz";
 import { sessionPart } from "./chartTime";
 import { GapChart, GapScale } from "./guardChart";
-import { stepLabel } from "./stepLabel.ts";
+import { Evidence } from "./Evidence";
+import ERRORS from "./guardErrors";
 
 const MAX_AGE = DEPLOY.guard.max_age;
-const RELAYER_LABEL = RELAYER_KEYS === 1 ? "One relayer" : "Three relayer keys";
 const DOLLAR_LIMIT = DEPLOY.guard.dollar.Checked.max_depeg_bps;
 /** A duration that never breaks across lines ("1d 9h"). */
 const nb = (s: string) => s.replace(/ /g, "\u00a0");
@@ -53,29 +52,48 @@ function GuardHead() {
   return (
     <header className="gd-head">
       <h1>Price guard</h1>
-      <p>Checks every price before an order fills.</p>
+      <p>A stock price, or the reason there is none.</p>
     </header>
   );
 }
 
+/** `#guard/proof`, `#guard/code` and `#guard/tests` open Guard at that card. */
+function useSection() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState(() => location.hash.split("/")[1] ?? "");
+  useEffect(() => {
+    const on = () => setAt(location.hash.split("/")[1] ?? "");
+    addEventListener("hashchange", on);
+    return () => removeEventListener("hashchange", on);
+  }, []);
+  useEffect(() => {
+    if (!at) return;
+    // After the app's own scroll to the top.
+    const t = setTimeout(() => ref.current?.querySelector(`#g-${CSS.escape(at)}`)?.scrollIntoView({ block: "start" }), 60);
+    return () => clearTimeout(t);
+  }, [at]);
+  return { ref, at };
+}
+
 export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: History | null; now: number }) {
+  const { ref, at } = useSection();
   return (
-    <div className="guard-tab">
+    <div className="guard-tab" ref={ref}>
       <GuardHead />
       <Hero m={m} g={g} now={now} />
       <div className="grid2 guard-panels">
         <GapNow m={m} now={now} />
         <Calendar hist={hist} now={now} />
       </div>
-      <GapHistory hist={hist} now={now} live={m.nav.max_gap_bps / 100} />
-      <Proof />
-      <Pipeline m={m} now={now} />
+      <GapHistory hist={hist} now={now} live={maxGap(m) === null ? null : maxGap(m)! / 100} />
+      <Proof open={at === "tests"} />
+      <Evidence />
     </div>
   );
 }
 
 /** Stellar testnet unreachable: what needs no network still shows. The calendar and the gap
- * archive come from the bundled history file, the scripted run and the contracts are static.
+ * archive come from the bundled history file, the tests and the contracts are static.
  * `children` is the app's offline notice (demo link and retry). */
 export function GuardOffline({ hist, now, children }: { hist: History | null; now: number; children: ReactNode }) {
   return (
@@ -88,7 +106,7 @@ export function GuardOffline({ hist, now, children }: { hist: History | null; no
         </div>
         <GapHistory hist={hist} now={now} live={null} />
         <Proof />
-        <Pipeline m={null} now={now} />
+        <Evidence />
       </div>
     </main>
   );
@@ -96,8 +114,7 @@ export function GuardOffline({ hist, now, children }: { hist: History | null; no
 
 /** Before the first read: only the price checks and the live gaps wait for the chain. Whether the
  * market is open, and when it opens, comes from the calendar (the contract read if it has landed,
- * else the bundled archive), so the verdict shows at once. The calendar, the archived gap chart, the
- * scripted run and the contracts need no RPC either. */
+ * else the bundled archive), so the verdict shows at once. */
 export function GuardSkeleton({ hist = null, now: given }: { hist?: History | null; now?: number } = {}) {
   const now = given ?? Math.floor(Date.now() / 1000);
   const [note, setNote] = useState("");
@@ -120,7 +137,7 @@ export function GuardSkeleton({ hist = null, now: given }: { hist?: History | nu
         </div>
         <GapHistory hist={null} now={now} live={null} />
         <Proof />
-        <Pipeline m={null} now={now} />
+        <Evidence />
       </div>
     </main>
   );
@@ -143,13 +160,10 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
       <div className="gd-verdict">
         <div className="hero-word">
           <span className="gd-mark" aria-hidden>{cur ? <ShieldCheck size={30} /> : <Moon size={28} />}</span>
-          <b>{cur ? "24/5 session open" : "US market closed"}</b>
+          <b>{cur ? "Checking prices" : "No price"}</b>
         </div>
-        <p className="guard-reason">{cur ? "Checking prices…" : closedDetail(next, now)}</p>
-        <div className="gd-acts">
-          <a className="gd-cta" href="#market">{cur ? "Buy sMAG7" : "Queue a buy"}</a>
-          <a className="text-link" href="#studio/proof">Proof center <ArrowRight size={15} aria-hidden /></a>
-        </div>
+        <p className="guard-reason">{cur ? "The market is open." : closedDetail(next, now)}</p>
+        <Acts />
       </div>
       <ul className="gd-checks" aria-label="Checking prices…">
         <li className={`gd-check ${cur ? "ok" : "off"} bare`}>
@@ -157,7 +171,7 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
           <span className="gd-k">US market</span>
           <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b>{cur && <small className="gd-note"> 24/5{"\u00a0"}· {nb(until(cur[1], now))}{"\u00a0"}left</small>}</span>
         </li>
-        {["Source gap", "Last confirmed"].map((k) => (
+        {["Largest gap", "Last confirmed"].map((k) => (
           <li key={k} className={"gd-check off" + (cur ? "" : " bare")}>
             <span className="gd-dot" role="img" aria-label="Checking">{TONE_ICON.off}</span>
             <span className="gd-k">{k}</span>
@@ -208,39 +222,49 @@ const TONE_ICON: Record<Tone, ReactNode> = {
   off: <Minus size={14} strokeWidth={3} />,
 };
 
-/** The verdict as an outcome: does an order fill now, and if not, what has to happen first. */
-function verdict(m: Market, now: number): MarketNotice {
-  const limitBps = gapLimit(now);
-  const notice = marketNotice(m, limitBps);
-  const n = m.nav;
-  const limit = `${limitBps / 100}%`;
-  switch (notice.state) {
-    case "paused":
-      return { ...notice, detail: "New buys are off until the vault resumes." };
-    case "closed":
-      return { ...notice, detail: closedDetail(Number(n.next_open ?? 0), now) };
-    case "open":
-      return { ...notice, title: "Orders fill now", detail: `All ${m.components.length} stocks priced within ${limit} by two sources.` };
+/** Why the guard gives no prices now: its error code, or 0. */
+export const reasonOf = (m: Market) => m.verdict?.reason ?? m.nav.blocked_by;
+/** The largest gap of the seven, or null when a stock has no two prices to compare. */
+const maxGap = (m: Market) => readable(m.verdict?.max_gap_bps ?? m.nav.max_gap_bps);
+const readable = (bps: number) => (bps < 10_000 ? bps : null);
+const gapText = (bps: number) => (readable(bps) === null ? "–" : `${(bps / 100).toFixed(2)}%`);
+
+/** What an app that asks the guard for the seven prices is told, in words. */
+function verdict(m: Market, now: number): { title: string; detail: string; tone: Tone; code: number } {
+  const code = reasonOf(m);
+  const limit = `${gapLimit(now) / 100}%`;
+  if (m.nav.state !== 0 || code === 4) return { title: "No price", detail: closedDetail(Number(m.nav.next_open ?? 0), now), tone: "off", code: 4 };
+  switch (code) {
+    case 0:
+      return { title: "Prices available", detail: `${m.components.length} stocks, each within ${limit} of a second source.`, tone: "ok", code };
+    case 5:
+      return { title: "No price", detail: `A price was not confirmed in the last ${MAX_AGE / 60} minutes.`, tone: "warn", code };
+    case 9:
+      return { title: "No price", detail: gapDetail(m, limit), tone: "warn", code };
+    case 19:
+      return { title: "No price", detail: `USDC is more than ${DOLLAR_LIMIT / 100}% off $1.`, tone: "warn", code };
+    case 24:
+      return { title: "No price", detail: "The calendar says open, but no price has moved yet.", tone: "warn", code };
+    default:
+      return { title: "No price", detail: "The price checks have not passed.", tone: "warn", code };
   }
-  const detail =
-    n.blocked_by === 20 ? "A price feed changed hands. Orders fill once it's restored."
-    : n.blocked_by === 19 ? `USDC is more than ${DOLLAR_LIMIT / 100}% off $1. Orders fill once it's back.`
-    : n.blocked_by === 5 ? "Waiting for a fresh price. Orders fill once one arrives."
-    : n.blocked_by === 9 && n.max_gap_bps > limitBps ? gapDetail(m, limit)
-    : "Waiting for the price checks. Orders fill once they pass.";
-  return { state: "held", title: "Orders on hold", detail };
 }
-/** While closed: when it opens, and which sources must agree then. Outside regular hours only Coinbase
- * and Binance vote, and both must agree (guard lib.rs:16-17); the reopening is normally 20:00. */
 function closedDetail(t: number, now: number) {
-  const opens = t > now ? `Opens ${nyTime(t).replace(" New York", "\u00a0New\u00a0York")} (in\u00a0${nb(until(t, now))}). ` : "";
-  const who = t > now && regularHours(t) ? "two of three sources agree" : "Coinbase and Binance agree";
-  return `${opens}Queued buys fill once ${who}.`;
+  const opens = t > now ? ` It opens ${nyTime(t).replace(" New York", "\u00a0New\u00a0York")} (in\u00a0${nb(until(t, now))}).` : "";
+  return `The US market is closed.${opens}`;
 }
 function gapDetail(m: Market, limit: string) {
-  const gap = `${(m.nav.max_gap_bps / 100).toFixed(2)}%`;
-  const stock = m.components.find((c) => c.gap_bps === m.nav.max_gap_bps);
-  return `${stock ? stock.symbol + " prices" : "Prices"} differ by ${gap} (limit ${limit}). Orders fill once back within ${limit}.`;
+  const worst = m.components.reduce((a, c) => (c.gap_bps > a.gap_bps ? c : a));
+  return `${worst.symbol} sources are ${gapText(worst.gap_bps)} apart, more than ${limit}.`;
+}
+/** The page's one yellow action, and the way to the evidence. */
+function Acts() {
+  return (
+    <div className="gd-acts">
+      <a className="gd-cta" href="#build">Use it in your contract</a>
+      <a className="text-link" href="#guard/proof">Check it yourself <ArrowRight size={15} aria-hidden /></a>
+    </div>
+  );
 }
 
 type Row = { k: string; v: string; of?: string; note?: string; tone: Tone; meter?: number; dot?: string };
@@ -248,43 +272,35 @@ type Row = { k: string; v: string; of?: string; note?: string; tone: Tone; meter
 function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   const n = m.nav;
   const limit = gapLimit(now);
-  const notice = verdict(m, now);
-  const gap = n.max_gap_bps;
-  const fresh = now - Number(n.oldest_check);
+  const { title, detail, tone: state, code } = verdict(m, now);
+  const gap = maxGap(m) ?? 0;
+  const fresh = now - Number(m.verdict?.oldest_confirmed ?? n.oldest_check);
   const d = m.dollar;
-  // Only checks that can fail are listed. While the market is closed the price checks do not run:
-  // they say so, with no reading and no meter.
-  // Closed, the price checks do not run: they show the last reading against its limit, greyed, with no meter.
+  // Only checks that can fail are listed. Closed, the price checks do not run: they show the last reading against its limit, greyed, with no meter.
   // Every fact is in the row's own text (touch has no tooltips).
   const checks: Row[] = [
     g.open
       ? { k: "US market", v: sessionPart(now), note: `24/5\u00a0· ${nb(until(Number(n.closes_at), now))}\u00a0left`, tone: "ok" }
       : { k: "US market", v: "Closed", tone: "off", dot: "Closed" },
     g.open
-      ? { k: "Source gap", v: `${(gap / 100).toFixed(2)}%`, of: `${limit / 100}%`, tone: g.gap, meter: gap / limit }
-      : { k: "Source gap", v: `${(gap / 100).toFixed(2)}%`, of: `${limit / 100}%`, note: "last check", tone: "off" },
+      ? { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: g.gap, meter: gap / limit }
+      : { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, note: "last check", tone: "off" },
     g.open
       ? { k: "Last confirmed", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, tone: g.fresh, meter: fresh / MAX_AGE }
       : { k: "Last confirmed", v: ageIn(fresh), note: "checked at open", tone: "off" },
   ];
-  if (d) checks.push({ k: "USDC vs $1", v: `${(d.depeg_bps / 100).toFixed(2)}%`, of: `${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT });
-  // A pause is the vault's own switch, not a price check: name it, so the verdict has a reason in the list.
-  if (notice.state === "paused") checks.unshift({ k: "Vault", v: "Paused", note: "new buys", tone: "bad" });
-  const state: Tone = notice.state === "open" ? "ok" : notice.state === "closed" ? "off" : notice.state === "paused" ? "bad" : "warn";
-  const big = notice.state === "open" ? <ShieldCheck size={30} /> : notice.state === "closed" ? <Moon size={28} /> : notice.state === "paused" ? <Pause size={28} /> : <Hourglass size={28} />;
+  if (d) checks.push({ k: "USDC", v: `$${(Number(d.price) / 1e8).toFixed(4)}`, of: `$1\u00a0±\u00a0${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT });
+  if (code === 24) checks[0] = { k: "US market", v: "No trades", tone: "bad" };
+  const big = state === "ok" ? <ShieldCheck size={30} /> : state === "off" ? <Moon size={28} /> : <Hourglass size={28} />;
   return (
-    <section className={`card hero gd-hero ${g.tone} ${g.paused ? "paused" : ""}`} data-state={state} aria-label="Price guard status">
+    <section className={`card hero gd-hero ${g.tone}`} data-state={state} aria-label="Price guard status">
       <div className="gd-verdict">
         <div className="hero-word">
           <span className="gd-mark" aria-hidden>{big}</span>
-          <b>{notice.title}</b>
+          <b>{title}</b>
         </div>
-        <p className="guard-reason">{notice.detail}</p>
-        {/* the page's one yellow action: buy when orders fill, otherwise practise while they wait */}
-        <div className="gd-acts">
-          {notice.state === "open" ? <a className="gd-cta" href="#market">Buy sMAG7</a> : notice.state === "paused" ? <a className="gd-cta" href="#demo">Practice</a> : <a className="gd-cta" href="#market">Queue a buy</a>}
-          <a className="text-link" href="#studio/proof">Proof center <ArrowRight size={15} aria-hidden /></a>
-        </div>
+        <p className="guard-reason">{detail}{code !== 0 && <> <code className="gd-code">Error {code} · {ERRORS[code] ?? "Unknown"}</code></>}</p>
+        <Acts />
       </div>
       <ul className="gd-checks" aria-label="Guard checks">
         {checks.map((c) => (
@@ -447,9 +463,9 @@ function ymdAfter(y: number, m: number, d: number, n: number): [number, number, 
 /* ---------- each stock's price gap now ---------- */
 function GapNow({ m, now }: { m: Market; now: number }) {
   const [prices, setPrices] = useState(false);
-  const closed = isClosed(m.nav);
+  const closed = m.nav.state !== 0 || reasonOf(m) === 4;
   const limit = gapLimit(now);
-  const scale = Math.max(limit * 1.5, ...m.components.map((c) => c.gap_bps));
+  const scale = Math.max(limit * 1.5, ...m.components.map((c) => readable(c.gap_bps) ?? 0));
   const limitAt = `${(limit / scale) * 100}%`;
   const src = m.sources;
   // The pair of sources most stocks are priced by; only a stock priced by another pair names its own.
@@ -474,11 +490,10 @@ function GapNow({ m, now }: { m: Market; now: number }) {
           {prices ? "Show gap bars" : "Compare source prices"}
         </button>
       } />
-      {/* In regular hours all three vote and the middle price is used; at other times Arbitrum has no vote. */}
       {shared && (
         <p className="gd-sub">
           {closed && <>Last prices · </>}{SOURCE[shared.price]} vs {SOURCE[shared.check]}
-          {shared.spare !== undefined && !closed && regularHours(now) && <> · middle of three</>}
+          {shared.spare === 2 && !closed && !regularHours(now) && <> · Arbitrum rests until 09:30</>}
         </p>
       )}
       {prices ? (
@@ -497,7 +512,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
           const other = differs(i);
           const f = Math.min(1, c.gap_bps / scale);
           const tone = over ? "bad" : c.gap_bps > limit / 2 ? "warm" : "ok";
-          const note = over ? "Held" : other && p ? `${SOURCE[p.price]} vs ${SOURCE[p.check]}` : null;
+          const note = over ? "No price" : other && p ? `${SOURCE[p.price]} vs ${SOURCE[p.check]}` : null;
           return (
             <div key={c.symbol} className={"gap-row" + (note && !prices ? " noted" : "")} aria-label={NAMES[c.symbol]} role="group">
               {!prices && <Badge sym={c.symbol} size={26} />}
@@ -511,7 +526,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
                   <i style={{ left: limitAt }} />
                 </span>
               </>}
-              <b className={`gap-val ${tone}`}>{(c.gap_bps / 100).toFixed(2)}%</b>
+              <b className={`gap-val ${tone}`}>{gapText(c.gap_bps)}</b>
               {note && !prices && <small className={"gd-row-note" + (over ? " bad" : "")}>{note}</small>}
             </div>
           );
@@ -527,11 +542,10 @@ function Sources() {
   return (
     <div className="gd-srcs">
       <dl aria-label="Price sources">
-        <div><dt>Coinbase</dt><dd>its stock tokens on Base, via Chainlink</dd></div>
-        <div><dt>Binance</dt><dd>its stock-token market, in USDT</dd></div>
-        <div><dt>Arbitrum</dt><dd>Chainlink's US stock feed, regular hours only</dd></div>
+        <div><dt>Coinbase</dt><dd>signed by Chainlink's nodes on Base</dd></div>
+        <div><dt>Arbitrum</dt><dd>signed by Chainlink's nodes, regular hours</dd></div>
+        <div><dt>Binance</dt><dd>not signed: confirms or blocks, never the price</dd></div>
       </dl>
-      <p>{RELAYER_KEYS === 1 ? "One relayer, run by us, copies all three." : "Three relayer keys, one per source, all run by us, copy them."}</p>
     </div>
   );
 }
@@ -626,9 +640,9 @@ function GapHistory({ hist: given, now, live }: { hist: History | null; now: num
 
 /** A card that starts folded: its header carries the summary, the detail opens on demand. The summary
  * is named by its visible text (title and headline), so the spoken name matches what is shown. */
-function Fold({ head, children, className = "" }: { head: ReactNode; children: ReactNode; className?: string }) {
+function Fold({ head, children, className = "", id, open }: { head: ReactNode; children: ReactNode; className?: string; id?: string; open?: boolean }) {
   return (
-    <details className={"card fold " + className}>
+    <details className={"card fold " + className} id={id} open={open}>
       <summary>
         {head}
         <ChevronDown size={18} className="fold-chev" aria-hidden />
@@ -639,34 +653,27 @@ function Fold({ head, children, className = "" }: { head: ReactNode; children: R
 }
 
 /* ---------- the guard tested on-chain (npm run scenarios) ---------- */
-// What each step did is its label (stepLabel.ts); the outcome is the icon.
-
-type Outcome = { icon: ReactNode; tone: string; word: string };
+type Outcome = { icon: ReactNode; tone: string };
 function outcome(got: string): Outcome {
-  if (got.startsWith("held")) return { icon: <Pause size={16} />, tone: "o", word: "Held" };
-  if (got.startsWith("filled")) return { icon: <Check size={16} />, tone: "g", word: "Filled" };
-  if (got.startsWith("skipped")) return { icon: <SkipForward size={16} />, tone: "m", word: "Skipped" };
-  if (got.startsWith("refunded")) return { icon: <Undo2 size={16} />, tone: "o", word: "Refunded" };
-  return { icon: <Ban size={16} />, tone: "r", word: "Refused" };
+  if (got.startsWith("fills") || got.startsWith("the other")) return { icon: <Check size={16} />, tone: "g" };
+  if (got.startsWith("waits")) return { icon: <Pause size={16} />, tone: "o" };
+  if (got.startsWith("refunded")) return { icon: <Undo2 size={16} />, tone: "o" };
+  return { icon: <Ban size={16} />, tone: "r" };
 }
+const sentence = (s: string) => { const t = s.trim(); return t[0].toUpperCase() + t.slice(1); };
 
-function Proof() {
+function Proof({ open = false }: { open?: boolean }) {
   const steps = scenarios.steps;
   const ok = steps.filter((s) => s.ok).length;
-  // Steps that filled only because Arbitrum votes in regular hours: outside them they would wait.
-  const regular = steps.flatMap((s, i) => (/regular hours/.test(s.step) && s.got.startsWith("filled") ? [i + 1] : []));
-  const tally = new Map<string, { n: number; o: Outcome }>(["Filled", "Held", "Refunded", "Refused", "Skipped"].map((w) => [w, { n: 0, o: outcome(w.toLowerCase()) }]));
-  for (const st of steps) {
-    const o = outcome(st.got);
-    tally.set(o.word, { n: (tally.get(o.word)?.n ?? 0) + 1, o });
-  }
   return (
     <Fold
       className="gd-proof"
+      id="g-tests"
+      open={open}
       head={
         <Head
           icon={<FlaskConical size={18} />}
-          title="Tested on-chain"
+          title="Broken on purpose"
           right={
             <span className={"gd-pass" + (ok === steps.length ? "" : " bad")}>
               {ok === steps.length ? <Check size={15} strokeWidth={3} /> : <X size={15} strokeWidth={3} />}
@@ -678,31 +685,19 @@ function Proof() {
     >
       <div className="gd-proof-top">
         <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer">
-          Scripted guard · {nyTime(Date.parse(scenarios.ranAt) / 1000, { date: true })} <ExternalLink size={14} />
+          Test copy, invented prices · {nyTime(Date.parse(scenarios.ranAt) / 1000, { date: true })} <ExternalLink size={14} />
         </a>
-        <span className="gd-tally" aria-label={[...tally].filter(([, t]) => t.n).map(([w, t]) => `${t.n} ${w}`).join(", ")}>
-          {[...tally].filter(([, t]) => t.n).map(([w, t]) => (
-            <span key={w} className={t.o.tone}>
-              {t.o.icon}
-              <b>{t.n}</b> {w}
-            </span>
-          ))}
-        </span>
       </div>
-      {regular.length > 0 && regularHours(Date.parse(scenarios.ranAt) / 1000) && (
-        <p className="gd-sub gd-proof-note">Run in regular hours. Outside them, steps {regular.join(" and ")} wait.</p>
-      )}
       <ol className="proof">
         {steps.map((st, i) => {
           const o = outcome(st.got);
-          const want = outcome(st.expect);
           const body = (
             <>
               <span className="proof-n">{i + 1}</span>
               <span className={`proof-ico ${o.tone}`}>{o.icon}</span>
-              <b>{stepLabel(st) ?? st.step.trim()}</b>
+              <b>{sentence(st.scene)}</b>
               <small className="proof-er">
-                <span>Expected {want.word.toLowerCase()}</span> → <span className={st.ok ? "hit" : "miss"}>{o.word} {st.ok ? <Check size={13} strokeWidth={3} aria-label="as expected" /> : <X size={13} strokeWidth={3} aria-label="not as expected" />}</span>
+                <span className={st.ok ? "hit" : "miss"}>{sentence(st.got)} {!st.ok && <X size={13} strokeWidth={3} aria-label="not as expected" />}</span>
               </small>
               {st.tx ? <ArrowUpRight size={15} className="proof-go" aria-label="Transaction" /> : null}
             </>
@@ -720,74 +715,6 @@ function Proof() {
           );
         })}
       </ol>
-    </Fold>
-  );
-}
-
-/* ---------- how it is built ---------- */
-function Pipeline({ m, now }: { m: Market | null; now: number }) {
-  const rows: [ReactNode, string, string][] = [
-    [<Clock size={16} />, "Market clock", C.clock],
-    [<Radio size={16} />, "Coinbase prices", C.indexRelay],
-    [<Radio size={16} />, "Binance prices", C.backupRelay],
-    [<Scale size={16} />, "Arbitrum prices", C.checkRelay],
-    [<ShieldCheck size={16} />, "Price guard", C.guard],
-    [<OrbitIcon size={16} />, "Vault · sMAG7", C.vault],
-    [<CircleDollarSign size={16} />, "USDC · Circle", C.usd],
-    [<Landmark size={16} />, "NavFeed · lenders", BLEND.navfeed],
-  ];
-  const limit = `${gapLimit(now) / 100}%`;
-  // The diagram says what the contract does (guard lib.rs:10-17): three sources, but the vote depends on the hour.
-  return (
-    <Fold className="gd-how" head={<Head icon={<Server size={18} />} title="How it works" />}>
-      <div className="pipe" role="img" aria-label={`Coinbase, Binance and Arbitrum prices, copied to Stellar by ${RELAYER_KEYS === 1 ? "one relayer" : "three relayer keys"}, then checked by the price guard before an order fills`}>
-        <div className="pipe-src">
-          {SOURCE.slice(0, 3).map((s, k) => (
-            <div key={s} className="node src">
-              <b>{s}</b>
-              {k === 2 && <small>regular hours</small>}
-            </div>
-          ))}
-        </div>
-        <div className="pipe-arrow">
-          <i />
-        </div>
-        <div className="node relay">
-          <Server size={18} />
-          <span>{m ? <>{RELAYER_LABEL} · {ageIn(now - Number(m.nav.oldest_check))}{"\u00a0"}ago</> : RELAYER_LABEL}</span>
-        </div>
-        <div className="pipe-arrow">
-          <i />
-        </div>
-        <div className="node guard3">
-          <span><Clock size={22} /><small>Open</small></span>
-          <span><Scale size={22} /><small>2 agree</small></span>
-          <span><Timer size={22} /><small>+{FILL_DELAY}{"\u00a0"}s</small></span>
-        </div>
-        <div className="pipe-arrow">
-          <i />
-        </div>
-        <div className="node fill-node">
-          <Check size={22} />
-        </div>
-      </div>
-      <ol className="gd-rules">
-        <li><Clock size={16} aria-hidden /><span><b>24/5 session open.</b> Read from the calendar contract.</span></li>
-        <li><Scale size={16} aria-hidden /><span><b>Two sources within {limit}.</b> In regular hours the middle of the three prices is used and another must agree; at other times Coinbase and Binance both.</span></li>
-        <li><Timer size={16} aria-hidden /><span><b>A price confirmed {FILL_DELAY}{"\u00a0"}s or more after the order.</b> It fills at that price.</span></li>
-      </ol>
-      <ul className="contracts">
-        {rows.map(([icon, name, id]) => (
-          <li key={id}>
-            <a href={contractUrl(id)} target="_blank" rel="noreferrer">
-              {icon}
-              <span>{name}</span>
-              <code>{id.slice(0, 4)}…{id.slice(-4)}</code>
-              <ExternalLink size={14} />
-            </a>
-          </li>
-        ))}
-      </ul>
     </Fold>
   );
 }

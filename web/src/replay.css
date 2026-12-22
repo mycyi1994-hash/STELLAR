@@ -1,0 +1,89 @@
+/* The replay of real price incidents (Home and Guard). Theme tokens only, so it works light and dark. */
+.rp { --rp-signed: var(--accent); display: grid; gap: 14px; min-width: 0; color: var(--text); background: var(--panel); border: 1px solid var(--hair); border-radius: 22px; padding: 18px 20px; font-size: 14px; }
+.rp button { font: inherit; color: inherit; cursor: pointer; }
+.rp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 12px; background: var(--soft); }
+.rp-tabs button { min-height: 36px; padding: 0 4px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.rp-tabs button:hover { color: var(--text); }
+.rp-tabs button[aria-pressed="true"] { background: var(--panel); color: var(--text); box-shadow: 0 1px 4px #0000001f; }
+:root:not([data-theme="light"]) .rp-tabs button[aria-pressed="true"] { background: #ffffff17; box-shadow: none; }
+.rp > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.rp > header > div { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rp > header b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.rp > header span { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-play { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; min-width: 96px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--cta); font-weight: 800; }
+.rp .rp-play { color: var(--cta-ink); }
+.rp-play:disabled { opacity: .7; cursor: default; }
+.rp-line { margin: -8px 0 0; color: var(--muted); line-height: 1.5; }
+.rp-chart { width: 100%; height: 150px; display: block; overflow: visible; }
+.rp-chart path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.rp-signed { stroke: var(--rp-signed); stroke-width: 2.5; }
+.rp-seen { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.rp-chart .dim { opacity: .28; }
+.rp-chart line { vector-effect: non-scaling-stroke; }
+.rp-now { stroke: var(--line-strong, var(--line)); stroke-width: 1; }
+.rp-gap { stroke: var(--text); stroke-width: 3; }
+.rp-steps { display: grid; gap: 6px; }
+.rp-steps button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; background: none; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.rp-steps small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rp-steps button:hover { border-color: var(--muted); }
+.rp-steps button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.rp-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+.rp-prices dt { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.rp-prices dt i { width: 14px; height: 0; border-top: 3px solid var(--rp-signed); }
+.rp-prices dt i.seen { border-top: 2px dashed var(--muted); }
+.rp-prices dd { margin: 2px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.rp-prices .rp-note { display: flex; align-items: center; gap: 5px; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.rp-prices .rp-note svg { color: var(--green-ink); }
+.rp-verdict { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--hair); }
+.rp-verdict span { display: grid; gap: 1px; }
+.rp-verdict b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
+.rp-verdict small { color: var(--muted); font-size: 13px; }
+.rp-verdict svg { flex: none; }
+.rp-verdict.no { background: var(--danger-bg); border-color: var(--danger-line); }
+.rp-verdict.no svg, .rp-verdict.no b { color: var(--danger-ink); }
+.rp-verdict.yes { background: color-mix(in srgb, var(--green) 12%, transparent); border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+.rp-verdict.yes svg, .rp-verdict.yes b { color: var(--green-ink); }
+.rp-verdict.wait svg { color: var(--muted); animation: rp-wait 1.2s ease-in-out 8; }
+@keyframes rp-wait { 50% { opacity: .35; } }
+.rp-retry { margin-left: auto; min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; }
+.rp-loan { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 10px; align-items: center; }
+.rp-loan-t { font-weight: 600; line-height: 1.35; }
+.rp-loan div { display: grid; gap: 1px; }
+.rp-loan small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.rp-loan b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+.rp-loan b.bad { color: var(--danger-ink); }
+.rp-loan b.good { color: var(--green-ink); }
+.rp-foot { margin: 0; padding-top: 12px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 12px; line-height: 1.5; }
+.rp-foot a { color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.rp-foot a:hover { text-decoration: underline; }
+.rp-foot svg { vertical-align: -2px; }
+/* where the player will be while its data loads, at its final height */
+.rp-wait { min-height: 594px; }
+@media (pointer: coarse) { .rp-tabs button, .rp-steps button, .rp-play { min-height: 44px; } }
+@media (max-width: 520px) {
+  .rp { padding: 16px 14px; gap: 12px; }
+  .rp-chart { height: 126px; }
+  .rp-tabs button { font-size: 12.5px; }
+  .rp-steps button { flex-direction: column; gap: 0; padding: 4px; }
+  .rp-loan { grid-template-columns: 1fr 1fr; }
+  .rp-loan-t { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .rp-verdict.wait svg { animation: none; } }
+
+/* "Fake a price" */
+.fg { display: grid; gap: 14px; min-width: 0; padding: 22px; border: 1px solid var(--hair); border-radius: 22px; background: var(--panel); color: var(--text); box-shadow: 0 30px 80px var(--card-shadow); }
+.fg-wait { min-height: 262px; }
+.fg-report { display: flex; align-items: center; gap: 12px; }
+.fg-report svg { color: var(--green-ink); flex: none; }
+.fg-report span, .fg-tries button { display: grid; gap: 1px; }
+.fg-report b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fg small { color: var(--muted); font-size: 13px; }
+.fg-tries { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fg-tries button { min-height: 68px; padding: 10px 12px; text-align: left; align-content: center; border: 1px solid var(--line); border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.fg-tries button:hover { border-color: var(--muted); }
+.fg-tries button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.fg-tries b { font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fg-link { margin-left: auto; display: grid; place-content: center; width: 36px; height: 36px; border-radius: 10px; color: var(--muted); }
+.fg-link:hover { color: var(--text); background: var(--soft); }
+.rp-verdict .fg-link svg { color: inherit; animation: none; }
+@media (max-width: 520px) { .fg { padding: 16px 14px; } .fg-tries b { font-size: 15px; } .fg-tries button { padding: 8px 10px; } .fg-tries small { font-size: 12px; } }

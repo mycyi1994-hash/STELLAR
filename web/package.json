@@ -6,8 +6,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "e2e": "playwright test",
-    "video": "node scripts/video.mjs"
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "2.8.0",

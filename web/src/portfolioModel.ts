@@ -89,6 +89,24 @@ export function worth(h: Holdings, loan: Loan | null, nav: bigint): Worth {
   return { shares, posted, assets, total: assets - debt, debt, parts };
 }
 
+/**
+ * What to pay back and how much sMAG7 to take home, out of `cash`. The debt grows every second, and a
+ * transaction lands some seconds after it was simulated. If the simulation cleared the debt and the
+ * transaction does not, Blend needs a price the transaction did not say it would read, and all of it
+ * fails. So either pay enough to clear the debt whenever it lands (Blend refunds the excess), or
+ * clearly less than all of it, which leaves a sliver of debt and of sMAG7 behind.
+ */
+export function repayPlan(loan: { debt: bigint; cash: bigint; collateral: bigint }, price: bigint, live: boolean) {
+  const soon = loan.debt > 0n ? loan.debt + loan.debt / 1000n + 1n : 0n;
+  if (loan.cash >= soon) return { pay: soon, take: loan.collateral };
+  const most = loan.debt - loan.debt / 100_000n - 100n;
+  const pay = loan.cash < most ? loan.cash : most > 0n ? most : 0n;
+  // Taking collateral needs a price. Blend rounds the collateral it burns up, so keep 0.001 sMAG7 at least.
+  const need = ((soon - pay) * 100_000_000n * 3n) / price + 1n;
+  const keep = live ? (need > 10_000n ? need : 10_000n) : loan.collateral;
+  return { pay, take: loan.collateral > keep ? loan.collateral - keep : 0n };
+}
+
 /* ---------- activity: one row per trade ---------- */
 export type Row =
   | { kind: "trade"; state: "queued" | "open" | "filled" | "cancelled" | "refunded"; a: Activity; order: Activity | null }

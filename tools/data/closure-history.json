@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-20T13:06:37.000Z",
+ "generated": "2026-12-22T04:11:39.000Z",
  "command": "npm run closures",
  "sources": {
   "reopenGap": "Chainlink tokenized-stock NAV feeds (Coinbase) on Base mainnet, every round of the current phase",
@@ -12,60 +12,60 @@
   "underMark": "reopen gap minus the 24/7 low: how far below the reopening level a lender marking to the 24/7 price would have marked the collateral, at worst",
   "overMark": "24/7 high minus the reopen gap",
   "ownMove": "Binance's own equal-weight move from the close to its last minute before the reopening (no basis)",
-  "cushion": "Blend counts sMAG7 at 50% and USDC debt at 1/0.95, so a loan at the limit is 47.5% of collateral and stays covered through a fall of 52.5%"
+  "cushion": "Blend counts sMAG7 and a stock at 50% and USDC debt at 1/0.95, so a loan at the limit is 47.5% of collateral and stays covered through a fall of 52.5%"
  },
  "window": {
   "from": "2026-08-05T21:31:53.000Z",
-  "to": "2026-12-18T16:28:24.000Z",
+  "to": "2026-12-21T20:44:14.000Z",
   "phases": {
    "AAPL": {
     "phase": "2",
-    "rounds": 752,
+    "rounds": 759,
     "first": "2026-08-05T21:31:53.000Z",
-    "last": "2026-12-18T16:28:24.000Z"
+    "last": "2026-12-21T20:44:14.000Z"
    },
    "MSFT": {
     "phase": "2",
-    "rounds": 1094,
+    "rounds": 1104,
     "first": "2026-08-05T21:20:57.000Z",
-    "last": "2026-12-18T19:52:27.000Z"
+    "last": "2026-12-22T03:39:54.000Z"
    },
    "NVDA": {
     "phase": "2",
-    "rounds": 2719,
+    "rounds": 2760,
     "first": "2026-08-05T21:21:25.000Z",
-    "last": "2026-12-19T00:53:25.000Z"
+    "last": "2026-12-22T04:03:12.000Z"
    },
    "AMZN": {
     "phase": "2",
-    "rounds": 1261,
+    "rounds": 1269,
     "first": "2026-08-05T21:20:57.000Z",
-    "last": "2026-12-18T23:02:13.000Z"
+    "last": "2026-12-21T20:55:25.000Z"
    },
    "META": {
     "phase": "2",
-    "rounds": 1925,
+    "rounds": 1943,
     "first": "2026-08-05T21:21:23.000Z",
-    "last": "2026-12-18T20:51:18.000Z"
+    "last": "2026-12-22T01:38:38.000Z"
    },
    "TSLA": {
     "phase": "2",
-    "rounds": 2134,
+    "rounds": 2155,
     "first": "2026-08-05T21:21:57.000Z",
-    "last": "2026-12-18T20:55:21.000Z"
+    "last": "2026-12-21T20:49:19.000Z"
    },
    "GOOGL": {
     "phase": "2",
-    "rounds": 1271,
+    "rounds": 1291,
     "first": "2026-08-05T21:20:57.000Z",
-    "last": "2026-12-18T23:02:39.000Z"
+    "last": "2026-12-22T02:57:59.000Z"
    }
   }
  },
  "summary": {
-  "closures": 20,
+  "closures": 21,
   "reopenGap": {
-   "medianAbs": 0.0031404616761910786,
+   "medianAbs": 0.0030330832100967336,
    "maxAbs": 0.017135127941108306,
    "maxAbsAt": "2026-11-21T01:00:00.000Z",
    "worstNegative": -0.009583262020945695,
@@ -79,7 +79,7 @@
   },
   "cushion": 0.525,
   "binance": {
-   "closures": 20,
+   "closures": 21,
    "worstLow": {
     "index": -0.015241533219883927,
     "at": "2026-11-14T20:55:00.000Z",
@@ -104,15 +104,15 @@
    "underMarkOver2pct": 2,
    "overMarkOver1pct": 2,
    "overMarkOver2pct": 0,
-   "medianAbsBasisAtClose": 0.0012304639000384873,
+   "medianAbsBasisAtClose": 0.0012370636196007106,
    "direction": {
-    "closures": 20,
-    "binanceOwnMoveHits": 19,
-    "lastVsNavHits": 19,
-    "coverageOwnMove": 1.180883336001002,
-    "coverageLastVsNav": 1.293497538130417,
-    "medianAbsErrorWithheld": 0.0031404616761910786,
-    "medianAbsErrorLast247": 0.00110758128751839,
+    "closures": 21,
+    "binanceOwnMoveHits": 20,
+    "lastVsNavHits": 20,
+    "coverageOwnMove": 1.181256551630649,
+    "coverageLastVsNav": 1.2935937497258314,
+    "medianAbsErrorWithheld": 0.0030330832100967336,
+    "medianAbsErrorLast247": 0.0009578323144555803,
     "closer247": 16
    },
    "liquidations": {
@@ -140,42 +140,42 @@
    "volumeUsd": {
     "perStock": {
      "AAPL": {
-      "median": 794368.9804250007,
+      "median": 644880.8189400001,
       "min": 148016.88512,
       "max": 1837304.8873699976
      },
      "MSFT": {
-      "median": 122628.38236500003,
+      "median": 120346.78962000017,
       "min": 38709.59899999999,
       "max": 857890.8051399998
      },
      "NVDA": {
-      "median": 4307941.487445001,
+      "median": 4309143.350210003,
       "min": 875711.3160200015,
       "max": 71590221.03384027
      },
      "AMZN": {
-      "median": 126888.12107499989,
+      "median": 121539.35397999999,
       "min": 28706.938029999983,
       "max": 385965.5698000002
      },
      "META": {
-      "median": 188523.154025,
-      "min": 28383.88286000002,
+      "median": 181727.30516999983,
+      "min": 24625.88227,
       "max": 1278937.3750499974
      },
      "TSLA": {
-      "median": 1057549.1753999996,
+      "median": 1030497.2769799988,
       "min": 470603.1797000001,
       "max": 8732880.449339999
      },
      "GOOGL": {
-      "median": 1120955.752245,
+      "median": 1128588.938350002,
       "min": 305100.63936999976,
       "max": 12891499.165070001
      }
     },
-    "indexMedian": 9532975.671474993,
+    "indexMedian": 10490851.48068999,
     "indexMin": 2891183.9720099964
    }
   }
@@ -3360,17 +3360,176 @@
     "overMark": 0.002706,
     "lastError": 0.000597
    }
+  },
+  {
+   "closesAt": "2026-12-19T01:00:00.000Z",
+   "reopensAt": "2026-12-21T01:00:00.000Z",
+   "hours": 48,
+   "kind": "weekend",
+   "lastDay": "2026-12-18",
+   "nextDay": "2026-12-21",
+   "days": [
+    "2026-12-19",
+    "2026-12-20"
+   ],
+   "coinbase": {
+    "oldestPriceBeforeCloseAgeS": 30696,
+    "allSevenRepricedAfterS": 45,
+    "before": {
+     "AAPL": {
+      "round": "36893488147419103984",
+      "answer": "33795652524",
+      "updatedAt": 1797611304
+     },
+     "MSFT": {
+      "round": "36893488147419104326",
+      "answer": "45341064912",
+      "updatedAt": 1797623547
+     },
+     "NVDA": {
+      "round": "36893488147419105951",
+      "answer": "14202090759",
+      "updatedAt": 1797641605
+     },
+     "AMZN": {
+      "round": "36893488147419104493",
+      "answer": "26585400000",
+      "updatedAt": 1797634933
+     },
+     "META": {
+      "round": "36893488147419105157",
+      "answer": "71176227545",
+      "updatedAt": 1797627078
+     },
+     "TSLA": {
+      "round": "36893488147419105366",
+      "answer": "39329800000",
+      "updatedAt": 1797627321
+     },
+     "GOOGL": {
+      "round": "36893488147419104503",
+      "answer": "28406555019",
+      "updatedAt": 1797634959
+     }
+    },
+    "after": {
+     "AAPL": {
+      "round": "36893488147419103985",
+      "answer": "33873984390",
+      "updatedAt": 1797814834
+     },
+     "MSFT": {
+      "round": "36893488147419104327",
+      "answer": "45496598874",
+      "updatedAt": 1797814830
+     },
+     "NVDA": {
+      "round": "36893488147419105952",
+      "answer": "13994824322",
+      "updatedAt": 1797814817
+     },
+     "AMZN": {
+      "round": "36893488147419104494",
+      "answer": "26588421773",
+      "updatedAt": 1797814845
+     },
+     "META": {
+      "round": "36893488147419105158",
+      "answer": "71372775111",
+      "updatedAt": 1797814819
+     },
+     "TSLA": {
+      "round": "36893488147419105367",
+      "answer": "39367480127",
+      "updatedAt": 1797814822
+     },
+     "GOOGL": {
+      "round": "36893488147419104504",
+      "answer": "28525730124",
+      "updatedAt": 1797814819
+     }
+    }
+   },
+   "gap": {
+    "index": -0.000117,
+    "stocks": {
+     "AAPL": 0.002318,
+     "MSFT": 0.00343,
+     "NVDA": -0.014594,
+     "AMZN": 0.000114,
+     "META": 0.002761,
+     "TSLA": 0.000958,
+     "GOOGL": 0.004195
+    }
+   },
+   "binance": {
+    "atClose": 0.001791,
+    "low": {
+     "index": -0.003282,
+     "at": "2026-12-20T22:38:00.000Z",
+     "stocks": {
+      "AAPL": 0.002969,
+      "MSFT": 0.000572,
+      "NVDA": -0.020144,
+      "AMZN": -0.00246,
+      "META": 0.000292,
+      "TSLA": -0.005589,
+      "GOOGL": 0.001389
+     }
+    },
+    "high": {
+     "index": 0.004327,
+     "at": "2026-12-19T14:19:00.000Z",
+     "stocks": {
+      "AAPL": 0.008118,
+      "MSFT": 0.004917,
+      "NVDA": -0.003809,
+      "AMZN": 0.005401,
+      "META": 0.005181,
+      "TSLA": 0.002929,
+      "GOOGL": 0.007549
+     }
+    },
+    "last": {
+     "index": -0.000779,
+     "at": "2026-12-21T01:00:00.000Z"
+    },
+    "ownMove": -0.002574,
+    "volumeUsd": {
+     "AAPL": 435277,
+     "MSFT": 94145,
+     "NVDA": 8730005,
+     "AMZN": 41963,
+     "META": 24626,
+     "TSLA": 600118,
+     "GOOGL": 2446325
+    },
+    "trades": {
+     "AAPL": 6033,
+     "MSFT": 1121,
+     "NVDA": 95026,
+     "AMZN": 1046,
+     "META": 956,
+     "TSLA": 10032,
+     "GOOGL": 14777
+    }
+   },
+   "diff": {
+    "underMark": 0.003165,
+    "overMark": 0.004443,
+    "lastError": -0.000662
+   }
   }
  ],
  "proxy": {
   "source": "Yahoo Finance chart API, daily bars (split-adjusted open and close; dividends not removed)",
   "label": "Proxy, not Orbit7's closure: previous regular close to next regular open, which also holds the Friday 16:00-20:00 after-hours and the Sunday-night and Monday pre-market hours that Orbit7's 24/5 feeds price. An upper estimate of the gap Orbit7 withholds through, not a bound.",
   "summary": {
-   "closures": 801,
+   "closures": 802,
    "from": "2012-05-18",
-   "to": "2026-12-14",
-   "medianAbs": 0.004896113924629709,
-   "p99Abs": 0.048797723146847764,
+   "to": "2026-12-21",
+   "medianAbs": 0.004909508283290144,
+   "p99Abs": 0.04874046359492701,
    "maxAbs": 0.11368422750171199,
    "worst5": [
     {
@@ -3435,10 +3594,54 @@
     "nextOpen": "2020-09-08"
    }
   },
+  "worstNights": [
+   {
+    "symbol": "META",
+    "gap": -0.245263,
+    "lastClose": "2022-10-26",
+    "nextOpen": "2022-10-27"
+   },
+   {
+    "symbol": "NVDA",
+    "gap": -0.193043,
+    "lastClose": "2018-11-15",
+    "nextOpen": "2018-11-16"
+   },
+   {
+    "symbol": "TSLA",
+    "gap": -0.148977,
+    "lastClose": "2020-09-04",
+    "nextOpen": "2020-09-08"
+   },
+   {
+    "symbol": "AAPL",
+    "gap": -0.129582,
+    "lastClose": "2020-03-13",
+    "nextOpen": "2020-03-16"
+   },
+   {
+    "symbol": "MSFT",
+    "gap": -0.118554,
+    "lastClose": "2020-03-13",
+    "nextOpen": "2020-03-16"
+   },
+   {
+    "symbol": "AMZN",
+    "gap": -0.11761,
+    "lastClose": "2022-10-27",
+    "nextOpen": "2022-10-28"
+   },
+   {
+    "symbol": "GOOGL",
+    "gap": -0.116993,
+    "lastClose": "2026-10-28",
+    "nextOpen": "2026-10-29"
+   }
+  ],
   "overlapWithExact": {
-   "closures": 20,
-   "medianAbsDaily": 0.005280288543697982,
-   "medianAbsExact": 0.0031404616761910786,
+   "closures": 21,
+   "medianAbsDaily": 0.0053368294960773255,
+   "medianAbsExact": 0.0030330832100967336,
    "rows": [
     {
      "lastClose": "2026-08-07",
@@ -3539,6 +3742,11 @@
      "lastClose": "2026-12-11",
      "daily": 0.004821,
      "exact": 0.003248
+    },
+    {
+     "lastClose": "2026-12-18",
+     "daily": 0.019345,
+     "exact": -0.000117
     }
    ]
   },
@@ -15556,6 +15764,21 @@
      "META": 0.00032,
      "TSLA": 0.022711,
      "GOOGL": 0.004277
+    }
+   },
+   {
+    "lastClose": "2026-12-18",
+    "nextOpen": "2026-12-21",
+    "days": 3,
+    "index": 0.019345,
+    "stocks": {
+     "AAPL": -0.004619,
+     "MSFT": 0.018578,
+     "NVDA": 0.026908,
+     "AMZN": 0.013163,
+     "META": 0.017713,
+     "TSLA": 0.021051,
+     "GOOGL": 0.042621
     }
    }
   ]

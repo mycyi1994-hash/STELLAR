@@ -7,7 +7,7 @@ export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
 export const FILL_DELAY = DEPLOY.config.fill_delay;
 /** The guard's gap limit: the price used and the source that agrees must be this close, at every hour. */
 export const MAX_GAP = DEPLOY.guard.max_gap_bps;
-/** Source names in the guard's order: 0 primary, 1 backup, 2 check, 3 none. */
+/** Source names in the guard's order: 0 primary, 1 witness, 2 check, 3 none. */
 export const SOURCE = ["Coinbase", "Binance", "Arbitrum", "—"] as const;
 /** Whether `t` is in regular NYSE hours (09:30 to 16:00 New York, Monday to Friday). Holidays and
  * early closes need no check here: the guard only asks while the market clock says open, and an
@@ -135,11 +135,9 @@ export function gapSeries(h: History): number[] {
       const c = h.checks[s][i];
       let g: number;
       if (h.backups) {
-        // The guard's rule (vote.ts): the median of three votes, the first of two, and its gap to the
-        // nearest other vote. Binance votes within an hour of its last trade, Arbitrum in regular
-        // hours only. One vote: shown over the limit, as the guard holds.
-        const b = h.backups[s][i];
-        const v = vote([p, b ?? 0, c ?? 0], [true, !!b, regular && !!c], gapLimit());
+        // The guard's rule (vote.ts). Binance votes within an hour of its last trade, Arbitrum in
+        // regular hours only. One vote: shown over the limit, as the guard holds.
+        const v = vote([p, h.backups[s][i], regular && c ? c : null], gapLimit());
         g = v.reason === 5 ? limit * 1.5 : v.gap / 1e4;
       } else {
         g = c ? gap(p, c) : 0;

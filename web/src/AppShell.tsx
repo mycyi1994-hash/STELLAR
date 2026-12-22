@@ -1,18 +1,18 @@
 // What an app tab shows while its code loads: the real header and tab bar (from the first chunk), and
 // two quiet placeholders. No data: the tab's own skeleton replaces this as soon as it runs.
-import { Layers, Shapes, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { Code2, Layers, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 
 const TABS = [
-  { id: "market", label: "Market", icon: <TrendingUp size={20} /> },
-  { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
   { id: "guard", label: "Guard", icon: <ShieldCheck size={20} /> },
+  { id: "build", label: "Build", icon: <Code2 size={20} /> },
+  { id: "market", label: "Index", icon: <TrendingUp size={20} /> },
+  { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
   { id: "pool", label: "Pool", icon: <Layers size={20} /> },
-  { id: "studio", label: "Studio", icon: <Shapes size={20} /> },
 ];
 const current = () => {
   // Same reading as App's tabOf: the first part of the route, in any case.
   const first = location.hash.slice(1).toLowerCase().split("/")[0];
-  return TABS.some((t) => t.id === first) ? first : "market";
+  return TABS.some((t) => t.id === first) ? first : "guard";
 };
 
 export function AppShell() {

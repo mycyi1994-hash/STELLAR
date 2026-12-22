@@ -2,7 +2,7 @@
    Reads like a status page: one verdict, the checks behind it as a meter list, then the evidence
    (gaps now, the calendar, gap over time, the scripted run, the contracts). Theme tokens only.
    One small system for the page: sizes 13 / 15 / 16 / 19 / 28 / 56 (the page title 34, 28 on phones),
-   weights 400 / 600 / 700 (card titles, the range switch) / 800, radii 999 / 22 (cards, as Market, Portfolio and Studio) / 14 (inner panels, the CTA) /
+   weights 400 / 600 / 700 (card titles, the range switch) / 800, radii 999 / 22 (cards, as Market and Portfolio) / 14 (inner panels, the CTA) /
    12 / 10 (inside the segmented control). Card inset 24 and gap 20 (18 and 16 on phones), as the visual review's shared tokens. */
 
 .app[data-tab="guard"] .guard-tab {
@@ -15,7 +15,7 @@
 }
 .app[data-tab="guard"] .guard-tab b { font-weight: 800; }
 
-/* ---------- page title: the same scale as Pool, Portfolio and Studio (34/800, 28 on phones) ---------- */
+/* ---------- page title: the same scale as Pool and Portfolio (34/800, 28 on phones) ---------- */
 .app[data-tab="guard"] .gd-head { display: grid; gap: 8px; }
 .app[data-tab="guard"] .gd-head h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.12; }
 .app[data-tab="guard"] .gd-head p { margin: 0; font-size: 15px; font-weight: 400; line-height: 1.5; color: var(--muted); }
@@ -222,15 +222,6 @@
   color: var(--gd-ok-ink); background: color-mix(in srgb, var(--green) 14%, transparent); }
 .app[data-tab="guard"] .gd-pass.bad { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
 .app[data-tab="guard"] .gd-proof-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 14px; }
-.app[data-tab="guard"] .gd-tally { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.app[data-tab="guard"] .gd-tally > span { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px 4px 7px; border-radius: 999px; background: var(--soft); font-size: 13px; font-weight: 600; color: var(--muted); }
-.app[data-tab="guard"] .gd-tally > span svg { width: 14px; height: 14px; }
-.app[data-tab="guard"] .gd-tally b { color: var(--text); font-variant-numeric: tabular-nums; }
-.app[data-tab="guard"] .gd-tally > span.g svg { color: var(--gd-ok-ink); }
-.app[data-tab="guard"] .gd-tally > span.o svg { color: var(--gd-warn-ink); }
-.app[data-tab="guard"] .gd-tally > span.r svg { color: var(--red); }
-.app[data-tab="guard"] .gd-tally > span.m svg { color: var(--muted); }
-.app[data-tab="guard"] .guard-tab .gd-proof-note { margin: -4px 0 14px; }
 .app[data-tab="guard"] .guard-tab .proof { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 8px; }
 .app[data-tab="guard"] .guard-tab .proof li > a, .app[data-tab="guard"] .guard-tab .proof li > .proof-noTx {
   display: grid; grid-template-columns: 18px 28px minmax(0, 1fr) 16px; grid-template-areas: "n ico b go" "n ico er go"; align-items: center; justify-items: start; gap: 2px 10px;
@@ -253,28 +244,9 @@
 .app[data-tab="guard"] .guard-tab .proof li > a:hover .proof-go { color: var(--text); }
 
 /* how it works: a left-to-right flow on wide screens */
-.app[data-tab="guard"] .guard-tab .pipe { display: flex; align-items: center; justify-items: initial; gap: 0; margin: 4px 0 26px; padding: 22px; border-radius: 14px; background: var(--panel-2); }
-.app[data-tab="guard"] .guard-tab .pipe-src { display: grid; grid-template-columns: 1fr; gap: 6px; width: auto; flex: 0 0 140px; }
-.app[data-tab="guard"] .guard-tab .pipe .node { width: auto; height: auto; min-width: 0; padding: 9px 13px; border-radius: 12px; border: 1px solid var(--hair); background: var(--panel);
-  color: var(--muted); font-size: 13px; font-weight: 600; box-shadow: 0 4px 14px var(--card-shadow); }
-.app[data-tab="guard"] .guard-tab .pipe .node.src { flex-direction: row; justify-content: center; gap: 8px; }
-.app[data-tab="guard"] .guard-tab .pipe .node.src b { font-size: 13px; font-weight: 800; color: var(--text); }
-.app[data-tab="guard"] .guard-tab .pipe .node.src { flex-wrap: wrap; row-gap: 0; }
-.app[data-tab="guard"] .guard-tab .pipe .node.src small { font-size: 13px; font-weight: 600; color: var(--muted); }
 /* the guard's three rules, in words: what the tiles in the diagram mean */
-.app[data-tab="guard"] .guard-tab .gd-rules { list-style: none; display: grid; gap: 10px; margin: -8px 0 22px; padding: 0; font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--muted); }
-.app[data-tab="guard"] .guard-tab .gd-rules li { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 10px; align-items: start; }
-.app[data-tab="guard"] .guard-tab .gd-rules svg { margin-top: 1px; color: var(--text); }
-.app[data-tab="guard"] .guard-tab .gd-rules b { font-weight: 600; color: var(--text); }
-.app[data-tab="guard"] .guard-tab .pipe .node.relay { gap: 8px; white-space: nowrap; }
 /* the guard: a panel with a yellow ring, not a yellow slab (the page keeps one CTA yellow) */
-.app[data-tab="guard"] .guard-tab .pipe .guard3 { gap: 18px; padding: 12px 18px; border: 0; background: var(--panel); box-shadow: inset 0 0 0 2px var(--accent), 0 4px 14px var(--card-shadow); }
-.app[data-tab="guard"] .guard-tab .guard3 span { color: var(--text); }
-.app[data-tab="guard"] .guard-tab .guard3 small { color: var(--text); font-size: 13px; font-weight: 800; }
-.app[data-tab="guard"] .guard-tab .pipe .fill-node { width: 52px; height: 52px; padding: 0; border-radius: 999px; border: 0; background: var(--gd-ok); color: var(--panel); flex: none; }
-.app[data-tab="guard"] .guard-tab .pipe-arrow { flex: 1 1 24px; min-width: 24px; width: auto; height: 2px; background: var(--line); position: relative; }
 /* the flow runs twice when the fold opens, then rests */
-.app[data-tab="guard"] .guard-tab .pipe-arrow i { top: -3px; left: 0; width: 8px; height: 8px; border-radius: 999px; background: var(--muted); animation: gd-flow 1.8s linear 2 forwards; }
 @keyframes gd-flow { from { left: 0; opacity: 0; } 25% { opacity: 1; } to { left: calc(100% - 8px); opacity: 0; } }
 @keyframes gd-fall { from { top: 0; opacity: 0; } 25% { opacity: 1; } to { top: calc(100% - 8px); opacity: 0; } }
 .app[data-tab="guard"] .guard-tab .contracts { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 8px; }
@@ -336,13 +308,6 @@
 }
 @media (max-width: 900px) {
   .app[data-tab="guard"] .gd-hist-wait { height: 231px; }
-}
-@media (max-width: 760px) {
-  .app[data-tab="guard"] .guard-tab .pipe { flex-direction: column; padding: 18px 14px; }
-  .app[data-tab="guard"] .guard-tab .pipe-src { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: none; width: 100%; }
-  .app[data-tab="guard"] .guard-tab .pipe .node.src { padding: 10px 6px; text-align: center; }
-  .app[data-tab="guard"] .guard-tab .pipe-arrow { flex: 0 0 24px; min-width: 0; width: 2px; height: 24px; }
-  .app[data-tab="guard"] .guard-tab .pipe-arrow i { left: -3px; top: 0; animation-name: gd-fall; }
 }
 @media (max-width: 640px) {
   .app[data-tab="guard"] .guard-tab { gap: 16px; padding-top: 4px; }
@@ -417,7 +382,7 @@
   .app[data-tab="guard"] .guard-tab .cal-legend .sw.cal-open, .app[data-tab="guard"] .guard-tab .cal-legend .sw.cal-early { width: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app[data-tab="guard"] .guard-tab .pipe-arrow i, .app[data-tab="guard"] .gd-loading .sk { animation: none; }
+  .app[data-tab="guard"] .gd-loading .sk { animation: none; }
   .app[data-tab="guard"] .guard-tab .gap-bar span, .app[data-tab="guard"] .guard-tab .cal-day { animation: none; }
 }
 
@@ -439,3 +404,28 @@
 @media (max-width: 340px) {
   .app[data-tab="guard"] .gd-sk-hero { min-height: 610px; }
 }
+
+/* the refusal's code, as an app receives it */
+.app[data-tab="guard"] .gd-code { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--hair); color: var(--text); font-size: 13px; white-space: nowrap; }
+
+/* ---------- evidence: Chainlink's own prices next to ours, and the source of every contract ---------- */
+.app[data-tab="guard"] .gd-evidence > .card { background: var(--panel); border: 1px solid var(--hair); border-radius: 22px; padding: 24px; box-shadow: 0 1px 2px #0000000a, 0 18px 50px var(--card-shadow); min-width: 0; }
+.app[data-tab="guard"] .guard-tab [id^="g-"] { scroll-margin-top: 84px; }
+.app[data-tab="guard"] .ev-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.app[data-tab="guard"] .ev-table th, .app[data-tab="guard"] .ev-table td { height: 38px; padding: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; border-top: 1px solid var(--hair); white-space: nowrap; }
+.app[data-tab="guard"] .ev-table thead th { height: 30px; border-top: 0; color: var(--muted); font-size: 13px; }
+.app[data-tab="guard"] .ev-table th:first-child { text-align: left; }
+.app[data-tab="guard"] .ev-table tbody th { font-weight: 800; }
+.app[data-tab="guard"] .ev-table svg { vertical-align: -2px; margin-left: 5px; }
+.app[data-tab="guard"] .ev-ok { color: var(--gd-ok); }
+.app[data-tab="guard"] .ev-bad { color: var(--gd-bad); }
+.app[data-tab="guard"] .ev-none { color: var(--muted); padding-right: 20px; }
+.app[data-tab="guard"] .ev-sk { display: inline-block; width: 74px; height: 14px; border-radius: 7px; background: var(--hair); vertical-align: middle; }
+.app[data-tab="guard"] .ev-list { list-style: none; margin: 0; padding: 0; }
+.app[data-tab="guard"] .ev-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 14px; min-height: 48px; border-top: 1px solid var(--hair); }
+.app[data-tab="guard"] .ev-list li:first-child { border-top: 0; }
+.app[data-tab="guard"] .ev-list li > span { display: grid; min-width: 0; }
+.app[data-tab="guard"] .ev-list b { font-size: 14px; }
+.app[data-tab="guard"] .ev-list small { font-size: 13px; color: var(--muted); }
+.app[data-tab="guard"] .ev-list a { display: inline-flex; align-items: center; min-height: 32px; color: var(--accent-ink); font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+@media (max-width: 900px) { .app[data-tab="guard"] .gd-evidence > .card { padding: 18px; } }

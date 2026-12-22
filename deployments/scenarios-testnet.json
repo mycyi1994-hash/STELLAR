@@ -1,144 +1,118 @@
 {
-  "ranAt": "2026-12-22T00:56:28.497Z",
-  "account": "GDABQ3ILOIYB2OJACI4IT44ZWQJMVZ7YCYIQJBKDDTYSLCVRVKTAQHPU",
+  "ranAt": "2026-12-22T04:12:08.221Z",
+  "scripted": true,
+  "account": "GAPUGD7XZFNAOKUJJCIH3ACMKTFJR4P4S5BHS3YRXOU5U3D3YNI4XVPR",
   "contracts": {
-    "primary": "CAAZ7LW4VDIL6XZISXX7NXH5RYTHW4EVNJFIEYEI3WSYHMXUWBGLRCGQ",
-    "backup": "CBOIVCIWABTLO7MFGMIJ2IBQ7A6EC43V5XL3JZO2WWEF3MC6NWCC3NCL",
-    "check": "CDGZZ2LBJKNBACLPCPNRHTTWDVT4A3DSK3XFGQ64GVH3EL3SNSWAAIX5",
-    "dollar": "CC57BVTAI5BZ2SNGZ7PZDSK2TZHL55VRZV4HJ6M74CVCCUTORHSR53QD",
-    "guard": "CCAQOZBNTU25PXWYHEM3VDGLD3I24HO5BUCL53QASNBK7QSQ65IL7Z6U",
-    "vault": "CDVSAKRQM2Q7PCXXKQCA2MEJNGNTPKK4RY5XHLPOPKETA4E3JLQPLJMZ"
+    "clock": "CDWBA3O77EK6ROB7MFWZU6VE3HDMVE7Z3JASNOFV75UQ5WNHA3TXH2YS",
+    "primary": "CBQKK2EKJQWIYMHR2BKRMLUGZOVH6UZHBFUFTQ36TTK4VQ4ZMLI7226E",
+    "check": "CA3E5RN4E55LGKLFBPLIBJHHJR3FJKEE22REWSEWUDEVOK5ZJ74QSAMA",
+    "witness": "CB54AJPKTXE4JIDPU2KYEUD3GCAZHINGJ73IHFZ3ETVNMDCRQ734S7A2",
+    "dollar": "CDEPRVNX2CU3FFKI2W2SLRB7N5SOFVC6C5ZB4DUO4QFQT2YRXBY5VCP6",
+    "guard": "CA7ZUJ25V6ZKFX3UGNAI2LKLRGUS4DG7QLR74DV46OFFYAMVFW7EUKBN",
+    "vault": "CAAE3FOKRFWMOG6FYELLJRWQ54QEXBQCZM5EA2S6QOIZUGZYQOY44IVP"
   },
-  "liveCodeFrom": {
-    "guard": "CD6OMIQP2FIBLCA3BHKZRJ5RGDFJZHFR4QCF3FKNRQBXPFDCCCY5YTNV",
-    "vault": "CCOVQY6ACOPJ22RFZCIO3ZJQI24S2H4S6HDFD5WVEIEKDJVIOIYP6ZOQ"
+  "codeOf": {
+    "guard": "CA7Q35OZRMKNY5XNXC63XDP4SL3NQV3M3JKDFRZI3OEE2JZAZJLIQOWK",
+    "vault": "CC7G7JYIC2OGQYHUKPCJHVTN6KRBEXGSMLE2IRDOBK2HDL47U4ZP6VNK"
   },
   "steps": [
     {
-      "step": "1. a price from before the session opened",
-      "expect": "held: stale price",
-      "got": "held: stale price",
+      "scene": "the three sources agree",
+      "expected": "fills",
+      "got": "fills",
       "ok": true,
-      "tx": "cd2bb1172f197d9d71309c72556672700e8e573a5e2f79b89b39f0b46d03da9e"
+      "tx": "8cdf7b0e5fedc6fa921f98ac84c33885082bc3cb43ee9cec3e48dc3c0a47220e"
     },
     {
-      "step": "2. fresh prices, all three agree",
-      "expect": "filled",
-      "got": "filled",
+      "scene": "regular hours: one signed feed is 10% off, the other two agree",
+      "expected": "fills",
+      "got": "fills",
       "ok": true,
-      "tx": "644eda3589921b351b6455c79a1bf6f2565ae86c30e8e4686e45a1cdfde4d2ac"
+      "tx": "46ad6c802a3c2207ce2bdb3ccdacea1f2a74993f9c4462f4ce26d91c990a9fa3"
     },
     {
-      "step": "3. Coinbase 10% away on NVDA (outside regular hours)",
-      "expect": "held: sources disagree",
-      "got": "held: sources disagree",
-      "ok": true,
-      "tx": "2ab577c72c1b5a41bb623f4054e7e412f963d42866b273129b7df05e83d36cd2"
-    },
-    {
-      "step": "4. all three sources apart on NVDA",
-      "expect": "held: sources disagree",
-      "got": "held: sources disagree",
-      "ok": true,
-      "tx": "03f1bb2f1c630d5e3cd179f54670de8cf6c122f8c2c4d53d3ff9b34d7ab588e0"
-    },
-    {
-      "step": "   guard.checked_prices(), as any app would call it",
-      "expect": "refused: #9 PriceMismatch",
-      "got": "refused: #9 PriceMismatch",
+      "scene": "  the price used",
+      "expected": "the other signed feed's",
+      "got": "the other signed feed's",
       "ok": true,
       "tx": null
     },
     {
-      "step": "5. sources back within 1%",
-      "expect": "filled",
-      "got": "filled",
+      "scene": "evening: the second signed feed does not trade, the first is 10% off",
+      "expected": "waits, #9: No two price sources agree within 1%, so orders wait.",
+      "got": "waits, #9: No two price sources agree within 1%, so orders wait.",
       "ok": true,
-      "tx": "080362bfe0453e445eca4405e34f6c8d133832e205fff20df09a7d27e5fe9ae6"
+      "tx": "830793d9b0ae420dc9e021d26e634d2d52d41e63dc4668e2543e9cc63d0ad3d8"
     },
     {
-      "step": "6. no confirmation for 65s",
-      "expect": "held: stale price",
-      "got": "held: stale price",
-      "ok": true,
-      "tx": "1ae543639a074ffebe750c6fa248dff7b68d9a6708d60567334b4d437f4b7941"
-    },
-    {
-      "step": "7. Coinbase silent, the others confirmed (outside regular hours)",
-      "expect": "held: stale price",
-      "got": "held: stale price",
-      "ok": true,
-      "tx": "2ce1c2b4b0c7635a1a353848ed40318d4d3b944aa179e15cf4bb428ba8eba3ff"
-    },
-    {
-      "step": "   Coinbase confirmed again",
-      "expect": "filled",
-      "got": "filled",
-      "ok": true,
-      "tx": "c89b90c9ada5e863ca943b91cbc6f32440529e6d0bd67c606efe774c7b3f5342"
-    },
-    {
-      "step": "8. a buy past the exposure cap",
-      "expect": "refunded: exposure cap",
-      "got": "refunded: exposure cap",
-      "ok": true,
-      "tx": "37fb96be0e39c6f2f1538a7178d4bdb51c9b21bbd01dae08c11528ae71a57d18"
-    },
-    {
-      "step": "9. a $250 order above the $200 limit",
-      "expect": "refused: #8 TradeTooLarge",
-      "got": "refused: #8 TradeTooLarge",
+      "scene": "  any app that asks the guard",
+      "expected": "refused, #9: No two price sources agree within 1%, so orders wait.",
+      "got": "refused, #9: No two price sources agree within 1%, so orders wait.",
       "ok": true,
       "tx": null
     },
     {
-      "step": "   a 50-cent order below the $1 minimum",
-      "expect": "refused: #21 TooSmall",
-      "got": "refused: #21 TooSmall",
+      "scene": "regular hours: all three say something else",
+      "expected": "waits, #9: No two price sources agree within 1%, so orders wait.",
+      "got": "waits, #9: No two price sources agree within 1%, so orders wait.",
+      "ok": true,
+      "tx": "6b969f051a9cbd053545fe157923ed26b52fdab2e2969053180267f0531bf541"
+    },
+    {
+      "scene": "the calendar says open, but no price has moved since 09:30",
+      "expected": "waits, #24: The calendar says the market is open, but no price has moved since it should have opened.",
+      "got": "waits, #24: The calendar says the market is open, but no price has moved since it should have opened.",
+      "ok": true,
+      "tx": "cf3d0b1d927d9f970c5071b260c678e530f130ce63b8f5e99703ba7383dbfad9"
+    },
+    {
+      "scene": "weekend",
+      "expected": "waits, #4: The US market is closed, so no price may be used.",
+      "got": "waits, #4: The US market is closed, so no price may be used.",
+      "ok": true,
+      "tx": "bdada49469b55ff9809e9a56dee496da6f1555415d1a8d2903d0257f90eb2914"
+    },
+    {
+      "scene": "USDC trades at $0.96",
+      "expected": "waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused.",
+      "got": "waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused.",
+      "ok": true,
+      "tx": "781d11ff4ba72175328ff4faf2df5ab88c8b05baba69628ed76a96de73e668d7"
+    },
+    {
+      "scene": "nobody confirmed a price for 60 seconds",
+      "expected": "waits, #5: A price is too old, or nobody has confirmed it in the last five minutes.",
+      "got": "waits, #5: A price is too old, or nobody has confirmed it in the last five minutes.",
+      "ok": true,
+      "tx": "56f088c46feccb8eb0c97c395b6bba2b387215876ee1e6f3a09a4dede041a3ea"
+    },
+    {
+      "scene": "all is well again",
+      "expected": "fills",
+      "got": "fills",
+      "ok": true,
+      "tx": "636eacfa8ba59ee5d70088afb40ef5d72943493663c9d8ed56f2cbf6db3015bd"
+    },
+    {
+      "scene": "a buy that would take holders' claims past 80% of the pool",
+      "expected": "refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity.",
+      "got": "refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity.",
+      "ok": true,
+      "tx": "6b921f1dc5452ea3737fc50dfe1025e01baa8d4e90c70a6737f8c2509378d1be"
+    },
+    {
+      "scene": "a $250 order where the limit is $200",
+      "expected": "refused, #8: The order is over the vault's per-order limit.",
+      "got": "refused, #8: The order is over the vault's per-order limit.",
       "ok": true,
       "tx": null
     },
     {
-      "step": "10. USDC at $0.96 on the dollar oracle",
-      "expect": "held: USDC off peg",
-      "got": "held: USDC off peg",
-      "ok": true,
-      "tx": "4793369d0cc0fb47c3d319a45dd499999d977ea540c432bb7cea99b854a53054"
-    },
-    {
-      "step": "   guard.checked_prices(), as any app would call it",
-      "expect": "refused: #19 DollarOffPeg",
-      "got": "refused: #19 DollarOffPeg",
+      "scene": "a 50-cent order",
+      "expected": "refused, #21: Order below the $1 minimum.",
+      "got": "refused, #21: Order below the $1 minimum.",
       "ok": true,
       "tx": null
-    },
-    {
-      "step": "11. USDC back at $1",
-      "expect": "filled",
-      "got": "filled",
-      "ok": true,
-      "tx": "df03214b12b6da54455a6cb935abd698725345ec95a6a986927591e4539e0afa"
-    },
-    {
-      "step": "12. the Arbitrum relay is handed to the primary's key: it loses its vote",
-      "expect": "filled",
-      "got": "filled",
-      "ok": true,
-      "tx": "4f582014cbeee7d4c1c1e35a625699c91f479377cd90a5b704911e7d756c726f"
-    },
-    {
-      "step": "13. the Binance relay is rotated too",
-      "expect": "held: relay changed",
-      "got": "held: relay changed",
-      "ok": true,
-      "tx": "1e437fda8a540ff0395baa5eb858a7fa8f4912cde260f27263749695d75d00ee"
-    },
-    {
-      "step": "14. both relayers are put back",
-      "expect": "filled",
-      "got": "filled",
-      "ok": true,
-      "tx": "8a88967960b447020ed52470ac3813227a03ca18ee691ac3f5118b376efe346c"
     }
   ]
 }

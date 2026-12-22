@@ -1,0 +1,78 @@
+{
+  "ranAt": "2026-12-22T04:08:03.339Z",
+  "scripted": true,
+  "replay": {
+    "clockStage": "CA46AUQK7U7XUANW6BDNIENSVWR6AWB5PSEBY7R6QPPDF65TO2XDUZXG",
+    "primaryStage": "CCASDMS3VWEJJGRNC4DP3LGI7FZOQQFECEXDSQSPVK3FMEFMNMFLOWWY",
+    "checkStage": "CBNIHLO4IW7XHUKUSKFP7E7N23QT4O3O7J2F7VPWP3JRKBCLQJ7YLKTM",
+    "witnessStage": "CBZQMV372R2MBR4CPGF6FDM47NSWZKKXRFMA5AEBPV6QIJ5F6Y2YCE5Y",
+    "replayGuard": "CDW2WRIG4JE5BABDRP4SGDRBN7HC5W6PWXMBSBR2FRW5OAEL74FJWM5Z",
+    "replay": "CBKLYOQBUD3YIRQKXOWMUIYPCAJIRFEPZAE2EKQ5XWH3D4T7S73ZFUHC"
+  },
+  "accounts": {
+    "issuer": "GBUXJQNLB7PYLKZUU4Y7QF2M7DFO26W7YV6IYPZZ4IF236ZXL2LGM4Y4",
+    "user": "GC5SSRFZXL3CYRJ5X2UOJLKLRPGQYIW37RF7OXMWCLTA2YXUJLOX6ETH",
+    "keeper": "GAD43IXU2GTYAFUEKSJ4AHPNHAYSE6R2CMVJLCSOMV7FDZKERNDHMH7D"
+  },
+  "tokens": {
+    "TSLAtest": "CB6S73END5VEJBJGSJZCBPY2LMFWQG53YC6MZTNO5LPDBP4T3INSDBEX",
+    "AMZNtest": "CDDW3PJO4H3PVCCYZCWCYDSZJAISINKCGPETH3XXCPGTH3XTDVYWLI3R",
+    "USDtest": "CC53NZ4HMEHTN63FFHBX3X3GJ5ENKD54MIWBHBEEQSRCUQZOSGJOI7ZV"
+  },
+  "lenders": {
+    "TSLA": "CBCWMZRBW2XGW77TNSL7YJZ65LBUYC52MBQEPMRAI6SUHMUAQ26XTJCO",
+    "AMZN": "CBLAWBRUOBAVAVEPAB77NOIOTXI4DGD4ALAQGCEDBGFW7RGBYYTIKILE"
+  },
+  "steps": [
+    {
+      "what": "2026-10-20 23:55 UTC: Chainlink signed $379.10 for TSLA",
+      "result": "priced at $379.10",
+      "tx": "0ee4f8a5e8acd63e9f9f07eaa676d42750ad90053183cfb3c0cdbde6034e2577"
+    },
+    {
+      "what": "borrow $2956.98 against 10 shares worth $3791.00",
+      "result": "lent",
+      "tx": "55329308c0ec41386871e5cdcb4377f0899023d4f852ac45fa84f3fc9c0dc448"
+    },
+    {
+      "what": "2026-10-21 00:05 UTC: Chainlink signed $367.63 for TSLA",
+      "result": "refused, #9: No two price sources agree within 1%, so orders wait.",
+      "tx": "0cf56ec107174734845e4a33a378e070a3d79a3447a5c081cada56939b5bdf48"
+    },
+    {
+      "what": "a liquidator tries to take the shares",
+      "result": "refused, #9: No two price sources agree within 1%, so orders wait.",
+      "tx": null
+    },
+    {
+      "what": "2026-10-21 00:45 UTC: Chainlink signed $381.90 for TSLA",
+      "result": "priced at $381.90",
+      "tx": "e713775169218c55ff53fa1504e925bd0ddc7a119410ae650367d3212b4c8193"
+    },
+    {
+      "what": "a liquidator tries to take the shares",
+      "result": "refused, #103: the loan is covered",
+      "tx": null
+    },
+    {
+      "what": "2026-10-29 18:30 UTC: Chainlink signed $244.58 for AMZN",
+      "result": "priced at $244.58",
+      "tx": "f057c053dd04b4620618a6ea8e8ce0744d2492a975d40ac9be44ce163da27db0"
+    },
+    {
+      "what": "borrow $1907.70 against 10 shares worth $2445.77",
+      "result": "lent",
+      "tx": "49f2944b4843d9b711df9923f36a35863500bda30384e860eb9533c1723299e4"
+    },
+    {
+      "what": "2026-10-29 20:20 UTC: Chainlink signed $228.26 for AMZN",
+      "result": "priced at $228.26",
+      "tx": "a3fd0538d5215d3bd07953af5d5ffcdfc209553f7b034799335d253ae3339b82"
+    },
+    {
+      "what": "a liquidator tries to take the shares",
+      "result": "liquidated",
+      "tx": "a4c958daf8e09a324b4e6e0cb1da25e2003f930657ddc9c437920fa7c85d69d4"
+    }
+  ]
+}

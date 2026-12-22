@@ -62,8 +62,8 @@ export function marketNotice({ nav, pool, components }: Snapshot, limitBps: numb
     const opens = reopening(nav.next_open);
     return { state: "closed", title, detail: opens ? "Opens " + opens + "." : "" };
   }
-  if (nav.blocked_by === 20) {
-    return { state: "held", title: "Prices stopped", detail: "A price relay changed hands, so the guard stops every price." };
+  if (nav.blocked_by === 24) {
+    return { state: "held", title: "Orders on hold", detail: "No price has moved since the open." };
   }
   if (nav.blocked_by === 19) {
     return { state: "held", title: "Orders on hold", detail: "USDC is more than 2% off $1 on Reflector." };

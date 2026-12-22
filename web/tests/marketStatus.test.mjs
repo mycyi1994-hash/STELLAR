@@ -61,8 +61,8 @@ test("durations use one style: days and hours, then hours and minutes, then minu
   assert.equal(reopening(1_797_814_800, 1_797_814_800 + 1), null);
 });
 
-test("a rotated relay and an off-peg dollar each explain the hold", () => {
-  assert.equal(marketNotice(snapshot({ blocked_by: 20 }), 300).title, "Prices stopped");
+test("a market that does not trade and an off-peg dollar each explain the hold", () => {
+  assert.match(marketNotice(snapshot({ blocked_by: 24 }), 300).detail, /No price has moved/);
   assert.match(marketNotice(snapshot({ blocked_by: 19 }), 300).detail, /USDC.*Reflector/);
 });
 

@@ -102,7 +102,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
         <div className="pl-price">
           <h2 className="pl-title" id="pl-h-price">Unit price</h2>
           <b>{v(pool ? money(price ?? 1, 4) : null, "sk-num")}</b>
-          <span className={`pl-chg${up}`}>{v(pool ? (chg === null ? "First deposit sets $1 a unit" : `${pctText(chg)} since launch`) : "No reading on this device", "sk-line")}</span>
+          <span className={`pl-chg${up}`}>{v(pool ? (chg === null ? "First deposit sets $1 a unit" : pctText(chg) === "0.00%" ? "Unchanged since launch" : `${pctText(chg)} since launch`) : "No reading on this device", "sk-line")}</span>
         </div>
         <ul className="pl-why">
           <li className="up"><TrendingUp size={16} aria-hidden />Earns {FEE} per trade</li>
@@ -139,7 +139,6 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
             <li key={d.k}><span className="pl-ico">{d.icon}</span><span>{d.k}</span><b>{v(d.v, "sk-line")}</b></li>
           ))}
         </ul>
-        <a className="pl-link" href="#studio/risk">Stress test <ArrowRight size={15} /></a>
       </section>
     </>
   );

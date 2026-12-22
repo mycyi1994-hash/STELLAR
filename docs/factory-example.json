@@ -1,8 +1,0 @@
-{
-  "symbol": "sAI",
-  "components": ["NVDA", "MSFT", "GOOGL"],
-  "weights_bps": [5000, 3000, 2000],
-  "fee_bps": 30,
-  "rebalance_interval": 2592000,
-  "seed_usdc": 100
-}

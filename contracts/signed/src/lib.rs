@@ -32,9 +32,9 @@
 //! brings a price a few hundredths of a percent off, the closing price instead of the last step before
 //! it. So a change that comes 24 hours after the round before it is not counted as a move. (On Base
 //! nothing is renewed while the market is shut, and the first change after a weekend, days after the
-//! last round, does count.) A change that counts happened somewhere between the last moment the old price was known to be the newest and
-//! the new report. The feed takes the earlier of the two: a report nobody posted yesterday must not
-//! look like a move today.
+//! last round, does count.) A change that counts happened somewhere between the last moment the old
+//! price was known to be the newest and the new report. The feed takes the earlier of the two: a
+//! report nobody posted yesterday must not look like a move today.
 #![no_std]
 
 use soroban_sdk::{

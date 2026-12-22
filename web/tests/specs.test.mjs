@@ -10,7 +10,7 @@ const blend = read("../../deployments/blend-testnet.json");
 const specs = read("../src/specs.json");
 
 test("every contract read on load has a bundled interface", () => {
-  const ids = [...Object.values(deploy.contracts), blend.pool, blend.navfeed, blend.blend.USDC];
+  const ids = [...Object.values(deploy.contracts), deploy.replay.replay, blend.pool, blend.navfeed, blend.blend.USDC];
   for (const id of ids) {
     assert.ok(Array.isArray(specs[id]) && specs[id].length > 0, `missing spec for ${id}`);
   }
@@ -19,6 +19,6 @@ test("every contract read on load has a bundled interface", () => {
 test("bundled interfaces carry the functions the app calls", () => {
   const names = (id) => specs[id].map((e) => Buffer.from(e, "base64").toString("latin1")).join(" ");
   for (const fn of ["nav_info", "components", "pool", "recent_fills"]) assert.match(names(deploy.contracts.vault), new RegExp(fn));
-  for (const fn of ["dollar", "sources"]) assert.match(names(deploy.contracts.guard), new RegExp(fn));
+  for (const fn of ["dollar", "verdict_and_sources"]) assert.match(names(deploy.contracts.guard), new RegExp(fn));
   for (const fn of ["get_positions", "get_reserve"]) assert.match(names(blend.pool), new RegExp(fn));
 });

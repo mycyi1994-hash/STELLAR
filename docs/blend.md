@@ -1,38 +1,43 @@
-# Borrow against sMAG7 on Blend
+# Borrow against a stock token on Blend
 
-[Blend](https://blend.capital) is Stellar's lending protocol. Anyone can deploy a lending pool through its factory, and a pool lends once enough BLND:USDC is deposited behind it in Blend's backstop. Blend asks the pool's oracle for each reserve's price with SEP-40 `lastprice`, and aborts when there is none.
+[Blend](https://blend.capital) is Stellar's lending protocol. A Blend pool asks its oracle for each price through SEP-40 and fails the call when there is none. That makes [NavFeed](contracts.md#navfeed) enough to stop lending when a stock price cannot be trusted: Blend needs no change.
 
-That makes NavFeed a safe oracle for sMAG7 and for a stock token. For sMAG7 it answers with what the vault pays for one now (NAV less the 0.30% fee, or the pro-rata amount if the pool is ever short); for a stock token, with PriceGuard's price of that stock. It answers only while PriceGuard accepts the prices, and with nothing otherwise. A lender should not value collateral above what it can be sold for. So Blend refuses new borrowing and collateral withdrawals instead of lending against a closed market, a disputed price or a dollar off its peg.
+While there is no price, nobody can borrow, take collateral out or start a liquidation. Paying back always works. An auction that is already open goes on, and its terms keep improving for the bidder, so a lender should start none shortly before Friday 20:00.
 
 ## The pool
 
-`npm run blend` built the current pool on 22 Dec 2026 for the current vault (earlier pools, one per vault, are under `previous`), with Blend's testnet contracts (from Blend's [`testnet.contracts.json`](https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json)). Everything is in [`deployments/blend-testnet.json`](../deployments/blend-testnet.json), including the pools of the retired vaults.
+Pool [`CCOP…VA53`](https://stellar.expert/explorer/testnet/contract/CCOP52GQHW7E5XZIWRFDXW5EEEDVKPUUWSPJKI5S3YZXZUIDIYZ2VA53), oracle NavFeed [`CBPY…WCXP`](https://stellar.expert/explorer/testnet/contract/CBPYRY5CLRS4I5D2SPN5P6KQ7RSVS7QJF5G56YM546GFTWVW2263WCXP). `npm run blend` built it with Blend's own testnet contracts:
 
-| Step | Transaction |
+| Step | |
 | --- | --- |
-| BLND and USDC from Blend's testnet faucet, joined into Blend's BLND:USDC pool for 23,000 LP tokens | [join](https://stellar.expert/explorer/testnet/tx/01a450a9504cb3490991bb62449d4032e4368f50a960fe67bbabed256fca0ae4) |
-| Pool "Orbit7 sMAG7" deployed by Blend's pool factory, oracle NavFeed | [deploy](https://stellar.expert/explorer/testnet/tx/c573cac8d78087428b79e97331b0949e1c655dc5732c1a2ba273aeefe31ac40e) |
-| Reserves: sMAG7 and a test AAPL token as collateral only (each counts at 50%), Blend's testnet USDC to borrow (debt counts at 1/0.95) | in the JSON |
-| LP tokens deposited in Blend's backstop for this pool: 162% of Blend's threshold | [deposit](https://stellar.expert/explorer/testnet/tx/abef883013cda74216fff56849c695d8a93d6f9d304cdfcd7c62453bfadf0ab0) |
-| Pool switched on; $20,000 USDC supplied for borrowers | [supply](https://stellar.expert/explorer/testnet/tx/d2e43b640ccdcc860b33ac5070dd1ac718d3435f60574bb1067709ae157a6920) |
+| BLND and USDC from Blend's faucet, joined into its BLND:USDC pool | [link](https://stellar.expert/explorer/testnet/tx/7cd6f05471fd629c98bf831897c7c26c54df1bd537ab195bd2c95089d26cce16) |
+| Pool deployed by Blend's factory | [link](https://stellar.expert/explorer/testnet/tx/b8b3288e002e0129d26aaccd11be1a856f0326202a042996b8980e4defae2b17) |
+| LP tokens put in Blend's backstop | [link](https://stellar.expert/explorer/testnet/tx/94fbc5fa8a8e68cd02ed80b8d5eeb8a9d2a39757c5228e5ccfe9b1f4be0b6945) |
+| Switched on | [link](https://stellar.expert/explorer/testnet/tx/5bb9f28eca2b68f6added2907f7751ecdda3c1ca1d0a249dfca661638c4a7b3b) |
+| 20,000 test USDC supplied for borrowers | [link](https://stellar.expert/explorer/testnet/tx/d0753113e5f6f8496404292872a870a294e2748ffdfeebb95e661a5887839d58) |
 
-The test AAPL token ([`CARTMPTE…ZV2N`](https://stellar.expert/explorer/testnet/contract/CARTMPTEYQPFRLK5EZG3YHSE44ZJ2S2DZLYNJKYNGSHMABLM26L3ZV2N)) is one this project issued itself. It is not a security and nothing backs it. It is there to show that NavFeed and Blend take a stock token by its ticker, as they would an issuer's.
+- **Collateral:** sMAG7 and a test AAPL token, each counted at 50%. A test AAPL is worth what the guard says AAPL is worth. We issued it ourselves, and nothing backs it.
+- **To borrow:** Blend's own testnet USDC, debt counted at 1/0.95. So a loan can reach 47.5% of its collateral.
+- **Backstop:** 162% of what Blend requires.
 
-## Two recorded loans
+## A borrower who brings the price
 
-`npm run blend -- --demo` on 22 Dec 2026 (19:35 New York on the 21st, after hours: Coinbase and Binance agreed), by one scripted account:
+On Stellar the feed is only as new as the last post. With [Bundle](contracts.md#bundle) a borrower brings Chainlink's newest signed report in the same transaction as the loan: the report is checked and stored, then Blend asks NavFeed. If the signatures do not fit, there is no loan.
 
-| Step | Transaction |
+`npm run blend -- --demo`, 2026-12-22 04:28 UTC, one account of ours:
+
+| Step | |
 | --- | --- |
-| Buys $200 of sMAG7, filled at the next confirmed price | [order](https://stellar.expert/explorer/testnet/tx/85eee831912b3c43ad5a1e60b4463716fa918f9f8c5138a5b20bbadb1871ebe4), [fill](https://stellar.expert/explorer/testnet/tx/d6de3a52aaf20c67a7454222799c58cccf086c9fb58c132c7660002c5c865dd0) |
-| Posts 1.99 sMAG7 ($198.80: NAV less the 0.30% fee) and borrows 79.52 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/eb9f731c6141609787fc6298d13305adc473be54d17234dcbbb593e418b3f55b) |
-| Asks for 20% more: Blend refuses (`#1205`, health factor) | — |
-| Repays 39.76 USDC | [repay](https://stellar.expert/explorer/testnet/tx/42dfb7942a026bc530c18a09692db1174224841508c0812a038844fc9a969d58) |
-| Receives 2 test AAPL from their issuer (us) | [transfer](https://stellar.expert/explorer/testnet/tx/71e6f77c12f928c2f4f81ab6a96b450f135f596e667e8daf98c95290a553a1d4) |
-| Posts them ($684.57 at PriceGuard's AAPL price) and borrows 273.83 USDC in one call | [borrow](https://stellar.expert/explorer/testnet/tx/51328f5779be0b1132e22e7d4a0bea53f156f1c5847afa335ddbd7205295e706) |
+| Buy USDC on the DEX | [link](https://stellar.expert/explorer/testnet/tx/b7b6d7c52e971462ebb2780fc5de556a8622cc6adcc9b4406ab52a746020ea39) |
+| Order $200 of sMAG7 | [link](https://stellar.expert/explorer/testnet/tx/7778c72c02310a00814ab1b30a2fc4360af028f5c34d57352ab3311858395304) |
+| Post 2 sMAG7 ($198.8) and borrow 79.52 USDC | [link](https://stellar.expert/explorer/testnet/tx/b41482807b1d6da94667afd89e5cf6155d2a4f1bcd2d1e7595d84ec3d53b10ab) |
+| Ask for another 20%: Blend refuses (`1205`, health factor) | — |
+| Repay 39.76 USDC | [link](https://stellar.expert/explorer/testnet/tx/26a6a86edef5db059804b2e26a7404dbed1a2ff4f2d18ba83af0e537260abac4) |
+| Receive 2 AAPLtest from the test issuer | [link](https://stellar.expert/explorer/testnet/tx/cba9ca3cdbf9595025cd1e0561f199152ff1135e45b21edebe57b09e714c72ad) |
+| Post 2 AAPLtest ($684.57 at the guard's AAPL price) and borrow 273.83 USDC | [link](https://stellar.expert/explorer/testnet/tx/ef594437700087d23f5dbd8595bd42b6b4d268169b5fc14adef6a3db387d0a7a) |
 
-In the app, the Portfolio tab has a Borrow card. One tap posts your sMAG7 and borrows 40% of its value (Blend allows 47.5%). One tap repays and takes the sMAG7 back. The end-to-end test does both on every scheduled CI run while the market is open.
+In the app, Portfolio and Pool do the same with one tap.
 
 ## What you trust
 
-The pool is ours, on Blend's code. Its admin (`GCR3…7EHQ`) can freeze it and, after Blend's one-week timelock, change its reserves. It lends Blend's own testnet USDC (from Blend's faucet), not Circle's. sMAG7 gets no price while the market is closed, so no liquidation can start over a weekend: the 50% collateral factor is what absorbs a Monday gap. An auction opened before the close stays open and its terms keep improving ([why, and what a lender should do](market.md#withhold-the-price-or-price-it-247)).
+The pool is ours, on Blend's code. Its admin can freeze it, and change its reserves after Blend's one-week wait. The admin cannot touch NavFeed. [How much margin a closure needs](market.md#how-much-margin-a-closure-needs) is the lender's decision; 50% is ours, for a test.

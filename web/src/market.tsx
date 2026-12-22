@@ -291,7 +291,8 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
   const rows = m.components.map((c) => {
     const live = Number(c.price) / 1e8;
     const pts = rangePoints(hist, hist?.prices[c.symbol], range, now - (now % 60), live);
-    const chg = pts.length > 1 ? ((live - pts[0].v) / pts[0].v) * 100 : 0;
+    // No history, no change: "0.00%" would be a claim.
+    const chg = pts.length > 1 ? ((live - pts[0].v) / pts[0].v) * 100 : null;
     return { c, pts, chg, hold: hist ? holdKind(pts, hist.sessions, hist.step) : null };
   });
   useStockRoute(focus, setFocus);
@@ -312,16 +313,16 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
       <div className="stocks" aria-label="The seven stocks">
         {rows.map(({ c, pts, chg, hold }) => (
           <button key={c.symbol} data-sym={c.symbol} className={`stock ${focus === c.symbol ? "on" : ""}`} onClick={() => pick(c.symbol)} aria-pressed={focus === c.symbol}
-            aria-label={`${NAMES[c.symbol]}, ${c.symbol}, $${fmt(c.price, 8)}, ${pctText(chg)} ${period}, ${(c.weight_bps / 100).toFixed(1)}% of sMAG7`}>
+            aria-label={`${NAMES[c.symbol]}, ${c.symbol}, $${fmt(c.price, 8)}, ${chg === null ? "" : `${pctText(chg)} ${period}, `}${(c.weight_bps / 100).toFixed(1)}% of sMAG7`}>
             <Badge sym={c.symbol} size={40} />
             <span className="stock-id">
               <b>{c.symbol}</b>
               <small>{NAMES[c.symbol]}</small>
             </span>
-            <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={chg >= 0} h={28} />
+            <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />
             <span className="stock-px">
               <b>${fmt(c.price, 8)}</b>
-              <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>
+              {chg !== null && <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}
             </span>
             <span className="mk-w">{(c.weight_bps / 100).toFixed(1)}%</span>
           </button>
@@ -369,10 +370,10 @@ function stockRows(c: Component, now: number, confirmed: number, p?: Pick): [str
   return [
     ["Weight", `${(c.weight_bps / 100).toFixed(1)}%`, "Share of the index"],
     ["Per sMAG7", usd7(c.value / 10n, 2), "Value of this stock inside one sMAG7"],
-    [`Price · ${by}`, `$${fmt(c.price, 8)}`, "The price in use: the middle of three sources, or the first of two"],
-    [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "The nearest other source: Binance at any hour, Arbitrum in regular hours"],
+    [`Price · ${by}`, `$${fmt(c.price, 8)}`, "The price in use, signed by Chainlink's nodes"],
+    [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "The nearest other source"],
     ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait if this is over ${gapLimit() / 100}%`],
     [`${by} last moved`, `${age(now - Number(c.source_time))} ago`, "When the source itself last published a new price"],
-    ["Last confirmed", `${age(now - confirmed)} ago`, "When our relayers last confirmed it on-chain. The guard checks this age"],
+    ["Last confirmed", `${age(now - confirmed)} ago`, "When someone last confirmed it on Stellar. The guard checks this age"],
   ];
 }

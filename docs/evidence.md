@@ -1,56 +1,59 @@
-# On-chain evidence
+# Evidence
 
-Every transaction below is on Stellar testnet. A refusal shows on stellar.expert only as `settle(10u32) → 0u32`: the reason is in the vault's `held` event. `npm run refusal -- <hash>` prints it as a sentence, with no key, from the transaction's result meta:
+Every link is a Stellar testnet transaction. All of it was run by our own scripts, from accounts made for the run; none of it is a user. On an explorer a refusal looks like an ordinary call: `npm run refusal -- <hash>` prints its reason.
 
-```console
-$ npm run -s refusal -- 03f1bb2f1c630d5e3cd179f54670de8cf6c122f8c2c4d53d3ff9b34d7ab588e0
-03f1bb2f…  held, reason #9: No two price sources agree within 1%, so orders wait.
-```
+## Real incidents, with loans open
 
-`VERBOSE=1` also prints every raw event (the `held` event above is `[9, 1, 454]`: the reason code first).
+`npm run moments -- --loan`, 2026-12-22 04:08 UTC. The prices are Chainlink's own signed reports of those minutes and Binance's candles. The [example lender](../examples/lender/src/lib.rs) lends test dollars against ten test shares at 78% of their value, and lets anyone liquidate above 80%.
 
-## The guard refusing, on-chain (scripted)
+| Step | Result | |
+| --- | --- | --- |
+| 2026-10-20 23:55 UTC: Chainlink signed $379.10 for TSLA | Priced at $379.10 | [link](https://stellar.expert/explorer/testnet/tx/0ee4f8a5e8acd63e9f9f07eaa676d42750ad90053183cfb3c0cdbde6034e2577) |
+| Borrow $2956.98 against 10 shares worth $3791.00 | Lent | [link](https://stellar.expert/explorer/testnet/tx/55329308c0ec41386871e5cdcb4377f0899023d4f852ac45fa84f3fc9c0dc448) |
+| 2026-10-21 00:05 UTC: Chainlink signed $367.63 for TSLA | Refused, #9: No two price sources agree within 1%, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/0cf56ec107174734845e4a33a378e070a3d79a3447a5c081cada56939b5bdf48) |
+| A liquidator tries to take the shares | Refused, #9: No two price sources agree within 1%, so orders wait. | — |
+| 2026-10-21 00:45 UTC: Chainlink signed $381.90 for TSLA | Priced at $381.90 | [link](https://stellar.expert/explorer/testnet/tx/e713775169218c55ff53fa1504e925bd0ddc7a119410ae650367d3212b4c8193) |
+| A liquidator tries to take the shares | Refused, #103: the loan is covered | — |
+| 2026-10-29 18:30 UTC: Chainlink signed $244.58 for AMZN | Priced at $244.58 | [link](https://stellar.expert/explorer/testnet/tx/f057c053dd04b4620618a6ea8e8ce0744d2492a975d40ac9be44ce163da27db0) |
+| Borrow $1907.70 against 10 shares worth $2445.77 | Lent | [link](https://stellar.expert/explorer/testnet/tx/49f2944b4843d9b711df9923f36a35863500bda30384e860eb9533c1723299e4) |
+| 2026-10-29 20:20 UTC: Chainlink signed $228.26 for AMZN | Priced at $228.26 | [link](https://stellar.expert/explorer/testnet/tx/a3fd0538d5215d3bd07953af5d5ffcdfc209553f7b034799335d253ae3339b82) |
+| A liquidator tries to take the shares | Liquidated | [link](https://stellar.expert/explorer/testnet/tx/a4c958daf8e09a324b4e6e0cb1da25e2003f930657ddc9c437920fa7c85d69d4) |
 
-`npm run scenarios` deploys a private copy of the guard and the vault from the same wasm as the live ones (no Rust needed), on three price relays the script controls (standing in for Coinbase, Binance and Arbitrum), and plays scripted prices through it: real Chainlink prices copied from the live relay, then changed on purpose. The live deployment is never touched. The last run, on 21 Dec 2026 at 19:56 New York (outside regular hours, when Arbitrum does not vote), against the guard and vault code live since the 22 Dec redeploy ([`deployments/scenarios-testnet.json`](../deployments/scenarios-testnet.json), guard [`CCAQOZBN…7Z6U`](https://stellar.expert/explorer/testnet/contract/CCAQOZBNTU25PXWYHEM3VDGLD3I24HO5BUCL53QASNBK7QSQ65IL7Z6U), vault [`CDVSAKRQ…LJMZ`](https://stellar.expert/explorer/testnet/contract/CDVSAKRQM2Q7PCXXKQCA2MEJNGNTPKK4RY5XHLPOPKETA4E3JLQPLJMZ)). The last column is the event each transaction emitted.
+On 20 October at 20:05 New York the signed price said Tesla had lost 3%. Binance and, 40 minutes later, Chainlink itself said it had not. Without the second source the loan would have been over its limit. On 29 October Amazon really fell after its results, and there the guard did not stand in the way.
 
-| | Scripted | What the contracts did | Transaction | Decoded event |
-| --- | --- | --- | --- | --- |
-| 1 | Prices from before this session's open | Order waits: a price must be from this session | [settle](https://stellar.expert/explorer/testnet/tx/cd2bb1172f197d9d71309c72556672700e8e573a5e2f79b89b39f0b46d03da9e) | `held` #5, stale_price |
-| 2 | Fresh prices, all three sources agree | Filled | [settle](https://stellar.expert/explorer/testnet/tx/644eda3589921b351b6455c79a1bf6f2565ae86c30e8e4686e45a1cdfde4d2ac) | `fill` |
-| 3 | Coinbase puts NVDA 10% higher; Binance and Arbitrum do not | Order waits: Arbitrum does not vote now, and the other two disagree | [settle](https://stellar.expert/explorer/testnet/tx/2ab577c72c1b5a41bb623f4054e7e412f963d42866b273129b7df05e83d36cd2) | `held` #9, price_mismatch |
-| 4 | All three apart on NVDA (+10%, +5%, −5%) | Order waits; `guard.checked_prices()` refuses with `#9 PriceMismatch` | [settle](https://stellar.expert/explorer/testnet/tx/03f1bb2f1c630d5e3cd179f54670de8cf6c122f8c2c4d53d3ff9b34d7ab588e0) | `held` #9, price_mismatch |
-| 5 | Back within 1% | Filled | [settle](https://stellar.expert/explorer/testnet/tx/080362bfe0453e445eca4405e34f6c8d133832e205fff20df09a7d27e5fe9ae6) | `fill` |
-| 6 | No relayer confirmation for 65 s (limit 60 s here) | Order waits | [settle](https://stellar.expert/explorer/testnet/tx/1ae543639a074ffebe750c6fa248dff7b68d9a6708d60567334b4d437f4b7941) | `held` #5, stale_price |
-| 7 | Coinbase silent; Binance and Arbitrum confirmed | Order waits: only Binance votes | [settle](https://stellar.expert/explorer/testnet/tx/2ce1c2b4b0c7635a1a353848ed40318d4d3b944aa179e15cf4bb428ba8eba3ff) | `held` #5, stale_price |
-| | Coinbase confirmed again | Filled | [settle](https://stellar.expert/explorer/testnet/tx/c89b90c9ada5e863ca943b91cbc6f32440529e6d0bd67c606efe774c7b3f5342) | `fill` |
-| 8 | A buy that would push holders' claims past 80% of LP equity | Refunded | [settle](https://stellar.expert/explorer/testnet/tx/37fb96be0e39c6f2f1538a7178d4bdb51c9b21bbd01dae08c11528ae71a57d18) | `refund`, exposure cap |
-| 9 | A $250 order above this copy's $200 limit (the live vault's is $1,000); a 50-cent order | Refused before sending: `#8 TradeTooLarge`; `#21 TooSmall` below the $1 minimum | — | — |
-| 10 | USDC at $0.96 on a stand-in dollar oracle | Order waits; `guard.checked_prices()` refuses with `#19 DollarOffPeg` | [settle](https://stellar.expert/explorer/testnet/tx/4793369d0cc0fb47c3d319a45dd499999d977ea540c432bb7cea99b854a53054) | `held` #19, dollar_off_peg |
-| 11 | USDC back at $1 | Filled | [settle](https://stellar.expert/explorer/testnet/tx/df03214b12b6da54455a6cb935abd698725345ec95a6a986927591e4539e0afa) | `fill` |
-| 12 | The Arbitrum relay's admin rotates its relayer | Filled: that relay lost its vote, two remain | [settle](https://stellar.expert/explorer/testnet/tx/4f582014cbeee7d4c1c1e35a625699c91f479377cd90a5b704911e7d756c726f) | `fill` |
-| 13 | The Binance relay is rotated too | Order waits | [settle](https://stellar.expert/explorer/testnet/tx/1e437fda8a540ff0395baa5eb858a7fa8f4912cde260f27263749695d75d00ee) | `held` #20, relay_changed |
-| 14 | Both relayers put back | Filled | [settle](https://stellar.expert/explorer/testnet/tx/8a88967960b447020ed52470ac3813227a03ca18ee691ac3f5118b376efe346c) | `fill` |
+`npm run moments` judges all nine recorded moments ([`replays/moments.json`](../replays/moments.json)) without a key or a transaction. The app's first page plays them.
 
-In regular hours, steps 3 and 7 fill instead: Arbitrum votes then, so one wrong or silent source is not enough to stop a price. The `ci` workflow runs the script every weekday during US hours; on Fridays, when the session is over four days old, step 1 is skipped, and on a closed day the script exits without sending anything.
+## Broken on purpose
 
-The scripted relays are posted by keys the script holds; on the live deployment each relay has its own relayer key, pinned by the guard (README → What you trust).
+`npm run scenarios`, 2026-12-22 04:12 UTC, on a private copy of the guard and the vault (the same code as the live ones) whose sources, clock and dollar oracle the script controls. The prices here are invented.
 
-## A fill after the regular close, on the 18 Dec vault
-
-By a scripted `npm run demo` account on 18 Dec 2026 at 16:42 New York, after the 16:00 close, when the Arbitrum feed does not vote, so only Coinbase and Binance could price it: [buy order](https://stellar.expert/explorer/testnet/tx/d61f354d7c555da2597ccca83568e6417aff65d70730195d2380bbaf85e6983e), [fill](https://stellar.expert/explorer/testnet/tx/15d7c03d4931311bf9150229c8fe34f8efc4eaffa26ee513784b53a4cd92b018) (vault `CCQOOWDV…NV2Z` emits `fill` and `mint` 0.9940063 sMAG7 for $100), [sell order](https://stellar.expert/explorer/testnet/tx/c2a0e499b017520745124d54c9556a65916050b132f84cbf5db0ec330793d37b), [fill](https://stellar.expert/explorer/testnet/tx/c58106d33df4e701212d8360e8c6c6492440ba7d808bd7520e6ad0a2713859b2). The `fill` event does not name the sources that priced it; that the pair was Coinbase and Binance follows from the time and the guard's rules, not from the event.
+| What was broken | What happened | |
+| --- | --- | --- |
+| The three sources agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/8cdf7b0e5fedc6fa921f98ac84c33885082bc3cb43ee9cec3e48dc3c0a47220e) |
+| Regular hours: one signed feed is 10% off, the other two agree | Fills | [link](https://stellar.expert/explorer/testnet/tx/46ad6c802a3c2207ce2bdb3ccdacea1f2a74993f9c4462f4ce26d91c990a9fa3) |
+| … the price used | The other signed feed's | — |
+| Evening: the second signed feed does not trade, the first is 10% off | Waits, #9: No two price sources agree within 1%, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/830793d9b0ae420dc9e021d26e634d2d52d41e63dc4668e2543e9cc63d0ad3d8) |
+| … any app that asks the guard | Refused, #9: No two price sources agree within 1%, so orders wait. | — |
+| Regular hours: all three say something else | Waits, #9: No two price sources agree within 1%, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/6b969f051a9cbd053545fe157923ed26b52fdab2e2969053180267f0531bf541) |
+| The calendar says open, but no price has moved since 09:30 | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/cf3d0b1d927d9f970c5071b260c678e530f130ce63b8f5e99703ba7383dbfad9) |
+| Weekend | Waits, #4: The US market is closed, so no price may be used. | [link](https://stellar.expert/explorer/testnet/tx/bdada49469b55ff9809e9a56dee496da6f1555415d1a8d2903d0257f90eb2914) |
+| USDC trades at $0.96 | Waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused. | [link](https://stellar.expert/explorer/testnet/tx/781d11ff4ba72175328ff4faf2df5ab88c8b05baba69628ed76a96de73e668d7) |
+| Nobody confirmed a price for 60 seconds | Waits, #5: A price is too old, or nobody has confirmed it in the last five minutes. | [link](https://stellar.expert/explorer/testnet/tx/56f088c46feccb8eb0c97c395b6bba2b387215876ee1e6f3a09a4dede041a3ea) |
+| All is well again | Fills | [link](https://stellar.expert/explorer/testnet/tx/636eacfa8ba59ee5d70088afb40ef5d72943493663c9d8ed56f2cbf6db3015bd) |
+| A buy that would take holders' claims past 80% of the pool | Refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity. | [link](https://stellar.expert/explorer/testnet/tx/6b921f1dc5452ea3737fc50dfe1025e01baa8d4e90c70a6737f8c2509378d1be) |
+| A $250 order where the limit is $200 | Refused, #8: The order is over the vault's per-order limit. | — |
+| A 50-cent order | Refused, #21: Order below the $1 minimum. | — |
 
 ## Lending on Blend
 
-Two recorded loans on the Blend pool: [docs/blend.md](blend.md): 1.99 sMAG7 posted as collateral and 79.52 USDC borrowed in [one call](https://stellar.expert/explorer/testnet/tx/eb9f731c6141609787fc6298d13305adc473be54d17234dcbbb593e418b3f55b), then 2 test AAPL and 273.83 USDC in [another](https://stellar.expert/explorer/testnet/tx/51328f5779be0b1132e22e7d4a0bea53f156f1c5847afa335ddbd7205295e706). The sMAG7 loan was part repaid. The pool lends Blend's own testnet USDC (from Blend's faucet), not the Circle testnet USDC the vault takes, so a loan cannot be put straight back into sMAG7.
+One account of ours borrowed test USDC against sMAG7 ([link](https://stellar.expert/explorer/testnet/tx/b41482807b1d6da94667afd89e5cf6155d2a4f1bcd2d1e7595d84ec3d53b10ab)) and against a test AAPL token ([link](https://stellar.expert/explorer/testnet/tx/ef594437700087d23f5dbd8595bd42b6b4d268169b5fc14adef6a3db387d0a7a)). See [blend.md](blend.md).
 
-## Load test (scripted)
+## The live contracts
 
-100 scripted wallets sent 20,075 transactions to an earlier vault on 17 Dec 2026: [docs/stress.md](stress.md). These wallets are not users.
+`npm run build:deployed && npm run verify` needs no key. It rebuilds every contract from commit `813c3c0` and compares the hashes, recovers the signers of every stored price again from Base's and Arbitrum's own data, and compares Binance's with its candles. The app does the price part in your browser: [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof).
 
-## Market closures, measured (no key)
+CI runs `verify`, `scenarios`, `moments` and the app's test with real orders on weekdays ([runs](https://github.com/mycyi1994-hash/STELLAR/actions/workflows/ci.yml)).
 
-Not transactions, but the evidence behind withholding the price over closures. `npm run closures` reads every Chainlink round of the seven Coinbase NAV feeds on Base since 5 Aug 2026, Binance bStocks one-minute klines through each closure, and Yahoo daily bars since 2012, and writes [`tools/data/closure-history.json`](../tools/data/closure-history.json). Every closure row names the Chainlink round ids it used, so each reopen gap can be checked against Base with `getRoundData`. Results and caveats: [market.md](market.md#withhold-the-price-or-price-it-247).
+## Earlier versions
 
-## Checking every hash
-
-`npm run verify` compares every deployed contract's wasm with this repo's build (`npm run build:deployed` first), checks that every Stellar Registry name still resolves to its 18 Dec contract and code, and compares every stored price with its Chainlink round on Base or Arbitrum or its Binance one-minute candle. In the browser, [Proof center](https://mycyi1994-hash.github.io/STELLAR/#studio/proof) → **Check source rounds** does the price part.
+Until 22 December the prices were posted by three keys of ours and compared two of three; nothing was signed. Those contracts still exist but get no prices. Studio, a set of side tools built during the window (a vault factory, an LP hedge, a basket issuer), is no longer part of the project; its code is at commit [`592bed5`](https://github.com/mycyi1994-hash/STELLAR/tree/592bed5).

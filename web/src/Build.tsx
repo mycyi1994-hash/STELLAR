@@ -1,0 +1,69 @@
+// The Build tab: how a lending app uses the guard. Code first; every block is taken from the examples.
+import { ArrowUpRight, Download } from "lucide-react";
+import { Code } from "./Code";
+import { REPO } from "./Evidence";
+import ERRORS from "./guardErrors";
+import { BUNDLE, RUST, TYPESCRIPT } from "./snippets";
+import { CopyButton } from "./ui";
+import { C } from "./units";
+import "./tabs/build.css";
+
+declare const __SDK_VERSION__: string;
+
+const SDK = `orbit7-sdk-${__SDK_VERSION__}.tgz`;
+const MEANS: Record<number, string> = {
+  4: "Weekend or holiday",
+  5: "Not confirmed in the last 5 minutes",
+  9: "No second source within 1%",
+  14: "Not a price",
+  19: "USDC more than 2% off $1",
+  24: "Open by the calendar, but nothing trades",
+};
+
+export function Build() {
+  return (
+    <main className="view bd">
+      <header className="gd-head">
+        <h1>Build</h1>
+        <p>Three ways to use the guard. No key, no fee, no sign-up.</p>
+      </header>
+
+      <section className="bd-step">
+        <div>
+          <h2>In your contract</h2>
+          <p>Ask for the price where you need it. If there is none, your call fails with the reason.</p>
+          <div className="bd-id"><span>PriceGuard on testnet</span><code>{C.guard}</code><CopyButton text={C.guard} label="Copy the PriceGuard address" /></div>
+          <a className="text-link" href={`${REPO}/blob/main/examples/lender/src/lib.rs`} target="_blank" rel="noreferrer">A whole lender in 130 lines <ArrowUpRight size={15} aria-hidden /></a>
+        </div>
+        <Code lang="Rust" code={RUST} />
+      </section>
+
+      <section className="bd-step">
+        <div>
+          <h2>On your screen</h2>
+          <p>Show the price, or say why borrowing is paused.</p>
+          <a className="bd-get" href={`./${SDK}`} download><Download size={16} aria-hidden /> {SDK}</a>
+        </div>
+        <Code lang="TypeScript" code={TYPESCRIPT} />
+      </section>
+
+      <section className="bd-step">
+        <div>
+          <h2>Price and loan together</h2>
+          <p>Your user carries Chainlink's newest signed price into the same transaction. Both happen, or neither.</p>
+          <a className="text-link" href={`${REPO}/tree/main/contracts/bundle`} target="_blank" rel="noreferrer">How Bundle works <ArrowUpRight size={15} aria-hidden /></a>
+        </div>
+        <Code lang="TypeScript" code={BUNDLE} />
+      </section>
+
+      <section className="card bd-codes">
+        <h2>When there is no price</h2>
+        <dl>
+          {Object.entries(ERRORS).map(([code, name]) => (
+            <div key={code}><dt><b>{code}</b> <code>{name}</code></dt><dd>{MEANS[Number(code)]}</dd></div>
+          ))}
+        </dl>
+      </section>
+    </main>
+  );
+}

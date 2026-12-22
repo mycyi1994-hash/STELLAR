@@ -5,7 +5,7 @@ import blend from "../../deployments/blend-testnet.json";
 import specs from "./specs.json";
 
 export * from "./units";
-import { C, D7, P8, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool } from "./units";
+import { C, D7, P8, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
 export const server = new rpc.Server(deploy.rpcUrl);
 
 
@@ -16,7 +16,7 @@ const clients = new Map<string, Promise<Any>>();
 export function reader(id: string): Promise<Any> {
   if (!clients.has(id)) {
     // Deployed contracts ship their interface in specs.json (tools/specs.mjs), so the first read is
-    // one simulation. Any other id (a Studio vault, a launched index) loads its interface from the chain.
+    // one simulation. Any other id loads its interface from the chain.
     const spec = (specs as Record<string, string[]>)[id];
     const opts = { contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl };
     if (spec) {
@@ -33,11 +33,11 @@ export function reader(id: string): Promise<Any> {
 
 const res = async <T,>(p: Promise<{ result: T }>): Promise<T> => (await p).result;
 
-async function readSources(assets: string[]): Promise<Pick[] | undefined> {
+async function readGuard(assets: string[]): Promise<[Verdict, Pick[]] | []> {
   try {
-    return await res<Pick[]>((await reader(C.guard)).sources({ assets }));
+    return await res<[Verdict, Pick[]]>((await reader(C.guard)).verdict_and_sources({ assets }));
   } catch {
-    return undefined;
+    return [];
   }
 }
 
@@ -48,8 +48,8 @@ export async function readMarket(vault = C.vault): Promise<Market> {
   // so a failure hides them.
   const main = vault === C.vault;
   const extra = main
-    ? Promise.all([readDollar(), readSources(deploy.config.components)])
-    : Promise.resolve([null, undefined] as const);
+    ? Promise.all([readDollar(), readGuard(deploy.config.components)])
+    : Promise.resolve([null, [] as [Verdict, Pick[]] | []] as const);
   const v = await reader(vault);
   const [nav, components, pool, fills] = await Promise.all([
     res<NavInfo>(v.nav_info()),
@@ -57,19 +57,8 @@ export async function readMarket(vault = C.vault): Promise<Market> {
     res<Pool>(v.pool()),
     res<Fill[]>(v.recent_fills()),
   ]);
-  const [dollar, sources] = await extra;
-  return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000), dollar, sources };
-}
-
-/** The three reads Home shows (price, weights, pool), without fills, dollar or sources. */
-export async function readNav(vault = C.vault): Promise<Market> {
-  const v = await reader(vault);
-  const [nav, components, pool] = await Promise.all([
-    res<NavInfo>(v.nav_info()),
-    res<Component[]>(v.components()),
-    res<Pool>(v.pool()),
-  ]);
-  return { nav, components, pool, fills: [], now: Math.floor(Date.now() / 1000), dollar: null, sources: undefined };
+  const [dollar, [verdict, sources]] = await extra;
+  return { nav, components, pool, fills, now: Math.floor(Date.now() / 1000), dollar, sources, verdict };
 }
 
 async function readDollar(): Promise<Dollar | null> {
@@ -104,7 +93,7 @@ export async function readHoldings(addr: string, vault = C.vault): Promise<Holdi
 /* ---------- resource margin ---------- */
 // A transaction carries the resources its simulation measured. When many people trade at once the
 // vault's order queue changes between simulation and inclusion, and a transaction sized to the
-// exact simulation fails with RESOURCE_LIMIT_EXCEEDED (found by the stress test, tools/stress.mjs).
+// exact simulation fails with RESOURCE_LIMIT_EXCEEDED (seen under load on testnet).
 // So every transaction the app sends gets a margin; unused resource fee is refunded.
 export function padData(d: xdr.SorobanTransactionData): xdr.SorobanTransactionData {
   const b = new SorobanDataBuilder(d);
@@ -331,10 +320,10 @@ const VAULT_ERRORS: Record<number, string> = {
   17: "This order is about to fill, so it cannot be cancelled now.",
   18: "Too many orders are waiting. Try again in a minute.",
   19: "USDC is more than 2% off $1 on Reflector, so orders wait.",
-  20: "A price relay changed hands, so every price is stopped.",
   21: "Order below the $1 minimum.",
   22: "Your dollars could not be delivered. Add USDC to this account, then collect them.",
   23: "A stock split is due and the price has not settled, so orders wait.",
+  24: "No price has moved since the open, so orders wait.",
   90: "That amount is too large to compute. Try less.",
   102: "Not enough balance.",
 };
@@ -347,25 +336,7 @@ const BLEND_ERRORS: Record<number, string> = {
   1220: "Blend is full for sMAG7.",
 };
 
-/** Studio contracts number their errors on their own; these apply only where the caller says so. */
-const AREA_ERRORS: Record<"factory" | "backing", Record<number, string>> = {
-  factory: {
-    201: "That basket is not valid.",
-    202: "That ticker or seed is not valid.",
-    203: "That ticker is already taken.",
-    204: "The factory is not set up.",
-    90: "That amount is too large to compute. Try less.",
-  },
-  backing: {
-    1: "That basket is not valid.",
-    2: "Enter a whole number of lots.",
-    3: "That amount is too large to compute. Try less.",
-    4: "The reserve is short for that redemption.",
-    5: "A transfer did not arrive in full.",
-  },
-};
-
-export function explainError(e: unknown, area?: keyof typeof AREA_ERRORS): string {
+export function explainError(e: unknown): string {
   const msg = String((e as Error)?.message ?? e);
   const m = msg.match(/Error\(Contract, #(\d+)\)/);
   if (m) {
@@ -373,7 +344,6 @@ export function explainError(e: unknown, area?: keyof typeof AREA_ERRORS): strin
     if (msg.includes(C.usd) && code === 10) return "Not enough USDC.";
     // Stellar asset contract: the account has no trustline for that asset.
     if (code === 13 && /trustline/i.test(msg)) return "This account cannot hold that asset yet.";
-    if (area) return AREA_ERRORS[area][code] ?? `The contract refused (error #${code}).`;
     if (BLEND_ERRORS[code]) return BLEND_ERRORS[code];
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }

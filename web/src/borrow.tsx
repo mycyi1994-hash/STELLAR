@@ -6,8 +6,10 @@ import { ReactNode, useEffect, useState } from "react";
 import { ExternalLink, FingerprintPattern, Landmark, LoaderCircle, ShieldOff, Undo2 } from "lucide-react";
 import type { Account } from "./account";
 import { BLEND, C, Holdings, Loan, contractUrl, explainError, reader, txUrl, usd7 } from "./chain";
-import { BlendReserve, aprText, borrowApr } from "./portfolioModel";
+import { BlendReserve, aprText, borrowApr, repayPlan } from "./portfolioModel";
+import ERRORS from "./guardErrors";
 import type { Toast } from "./lib";
+import { newerPrices, withPrices } from "./signed";
 
 const P8 = 100_000_000n;
 const D7 = 10_000_000n;
@@ -23,8 +25,6 @@ const RISK = `If sMAG7 falls about ${FALL}% after you borrow, part can be sold b
 const RISK_AT_LIMIT = "At 100%, part of your sMAG7 can be sold below its value to repay. Interest moves you closer; weekend falls land at once.";
 const ask = (type: number, address: string, amount: bigint) => ({ request_type: type, address, amount });
 
-/** Something is on Blend: a debt of a cent or more, or ten cents or more of sMAG7 posted. A repay
- * leaves a sliver of each (interest accrues every second); that is not a loan to show. */
 /** Blend's borrow rate now (a fraction a year): read from the pool's USDC reserve, the same read the
  * loan uses, at most once a minute for the whole page. undefined while reading, null if unreadable. */
 let rate: { at: number; apr: number | null } | null = null;
@@ -55,6 +55,8 @@ function Rate({ apr }: { apr: number | null | undefined }): ReactNode {
   return <>, at <span className="borrow-apr" style={apr === undefined ? { visibility: "hidden" } : undefined}>{apr === undefined ? "0.00%" : aprText(apr)}</span> a year now</>;
 }
 
+/** Something is on Blend: a debt of a cent or more, or ten cents or more of sMAG7 posted. A repay
+ * leaves a sliver of each (interest accrues every second); that is not a loan to show. */
 export const onBlend = (loan: Loan, nav: bigint) => loan.debt >= 100_000n || (loan.collateral * (loan.price ?? nav)) / P8 >= 1_000_000n;
 
 export function Borrow(p: {
@@ -63,13 +65,15 @@ export function Borrow(p: {
   /** The Blend position, or null while unknown or unreadable. */
   loan: Loan | null;
   nav: bigint;
+  /** What the guard says now: its code, 0 for a price, and the same in words. */
+  guard: { code: number; title: string; detail: string };
   refresh: () => Promise<unknown>;
   /** Read the Blend position again. */
   reload: () => Promise<unknown>;
   toast: (t: Toast) => void;
   onDone: () => void;
 }) {
-  const { me, h, loan, nav, refresh, reload, toast, onDone } = p;
+  const { me, h, loan, nav, guard, refresh, reload, toast, onDone } = p;
   const [busy, setBusy] = useState<"borrow" | "repay" | null>(null);
   const apr = useRate();
 
@@ -90,8 +94,10 @@ export function Borrow(p: {
   const run = async (kind: "borrow" | "repay", requests: ReturnType<typeof ask>[], done: string) => {
     setBusy(kind);
     try {
-      if (kind === "borrow") await me.blendReady();
-      const hash = await me.send((w) => w.pool.submit({ from: me.address, spender: me.address, to: me.address, requests }));
+      // A loan brings Chainlink's newest signed prices along in its own transaction.
+      const [prices] = kind === "borrow" ? await Promise.all([newerPrices(), me.blendReady()]) : [[]];
+      const args = { from: me.address, spender: me.address, to: me.address, requests };
+      const hash = await me.send((w) => withPrices(w, me.address, prices, w.pool, BLEND.pool, "submit", args));
       toast({ kind: "ok", text: done, href: txUrl(hash) });
       await Promise.all([refresh(), reload()]);
       onDone();
@@ -109,18 +115,11 @@ export function Borrow(p: {
     return run("borrow", reqs, `Borrowed ${usd7(borrowNow > 0n ? borrowNow : 0n)}`);
   };
 
-  // Repay what the wallet holds (Blend refunds any excess), then take back all the sMAG7 that no
-  // longer backs a debt. Interest accrues every second, so a few cents of debt may remain; that
-  // keeps a sliver of sMAG7 posted.
   const repay = () => {
+    const { pay, take } = repayPlan(loan, price, live);
     const reqs = [];
-    const pay = loan.cash < loan.debt + loan.debt / 1000n + 1n ? loan.cash : loan.debt + loan.debt / 1000n + 1n;
-    if (loan.debt > 0n && pay > 0n) reqs.push(ask(5, BLEND.usdc, pay));
-    const left = loan.debt > pay ? loan.debt - pay : 0n;
-    // Blend rounds the collateral it burns up, so the sliver kept back is at least 0.001 sMAG7.
-    const need = (left * P8 * 3n) / price + 1n;
-    const keep = left === 0n ? 0n : live ? (need > 10_000n ? need : 10_000n) : loan.collateral;
-    if (loan.collateral > keep) reqs.push(ask(3, C.vault, left === 0n ? loan.collateral : loan.collateral - keep));
+    if (pay > 0n) reqs.push(ask(5, BLEND.usdc, pay));
+    if (take > 0n) reqs.push(ask(3, C.vault, take));
     return run("repay", reqs, "Repaid");
   };
 
@@ -140,8 +139,13 @@ export function Borrow(p: {
     </div>
   );
   const paused = !live && (
-    <div className="pill warn">
-      <ShieldOff size={14} /> Borrowing paused · Blend has no sMAG7 price now
+    <div className="borrow-paused" role="status">
+      <ShieldOff size={18} aria-hidden />
+      <div>
+        <b>Borrowing paused</b>
+        <span>{guard.code ? `${guard.title}. ${guard.detail}` : "Blend has no sMAG7 price now."}</span>
+        {ERRORS[guard.code] && <code>Error {guard.code} · {ERRORS[guard.code]}</code>}
+      </div>
     </div>
   );
 

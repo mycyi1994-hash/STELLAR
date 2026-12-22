@@ -5,7 +5,7 @@ import type { Account } from "./account";
 import { short } from "./lib";
 
 /** `page` holds a full screen, for a tab whose page is taller than the spinner (the footer stays below the fold). */
-/** A testnet read that failed: one voice everywhere in Studio ("Testnet slow" or "Testnet unreachable",
+/** A testnet read that failed: one voice everywhere ("Testnet slow" or "Testnet unreachable",
  * with Retry where nothing retries on its own). */
 export function NetStatus({ slow = false, retry, busy = false }: { slow?: boolean; retry?: () => void; busy?: boolean }) {
   return (

@@ -223,6 +223,18 @@ export function proxyClosures(bars) {
   return rows;
 }
 
+/** Every stock's largest fall between one close and the next open, on any night: earnings land there,
+ *  and a loan on a single stock has to survive it. `bars` as for `proxyClosures`. */
+export function worstNights(bars) {
+  return Object.entries(bars)
+    .map(([symbol, all]) => {
+      const days = all.filter((b) => b.open > 0 && b.close > 0);
+      const falls = days.slice(1).map((b, i) => ({ symbol, gap: b.open / days[i].close - 1, lastClose: days[i].date, nextOpen: b.date }));
+      return falls.reduce((a, x) => (x.gap < a.gap ? x : a));
+    })
+    .sort((a, b) => a.gap - b.gap);
+}
+
 export function proxySummary(rows) {
   const abs = rows.map((r) => Math.abs(r.index));
   const worst = [...rows].sort((a, b) => a.index - b.index).slice(0, 5).map((r) => ({ lastClose: r.lastClose, nextOpen: r.nextOpen, index: r.index }));
@@ -409,6 +421,7 @@ async function main() {
       source: "Yahoo Finance chart API, daily bars (split-adjusted open and close; dividends not removed)",
       label: "Proxy, not Orbit7's closure: previous regular close to next regular open, which also holds the Friday 16:00-20:00 after-hours and the Sunday-night and Monday pre-market hours that Orbit7's 24/5 feeds price. An upper estimate of the gap Orbit7 withholds through, not a bound.",
       summary: proxySummary(prows),
+      worstNights: worstNights(bars).map((n) => ({ ...n, gap: round6(n.gap) })),
       overlapWithExact: {
         closures: overlap.length,
         medianAbsDaily: overlap.length ? median(overlap.map((o) => Math.abs(o.daily))) : null,
@@ -436,7 +449,7 @@ async function main() {
       underMark: "reopen gap minus the 24/7 low: how far below the reopening level a lender marking to the 24/7 price would have marked the collateral, at worst",
       overMark: "24/7 high minus the reopen gap",
       ownMove: "Binance's own equal-weight move from the close to its last minute before the reopening (no basis)",
-      cushion: "Blend counts sMAG7 at 50% and USDC debt at 1/0.95, so a loan at the limit is 47.5% of collateral and stays covered through a fall of 52.5%",
+      cushion: "Blend counts sMAG7 and a stock at 50% and USDC debt at 1/0.95, so a loan at the limit is 47.5% of collateral and stays covered through a fall of 52.5%",
     },
     window: { from: iso(from), to: iso(to), phases },
     summary,
@@ -457,7 +470,7 @@ async function main() {
     proxy,
   };
   writeFileSync(new URL("./data/closure-history.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
-  console.log(JSON.stringify({ summary, proxy: proxy.summary ?? proxy, overlap: proxy.overlapWithExact && { ...proxy.overlapWithExact, rows: undefined } }, null, 2));
+  console.log(JSON.stringify({ summary, proxy: proxy.summary ?? proxy, worstNights: proxy.worstNights, overlap: proxy.overlapWithExact && { ...proxy.overlapWithExact, rows: undefined } }, null, 2));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

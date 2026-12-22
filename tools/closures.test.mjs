@@ -15,8 +15,7 @@ import {
   quantile,
   reopenGap,
   summarize,
-  weekday,
-} from "./closures.mjs";
+  weekday, worstNights } from "./closures.mjs";
 
 const T = (s) => Date.parse(s) / 1000;
 const iso = (t) => new Date(t * 1000).toISOString();
@@ -170,4 +169,16 @@ test("the committed closure history agrees with its own rows", () => {
   for (const c of h.closures) assert.ok(Date.parse(c.reopensAt) > Date.parse(c.closesAt));
   const worst = Math.min(...h.closures.map((c) => c.gap.index));
   assert.ok(Math.abs(worst - h.summary.reopenGap.worstNegative) < 1e-6);
+});
+
+test("a stock's worst night is its largest fall from one close to the next open", () => {
+  const day = (date, open, close) => ({ date, open, close });
+  const bars = {
+    A: [day("2026-01-05", 100, 100), day("2026-01-06", 95, 110), day("2026-01-07", 88, 90), day("2026-01-08", 89, 80)],
+    B: [day("2026-01-05", 10, 10), day("2026-01-06", null, null), day("2026-01-07", 7, 7)],
+  };
+  assert.deepEqual(worstNights(bars).map((n) => [n.symbol, Math.round(n.gap * 100), n.lastClose, n.nextOpen]), [
+    ["B", -30, "2026-01-05", "2026-01-07"],
+    ["A", -20, "2026-01-06", "2026-01-07"],
+  ]);
 });

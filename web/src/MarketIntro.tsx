@@ -55,7 +55,7 @@ export function IndexName() {
 
 /** The market state in one row: its title and a chevron to the Guard tab. A closed market's opening
  * time is not repeated here (the order note under the ticket says it); a hold keeps its reason.
- * Signed out, a closed market offers Practice; any closed market offers the on-chain Guard lab. */
+ * Signed out, a closed market offers Practice. */
 export function GuardNotice({ notice, onOpen, practice = false }: { notice: MarketNotice; onOpen: () => void; practice?: boolean }) {
   const Icon = notice.state === "open" ? ShieldCheck : notice.state === "closed" ? Moon : ShieldAlert;
   const why = notice.state === "held" || notice.state === "paused" ? notice.detail : "";
@@ -67,17 +67,15 @@ export function GuardNotice({ notice, onOpen, practice = false }: { notice: Mark
         <ChevronRight size={17} />
       </button>
       {notice.state === "closed" && practice && !practiced() && <a className="text-link market-practice" href="#demo">Practice <ArrowRight size={16} /></a>}
-      {/* real testnet transactions from throwaway accounts, any day, no wallet (docs/lab.md) */}
-      {notice.state === "closed" && <a className="text-link market-practice" href="#studio/lab/outvoted">Test the guard on testnet <ArrowRight size={16} /></a>}
     </div>
   );
 }
 
 export function ProofLink() {
   return (
-    <a href="#studio/proof" className="market-proof">
-      <span><b>Proof center <ArrowRight size={16} /></b>
-        <span>Live testnet checks.</span>
+    <a href="#guard" className="market-proof">
+      <span><b>Where prices come from <ArrowRight size={16} /></b>
+        <span>Signed by Chainlink, checked on Stellar.</span>
       </span>
       <svg aria-hidden="true" viewBox="0 0 180 126" fill="none">
         <defs>

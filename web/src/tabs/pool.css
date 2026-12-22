@@ -11,7 +11,7 @@
 .app[data-tab="pool"] .view > .grid.pl > .side { position: sticky; top: 104px; align-self: start; gap: 16px; }
 
 /* ---------- header ---------- */
-/* the page header pattern shared with Guard and Studio: h1 34/800 (28 on phones), a status pill, one muted line */
+/* the page header pattern shared with Guard: h1 34/800 (28 on phones), a status pill, one muted line */
 .app[data-tab="pool"] .pl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
 .app[data-tab="pool"] .pl-head h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 34px; line-height: 1.12; letter-spacing: -.04em; font-weight: 800; }
 .app[data-tab="pool"] .pl-head p { flex: 1 0 100%; order: 3; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
@@ -72,8 +72,6 @@
 .app[data-tab="pool"] .pl-details li > span:nth-child(2) { flex: 1; min-width: 0; }
 .app[data-tab="pool"] .pl-details li b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app[data-tab="pool"] .pl-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); flex: none; background: var(--accent-soft); color: var(--accent-ink); }
-.app[data-tab="pool"] .pl-link { display: inline-flex; align-items: center; min-height: 24px; gap: 6px; margin-top: 16px; color: var(--accent-ink); font-size: 15px; font-weight: 600; text-decoration: none; }
-.app[data-tab="pool"] .pl-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* a wide main column: reward beside risk, the facts three across */
 @container plmain (min-width: 560px) {
@@ -117,7 +115,6 @@
 .app[data-tab="pool"] .pl-pos { display: grid; gap: 2px; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
 .app[data-tab="pool"] .pl-pos > b { font-size: 34px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; line-height: 1.15; }
 .app[data-tab="pool"] .pl-pos-meta { margin-top: 4px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.app[data-tab="pool"] .pl-pos-none { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 
 /* deposit / withdraw switch */
 .app[data-tab="pool"] .pl-panel .seg { margin: 0; padding: 3px; border-radius: 14px; background: var(--panel-2); }
@@ -278,7 +275,6 @@
 }
 /* touch: links and chips on the page are at least 44px tall (the status pill is not a control) */
 @media (pointer: coarse) {
-  .app[data-tab="pool"] .pl-link { min-height: 44px; }
   .app[data-tab="pool"] .pl-field .presets button, .app[data-tab="pool"] .alt-accounts .link,
   .app[data-tab="pool"] .pl-panel .seg button, .app[data-tab="pool"] .pl-field .amount input { min-height: 44px; }
 }

@@ -74,8 +74,7 @@ body {
 }
 .market,
 .stocks-wrap,
-.archive-note,
-.grid .lights {
+.archive-note {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -84,28 +83,10 @@ body {
 .market {
   gap: 16px;
 }
-.phead-id {
-  font-size: 16px;
-}
-.phead-id .muted {
-  font-size: 14px;
-  font-weight: 600;
-}
 .phead {
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: 13px 16px;
-}
-.phead-id {
-  grid-column: 1/-1;
-}
-.phead-price {
-  font-size: 44px;
-  font-weight: 700;
-  letter-spacing: -0.045em;
-}
-.phead-chg {
-  font-size: 14px;
 }
 .market .chart {
   background: repeating-linear-gradient(
@@ -137,7 +118,6 @@ body {
   background: var(--seg-on);
   box-shadow: var(--seg-on-shadow);
 }
-.grid .lights,
 .archive-note {
   padding: 14px 20px;
   color: var(--muted);
@@ -148,8 +128,7 @@ body {
   gap: 6px;
 }
 .archive-note button,
-.trial-top button,
-.text-action {
+.trial-top button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -160,10 +139,6 @@ body {
 }
 .stocks-wrap {
   padding: 20px 18px 12px;
-}
-.stocks-head {
-  font-size: 17px;
-  margin-bottom: 5px;
 }
 .stock {
   padding-block: 13px;
@@ -183,12 +158,6 @@ body {
   padding: 0 25px 23px;
   overflow: hidden;
   background: linear-gradient(150deg, #1d1d1a, transparent 50%), var(--panel);
-}
-.planet {
-  display: block;
-  width: calc(100% + 50px);
-  margin: 0 -25px;
-  pointer-events: none;
 }
 .welcome h1 {
   font-size: 25px;
@@ -213,10 +182,6 @@ body {
   border: 0;
   gap: 10px;
 }
-.welcome .onboard-orbit,
-.welcome .gift {
-  display: none;
-}
 .welcome .cta,
 .trial .cta {
   border-radius: 12px;
@@ -224,34 +189,6 @@ body {
   padding: 12px;
   min-height: 48px;
   text-decoration: none;
-}
-.shortcuts {
-  padding: 5px 20px;
-}
-.shortcuts a {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 14px;
-  font-weight: 700;
-  text-decoration: none;
-  padding: 17px 1px;
-}
-.shortcuts a + a {
-  border-top: 1px solid var(--line);
-}
-.shortcuts a svg {
-  width: 19px;
-  height: 19px;
-  color: var(--yellow);
-}
-.shortcuts a svg:last-child {
-  margin-left: auto;
-  color: var(--muted);
-  width: 16px;
-}
-.shortcuts a:hover {
-  color: var(--yellow);
 }
 .trial {
   max-width: 960px;
@@ -307,14 +244,6 @@ body {
 .stop {
   color: var(--red);
 }
-.text-action {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 15px auto 0;
-  font-size: 14px;
-  color: var(--yellow);
-}
 @media (max-width: 1080px) {
   .tabs button {
     padding-inline: 9px;
@@ -344,26 +273,12 @@ body {
     font-size: 13px;
     width: 58%;
   }
-  .grid .welcome .planet {
-    width: 44%;
-    max-width: 270px;
-    position: absolute;
-    right: 0;
-    top: 8px;
-    margin: 0;
-  }
   .welcome small {
     text-align: center;
-  }
-  .shortcuts {
-    order: 6;
   }
   .archive-note {
     order: 2;
     padding: 10px 14px;
-  }
-  .phead-price {
-    font-size: 36px;
   }
   .stocks-wrap {
     padding: 16px 12px;
@@ -384,18 +299,9 @@ body {
   .market .muted.small {
     font-size: 11px;
   }
-  .phead-id {
-    gap: 7px;
-  }
-  .phead-id .muted {
-    font-size: 12px;
-  }
   .phead {
     grid-template-columns: 1fr;
     gap: 7px;
-  }
-  .grid .lights {
-    padding: 10px;
   }
   .trial .card {
     padding: 16px;
@@ -429,43 +335,15 @@ body {
   margin-top: 9px;
   font-size: 11px;
 }
-.grid .lights {
-  padding: 13px 22px;
-  justify-content: space-around;
-}
 .grid .light {
   padding: 0 5px;
   gap: 10px;
   background: none;
   border: 0;
 }
-.grid .light-val {
-  display: grid;
-  color: var(--text);
-  font-size: 14px;
-}
-.light-val small {
-  font-size: 11px;
-  color: var(--muted);
-  font-weight: 600;
-}
-.grid .light-ico {
-  box-shadow: none;
-}
-.grid .lights:hover,
-.grid .lights:focus-visible {
-  border-color: #515966;
-}
 @media (max-width: 900px) {
   .welcome h1 span {
     white-space: nowrap;
-  }
-  .grid .welcome .planet {
-    max-height: 146px;
-  }
-  .grid .lights {
-    padding: 12px;
-    justify-content: space-between;
   }
   .grid .light {
     padding: 0;
@@ -474,29 +352,13 @@ body {
   .trial-top > * {
     min-height: 42px;
   }
-  .grid .market .phead-id .muted {
-    display: inline;
-  }
 }
 @media (max-width: 520px) {
   .grid .welcome h1 span {
     display: block;
   }
-  .grid .light-val {
-    font-size: 13px;
-  }
-  .grid .welcome .planet {
-    top: 15px;
-  }
   .grid .welcome p {
     width: 60%;
-  }
-  .grid .phead-id:has(button) .muted {
-    display: none;
-  }
-  .grid .light-ico {
-    width: 24px;
-    height: 24px;
   }
   .time-scale div span:nth-child(even) {
     display: none;
@@ -504,41 +366,19 @@ body {
   .time-scale small {
     font-size: 10px;
   }
-  .grid .chart-foot {
-    gap: 6px;
-  }
   .ranges button {
     padding: 9px 12px;
   }
 }
 @media (max-width: 365px) {
-  .grid .light-ico {
-    display: none;
-  }
   .grid .welcome h1 {
     font-size: 18px;
-  }
-  .grid .market .phead-id .muted {
-    font-size: 11px;
   }
 }
 @media (min-width: 370px) and (max-width: 520px) {
   .grid .market .phead {
     grid-template-columns: auto minmax(0, 1fr);
     gap: 12px;
-  }
-  .grid .phead-price {
-    font-size: 32px;
-  }
-  .grid .phead-chg {
-    font-size: 12px;
-    gap: 4px;
-  }
-  .grid .phead-chg .muted {
-    font-size: 12px;
-  }
-  .grid .phead-chg svg {
-    width: 14px;
   }
 }
 @media (max-width: 900px) {
@@ -547,9 +387,6 @@ body {
   }
   .grid .market {
     gap: 10px;
-  }
-  .grid .lights {
-    padding-block: 9px;
   }
   .grid .welcome {
     padding: 16px;
@@ -580,58 +417,7 @@ body {
   border-color: var(--yellow);
   filter: none;
 }
-.welcome-gift {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  margin: 2px 0 16px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.welcome-gift svg {
-  color: var(--yellow);
-  align-self: center;
-}
-.welcome-gift b {
-  color: var(--text);
-  font-size: 22px;
-  letter-spacing: -0.02em;
-}
 /* Four shortcuts as icon tiles: a word each, the full name on hover and for screen readers. */
-.shortcuts {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding: 10px;
-}
-.shortcuts a {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  padding: 12px 4px;
-  border-radius: 12px;
-  background: var(--panel-2);
-  font-size: 12px;
-  text-align: center;
-}
-.shortcuts a + a {
-  border-top: 0;
-}
-.shortcuts a svg {
-  width: 20px;
-  height: 20px;
-}
-.shortcuts a:hover {
-  outline: 1px solid var(--yellow);
-}
-@media (max-width: 900px) {
-  .grid .welcome .welcome-gift {
-    justify-content: flex-start;
-    width: 58%;
-    margin: 8px 0 14px;
-  }
-}
 /* The Guard verdict leads the status bar; on phones the header pill already says it. */
 /* Desktop balance: the signed-out Portfolio card sits in the middle of the screen. */
 @media (min-width: 901px) {

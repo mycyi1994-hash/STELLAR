@@ -153,11 +153,6 @@
 .head h2 { font-size: var(--fs-h2); font-weight: 700; letter-spacing: -0.02em; }
 
 /* stat tiles become label-over-value rows on a hairline */
-.tiles { gap: 0 24px; margin-top: 0; }
-.tile { background: none; border: 0; border-top: 1px solid var(--hair); border-radius: 0; padding: 14px 0; animation: none; gap: 4px; }
-.tile-ico { display: none; }
-.tile small { order: -1; font-size: var(--fs-sub); font-weight: 600; }
-.tile b { font-size: var(--fs-body); font-weight: 700; }
 
 /* side cards share the trade panel's shape */
 .view > .grid > .side > .card { border-radius: 20px; padding: 20px; }
@@ -167,7 +162,6 @@
 .hero-word b { font-size: 44px; font-weight: 700; letter-spacing: -0.035em; }
 
 /* Portfolio: one total, no avatar */
-.worth-top .avatar { display: none; }
 .worth-num b { font-size: 44px; font-weight: 700; letter-spacing: -0.035em; }
 
 @media (max-width: 900px) {
@@ -175,7 +169,6 @@
   .view > .grid > .main { gap: 36px; }
   .view > .grid > .side { position: static; }
   .guard-tab, .guard-tab > .grid2 { gap: 36px; }
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-word b { font-size: 34px; }
   .worth-num b { font-size: 34px; }
 }
@@ -264,11 +257,10 @@
 .app .alt-accounts { gap: 18px; }
 .app .alt-accounts .link { min-height: 36px; color: var(--muted); font-size: 14px; }
 .app .onboard-inline { width: 100%; }
-.trade-name, .text-link, .eyebrow { display: inline-flex; align-items: center; gap: 8px; }
+.trade-name, .text-link { display: inline-flex; align-items: center; gap: 8px; }
 .trade-name { font-weight: 700; margin-bottom: 13px; }
 .text-link { text-decoration: none; color: var(--yellow); font-size: 14px; font-weight: 600; }
 .text-link:hover { text-decoration: underline; }
-.eyebrow { color: var(--muted); font-size: 14px; font-weight: 600; }
 
 .asset-detail span { gap: 5px; }
 .asset-detail b { font-size: 23px; }
@@ -288,7 +280,6 @@
 .account-art small { color: var(--muted); font-size: 13px; }
 .account-art .core b { color: var(--text); }
 .account-art .core { gap: 7px; }
-.portfolio-grid .stack-legend span { flex-wrap: wrap; font-size: 14px; }
 .portfolio-grid .borrow .warn { white-space: normal; height: auto; padding: 8px 10px; line-height: 1.45; }
 .portfolio-grid .worth-num .muted { font-size: 15px; }
 .app .portfolio-grid > .side { position: static; }
@@ -309,7 +300,6 @@
 .guard-tab .guard-panels { gap: 20px; }
 .guard-tab .guard-panels > .card { padding: 20px; border: 1px solid var(--line); border-radius: 18px; background: var(--panel); align-self: stretch; }
 .guard-panels .cal-day.open,.guard-panels .cal-day.early { background: #20252d; }
-.limit-label { color: #ff9fa9; font-size: 13px; }
 .guard-tab .cal-grid { gap: 5px; }
 @media (max-width: 900px) {
   .welcome-account { margin: 16px auto; gap: 16px; padding: 24px; }

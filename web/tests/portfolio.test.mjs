@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aprText, borrowApr, byDay, nyClock, nyDay, parseShape, pctOf, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
+import { aprText, borrowApr, byDay, nyClock, nyDay, parseShape, pctOf, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
 
 const D = 10_000_000n;
 const NAV = 10_000_000_000n; // $100.00, 8 decimals
@@ -119,4 +119,33 @@ test("Blend's borrow rate follows the v2 curve, read from the live USDC reserve"
   assert.equal(aprText(0.042), "4.20%");
   assert.equal(aprText(0.125), "12.5%");
   assert.equal(aprText(0.00001), "under 0.01%");
+});
+
+test("a repay clears the debt whenever it lands, or clearly does not", () => {
+  const debt = 99_400_871n, collateral = 2_500_000n, price = 9_985_000_000n;
+  // How the debt has grown by the time the transaction lands: 0 to 10 minutes at 100% a year.
+  const grown = [0n, 1n, 20n, 1_900n].map((x) => debt + x);
+  const clears = (plan, d) => plan.pay >= d;
+  // Enough cash: everything back, and Blend refunds the excess.
+  const full = repayPlan({ debt, cash: 200_000_000n, collateral }, price, true);
+  assert.ok(grown.every((d) => clears(full, d)));
+  assert.equal(full.take, collateral);
+  // Only the borrowed cash, a stroop more or less than the debt: it never clears, at any time.
+  for (const cash of [debt - 1n, debt, debt + 1n, debt + 50_000n]) {
+    const p = repayPlan({ debt, cash, collateral }, price, true);
+    assert.ok(p.pay <= cash);
+    assert.ok(grown.every((d) => !clears(p, d)));
+    const kept = collateral - p.take;
+    assert.ok(kept >= 10_000n && kept < 20_000n);
+    // What stays posted covers what stays owed, twice over.
+    assert.ok((kept * price) / 100_000_000n > 2n * (grown.at(-1) - p.pay));
+  }
+  // No price: pay back, and leave the collateral, which Blend would refuse to release.
+  assert.equal(repayPlan({ debt, cash: debt, collateral }, price, false).take, 0n);
+  // Half the cash is gone: pay what there is and keep enough posted.
+  const half = repayPlan({ debt, cash: debt / 2n, collateral }, price, true);
+  assert.equal(half.pay, debt / 2n);
+  assert.ok(((collateral - half.take) * price) / 100_000_000n >= 2n * (debt - half.pay));
+  // No debt, no cash: only the collateral comes home.
+  assert.deepEqual(repayPlan({ debt: 0n, cash: 0n, collateral }, price, true), { pay: 0n, take: collateral });
 });

@@ -1,68 +1,75 @@
-# Orbit7: is this stock price safe to act on right now?
+# Orbit7: stock prices even we can't fake
 
-Three Soroban contracts any lender or vault on Stellar can call before it acts on a US stock price:
+US stock prices for lenders and vaults on Stellar. The contract takes a price only with the signatures of Chainlink's own nodes, checks it against a second source, and gives none while the market is shut.
 
-- **MarketClock** says whether the US market is open. It holds the NYSE calendar for 2026–2035, with holidays and early closes.
-- **PriceGuard** passes a price only while the market is open and two of three sources agree within 1%. Otherwise it refuses and says why.
-- **NavFeed** turns that into the SEP-40 price a lender already reads. While the guard refuses it has no price, so Blend stops lending.
+- **SignedFeed** recovers the node signatures of a Chainlink report on Soroban: at least 4 of the feed's 10 nodes must have signed it. Anyone can post one. Nobody can make one up, whoever deployed the contract included.
+- **PriceGuard** gives the price only if the market is open and trading, the price is current, a second source is within 1%, and USDC is worth a dollar. Otherwise it gives the reason.
+- **NavFeed** gives the same answer as a SEP-40 oracle, so a Blend pool stops lending when there is no price to lend at.
 
-Two demos use them: **sMAG7**, a synthetic index of seven US tech stocks, and a **Blend v2 pool** that lends against sMAG7 and against a test AAPL token.
+[**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [Use it](https://mycyi1994-hash.github.io/STELLAR/#build) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
 
-[**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
-
-> **Testnet only and unaudited. Nobody outside the team uses it yet.** sMAG7 is synthetic price exposure, not shares. Our own scripted activity is labelled as scripted. Built for Stellar Hacks: Full Orbit; a first version predates the window ([what existed before](docs/timeline.md)).
+> **Testnet only, unaudited, and nobody outside the team uses it yet.** Built for Stellar Hacks: Full Orbit. The market calendar and a first version of the index predate the window ([what existed before](docs/timeline.md)).
 
 ## Try it
 
 | | Do this | What you see |
 | --- | --- | --- |
-| 30 s | Open the [Guard tab](https://mycyi1994-hash.github.io/STELLAR/#guard) | Whether the market is open, and which sources price each stock now, read from the contracts |
-| 1 min | [Break a source](https://mycyi1994-hash.github.io/STELLAR/#studio/lab/outvoted): move Coinbase's NVDA price, then **Run on testnet** | A fresh copy of the live guard outvotes the wrong price, or holds it outside regular hours. No wallet needed, any day |
-| 1 min | `npm ci && npm run demo -- --dry-run` (Node 22.12+) | What any app gets from the guard: a price, or the refusal and its reason. Sends nothing |
-| 2 min | `npm run demo`, while the market is open | A new testnet account buys and sells $100 of sMAG7, with a link for every transaction |
-| | `npm run refusal -- 03f1bb2f1c630d5e3cd179f54670de8cf6c122f8c2c4d53d3ff9b34d7ab588e0` | A recorded refusal, decoded: `#9`, no two sources agree within 1% |
+| 30 s | Open the [app](https://mycyi1994-hash.github.io/STELLAR/) | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
+| 30 s | On the same page, **Fake a price** | The same report with one cent added: the nodes did not sign that |
+| 1 min | [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof) | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
+| 1 min | `npm ci && npm run moments` (Node 22.12+, no key) | Nine real moments, each judged by the contract with the signatures of that day |
+| 2 min | `npm run demo`, while the market is open | A new testnet account buys and sells $100 of the demo index, with a link for every transaction |
 
-The market is open from Sunday 20:00 to Friday 20:00 New York, except NYSE holidays (25 Dec, 1 Jan). Every command: [docs/app.md](docs/app.md).
+All but the last work at any hour. The market is open from Sunday 20:00 to Friday 20:00 New York, NYSE holidays excepted (25 Dec, 1 Jan).
 
-## What is new
+## In your contract
 
-Stock prices already exist on Stellar: Pyth has published them there since September 2026. We found no Stellar contract that says whether the US market is open, or that compares independent sources and refuses when they disagree. That is what a lender needs before a stock token can be collateral, and what we built. `NavFeed` prices any issuer's stock token by ticker, so listing one takes a deployment, not a change to our code.
+```rust
+#[contractclient(name = "GuardClient")]
+pub trait Guard {
+    fn checked_prices(env: Env, assets: Vec<Symbol>) -> Vec<i128>;
+}
 
-**Withhold the price or price it 24/7?** Others price stocks through the weekend from perpetual futures. We stop, and the gap lands at the reopening. Over 20 closures (7 Aug to 13 Dec 2026) the seven stocks reopened at most 1.71% away, and fell at most 0.96%, while a loan at our pool's limit survives a 52.5% fall. The 24/7 market we could measure went more than 1 point below the reopening price in 6 of the 20. It was also the better forecast just before the reopening. [Both sides, with the data](docs/market.md#withhold-the-price-or-price-it-247).
+// No price, no loan: the call fails with the reason.
+let price = GuardClient::new(&env, &guard)
+    .checked_prices(&vec![&env, symbol_short!("NVDA")])
+    .get_unchecked(0); // 8 decimals
+```
+
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 129 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet; the [release file](https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.5.0.tgz) installs the same way.
+
+## Does it work?
+
+- **On real incidents.** With loans open [on testnet](docs/evidence.md#real-incidents-with-loans-open), nobody could liquidate at the false Tesla price of 20 October. At Amazon's real 7% fall of 29 October the liquidation went through.
+- **Without getting in the way.** Replayed over every open minute from 10 Aug to 22 Dec 2026, it has a price in 99.7% of regular-hours minutes and 99.9% of the others ([limits, measured](docs/contracts.md#the-limits-measured)).
+- **On broken input.** 14 scripted checks on testnet, from a feed 10% off to USDC at $0.96, [all as expected](docs/evidence.md#broken-on-purpose).
+
+## What is new, and what is not
+
+Not new: stock prices on Stellar (Pyth, since September 2026), contracts that compare oracles ([Parallax](https://parallax-2neb.vercel.app) and [CrossCheck](https://crosscheck-five-flame.vercel.app) in this hackathon), and prices signed by a data provider (Guarded Feed, Weekend Bell).
+
+Not found elsewhere on Stellar (searched 22 Dec 2026, by project descriptions, not code):
+
+1. **Chainlink's own node signatures checked in Soroban**, on the report the nodes sent to another chain. No bridge.
+2. **A market that is shut without notice.** The contract knows the NYSE calendar to 2035, and also notices when no price moves on a day that should be open.
+3. **Past incidents replayed on-chain** with the signatures of that day.
+
+## What you still trust
+
+- **Chainlink.** Both signed feeds are its (Coinbase's tokenized stocks on Base, the exchange price on Arbitrum). Four dishonest nodes of ten could sign a false price; then the second source has to stop it.
+- **Our copy of Binance's price.** Nobody signs that one. It is never the price used, but outside regular hours it is the only second source: its key could hold a price back, or let through a signed one that the real Binance price would have stopped.
+- **Us, to keep it running.** Three keys of ours confirm that prices are still the newest. If they stop, there is no price.
+
+Every key and every known limit: [SECURITY.md](SECURITY.md).
 
 ## Who it is for
 
-Builders who lend against or price stocks on Soroban. DTCC expects DTC-tokenized assets on Stellar in the first half of 2027. No lender has said it will use these contracts. [Market, sources and prior art](docs/market.md).
+Builders who lend against tokenized stocks on Soroban, or price them. DTCC expects its tokenized assets on Stellar in the first half of 2027. No lender has said it will use this. [Market, and why the price stops at weekends](docs/market.md).
 
-## What you trust, and what is not done
+Two demos use it: a [Blend v2 pool](docs/blend.md) that lends against a stock token, and [sMAG7](docs/smag7.md), a synthetic index of seven stocks. sMAG7 is not shares and its liquidity providers are not hedged.
 
-- **We hold all three relayer keys.** Each relay has its own key and the guard pins all three, so one leaked key cannot price a stock alone. That does not protect you from us. `npm run verify` checks every stored price against its source.
-- **Three votes only in regular hours.** Then the middle price wins, and one wrong source cannot push it past the other two. The rest of the time (about 73% of the 24/5 week) only Coinbase and Binance vote: a wrong Coinbase price can pass if it is within 1%, and either source can hold the price by disagreeing.
-- **Two of the three sources are Chainlink feeds** (Coinbase's on Base, the US price on Arbitrum). Binance's tokenized stocks are the third.
-- **The relayer runs in GitHub Actions**, one job per relay. Each restarts another that goes quiet, and a scheduled [watchdog](.github/workflows/watchdog.yml) is the fallback. If all stop, prices stop and orders wait.
-- **No legal wrapper.** A synthetic stock needs a licensed operator in most countries.
-- **LPs are unhedged.** If the index rises 10% a year, a holder who stays over 22 days costs them more than the fees ([measured](docs/economics.md#what-this-does-not-solve)). sMAG7 is a demo; the three contracts are the product.
-- **A full order queue is possible.** 50 orders of $1 block new ones while the market is closed.
+## Check it yourself
 
-Everything we know of is in [SECURITY.md](SECURITY.md).
+`npm run build:deployed && npm run verify` rebuilds every [contract on testnet](docs/contracts.md#on-testnet) and compares it with the chain, and every stored price with its source. CI does it again on weekdays.
 
-## On testnet
-
-| | Contract |
-| --- | --- |
-| MarketClock | [`CBOGTZQE…HYMA`](https://stellar.expert/explorer/testnet/contract/CBOGTZQEKSZYD6EJMTPUW724BUIAMOWJP6RFCGB47VCJHIVFUYQVHYMA) |
-| PriceGuard | [`CD6OMIQP…YTNV`](https://stellar.expert/explorer/testnet/contract/CD6OMIQP2FIBLCA3BHKZRJ5RGDFJZHFR4QCF3FKNRQBXPFDCCCY5YTNV) |
-| NavFeed | [`CBZWEJ2B…F7RX`](https://stellar.expert/explorer/testnet/contract/CBZWEJ2BHSZTT2QY3WQ3TVT37Z2S3FQW42CNGBJHUZIK3PEY37NQF7RX) |
-| Price relays: Coinbase, Binance, Arbitrum | [`CBJFL5SD…SOB3`](https://stellar.expert/explorer/testnet/contract/CBJFL5SDCPH7DZBI3CKVBIDVU7CTJEVROZ5RWNSLFKVVDGLIVTMJSOB3), [`CCPHB7PE…KV62`](https://stellar.expert/explorer/testnet/contract/CCPHB7PETS7WI2MJURD3I2RDF3ZXQFT4Z4OCCE5O62BRH6MERUOBKV62), [`CCRGSUCJ…KOGM`](https://stellar.expert/explorer/testnet/contract/CCRGSUCJ2OW2CGSETAMKNKUCI3KORTCWKXLHPFCPQ2TBWTZ5MZEAKOGM) |
-| Vault and sMAG7 token | [`CCOVQY6A…6ZOQ`](https://stellar.expert/explorer/testnet/contract/CCOVQY6ACOPJ22RFZCIO3ZJQI24S2H4S6HDFD5WVEIEKDJVIOIYP6ZOQ) |
-| Blend v2 pool | [`CDQDRSRP…BY5P`](https://stellar.expert/explorer/testnet/contract/CDQDRSRPYL3XOHKHVGYKEHLBK4FAPR5NAXRFYL32AZ3XTKZNB6A4BY5P) |
-
-Not ours: [Reflector](https://stellar.expert/explorer/testnet/contract/CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63) (USDC/USD) and [Circle's testnet USDC](https://stellar.expert/explorer/testnet/contract/CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA). `npm run build:deployed && npm run verify` rebuilds every contract and compares it with the chain. The Stellar Registry names `unverified/orbit7-*` still point to the 18 Dec contracts ([why](docs/contracts.md)).
-
-Also in the repo: a [TypeScript SDK](sdk/README.md) and [Studio](docs/studio.md), a playground for launching your own weighted index.
-
-## More
-
-[How an order fills](docs/design.md) · [Pool economics, measured](docs/economics.md) · [Borrowing on Blend](docs/blend.md) · [Load test](docs/stress.md) · [Timeline](docs/timeline.md) · [Freeze plan](docs/freeze.md)
-
-Rust 1.97 (`wasm32v1-none`), soroban-sdk 30.0.0, Stellar CLI 30.0.1, Node 22.12+. MIT licensed.
+[Every command](docs/commands.md) · [Timeline](docs/timeline.md) · [Freeze plan](docs/freeze.md) · MIT licensed

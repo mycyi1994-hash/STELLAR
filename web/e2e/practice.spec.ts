@@ -52,24 +52,21 @@ for (const width of [320, 390, 768, 1280]) {
   });
 }
 
-test("archive to proof center, stress and API without a network", async ({ page }) => {
+test("without a network the app says so and keeps the last prices read-only", async ({ page }) => {
   await page.route(/^https:/, (r) => r.abort());
   await page.goto("./#market");
   await expect(page.locator(".archive-note")).toContainText("Read-only");
   await page.locator(".stock").first().click();
   await expect(page.locator(".phead")).toContainText("AAPL");
-  await page.getByRole("link", { name: "Proof center" }).click();
-  // offline, the live board (audit included) is one banner with Retry
-  const offline = page.locator(".proof-offline");
-  await expect(offline).toContainText("Testnet unreachable");
-  await expect(offline.getByRole("button", { name: "Retry" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Studio tools" }).getByText("Simulate").click();
-  await page.getByText("LP risk", { exact: true }).click();
-  await page.getByRole("button", { name: "Feed outage" }).click();
-  await expect(page.locator(".stress")).toContainText("Withdrawals held");
-  await page.getByText("API", { exact: true }).click();
-  await page.getByRole("button", { name: "Collateral check" }).click();
-  await expect(page.locator(".sdk-payload")).toContainText("Quotes agree");
+  // The first screen gives no verdict it did not get from the contract.
+  await page.goto("./");
+  await page.reload();
+  const replay = page.locator(".rp");
+  await expect(replay.locator(".rp-verdict")).toContainText("No verdict without the contract");
+  await expect(replay.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.goto("./#build");
+  await page.reload();
+  await expect(page.locator(".code")).toHaveCount(3);
 });
 
 test("skipping the loan dashes Borrow and Repay on the track, and the logo goes home", async ({ page }) => {

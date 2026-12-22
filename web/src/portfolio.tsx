@@ -37,6 +37,7 @@ import { Avatar, Head } from "./ui";
 import { BRAND, Badge, Qr } from "./viz";
 import { Orbit } from "./Orbit";
 import { LAUNCH, gapLimit } from "./lib";
+import { isClosed, marketNotice } from "./marketStatus";
 import { Borrow, onBlend } from "./borrow";
 import { NEW_SHAPE, Part, Row, Shape, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
 
@@ -166,6 +167,7 @@ export function Portfolio(p: {
   const { m, me, h, log, logErr, reloadLog, now, refresh, toast, order, onTrade, since = 0 } = p;
   const { known, loan, reload } = useLoan(me.address);
   const nav = m.nav.nav;
+  const guard = { code: isClosed(m.nav) ? 4 : m.nav.blocked_by, ...marketNotice(m, gapLimit()) };
   // The Blend read is slow (three clients, five simulations). Only an account this device last saw
   // with a loan waits for it, because there the loan changes the total; otherwise the balances paint
   // now and the Blend rows follow.
@@ -228,7 +230,7 @@ export function Portfolio(p: {
       <aside className="side">
         {order}
         {first && <FirstBuy onTrade={onTrade} />}
-        {known ? <Borrow me={me} h={h} loan={loan} nav={nav} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} />
+        {known ? <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} />
           : <div className={`card borrow pf-sk-borrow is-${h.shares > 0n ? "pre" : "ahead"}${!log && !logErr ? " wait-acts" : ""}`} aria-hidden><span className="sk sk-word" /><span className="sk" /><span className="sk" /></div>}
       </aside>
     </div>

@@ -14,7 +14,7 @@
 // would be over it. The tokens are made by the script and stand for nothing.
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { Asset, Keypair, Operation, TransactionBuilder, contract, rpc } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Operation, TransactionBuilder, contract, rpc, scValToNative } from "@stellar/stellar-sdk";
 import { errorCode, explainCode } from "./explain.mjs";
 import { toContract } from "../sdk/src/reports.mjs";
 import { client, deployment, explorer, friendbot, send } from "./stellar.mjs";
@@ -93,7 +93,7 @@ async function loans(d) {
   const upload = await submit(issuer, Operation.uploadContractWasm({ wasm }));
   const lender = async (ticker) => {
     const terms = { guard: d.replay.replayGuard, ticker, stock: token(`${ticker}test`), dollar: token("USDtest"), borrow: 78n, liquidate: 80n };
-    const tx = await contract.Client.deploy({ terms }, { ...as(issuer), wasmHash: upload.returnValue.bytes().toString("hex") });
+    const tx = await contract.Client.deploy({ terms }, { ...as(issuer), wasmHash: Buffer.from(scValToNative(upload.returnValue)).toString("hex") });
     const id = (await tx.signAndSend()).result.options.contractId;
     record.lenders[ticker] = id;
     const dollars = await client(d, token("USDtest"), issuer.secret());

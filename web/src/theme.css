@@ -120,15 +120,13 @@ html { color-scheme: dark; }
 [data-theme="light"] .panel .seg button.on { background: var(--panel); box-shadow: 0 1px 3px #0000001f; }
 [data-theme="light"] .presets button.on, [data-theme="light"] .preview .presets button[aria-pressed=true] { color: var(--accent-ink); background: #ffd43b22; border-color: var(--accent); }
 [data-theme="light"] .panel .presets button:hover { border-color: var(--line-strong); }
-[data-theme="light"] .preview-field { background: var(--panel-2); }
-[data-theme="light"] .preview-field:focus-within { border-color: var(--accent); }
 [data-theme="light"] .countdown .track-c { stroke: #f1e5bb; }
 [data-theme="light"] .market-network span { background: #7a5cff; box-shadow: 0 0 0 4px #7a5cff1f; }
 
 /* stock monograms: brand tint on white, letter in a darker brand shade */
 [data-theme="light"] .badge { background: color-mix(in srgb, var(--b, #8a8f9c) 15%, #ffffff) !important; color: color-mix(in srgb, var(--b, #5d6471) 58%, #000) !important;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--b, #8a8f9c) 35%, transparent); }
-[data-theme="light"] .hero-logos li, [data-theme="light"] .fan li b { color: color-mix(in srgb, var(--b) 60%, #000); }
+[data-theme="light"] .fan li b { color: color-mix(in srgb, var(--b) 60%, #000); }
 /* AAPL's silver (#d4d4dc, viz.tsx BRAND) is near-white; in light it becomes a mid grey everywhere it is
    used through --b, so its letter and ticker text reach >= 4.5:1 (badge, hero chip, fan label, tickers). */
 [data-theme="light"] [style*="d4d4dc" i] { --b: #7c818d !important; }
@@ -160,7 +158,7 @@ html { color-scheme: dark; }
 [data-theme="light"] .guard-tab .gap-bar i { box-shadow: 0 0 0 1px var(--panel); }
 [data-theme="light"] .stocks-wrap { border-top-color: var(--line); }
 [data-theme="light"] .acts li { border-bottom-color: var(--line); }
-[data-theme="light"] .studio-link span, [data-theme="light"] .alt-accounts .link { color: var(--muted); }
+[data-theme="light"] .alt-accounts .link { color: var(--muted); }
 
 /* notices and cards with dark gradients */
 [data-theme="light"] .market-check { --signal: #8f6200; }
@@ -171,10 +169,8 @@ html { color-scheme: dark; }
 [data-theme="light"] .market-proof:hover { border-color: var(--accent); }
 [data-theme="light"] .welcome-account { background: radial-gradient(ellipse at 74% 44%, #ffd43b26, transparent 55%), var(--panel); box-shadow: 0 20px 60px var(--card-shadow); }
 [data-theme="light"] .grid .welcome { background: linear-gradient(150deg, #fff6d6, transparent 50%), var(--panel); }
-[data-theme="light"] .grid .lights:hover, [data-theme="light"] .grid .lights:focus-visible { border-color: #c9c5b8; }
-[data-theme="light"] .limit-label { color: var(--red); }
 
-/* Studio and tools: grey text that was tuned for black */
+/* Grey text that was tuned for black */
 [data-theme="light"] :is(.index-name h1 span, .preview summary span) { color: var(--muted); background: var(--soft); border-color: var(--line); }
 @media (max-width: 640px) { .app .top .market-network { display: none; } }
 /* where the bar has room, the pill also says what the footer says: nothing here is real money */

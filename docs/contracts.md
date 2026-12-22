@@ -1,109 +1,134 @@
 # Contracts
 
-> **What runs on testnet.** This page describes the contracts on `main`. The sMAG7 market on testnet runs the same code: it was redeployed on 22 Dec 2026 from commit `d55f430`, which `npm run build:deployed` rebuilds byte for byte.
+```
+Chainlink's nodes sign a price for Base or Arbitrum
+        │  the same report, carried by anyone
+        ▼
+SignedFeed (Coinbase)   SignedFeed (exchange)   Witness (Binance, unsigned)
+        └───────────────────┬───────────────────────┘
+   MarketClock ──►  PriceGuard  ◄── Reflector (USDC)
+                            │  a price, or the reason there is none
+        ┌───────────────────┼────────────────────┐
+     your contract      NavFeed (SEP-40)      sMAG7 vault
+                            │
+                        Blend pool
+```
 
-Seven contracts run the sMAG7 market: three price relays from one wasm, and four others. Their ids are in [`deployments/testnet.json`](../deployments/testnet.json). The Stellar Registry names below, and the wasm versions published under them, still point to the 18 Dec 2026 contracts and code ([`deployments/registry-testnet.json`](../deployments/registry-testnet.json)): they belong to the 18 Dec admin key, which was lost, so they cannot be moved to the live contracts. `npm run verify` checks that each name still resolves to its 18 Dec contract and code, and that the live contracts' code matches this repository's build.
+Prices have 8 decimals, dollars and shares 7, times are Unix seconds. The rules and every error are written out at the top of each source file.
 
-You can reuse MarketClock, PriceGuard and NavFeed without the vault. MarketClock and NavFeed have no admin. PriceGuard has no admin and fixes its limits at deployment.
+## On testnet
 
-| Contract | Registry name (18 Dec contract) | Source | Admin |
-| --- | --- | --- | --- |
-| MarketClock | `unverified/orbit7-market-clock` | [`contracts/clock`](../contracts/clock/src/lib.rs), calendar rules in [`contracts/session`](../contracts/session/src/lib.rs) | none |
-| PriceRelay (three instances) | `unverified/orbit7-index-relay`, `unverified/orbit7-binance-relay`, `unverified/orbit7-check-relay` | [`contracts/oracle`](../contracts/oracle/src/lib.rs) | yes: rotates the relayer, sets the move limit |
-| PriceGuard | `unverified/orbit7-price-guard` | [`contracts/guard`](../contracts/guard/src/lib.rs) | none |
-| Vault and sMAG7 token | `unverified/orbit7-smag7` | [`contracts/index`](../contracts/index/src/lib.rs), SEP-41 in [`contracts/sep41`](../contracts/sep41/src/lib.rs) | yes: pauses buys and LP deposits |
-| NavFeed | `unverified/orbit7-navfeed` | [`contracts/navfeed`](../contracts/navfeed/src/lib.rs) | none |
-
-Prices have 8 decimals. Times are Unix seconds. Dollar and share amounts have 7 decimals, as USDC does.
-
-## MarketClock
-
-The NYSE calendar as a contract: 24/5 sessions (Sunday 20:00 to Friday 20:00 New York), holidays and early closes for 2026–2035. It is tested day by day against `exchange_calendars`.
-
-| Function | Returns |
+| | Contract |
 | --- | --- |
-| `is_open()` | whether the US equity feeds are live now |
-| `status()` | `{ state, stretch_open, closes_at, next_open }` now. `state`: 0 open, 1 weekend, 2 holiday, 3 early close, 4 outside 2026–2035 |
-| `status_at(t)` | the same at any time `t` |
-| `is_trading_day(year, month, day)` | whether that date has a regular session |
+| SignedFeed, Coinbase on Base | [`CBT4…NP4X`](https://stellar.expert/explorer/testnet/contract/CBT4SJZKEKXYTCMR6XRJZ2PTWPJB3IC4ES3EDZWI5GLOV7QEJRGTNP4X) |
+| SignedFeed, exchange price on Arbitrum | [`CC7G…UXJV`](https://stellar.expert/explorer/testnet/contract/CC7G3XNV5XPZEPPK6CI2J2UYBSP4GTF6OFSWE3OMA4W73XYDD4DOUXJV) |
+| Witness, Binance | [`CDM5…OADY`](https://stellar.expert/explorer/testnet/contract/CDM5PDNNSTUDBJDKHSCMZ26N37MYWM3NDPI6FV2TCVJD365SOX5HOADY) |
+| MarketClock | [`CDBO…2YZ4`](https://stellar.expert/explorer/testnet/contract/CDBOHQUSFSI63GKUVEHP22GCKHVC5UKSYMPAYCVD6ZUQ4PZ4PKHM2YZ4) |
+| **PriceGuard** | [`CA7Q…QOWK`](https://stellar.expert/explorer/testnet/contract/CA7Q35OZRMKNY5XNXC63XDP4SL3NQV3M3JKDFRZI3OEE2JZAZJLIQOWK) |
+| Bundle | [`CDS2…PQL4`](https://stellar.expert/explorer/testnet/contract/CDS2M4Z5EHG3IS7SZSVTRCUTPYOU3U5KQCQD6FFAUEDP6MRWWGDNPQL4) |
+| sMAG7 vault | [`CC7G…6VNK`](https://stellar.expert/explorer/testnet/contract/CC7G7JYIC2OGQYHUKPCJHVTN6KRBEXGSMLE2IRDOBK2HDL47U4ZP6VNK) |
+| NavFeed | [`CBPY…WCXP`](https://stellar.expert/explorer/testnet/contract/CBPYRY5CLRS4I5D2SPN5P6KQ7RSVS7QJF5G56YM546GFTWVW2263WCXP) |
+| Blend pool | [`CCOP…VA53`](https://stellar.expert/explorer/testnet/contract/CCOP52GQHW7E5XZIWRFDXW5EEEDVKPUUWSPJKI5S3YZXZUIDIYZ2VA53) |
 
-## PriceRelay
+The replay runs the same guard on past prices: replay [`CBKL…FUHC`](https://stellar.expert/explorer/testnet/contract/CBKLYOQBUD3YIRQKXOWMUIYPCAJIRFEPZAE2EKQ5XWH3D4T7S73ZFUHC), its guard [`CDW2…WM5Z`](https://stellar.expert/explorer/testnet/contract/CDW2WRIG4JE5BABDRP4SGDRBN7HC5W6PWXMBSBR2FRW5OAEL74FJWM5Z). It is not a price source. Everything in one file: [`deployments/testnet.json`](../deployments/testnet.json).
 
-It stores one relayer's copies of a set of feeds. Each post carries the source's own round id and time: a Chainlink round and its `updatedAt`, or, for Binance, the newest traded one-minute candle's open and close (the price is that candle's close, or the median close of the last five traded candles: the rule each relay's `source()` states, `tools/binance.mjs`). A source time only moves forward, and one post can move a price at most `max_move_bps`. A post names each stock once (`#9 DuplicateAsset`), a price changes at most once per ledger (`#10 OneChangePerLedger`; a heartbeat of the same round is always fine), and no price may exceed `MAX_PRICE`, $1e9 (`#11 PriceTooHigh`), so the move limit cannot be compounded inside one transaction or ledger.
+## SignedFeed
+
+[`contracts/signed`](../contracts/signed/src/lib.rs). One feed per chain, seven stocks each. No admin.
 
 | Function | Who | What |
 | --- | --- | --- |
-| `post(posts)` | relayer | stores `{ asset, price, source_time, round }` for each stock and stamps `checked_at` |
-| `quote(asset)`, `quotes(assets)` | anyone | the stored `Quote { price, source_time, round, checked_at }` |
-| `lastprice(Other(symbol))`, `assets()`, `base()`, `decimals()`, `resolution()` | anyone | SEP-40 reads |
-| `relayer()`, `admin()`, `source()`, `max_move_bps()` | anyone | configuration |
-| `set_relayer(relayer)`, `set_max_move_bps(bps)` | admin | rotation. The guard pins both values per relay; a relay that changes either loses its vote |
+| `post(reports)` | anyone | Stores each report that is newer than the stored one and signed by enough nodes |
+| `verify(report)` | anyone, free | What a report says, or the reason it is refused. Stores nothing |
+| `confirm(by, reports, newest)` | a watcher | Posts, and says which stored rounds are still the newest |
+| `propose(by, asset, nodes)`, `withdraw(by, asset)` | a watcher | Announces a new node list, which counts three days later; calls one off |
+| `quotes`, `moved_at`, `nodes`, `next_nodes`, `watchers`, `source` | anyone | Reads |
+
+A report's price is the median of what the nodes observed. The hash they signed is `keccak256(keccak256(report) ‖ context)`, and the context begins with the feed's config digest. Checking one report costs about 10 million instructions, of the 400 million a transaction may use.
+
+Errors: `3` another feed's report, `4` a signature that is not a node's, `5` too few nodes, `6` malformed, `7` not a price, `8` from the future, `9` not a watcher.
+
+**When a price counts as a move.** Chainlink makes a new round 24 hours after the last one even if nothing trades, and on Arbitrum that daily renewal is often a few hundredths of a percent off the round before it. So a change that comes 24 hours (± 30 minutes) after the last round does not show that the market is open. On 40 closed days since 10 August that rule never took a renewal for trading, and after each of 21 reopenings a real move was seen within 33 seconds.
 
 ## PriceGuard
 
-It answers "may this stock price be used now?" for any list of tickers. A price passes only when all of these hold:
+[`contracts/guard`](../contracts/guard/src/lib.rs). No admin; its rules are fixed at deployment.
 
-1. The market is in session, and the price was set after the session opened.
-2. Two of three sources vote and agree within `max_gap_bps` (1%). The relays are `primary` (Coinbase NAV), `backup` (Binance bStocks) and `check` (Chainlink on Arbitrum). A source votes when its relay confirmed it within `max_age` (300 s) and it is current: the primary's round under `primary_max_age` (26 h); the backup's last trade within `backup_max_age` (1 h); the check only in regular NYSE hours, round under `check_max_age` (26 h: the feed's heartbeat is 24 h) and set at or after that day's 09:30 open, since the heartbeat re-stamps the last close. When all three vote, the price is the middle one, if at least one other source is within the limit of it. When two vote, both must agree and the price is the first one's (Coinbase before Binance). `sources()` says which source priced and which agreed. A gap that does not fit an i128 is a disagreement.
-3. Optional: each relay votes only while it has its own pinned relayer and the pinned move limit (`pins: Pinned { primary_relayer, backup_relayer, check_relayer, max_move_bps }`). The three relayers must be different keys (the constructor refuses otherwise), so one key casts at most one vote. If too few votes remain, the reason is `#20 RelayChanged`.
-4. Optional: USDC is within `max_depeg_bps` (2%) of $1 on a SEP-40 dollar oracle (Reflector), quoted in the last `max_age` (1 h) (`dollar`).
+A stock has a price when all of this holds:
 
-| Function | Returns |
+1. MarketClock says the market is open.
+2. Some price of the source has moved since it opened. Without that, no price from it counts (`24`).
+3. The price was confirmed as the newest in the last 5 minutes, and is under 26 hours old (Binance's last trade: 1 hour).
+4. Another source is within 1%. With three sources the price is the middle one, or the signed one nearest to it if the middle one is Binance's. The price is never Binance's.
+5. USDC is within 2% of $1 on Reflector, quoted in the last hour.
+
+| Function | Gives |
 | --- | --- |
-| `checked_prices(assets)` | the prices in use, all of them, or the reason as a contract error |
-| `verdict(assets)` | never refuses: `reason` (0 if usable), the prices used, the agreeing prices, gaps, ages, market status. It also does not refuse on absurd relay prices or a failing dollar oracle (that holds with `5`) |
-| `sources(assets)` | per stock: the source that priced it, the one that agreed (0 primary, 1 backup, 2 check, 3 none) and a bit per voting source |
-| `verdict_and_sources(assets)` | both of the above from one read of the relays, so they describe the same prices |
-| `lastprice(Other(symbol))`, `price(asset, timestamp)`, `prices(asset, records)` | SEP-40: a price only while that stock passes, otherwise `None`. The guard keeps no history: `price` answers for the current period and `prices` returns at most the current price |
-| `dollar()` | the dollar oracle's quote now: `{ price, time, depeg_bps }`, or `None` without a dollar check |
-| `config()`, `assets()`, `base()`, `decimals()`, `resolution()` | configuration and SEP-40 reads |
+| `checked_prices(assets)` | All the prices, or the reason as a contract error |
+| `verdict(assets)` | The reason (0 if none), prices, gaps, ages and the market's state |
+| `sources(assets)` | For each stock, which source priced it and which agreed: 0 Coinbase, 1 Binance, 2 exchange, 3 none |
+| `lastprice(asset)`, `price`, `prices` | SEP-40: the price while the guard passes, else `None` |
+| `dollar()`, `config()` | USDC's quote; the rules and the addresses it reads |
 
-Refusal codes are shared with the vault: `4` market closed, `5` stale price, `9` sources disagree, `19` USDC off its peg, `20` a relay changed hands.
+| Code | Reason |
+| --- | --- |
+| 4 | The market is closed |
+| 5 | A price is too old, or nobody confirmed it |
+| 9 | No second source within 1% |
+| 14 | Not a price |
+| 19 | USDC is off its peg |
+| 24 | The calendar says open, but nothing has moved |
 
-```rust
-let guard = PriceGuardClient::new(&env, &guard_id);
-let prices = guard.checked_prices(&assets);             // or the reason as a contract error
-let p = guard.lastprice(&Asset::Other(symbol)); // SEP-40: None unless this stock passes
-```
+Ask for the stocks you need together: they pass or fail together. An empty list passes, so check that yours is not.
 
-## Vault and sMAG7
+**Without Binance.** The witness is optional. Without it no unsigned price is involved at all, and there are prices in regular hours only.
 
-It issues sMAG7, a SEP-41 token whose NAV is the equal-weight basket at the guard's prices. Liquidity providers fund a dollar pool that takes the other side of every trade.
+### The limits, measured
 
-| Function | Who | What |
+`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,227 signed rounds and 238,088 Binance candles ([`limits.json`](../tools/data/limits.json)).
+
+| Minutes with a price | Regular hours | Other open hours |
 | --- | --- | --- |
-| `place_buy(user, usd_in)`, `place_sell(user, shares)` | user | queues an order. It fills at a price confirmed at least `fill_delay` (20 s) after it was placed |
-| `cancel(user)` | user | returns the order's dollars or sMAG7. Refused (`#17 OrderReady`) while the guard passes, because the order is then about to fill. Always possible when the guard refuses or cannot answer, and once the order could have filled for 15 minutes (`CANCEL_ANY_TIME_AFTER`) and nobody settled it |
-| `settle(max)` | anyone | fills ready orders and extends every queued order's storage. While the guard refuses, it emits `held` with the code and its name (`market_closed`, `price_mismatch`, …); before a fill, `priced` with the NAV and the pair of sources behind each stock (`primary_backup`, …); for each order closed without a fill, `refund` with the code and its name. Dollars that cannot be delivered (no USDC trustline), for a sale or a refund, wait outside the pool for the owner's `cancel` (`unpaid`). The sale stands, and the other orders go on. Live prices whose NAV does not fit an i128 are held with `90` (`overflow`) instead of failing |
-| `lp_deposit(user, usd_in)`, `lp_withdraw(user, lp_shares)` | LP | at the pool's equity per share, less the 0.30% fee on the share of holders' claims the move takes over or hands back, paid to the other LPs (nothing when holders are owed nothing); needs live prices. The first deposit is at least $1 and leaves 0.1 LP share ($0.10) locked for good. [Why](economics.md#2-lps-stepping-out-and-back-in-the-gap-this-review-found) |
-| `rebalance()` | anyone | resets equal weights, at most every 30 days |
-| `nav_info()`, `components()`, `pool()`, `order(user)`, `order_ready(user)`, `queue()`, `recent_fills()`, `quote_buy(usd)`, `quote_sell(shares)`, `lp_balance(who)`, `lp_value(who)` | anyone | reads |
-| `schedule_split(symbol, num, den, at)`, `cancel_split()`, `pending_split()` | admin; anyone reads | announces a stock split one to seven days ahead, at least 3:2 either way. The units change at the first use after `at` at which the guard's price has jumped by the ratio (within 10%) from the last one before it, so NAV does not jump. A price near neither level holds orders (`#23 SplitUnclear`) until it is, or the admin withdraws the announcement. A split that does not happen changes nothing and lapses after a week. [Runbook](freeze.md#a-stock-split) |
-| `set_paused(bool)` | admin | pauses buys and LP deposits only. Sells, cancels and withdrawals cannot be paused |
-| SEP-41 `transfer`, `approve`, `balance`, ... | holder | the token |
+| **As deployed** | **99.74%** | **99.90%** |
+| Gap 0.5% instead of 1% | 99.72% | 98.47% |
+| Gap 2% | 99.74% | 99.94% |
+| Binance trade up to 10 minutes old, instead of 1 hour | 99.74% | 96.80% |
+| Still for 1 hour counts as shut, instead of 12 | 99.12% | 69.16% |
+| No Binance | 99.70% | 0% |
 
-Limits: $1 to $1,000 per order (a sell is measured at the current NAV; below $1 is `#21 TooSmall`), buys refunded if holders' claims would pass 80% of LP equity, 0.30% fee each way. `lp_add` and `lp_remove` events carry the fee the move paid.
+Most of the 0.26% missing in regular hours is the first minute after 09:30, before anything has moved. Closed minutes are not counted. This is a replay of recorded prices, and it assumes that our posters never stop.
+
+The signed prices were 0.15% from Binance's in the median and 0.6% at the 99th percentile. At worst it was 3.8% on Base and 11.8% on Arbitrum.
+
+## MarketClock
+
+[`contracts/clock`](../contracts/clock/src/lib.rs), calendar in [`contracts/session`](../contracts/session/src/lib.rs). No admin. `status()` gives the state (0 open, 1 weekend, 2 holiday, 3 early close, 4 outside 2026–2035), when it opened, closes and next opens, and whether regular hours are on. `status_at(t)` gives it for any time, `is_trading_day(y, m, d)` for a date.
+
+Open means the price feeds' week, Sunday 20:00 to Friday 20:00 New York, less NYSE holidays and early closes. Nasdaq and NYSE Arca have traded nearly around the clock on weekdays since 6 December 2026; regular hours, 09:30 to 16:00, did not change. Tested day by day against `exchange_calendars`.
 
 ## NavFeed
 
-A SEP-40 oracle for lending pools, with no admin. Its `lastprice(Stellar(token))` answers for the tokens named at deployment:
+[`contracts/navfeed`](../contracts/navfeed/src/lib.rs). A SEP-40 oracle for lending pools. No admin. `lastprice(Stellar(token))` gives:
 
-- **A stock token** (`stocks: [{ token, ticker }]`): PriceGuard's price for the ticker, for one token that stands for one share, with the time the relayers last confirmed it. A token whose balance or multiplier changes with dividends or splits needs that factor applied first; NavFeed does not know it.
-- **sMAG7** (`vault`, optional): what the vault pays for one now (its `quote_sell`: NAV less the 0.30% fee, or the pro-rata amount if the pool is short).
-- **Dollars** (`dollars`): exactly $1.
+- **a stock token:** the guard's price times the shares one token stands for. That is one, or what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment;
+- **sMAG7:** what the vault pays for one now;
+- **a dollar token:** $1.
 
-The first two are `None` while PriceGuard refuses, and also when the vault or the guard cannot be read: NavFeed itself does not fail, so a pool can still act on its other reserves. `price` and `prices` answer from the current price only.
-
-An issuer or a lender lists its own stock token without us:
+While the guard refuses, or a contract it reads fails, the first two are `None`. List your own token without us:
 
 ```sh
 stellar contract deploy --wasm target/wasm32v1-none/release/orbit7_navfeed.wasm --source <you> --network testnet -- \
-  --dollars '["<USDC contract>"]' --guard <PriceGuard id> \
-  --stocks '[{"token":"<your AAPL token>","ticker":"AAPL"}]'
+  --dollars '["<USDC contract>"]' --guard CA7Q35OZRMKNY5XNXC63XDP4SL3NQV3M3JKDFRZI3OEE2JZAZJLIQOWK \
+  --stocks '[{"token":"<your AAPL token>","ticker":"AAPL","shares":"One"}]'
 ```
 
-Our Blend pool uses NavFeed for sMAG7 and for a test AAPL token we issue ourselves ([Blend](blend.md)).
+## Bundle
 
-## TypeScript
+[`contracts/bundle`](../contracts/bundle/src/lib.rs). `call(user, prices, contract, function, args)` posts signed reports and then makes the user's call, in one transaction. Both happen or neither. It holds no money, and the user signs exactly the inner call. The SDK builds it: [`withPrices`](../sdk/README.md#in-the-same-transaction).
 
-[`sdk`](../sdk/README.md) reads all of the above with simulations only, and rechecks a guard verdict against your own limits.
+## Vault, witness, replay
+
+- [`contracts/index`](../contracts/index/src/lib.rs): the sMAG7 vault ([how it works](smag7.md)).
+- [`contracts/witness`](../contracts/witness/src/lib.rs): Binance's price, posted by one key: the median close of the last five one-minute candles with a trade.
+- [`contracts/replay`](../contracts/replay/src/lib.rs), [`contracts/stage`](../contracts/stage/src/lib.rs): play a past moment through the guard.
+- [`examples/lender`](../examples/lender/src/lib.rs): the example to copy.

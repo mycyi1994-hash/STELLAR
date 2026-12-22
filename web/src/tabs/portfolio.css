@@ -35,7 +35,7 @@
 .app[data-tab="portfolio"] .portfolio-grid .head h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; flex: 1; }
 .app[data-tab="portfolio"] .portfolio-grid .head-ico { color: var(--accent-ink); }
 
-/* the page title: one scale on Pool, Portfolio and Studio (34px, 28px on phones) */
+/* the page title: one scale on Pool and Portfolio (34px, 28px on phones) */
 .app[data-tab="portfolio"] .pf-head { display: grid; gap: 8px; }
 .app[data-tab="portfolio"] .pf-head h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.12; }
 .app[data-tab="portfolio"] .pf-head p { margin: 0; font-size: 16px; line-height: 1.5; color: var(--muted); }
@@ -169,8 +169,12 @@
 .app[data-tab="portfolio"] .meter-track span { display: block; height: 100%; border-radius: 999px; background: var(--purple); transition: width .6s; }
 .app[data-tab="portfolio"] .borrow-meter.hot .meter-track span { background: var(--red); }
 .app[data-tab="portfolio"] .meter-foot { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.app[data-tab="portfolio"] .borrow .pill.warn { justify-self: stretch; height: auto; padding: 8px 12px; line-height: 1.4; white-space: normal; font-size: 14px; font-weight: 700; color: var(--yellow);
-  border-color: color-mix(in srgb, var(--yellow) 35%, transparent); background: color-mix(in srgb, var(--yellow) 8%, transparent); }
+.app[data-tab="portfolio"] .borrow-paused { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); }
+.app[data-tab="portfolio"] .borrow-paused svg { margin-top: 2px; color: var(--muted); }
+.app[data-tab="portfolio"] .borrow-paused > div { display: grid; justify-items: start; gap: 3px; min-width: 0; font-size: 14px; }
+.app[data-tab="portfolio"] .borrow-paused b { font-size: 15px; }
+.app[data-tab="portfolio"] .borrow-paused span { color: var(--muted); }
+.app[data-tab="portfolio"] .borrow-paused code { margin-top: 3px; padding: 2px 8px; border: 1px solid var(--hair); border-radius: 999px; background: var(--panel); font-size: 13px; }
 /* Borrow is a side action: the balance card keeps the page's one yellow button. The amount never
    wraps; when it is long, Repay drops to its own row. */
 .app[data-tab="portfolio"] .borrow-acts { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -202,7 +206,6 @@
 .app[data-tab="portfolio"] .filled-line { font-size: 34px; font-weight: 800; letter-spacing: -.04em; color: var(--text); gap: 6px; align-items: baseline; max-width: 100%; flex-wrap: wrap; justify-content: center; }
 .app[data-tab="portfolio"] .filled-line small { font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: var(--muted); }
 .app[data-tab="portfolio"] .filled .muted { font-size: 14px; font-weight: 500; }
-.app[data-tab="portfolio"] .portfolio-grid > .side > .small-card { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 120px; color: var(--muted); font-size: 14px; font-weight: 700; }
 
 /* ---------- send and receive: a modal sheet (a bottom sheet on phones) ---------- */
 .app[data-tab="portfolio"] .pf-sheet { width: min(420px, calc(100% - 32px)); max-width: none; max-height: calc(100% - 32px); margin: auto; padding: 0; border: 0; background: none; color: var(--text); overflow: visible; }
@@ -404,7 +407,6 @@
 :root:not([data-theme="light"]) .app[data-tab="portfolio"] .pf-sheet::backdrop { background: #000000a6; }
 
 /* Signed-out welcome on the page's type scale: 12/14/16/20/28·34, weights 500/700/800. */
-.app[data-tab="portfolio"] .welcome-account .eyebrow,
 .app[data-tab="portfolio"] .welcome-account .text-link { font-weight: 700; }
 .app[data-tab="portfolio"] .welcome-account .starter-funds span { font-size: 12px; }
 .app[data-tab="portfolio"] .welcome-account .starter-funds b { font-size: 20px; }

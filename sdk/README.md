@@ -54,11 +54,11 @@ that was changed by one cent.
 
 | Code | Reason | Means |
 | --- | --- | --- |
-| 4 | `MarketClosed` | Night, weekend or holiday. |
+| 4 | `MarketClosed` | Weekend or holiday. Open from Sunday 20:00 to Friday 20:00 New York. |
 | 5 | `StalePrice` | Nobody confirmed a price in the last five minutes, or it is too old. |
 | 9 | `PriceMismatch` | No second source is within 1%. |
 | 14 | `BadPrice` | A price that is not a price. |
 | 19 | `DollarOffPeg` | USDC is more than 2% off $1. |
 | 24 | `NotTrading` | The calendar says open, but no price has moved. |
 
-What each number was measured from is in [docs/contracts.md](../docs/contracts.md).
+What each number was measured from is in [docs/contracts.md](https://github.com/mycyi1994-hash/STELLAR/blob/main/docs/contracts.md#the-limits-measured).

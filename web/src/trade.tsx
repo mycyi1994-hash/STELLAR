@@ -157,7 +157,7 @@ export const grouped = (raw: string) => {
   return rest.length ? g + "." + rest.join("") : g;
 };
 
-/* What a sell or a cancel needs to say about being paid, shared with Studio's vault page (CustomVault.tsx). */
+/* What a sell or a cancel needs to say about being paid. */
 export const ADD_USDC = "Add USDC to this account";
 export const NO_USDC = "This account cannot receive USDC yet. Add it first, then sell.";
 export const FILLING = "About to fill, so it cannot be cancelled";
