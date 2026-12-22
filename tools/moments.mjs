@@ -92,7 +92,7 @@ async function loans(d) {
   const wasm = readFileSync(new URL("../target/wasm32v1-none/release/orbit7_lender.wasm", import.meta.url));
   const upload = await submit(issuer, Operation.uploadContractWasm({ wasm }));
   const lender = async (ticker) => {
-    const terms = { guard: d.replay.replayGuard, ticker, stock: token(`${ticker}test`), dollar: token("USDtest"), borrow: 78n, liquidate: 80n };
+    const terms = { guard: d.replay.replayGuard, ticker, stock: token(`${ticker}test`), dollar: token("USDtest"), borrow: 78n, liquidate: 80n, bonus: 5n };
     const tx = await contract.Client.deploy({ terms }, { ...as(issuer), wasmHash: Buffer.from(scValToNative(upload.returnValue)).toString("hex") });
     const id = (await tx.signAndSend()).result.options.contractId;
     record.lenders[ticker] = id;

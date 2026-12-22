@@ -172,7 +172,7 @@ Open means the price feeds' week, Sunday 20:00 to Friday 20:00 New York, less NY
 
 [`contracts/navfeed`](../contracts/navfeed/src/lib.rs). A SEP-40 oracle for lending pools. No admin. `lastprice(Stellar(token))` gives:
 
-- **a stock token:** the guard's price times the shares one token stands for. (The guard's price is that of Coinbase's token: a share's, times a multiplier that grows a little with each dividend.) A token stands for one share, or for what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment. After a split the guard's price stays in the unit of Coinbase's token, which keeps its count, so this is right for a token that does the same. One whose count splits with the share, or whose reported ratio counts the split, would be priced that many times too high: NavFeed does not divide by the guard's ratio ([known limit](../SECURITY.md#known-limits));
+- **a stock token:** the guard's price times the shares one token stands for. (The guard's price is that of Coinbase's token: a share's, times a multiplier that grows a little with each dividend.) A token stands for one share, or for what the issuer's contract reports through SEP-56's `convert_to_assets`, within a range set at deployment. Each token is listed with what it counts in. After a split the guard's price stays in the unit of Coinbase's token, which keeps its count: `Token` is for a token that does the same. `Share` is for one whose count splits with the share, or whose reported ratio counts the split, and its price is the guard's divided by the ratio the guard has applied (`scales`);
 - **sMAG7:** what the vault pays for one now;
 - **a dollar token:** $1.
 

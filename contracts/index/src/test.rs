@@ -805,7 +805,7 @@ fn random_sequences_never_lose_track_of_money() {
 
 #[test]
 fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
-    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient, Shares, Stock};
+    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient, Shares, Stock, Unit};
     let mut t = T::new();
     let stock_token = Address::generate(&t.env);
     let feed_id = t.env.register(
@@ -820,6 +820,7 @@ fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
                     token: stock_token.clone(),
                     ticker: symbol_short!("NVDA"),
                     shares: Shares::One,
+                    unit: Unit::Token,
                 },
             ],
         ),
@@ -858,7 +859,7 @@ fn navfeed_gives_lenders_the_guarded_nav_and_nothing_while_the_guard_refuses() {
 /// sMAG7 at what it can be redeemed for, not at a NAV the pool cannot pay.
 #[test]
 fn navfeed_values_smag7_at_what_the_pool_can_pay() {
-    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient, Shares, Stock};
+    use orbit7_navfeed::{Asset as FeedAsset, NavFeed, NavFeedClient, Shares, Stock, Unit};
     let mut t = T::new();
     let stock_token = Address::generate(&t.env);
     let feed_id = t.env.register(
@@ -873,6 +874,7 @@ fn navfeed_values_smag7_at_what_the_pool_can_pay() {
                     token: stock_token.clone(),
                     ticker: symbol_short!("NVDA"),
                     shares: Shares::One,
+                    unit: Unit::Token,
                 },
             ],
         ),

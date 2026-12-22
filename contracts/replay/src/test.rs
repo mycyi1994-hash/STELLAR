@@ -223,6 +223,7 @@ fn a_loan_survives_the_wrong_price_and_not_the_real_one() {
             dollar: dollar.clone(),
             borrow: 78,
             liquidate: 80,
+            bonus: 5,
         };
         let id = e.register(Lender, (terms,));
         StellarAssetClient::new(e, &dollar).mint(&id, &(100_000 * D));
@@ -248,10 +249,16 @@ fn a_loan_survives_the_wrong_price_and_not_the_real_one() {
     let shares = token();
     let amzn = lender("AMZN", &shares);
     let (_, price) = t.play("amzn-real-drop", "before");
-    amzn.borrow(&user, &(10 * D), &(price / 10 * 10 * 78 / 100));
-    t.play("amzn-real-drop", "dropped");
+    let owed = price / 10 * 10 * 78 / 100;
+    amzn.borrow(&user, &(10 * D), &owed);
+    let (_, dropped) = t.play("amzn-real-drop", "dropped");
     amzn.liquidate(&keeper, &user);
-    assert_eq!(TokenClient::new(e, &shares).balance(&keeper), 10 * D);
+    // The keeper pays the loan and gets shares worth it and 5% more at the price after the fall.
+    // What is left is still the borrower's.
+    let took = (10 * D * owed * 105 / (dropped / 10 * 10 * 100)).min(10 * D);
+    assert_eq!(TokenClient::new(e, &shares).balance(&keeper), took);
+    assert_eq!(amzn.loan(&user).shares, 10 * D - took);
+    assert_eq!(amzn.loan(&user).owed, 0);
 }
 
 /// The replay shows nothing that was not signed.

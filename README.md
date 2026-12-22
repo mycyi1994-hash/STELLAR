@@ -10,7 +10,7 @@ US stock prices for lenders and vaults on Stellar. The contract takes a price on
 
 [**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [Use it](https://mycyi1994-hash.github.io/STELLAR/#build) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
 
-> **Testnet only, unaudited, and nobody outside the team uses it yet.** Built for Stellar Hacks: Full Orbit. The market calendar and a first version of the index predate the window ([what existed before](docs/timeline.md)).
+> **Testnet only and unaudited.** Built for Stellar Hacks: Full Orbit, from 14 December 2026, the day submissions opened ([timeline](docs/timeline.md)).
 
 ## How to run
 

@@ -57,6 +57,7 @@ fn setup() -> T {
         dollar: dollar.clone(),
         borrow: 50,
         liquidate: 75,
+        bonus: 5,
     };
     let lender = env.register(Lender, (terms,));
     let (user, other) = (Address::generate(&env), Address::generate(&env));
@@ -160,10 +161,33 @@ fn liquidates_past_the_limit_and_never_without_a_price() {
     assert_eq!(liquidate().unwrap_err(), Ok(Error::Healthy.into()));
     t.guard.set(&Some(26_600_000_000));
     assert!(liquidate().is_ok());
+    // $2,000 paid buys $2,100 of shares at $266: 7.8947368 of the ten. The rest is the borrower's.
+    let took = 78_947_368;
     assert_eq!(
         (t.stock.balance(&t.other), t.dollar.balance(&t.other)),
-        (10 * D, 8_000 * D)
+        (took, 8_000 * D)
     );
+    let left = Loan {
+        shares: 10 * D - took,
+        owed: 0,
+    };
+    assert_eq!(t.lender.loan(&t.user), left);
+    // Nothing is owed, so nobody can liquidate what is left, and the borrower takes it home.
+    assert_eq!(liquidate().unwrap_err(), Ok(Error::Healthy.into()));
+    let before = t.stock.balance(&t.user);
+    t.lender.repay(&t.user);
+    assert_eq!(t.stock.balance(&t.user), before + left.shares);
+    assert_eq!(t.lender.loan(&t.user), Loan::default());
+}
+
+/// A loan worth less than what is owed and the bonus: the payer gets every share, and no more.
+#[test]
+fn a_loan_under_water_gives_the_payer_all_of_it() {
+    let t = setup();
+    t.lender.borrow(&t.user, &(10 * D), &(2_000 * D));
+    t.guard.set(&Some(205 * 100_000_000)); // ten shares are worth $2,050, under $2,100
+    t.lender.liquidate(&t.other, &t.user);
+    assert_eq!(t.stock.balance(&t.other), 10 * D);
     assert_eq!(t.lender.loan(&t.user), Loan::default());
 }
 

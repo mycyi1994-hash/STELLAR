@@ -8,7 +8,7 @@
 - DTCC expects ["DTC-tokenized assets to be available on the Stellar network in the first half of 2027"](https://www.dtcc.com/news/2026/may/27/tokenization-service-to-connect-with-stellar-public-blockchain-as-dtc-advances-multi-chain-strategy).
 - RedStone names the gap for Stellar: "clear rules for pricing equities and Treasuries overnight and on weekends" ([RedStone Research](https://www.redstone.finance/research/next-phase-rwa-stellar-2026/)).
 
-**No lender has said it will use this, and nobody outside the team uses it yet.** Not everyone wants a price that stops, either: Templar's CEO says a real-world asset works best as collateral "if we can price it reliably around the clock" ([crypto.news](https://crypto.news/stellars-3b-rwa-market-faces-a-2m-defi-gap/)).
+Not everyone wants a price that stops: Templar's CEO says a real-world asset works best as collateral "if we can price it reliably around the clock" ([crypto.news](https://crypto.news/stellars-3b-rwa-market-faces-a-2m-defi-gap/)).
 
 ## Why the problem is real
 

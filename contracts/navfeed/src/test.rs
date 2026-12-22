@@ -63,6 +63,20 @@ impl FakeGuard {
     pub fn set(env: Env, reason: u32, fails: bool) {
         env.storage().instance().set(&0u32, &(reason, fails));
     }
+    /// The split the guard has applied, for every stock. None makes `scales` fail.
+    pub fn set_split(env: Env, split: Option<Split>) {
+        env.storage().instance().set(&1u32, &split);
+    }
+    pub fn scales(env: Env, _asset: Symbol) -> Scales {
+        let one = Split { n: 1, d: 1 };
+        match env.storage().instance().get(&1u32).unwrap_or(Some(one)) {
+            Some(check) => Scales {
+                check,
+                witness: one,
+            },
+            None => panic_with_error!(&env, Error::InvalidConfig),
+        }
+    }
     pub fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict {
         let (reason, fails) = env.storage().instance().get(&0u32).unwrap_or((0u32, false));
         if fails {
@@ -108,6 +122,7 @@ fn stock(env: &Env, token: &Address, ticker: &str) -> Stock {
         token: token.clone(),
         ticker: Symbol::new(env, ticker),
         shares: Shares::One,
+        unit: Unit::Token,
     }
 }
 
@@ -439,4 +454,83 @@ fn a_dollar_is_not_a_stock() {
 #[should_panic(expected = "Error(Contract, #1)")]
 fn the_vault_is_not_a_stock() {
     register_with(|t| vec![&t.env, stock(&t.env, &t.vault, "AAPL")]);
+}
+
+/// After a split the guard's price stays a token's that kept its value. A token that keeps its
+/// count is worth that; one whose count split with the share is worth it divided by the split.
+#[test]
+fn a_token_counted_in_shares_is_priced_by_the_split_the_guard_applied() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let guard = FakeGuardClient::new(&t.env, &t.guard);
+    let share = Address::generate(&t.env);
+    let listed = Stock {
+        unit: Unit::Share,
+        ..stock(&t.env, &share, "AAPL")
+    };
+    let args = (
+        None::<Address>,
+        Vec::<Address>::new(&t.env),
+        t.guard.clone(),
+        vec![&t.env, listed, stock(&t.env, &t.aapl, "AAPL")],
+    );
+    let feed = NavFeedClient::new(&t.env, &t.env.register(NavFeed, args));
+    let price = |token: &Address| {
+        feed.lastprice(&Asset::Stellar(token.clone()))
+            .map(|p| p.price)
+    };
+    // No split yet: both are $150.
+    assert_eq!(
+        (price(&share), price(&t.aapl)),
+        (Some(150 * ONE), Some(150 * ONE))
+    );
+    for (n, d, per_share) in [
+        (4, 1, 3_750_000_000),    // four for one
+        (3, 2, 10_000_000_000),   // three for two
+        (1, 10, 150_000_000_000), // one for ten
+        (20, 1, 750_000_000),
+    ] {
+        guard.set_split(&Some(Split { n, d }));
+        assert_eq!(price(&share), Some(per_share), "{n} for {d}");
+        // The token that keeps its count never moves.
+        assert_eq!(price(&t.aapl), Some(150 * ONE));
+    }
+    // A ratio that cannot be, or a guard that will not say: no price for the share, and the other
+    // token is not asked about.
+    guard.set_split(&Some(Split { n: 0, d: 1 }));
+    assert_eq!((price(&share), price(&t.aapl)), (None, Some(150 * ONE)));
+    guard.set_split(&None);
+    assert_eq!((price(&share), price(&t.aapl)), (None, Some(150 * ONE)));
+}
+
+/// A token whose own contract reports today's shares (SEP-56) after a four-for-one split: four
+/// shares, each a quarter of the guard's price. The price does not move.
+#[test]
+fn a_reported_ratio_that_counts_the_split_cancels_it() {
+    let t = setup(info(true, 100 * ONE, 0));
+    let token = t.env.register(FakeRatio, ());
+    let listed = Stock {
+        shares: Shares::Reported(Reported {
+            by: token.clone(),
+            min: ONE_SHARE,
+            max: 25 * ONE_SHARE,
+        }),
+        unit: Unit::Share,
+        ..stock(&t.env, &token, "AAPL")
+    };
+    let args = (
+        None::<Address>,
+        Vec::<Address>::new(&t.env),
+        t.guard.clone(),
+        vec![&t.env, listed],
+    );
+    let feed = NavFeedClient::new(&t.env, &t.env.register(NavFeed, args));
+    let price = || {
+        feed.lastprice(&Asset::Stellar(token.clone()))
+            .map(|p| p.price)
+    };
+    FakeRatioClient::new(&t.env, &token).set(&ONE_SHARE);
+    assert_eq!(price(), Some(150 * ONE));
+    FakeRatioClient::new(&t.env, &token).set(&(4 * ONE_SHARE));
+    FakeGuardClient::new(&t.env, &t.guard).set_split(&Some(Split { n: 4, d: 1 }));
+    assert_eq!(price(), Some(150 * ONE));
 }

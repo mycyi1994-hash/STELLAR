@@ -4,7 +4,8 @@
 //! call fails with the reason, so nobody borrows against a wrong price and nobody is liquidated at
 //! one. Paying back, and adding collateral without borrowing, need no price and always work.
 //!
-//! It lends out of its own balance and charges no interest. Copy it to start, not to ship.
+//! It lends out of its own balance, charges no interest and liquidates a whole loan at once. Copy it
+//! to start, not to ship.
 #![no_std]
 
 use soroban_sdk::{
@@ -38,6 +39,8 @@ pub struct Terms {
     /// the collateral's value.
     pub borrow: i128,
     pub liquidate: i128,
+    /// What whoever pays a loan back for its borrower earns, in percent of what they pay.
+    pub bonus: i128,
 }
 
 #[contracttype]
@@ -99,17 +102,26 @@ impl Lender {
     /// Pay the whole loan back and take the shares home. Needs no price.
     pub fn repay(env: Env, user: Address) {
         user.require_auth();
-        Self::close(&env, &user, &user);
+        let l = loan(&env, &user);
+        Self::close(&env, &user, &user, l.shares);
     }
 
-    /// Pay back a loan that is no longer covered and take its shares.
+    /// Pay back a loan that is no longer covered. The payer gets shares worth what they paid and
+    /// `bonus` percent more, at the guard's price. The rest stays the borrower's, to take home
+    /// with `repay`.
     pub fn liquidate(env: Env, by: Address, user: Address) {
         by.require_auth();
         let (t, l) = (terms(&env), loan(&env, &user));
-        if l.owed * 100 <= value(&env, &t, l.shares) * t.liquidate {
+        let worth = value(&env, &t, l.shares);
+        if l.owed * 100 <= worth * t.liquidate {
             panic_with_error!(&env, Error::Healthy);
         }
-        Self::close(&env, &by, &user);
+        let take = match worth {
+            // Rounded down: to the borrower's side.
+            w if w > 0 => (l.shares * l.owed * (100 + t.bonus) / (w * 100)).min(l.shares),
+            _ => l.shares,
+        };
+        Self::close(&env, &by, &user, take);
     }
 
     pub fn loan(env: Env, user: Address) -> Loan {
@@ -118,15 +130,29 @@ impl Lender {
 }
 
 impl Lender {
-    fn close(env: &Env, payer: &Address, user: &Address) {
+    /// `payer` pays what `user` owes and gets `take` of the shares. What is left stays as
+    /// collateral with nothing owed: sending it to the borrower here would let a borrower who
+    /// cannot receive it block the liquidation.
+    fn close(env: &Env, payer: &Address, user: &Address, take: i128) {
         let (t, l) = (terms(env), loan(env, user));
         if l.owed == 0 && l.shares == 0 {
             panic_with_error!(env, Error::NoLoan);
         }
-        env.storage().persistent().remove(user);
+        match l.shares - take {
+            0 => env.storage().persistent().remove(user),
+            left => env.storage().persistent().set(
+                user,
+                &Loan {
+                    shares: left,
+                    owed: 0,
+                },
+            ),
+        }
         let me = env.current_contract_address();
-        TokenClient::new(env, &t.dollar).transfer(payer, &me, &l.owed);
-        TokenClient::new(env, &t.stock).transfer(&me, payer, &l.shares);
+        if l.owed > 0 {
+            TokenClient::new(env, &t.dollar).transfer(payer, &me, &l.owed);
+        }
+        TokenClient::new(env, &t.stock).transfer(&me, payer, &take);
     }
 }
 

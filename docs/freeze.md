@@ -12,7 +12,7 @@ The rules judge "your repository as it stood at the deadline", 29 Dec 2026, 20:0
    git push origin submission
    ```
 
-3. Point the DoraHacks entry at `https://github.com/mycyi1994-hash/STELLAR/tree/submission`, and at `git diff de11a0a..submission` for the work of the window ([timeline](timeline.md)).
+3. Point the DoraHacks entry at `https://github.com/mycyi1994-hash/STELLAR/tree/submission` ([timeline](timeline.md)).
 4. Run the Pages workflow once by hand and check that its log says `Building <tag commit>`.
 5. Push nothing to `main` until the results.
 

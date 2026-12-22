@@ -8,7 +8,11 @@
 //!   multiplier that grows a little with each dividend, 1.0014 at most in December 2026.) A plain
 //!   token stands for one. A token that collects dividends or splits in its own ratio names the
 //!   contract that reports it (SEP-56's `convert_to_assets`), with the lowest and highest ratio this
-//!   feed will believe. A ratio outside them, or a contract that fails, is no price.
+//!   feed will believe. A ratio outside them, or a contract that fails, is no price. Each token also
+//!   says what it counts in (`Unit`): the guard's own unit, a token that keeps its value through a
+//!   stock split, or today's shares. For the second, the guard's price is divided by the split the
+//!   guard has applied for that stock (`scales`), so four tokens after a four-for-one split are
+//!   worth what one was before it.
 //! - **sMAG7** (the vault): the dollars the vault pays for one sMAG7 now (`quote_sell`): NAV less
 //!   the vault's fee, or a pro-rata share of the pool if the pool is ever short. A lender values
 //!   collateral at what it can be redeemed for, never at a NAV the pool cannot pay. Only while
@@ -90,9 +94,26 @@ pub struct Verdict {
     pub market: MarketStatus,
 }
 
+/// `PriceGuard`'s `Ratio`: a share's price times `n / d` is in the guard's unit.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Split {
+    pub n: u32,
+    pub d: u32,
+}
+
+/// `PriceGuard::scales`, field for field. Both are 1 until a split.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Scales {
+    pub check: Split,
+    pub witness: Split,
+}
+
 #[contractclient(name = "GuardClient")]
 pub trait Guard {
     fn verdict(env: Env, assets: Vec<Symbol>) -> Verdict;
+    fn scales(env: Env, asset: Symbol) -> Scales;
 }
 
 /// A contract that knows how many shares its tokens stand for. SEP-56 vaults answer this call.
@@ -121,13 +142,25 @@ pub struct Reported {
     pub max: i128,
 }
 
-/// A stock token, the ticker `PriceGuard` prices it by, and the shares behind one token.
+/// What a stock token counts in.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Unit {
+    /// The guard's unit: a token that keeps its count and its value through a stock split.
+    Token,
+    /// Today's shares: the token's count, or the ratio its contract reports, follows a split.
+    Share,
+}
+
+/// A stock token, the ticker `PriceGuard` prices it by, the shares behind one token and what
+/// they are counted in.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Stock {
     pub token: Address,
     pub ticker: Symbol,
     pub shares: Shares,
+    pub unit: Unit,
 }
 
 impl Stock {
@@ -256,9 +289,21 @@ impl NavFeed {
         if v.reason != 0 {
             return None;
         }
-        let price = v
-            .prices
-            .get(0)?
+        // The guard's price is a token's that keeps its value through a split. A share is worth
+        // that divided by the split the guard has applied; until it has, the guard has no price.
+        let price = match stock.unit {
+            Unit::Token => v.prices.get(0)?,
+            Unit::Share => {
+                let Ok(Ok(split)) = guard.try_scales(&stock.ticker) else {
+                    return None;
+                };
+                v.prices
+                    .get(0)?
+                    .checked_mul(i128::from(split.check.d))?
+                    .checked_div(i128::from(split.check.n))?
+            }
+        };
+        let price = price
             .checked_mul(stock.per_token(&env)?)?
             .checked_div(ONE_SHARE)
             .filter(|p| *p > 0)?;
