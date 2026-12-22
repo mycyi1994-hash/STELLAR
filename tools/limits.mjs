@@ -42,14 +42,13 @@ async function binance(symbol) {
 const [primary, check, ...traded] = await Promise.all([chainlink("index"), chainlink("check"), ...SYMBOLS.map(binance)]);
 const witness = Object.fromEntries(SYMBOLS.map((s, i) => [s, traded[i]]));
 
-/** Times at which any stock of a source moved: the contract's `moved_at`. A signed price that changes 23
- *  hours or more after its last round is Chainlink's daily renewal (`RENEWAL` in contracts/signed). */
-const moves = (feed, renewal = Infinity) =>
+/** Times at which any stock of a source moved: the contract's `moved_at`. A signed price that changes 24
+ *  hours after its last round is Chainlink's daily renewal (`RENEWAL` in contracts/signed). */
+const moves = (feed, signed = true) =>
   Object.values(feed)
-    .flatMap((rows) => rows.filter(([t, p], i) => i > 0 && p !== rows[i - 1][1] && t - rows[i - 1][0] < renewal).map(([t]) => t))
+    .flatMap((rows) => rows.filter(([t, p], i) => i > 0 && p !== rows[i - 1][1] && !(signed && Math.abs(t - rows[i - 1][0] - 86_400) <= 1800)).map(([t]) => t))
     .sort((a, b) => a - b);
-const RENEWAL = 23 * 3600;
-const moved = [moves(primary, RENEWAL), moves(witness), moves(check, RENEWAL)];
+const moved = [moves(primary), moves(witness, false), moves(check)];
 /** A cursor over sorted rows: the index of the last one at or before `t`, for growing `t`. */
 const cursor = (times) => {
   let i = -1;
@@ -107,12 +106,18 @@ function stillness(times, opened) {
   for (let i = 1; i < times.length; i++) if (times[i - 1] >= FROM && opened(times[i]) !== null && opened(times[i - 1]) === opened(times[i])) longest = Math.max(longest, times[i] - times[i - 1]);
   return { days: first.length, first_move_after_0930_s: spread(first.filter(Number.isFinite)), longest_still_s: longest };
 }
+/** How long after each reopening of the 24/5 session (a weekend, a holiday) the first move comes. */
+function reopenings(times) {
+  const waits = [];
+  for (let t = FROM; t < TO; t += 1800) if (stretchOpen(t) === t) waits.push(times.find((x) => x >= t) - t);
+  return { count: waits.length, first_move_s: spread(waits.filter(Number.isFinite)) };
+}
 /** Weekends and holidays as if the calendar did not know them: on how many did a feed bring a changed
  *  price between 09:30 and 16:00 New York, and on how many did the contract count it as trading? */
 function closedDays(feed) {
   const inHours = (times, day) => times.some((t) => t >= instant(day, 570) && t < instant(day, 960));
   const out = { days: 0, changed_price: 0, counted_as_trading: 0 };
-  const [any, counted] = [moves(feed), moves(feed, RENEWAL)];
+  const [any, counted] = [moves(feed, false), moves(feed)];
   for (let day = newYork(FROM).day + 1; instant(day, 960) < TO; day++) {
     if (isTradingDay(day)) continue;
     out.days++;
@@ -145,6 +150,7 @@ const out = {
   max_still: Object.fromEntries([3600, 14400, 43200].map((still) => [still, replay({ ...DEPLOYED, still })])),
   gap_to_binance_bps: { base: gaps(primary), arbitrum: gaps(check) },
   stillness: { base: stillness(moved[0], stretchOpen), arbitrum: stillness(moved[2], regularOpen) },
+  reopenings: { base: reopenings(moved[0]) },
   closed_days: { base: closedDays(primary), arbitrum: closedDays(check) },
   round_age_s: Object.fromEntries([["base", primary], ["arbitrum", check]].map(([k, f]) => [k, Math.max(...Object.values(f).flatMap((r) => r.slice(1).map(([t], i) => (stretchOpen(t) !== null && stretchOpen(t) === stretchOpen(r[i][0]) ? t - r[i][0] : 0))))])),
 };

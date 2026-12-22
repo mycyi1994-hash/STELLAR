@@ -199,9 +199,11 @@ async function main() {
       if (role === "primary") await run("settle", settle);
     }
     log(out.join(" | "));
-    // Closed: a heartbeat every 5 minutes, but wake at the next open so the first post is not late.
+    // Closed: a heartbeat every 5 minutes, and one a second after the next open. The feed counts the
+    // first move of a session only if the old price was confirmed inside it, and that move can come
+    // ten seconds in.
     const untilOpen = Number(market.next_open) - now();
-    return !open && untilOpen > 0 ? Math.min(300, Math.max(INTERVAL, untilOpen)) : INTERVAL;
+    return !open && untilOpen > 0 ? Math.min(300, untilOpen + 1) : INTERVAL;
   }
 
   // A failing read (the RPC) is tried again a few times before giving up.

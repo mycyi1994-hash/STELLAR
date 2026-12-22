@@ -5,8 +5,9 @@
 // price any issuer's stock token as Blend collateral.
 //
 //   node blend.mjs            set up the pool (resumes; state in deployments/blend-testnet.json)
-//   node blend.mjs --demo     a new account buys sMAG7, posts it as collateral and borrows USDC, then
-//                             borrows against test AAPL the script's issuer gives it
+//   node blend.mjs --demo     a new account buys sMAG7, posts it as collateral and borrows USDC in one
+//                             transaction with Chainlink's newest signed prices, then borrows against
+//                             test AAPL the script's issuer gives it
 //
 // What a Blend pool needs before it lends: a backstop of BLND:USDC LP tokens large enough that
 // blnd^4 * usdc >= 100k^5 (Blend's threshold). Blend's testnet faucet gives 5,000 BLND and 1,000
@@ -16,6 +17,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { Asset, Keypair, Networks, Operation, Transaction, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
+import { Orbit7, SYMBOLS } from "../sdk/src/index.ts";
 import { buyUsdc, client, deployment, explorer, friendbot, pad } from "./stellar.mjs";
 
 const BLEND = {
@@ -270,6 +272,24 @@ async function setup() {
 
 // ---- demo -------------------------------------------------------------------------------------
 
+/** `method` in one transaction with signed reports that the feeds do not have yet. Our relayer posts
+ *  them too, so this waits for a fresh one and has to be quicker; after ten minutes the call goes alone. */
+async function sendWithPrices(kp, id, method, args) {
+  const orbit7 = new Orbit7({ contracts: d.contracts, rpcUrl: d.rpcUrl });
+  const [bundle, target] = await Promise.all([client(d, d.contracts.bundle, kp.secret()), client(d, id, kp.secret())]);
+  for (const end = Date.now() + 600_000; Date.now() < end; await sleep(1_000)) {
+    const prices = await orbit7.newer(SYMBOLS).catch(() => []);
+    if (!prices.length) continue;
+    try {
+      const { hash } = await send(bundle, "call", { user: kp.publicKey(), prices, contract: id, function: method, args: target.spec.funcArgsToScVals(method, args) });
+      return { hash, carried: prices.flatMap((p) => p.reports.map((r) => r.asset)) };
+    } catch (e) {
+      console.log("not this time:", String(e?.message ?? e).split("\n")[0].slice(0, 160));
+    }
+  }
+  return { hash: (await send(target, method, args)).hash, carried: [] };
+}
+
 async function demo() {
   if (!state.pool) throw new Error("run `node blend.mjs` first");
   const kp = localKey("demo.json");
@@ -311,7 +331,7 @@ async function demo() {
   const value = (shares * nav) / 100_000_000n; // dollars, 7 decimals
   const borrow = (value * 40n) / 100n; // 40% of the value: under the 50% collateral factor
   const pool = await sign(state.pool);
-  const r = await send(pool, "submit", {
+  const r = await sendWithPrices(kp, state.pool, "submit", {
     from: me,
     spender: me,
     to: me,
@@ -320,7 +340,8 @@ async function demo() {
       { request_type: 4, address: BLEND.USDC, amount: borrow },
     ],
   });
-  step(`post ${usd(shares)} sMAG7 ($${usd(value)}) and borrow ${usd(borrow)} USDC`, r.hash);
+  const carried = r.carried.length ? `, with Chainlink's newest signed price of ${r.carried.join(", ")} in the same transaction` : "";
+  step(`post ${usd(shares)} sMAG7 ($${usd(value)}) and borrow ${usd(borrow)} USDC${carried}`, r.hash);
   // Asking for more than the collateral allows is refused by Blend.
   const tooMuch = await pool.submit({
     from: me,

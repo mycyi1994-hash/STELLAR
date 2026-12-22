@@ -37,7 +37,11 @@ A lending contract asks PriceGuard itself, so its answer does not depend on this
 add is a newer price than the one on chain:
 
 ```js
-const call = await lender.borrow({ user, shares, dollars }, { simulate: false }); // your own client
+// Your own contract client, not simulated yet.
+const call = await lender.borrow(
+  { user, shares, dollars },
+  { simulate: false },
+);
 const tx = await orbit7.withPrices(["NVDA"], call);
 await tx.signAndSend();
 ```

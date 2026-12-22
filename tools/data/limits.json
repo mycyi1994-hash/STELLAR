@@ -1,12 +1,12 @@
 {
  "window": {
   "from": "2026-08-10T00:00:00.000Z",
-  "to": "2026-12-22T03:43:00.000Z"
+  "to": "2026-12-22T04:00:00.000Z"
  },
  "rounds": {
   "base": 11280,
   "arbitrum": 7947,
-  "binance_candles": 238069
+  "binance_candles": 238088
  },
  "limits": {
   "gap": 100,
@@ -24,15 +24,14 @@
    }
   },
   "extended": {
-   "minutes": 98623,
-   "priced_pct": 98.978,
+   "minutes": 98640,
+   "priced_pct": 99.898,
    "refused_pct": {
     "5": 0.033,
-    "9": 0.067,
-    "24": 0.922
+    "9": 0.069
    }
   },
-  "mismatches": 105
+  "mismatches": 106
  },
  "gap_bps": {
   "50": {
@@ -45,15 +44,14 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 97.557,
+    "minutes": 98640,
+    "priced_pct": 98.465,
     "refused_pct": {
      "5": 0.033,
-     "9": 1.488,
-     "24": 0.922
+     "9": 1.501
     }
    },
-   "mismatches": 1745
+   "mismatches": 1757
   },
   "100": {
    "regular": {
@@ -65,15 +63,14 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 98.978,
+    "minutes": 98640,
+    "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.067,
-     "24": 0.922
+     "9": 0.069
     }
    },
-   "mismatches": 105
+   "mismatches": 106
   },
   "200": {
    "regular": {
@@ -84,12 +81,11 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 99.016,
+    "minutes": 98640,
+    "priced_pct": 99.937,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.029,
-     "24": 0.922
+     "9": 0.029
     }
    },
    "mismatches": 33
@@ -103,12 +99,11 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 99.037,
+    "minutes": 98640,
+    "priced_pct": 99.959,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.008,
-     "24": 0.922
+     "9": 0.008
     }
    },
    "mismatches": 15
@@ -125,15 +120,14 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 95.929,
+    "minutes": 98640,
+    "priced_pct": 96.798,
     "refused_pct": {
-     "5": 3.135,
-     "9": 0.065,
-     "24": 0.871
+     "5": 3.136,
+     "9": 0.066
     }
    },
-   "mismatches": 107
+   "mismatches": 108
   },
   "1800": {
    "regular": {
@@ -145,15 +139,14 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 98.862,
+    "minutes": 98640,
+    "priced_pct": 99.781,
     "refused_pct": {
      "5": 0.151,
-     "9": 0.067,
-     "24": 0.92
+     "9": 0.069
     }
    },
-   "mismatches": 105
+   "mismatches": 106
   },
   "3600": {
    "regular": {
@@ -165,15 +158,14 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 98.978,
+    "minutes": 98640,
+    "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.067,
-     "24": 0.922
+     "9": 0.069
     }
    },
-   "mismatches": 105
+   "mismatches": 106
   },
   "7200": {
    "regular": {
@@ -185,15 +177,14 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 98.98,
+    "minutes": 98640,
+    "priced_pct": 99.9,
     "refused_pct": {
      "5": 0.031,
-     "9": 0.067,
-     "24": 0.922
+     "9": 0.069
     }
    },
-   "mismatches": 105
+   "mismatches": 106
   }
  },
  "no_witness": {
@@ -206,7 +197,7 @@
    }
   },
   "extended": {
-   "minutes": 98623,
+   "minutes": 98640,
    "priced_pct": 0,
    "refused_pct": {
     "5": 100
@@ -225,15 +216,15 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 68.769,
+    "minutes": 98640,
+    "priced_pct": 69.156,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.062,
-     "24": 31.136
+     "9": 0.064,
+     "24": 30.747
     }
    },
-   "mismatches": 105
+   "mismatches": 106
   },
   "14400": {
    "regular": {
@@ -245,15 +236,15 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 95.735,
+    "minutes": 98640,
+    "priced_pct": 96.483,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.067,
-     "24": 4.164
+     "9": 0.069,
+     "24": 3.415
     }
    },
-   "mismatches": 105
+   "mismatches": 106
   },
   "43200": {
    "regular": {
@@ -265,15 +256,14 @@
     }
    },
    "extended": {
-    "minutes": 98623,
-    "priced_pct": 98.978,
+    "minutes": 98640,
+    "priced_pct": 99.898,
     "refused_pct": {
      "5": 0.033,
-     "9": 0.067,
-     "24": 0.922
+     "9": 0.069
     }
    },
-   "mismatches": 105
+   "mismatches": 106
   }
  },
  "gap_to_binance_bps": {
@@ -308,6 +298,16 @@
     "max": 61
    },
    "longest_still_s": 9011
+  }
+ },
+ "reopenings": {
+  "base": {
+   "count": 21,
+   "first_move_s": {
+    "median": 23,
+    "p90": 27,
+    "max": 33
+   }
   }
  },
  "closed_days": {
