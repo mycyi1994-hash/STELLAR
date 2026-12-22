@@ -1704,6 +1704,46 @@ fn a_number_one_off_can_be_put_right() {
     );
 }
 
+/// A real twenty for one is in force, rightly. The number next to it can be announced for two
+/// weeks, time enough to put right one that went in wrong, and then no more: a right ratio does
+/// not stand next to a wrong one for good, waiting for the hour the stock moves by 5%.
+#[test]
+fn the_split_next_to_the_last_one_has_two_weeks() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    let both = |check: u32, witness: u32| Scales {
+        check: Ratio { n: check, d: 1 },
+        witness: Ratio { n: witness, d: 1 },
+    };
+    t.env.mock_all_auths();
+    assert_eq!(t.guard.stepped(&nvda), 0);
+    t.guard.announce_split(&w, &nvda, &times(20, 1));
+    let day = OPEN_TS + SPLIT_DELAY;
+    t.at(day);
+    t.all(150 * P, 75 * P / 10, 75 * P / 10);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.guard.stepped(&nvda), day);
+
+    // An announcement waits one week and lasts another: two weeks is time for one that failed.
+    assert_eq!(MEND_WINDOW, SPLIT_DELAY + SPLIT_WINDOW);
+    t.at(day + MEND_WINDOW);
+    for next in [both(19, 20), both(20, 19)] {
+        t.guard.announce_split(&w, &nvda, &next);
+        t.guard.withdraw_split(&w, &nvda);
+    }
+    t.at(day + MEND_WINDOW + 1);
+    for next in [both(19, 20), both(20, 19), both(19, 19)] {
+        let r = t.guard.try_announce_split(&w, &nvda, &next);
+        assert_eq!(refused(r), Error::InvalidConfig, "{next:?}");
+    }
+    // A split is a split whenever it comes.
+    t.guard.announce_split(&w, &nvda, &times(40, 1));
+    t.guard.withdraw_split(&w, &nvda);
+    // Another stock's step opens nothing for this one.
+    let aapl = symbol_short!("AAPL");
+    assert_eq!(t.guard.stepped(&aapl), 0);
+}
+
 /// The check's ratio and the witness's each have their own ratio before.
 #[test]
 fn each_ratio_has_its_own_ratio_before() {
