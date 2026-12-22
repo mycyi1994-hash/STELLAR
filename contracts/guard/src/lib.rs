@@ -18,7 +18,9 @@
 //!    When one stock is halted its signed prices stand still together while the others move: they
 //!    agree with each other, and the witness is what shows that the price has gone elsewhere.
 //!    The witness can confirm or block, and is never the price: with three votes the price is the
-//!    middle one, or the signed one nearest to the middle if the middle one is the witness.
+//!    middle one, or the signed one nearest to the middle if the middle one is the witness. With two
+//!    it is the primary's, if that voted. (With `witness_alone` false the witness's vote only blocks,
+//!    so two signed votes decide.)
 //! 4. **Is the dollar still a dollar?** Prices are in US dollars, buyers pay in USDC. A separate
 //!    oracle (Reflector's SEP-40 feed on Stellar) must show USDC within `max_depeg_bps` of $1.
 //!
@@ -47,10 +49,16 @@ use soroban_sdk::{
 
 pub const DECIMALS: u32 = 8;
 pub const BPS: i128 = 10_000;
-/// The check feed's last price, voting or not, may not be further than this from the primary's. The two
-/// count a stock split differently (one prices a token that keeps its value, the other the share), and
-/// in the evening the check does not vote. A split of three for two or more is over this.
+/// A signed feed that does not vote may still not be further than this from the price used. The two
+/// count a stock split differently: the primary prices a token that keeps its value, the check the
+/// share. In the evening the check does not vote, and just after the open the primary may not yet. A
+/// split of two for one or more is over this whatever the stock does that day, one of three for two
+/// unless the stock has also risen by 5%. The other side of it: after a real fall or rise of more than
+/// 30% since the close there is no price until the next open.
 pub const SPLIT_BPS: u32 = 3_000;
+/// Seconds after which a price that does not vote says nothing about splits: a feed Chainlink no longer
+/// serves must not hold a stock back for good. Longer than the exchange is ever shut.
+pub const RESTING_AGE: u64 = 7 * 86_400;
 
 /// Why a price is refused. The codes match the Orbit7 vault's (which adds its own order errors,
 /// such as 21 `TooSmall`), so a refusal reads the same in both.
@@ -380,8 +388,16 @@ type Pair = (u32, u32, u32);
 /// source that agrees with it, and their gap. Refused with the pair that is too far apart, or with
 /// `None` if no signed source has another within `max_gap_bps`. A gap that does not fit an i128 is no
 /// agreement, never a panic.
-fn vote(cfg: &GuardConfig, q: &[Option<Quote>; 3], mask: u32) -> Result<Pair, Option<Pair>> {
-    let given = |s: u32| q.get(s as usize).and_then(|x| x.as_ref()).map(|x| x.price);
+fn vote(
+    cfg: &GuardConfig,
+    q: &[Option<Quote>; 3],
+    mask: u32,
+    now: u64,
+) -> Result<Pair, Option<Pair>> {
+    let quote = |s: u32| q.get(s as usize).and_then(|x| x.as_ref());
+    let given = |s: u32| quote(s).map(|x| x.price);
+    let recent =
+        |s: u32| quote(s).is_some_and(|x| now <= x.source_time.saturating_add(RESTING_AGE));
     let votes = |s: u32| mask & (1 << s) != 0;
     let (used, agrees, gap) = nearest_pair(
         [PRIMARY, WITNESS, CHECK]
@@ -392,7 +408,7 @@ fn vote(cfg: &GuardConfig, q: &[Option<Quote>; 3], mask: u32) -> Result<Pair, Op
     for s in [PRIMARY, WITNESS, CHECK] {
         let limit = match s {
             _ if votes(s) => cfg.max_spread_bps,
-            CHECK => SPLIT_BPS,
+            PRIMARY | CHECK if recent(s) => SPLIT_BPS,
             _ => continue,
         };
         if let (Some(p), Some(x)) = (given(used), given(s).filter(|x| *x > 0)) {
@@ -489,7 +505,7 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pi
             true => mask,
             false => mask & !(1 << WITNESS),
         };
-        let (a, b, g) = match vote(cfg, &q, mask) {
+        let (a, b, g) = match vote(cfg, &q, mask, now) {
             Ok(pair) => pair,
             Err(Some(apart)) => {
                 mismatch = true;
@@ -505,14 +521,11 @@ fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pi
                 // Show the first pair that could vote, else the first two that answered.
                 let order: Vec<u32> = {
                     let mut o = Vec::new(env);
-                    for s in 0..3u32 {
-                        if mask & (1 << s) != 0 {
-                            o.push_back(s);
-                        }
-                    }
-                    for s in 0..3u32 {
-                        if mask & (1 << s) == 0 && q[s as usize].is_some() {
-                            o.push_back(s);
+                    for votes in [true, false] {
+                        for s in 0..3u32 {
+                            if (voters & (1 << s) != 0) == votes && q[s as usize].is_some() {
+                                o.push_back(s);
+                            }
                         }
                     }
                     o

@@ -23,9 +23,11 @@
 //!   report is a hash over the feed's new configuration, so if enough of the *present* nodes signed a
 //!   report under a new digest, and the configuration given hashes to that digest and is for the same
 //!   contract, the new list is the one those nodes serve. Anyone may show it, and it counts at once.
-//! - **If Chainlink moves a feed to another contract**, nothing the nodes sign says which stock the new
-//!   one is for. Then a watcher announces its nodes (`propose`); they count only `NODES_DELAY` later,
-//!   in the open the whole time, and any watcher can call it off (`withdraw`). So one honest watcher is
+//! - **If they cannot**, a watcher announces the new nodes (`propose`). That is so when Chainlink moves a
+//!   feed to another contract, because nothing the nodes sign says which stock the new one is for, and
+//!   when too few of the present nodes stay, or a report now needs fewer signatures than before. The
+//!   announced nodes count only `NODES_DELAY` later, in the open the whole time, and any watcher can
+//!   call it off (`withdraw`). So one honest watcher is
 //!   enough to stop a false list. The other side of that: one stolen watcher key can stop a true one,
 //!   and the stock then has no price, never a wrong one. Only if every watcher is dishonest can a false
 //!   list pass, after a week in public, and its nodes could then sign any price.
@@ -410,6 +412,21 @@ fn take(env: &Env, reports: &Vec<Report>) -> u32 {
     let (before, mut taken) = (moved, 0u32);
     for r in reports.iter() {
         let (a, next) = check(env, &r).unwrap_or_else(|e| panic_with_error!(env, e));
+        // The announced nodes signed, and their time has come: from here on only they count, even if this
+        // report is not the newest.
+        if next {
+            let announced = Key::Next(r.asset.clone());
+            if let Some(p) = stored::<Proposal>(env, &announced) {
+                let nodes = Key::Nodes(r.asset.clone());
+                env.storage().persistent().set(&nodes, &p.nodes);
+                env.storage().persistent().remove(&announced);
+                keep(env, &nodes);
+                env.events().publish_event(&NodesChanged {
+                    asset: r.asset.clone(),
+                    digest: p.nodes.digest,
+                });
+            }
+        }
         let key = Key::Quote(r.asset.clone());
         let last: Option<Quote> = stored(env, &key);
         // Two rounds can carry one second. The higher one is then the newer.
@@ -419,18 +436,6 @@ fn take(env: &Env, reports: &Vec<Report>) -> u32 {
             .is_some_and(|q| age <= (q.source_time, q.round))
         {
             continue;
-        }
-        if next {
-            let nodes = Key::Nodes(r.asset.clone());
-            let announced = Key::Next(r.asset.clone());
-            if let Some(p) = stored::<Proposal>(env, &announced) {
-                env.storage().persistent().set(&nodes, &p.nodes);
-                env.storage().persistent().remove(&announced);
-                env.events().publish_event(&NodesChanged {
-                    asset: r.asset.clone(),
-                    digest: p.nodes.digest,
-                });
-            }
         }
         let trade = |q: &Quote| {
             let after = a.time.saturating_sub(q.source_time);
@@ -549,7 +554,8 @@ impl SignedFeed {
     /// Take over the nodes Chainlink replaced a stock's nodes with. Anyone may show it: `config` is the
     /// new configuration of the stock's own contract, and `report` a report under it that enough of the
     /// present nodes signed. Their signatures cover the digest of `config`, so nobody else's word is
-    /// needed. The report is then posted, and must pass under the new nodes as well.
+    /// needed. The report is then posted, and must pass under the new nodes as well. An announcement of
+    /// other nodes stays: the old contract's nodes have no say in a move to another one.
     pub fn replace_nodes(env: Env, config: Bytes, report: Report) {
         let key = Key::Nodes(report.asset.clone());
         let old: Nodes =
@@ -566,9 +572,10 @@ impl SignedFeed {
         }
         let digest = new.digest.clone();
         env.storage().persistent().set(&key, &new);
-        env.storage()
-            .persistent()
-            .remove(&Key::Next(report.asset.clone()));
+        let announced = Key::Next(report.asset.clone());
+        if stored::<Proposal>(&env, &announced).is_some_and(|p| p.nodes.digest == digest) {
+            env.storage().persistent().remove(&announced);
+        }
         env.events().publish_event(&NodesChanged {
             asset: report.asset.clone(),
             digest,
@@ -577,8 +584,8 @@ impl SignedFeed {
         take(&env, &Vec::from_array(&env, [report]));
     }
 
-    /// Announce that Chainlink moved `asset` to another contract, with its nodes. Watchers only. They
-    /// count from `NODES_DELAY` on; until then only the present ones do.
+    /// Announce the nodes Chainlink uses for `asset` now, when the present ones cannot hand over
+    /// themselves. Watchers only. They count from `NODES_DELAY` on; until then only the present ones do.
     pub fn propose(env: Env, by: Address, asset: Symbol, nodes: Nodes) {
         watcher(&env, &by);
         let key = Key::Next(asset.clone());

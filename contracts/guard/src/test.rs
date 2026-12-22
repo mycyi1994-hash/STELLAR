@@ -189,9 +189,9 @@ fn the_price_is_always_a_signed_one_that_another_source_confirms() {
     let quote = |price| {
         Some(Quote {
             price,
-            source_time: 0,
+            source_time: OPEN_TS,
             round: 0,
-            checked_at: 0,
+            checked_at: OPEN_TS,
         })
     };
     let (mut passed, mut refused) = (0, 0);
@@ -207,7 +207,7 @@ fn the_price_is_always_a_signed_one_that_another_source_confirms() {
                         || (on(1) && on(2) && near(w, c));
                     let price = |s: u32| q[s as usize].as_ref().unwrap().price;
                     let voting = || (0..3u32).filter(|s| on(*s));
-                    let (used, agreed, gap) = match vote(&cfg, &q, mask) {
+                    let (used, agreed, gap) = match vote(&cfg, &q, mask, OPEN_TS) {
                         Ok(v) => v,
                         Err(why) => {
                             // Refused although two sources agreed: only because another is far.
@@ -215,7 +215,7 @@ fn the_price_is_always_a_signed_one_that_another_source_confirms() {
                             if let Some((s, o, g)) = why {
                                 assert_eq!(g, gap_bps(price(s), price(o)));
                                 assert!(g > if on(o) { cfg.max_spread_bps } else { SPLIT_BPS });
-                                assert!(on(s) && (on(o) || o == CHECK));
+                                assert!(on(s) && (on(o) || o != WITNESS));
                             }
                             refused += 1;
                             continue;
@@ -224,7 +224,9 @@ fn the_price_is_always_a_signed_one_that_another_source_confirms() {
                     for s in voting() {
                         assert!(gap_bps(price(used), price(s)) <= cfg.max_spread_bps);
                     }
-                    assert!(gap_bps(price(used), c) <= SPLIT_BPS);
+                    for signed in [a, c] {
+                        assert!(gap_bps(price(used), signed) <= SPLIT_BPS);
+                    }
                     assert_ne!(used, WITNESS);
                     assert!(on(used) && on(agreed) && used != agreed);
                     assert_eq!(gap, gap_bps(price(used), price(agreed)));
@@ -326,9 +328,41 @@ fn a_split_the_feeds_count_differently_stops_the_price() {
     // A fall of a quarter after the close is news, not a split.
     t.all(150 * P, 150 * P, 200 * P);
     assert_eq!(t.nvda(), Ok(150 * P));
-    // A check feed that has no price at all says nothing about splits.
+    // A check feed that has no price at all says nothing about splits, nor does one from last week.
     t.say(CHECK, 0);
     assert_eq!(t.nvda(), Ok(150 * P));
+    t.say_at(CHECK, 15 * P, t.now() - RESTING_AGE);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    t.say_at(CHECK, 15 * P, t.now() - RESTING_AGE - 1);
+    assert_eq!(t.nvda(), Ok(150 * P));
+}
+
+/// The morning of the split: the exchange's feed and the witness move first, and agree on a tenth. A
+/// loan on the token, which kept its worth, must not be sold off for it.
+#[test]
+fn a_split_the_primary_does_not_vote_on_yet_stops_the_price() {
+    let t = T::new();
+    t.all(150 * P, 15 * P, 15 * P);
+    t.sources[PRIMARY as usize].set_moved(&(REGULAR_OPEN - 1));
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    assert_eq!(t.pick(), (CHECK, PRIMARY, 0b110));
+    // Without a split the two are enough.
+    t.all(150 * P, 151 * P, 151 * P);
+    t.sources[PRIMARY as usize].set_moved(&(REGULAR_OPEN - 1));
+    assert_eq!(t.nvda(), Ok(151 * P));
+}
+
+/// The price of that rule: after a real fall of more than 30% since the close there is no price in the
+/// evening, and there is one as soon as the exchange's feed moves again.
+#[test]
+fn a_fall_of_a_third_after_the_close_has_a_price_at_the_open() {
+    let t = T::new();
+    t.at(EARLY_TS);
+    t.all(69 * P, 69 * P, 100 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    t.at(OPEN_TS);
+    t.all(69 * P, 69 * P, 69 * P);
+    assert_eq!(t.nvda(), Ok(69 * P));
 }
 
 /// A guard whose witness can hold back but not vouch: regular hours only, and no unsigned word can let
@@ -339,10 +373,12 @@ fn a_witness_that_only_holds_back() {
     t.all(150 * P, 150 * P, 151 * P);
     assert_eq!(t.nvda(), Ok(150 * P));
     assert_eq!(t.pick(), (PRIMARY, CHECK, ALL));
-    // The signed ones a little apart: it cannot say which is right.
+    // The signed ones a little apart: it cannot say which is right. They are what the verdict shows.
     for witness in [150 * P, 152 * P] {
         t.all(150 * P, witness, 152 * P);
         assert_eq!(t.nvda(), Err(MISMATCH));
+        assert_eq!(t.pick(), (PRIMARY, CHECK, ALL));
+        assert_eq!(t.guard.verdict(&t.syms).max_gap_bps, 131);
     }
     // Gone, it holds nothing back.
     t.all(150 * P, 100 * P, 150 * P);

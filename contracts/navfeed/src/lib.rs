@@ -3,8 +3,10 @@
 //! A lending pool such as Blend asks its oracle `lastprice(Stellar(token))` for every reserve. This
 //! contract answers for three kinds of token:
 //!
-//! - **stock tokens**, each listed at deployment with its ticker: the share price from PriceGuard,
-//!   times the shares one token stands for. That is one for a plain token. A token that collects
+//! - **stock tokens**, each listed at deployment with its ticker: the price from PriceGuard, times
+//!   the shares one token stands for. (That price is Coinbase's token's: a share's, times a multiplier
+//!   that grows a little with each dividend, 1.0014 at most in December 2026.) A plain token stands
+//!   for one. A token that collects
 //!   dividends or splits in its own ratio names the contract that reports it (SEP-56's
 //!   `convert_to_assets`), with the lowest and highest ratio this feed will believe. A ratio outside
 //!   them, or a contract that fails, is no price.

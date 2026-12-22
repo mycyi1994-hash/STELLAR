@@ -90,7 +90,10 @@ impl Lender {
         env.storage().persistent().set(&user, &l);
         let me = env.current_contract_address();
         TokenClient::new(&env, &t.stock).transfer(&user, &me, &shares);
-        TokenClient::new(&env, &t.dollar).transfer(&me, &user, &dollars);
+        // An account that has closed its dollar trustline can still add shares.
+        if dollars > 0 {
+            TokenClient::new(&env, &t.dollar).transfer(&me, &user, &dollars);
+        }
     }
 
     /// Pay the whole loan back and take the shares home. Needs no price.

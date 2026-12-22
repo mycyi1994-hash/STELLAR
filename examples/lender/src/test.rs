@@ -40,16 +40,15 @@ struct T {
     dollar: TokenClient<'static>,
     user: Address,
     other: Address,
+    issuer: Address,
 }
 
 fn setup() -> T {
     let env = Env::default();
     env.mock_all_auths();
-    let token = |env: &Env| {
-        env.register_stellar_asset_contract_v2(Address::generate(env))
-            .address()
-    };
-    let (stock, dollar) = (token(&env), token(&env));
+    let token = |env: &Env| env.register_stellar_asset_contract_v2(Address::generate(env));
+    let (stock, dollar) = (token(&env), token(&env).address());
+    let (stock, issuer) = (stock.address(), stock.issuer().address());
     let guard = env.register(FakeGuard, ());
     let terms = Terms {
         guard: guard.clone(),
@@ -72,6 +71,7 @@ fn setup() -> T {
         stock: TokenClient::new(&env, &stock),
         dollar: TokenClient::new(&env, &dollar),
         env,
+        issuer,
         user,
         other,
     }
@@ -110,6 +110,16 @@ fn adding_collateral_needs_no_price() {
     t.lender.borrow(&t.user, &(6 * D), &0);
     assert_eq!(t.lender.loan(&t.user).shares, 10 * D);
     assert!(t.lender.try_borrow(&t.user, &0, &1).is_err());
+}
+
+/// Nor does it need an account that can still receive dollars.
+#[test]
+fn adding_collateral_needs_no_dollar_trustline() {
+    let t = setup();
+    // An issuer can always send its own token, and here has no trustline for the dollar.
+    let user = t.issuer.clone();
+    t.lender.borrow(&user, &(2 * D), &0);
+    assert_eq!(t.lender.loan(&user).shares, 2 * D);
 }
 
 #[test]

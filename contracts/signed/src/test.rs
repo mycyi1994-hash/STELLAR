@@ -859,9 +859,9 @@ fn only_the_present_nodes_can_hand_over() {
     }
     assert_eq!(t.feed.nodes(&tsla), old);
 
-    // What a watcher announced meanwhile is void: the nodes themselves have spoken.
+    // Announced as well: the announcement is done with.
     t.feed
-        .propose(&t.watcher, &tsla, &nodes(&t.env, 9, &keys(66, 3), 2));
+        .propose(&t.watcher, &tsla, &configuration(&t.env, &next).1);
     let n = hand_over(&next, &[a, b]).unwrap();
     use soroban_sdk::Event as _;
     let digest = n.digest.clone();
@@ -877,6 +877,73 @@ fn only_the_present_nodes_can_hand_over() {
     assert_eq!((t.feed.nodes(&tsla), t.feed.next_nodes(&tsla)), (n, None));
     assert_eq!(t.quote().price, 410 * P);
     assert_eq!(t.post(t.tsla(400 * P, NOW)), Err(Error::WrongFeed));
+}
+
+/// Chainlink moved a stock to another contract, and somebody shows a real change of nodes at the old
+/// one just before the announced nodes count. The old nodes have no say in the move.
+#[test]
+fn a_change_at_the_old_contract_does_not_call_off_a_move() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let old = t.feed.nodes(&tsla);
+    let moved = keys(66, 3);
+    t.feed
+        .propose(&t.watcher, &tsla, &nodes(&t.env, 9, &moved, 2));
+    let p = t.feed.next_nodes(&tsla).unwrap();
+    t.env.ledger().set_timestamp(p.from - 1);
+    let list: List<SigningKey> = t.keys[..4].iter().chain(&keys(20, 1)).cloned().collect();
+    let (config, n) = configuration(
+        &t.env,
+        &Nodes {
+            aggregator: old.aggregator.clone(),
+            count: 2,
+            ..nodes(&t.env, 1, &list, 2)
+        },
+    );
+    let b = body(NOW - 1, &[400 * P; 3]);
+    let by = [&t.keys[0], &t.keys[1]];
+    let r = t.sign_under("TSLA", n.digest.to_array(), 9, &b, &by);
+    t.feed.replace_nodes(&config, &r);
+    assert_eq!(t.feed.nodes(&tsla), n);
+    assert_eq!(t.feed.next_nodes(&tsla), Some(p.clone()));
+    t.env.ledger().set_timestamp(p.from + 10);
+    let b = body(p.from, &[410 * P; 3]);
+    assert_eq!(
+        t.post(t.sign("TSLA", 9, &b, &[&moved[0], &moved[1]])),
+        Ok(1)
+    );
+    assert_eq!(t.feed.nodes(&tsla), p.nodes);
+}
+
+/// Whoever holds enough stolen node keys can sign any price, until the watchers' list counts. Keeping
+/// the stored price a second ahead of every other must not keep that list out.
+#[test]
+fn announced_nodes_count_from_their_first_report_even_an_older_one() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let fresh = keys(66, 3);
+    let next = nodes(&t.env, 9, &fresh, 2);
+    t.feed.propose(&t.watcher, &tsla, &next);
+    let from = t.feed.next_nodes(&tsla).unwrap().from;
+    t.env.ledger().set_timestamp(from + 10);
+    assert_eq!(t.post(t.tsla(P, from + 10)), Ok(1));
+    let report = |time| {
+        let b = body(time, &[410 * P; 3]);
+        t.sign("TSLA", 9, &b, &[&fresh[0], &fresh[1]])
+    };
+    assert_eq!(t.post(report(from + 5)), Ok(0));
+    assert_eq!(t.quote().price, P);
+    assert_eq!(
+        (t.feed.nodes(&tsla), t.feed.next_nodes(&tsla)),
+        (next, None)
+    );
+    // The stolen keys are worth nothing now.
+    assert_eq!(t.post(t.tsla(P, from + 10)), Err(Error::WrongFeed));
+    t.env.ledger().set_timestamp(from + 20);
+    assert_eq!(t.post(report(from + 15)), Ok(1));
+    assert_eq!(t.quote().price, 410 * P);
 }
 
 #[test]
