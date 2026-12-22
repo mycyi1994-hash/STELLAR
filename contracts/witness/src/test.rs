@@ -219,6 +219,32 @@ fn refuses_what_cannot_be_a_newer_trade() {
     );
 }
 
+/// `volume` is the record of what a price was confirmed on. A stock given twice in one call, with
+/// enough dollars and then with none, would move its price and leave a record under the floor.
+#[test]
+fn a_stock_is_given_once_in_a_call() {
+    let (env, c, _) = setup();
+    let nvda = symbol_short!("NVDA");
+    let deep = trade(&env, 150 * P, NOW - 60).get(0).unwrap();
+    let thin = Post {
+        volume: 0,
+        price: 90 * P,
+        ..deep.clone()
+    };
+    for twice in [
+        vec![&env, deep.clone(), thin.clone()],
+        vec![&env, thin, deep.clone()],
+        vec![&env, deep.clone(), deep.clone()],
+    ] {
+        assert_eq!(why(c.try_post(&twice, &NOW)), Error::Twice);
+    }
+    assert_eq!(c.volume(&nvda), None);
+    c.post(&vec![&env, deep], &NOW);
+    let q = c.quotes(&vec![&env, nvda.clone()]).get(0).unwrap();
+    assert_eq!((q.price, q.checked_at), (150 * P, NOW));
+    assert!(c.volume(&nvda).unwrap().usd >= c.floor());
+}
+
 #[test]
 fn only_the_poster_posts() {
     let (env, c, poster) = setup();

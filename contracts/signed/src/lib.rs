@@ -32,7 +32,10 @@
 //!   may, ends the announcement. So watchers can name nodes only for a feed whose own nodes have
 //!   signed nothing for a week, or whose reports nobody in the world posted in that week. The cost: a
 //!   feed Chainlink moves has no price here for a week after its last report at the old contract, and
-//!   one stolen watcher key can stop a true list. Neither gives a wrong price.
+//!   one stolen watcher key can stop a true list. Neither gives a wrong price. And whoever holds
+//!   enough of a feed's node keys holds that feed for good: they can sign any price for it, which only
+//!   a second source can stop, and call off every announcement. That is as true of keys Chainlink has
+//!   retired as of stolen ones. Such a feed is taken back by a new deployment, not here.
 //!
 //! `moved_at` is a time after which some price this feed carries is known to have changed. A fresh
 //! report alone does not show that the market is trading: 24 hours after a stock's last round,
@@ -434,9 +437,10 @@ fn take(env: &Env, reports: &Vec<Report>) -> u32 {
                     asset: r.asset.clone(),
                     digest: p.nodes.digest,
                 });
-            } else if a.time >= p.from.saturating_sub(NODES_DELAY) {
+            } else if a.time > p.from.saturating_sub(NODES_DELAY) {
                 // The present nodes signed after the announcement was made: they are still the
-                // feed's, so it is off. Watchers cannot name nodes over a feed that is alive.
+                // feed's, so it is off. Watchers cannot name nodes over a feed that is alive. A
+                // report of the very second it was made in may be one stored before it.
                 env.storage().persistent().remove(&announced);
                 env.events().publish_event(&NodesWithdrawn {
                     asset: r.asset.clone(),

@@ -98,7 +98,7 @@ fn year_of(day: u64) -> u64 {
 
 /// 0 = Sunday ... 6 = Saturday. 1970-01-01 was a Thursday.
 pub fn weekday(day: u64) -> u64 {
-    (day + 4) % 7
+    (day % 7 + 4) % 7
 }
 
 fn is_weekend(day: u64) -> bool {
@@ -155,8 +155,12 @@ fn thanksgiving(y: u64) -> u64 {
     nth_weekday(y, 11, 4, 4)
 }
 
-/// Whether a New York calendar day is an NYSE full-day holiday.
+/// Whether a New York calendar day is an NYSE full-day holiday. No day outside the verified years
+/// is.
 pub fn is_holiday(day: u64) -> bool {
+    if !in_range(day) {
+        return false;
+    }
     let y = year_of(day);
     let new_year = date(y, 1, 1);
     (weekday(new_year) != 6 && day == observed(new_year))
@@ -171,8 +175,12 @@ pub fn is_holiday(day: u64) -> bool {
         || day == observed(date(y, 12, 25))
 }
 
-/// Whether a New York calendar day is an NYSE early close (13:00).
+/// Whether a New York calendar day is an NYSE early close (13:00). No day outside the verified
+/// years is.
 pub fn is_early_close(day: u64) -> bool {
+    if !in_range(day) {
+        return false;
+    }
     let y = year_of(day);
     let mon_to_thu = (1..=4).contains(&weekday(day));
     day == thanksgiving(y) + 1 || (mon_to_thu && (day == date(y, 7, 3) || day == date(y, 12, 24)))
@@ -556,6 +564,24 @@ mod test {
         assert_eq!(regular_open(utc(2026, 12, 19, 15, 0)), None);
         assert_eq!(regular_open(utc(2026, 12, 25, 15, 0)), None);
         assert_eq!(regular_open(utc(2036, 1, 8, 15, 0)), None);
+    }
+
+    /// Every function answers for any input: nothing a caller passes makes the calendar fail.
+    #[test]
+    fn no_day_however_far_makes_it_fail() {
+        for day in [0, 1, u64::MAX / DAY, u64::MAX - 7, u64::MAX] {
+            assert!(!is_holiday(day) && !is_early_close(day) && !is_trading_day(day));
+            assert!(weekday(day) < 7);
+        }
+        // 1970-01-01 was a Thursday, and the days go on from there.
+        assert_eq!((weekday(0), weekday(3), weekday(u64::MAX)), (4, 0, 5));
+        for t in [0, u64::MAX - 400 * DAY, u64::MAX] {
+            let _ = new_york(t);
+            assert!(!is_open(t) && !is_regular(t));
+            assert_eq!((regular_open(t), last_regular_open(t)), (None, None));
+        }
+        // Inside the verified years the answers are the calendar's.
+        assert!(is_holiday(date(2026, 12, 25)) && is_early_close(date(2026, 12, 24)));
     }
 
     #[test]

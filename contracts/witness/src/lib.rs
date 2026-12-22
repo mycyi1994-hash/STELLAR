@@ -45,6 +45,9 @@ pub enum Error {
     FromTheFuture = 8,
     /// A trade older than the stored one, or a different price for the same one.
     NotNewer = 12,
+    /// A stock given twice in one call: the dollars on record would not be the ones its price
+    /// counted on.
+    Twice = 13,
 }
 
 /// One price in a post.
@@ -153,9 +156,12 @@ impl Witness {
             panic_with_error!(&env, Error::FromTheFuture);
         }
         let late = now > until.saturating_add(MAX_LAG);
-        for p in posts.iter() {
+        for (i, p) in posts.iter().enumerate() {
             if !assets.contains(&p.asset) {
                 panic_with_error!(&env, Error::UnknownAsset);
+            }
+            if posts.iter().take(i).any(|q| q.asset == p.asset) {
+                panic_with_error!(&env, Error::Twice);
             }
             if p.price <= 0 || p.price > MAX_PRICE || p.volume < 0 {
                 panic_with_error!(&env, Error::BadPrice);

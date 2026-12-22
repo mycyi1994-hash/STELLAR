@@ -37,10 +37,15 @@
 //! nothing that reads it sees a jump, and the other two are multiplied by a ratio per stock (1 until
 //! a split). Changing a ratio takes two things, and neither is enough alone. A watcher named at
 //! deployment announces it (`announce_split`), in the open for `SPLIT_DELAY`, and any watcher can
-//! call it off. Then anyone may apply it (`apply_split`), but only at a moment when Chainlink's two
-//! signed prices both vote and show that ratio, and fit it better than the ratio in force. So the
-//! watchers cannot move a ratio the signed prices do not show, and a wrong print cannot set one
-//! nobody announced. A ratio never sets a price: every price still needs two sources to agree.
+//! call it off; unused, it lapses `SPLIT_WINDOW` later. Then anyone may apply it (`apply_split`),
+//! but only in regular hours, at a moment when Chainlink's two signed prices are both from that
+//! day's session, both vote, and the stock passes under the new ratios. A ratio changes by a
+//! split's worth or not at all: three for two is the least. So no announcement can lean a price by
+//! a percent or two, and yesterday's close against this morning's open shows nothing. The witness's
+//! ratio is its own, because its market may count a split either way: it changes only at a moment
+//! when the witness votes as well, with the check's ratio or after it. So the watchers cannot move
+//! a ratio the prices do not show, and a wrong print cannot set one nobody announced. A ratio never
+//! sets a price: every price still needs two sources to agree.
 //!
 //! The guard has no admin and no upgrade path. What it stores is its configuration and those
 //! ratios, so a consumer checks once what it trusts.
@@ -76,6 +81,9 @@ pub const RESTING_AGE: u64 = 7 * 86_400;
 /// Seconds a split ratio is announced before it can be applied. Companies announce a split weeks
 /// ahead, so a week costs nothing, and it is the week the feeds give a change of nodes.
 pub const SPLIT_DELAY: u64 = 7 * 86_400;
+/// Seconds after that in which an announced ratio can be applied. Then it lapses: an announcement
+/// nobody used must not stand for years, waiting for a wrong print.
+pub const SPLIT_WINDOW: u64 = 7 * 86_400;
 /// The most either part of a ratio may be. A million shares to one is past any split.
 pub const MAX_RATIO: u32 = 1_000_000;
 const TTL_THRESHOLD: u32 = 100_000;
@@ -104,8 +112,8 @@ pub enum Error {
     NotAnnounced = 27,
     /// The announced ratio cannot be applied before its day.
     TooEarly = 28,
-    /// The two signed prices do not both vote now, or do not agree under the announced ratio, or
-    /// fit the ratio in force as well.
+    /// The sources do not show the announced ratios now: it is not regular hours, a signed price
+    /// is not from today's session or does not vote, or the stock does not pass under them.
     NotShown = 29,
 }
 
@@ -274,9 +282,10 @@ pub struct DollarQuote {
 pub struct Verdict {
     /// 0 when every price may be used; else the `Error` code that stops them.
     pub reason: u32,
-    /// The price of each stock, from the source that priced it (see `sources`).
+    /// The price of each stock, from the source that priced it (see `sources`), in the primary's
+    /// unit: a check's or a witness's price is multiplied by the stock's ratio (`scales`).
     pub prices: Vec<i128>,
-    /// The price of the source that agreed with it.
+    /// The price of the source that agreed with it, in the primary's unit as well.
     pub checks: Vec<i128>,
     /// Gap between the two per stock, in basis points of the larger.
     pub gaps: Vec<u32>,
@@ -327,6 +336,30 @@ fn scales_of(env: &Env, asset: &Symbol) -> Scales {
 /// `price` in the primary's unit, or None if that does not fit.
 fn scale(price: i128, r: Ratio) -> Option<i128> {
     price.checked_mul(r.n as i128)?.checked_div(r.d as i128)
+}
+
+/// Two ratios as numbers over one denominator. Neither part is over `MAX_RATIO`, so they fit.
+fn across(a: Ratio, b: Ratio) -> (i128, i128) {
+    let times = |x: u32, y: u32| (x as i128).saturating_mul(y as i128);
+    (times(a.n, b.d), times(b.n, a.d))
+}
+
+/// Whether two ratios are the same number.
+fn same(a: Ratio, b: Ratio) -> bool {
+    let (x, y) = across(a, b);
+    x == y
+}
+
+/// Whether two ratios are a split apart: further than `SPLIT_BPS`, so three for two or more.
+fn far(a: Ratio, b: Ratio) -> bool {
+    let (x, y) = across(a, b);
+    gap_bps(x, y) > SPLIT_BPS
+}
+
+/// The ratios announced for `asset`, unless their time has passed.
+fn announced(env: &Env, asset: &Symbol) -> Option<AnnouncedSplit> {
+    let a: AnnouncedSplit = env.storage().persistent().get(&Key::Next(asset.clone()))?;
+    (env.ledger().timestamp() <= a.from.saturating_add(SPLIT_WINDOW)).then_some(a)
 }
 
 /// Require that `who` is a watcher and authorized this call.
@@ -565,16 +598,21 @@ fn nearest_pair(votes: [Option<i128>; 3]) -> Option<Pair> {
 }
 
 fn judge(env: &Env, cfg: &GuardConfig, assets: &Vec<Symbol>) -> (Verdict, Vec<Pick>) {
-    judge_with(env, cfg, assets, None)
+    let (v, picks, _) = judge_with(env, cfg, assets, None);
+    (v, picks)
 }
 
-/// `judge`, with `trial` in place of every stock's ratios if given.
+/// What the three sources answered for the assets asked, as they gave it.
+type Answers = [Option<Vec<Quote>>; 3];
+
+/// `judge`, with `trial` in place of every stock's ratios if given. A trial asks what the stock
+/// sources show, so it leaves the dollar out: a dollar off its peg says nothing about a split.
 fn judge_with(
     env: &Env,
     cfg: &GuardConfig,
     assets: &Vec<Symbol>,
     trial: Option<Scales>,
-) -> (Verdict, Vec<Pick>) {
+) -> (Verdict, Vec<Pick>, Answers) {
     // Whoever uses the guard in a transaction keeps it alive.
     env.storage()
         .instance()
@@ -586,7 +624,7 @@ fn judge_with(
     let market = ClockClient::new(env, &cfg.clock).status();
     let now = env.ledger().timestamp();
     let sources = [Some(&cfg.primary), cfg.witness.as_ref(), Some(&cfg.check)];
-    let mut quotes: [Option<Vec<Quote>>; 3] = [None, None, None];
+    let mut quotes: Answers = [None, None, None];
     let mut trades = [false; 3];
     for (s, source) in sources.into_iter().enumerate() {
         if let Some(source) = source {
@@ -710,11 +748,31 @@ fn judge_with(
         Some(Error::NotTrading)
     } else if mismatch {
         Some(Error::PriceMismatch)
+    } else if trial.is_some() {
+        None
     } else {
         dollar_check(env, cfg, now)
     };
     v.reason = reason.map_or(0, |e| e as u32);
-    (v, picks)
+    (v, picks, quotes)
+}
+
+/// Whether the sources show `trial` for the one stock in `one` now. It is regular hours, both
+/// signed prices are from this session and vote, and the stock passes under `trial`. A new ratio
+/// for the witness needs the witness's vote too: nothing else knows how its market counts.
+fn shows(env: &Env, cfg: &GuardConfig, one: &Vec<Symbol>, in_force: Scales, trial: Scales) -> bool {
+    let (v, picks, quotes) = judge_with(env, cfg, one, Some(trial));
+    let mut needed = (1 << PRIMARY) | (1 << CHECK);
+    if !same(trial.witness, in_force.witness) {
+        needed |= 1 << WITNESS;
+    }
+    let vote = picks.get(0).is_some_and(|p| p.fresh & needed == needed);
+    let open = v.market.regular_open;
+    let todays = |s: u32| {
+        let q = quotes.get(s as usize).and_then(|q| q.as_ref()?.get(0));
+        q.is_some_and(|q| q.source_time >= open)
+    };
+    v.reason == 0 && vote && open > 0 && todays(PRIMARY) && todays(CHECK)
 }
 
 #[contract]
@@ -749,15 +807,35 @@ impl PriceGuard {
     // ---- a stock split ----------------------------------------------------------------------
 
     /// Announce the ratios `asset`'s check and witness prices will need after a split. Watchers
-    /// only. They can be applied from `SPLIT_DELAY` on, and only if the signed prices show them.
+    /// only. Each ratio stays as it is or changes by a split's worth (three for two or more), and
+    /// one of them changes. They can be applied from `SPLIT_DELAY` on for `SPLIT_WINDOW`, and only
+    /// if the prices show them.
     pub fn announce_split(env: Env, by: Address, asset: Symbol, scales: Scales) {
-        watcher(&env, &config(&env), &by);
+        let cfg = config(&env);
+        watcher(&env, &cfg, &by);
         let key = Key::Next(asset.clone());
-        if env.storage().persistent().has(&key) {
+        if announced(&env, &asset).is_some() {
             panic_with_error!(&env, Error::AlreadyAnnounced);
         }
         let fits = |r: Ratio| (1..=MAX_RATIO).contains(&r.n) && (1..=MAX_RATIO).contains(&r.d);
-        if !fits(scales.check) || !fits(scales.witness) || scales == scales_of(&env, &asset) {
+        if !fits(scales.check) || !fits(scales.witness) {
+            panic_with_error!(&env, Error::InvalidConfig);
+        }
+        let now = scales_of(&env, &asset);
+        // A ratio that stays is kept as it is written, so 2/2 is never a change from 1/1.
+        let step = |new: Ratio, old: Ratio| match (same(new, old), far(new, old)) {
+            (true, _) => Some(old),
+            (_, true) => Some(new),
+            _ => None,
+        };
+        let scales = match (
+            step(scales.check, now.check),
+            step(scales.witness, now.witness),
+        ) {
+            (Some(check), Some(witness)) => Scales { check, witness },
+            _ => panic_with_error!(&env, Error::InvalidConfig),
+        };
+        if scales == now || (cfg.witness.is_none() && scales.witness != now.witness) {
             panic_with_error!(&env, Error::InvalidConfig);
         }
         let from = env.ledger().timestamp().saturating_add(SPLIT_DELAY);
@@ -778,7 +856,7 @@ impl PriceGuard {
     pub fn withdraw_split(env: Env, by: Address, asset: Symbol) {
         watcher(&env, &config(&env), &by);
         let key = Key::Next(asset.clone());
-        let Some(a) = env.storage().persistent().get::<Key, AnnouncedSplit>(&key) else {
+        let Some(a) = announced(&env, &asset) else {
             panic_with_error!(&env, Error::NotAnnounced)
         };
         env.storage().persistent().remove(&key);
@@ -788,53 +866,60 @@ impl PriceGuard {
         });
     }
 
-    /// Put the announced ratios of `asset` in force. Anyone may, once their day has come, at a
-    /// moment when the stock passes under them with both signed prices voting, and those two are
-    /// closer to each other under them than under the ratios in force. A witness that votes then
-    /// must agree as well: under a wrong ratio for it the stock does not pass.
+    /// Put the announced ratios of `asset` in force, as far as the sources show them now. Anyone
+    /// may, in their time. It takes regular hours, both signed prices from this session and voting,
+    /// and the stock passing under the new ratios. The witness's ratio changes only if the witness
+    /// votes then. So one announcement covers a witness that counts the split and one that does
+    /// not: both ratios go in together if all three sources show them, else the check's alone, and
+    /// the witness's later if its market shows it while the announcement lasts.
     pub fn apply_split(env: Env, asset: Symbol) {
         let cfg = config(&env);
         let key = Key::Next(asset.clone());
-        let Some(a) = env.storage().persistent().get::<Key, AnnouncedSplit>(&key) else {
+        let Some(a) = announced(&env, &asset) else {
             panic_with_error!(&env, Error::NotAnnounced)
         };
         if env.ledger().timestamp() < a.from {
             panic_with_error!(&env, Error::TooEarly);
         }
+        let in_force = scales_of(&env, &asset);
         let one = vec![&env, asset.clone()];
-        let (v, picks) = judge_with(&env, &cfg, &one, Some(a.scales));
-        let both = (1 << PRIMARY) | (1 << CHECK);
-        let vote = picks.get(0).is_some_and(|p| p.fresh & both == both);
-        // A dollar off its peg says nothing about a split.
-        let passes = v.reason == 0 || v.reason == Error::DollarOffPeg as u32;
-        let price = |source: &Address| Some(read(&env, source, &one)?.get(0)?.price);
-        let gap = |r: Ratio| {
-            let check = scale(price(&cfg.check)?, r)?;
-            checked_gap_bps(price(&cfg.primary)?, check)
-        };
-        let closer = match (gap(a.scales.check), gap(scales_of(&env, &asset).check)) {
-            (Some(new), old) => new <= cfg.max_gap_bps && old.is_none_or(|old| new < old),
-            _ => false,
-        };
-        if !(vote && passes && closer) {
-            panic_with_error!(&env, Error::NotShown);
+        let trials = [
+            a.scales,
+            Scales {
+                check: a.scales.check,
+                witness: in_force.witness,
+            },
+            Scales {
+                check: in_force.check,
+                witness: a.scales.witness,
+            },
+        ];
+        let mut shown = None;
+        for (i, t) in trials.iter().enumerate() {
+            let tried = trials.iter().take(i).any(|u| u == t);
+            if *t != in_force && !tried && shows(&env, &cfg, &one, in_force, *t) {
+                shown = Some(*t);
+                break;
+            }
         }
+        let Some(scales) = shown else {
+            panic_with_error!(&env, Error::NotShown)
+        };
         let mut all: Map<Symbol, Scales> = env
             .storage()
             .instance()
             .get(&Key::Scales)
             .unwrap_or_else(|| Map::new(&env));
-        if a.scales == UNSCALED {
+        if scales == UNSCALED {
             all.remove(asset.clone());
         } else {
-            all.set(asset.clone(), a.scales);
+            all.set(asset.clone(), scales);
         }
         env.storage().instance().set(&Key::Scales, &all);
-        env.storage().persistent().remove(&key);
-        env.events().publish_event(&SplitApplied {
-            asset,
-            scales: a.scales,
-        });
+        if scales == a.scales {
+            env.storage().persistent().remove(&key);
+        }
+        env.events().publish_event(&SplitApplied { asset, scales });
     }
 
     /// The ratios in force for `asset`: 1 and 1 unless a split was announced and shown.
@@ -842,9 +927,9 @@ impl PriceGuard {
         scales_of(&env, &asset)
     }
 
-    /// The ratios announced for `asset`, if any.
+    /// The ratios announced for `asset`, if any that can still be applied.
     pub fn next_split(env: Env, asset: Symbol) -> Option<AnnouncedSplit> {
-        env.storage().persistent().get(&Key::Next(asset))
+        announced(&env, &asset)
     }
 
     /// Everything the guard sees for `assets`, with `reason` 0 if every price may be used. Never

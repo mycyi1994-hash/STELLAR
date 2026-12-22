@@ -210,11 +210,14 @@ pub(crate) fn sep40_feeds(env: &Env, tickers: &[&str]) -> Vec<Feed> {
     out
 }
 
+/// The age after which the sources of these tests give no price: the guard's limit for a signed one.
+pub(crate) const MAX_AGE: u64 = 26 * 3_600;
+
 pub(crate) fn source(env: &Env, oracle: &Address, feeds: Vec<Feed>) -> OracleSourceClient<'static> {
     let name = text(env, "An oracle");
     OracleSourceClient::new(
         env,
-        &env.register(OracleSource, (name, oracle.clone(), feeds)),
+        &env.register(OracleSource, (name, oracle.clone(), feeds, MAX_AGE)),
     )
 }
 
@@ -625,6 +628,62 @@ fn an_oracle_that_is_not_there_or_answers_nonsense_gives_no_prices() {
     }
 }
 
+/// A price older than the limit is none, for each kind of oracle, and has no time either.
+#[test]
+fn a_price_older_than_the_limit_is_no_price() {
+    let t = Cl::new();
+    t.set("BTC", i256(&t.env, 44_678, 18), 1, NOW - MAX_AGE);
+    t.set("XLM", i256(&t.env, 11, 16), 1, NOW - MAX_AGE - 1);
+    assert_eq!(one(&t.source, "BTC").source_time, NOW - MAX_AGE);
+    assert_eq!(one(&t.source, "XLM"), EMPTY);
+    assert_eq!(t.source.moved_at(), NOW - MAX_AGE);
+    t.env.ledger().set_timestamp(NOW + 1);
+    assert_eq!(one(&t.source, "BTC"), EMPTY);
+    assert_eq!(t.source.moved_at(), 0);
+
+    let env = env();
+    let adapter = AdapterClient::new(&env, &env.register(Adapter, ()));
+    let oracle = OracleClient::new(&env, &env.register(Oracle, ()));
+    oracle.set_decimals(&14);
+    let rs = source(&env, &adapter.address, redstone_feeds(&env, &["BTC"]));
+    let rf = source(&env, &oracle.address, sep40_feeds(&env, &["BTC"]));
+    for (age, there) in [(MAX_AGE, true), (MAX_AGE + 1, false)] {
+        let time = NOW - age;
+        adapter.set(
+            &text(&env, "BTC"),
+            &RedStonePrice {
+                package_timestamp: time * 1_000,
+                price: U256::from_u32(&env, 7),
+                write_timestamp: time * 1_000,
+            },
+        );
+        oracle.set(
+            &symbol_short!("BTC"),
+            &Sep40Price {
+                price: 7_000_000,
+                timestamp: time,
+            },
+        );
+        for s in [&rs, &rf] {
+            assert_eq!(one(s, "BTC").price > 0, there);
+            assert_eq!(s.moved_at(), if there { time } else { 0 });
+        }
+    }
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn refuses_to_be_deployed_without_an_age_limit() {
+    let env = env();
+    let args = (
+        text(&env, "An oracle"),
+        Address::generate(&env),
+        sep40_feeds(&env, &["BTC"]),
+        0u64,
+    );
+    env.register(OracleSource, args);
+}
+
 #[test]
 fn says_what_it_reads() {
     let env = env();
@@ -645,6 +704,7 @@ fn says_what_it_reads() {
     assert_eq!(s.source(), text(&env, "An oracle"));
     assert_eq!(s.oracle(), oracle);
     assert_eq!(s.feeds(), feeds);
+    assert_eq!(s.max_age(), MAX_AGE);
     assert_eq!(
         s.assets(),
         vec![

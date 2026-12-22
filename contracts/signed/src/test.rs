@@ -982,8 +982,11 @@ fn the_present_nodes_call_off_an_announcement_by_signing() {
     t.env.ledger().set_timestamp(NOW + 60);
     assert_eq!(t.post(t.tsla(401 * P, NOW - 1)), Ok(1));
     assert!(t.feed.next_nodes(&tsla).is_some());
-    // One from the second it was made, or later, is. Nobody signed this call.
-    assert_eq!(t.post(t.tsla(402 * P, NOW)), Ok(1));
+    // Nor is one of the very second it was made in: that one may have been stored before it.
+    assert_eq!(t.post(t.tsla(4015 * P / 10, NOW)), Ok(1));
+    assert!(t.feed.next_nodes(&tsla).is_some());
+    // One made after it is. Nobody signed this call.
+    assert_eq!(t.post(t.tsla(402 * P, NOW + 1)), Ok(1));
     let off = NodesWithdrawn {
         asset: tsla.clone(),
         digest: mine.digest.clone(),
@@ -997,9 +1000,9 @@ fn the_present_nodes_call_off_an_announcement_by_signing() {
     // shown again, does nothing.
     announce(&tsla, &mine);
     t.env.ledger().set_timestamp(NOW + 61);
-    assert_eq!(t.post(t.tsla(402 * P, NOW)), Ok(0));
+    assert_eq!(t.post(t.tsla(402 * P, NOW + 1)), Ok(0));
     assert!(t.feed.next_nodes(&tsla).is_some());
-    assert_eq!(t.post(t.tsla(403 * P, NOW + 60)), Ok(1));
+    assert_eq!(t.post(t.tsla(403 * P, NOW + 61)), Ok(1));
     assert_eq!(t.feed.next_nodes(&tsla), None);
     // Called off, the false nodes never count, however long they wait.
     t.env.ledger().set_timestamp(from + NODES_DELAY);
@@ -1249,4 +1252,57 @@ fn describes_itself_and_says_who_signed() {
         ]
     );
     assert_eq!(t.feed.nodes(&symbol_short!("NVDA")).need, 2);
+}
+
+/// A report that was stored here before the watchers announced, in the same second, was not signed
+/// after the announcement. Shown again it leaves the announcement alone.
+#[test]
+fn a_report_stored_before_the_announcement_does_not_call_it_off() {
+    let t = T::new();
+    let tsla = symbol_short!("TSLA");
+    assert_eq!(t.post(t.tsla(400 * P, NOW)), Ok(1));
+    t.env.mock_all_auths();
+    t.feed
+        .propose(&t.watcher, &tsla, &nodes(&t.env, 9, &keys(66, 3), 2));
+    t.env.set_auths(&[]);
+    assert_eq!(t.post(t.tsla(400 * P, NOW)), Ok(0));
+    assert!(t.feed.next_nodes(&tsla).is_some());
+}
+
+/// A report of the announced nodes whose time has come and one of the present nodes do not go
+/// through together, in either order: the call is refused whole. Alone, the present nodes' report
+/// ends the announcement, once, and the false nodes never count.
+#[test]
+fn adopting_and_calling_off_do_not_mix_in_one_call() {
+    let t = T::new();
+    t.env.mock_all_auths();
+    let tsla = symbol_short!("TSLA");
+    let bad = keys(66, 3);
+    t.feed
+        .propose(&t.watcher, &tsla, &nodes(&t.env, 9, &bad, 2));
+    t.env.set_auths(&[]);
+    let p = t.feed.next_nodes(&tsla).unwrap();
+    t.env.ledger().set_timestamp(p.from + 10);
+    let by_bad = t.sign("TSLA", 9, &body(p.from + 5, &[P; 3]), &[&bad[0], &bad[1]]);
+    let by_own = t.tsla(400 * P, p.from + 6);
+    let nvda = {
+        let b = body(p.from + 6, &[P; 3]);
+        t.sign("NVDA", NVDA_DIGEST, &b, &[&t.keys[0], &t.keys[3]])
+    };
+    for pair in [
+        vec![&t.env, by_bad.clone(), by_own.clone()],
+        vec![&t.env, by_own.clone(), by_bad.clone()],
+        vec![&t.env, by_own.clone(), nvda.clone(), by_bad.clone()],
+    ] {
+        assert!(t.feed.try_post(&pair).is_err());
+        assert_eq!(t.feed.next_nodes(&tsla), Some(p.clone()));
+        assert_eq!(
+            t.feed.nodes(&tsla).digest,
+            BytesN::from_array(&t.env, &[1; 32])
+        );
+    }
+    assert_eq!(t.feed.post(&vec![&t.env, by_own.clone(), nvda, by_own]), 2);
+    assert_eq!(t.feed.next_nodes(&tsla), None);
+    assert_eq!(t.post(by_bad), Err(Error::WrongFeed));
+    assert_eq!(t.quote().price, 400 * P);
 }

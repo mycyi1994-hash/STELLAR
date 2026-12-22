@@ -1110,10 +1110,6 @@ fn watchers_cannot_set_a_ratio_the_signed_prices_do_not_show() {
     not_shown(150 * P, 150 * P, 150 * P);
     // Another ratio happened.
     not_shown(150 * P, 15 * P, 15 * P);
-    // Only the witness shows it: an unsigned price proves nothing.
-    not_shown(150 * P, 75 * P, 150 * P);
-    // The check shows it and a witness that votes does not: one of the ratios is wrong.
-    not_shown(150 * P, 150 * P, 75 * P);
     // The check shows it, but does not vote: before the open its price is yesterday's.
     t.at(from + 20 * HOUR);
     t.say(PRIMARY, 150 * P);
@@ -1126,22 +1122,301 @@ fn watchers_cannot_set_a_ratio_the_signed_prices_do_not_show() {
     assert_eq!(t.nvda(), Ok(150 * P));
 }
 
-/// Two prices within the limit agree under 1 and under 1.009. A ratio is applied only if the signed
-/// prices are closer under it, so the watchers cannot lean a price by announcing small ratios.
+/// No split happens, and the stock opens half as high again. The primary has the morning's price;
+/// the check still holds yesterday's close, which is its newest and votes, because another stock on
+/// that feed has moved. Two prices from two days show nothing: only this session's count.
 #[test]
-fn a_ratio_that_fits_no_better_is_not_applied() {
+fn yesterdays_close_against_this_mornings_open_shows_nothing() {
+    let (t, w, _) = watched();
+    let (aapl, nvda) = (symbol_short!("AAPL"), symbol_short!("NVDA"));
+    let post = |s: u32, asset: &Symbol, price: i128, source_time: u64| {
+        t.sources[s as usize].post(&vec![
+            &t.env,
+            Post {
+                asset: asset.clone(),
+                price,
+                source_time,
+                round: 1,
+            },
+        ]);
+    };
+    t.all(150 * P, 150 * P, 150 * P);
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(3, 2));
+    t.env.set_auths(&[]);
+    let from = OPEN_TS + SPLIT_DELAY;
+    t.at(from);
+    for src in [PRIMARY, CHECK] {
+        post(src, &aapl, 300 * P, from - 1);
+    }
+    post(PRIMARY, &nvda, 225 * P, from - 1);
+    post(CHECK, &nvda, 150 * P, from - 18 * HOUR);
+    for a in [&aapl, &nvda] {
+        post(WITNESS, a, 225 * P, from - 2 * HOUR);
+    }
+    // Both signed prices vote, and under three for two they agree to the cent.
+    assert_eq!(t.pick().2 & 0b101, 0b101);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    assert_eq!(t.guard.scales(&nvda), times(1, 1));
+    // Once the check prints this morning there is nothing left to mistake: 225 and 225.
+    post(CHECK, &nvda, 225 * P, from - 1);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    assert_eq!(t.nvda(), Ok(225 * P));
+}
+
+/// The other way round: the check has this morning's price, the primary's newest is from before
+/// the open. Only when both are from this session does a real split go in, and with no vote of
+/// the witness its ratio stays.
+#[test]
+fn a_split_takes_both_signed_prices_of_this_session() {
     let (t, w, _) = watched();
     let nvda = symbol_short!("NVDA");
     t.env.mock_all_auths();
-    t.guard.announce_split(&w, &nvda, &times(1009, 1000));
-    t.at(OPEN_TS + SPLIT_DELAY);
-    t.all(150 * P, 150 * P, 150 * P);
+    t.guard.announce_split(&w, &nvda, &times(3, 2));
+    let from = OPEN_TS + SPLIT_DELAY;
+    t.at(from);
+    // Another stock has moved on the primary since the open, so the primary votes on this one too.
+    let post = |asset: Symbol, price: i128, source_time: u64| {
+        t.sources[PRIMARY as usize].post(&vec![
+            &t.env,
+            Post {
+                asset,
+                price,
+                source_time,
+                round: 1,
+            },
+        ]);
+    };
+    post(symbol_short!("AAPL"), 300 * P, from - 1);
+    post(nvda.clone(), 150 * P, from - HOUR);
+    t.say(CHECK, 100 * P);
+    t.say_at(WITNESS, 100 * P, from - 2 * HOUR);
+    assert_eq!(t.pick().2, 0b101);
     assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
-    // Years of dividends have moved the token 0.9% above the share: now it fits better.
-    t.all(15135 * P / 100, 150 * P, 150 * P);
+    t.say(PRIMARY, 150 * P);
     t.guard.apply_split(&nvda);
-    assert_eq!(t.nvda(), Ok(15135 * P / 100));
-    assert_eq!(t.guard.verdict(&t.syms).gaps.get(1), Some(0));
+    let only_check = Scales {
+        check: Ratio { n: 3, d: 2 },
+        witness: Ratio { n: 1, d: 1 },
+    };
+    assert_eq!((t.guard.scales(&nvda), t.nvda()), (only_check, Ok(150 * P)));
+}
+
+/// A ratio changes by a split's worth or not at all. Two prices within the limits agree under 1
+/// and under 1.02, so a small ratio would let the watchers lean a price; and a morning gap of a
+/// tenth is no split.
+#[test]
+fn a_ratio_under_a_splits_worth_cannot_be_announced() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    let pair = |check: (u32, u32), witness: (u32, u32)| Scales {
+        check: Ratio {
+            n: check.0,
+            d: check.1,
+        },
+        witness: Ratio {
+            n: witness.0,
+            d: witness.1,
+        },
+    };
+    for small in [
+        times(1009, 1000),
+        times(102, 100),
+        times(11, 10),
+        times(5, 4),
+        times(10, 7),
+        times(7, 10),
+        // The same number written another way is no change either.
+        times(2, 2),
+        // One ratio a split away does not carry a small step in the other.
+        pair((2, 1), (11, 10)),
+        pair((11, 10), (2, 1)),
+    ] {
+        let r = t.guard.try_announce_split(&w, &nvda, &small);
+        assert_eq!(refused(r), Error::InvalidConfig, "{small:?}");
+    }
+    // Three for two is a split, either way round, and from a ratio in force as much as from 1.
+    t.guard.announce_split(&w, &nvda, &times(3, 2));
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(150 * P, 100 * P, 100 * P);
+    t.guard.apply_split(&nvda);
+    for small in [times(8, 5), times(2, 1), times(6, 4)] {
+        let r = t.guard.try_announce_split(&w, &nvda, &small);
+        assert_eq!(refused(r), Error::InvalidConfig, "{small:?}");
+    }
+    t.guard.announce_split(&w, &nvda, &times(3, 1));
+    // A ratio that stays is stored as it was, however it was written.
+    assert_eq!(
+        t.guard
+            .try_announce_split(&w, &symbol_short!("AAPL"), &pair((2, 1), (3, 3))),
+        Ok(Ok(()))
+    );
+    assert_eq!(
+        t.guard.next_split(&symbol_short!("AAPL")).unwrap().scales,
+        pair((2, 1), (1, 1))
+    );
+}
+
+/// An announcement nobody used lapses a week after its day: it does not wait for a wrong print.
+#[test]
+fn an_announcement_lapses() {
+    let (t, w, other) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(2, 1));
+    let from = OPEN_TS + SPLIT_DELAY;
+    // The last second of its time, a Tuesday at 10:00: still there, and nothing shows it.
+    t.at(from + SPLIT_WINDOW);
+    t.all(150 * P, 150 * P, 150 * P);
+    assert!(t.guard.next_split(&nvda).is_some());
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    // One second later the prices show it, and it is gone.
+    t.at(from + SPLIT_WINDOW + 1);
+    t.all(150 * P, 75 * P, 75 * P);
+    assert_eq!(t.guard.next_split(&nvda), None);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotAnnounced);
+    assert_eq!(
+        refused(t.guard.try_withdraw_split(&other, &nvda)),
+        Error::NotAnnounced
+    );
+    assert_eq!(
+        (t.guard.scales(&nvda), t.nvda()),
+        (times(1, 1), Err(MISMATCH))
+    );
+    // A new one can be made, and waits its week like the first.
+    t.guard.announce_split(&other, &nvda, &times(2, 1));
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::TooEarly);
+    t.at(from + SPLIT_WINDOW + 1 + SPLIT_DELAY);
+    t.all(150 * P, 75 * P, 75 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.nvda(), Ok(150 * P));
+}
+
+/// Nobody knows ahead how the witness's market will count a split. One announcement names both
+/// ratios, and each goes in when its own source shows it: the check's on the two signed prices, the
+/// witness's only at a moment when the witness votes.
+#[test]
+fn each_ratio_goes_in_when_its_own_source_shows_it() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    let only_check = Scales {
+        check: Ratio { n: 2, d: 1 },
+        witness: Ratio { n: 1, d: 1 },
+    };
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(2, 1));
+    t.env.set_auths(&[]);
+    let from = OPEN_TS + SPLIT_DELAY;
+    t.at(from);
+    // The witness's market keeps the token's value: its price is the primary's. The check's ratio
+    // goes in, the witness's does not, and the announcement stays for it.
+    t.all(150 * P, 150 * P, 75 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.guard.scales(&nvda), only_check);
+    assert_eq!(t.guard.next_split(&nvda).unwrap().scales, times(2, 1));
+    assert_eq!((t.nvda(), t.pick()), (Ok(150 * P), (PRIMARY, WITNESS, ALL)));
+    // Nothing more to apply while the witness says so.
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    // A day later its market counts in halves after all: against every price until its ratio is in.
+    t.at(from + 24 * HOUR);
+    t.all(150 * P, 75 * P, 75 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.guard.next_split(&nvda)),
+        (times(2, 1), None)
+    );
+    assert_eq!((t.nvda(), t.pick()), (Ok(150 * P), (PRIMARY, WITNESS, ALL)));
+}
+
+/// The witness's ratio never changes on a moment the witness does not vote in, so a wrong one
+/// cannot slip in beside the check's. And one that has become wrong can be put right alone.
+#[test]
+fn the_witness_ratio_takes_the_witness_vote() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    let only_check = Scales {
+        check: Ratio { n: 2, d: 1 },
+        witness: Ratio { n: 1, d: 1 },
+    };
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(2, 1));
+    let from = OPEN_TS + SPLIT_DELAY;
+    t.at(from);
+    // The split is there, and the witness's last trade is two hours old: it has no vote.
+    t.say(PRIMARY, 150 * P);
+    t.say(CHECK, 75 * P);
+    t.say_at(WITNESS, 75 * P, from - 2 * HOUR);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.guard.scales(&nvda), only_check);
+    // It trades again, in halves: now all three show its ratio.
+    t.all(150 * P, 75 * P, 75 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.nvda()),
+        (times(2, 1), Ok(150 * P))
+    );
+    // Months later its market changes its mind and counts like the primary: against every price.
+    t.all(150 * P, 150 * P, 75 * P);
+    assert_eq!(t.nvda(), Err(MISMATCH));
+    // The check's ratio stays, the witness's goes back to 1.
+    t.guard.announce_split(&w, &nvda, &only_check);
+    t.at(from + SPLIT_DELAY);
+    // Not on the two signed prices alone: they say nothing about the witness.
+    t.say(PRIMARY, 150 * P);
+    t.say(CHECK, 75 * P);
+    t.say_at(WITNESS, 150 * P, from + SPLIT_DELAY - 2 * HOUR);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    t.all(150 * P, 150 * P, 75 * P);
+    t.guard.apply_split(&nvda);
+    assert_eq!(
+        (t.guard.scales(&nvda), t.guard.next_split(&nvda), t.nvda()),
+        (only_check, None, Ok(150 * P))
+    );
+    // A guard without a witness has no ratio for one.
+    let (plain, w, _) = {
+        let t = T::with(|c| {
+            let env = c.clock.env().clone();
+            c.watchers = vec![&env, Address::generate(&env), Address::generate(&env)];
+            c.witness = None;
+            c.witness_max_age = 0;
+        });
+        let w = t.guard.config().watchers;
+        (t, w.get(0).unwrap(), w.get(1).unwrap())
+    };
+    plain.env.mock_all_auths();
+    let r = plain.guard.try_announce_split(&w, &nvda, &times(2, 1));
+    assert_eq!(refused(r), Error::InvalidConfig);
+    plain.guard.announce_split(&w, &nvda, &only_check);
+}
+
+/// A dollar off its peg, or a dollar oracle that says nothing, does not hold a split back: the
+/// stock still has no price, but its ratio is right when the dollar returns.
+#[test]
+fn a_split_does_not_wait_for_the_dollar() {
+    for dollar in [P * 9 / 10, 0] {
+        let (t, w, _) = watched();
+        let nvda = symbol_short!("NVDA");
+        t.env.mock_all_auths();
+        t.guard.announce_split(&w, &nvda, &times(2, 1));
+        t.at(OPEN_TS + SPLIT_DELAY);
+        t.all(150 * P, 75 * P, 75 * P);
+        if dollar > 0 {
+            t.usdc(dollar);
+        } else {
+            // Two hours on, the dollar oracle's last word is too old.
+            t.at(OPEN_TS + SPLIT_DELAY + 2 * HOUR);
+            t.all(150 * P, 75 * P, 75 * P);
+            t.env.ledger().set_timestamp(t.now() + HOUR + 1);
+            t.all(150 * P, 75 * P, 75 * P);
+        }
+        assert_ne!(t.reason(), 0);
+        t.guard.apply_split(&nvda);
+        assert_eq!(t.guard.scales(&nvda), times(2, 1));
+        t.usdc(P);
+        assert_eq!(t.nvda(), Ok(150 * P));
+    }
 }
 
 /// Announcing and calling off are the watchers' alone, each with their own signature. One watcher

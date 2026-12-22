@@ -324,3 +324,20 @@ fn an_oracle_in_which_nothing_was_written_for_too_long_does_not_vote() {
     assert_eq!(t.reason(), Error::NotTrading as u32);
     assert_eq!(t.refusal(), Error::NotTrading);
 }
+
+/// Chainlink's feed stopped 27 hours ago and its contract still answers with the last price. BTC
+/// has since fallen by a third, and RedStone and Reflector agree on the new price. An oracle that
+/// stopped has nothing to say, however far the market has gone: the guard would take a signed
+/// feed's old price that far away for a stock split, and these assets have none.
+#[test]
+fn an_oracle_that_stopped_does_not_hold_the_other_two_back() {
+    let t = T::new();
+    t.say_at(PRIMARY, 44_750, SIGNED_MAX_AGE + HOUR);
+    t.say(CHECK, 30_000);
+    t.say(WITNESS, 30_000);
+    assert_eq!(t.btc(), Ok(30_000));
+    assert_eq!(t.pick(), (CHECK, WITNESS, ALL & !(1 << PRIMARY)));
+    // Within its time it still stops a price that far from it: it may be the one that is right.
+    t.say_at(PRIMARY, 44_750, SIGNED_MAX_AGE);
+    assert_eq!(t.reason(), 9);
+}

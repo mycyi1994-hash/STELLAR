@@ -16,6 +16,11 @@
 //! call when its `quotes` fails, so one feed the oracle cannot answer must not take the others with
 //! it: that feed gets an empty quote (price 0), which the guard counts as no vote. The one failure
 //! that cannot be caught is an oracle that uses up the transaction's budget.
+//!
+//! A price older than `max_age` is an empty quote as well. The guard lets a source that has no vote
+//! still stop a price that is far from its last one, which is how it notices a stock split. These
+//! assets do not split, and an oracle that stopped a month ago must not hold the other two back
+//! for good.
 #![no_std]
 
 use soroban_sdk::{
@@ -37,7 +42,7 @@ const TTL_EXTEND: u32 = 500_000;
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    /// No feeds, a ticker listed twice, or feeds of more than one kind of oracle.
+    /// No feeds, a ticker listed twice, feeds of more than one kind of oracle, or no age limit.
     InvalidConfig = 1,
     /// A ticker this source was not deployed with.
     UnknownAsset = 2,
@@ -133,6 +138,7 @@ enum Key {
     Source,
     Oracle,
     Feeds,
+    MaxAge,
 }
 
 fn setting<V: TryFromVal<Env, Val>>(env: &Env, key: &Key) -> V {
@@ -201,6 +207,7 @@ struct Reader {
     /// for another kind of oracle.
     decimals: Option<u32>,
     now: u64,
+    max_age: u64,
 }
 
 fn reader(env: &Env) -> Reader {
@@ -218,11 +225,13 @@ fn reader(env: &Env) -> Reader {
         feeds,
         decimals,
         now: env.ledger().timestamp(),
+        max_age: setting(env, &Key::MaxAge),
     }
 }
 
 /// The oracle's price for one feed now, or `EMPTY` if it has none that can be used: a call that
-/// fails, no price, one that is not positive or does not fit, or a time later than this ledger's.
+/// fails, no price, one that is not positive or does not fit, a time later than this ledger's, or
+/// one more than `max_age` before it.
 fn quote(env: &Env, r: &Reader, lookup: &Lookup) -> Quote {
     let answer = match lookup {
         Lookup::Chainlink(data_id) => chainlink(env, &r.oracle, data_id),
@@ -231,12 +240,18 @@ fn quote(env: &Env, r: &Reader, lookup: &Lookup) -> Quote {
     };
     match answer {
         // A price from the future would count as fresh for as long as it is ahead.
-        Some((price, source_time, round)) if price > 0 && source_time <= r.now => Quote {
-            price,
-            source_time,
-            round,
-            checked_at: r.now,
-        },
+        Some((price, source_time, round))
+            if price > 0
+                && source_time <= r.now
+                && r.now <= source_time.saturating_add(r.max_age) =>
+        {
+            Quote {
+                price,
+                source_time,
+                round,
+                checked_at: r.now,
+            }
+        }
         _ => EMPTY,
     }
 }
@@ -247,11 +262,20 @@ pub struct OracleSource;
 #[contractimpl]
 impl OracleSource {
     /// `source`: which oracle this reads, for people and tools. `feeds`: at least one, each ticker
-    /// once, all of the same kind.
-    pub fn __constructor(env: Env, source: String, oracle: Address, feeds: Vec<Feed>) {
+    /// once, all of the same kind. `max_age`: seconds after which a price is none.
+    pub fn __constructor(
+        env: Env,
+        source: String,
+        oracle: Address,
+        feeds: Vec<Feed>,
+        max_age: u64,
+    ) {
         let Some(first) = feeds.first() else {
             panic_with_error!(&env, Error::InvalidConfig);
         };
+        if max_age == 0 {
+            panic_with_error!(&env, Error::InvalidConfig);
+        }
         let kind = core::mem::discriminant(&first.lookup);
         for (i, f) in feeds.iter().enumerate() {
             if core::mem::discriminant(&f.lookup) != kind
@@ -264,6 +288,7 @@ impl OracleSource {
         s.set(&Key::Source, &source);
         s.set(&Key::Oracle, &oracle);
         s.set(&Key::Feeds, &feeds);
+        s.set(&Key::MaxAge, &max_age);
         s.extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
     }
 
@@ -285,7 +310,7 @@ impl OracleSource {
         out
     }
 
-    /// The newest time among this source's prices, 0 if the oracle answers for none. An oracle says
+    /// The newest time among this source's prices, 0 if the oracle answers for none in time. An oracle says
     /// when a price was last written, not whether it changed, so for the guard this is when the
     /// oracle last showed that it is alive.
     pub fn moved_at(env: Env) -> u64 {
@@ -305,6 +330,11 @@ impl OracleSource {
     /// The oracle contract every answer comes from.
     pub fn oracle(env: Env) -> Address {
         setting(&env, &Key::Oracle)
+    }
+
+    /// Seconds after which this source gives a price no more.
+    pub fn max_age(env: Env) -> u64 {
+        setting(&env, &Key::MaxAge)
     }
 
     /// Each ticker and where its price is read, as set at deployment.
