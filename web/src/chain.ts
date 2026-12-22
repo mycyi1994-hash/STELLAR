@@ -3,14 +3,14 @@ import { Address, SorobanDataBuilder, Transaction, TransactionBuilder, contract,
 import deploy from "../../deployments/testnet.json";
 import blend from "../../deployments/blend-testnet.json";
 import specs from "./specs.json";
-import { retry429 } from "./retry";
+import { patient } from "./retry";
 
 export * from "./units";
 import { C, D7, P8, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
 export const server = new rpc.Server(deploy.rpcUrl);
 // Our contract clients, the ones that read and the ones that sign, all use this one server, so one
 // rule covers them. The passkey kit makes a server of its own.
-server.httpClient.interceptors.response.use((answer) => answer, retry429((config) => server.httpClient.defaults.adapter!(config as never)));
+server.httpClient.interceptors.response.use(...patient((config) => server.httpClient.defaults.adapter!(config as never)));
 
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

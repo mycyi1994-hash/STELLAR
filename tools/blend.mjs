@@ -23,9 +23,9 @@
 // the helpers' and the issuer's keys in tools/.blend/ (gitignored, testnet only).
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { Asset, Keypair, Networks, Operation, Transaction, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Networks, Operation, Transaction, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { Orbit7, SYMBOLS } from "../sdk/src/index.ts";
-import { buyUsdc, client, deployment, explorer, friendbot, pad } from "./stellar.mjs";
+import { buyUsdc, client, deployment, explorer, friendbot, pad, serverFor } from "./stellar.mjs";
 
 const BLEND = {
   factory: "CDV6RX4CGPCOKGTBFS52V3LMWQGZN3LCQTXF5RVPOOCG4XVMHXQ4NTF6",
@@ -49,7 +49,7 @@ const STRICT = process.argv.includes("--strict");
 const XLM = Asset.native().contractId(Networks.TESTNET);
 
 const d = deployment();
-const server = new rpc.Server(d.rpcUrl);
+const server = serverFor(d.rpcUrl);
 const dir = new URL("./.blend/", import.meta.url);
 const stateFile = new URL("../deployments/blend-testnet.json", import.meta.url);
 mkdirSync(dir, { recursive: true });

@@ -12,12 +12,11 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { rpc } from "@stellar/stellar-sdk";
-import { client, deployment } from "./stellar.mjs";
+import { client, deployment, serverFor } from "./stellar.mjs";
 
 const REGISTRY = "CDBL7MNO7UI5OAAIC67UIWKQ4P3S6RVQSFCQXUHUW6TOFCXSYRPNHY4S";
 const d = deployment();
-const server = new rpc.Server(d.rpcUrl);
+const server = serverFor(d.rpcUrl);
 const file = new URL("../deployments/registry-testnet.json", import.meta.url);
 const blend = JSON.parse(readFileSync(new URL("../deployments/blend-testnet.json", import.meta.url), "utf8"));
 const sha = (b) => createHash("sha256").update(b).digest("hex");

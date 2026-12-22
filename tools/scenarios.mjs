@@ -10,13 +10,13 @@
 // needs no key, takes about four minutes and writes deployments/scenarios-testnet.json.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { Keypair, StrKey, contract, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Keypair, StrKey, contract, scValToNative } from "@stellar/stellar-sdk";
 import { ERRORS, errorCode } from "./explain.mjs";
 import { SYMBOLS } from "./feeds.mjs";
-import { buyUsdc, client, deployment, explorer, friendbot, send } from "./stellar.mjs";
+import { buyUsdc, client, deployment, explorer, friendbot, send, serverFor } from "./stellar.mjs";
 
 const d = deployment();
-const server = new rpc.Server(d.rpcUrl);
+const server = serverFor(d.rpcUrl);
 const D = 10_000_000n;
 const HOUR = 3600;
 const FILL_DELAY = 5;
@@ -65,7 +65,7 @@ console.log(`account ${me}`);
 await Promise.all([kp, ...hands].map((k) => friendbot(k.publicKey())));
 await buyUsdc(d, kp, 950);
 
-const as = (k) => ({ rpcUrl: d.rpcUrl, networkPassphrase: d.passphrase, publicKey: k.publicKey(), signTransaction: contract.basicNodeSigner(k, d.passphrase).signTransaction });
+const as = (k) => ({ rpcUrl: d.rpcUrl, server, networkPassphrase: d.passphrase, publicKey: k.publicKey(), signTransaction: contract.basicNodeSigner(k, d.passphrase).signTransaction });
 const hashOf = async (id) => createHash("sha256").update(await server.getContractWasmByContractId(id)).digest("hex");
 const deploy = async (like, args, k = kp) => (await (await contract.Client.deploy(args, { ...as(k), wasmHash: await hashOf(like) })).signAndSend()).result;
 const stages = Object.fromEntries(await Promise.all(STAGES.map(async (s, i) => [s, await deploy(d.replay.clockStage, null, hands[i])])));

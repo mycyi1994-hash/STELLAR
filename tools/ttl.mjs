@@ -17,9 +17,9 @@
 // .github/workflows/ttl.yml runs it weekly.
 import { readdirSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { Address, Contract, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, rpc, xdr } from "@stellar/stellar-sdk";
+import { Address, Contract, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, xdr } from "@stellar/stellar-sdk";
 import { SYMBOLS } from "./feeds.mjs";
-import { deployment, friendbot } from "./stellar.mjs";
+import { deployment, friendbot, serverFor } from "./stellar.mjs";
 
 const XLM = 10_000_000n;
 /** Friendbot's 10,000 XLM, less a margin for the account reserve and rounding. */
@@ -77,7 +77,7 @@ async function main() {
   const files = named.length ? named : readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => new URL(f, dir));
   const d = deployment();
   if (!d.passphrase.startsWith("Test SDF Network")) throw new Error("testnet only");
-  const server = new rpc.Server(d.rpcUrl);
+  const server = serverFor(d.rpcUrl);
 
   const texts = files.map((f) => idsIn(readFileSync(f, "utf8")));
   const contracts = [...new Set(texts.flatMap((t) => t.contracts))];

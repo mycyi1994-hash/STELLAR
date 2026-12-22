@@ -1,29 +1,53 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { retry429 } from "../src/retry.ts";
+import { patient } from "../src/retry.ts";
 
-const busy = { response: { status: 429 }, config: { url: "rpc" } };
+const config = { url: "rpc" };
+const refused = { response: { status: 429 }, config };
+const full = { status: 200, config, data: { error: { code: -32004, message: "preflight queue full; retry later" } } };
+const fine = { status: 200, config, data: { result: 1 } };
 const now = () => Promise.resolve();
 
 test("a 429 is asked again, and the answer that comes is the answer", async () => {
   let asked = 0;
-  const got = await retry429(async (config) => {
-    assert.equal(config, busy.config);
-    if (++asked < 2) throw busy;
-    return "answer";
-  }, now)(busy);
-  assert.deepEqual([got, asked], ["answer", 2]);
+  const [, failed] = patient(async (c) => {
+    assert.equal(c, config);
+    if (++asked < 2) throw refused;
+    return fine;
+  }, now);
+  assert.deepEqual([await failed(refused), asked], [fine, 2]);
 });
-test("after two more 429s it gives up", async () => {
+test("an answer that says the queue is full is asked again too", async () => {
   let asked = 0;
-  await assert.rejects(retry429(async () => { asked++; throw busy; }, now)(busy), (e) => e === busy);
+  const [answered] = patient(async () => (++asked < 2 ? full : fine), now);
+  assert.deepEqual([await answered(full), asked], [fine, 2]);
+  // An answer that is not busy is given back as it is, and nothing is asked.
+  assert.deepEqual([await answered(fine), asked], [fine, 2]);
+});
+test("after two more it gives up, with what the RPC said last", async () => {
+  let asked = 0;
+  const [answered, failed] = patient(async () => {
+    asked++;
+    throw refused;
+  }, now);
+  await assert.rejects(failed(refused), (e) => e === refused);
   assert.equal(asked, 2);
+  await assert.rejects(answered(full), (e) => e === refused);
+  const [still] = patient(async () => full, now);
+  assert.equal(await still(full), full);
 });
 test("any other failure is not asked again", async () => {
   let asked = 0;
-  const down = { response: { status: 503 }, config: {} };
-  await assert.rejects(retry429(async () => { asked++; }, now)(down), (e) => e === down);
-  const other = new Error("no such contract");
-  await assert.rejects(retry429(async () => { throw other; }, now)(busy), (e) => e === other);
+  const down = { response: { status: 503 }, config };
+  const [, quiet] = patient(async () => {
+    asked++;
+    return fine;
+  }, now);
+  await assert.rejects(quiet(down), (e) => e === down);
   assert.equal(asked, 0);
+  const other = new Error("no such contract");
+  const [, failed] = patient(async () => {
+    throw other;
+  }, now);
+  await assert.rejects(failed(refused), (e) => e === other);
 });

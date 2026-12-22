@@ -15,10 +15,10 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { Asset, Keypair, Operation, TransactionBuilder, contract, rpc, scValToNative } from "@stellar/stellar-sdk";
+import { Asset, Keypair, Operation, TransactionBuilder, contract, scValToNative } from "@stellar/stellar-sdk";
 import { errorCode, explainCode } from "./explain.mjs";
 import { toContract } from "../sdk/src/reports.mjs";
-import { client, deployment, explorer, friendbot, send } from "./stellar.mjs";
+import { client, deployment, explorer, friendbot, send, serverFor } from "./stellar.mjs";
 
 const data = JSON.parse(readFileSync(new URL("../replays/moments.json", import.meta.url), "utf8"));
 const S7 = 10_000_000n;
@@ -53,7 +53,7 @@ export async function play(d) {
 }
 
 async function loans(d) {
-  const server = new rpc.Server(d.rpcUrl);
+  const server = serverFor(d.rpcUrl);
   const [issuer, user, keeper] = [0, 0, 0].map(() => Keypair.random());
   for (const k of [issuer, user, keeper]) await friendbot(k.publicKey());
   const submit = async (kp, ...ops) => {
@@ -75,7 +75,7 @@ async function loans(d) {
     await submit(issuer, ...Object.entries(assets).map(([code, asset]) => Operation.payment({ destination: k.publicKey(), asset, amount: code === "USDtest" ? "10000" : "10" })));
   }
 
-  const as = (kp) => ({ rpcUrl: d.rpcUrl, networkPassphrase: d.passphrase, publicKey: kp.publicKey(), signTransaction: contract.basicNodeSigner(kp, d.passphrase).signTransaction });
+  const as = (kp) => ({ rpcUrl: d.rpcUrl, server, networkPassphrase: d.passphrase, publicKey: kp.publicKey(), signTransaction: contract.basicNodeSigner(kp, d.passphrase).signTransaction });
   const record = { ranAt: new Date().toISOString(), scripted: true, replay: d.replay, accounts: { issuer: issuer.publicKey(), user: user.publicKey(), keeper: keeper.publicKey() }, tokens: Object.fromEntries(Object.keys(assets).map((c) => [c, token(c)])), lenders: {}, steps: [] };
   const step = (what, result, tx) => {
     record.steps.push({ what, result, tx });

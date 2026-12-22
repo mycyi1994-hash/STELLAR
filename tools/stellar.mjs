@@ -10,9 +10,56 @@ export function deployment() {
   return { ...d, rpcUrl: process.env.STELLAR_RPC_URL || d.rpcUrl };
 }
 
+/** The public RPC is busy: HTTP 429 or 503, or its own answer "preflight queue full; retry later". */
+export const busy = (answer) => [429, 503].includes(answer?.status) || answer?.data?.error?.code === -32004;
+
+/**
+ * What an RPC client does with an answer, and with a failure: a busy one is asked again after 1, 3
+ * and 8 seconds, and what the RPC said last is the outcome. Asking twice is safe for a transaction
+ * too: it has one hash, and the network takes it once.
+ */
+export function patient(again, wait = (ms) => new Promise((r) => setTimeout(r, ms))) {
+  const ask = async (config, last) => {
+    for (const ms of [1000, 3000, 8000]) {
+      await wait(ms);
+      try {
+        const answer = await again(config);
+        if (!busy(answer)) return answer;
+        last = () => answer;
+      } catch (e) {
+        if (!busy(e?.response)) throw e;
+        last = () => {
+          throw e;
+        };
+      }
+    }
+    return last();
+  };
+  const answered = async (answer) => (busy(answer) && answer.config ? ask(answer.config, () => answer) : answer);
+  const failed = async (error) => {
+    const config = error?.config ?? error?.response?.config;
+    if (!busy(error?.response) || !config) throw error;
+    return ask(config, () => {
+      throw error;
+    });
+  };
+  return [answered, failed];
+}
+
+const servers = new Map();
+/** The one RPC server for an endpoint, which asks again when the endpoint is busy. */
+export function serverFor(rpcUrl) {
+  if (!servers.has(rpcUrl)) {
+    const server = new rpc.Server(rpcUrl);
+    server.httpClient.interceptors.response.use(...patient((config) => server.httpClient.defaults.adapter(config)));
+    servers.set(rpcUrl, server);
+  }
+  return servers.get(rpcUrl);
+}
+
 /** A client for one contract. With a secret it can send transactions; without, only read. */
 export function client(d, contractId, secret) {
-  const opts = { contractId, networkPassphrase: d.passphrase, rpcUrl: d.rpcUrl };
+  const opts = { contractId, networkPassphrase: d.passphrase, rpcUrl: d.rpcUrl, server: serverFor(d.rpcUrl) };
   if (secret) {
     const kp = Keypair.fromSecret(secret);
     opts.publicKey = kp.publicKey();
@@ -60,7 +107,7 @@ export async function friendbot(address) {
  * transaction hash.
  */
 export async function buyUsdc(d, kp, dollars) {
-  const server = new rpc.Server(d.rpcUrl);
+  const server = serverFor(d.rpcUrl);
   const usdc = new Asset(d.usdc.code, d.usdc.issuer);
   const me = kp.publicKey();
   const horizon = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${me}`)).json();

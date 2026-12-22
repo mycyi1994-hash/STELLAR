@@ -14,7 +14,6 @@
 // without them. `node moments.mjs` shows it doing so.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { rpc } from "@stellar/stellar-sdk";
 import { BINANCE_NAME, FLOOR_USD, expectedAt, pair, tradedAt } from "./binance.mjs";
 import { checkFeeds, clientFor } from "./chainlink.mjs";
 import { explainCode, stateText } from "./explain.mjs";
@@ -22,10 +21,10 @@ import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { fromNodes, nodesOf } from "./nodes.mjs";
 import { ROLES } from "./relay.mjs";
 import { round } from "../sdk/src/reports.mjs";
-import { client, deployment } from "./stellar.mjs";
+import { client, deployment, serverFor } from "./stellar.mjs";
 
 const d = deployment();
-const server = new rpc.Server(d.rpcUrl);
+const server = serverFor(d.rpcUrl);
 const read = (f) => (existsSync(f) ? readFileSync(f) : null);
 const json = (name) => JSON.parse(read(new URL(`../deployments/${name}`, import.meta.url)) ?? "null");
 const sha = (b) => createHash("sha256").update(b).digest("hex");
