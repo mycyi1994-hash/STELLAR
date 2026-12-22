@@ -52,11 +52,12 @@
 //! a wrong print cannot set one nobody announced. What is left to them: on a day a stock moves by a
 //! third within the hour, a watcher who also keeps a signed price from being renewed could bring in
 //! a ratio no split made. That gives no wrong price, and takes the stock's price away until the
-//! ratio is put right. And any step that went in wrong can be made again: the watchers may announce
-//! a split's step from the ratio before the one in force as well (`was`), and it has to be shown
-//! like any other. The ratio in force is always the one before it or one step from it, so nothing
-//! that can be announced is nearer than 5% to the ratio in force. A ratio never sets a price: every
-//! price still needs two sources to agree.
+//! ratio is put right. And a number that went in one off can be put right: where the last step was
+//! k for one, the watchers may announce k - 1 or k + 1 for one from the ratio before it (`was`),
+//! and that has to be shown like any other. Nothing else counts from the ratio before, or an old
+//! one would offer numbers near a later split's. The ratio in force is always the one before it or
+//! one step from it, so nothing that can be announced is nearer than 5% to the ratio in force. A
+//! ratio never sets a price: every price still needs two sources to agree.
 //!
 //! The guard has no admin and no upgrade path. What it stores is its configuration and those
 //! ratios, so a consumer checks once what it trusts.
@@ -394,6 +395,15 @@ fn step(new: Ratio, old: Ratio) -> (u64, u64) {
 /// Whether two ratios are the same number.
 fn same(a: Ratio, b: Ratio) -> bool {
     step(a, b) == (1, 1)
+}
+
+/// Whether `new` is the split next to the one that made `old` out of `before`: where that was k for
+/// one, k - 1 or k + 1 for one from the same ratio, and likewise one for k. With it a number that
+/// went in one off can be put right, and nothing else can be reached from the ratio before.
+fn next_to(new: Ratio, old: Ratio, before: Ratio) -> bool {
+    let ((n0, d0), (n1, d1)) = (step(old, before), step(new, before));
+    let beside = |a: u64, b: u64| a >= 2 && a.abs_diff(b) == 1 && (2..=MAX_SPLIT).contains(&b);
+    (d0 == 1 && d1 == 1 && beside(n0, n1)) || (n0 == 1 && n1 == 1 && beside(d0, d1))
 }
 
 /// Whether the step from `old` to `new` is one a split makes: a whole number for one up to
@@ -873,10 +883,10 @@ impl PriceGuard {
 
     /// Announce the ratios `asset`'s check and witness prices will need after a split. Watchers
     /// only. Each ratio stays as it is or changes by the step a split makes (a whole number for
-    /// one up to `MAX_SPLIT`, either way round, or three for two), and one of them changes. The
-    /// step is from the ratio in force, or from the one before it (`was`): so a step that went
-    /// in wrong can be made again. They can be applied from `SPLIT_DELAY` on for `SPLIT_WINDOW`,
-    /// and only if the prices show them.
+    /// one up to `MAX_SPLIT`, either way round, or three for two), and one of them changes. Or
+    /// it becomes the split next to the last one, from the ratio before it (`was`): nineteen for
+    /// one where twenty went in, so a number one off can be put right. They can be applied from
+    /// `SPLIT_DELAY` on for `SPLIT_WINDOW`, and only if the prices show them.
     pub fn announce_split(env: Env, by: Address, asset: Symbol, scales: Scales) {
         let cfg = config(&env);
         watcher(&env, &cfg, &by);
@@ -892,7 +902,7 @@ impl PriceGuard {
         // A ratio that stays is kept as it is written, so 2/2 is never a change from 1/1.
         let next = |new: Ratio, old: Ratio, before: Ratio| match (
             same(new, old),
-            a_split(new, old) || a_split(new, before),
+            a_split(new, old) || next_to(new, old, before),
         ) {
             (true, _) => Some(old),
             (_, true) => Some(new),
@@ -976,8 +986,8 @@ impl PriceGuard {
         let Some(scales) = shown else {
             panic_with_error!(&env, Error::NotShown)
         };
-        // A step from the ratio in force leaves that ratio behind as the one before. A step made
-        // again from the one before leaves it where it is.
+        // A step from the ratio in force leaves that ratio behind as the one before. The split
+        // next to the last one, from the ratio before, leaves that where it is.
         let was = kept(&env, &Key::Was, &asset);
         let behind = |new: Ratio, old: Ratio, before: Ratio| match a_split(new, old) {
             true => old,
@@ -1000,8 +1010,8 @@ impl PriceGuard {
         scales_of(&env, &asset)
     }
 
-    /// What each of `asset`'s ratios was before the step that made it what it is. A new step can
-    /// be announced from there as well as from the ratio in force.
+    /// What each of `asset`'s ratios was before the step that made it what it is. The split
+    /// next to that step can be announced from there, to put right a number one off.
     pub fn was(env: Env, asset: Symbol) -> Scales {
         kept(&env, &Key::Was, &asset)
     }

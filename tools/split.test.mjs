@@ -2,7 +2,7 @@
 // the one in force is not one a split makes (contracts/guard: `a_split`, MAX_SPLIT).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aSplit, MAX_SPLIT, ratio, SPLIT_WINDOW } from "./split.mjs";
+import { aSplit, MAX_SPLIT, nextTo, ratio, SPLIT_WINDOW } from "./split.mjs";
 
 test("a ratio is two whole numbers", () => {
   assert.deepEqual(ratio("4/1"), { n: 4, d: 1 });
@@ -20,6 +20,21 @@ test("a ratio changes by the step a split makes", () => {
   assert.ok(aSplit(ratio("9/4"), ratio("3/2")));
   assert.ok(!aSplit(ratio("5/2"), ratio("2/1")));
   assert.equal(MAX_SPLIT, 20);
+});
+
+test("a number one off can be put right from the ratio before", () => {
+  const one = ratio("1/1");
+  // Nineteen went in for a real twenty for one: twenty and eighteen are next to it, nothing else.
+  for (const next of ["20/1", "18/1"]) assert.ok(nextTo(ratio(next), ratio("19/1"), one), next);
+  for (const not of ["17/1", "21/1", "2/1", "1/20", "19/1"]) assert.ok(!nextTo(ratio(not), ratio("19/1"), one), not);
+  assert.ok(!nextTo(ratio("21/1"), ratio("20/1"), one));
+  assert.ok(nextTo(ratio("1/3"), ratio("1/2"), one));
+  // Three for two has no split next to it, and neither has a ratio that never changed.
+  for (const not of ["2/1", "5/2", "1/1"]) assert.ok(!nextTo(ratio(not), ratio("3/2"), one), not);
+  assert.ok(!nextTo(ratio("2/1"), one, one));
+  // 3/2, then thirteen for one: fourteen for one from 3/2 is 21, and twenty is nothing.
+  assert.ok(nextTo(ratio("21/1"), ratio("39/2"), ratio("3/2")));
+  assert.ok(!nextTo(ratio("20/1"), ratio("39/2"), ratio("3/2")));
 });
 
 test("an announcement can be applied for a week from its day", () => assert.equal(SPLIT_WINDOW, 7 * 86400));

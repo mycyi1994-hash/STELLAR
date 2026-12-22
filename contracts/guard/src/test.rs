@@ -1273,13 +1273,12 @@ fn only_the_step_a_split_makes_can_be_announced() {
     t.at(OPEN_TS + SPLIT_DELAY);
     t.all(150 * P, 100 * P, 100 * P);
     t.guard.apply_split(&nvda);
-    for small in [times(8, 5), times(7, 4), times(6, 4)] {
+    // Two for one is a step from the ratio before, and that does not count: only the split next
+    // to the last one would, and three for two has none.
+    for small in [times(8, 5), times(7, 4), times(6, 4), times(2, 1)] {
         let r = t.guard.try_announce_split(&w, &nvda, &small);
         assert_eq!(refused(r), Error::InvalidConfig, "{small:?}");
     }
-    // Two for one is no step from three for two, and it is one from the ratio before that.
-    t.guard.announce_split(&w, &nvda, &times(2, 1));
-    t.guard.withdraw_split(&w, &nvda);
     t.guard.announce_split(&w, &nvda, &times(3, 1));
     // A ratio that stays is stored as it was, however it was written.
     assert_eq!(
@@ -1623,10 +1622,10 @@ fn a_morning_price_against_the_afternoon_shows_nothing() {
 
 /// A real twenty for one, announced with nineteen for the witness, at a moment when the witness
 /// trades 3.5% over: nineteen fits it and goes in. Back at its price the witness is 5% off and the
-/// stock has no price. Twenty is no split's step from nineteen, but it is one from the ratio before
-/// it, so the step can be made again.
+/// stock has no price. Twenty is no split's step from nineteen, but it is the split next to it from
+/// the ratio before, so the number can be put right.
 #[test]
-fn a_step_that_went_in_wrong_can_be_made_again() {
+fn a_number_one_off_can_be_put_right() {
     let (t, w, _) = watched();
     let nvda = symbol_short!("NVDA");
     let both = |check: u32, witness: u32| Scales {
@@ -1643,9 +1642,23 @@ fn a_step_that_went_in_wrong_can_be_made_again() {
     t.all(150 * P, 75 * P / 10, 75 * P / 10);
     assert_eq!(t.nvda(), Err(MISMATCH));
 
-    // Twenty-one is a step from neither, and nineteen for the check is one from the ratio before.
-    let r = t.guard.try_announce_split(&w, &nvda, &both(20, 21));
+    // Only the split next to nineteen counts from the ratio before: eighteen or twenty. Not
+    // seventeen, not two, not one for twenty; and twenty-one for the check is over the most.
+    for not in [both(20, 17), both(20, 2), both(20, 21), both(21, 19)] {
+        let r = t.guard.try_announce_split(&w, &nvda, &not);
+        assert_eq!(refused(r), Error::InvalidConfig, "{not:?}");
+    }
+    let r = t.guard.try_announce_split(
+        &w,
+        &nvda,
+        &Scales {
+            check: Ratio { n: 20, d: 1 },
+            witness: Ratio { n: 1, d: 20 },
+        },
+    );
     assert_eq!(refused(r), Error::InvalidConfig);
+    t.guard.announce_split(&w, &nvda, &both(20, 18));
+    t.guard.withdraw_split(&w, &nvda);
     t.guard.announce_split(&w, &nvda, &both(19, 20));
     t.guard.withdraw_split(&w, &nvda);
     t.guard.announce_split(&w, &nvda, &times(20, 1));
@@ -1656,7 +1669,7 @@ fn a_step_that_went_in_wrong_can_be_made_again() {
         (t.guard.scales(&nvda), t.nvda()),
         (times(20, 1), Ok(150 * P))
     );
-    // Made again from the ratio before, which stays the one before.
+    // The split next to it, from the ratio before, which stays the one before.
     assert_eq!(t.guard.was(&nvda), times(1, 1));
 
     // Nineteen can be announced again, and is not shown while the witness is at its price.
@@ -1696,29 +1709,95 @@ fn a_step_that_went_in_wrong_can_be_made_again() {
 fn each_ratio_has_its_own_ratio_before() {
     let (t, w, _) = watched();
     let nvda = symbol_short!("NVDA");
-    let check = |n: u32| Scales {
-        check: Ratio { n, d: 1 },
-        witness: Ratio { n: 1, d: 1 },
+    let both = |check: u32, witness: u32| Scales {
+        check: Ratio { n: check, d: 1 },
+        witness: Ratio { n: witness, d: 1 },
     };
     t.env.mock_all_auths();
-    // Two splits that the witness's market does not count: 2, then 4.
-    for (i, n) in [(1, 2), (2, 4)] {
-        t.guard.announce_split(&w, &nvda, &check(n));
+    // The check goes to 2 and then to 6; the witness's market counts the first split late, and
+    // goes from 1 to 6 at once.
+    for (i, scales) in [(1, both(2, 1)), (2, both(6, 6))] {
+        t.guard.announce_split(&w, &nvda, &scales);
         t.at(OPEN_TS + i * SPLIT_DELAY);
-        t.all(150 * P, 150 * P, 150 * P / n as i128);
+        let under = |n: u32| 150 * P / n as i128;
+        t.all(150 * P, under(scales.witness.n), under(scales.check.n));
         t.guard.apply_split(&nvda);
     }
     assert_eq!(
         (t.guard.scales(&nvda), t.guard.was(&nvda)),
-        (check(4), check(2))
+        (both(6, 6), both(2, 1))
     );
-    // Twenty-two is eleven for one from the check's ratio before, 2. It is no step from 4, nor
-    // from 1, which is the witness's.
-    t.guard.announce_split(&w, &nvda, &check(22));
+    // For the check, 8 is four for one from 2, next to the three for one that made 6. For the
+    // witness the split next to six for one is five or seven, from 1.
+    t.guard.announce_split(&w, &nvda, &both(8, 6));
     t.guard.withdraw_split(&w, &nvda);
-    // And for the witness, 22 is a step from nothing it has.
-    let r = t.guard.try_announce_split(&w, &nvda, &times(22, 1));
+    t.guard.announce_split(&w, &nvda, &both(8, 7));
+    t.guard.withdraw_split(&w, &nvda);
+    for not in [both(6, 8), both(7, 6), both(5, 6)] {
+        let r = t.guard.try_announce_split(&w, &nvda, &not);
+        assert_eq!(refused(r), Error::InvalidConfig, "{not:?}");
+    }
+}
+
+/// A real three for two, and long after it a real thirteen for one: the ratio is 39/2. Twenty for
+/// one from the old ratio before is 2.6% from it and would fit a witness 1% off. An old ratio
+/// before offers nothing but the split next to the last one, and three for two has none.
+#[test]
+fn an_old_ratio_before_offers_no_number_near_a_later_split() {
+    let (t, w, _) = watched();
+    let nvda = symbol_short!("NVDA");
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &times(3, 2));
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(150 * P, 100 * P, 100 * P);
+    t.guard.apply_split(&nvda);
+    let wrong = Scales {
+        check: Ratio { n: 39, d: 2 },
+        witness: Ratio { n: 20, d: 1 },
+    };
+    let r = t.guard.try_announce_split(&w, &nvda, &wrong);
     assert_eq!(refused(r), Error::InvalidConfig);
+    t.guard.announce_split(&w, &nvda, &times(39, 2));
+}
+
+/// The split next to k for one is k - 1 or k + 1 for one, from two to the most, and so for one for
+/// k. Three for two has none, and a ratio that never changed has none.
+#[test]
+fn the_split_next_to_another() {
+    let r = |n: u32, d: u32| Ratio { n, d };
+    let one = r(1, 1);
+    for (new, old, before, is) in [
+        (r(20, 1), r(19, 1), one, true),
+        (r(18, 1), r(19, 1), one, true),
+        (r(19, 1), r(20, 1), one, true),
+        (r(21, 1), r(20, 1), one, false),
+        (r(17, 1), r(19, 1), one, false),
+        (r(19, 1), r(19, 1), one, false),
+        (r(3, 1), r(2, 1), one, true),
+        (r(1, 1), r(2, 1), one, false),
+        (r(1, 3), r(1, 2), one, true),
+        (r(1, 1), r(1, 2), one, false),
+        (r(1, 19), r(1, 20), one, true),
+        (r(1, 21), r(1, 20), one, false),
+        (r(20, 1), r(1, 20), one, false),
+        (r(2, 1), r(3, 2), one, false),
+        (r(5, 2), r(3, 2), one, false),
+        (r(2, 1), one, one, false),
+        (r(1, 2), one, one, false),
+        // Whole numbers on both sides, or none.
+        (r(20, 3), r(19, 1), one, false),
+        (r(3, 19), r(1, 20), one, false),
+        (r(1, 2), r(2, 3), one, false),
+        (r(1, 4), r(2, 3), one, false),
+        (r(4, 1), r(3, 2), one, false),
+        // From a ratio before that is not 1: 3/2 times 13 is 39/2, and times 14 is 21.
+        (r(21, 1), r(39, 2), r(3, 2), true),
+        (r(18, 1), r(39, 2), r(3, 2), true),
+        (r(20, 1), r(39, 2), r(3, 2), false),
+        (r(42, 2), r(78, 4), r(6, 4), true),
+    ] {
+        assert_eq!(next_to(new, old, before), is, "{new:?} {old:?} {before:?}");
+    }
 }
 
 /// Whatever the watchers announce and whatever the prices show, in whatever order: each ratio in
