@@ -32,6 +32,7 @@ assert.equal(config.result.pins.tag, "Unpinned");
 assert.equal(config.result.dollar.tag, "Unchecked");
 assert.equal(config.result.max_gap_bps, d.guard.max_gap_bps);
 assert.equal(Number(config.result.max_age), d.guard.max_age);
+assert.equal(Number(config.result.primary_max_age), d.guard.check_max_age);
 assert.equal(Number(config.result.backup_max_age), d.guard.check_max_age);
 assert.equal(Number(config.result.check_max_age), d.guard.check_max_age);
 const verify = v => {

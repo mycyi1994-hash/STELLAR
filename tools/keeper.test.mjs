@@ -22,6 +22,9 @@ import {
 } from "./keeper.mjs";
 import f from "../deployments/factory-testnet.json" with { type: "json" };
 import sample from "../deployments/factory-example-testnet.json" with { type: "json" };
+import market from "../deployments/testnet.json" with { type: "json" };
+
+const LIMIT = market.guard.max_gap_bps;
 
 const event = {
   ledger: 12,
@@ -39,7 +42,7 @@ const nav = {
   blocked_by: 0,
   nav: 10000000000n,
   oldest_check: BigInt(now - 60),
-  max_gap_bps: 299,
+  max_gap_bps: LIMIT - 1,
   closes_at: BigInt(now + 300),
 };
 const pool = { last_rebalance: BigInt(now - 86400), paused: false, open_orders: 0 };
@@ -113,7 +116,7 @@ test("stale, missing and disputed reports or closed market stop all actions", ()
     { nav: 0n },
     { oldest_check: undefined },
     { max_gap_bps: undefined },
-    { max_gap_bps: 301 },
+    { max_gap_bps: LIMIT + 1 },
     { oldest_check: BigInt(now - 301) },
     { closes_at: BigInt(now) },
   ]) {
