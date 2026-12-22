@@ -3,11 +3,11 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
-import { History, LAUNCH, gapLimit, RANGES, Range, SOURCE, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
+import { History, SEEDED, gapLimit, RANGES, Range, SOURCE, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 import { pnl } from "./portfolio";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
-import { holdKind, nyWeekday, timeAxis } from "./chartTime";
+import { holdKind, nyClock, nyWeekday, timeAxis } from "./chartTime";
 
 /** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
  * the action, so phones keep a real chart; short phones a little less. */
@@ -115,7 +115,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   const recEnd = pts.length > 1 ? pts[hold ? pts.length - 2 : pts.length - 1].t : 0;
   const closedShown = !!hist && pts.length > 1 && (hold === "closed" || timeAxis(pts[0].t, recEnd, hist.sessions).breaks > 0);
   // A 1D that is not the current trading day names its day.
-  const dayCaption = range === "1D" && hold ? `${hold === "closed" ? "Last session" : "Last record"} · ${nyWeekday(recEnd)}` : undefined;
+  const dayCaption = range === "1D" && hold ? `${hold === "closed" ? "Last session" : "Last saved"} · ${nyWeekday(recEnd)}` : undefined;
   useEffect(() => { if (recon !== null) noteRecon(recon); }, [recon]);
   // The dashed line is one source, named the same at rest and on hover: the source the guard checks
   // with now (Binance's recorded trades, or Arbitrum's recorded prices).
@@ -134,10 +134,9 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
     () => (comp || !me ? [] : m.fills.filter((f) => f.user === me).map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: true }))),
     [m.fills, comp, me],
   );
-  // Home's rule: while the range reaches back before the launch (estimated prices), the index's
-  // change is measured from the $100 launch price and says "since launch".
-  const since = !!recon;
-  const first = since ? Number(LAUNCH) / 1e8 : pts[0].v;
+  // The change is always the selected range's own, first point to last, so it matches the line. A
+  // range that starts before the launch rests on rebuilt prices, and says "estimated".
+  const first = pts[0].v;
   const shown = hover ?? pts[pts.length - 1];
   const diff = shown.v - first;
   const pct = first ? (diff / first) * 100 : 0;
@@ -172,7 +171,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
         {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
           {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
           {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
-          <span>{hover ? "" : since ? "since launch" : rangeLabel(hist, range, minute)}</span>
+          <span>{hover ? "" : rangeLabel(hist, range, minute) + (recon ? " · estimated" : "")}</span>
         </div>}
         {histWait && pts.length < 2 && <div className="mk-chg" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</div>}
       </div>
@@ -223,9 +222,10 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
             </div>
           )
         )}
-        {(closedShown || (!comp && hist && pts[0].t < hist.launch)) && (
+        {(closedShown || hold === "gap" || (!comp && hist && pts[0].t < hist.launch)) && (
           <span className="mk-notes">
             {closedShown && <small className="mk-closed"><i className="sw hatch" aria-hidden="true" />Market closed</small>}
+            {hold === "gap" && <small className="mk-recon">Chart saved to {nyClock(recEnd)} New York; dashed to the live price</small>}
             {!comp && hist && pts[0].t < hist.launch && <small className="mk-recon">Before launch: estimated</small>}
           </span>
         )}
@@ -306,7 +306,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
         <h2>Inside sMAG7</h2>
         <span>Equal-weighted</span>
       </div>
-      {/* each stock's change is over the chart range (the index above may say "since launch"), so
+      {/* each stock's change is over the chart range (the index above adds "estimated" before the launch), so
           the period is on screen, not only in the row's aria-label */}
       <p className="mk-period">{period.startsWith("past") ? `Change over the ${period}` : `Change on ${period}`}</p>
       <div className="stocks" aria-label="The seven stocks">
@@ -335,13 +335,12 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
 export function Stats({ m, focus, now }: { m: Market | null; focus: string | null; now: number }) {
   const c = m && focus ? m.components.find((x) => x.symbol === focus) : undefined;
   const cfg = DEPLOY.config;
-  const cap = m ? (m.pool.supply * m.nav.nav) / 100_000_000n : 0n;
   const day = (t: bigint) => (t > 0n ? new Date(Number(t) * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) : "—");
   const rows: [string, string, string?][] = c
-    ? stockRows(c, now, m!.sources?.[m!.components.indexOf(c)])
+    ? stockRows(c, now, Number(m!.nav.oldest_check), m!.sources?.[m!.components.indexOf(c)])
     : [
         ["Pool assets", m ? usd7(m.pool.assets) : "—", "All USDC in the pool that pays buyers and sellers"],
-        ["Owed to holders", m ? usd7(cap) : "—"],
+        ["Owed to holders", m ? usd7(m.pool.liability) : "—"],
         ["Supply", m ? `${fmt(m.pool.supply, 7, 4)} sMAG7` : "—"],
         ["Max order", usd7(BigInt(cfg.max_trade))],
         ["Rebalanced", m ? day(m.pool.last_rebalance) : "—"],
@@ -350,6 +349,7 @@ export function Stats({ m, focus, now }: { m: Market | null; focus: string | nul
     <section className="mk-sec" aria-label="Stats">
       <div className="mk-sec-head">
         <h2>{c ? `${c.symbol} stats` : "Stats"}</h2>
+        {!c && <span>{SEEDED}</span>}
       </div>
       <dl className="mk-stats">
         {rows.map(([k, v, tip]) => (
@@ -363,15 +363,16 @@ export function Stats({ m, focus, now }: { m: Market | null; focus: string | nul
   );
 }
 
-function stockRows(c: Component, now: number, p?: Pick): [string, string, string?][] {
+function stockRows(c: Component, now: number, confirmed: number, p?: Pick): [string, string, string?][] {
   const by = p ? SOURCE[p.price] : "Coinbase";
   const ok = p ? SOURCE[p.check] : "second source";
   return [
     ["Weight", `${(c.weight_bps / 100).toFixed(1)}%`, "Share of the index"],
     ["Per sMAG7", usd7(c.value / 10n, 2), "Value of this stock inside one sMAG7"],
-    [`Price · ${by}`, `$${fmt(c.price, 8)}`, "The price in use: Coinbase, or Binance if Coinbase is down or outvoted"],
-    [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "A second source must agree: Binance at any hour, Arbitrum in regular hours"],
-    ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait unless two sources are within ${gapLimit() / 100}%`],
-    ["Updated", `${age(now - Number(c.source_time))} ago`, "Age of the price in use"],
+    [`Price · ${by}`, `$${fmt(c.price, 8)}`, "The price in use: the middle of three sources, or the first of two"],
+    [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "The nearest other source: Binance at any hour, Arbitrum in regular hours"],
+    ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait if this is over ${gapLimit() / 100}%`],
+    [`${by} last moved`, `${age(now - Number(c.source_time))} ago`, "When the source itself last published a new price"],
+    ["Last confirmed", `${age(now - confirmed)} ago`, "When our relayers last confirmed it on-chain. The guard checks this age"],
   ];
 }

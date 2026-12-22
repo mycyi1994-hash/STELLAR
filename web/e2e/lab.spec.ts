@@ -59,10 +59,10 @@ test("one source wrong is outvoted offline, and the Lab carries no older-guard b
   await expect(verdict).toHaveText("NVDA at $100.00");
   await expect(page.locator(".olab dl")).toContainText("Coinbase$110.00");
   await expect(page.locator(".olab-checks")).toContainText("Binance + Arbitrum");
-  // Within 3% Coinbase's own price is used, with Binance as its pair.
-  await slider.fill("10200");
-  await expect(verdict).toHaveText("NVDA at $102.00");
-  await expect(page.locator(".olab-checks")).toContainText("Coinbase + Binance");
+  // Even a small error does not move it: the middle of the three prices is used.
+  await slider.fill("10050");
+  await expect(verdict).toHaveText("NVDA at $100.00");
+  await expect(page.locator(".olab-checks")).toContainText("Binance + Arbitrum");
   await slider.fill("8500");
   await expect(verdict).toHaveText("NVDA at $100.00");
   // Binance wrong too: no two sources agree, the price is held.

@@ -3,13 +3,13 @@ import { Orbit7 } from "../../sdk/src";
 import record from "../../deployments/factory-testnet.json";
 import { C, DEPLOY } from "./chain";
 import { identity, type Launch, within } from "./directory";
-import { factoryBehind, STUDIO_GUARD } from "./studioGuard";
+import { exampleRetired, factoryBehind, isRetired, STUDIO_GUARD } from "./studioGuard";
 
 export const factoryId = record.factory;
 const sdk = new Orbit7({ rpcUrl: DEPLOY.rpcUrl, factory: record });
 const server = new rpc.Server(DEPLOY.rpcUrl, { timeout: 12_000 });
 
-export { factoryBehind, STUDIO_GUARD };
+export { exampleRetired, factoryBehind, isRetired, STUDIO_GUARD };
 
 function assertDeployment() {
   if (

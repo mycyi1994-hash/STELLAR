@@ -89,7 +89,7 @@ test("the fall-risk figure and the source gap come from the rules, not from copy
   assert.equal(LIMIT, 47.5);
   assert.equal(FALL, 16);
   assert.equal(sourceGap(nvda(false)), 0);
-  // "Sources disagree": the closest two quotes are 3.8% apart, over the 3% rule.
+  // "Sources disagree": the closest two quotes are 3.8% apart, over any limit the guard has run at.
   assert.ok(sourceGap(nvda(true)) > 3);
   assert.equal(sourceGap(nvda(true)).toFixed(1), "3.8");
 });

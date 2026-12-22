@@ -8,7 +8,7 @@ import { ArrowRight, CalendarClock, Coins, FingerprintPattern, Hourglass, Loader
 import { saved, type Account } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
-import { CAP_BPS, Toast, money, pctText } from "./lib";
+import { CAP_BPS, SEEDED, Toast, money, pctText } from "./lib";
 import { equation, exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
 
 const FEE_BPS = DEPLOY.config.fee_bps;
@@ -110,6 +110,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
         </ul>
       </section>
 
+      <p className="pl-seeded">{SEEDED}</p>
       <dl className="pl-stats" aria-label="Pool assets minus owed to holders equals pool value">
         {rows.map((r) => <div key={r.k}><dt>{r.k}</dt><dd>{v(r.v, "sk-num")}</dd></div>)}
       </dl>

@@ -84,14 +84,21 @@ async function readDollar(): Promise<Dollar | null> {
 export async function readHoldings(addr: string, vault = C.vault): Promise<Holdings> {
   const [v, u] = await Promise.all([reader(vault), reader(C.usd)]);
   const [usd, shares, lp, lpValue, order] = await Promise.all([
-    res<bigint>(u.balance({ id: addr })),
+    // An account with no USDC trustline has no dollars: the asset contract answers with its error 13.
+    res<bigint>(u.balance({ id: addr })).catch((e) => {
+      if (/Error\(Contract, #13\)/.test(String((e as Error)?.message ?? e))) return 0n;
+      throw e;
+    }),
     res<bigint>(v.balance({ id: addr })),
     res<bigint>(v.lp_balance({ who: addr })),
     res<bigint>(v.lp_value({ who: addr })),
     res<Order | undefined>(v.order({ user: addr })),
   ]);
-  const ready = order ? await res<boolean>(v.order_ready({ user: addr })) : false;
-  return { usd, shares, lp, lpValue, order: order ?? null, ready };
+  // An order outside the queue is a refund whose dollars could not be delivered; `cancel` pays it out.
+  const [ready, queue] = order
+    ? await Promise.all([res<boolean>(v.order_ready({ user: addr })), res<string[]>(v.queue())])
+    : [false, []];
+  return { usd, shares, lp, lpValue, order: order ?? null, ready, parked: !!order && !queue.includes(addr) };
 }
 
 /* ---------- resource margin ---------- */
@@ -321,11 +328,12 @@ const VAULT_ERRORS: Record<number, string> = {
   12: "You do not have that many pool units.",
   15: "You already have an order waiting. Cancel it or let it fill first.",
   16: "There is no order to cancel.",
-  17: "Too late to cancel: your price has arrived and it fills in a moment.",
+  17: "This order is about to fill, so it cannot be cancelled now.",
   18: "Too many orders are waiting. Try again in a minute.",
   19: "USDC is more than 2% off $1 on Reflector, so orders wait.",
   20: "A price relay changed hands, so every price is stopped.",
   21: "Order below the $1 minimum.",
+  22: "Your dollars could not be delivered, so your sMAG7 came back. Add USDC to this account, then sell again.",
   90: "That amount is too large to compute. Try less.",
   102: "Not enough balance.",
 };

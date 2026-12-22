@@ -17,6 +17,7 @@ test("the lab guard copy uses only its two fixtures, never the live relays, rela
   assert.deepEqual([cfg.pins.tag, cfg.dollar.tag], ["Unpinned", "Unchecked"]);
   assert.equal(cfg.max_gap_bps, config.guard.max_gap_bps);
   assert.equal(cfg.backup_max_age, config.guard.check_max_age);
+  assert.equal(cfg.primary_max_age, config.guard.check_max_age);
 });
 
 test("one source wrong gives the guard a third fixture as its check source", () => {

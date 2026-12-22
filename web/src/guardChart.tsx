@@ -1,7 +1,7 @@
 // The Guard page's gap chart. It draws only what was measured, on the app's one clock:
 // - the line breaks wherever two samples are more than two steps apart (no line through hours with no data),
 // - readings from closed hours are drawn in grey under the hatch; only open hours are drawn in yellow,
-// - a stretch with no samples wide enough to read says "No record" instead of staying blank,
+// - a stretch with no samples wide enough to read says "Not saved" instead of staying blank,
 // - the crosshair and the axis read New York 24 h time, the same as the stats above the chart.
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { nyMidnight, nyParts, nyTime } from "./lib";
@@ -158,7 +158,7 @@ export function GapChart(p: {
           {geo.holes.map(([a, b]) => (
             <g key={a} className="gd-hole">
               <line x1={a + 6} x2={b - 6} y1={height - pad} y2={height - pad} />
-              <text x={(a + b) / 2} y={height - pad - 8} textAnchor="middle">No record</text>
+              <text x={(a + b) / 2} y={height - pad - 8} textAnchor="middle">Not saved</text>
             </g>
           ))}
           <g className="hline">

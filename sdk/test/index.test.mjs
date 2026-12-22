@@ -121,6 +121,7 @@ test("guard checks a basket in one call, rejects truncated results", async t => 
   t.mock.method(contract.Client, "from", async () => ({}));
   t.mock.method(contract.Client, "invoke", async (_, method, args) => {
     if (method === "verdict") return { result: { ...verdict, prices: [] } };
+    assert.equal(method, "checked_prices");
     assert.deepEqual(args.assets, ["META", "GOOGL"]);
     return { result: [1n] };
   });

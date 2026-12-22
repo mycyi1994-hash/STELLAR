@@ -61,7 +61,6 @@
 /* dark: the band sits under the baseline, so light text never lies on yellow */
 :root:not([data-theme="light"]) .h-hero h1 u { background: linear-gradient(transparent 84%, var(--cta) 84%, var(--cta) 95%, transparent 95%); }
 .hero-fine { margin: 12px 0 0; color: var(--muted); font-size: var(--t-s); font-weight: 600; letter-spacing: .01em; }
-.hero-fine + .hero-sub { margin-top: 16px; }
 .hero-sub { margin: 24px 0 32px; max-width: 520px; color: var(--muted); font-size: var(--t-l); line-height: 1.5; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 
@@ -243,7 +242,6 @@
   .h-hero h1 { font-size: min(40px, calc((100vw - 32px) / 8.6)); }
   .hero-sub { font-size: var(--t-m); margin: 16px 0 24px; }
   .hero-fine { margin-top: 8px; }
-  .hero-fine + .hero-sub { margin-top: 12px; }
   .hero-actions > a { flex: 1 1 100%; justify-content: center; }
   .float-chip { display: none; }
   .home-sec { padding: 64px 16px 0; scroll-margin-top: 72px; }

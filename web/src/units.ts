@@ -53,7 +53,7 @@ export type Dollar = { price: bigint; time: number; depeg_bps: number };
  * 2 Arbitrum, 3 none), and a bit per source that was live. */
 export type Pick = { price: number; check: number; fresh: number };
 export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null; sources?: Pick[] };
-export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; order: Order | null; ready: boolean };
+export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; order: Order | null; ready: boolean; /** Refunded, but its dollars could not be delivered: `cancel` pays them out. */ parked: boolean };
 
 export const D7 = 10_000_000n;
 export const P8 = 100_000_000n;

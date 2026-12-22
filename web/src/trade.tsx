@@ -6,7 +6,7 @@ import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
 import { FILL_DELAY, Guard, Toast, orderNote, until, useNarrow } from "./lib";
-import { isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
+import { cancelLocked, isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
 import { Fan } from "./viz";
 import { createLabel, useHandover } from "./handover";
@@ -38,6 +38,12 @@ export function notifyFill(f: Fill) {
 export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast: (t: Toast) => void }) {
   const [step, setStep] = useState(-1);
   const [kind, setKind] = useState<Kind>("passkey");
+  // "Test key" asks first: one tap would create and fund an account whose only key is in this browser.
+  const [asking, setAsking] = useState(false);
+  const keyLink = useRef<HTMLButtonElement>(null);
+  const back = useRef(false);
+  useEffect(() => { if (!asking && back.current) { back.current = false; keyLink.current?.focus(); } }, [asking]);
+  const no = () => { back.current = true; setAsking(false); };
   const passkeys = acct.passkeysSupported();
   useEffect(() => {
     if (passkeys) void acct.preloadKit();
@@ -64,13 +70,20 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
       </div>
     );
   }
-  const alt = (
+  const alt = asking ? (
+    <div className="order-confirm key-confirm" role="group" aria-label="Create a test key?"
+      onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); no(); } }}>
+      <span>Create a testnet account? Its key stays in this browser only.</span>
+      <button className="order-btn" onClick={() => { setAsking(false); void go("key"); }}>Create test key</button>
+      <button className="order-btn" autoFocus onClick={no}>Not now</button>
+    </div>
+  ) : (
     <div className="alt-accounts">
       <button className="link" onClick={() => go("wallet")}>
         <Wallet size={15} /> Wallet
       </button>
       {passkeys && (
-        <button className="link" onClick={() => go("key")} title="A testnet key kept in this browser">
+        <button className="link" ref={keyLink} onClick={() => setAsking(true)} title="A testnet key kept in this browser">
           <KeyRound size={15} /> Test key
         </button>
       )}
@@ -113,6 +126,8 @@ type TicketProps = {
   me?: Account;
   busy?: string | null;
   place?: (label: string, build: (w: acct.Writers) => Promise<unknown>) => void;
+  /** Add the USDC trustline this account lacks; resolves to whether it is there now. */
+  addUsdc?: () => Promise<boolean>;
   start?: ReactNode;
   /** The line above `start` (default: the $1,000 test-USDC offer). */
   lead?: ReactNode;
@@ -144,7 +159,7 @@ export const grouped = (raw: string) => {
 
 /** One trade panel for everyone: the same head, amount, presets, quote and split. Signed out, only the
  * button changes (account creation instead of Buy). */
-function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead, known = true, wait }: TicketProps) {
+function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, start, lead, known = true, wait }: TicketProps) {
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [pct, setPct] = useState(100);
   const [quote, setQuote] = useState<bigint | null | undefined>();
@@ -166,6 +181,17 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
     };
   }, [side, usdIn, sellShares, nav]);
 
+  // A classic account without a USDC trustline cannot be paid: the vault would hand the sMAG7 back.
+  // Found out before a sell is signed; an unreadable account is left to the vault's own refund.
+  const [noUsdc, setNoUsdc] = useState(false);
+  useEffect(() => {
+    if (side !== "sell" || !me || !addUsdc) return;
+    let live = true;
+    me.lacksUsdc().then((x) => live && setNoUsdc(x)).catch(() => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [side, me]);
+
   const held = known && !m.nav.live;
   const max = BigInt(DEPLOY.config.max_trade);
   const buyErr = notice?.state === "paused" ? "Buys paused" : amt === "" || amt === "." ? "Enter amount" : usdIn < MIN_BUY ? "Minimum $1" : h && usdIn > h.usd ? "Not enough cash" : usdIn > max ? "Max " + usd7(max, 0) : null;
@@ -176,7 +202,8 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
   const waitIco = held ? (isClosed(m.nav) ? <Moon size={18} /> : <Hourglass size={18} />) : null;
   const busyIco = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
   const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
-  const label = side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " " + usd7(usdIn)) : (sellErr ?? (held ? "Queue sell" : "Sell"));
+  const needUsdc = !!addUsdc && side === "sell" && noUsdc && !sellErr;
+  const label = needUsdc ? "Add USDC to this account" : side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " " + usd7(usdIn)) : (sellErr ?? (held ? "Queue sell" : "Sell"));
   const invalid = side === "buy" ? !!buyErr : !!sellErr || sellShares === 0n;
   const action = useRef<HTMLDivElement>(null);
   // Arriving from Practice: the practised amount is already set (App's draft); bring this card into view.
@@ -187,6 +214,10 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
   const practiceOnly = !!(wait && start && lead);
   const cta = wait && !start ? (
     <button className="cta" disabled>{wait.endsWith("…") ? <LoaderCircle className="spin-ico" size={20} /> : <CloudOff size={20} />} {wait}</button>
+  ) : me && addUsdc && needUsdc ? (
+    <button className="cta" disabled={!!busy} onClick={() => void addUsdc().then((ok) => ok && setNoUsdc(false))}>
+      {busy ? <>{busyIco} Signing…</> : label}
+    </button>
   ) : me && place ? (
     <button className="cta" disabled={!!busy || invalid}
       onClick={() => side === "buy" ? place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn })) : place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
@@ -257,7 +288,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, start, lead
         )}
         <div ref={action} className="ticket-action">{cta}</div>
         <p className="ticket-risk">Not shares. You can lose money.</p>
-        {known ? <p className="order-explainer">{ticketNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
+        {known ? <p className="order-explainer">{needUsdc ? "This account cannot receive USDC yet. Add it first, then sell." : ticketNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
       </section>
       <BuyBar target={action} direct={practiceOnly || (!me && !wait)}
         label={practiceOnly ? "Try with $1,000" : wait ?? (me ? (busy ? "Signing…" : label) : createLabel())}
@@ -383,7 +414,20 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
     askToNotify();
     void act(label, build, "Order placed");
   };
-  return <Ticket m={m} notice={p.notice} amt={amt} setAmt={setAmt} h={h} me={me} busy={busy} place={place} />;
+  const addUsdc = async () => {
+    setBusy("usdc");
+    try {
+      await me.usdcReady();
+      toast({ kind: "ok", text: "USDC added" });
+      return true;
+    } catch (e) {
+      toast({ kind: "err", text: explainError(e) });
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  };
+  return <Ticket m={m} notice={p.notice} amt={amt} setAmt={setAmt} h={h} me={me} busy={busy} place={place} addUsdc={addUsdc} />;
 }
 
 /** The trade panel before an account exists: the same ticket, with account creation as its button.
@@ -481,7 +525,8 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
   const priceIn = h.ready;
   const closed = g.tone === "closed";
   const opens = closed && Number(m.nav.next_open) > now;
-  const locked = !!busy || (priceIn && !closed);
+  // The vault refuses a cancel while the order is about to fill (marketStatus.ts cancelLocked).
+  const filling = !h.parked && cancelLocked(m.nav, Number(o.placed_at), now, FILL_DELAY);
   const mid: ReactNode = closed ? <Moon size={20} /> : waited < FILL_DELAY ? <Countdown left={FILL_DELAY - waited} total={FILL_DELAY} /> : <Radio size={20} className="pulse-ico" />;
   const steps: Step[] = [
     { icon: <Check size={20} />, label: "Placed", state: "done" },
@@ -489,9 +534,21 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
     { icon: <OrbitIcon size={20} />, label: "Filled", state: priceIn ? "now" : "todo" },
   ];
   const cancel = async () => {
-    if (await act("cancel", (w) => w.vault.cancel({ user: me.address }), "Cancelled")) return;
+    // The dollars of a buy need a USDC trustline to come back to.
+    const payBack = async (w: acct.Writers) => { if (o.buy) await me.usdcReady(); return w.vault.cancel({ user: me.address }); };
+    if (await act("cancel", payBack, h.parked ? "Refunded" : "Cancelled")) return;
     setAsking(false);
   };
+  if (h.parked) return (
+    <div className="card order">
+      <span className="order-kind">Refund waiting</span>
+      <div className="order-amt">{usd7(o.amount)}</div>
+      <p className="order-est">This account could not receive its USDC.</p>
+      <button className="order-btn cancel" disabled={!!busy} onClick={() => void cancel()}>
+        {busy === "cancel" ? <LoaderCircle className="spin-ico" size={18} aria-label="Collecting" /> : "Collect refund"}
+      </button>
+    </div>
+  );
   return (
     <div className="card order">
       <span className="order-kind">{o.buy ? "Buy order" : "Sell order"}</span>
@@ -513,7 +570,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
         </p>
       )}
       <Track steps={steps} />
-      {asking && !(priceIn && !closed) ? (
+      {asking && !filling ? (
         <div className="order-confirm" role="group" aria-label="Cancel this order?"
           onKeyDown={(e) => { if (e.key === "Escape" && !busy) { e.stopPropagation(); keep(); } }}>
           <span>Cancel this order?</span>
@@ -524,9 +581,9 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
           <button className="order-btn" autoFocus disabled={!!busy} onClick={keep}>Keep</button>
         </div>
       ) : (
-        <button className="order-btn cancel" disabled={locked} onClick={() => { shownAt.current = performance.now(); setAsking(true); }}
+        <button className="order-btn cancel" disabled={!!busy || filling} onClick={() => { shownAt.current = performance.now(); setAsking(true); }}
           ref={(el) => { if (el && back.current) { back.current = false; el.focus(); } }}>
-          Cancel order
+          {filling ? "About to fill, so it cannot be cancelled" : "Cancel order"}
         </button>
       )}
     </div>

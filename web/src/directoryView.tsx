@@ -34,7 +34,7 @@ import {
   parseLookup,
   within,
 } from "./directory";
-import { checkEntry, factoryBehind, factoryId, launches, STUDIO_GUARD } from "./directoryTrust";
+import { checkEntry, factoryBehind, factoryId, isRetired, launches, STUDIO_GUARD } from "./directoryTrust";
 import { nyTime } from "./marketStatus";
 import { BRAND } from "./viz";
 import type { StudioProps } from "./Studio";
@@ -143,10 +143,11 @@ function useVerify(entry: Entry) {
 
 function DirRow({ k, wallet, saved, toggle }: { k: Entry; wallet?: string; saved: boolean; toggle: () => void }) {
   const v = useVerify(k);
+  const retired = isRetired(k.vault);
   return (
     <div className="dir-row">
       <div className="dir-symbol">
-        <strong>{k.symbol}</strong> {k.vault === example.vault && <em>Demo</em>}{" "}
+        <strong>{k.symbol}</strong> {k.vault === example.vault && <em>{retired ? STUDIO_GUARD.retiredTag : "Demo"}</em>}{" "}
         {k.creator === wallet && <em>Yours</em>}
         <small role="status">
           {v.checked ? <><b>Verified</b> · {v.checked}</> : v.recorded ? v.recorded.join(" · ") + " · recorded" : ""}
@@ -161,8 +162,8 @@ function DirRow({ k, wallet, saved, toggle }: { k: Entry; wallet?: string; saved
         <span title={k.vault}>Vault <code>{short(k.vault)}</code><CopyAddr text={k.vault} label={"Copy vault of "+k.symbol}/></span>
       </div>
       <div className="dir-actions">
-        {!v.checked && factoryBehind && <span className="dir-wait">{STUDIO_GUARD.chip}</span>}
-        {!v.checked && !factoryBehind && (
+        {!v.checked && (retired || factoryBehind) && <span className="dir-wait">{retired ? STUDIO_GUARD.retiredChip : STUDIO_GUARD.chip}</span>}
+        {!v.checked && !factoryBehind && !retired && (
           <button className="chip in" disabled={v.busy} onClick={v.verify}>
             {v.busy ? "Checking…" : v.failed ? <><AlertTriangle size={14} aria-hidden /> Can't verify · Retry</> : "Verify basket"}
           </button>
@@ -413,7 +414,8 @@ export function VerifiedVault({ entry, market, account, onboard, receipt }: Vaul
   const creator = entry === "invalid" ? "" : entry.creator;
   const symbol = entry === "invalid" ? "" : entry.symbol;
   // While the factory reads an older guard, no check can pass: the page says so, and asks nothing.
-  const behind = factoryBehind && !!creator && !!symbol;
+  const retired = isRetired(example.vault) && creator === example.creator && symbol === example.symbol;
+  const behind = retired || (factoryBehind && !!creator && !!symbol);
   useEffect(() => {
     if (!creator || !symbol || behind) return;
     let done = false;
@@ -449,7 +451,7 @@ export function VerifiedVault({ entry, market, account, onboard, receipt }: Vaul
         ) : behind ? (
           <p className="dir-later" role="status">
             <Clock3 size={16} aria-hidden />
-            <span>{STUDIO_GUARD.vault(symbol)}</span>
+            <span>{retired ? STUDIO_GUARD.retired(symbol) : STUDIO_GUARD.vault(symbol)}</span>
           </p>
         ) : problem ? (
           <p className="down" role="alert" title={problem}>

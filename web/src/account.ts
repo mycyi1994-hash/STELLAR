@@ -44,6 +44,10 @@ export type Account = {
   settle: () => Promise<string>;
   /** Ready to receive Blend's USDC: a key account needs a trustline; a passkey account does not. */
   blendReady: () => Promise<void>;
+  /** Whether this account cannot receive the dollars of a sell: a G account without a USDC trustline. */
+  lacksUsdc: () => Promise<boolean>;
+  /** Add that trustline (one signature); nothing to do when it is there. */
+  usdcReady: () => Promise<void>;
 };
 
 const store = {
@@ -215,12 +219,18 @@ async function submitClassic(tx: Transaction, sign: Signer, what: string): Promi
   return sent.hash;
 }
 
+/** The assets a G account has no trustline for. */
+async function untrusted(address: string, assets: Asset[]): Promise<Asset[]> {
+  const r = await fetch(`${HORIZON}/accounts/${address}`);
+  if (!r.ok) throw new Error("Testnet unreachable.");
+  const acct = await r.json();
+  return assets.filter((a) =>
+    !(acct.balances ?? []).some((b: { asset_code?: string; asset_issuer?: string }) => b.asset_code === a.code && b.asset_issuer === a.issuer));
+}
+
 /** Add trustlines a G account lacks (one signature for all of them). */
 async function trust(address: string, assets: Asset[], sign: Signer): Promise<void> {
-  const acct = await fetch(`${HORIZON}/accounts/${address}`).then((r) => r.json());
-  const has = (a: Asset) =>
-    (acct.balances ?? []).some((b: { asset_code?: string; asset_issuer?: string }) => b.asset_code === a.code && b.asset_issuer === a.issuer);
-  const missing = assets.filter((a) => !has(a));
+  const missing = await untrusted(address, assets);
   if (!missing.length) return;
   const b = new TransactionBuilder(await server.getAccount(address), { fee: "10000", networkPassphrase: DEPLOY.passphrase });
   for (const a of missing) b.addOperation(Operation.changeTrust({ asset: a }));
@@ -242,6 +252,8 @@ function keyAccount(kp: Keypair, w: LazyWriters): Account {
     refillsLeft: () => refillsLeft(kp.publicKey()),
     settle: async () => settle(await w()),
     blendReady: async () => trust(kp.publicKey(), [await blendUsdc()], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
+    lacksUsdc: async () => (await untrusted(kp.publicKey(), [USDC])).length > 0,
+    usdcReady: async () => trust(kp.publicKey(), [USDC], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
   };
 }
 
@@ -270,7 +282,10 @@ function passkeyAccount(address: string, kit: () => Promise<SmartAccountKit>, fe
     },
     refillsLeft: () => refillsLeft(fee.publicKey()),
     settle: async () => settle(await w()),
-    blendReady: async () => {}, // a contract account holds any token without a trustline
+    // a contract account holds any token without a trustline
+    blendReady: async () => {},
+    lacksUsdc: async () => false,
+    usdcReady: async () => {},
   };
 }
 
@@ -329,6 +344,8 @@ function walletAccount(address: string, sign: Signer, fee: Keypair, w: LazyWrite
     refillsLeft: () => refillsLeft(fee.publicKey()),
     settle: async () => settle(await w()),
     blendReady: async () => trust(address, [await blendUsdc()], sign),
+    lacksUsdc: async () => (await untrusted(address, [USDC])).length > 0,
+    usdcReady: async () => trust(address, [USDC], sign),
   };
 }
 

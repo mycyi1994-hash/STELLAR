@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exitLimit, lpFee } from "../src/poolLimits.ts";
-import { marketNotice, nyTime, reopening, until } from "../src/marketStatus.ts";
+import { cancelLocked, marketNotice, nyTime, reopening, until } from "../src/marketStatus.ts";
 
 const snapshot = (nav, paused = false) => ({
   nav: { state: 0, live: false, tradable: false, max_gap_bps: 518, blocked_by: 9, ...nav },
@@ -92,4 +92,15 @@ test("one clock: New York time, 24 h, with or without the date", () => {
   assert.equal(nyTime(1_797_814_800, { date: true }), "Dec 20, 20:00 New York");
   // midnight reads 00:00, never 24:00
   assert.match(nyTime(1_797_814_800 + 4 * 3600), / 00:00 New York$/);
+});
+
+test("an order cannot be cancelled while it is about to fill, and can whenever prices are held or the market is closed", () => {
+  const live = { live: true, state: 0, blocked_by: 0 };
+  const locked = (nav, now) => cancelLocked({ ...live, ...nav }, 1000, now, 20);
+  assert.equal(locked({}, 1000), true);
+  assert.equal(locked({}, 1919), true);
+  assert.equal(locked({}, 1920), false); // 20 s + 15 min after it was placed
+  assert.equal(locked({ live: false, blocked_by: 9 }, 1030), false);
+  assert.equal(locked({ live: false, blocked_by: 5 }, 1030), false);
+  assert.equal(locked({ live: false, state: 1, blocked_by: 4 }, 1030), false);
 });

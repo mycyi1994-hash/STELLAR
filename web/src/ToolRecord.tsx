@@ -29,6 +29,7 @@ export const RUN_LABELS = {
   apart: "Sources apart, held",
   recovered: "Filled after recovery",
   early: "13:00 New York close",
+  preopen: "Pre-open price held",
   silence: "65s silence held",
   backup: "Filled on Binance + Arbitrum",
   deploy: "Pool deployed",

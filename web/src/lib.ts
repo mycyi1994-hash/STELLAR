@@ -5,7 +5,7 @@ import type { Pt } from "./viz";
 
 export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
 export const FILL_DELAY = DEPLOY.config.fill_delay;
-/** The guard's gap limit: the two sources that price a stock must be this close, at every hour. */
+/** The guard's gap limit: the price used and the source that agrees must be this close, at every hour. */
 export const MAX_GAP = DEPLOY.guard.max_gap_bps;
 /** Source names in the guard's order: 0 primary, 1 backup, 2 check, 3 none. */
 export const SOURCE = ["Coinbase", "Binance", "Arbitrum", "—"] as const;
@@ -22,6 +22,9 @@ export function regularHours(t: number) {
 export const gapLimit = (_t?: number) => MAX_GAP;
 export const CAP_BPS = DEPLOY.config.cap_bps;
 
+/** Said beside every pool or supply figure: the money in them came from our own scripts. */
+export const SEEDED = "Test money, seeded by our own scripts";
+
 export type Toast = { kind: "ok" | "err"; text: string; href?: string } | null;
 export type Range = "1D" | "1W" | "1M";
 export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M": 30 * 86400 };
@@ -30,6 +33,7 @@ export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M
 /** One duration style everywhere ("1d 12h", "5h 20m", "45m"); kept in marketStatus.ts so node tests can load it. */
 export { until, nyTime } from "./marketStatus";
 import { isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
+import { vote } from "./vote";
 import { inSessions, lastRecord, nyWeekday, tradingFrom, tradingPoints } from "./chartTime";
 export function age(s: number) {
   s = Math.max(0, s);
@@ -131,15 +135,12 @@ export function gapSeries(h: History): number[] {
       const c = h.checks[s][i];
       let g: number;
       if (h.backups) {
-        // The guard's rule: the first of (Coinbase, Binance), (Coinbase, Arbitrum), (Binance,
-        // Arbitrum) that agrees prices the stock; Binance votes within an hour of its last trade,
-        // Arbitrum in regular hours only. No agreeing pair: the smallest gap, which is over the limit.
+        // The guard's rule (vote.ts): the median of three votes, the first of two, and its gap to the
+        // nearest other vote. Binance votes within an hour of its last trade, Arbitrum in regular
+        // hours only. One vote: shown over the limit, as the guard holds.
         const b = h.backups[s][i];
-        const pairs: number[] = [];
-        if (b) pairs.push(gap(p, b));
-        if (regular && c) pairs.push(gap(p, c));
-        if (regular && b && c) pairs.push(gap(b, c));
-        g = pairs.find((x) => x <= limit) ?? (pairs.length ? Math.min(...pairs) : limit * 1.5);
+        const v = vote([p, b ?? 0, c ?? 0], [true, !!b, regular && !!c], gapLimit());
+        g = v.reason === 5 ? limit * 1.5 : v.gap / 1e4;
       } else {
         g = c ? gap(p, c) : 0;
       }

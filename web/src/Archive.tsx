@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server } from "lucide-react";
 import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
-import { LAUNCH, money, nyTime, pctText, RANGES, rangeLabel, rangePoints, useNarrow, type History, type Range } from "./lib";
+import { money, nyTime, pctText, RANGES, rangeLabel, rangePoints, useNarrow, type History, type Range } from "./lib";
 import { NAMES } from "./chain";
 import { holdKind } from "./chartTime";
 import { IndexName, SkipToTrade } from "./MarketIntro";
@@ -183,9 +183,9 @@ function ArchivedPrice({
         <div className="mk-chart-foot">{rangeTabs(range, setRange)}</div>
       </section>
     );
-  // As on the live page and Home: a range that starts before the launch measures from the $100 launch price.
-  const since = !symbol && pts[0].t < h.launch;
-  const first = since ? Number(LAUNCH) / 1e8 : pts[0].v;
+  // As on the live page and Home: the range's own change, marked where it rests on rebuilt prices.
+  const recon = !symbol && pts[0].t < h.launch;
+  const first = pts[0].v;
   const shown = hover ?? pts[pts.length - 1];
   const diff = shown.v - first;
   const up = pts[pts.length - 1].v >= first;
@@ -208,7 +208,7 @@ function ArchivedPrice({
             <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
               {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
               {money(Math.abs(diff))} ({Math.abs(first ? (diff / first) * 100 : 0).toFixed(2)}%)
-              <span>{hover ? "" : since ? "since launch" : rangeLabel(h, range, Math.floor(Date.now() / 1000))}</span>
+              <span>{hover ? "" : rangeLabel(h, range, Math.floor(Date.now() / 1000)) + (recon ? " · estimated" : "")}</span>
             </div>
             {stale && <small className="mk-asof">{stale} · offline</small>}
           </div>

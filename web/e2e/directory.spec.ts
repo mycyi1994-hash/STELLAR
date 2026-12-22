@@ -8,6 +8,8 @@ const route = "#studio/factory/" + example.creator + "/" + example.symbol;
 // While Studio's factory names an older guard than the live market's, vaults say so instead of
 // offering a check that cannot pass (web/src/studioGuard.ts).
 const behind = factory.guard !== testnet.contracts.guard;
+// The recorded example is marked retired once it is not from the live factory and guard.
+const retired = behind || example.factory !== factory.factory;
 
 for (const width of [320, 1160]) {
   test("import and validate baskets, browse a local list offline at " + width, async ({ page }) => {
@@ -18,10 +20,10 @@ for (const width of [320, 1160]) {
     await page.addInitScript(
       (sample) =>
         localStorage.setItem(
-          "orbit7.vaults.v1." + sample.factory + ".guest",
+          "orbit7.vaults.v1." + sample.now + ".guest",
           JSON.stringify({ saved: [sample], recent: [sample] }),
         ),
-      example,
+      { ...example, now: factory.factory },
     );
     await page.goto("./#studio/factory");
     const importFile = page.getByLabel("Import basket file");
@@ -56,14 +58,17 @@ for (const width of [320, 1160]) {
     await expect(page.getByText(/last 12/)).toBeVisible();
     await page.getByRole("button", { name: "Saved", exact: true }).click();
     await expect(page.locator(".dir-open")).toHaveAttribute("href", route);
-    if (behind) await expect(page.getByText("Older guard · not verified")).toBeVisible();
+    if (retired) {
+      await expect(page.getByText("Retired example", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Verify basket" })).toHaveCount(0);
+    }
     else {
       await page.getByRole("button", {name: "Verify basket"}).click();
       await expect(page.getByRole("button", {name: "Can't verify · Retry"})).toBeVisible();
     }
     await assertWidth();
     await page.locator(".dir-open").click();
-    if (behind) await expect(page.getByText(/price guard, not the live one, so it is not verified here/)).toBeVisible();
+    if (retired) await expect(page.getByText(/retired example on an older price guard/)).toBeVisible();
     else await expect(page.getByRole("alert")).toContainText("Unable to verify", { timeout: 30000 });
     await expect(page.getByText("Confirm on testnet")).toHaveCount(0);
     await page.goto("./" + route + "/send");

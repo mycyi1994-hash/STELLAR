@@ -1,4 +1,4 @@
-import { money, short, useNarrow } from "./lib";
+import { gapLimit, money, short, useNarrow } from "./lib";
 import { NetStatus, isNetError } from "./ui";
 import { useRef, useState, type CSSProperties } from "react";
 import { Braces, Check, CodeXml, Copy, Download, ExternalLink, LoaderCircle, Play, Terminal } from "lucide-react";
@@ -11,6 +11,8 @@ import { nyTime } from "./marketStatus";
 import "./playground.css";
 
 const sdk = new Orbit7();
+// A stricter limit than the guard's is the only one worth setting.
+const GUARD_LIMIT = gapLimit();
 const file = `orbit7-sdk-${pkg.version}.tgz`;
 const packed = (import.meta as ImportMeta & { env: { PROD: boolean } }).env.PROD;
 // The packed SDK is served next to the app, so the command installs it in one step from any folder.
@@ -124,7 +126,7 @@ export default function Playground() {
   const [method, choose] = useState<Method>("price");
   const [symbol, pick] = useState<Ticker>("AAPL");
   const [pending, wait] = useState(false);
-  const [limit, setLimit] = useState(100);
+  const [limit, setLimit] = useState(Math.min(50, GUARD_LIMIT));
   const [answer, setAnswer] = useState<Output | null>(null);
   const requestId = useRef(0);
   const [name, target, fn, explanation] = endpoints[method];
@@ -222,8 +224,8 @@ console.log(result);`;
         </div>}
         {method === "verdict" && <label className="sdk-policy">
           <span>Your source gap limit</span><strong>{limit} bp · {(limit / 100).toFixed(2)}%</strong>
-          <input type="range" className="st-range" min={1} max={300} step={1} value={limit} aria-label="Your source gap limit in basis points"
-            aria-valuetext={limit + " bp, " + (limit / 100).toFixed(2) + "%"} style={{ "--p": ((limit - 1) / 299) * 100 + "%" } as CSSProperties}
+          <input type="range" className="st-range" min={1} max={GUARD_LIMIT} step={1} value={limit} aria-label="Your source gap limit in basis points"
+            aria-valuetext={limit + " bp, " + (limit / 100).toFixed(2) + "%"} style={{ "--p": ((limit - 1) / (GUARD_LIMIT - 1)) * 100 + "%" } as CSSProperties}
             onChange={event => setLimit(Number(event.target.value))} />
         </label>}
         <button className="cta" disabled={pending} onClick={() => read()}>

@@ -9,6 +9,7 @@ import { FILL_DELAY, Guard, History, RANGES, SOURCE, gapLimit, Range, gapSeries,
 import { isClosed, marketNotice, type MarketNotice } from "./marketStatus";
 import { Head } from "./ui";
 import { Badge, Pt } from "./viz";
+import { sessionPart } from "./chartTime";
 import { GapChart, GapScale } from "./guardChart";
 import { stepLabel } from "./stepLabel.ts";
 
@@ -142,7 +143,7 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
       <div className="gd-verdict">
         <div className="hero-word">
           <span className="gd-mark" aria-hidden>{cur ? <ShieldCheck size={30} /> : <Moon size={28} />}</span>
-          <b>{cur ? "US market open" : "US market closed"}</b>
+          <b>{cur ? "24/5 session open" : "US market closed"}</b>
         </div>
         <p className="guard-reason">{cur ? "Checking prices…" : closedDetail(next, now)}</p>
         <div className="gd-acts">
@@ -154,9 +155,9 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
         <li className={`gd-check ${cur ? "ok" : "off"} bare`}>
           <span className="gd-dot" role="img" aria-label={cur ? "Pass" : "Closed"}>{TONE_ICON[cur ? "ok" : "off"]}</span>
           <span className="gd-k">US market</span>
-          <span className="gd-v"><b>{cur ? "Open" : "Closed"}</b>{cur && <small className="gd-note"> Closes in {nb(until(cur[1], now))}</small>}</span>
+          <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b>{cur && <small className="gd-note"> 24/5{"\u00a0"}· {nb(until(cur[1], now))}{"\u00a0"}left</small>}</span>
         </li>
-        {["Source gap", "Price age"].map((k) => (
+        {["Source gap", "Last confirmed"].map((k) => (
           <li key={k} className={"gd-check off" + (cur ? "" : " bare")}>
             <span className="gd-dot" role="img" aria-label="Checking">{TONE_ICON.off}</span>
             <span className="gd-k">{k}</span>
@@ -257,14 +258,14 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   // Every fact is in the row's own text (touch has no tooltips).
   const checks: Row[] = [
     g.open
-      ? { k: "US market", v: "Open", note: `Closes in ${nb(until(Number(n.closes_at), now))}`, tone: "ok" }
+      ? { k: "US market", v: sessionPart(now), note: `24/5\u00a0· ${nb(until(Number(n.closes_at), now))}\u00a0left`, tone: "ok" }
       : { k: "US market", v: "Closed", tone: "off", dot: "Closed" },
     g.open
       ? { k: "Source gap", v: `${(gap / 100).toFixed(2)}%`, of: `${limit / 100}%`, tone: g.gap, meter: gap / limit }
       : { k: "Source gap", v: `${(gap / 100).toFixed(2)}%`, of: `${limit / 100}%`, note: "last check", tone: "off" },
     g.open
-      ? { k: "Price age", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, tone: g.fresh, meter: fresh / MAX_AGE }
-      : { k: "Price age", v: ageIn(fresh), note: "checked at open", tone: "off" },
+      ? { k: "Last confirmed", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, tone: g.fresh, meter: fresh / MAX_AGE }
+      : { k: "Last confirmed", v: ageIn(fresh), note: "checked at open", tone: "off" },
   ];
   if (d) checks.push({ k: "USDC vs $1", v: `${(d.depeg_bps / 100).toFixed(2)}%`, of: `${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT });
   // A pause is the vault's own switch, not a price check: name it, so the verdict has a reason in the list.
@@ -473,11 +474,11 @@ function GapNow({ m, now }: { m: Market; now: number }) {
           {prices ? "Show gap bars" : "Compare source prices"}
         </button>
       } />
-      {/* Arbitrum is a fallback only in regular hours; at other times it has no vote (guard lib.rs:16-17). */}
+      {/* In regular hours all three vote and the middle price is used; at other times Arbitrum has no vote. */}
       {shared && (
         <p className="gd-sub">
           {closed && <>Last prices · </>}{SOURCE[shared.price]} vs {SOURCE[shared.check]}
-          {shared.spare !== undefined && !closed && regularHours(now) && <> · {SOURCE[shared.spare]} on standby</>}
+          {shared.spare !== undefined && !closed && regularHours(now) && <> · middle of three</>}
         </p>
       )}
       {prices ? (
@@ -771,8 +772,8 @@ function Pipeline({ m, now }: { m: Market | null; now: number }) {
         </div>
       </div>
       <ol className="gd-rules">
-        <li><Clock size={16} aria-hidden /><span><b>US market open.</b> 24/5, read from the calendar contract.</span></li>
-        <li><Scale size={16} aria-hidden /><span><b>Two sources within {limit}.</b> In regular hours any two of three; at other times Coinbase and Binance both.</span></li>
+        <li><Clock size={16} aria-hidden /><span><b>24/5 session open.</b> Read from the calendar contract.</span></li>
+        <li><Scale size={16} aria-hidden /><span><b>Two sources within {limit}.</b> In regular hours the middle of the three prices is used and another must agree; at other times Coinbase and Binance both.</span></li>
         <li><Timer size={16} aria-hidden /><span><b>A price confirmed {FILL_DELAY}{"\u00a0"}s or more after the order.</b> It fills at that price.</span></li>
       </ol>
       <ul className="contracts">
