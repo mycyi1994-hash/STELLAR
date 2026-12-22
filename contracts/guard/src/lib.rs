@@ -40,11 +40,13 @@
 //! call it off; unused, it lapses `SPLIT_WINDOW` later. Then anyone may apply it (`apply_split`),
 //! but only in regular hours, at a moment when Chainlink's two signed prices are both of that
 //! session and of the last hour, both vote, the stock passes under the new ratios, and each source
-//! whose ratio changes comes within `max_gap_bps` of the primary under it. A ratio changes by the
-//! step a split makes or not at all: a whole number for one, up to `MAX_SPLIT`, either way round,
-//! or three for two. Two such steps are never within 2% of each other, so no announcement can lean
-//! a price, on the day of a real split or on any other, and yesterday's close against this
-//! morning's open shows nothing. The witness's ratio is its own, because its market may count a
+//! whose ratio changes comes as near the primary under it as a vote asks: the check within
+//! `max_gap_bps`, the witness within `max_spread_bps`. A ratio changes by the step a split makes or
+//! not at all: a whole number for one, up to `MAX_SPLIT`, either way round, or three for two. Two
+//! such steps are 5% apart or more, over twice any spread a guard with watchers takes: a source
+//! cannot fit two of them at once. So no announcement can lean a price, on the day of a real split
+//! or on any other, and yesterday's close against this morning's open shows nothing. More than
+//! twenty for one takes a new guard. The witness's ratio is its own, because its market may count a
 //! split either way: it changes only at a moment when the witness votes as well, with the check's
 //! ratio or after it, never before. So the watchers cannot move a ratio the prices do not show, and
 //! a wrong print cannot set one nobody announced. What is left to them: on a day a stock moves by a
@@ -89,9 +91,11 @@ pub const SPLIT_DELAY: u64 = 7 * 86_400;
 /// Seconds after that in which an announced ratio can be applied. Then it lapses: an announcement
 /// nobody used must not stand for years, waiting for a wrong print.
 pub const SPLIT_WINDOW: u64 = 7 * 86_400;
-/// The largest step a ratio takes at once: fifty for one, or one for fifty. Two whole numbers up to
-/// fifty are 2% apart or more, so a ratio one off the true one does not come within a limit of 1%.
-pub const MAX_SPLIT: u64 = 50;
+/// The largest step a ratio takes at once: twenty for one, or one for twenty, the most any of the
+/// seven stocks has made. Two whole numbers up to twenty are 5% apart or more. A guard with
+/// watchers takes no spread of 2.5% or wider, so a ratio one off the true one never fits where the
+/// true one does.
+pub const MAX_SPLIT: u64 = 20;
 /// Both signed prices that show a ratio are at most this old: an hour. Two prices of one morning
 /// and one afternoon show nothing.
 pub const SHOWN_AGE: u64 = 3_600;
@@ -125,7 +129,7 @@ pub enum Error {
     TooEarly = 28,
     /// The sources do not show the announced ratios now: it is not regular hours, a signed price
     /// is not of this session and this hour or does not vote, the stock does not pass under them,
-    /// or a source whose ratio changes is not within `max_gap_bps` of the primary.
+    /// or a source whose ratio changes is not near enough the primary under it.
     NotShown = 29,
 }
 
@@ -778,8 +782,9 @@ fn judge_with(
 
 /// Whether the sources show `trial` for the one stock in `one` now. It is regular hours, both
 /// signed prices are of this session and of the last hour and vote, and the stock passes under
-/// `trial`. A source whose ratio changes comes within `max_gap_bps` of the primary under it, and a
-/// new ratio for the witness needs the witness's vote: nothing else knows how its market counts.
+/// `trial`. A source whose ratio changes comes as near the primary under it as its vote asks: the
+/// check within `max_gap_bps`, the witness within `max_spread_bps`. And a new ratio for the witness
+/// needs the witness's vote: nothing else knows how its market counts.
 fn shows(env: &Env, cfg: &GuardConfig, one: &Vec<Symbol>, in_force: Scales, trial: Scales) -> bool {
     let (v, picks, quotes) = judge_with(env, cfg, one, Some(trial));
     let now = env.ledger().timestamp();
@@ -790,18 +795,18 @@ fn shows(env: &Env, cfg: &GuardConfig, one: &Vec<Symbol>, in_force: Scales, tria
             q.source_time >= open && now <= q.source_time.saturating_add(SHOWN_AGE)
         })
     };
-    let fits = |s: u32, r: Ratio| {
+    let fits = |s: u32, r: Ratio, limit: u32| {
         let gap = || checked_gap_bps(held(PRIMARY)?.price, scale(held(s)?.price, r)?);
-        gap().is_some_and(|g| g <= cfg.max_gap_bps)
+        gap().is_some_and(|g| g <= limit)
     };
     let mut needed = (1 << PRIMARY) | (1 << CHECK);
     let mut fit = true;
     if !same(trial.check, in_force.check) {
-        fit &= fits(CHECK, trial.check);
+        fit &= fits(CHECK, trial.check, cfg.max_gap_bps);
     }
     if !same(trial.witness, in_force.witness) {
         needed |= 1 << WITNESS;
-        fit &= fits(WITNESS, trial.witness);
+        fit &= fits(WITNESS, trial.witness, cfg.max_spread_bps);
     }
     let vote = picks.get(0).is_some_and(|p| p.fresh & needed == needed);
     v.reason == 0 && vote && fit && open > 0 && recent(PRIMARY) && recent(CHECK)
@@ -827,6 +832,9 @@ impl PriceGuard {
             || matches!(&cfg.dollar, DollarRule::Checked(d)
                 if d.max_depeg_bps == 0 || d.max_depeg_bps as i128 > BPS || d.max_age == 0)
             || cfg.watchers.len() > 8
+            // Watchers announce splits, and two neighbouring ones must not both fit a source.
+            || (!cfg.watchers.is_empty()
+                && cfg.max_spread_bps.saturating_mul(2 * MAX_SPLIT as u32) as i128 >= BPS)
         {
             panic_with_error!(&env, Error::InvalidConfig);
         }
@@ -900,8 +908,9 @@ impl PriceGuard {
 
     /// Put the announced ratios of `asset` in force, as far as the sources show them now. Anyone
     /// may, in their time. It takes regular hours, both signed prices of this session and this
-    /// hour, both voting, the stock passing under the new ratios, and each changed source within
-    /// `max_gap_bps` of the primary. The witness's ratio changes only if the witness votes then.
+    /// hour, both voting, the stock passing under the new ratios, and each changed source as near
+    /// the primary as its vote asks (the check within `max_gap_bps`, the witness within
+    /// `max_spread_bps`). The witness's ratio changes only if the witness votes then.
     /// So one announcement covers a witness that counts the split and one that does not: both
     /// ratios go in together if all three sources show them, else the check's alone, and the
     /// witness's later if its market shows it while the announcement lasts. Never the witness's

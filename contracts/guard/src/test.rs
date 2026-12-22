@@ -946,7 +946,14 @@ fn absurd_prices_are_disagreements() {
 #[test]
 fn a_guard_that_could_not_do_its_job_cannot_be_deployed() {
     type Change = fn(&mut GuardConfig);
-    let bad: [(&str, Change); 15] = [
+    let bad: [(&str, Change); 16] = [
+        (
+            "watchers, and a spread that hides the split next to the true one",
+            |c| {
+                c.watchers.push_back(c.primary.clone());
+                c.max_spread_bps = 250;
+            },
+        ),
         ("no gap", |c| c.max_gap_bps = 0),
         ("a gap wider than the spread", |c| c.max_gap_bps = 201),
         ("spread over 100%", |c| c.max_spread_bps = 10_001),
@@ -982,6 +989,12 @@ fn a_guard_that_could_not_do_its_job_cannot_be_deployed() {
         let text = e.downcast_ref::<std::string::String>().unwrap();
         assert!(text.contains("Error(Contract, #1)"), "{what}: {text}");
     }
+    // Under 2.5% with watchers, and any spread without them.
+    T::with(|c| {
+        c.watchers.push_back(c.primary.clone());
+        c.max_spread_bps = 249;
+    });
+    T::with(|c| c.max_spread_bps = 5_000);
     // Without a witness its age limit means nothing.
     T::with(|c| {
         c.witness = None;
@@ -1465,8 +1478,9 @@ fn the_witness_ratio_never_goes_in_before_the_checks() {
     );
 }
 
-/// A source whose ratio changes has to come within the limit of the primary under it. Passing is
-/// not enough: with three votes a source may stand 2% from the price.
+/// A source whose ratio changes has to come as near the primary under it as its vote asks: the
+/// check within 1%, the witness within 2%. Passing is not enough: a price can pass while a source
+/// stands further from the primary than that.
 #[test]
 fn a_new_ratio_brings_its_source_within_the_limit() {
     let (t, w, _) = watched();
@@ -1480,20 +1494,24 @@ fn a_new_ratio_brings_its_source_within_the_limit() {
     assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
     assert_eq!(t.guard.scales(&nvda), times(1, 1));
     // The check fits, and the witness has no vote: the check's ratio alone.
-    t.say(CHECK, 752 * P / 10);
-    t.say_at(WITNESS, 759 * P / 10, t.now() - 2 * HOUR);
+    t.say(CHECK, 757 * P / 10);
+    t.say_at(WITNESS, 772 * P / 10, t.now() - 2 * HOUR);
     t.guard.apply_split(&nvda);
     let only_check = Scales {
         check: Ratio { n: 2, d: 1 },
         witness: Ratio { n: 1, d: 1 },
     };
     assert_eq!(t.guard.scales(&nvda), only_check);
-    // The witness votes, 1.2% above doubled: the stock would pass with its ratio, and it does not fit.
-    t.say(WITNESS, 759 * P / 10);
+    // The witness votes. Doubled it is 2% above the check, whose price is used, so the stock
+    // would pass with its ratio; and 2.9% above the primary, so it does not fit.
+    t.say(WITNESS, 772 * P / 10);
     assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
-    t.say(WITNESS, 752 * P / 10);
+    // 1.9% above the primary fits. A witness may stand that far off for days, and a real split
+    // must not wait for it: the verdict lets it vote there as well.
+    t.say(WITNESS, 7645 * P / 100);
     t.guard.apply_split(&nvda);
     assert_eq!(t.guard.scales(&nvda), times(2, 1));
+    assert_eq!(t.nvda(), Ok(1514 * P / 10));
 
     // The same for the check alone. The witness's market keeps the token's value and stands 1.2%
     // above the primary; so does the check, doubled. Those two agree and the stock would pass at
@@ -1510,6 +1528,45 @@ fn a_new_ratio_brings_its_source_within_the_limit() {
         (t.guard.scales(&nvda), t.nvda()),
         (only_check, Ok(1504 * P / 10))
     );
+
+    // The limit itself fits: 100 against 99 is 1% exactly, and one cent more is not.
+    let (t, w, _) = watched();
+    t.env.mock_all_auths();
+    t.guard.announce_split(&w, &nvda, &only_check);
+    t.at(OPEN_TS + SPLIT_DELAY);
+    t.all(99 * P, 99 * P, 5_001 * P / 100);
+    assert_eq!(gap_bps(99 * P, 10_002 * P / 100), 101);
+    assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);
+    t.say(CHECK, 50 * P);
+    assert_eq!(gap_bps(99 * P, 100 * P), 100);
+    t.guard.apply_split(&nvda);
+    assert_eq!(t.guard.scales(&nvda), only_check);
+}
+
+/// On the day of a real twenty for one, the split next to it is not shown: nineteen leaves the
+/// check 5% from the primary. And a witness 1.6% off, which votes on any other day, does not hold
+/// the true one back.
+#[test]
+fn the_split_next_to_the_true_one_is_not_shown() {
+    let nvda = symbol_short!("NVDA");
+    for (announced, shown) in [(19, false), (21, false), (20, true)] {
+        let (t, w, _) = watched();
+        t.env.mock_all_auths();
+        if announced > MAX_SPLIT as u32 {
+            let r = t.guard.try_announce_split(&w, &nvda, &times(announced, 1));
+            assert_eq!(refused(r), Error::InvalidConfig);
+            continue;
+        }
+        t.guard.announce_split(&w, &nvda, &times(announced, 1));
+        t.at(OPEN_TS + SPLIT_DELAY);
+        // The share went from 150 to 7.50. The witness trades 1.6% over.
+        t.all(150 * P, 762 * P / 100, 75 * P / 10);
+        assert_eq!(t.guard.try_apply_split(&nvda).is_ok(), shown, "{announced}");
+        if shown {
+            assert_eq!(t.guard.scales(&nvda), times(20, 1));
+            assert_eq!(t.nvda(), Ok(150 * P));
+        }
+    }
 }
 
 /// No split happens. A stock falls by a third between the morning and the afternoon, and the
@@ -1645,7 +1702,7 @@ fn a_ratio_can_be_a_fraction_and_can_return_to_one() {
         (times(1, 1), Ok(150 * P))
     );
     // A price that does not fit after the ratio is a missing vote, never a panic.
-    t.guard.announce_split(&w, &nvda, &times(50, 1));
+    t.guard.announce_split(&w, &nvda, &times(20, 1));
     t.at(OPEN_TS + 3 * SPLIT_DELAY);
     t.all(150 * P, i128::MAX / 2, i128::MAX / 2);
     assert_eq!(refused(t.guard.try_apply_split(&nvda)), Error::NotShown);

@@ -3,11 +3,12 @@
 // witness's prices into that unit. A ratio takes two things, and neither is enough alone:
 //   1. a watcher announces it. It waits a week (SPLIT_DELAY in contracts/guard) and lapses a week
 //      after that (SPLIT_WINDOW). A ratio changes by the step a split makes or not at all: a whole
-//      number for one up to fifty, either way round, or three for two;
+//      number for one up to twenty, either way round, or three for two;
 //   2. anyone applies it, which the contract allows only in regular hours, at a moment when both
 //      signed prices are of that session and of the last hour, both vote, the stock passes under
-//      the new ratios, and each changed source is within 1% of the primary. The witness's ratio
-//      goes in only at a moment when the witness votes too, with the check's or after it.
+//      the new ratios, and each changed source is near the primary under it: the check within
+//      1%, the witness within 2%. The witness's ratio goes in only at a moment when the witness
+//      votes too, with the check's or after it.
 // Nobody knows ahead how Binance's token will count a split, so name the same ratio for both: the
 // check's goes in on the split's morning, the witness's with it or later if Binance shows it, and
 // never if Binance keeps the token's value (then `withdraw` the rest, or let it lapse).
@@ -37,11 +38,11 @@ const shown = (r) => `${r.n}/${r.d}`;
 export const SPLIT_WINDOW = 7 * 86400;
 
 /** The largest step a ratio takes at once (MAX_SPLIT in contracts/guard). */
-export const MAX_SPLIT = 50;
+export const MAX_SPLIT = 20;
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 /** Whether the step from ratio `old` to `new` is one a split makes, as the guard counts it: a whole
- *  number for one up to fifty, either way round, or three for two. */
+ *  number for one up to twenty, either way round, or three for two. */
 export function aSplit(next, old) {
   const [x, y] = [next.n * old.d, next.d * old.n];
   const [large, small] = [Math.max(x, y) / gcd(x, y), Math.min(x, y) / gcd(x, y)];
