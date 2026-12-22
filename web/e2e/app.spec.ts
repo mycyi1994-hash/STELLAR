@@ -16,8 +16,14 @@ function watchErrors(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => {
+    const url = m.location().url;
     // A public Base or Arbitrum endpoint that turns a read away is expected: the next one is asked.
-    if (m.type() === "error" && !CHAIN_RPCS.some((u) => m.location().url.startsWith(u))) errors.push(`${m.text()} ${m.location().url}`);
+    if (m.type() !== "error" || CHAIN_RPCS.some((u) => url.startsWith(u))) return;
+    // A picture on someone else's site that does not load is theirs: the Wallets Kit's list shows
+    // each wallet's logo from that wallet's own site.
+    const picture = /^Failed to load resource/.test(m.text()) && /\.(png|svg|jpe?g|webp|ico)(\?|$)/.test(url);
+    if (picture && new URL(url).origin !== new URL(page.url()).origin) return;
+    errors.push(`${m.text()} ${url}`);
   });
   return errors;
 }
