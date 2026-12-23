@@ -16,6 +16,8 @@ sMAG7 is one vault. Each product here is another one: the same contract (`contra
 
 A lending pool has one oracle. `contracts/router` (FeedRouter) is that address: each token is listed with the feed that prices it and is asked of it unchanged. A feed that fails, a price that is not positive, a feed that changed its scale and a token that is not listed are all no price. It has no admin.
 
+The router writes nothing when it is asked, so it does not extend its own time to live: like every contract here it is kept from being archived by the weekly job (`tools/ttl.mjs`), which anyone can run.
+
 The router on testnet lists the nine products, sMAG7 (by the feed its Blend pool reads) and the two testnet dollars: [`CBPQ…NDTT`](https://stellar.expert/explorer/testnet/contract/CBPQH3O7M3G3Y4XZ5BDRJUDRFDTJ2CFUJULMJ3SMITDYZ2FSAIKBNDTT).
 
 ## Borrowing against them

@@ -3,6 +3,9 @@
 //   node pool.mjs              read: the pool's price, the feed's, and the bins round the active one
 //   node pool.mjs --deploy     build and deploy the pool at the feed's price now, as the CLI identity
 //                              `orbit7-admin` (the pool has no admin: the deployer has no power over it)
+//   node pool.mjs --deploy --replace "why"   deploy this checkout's build in place of the pool on
+//                              record, which moves under `previous` with the reason
+//   node pool.mjs --retire     the accounts that seeded a previous pool take all of it out again
 //   node pool.mjs --seed [n]   n new testnet accounts (default 1), each funded by Friendbot, buy USDC
 //                              and sMAG7 and provide them round the price
 //   node pool.mjs --trade      a new testnet account buys $50 of sMAG7 from the pool and sells it back
@@ -67,7 +70,13 @@ async function read() {
 }
 
 async function deploy() {
-  if (record()) throw new Error(`${FILE} already names a pool: delete the file to deploy another`);
+  const before = record();
+  const a = process.argv;
+  const why = a.includes("--replace") ? a[a.indexOf("--replace") + 1] : null;
+  if (before && !why) throw new Error(`${FILE} already names a pool: --replace "why" deploys another in its place`);
+  const dirty = execFileSync("git", ["status", "--porcelain", "--", "contracts", "Cargo.toml", "Cargo.lock"], { cwd: root, encoding: "utf8" }).trim();
+  if (dirty) throw new Error("commit the contracts first: the file records the commit the binary was built from");
+  const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   const d = deployment();
   const blend = JSON.parse(readFileSync(join(root, "deployments/blend-testnet.json"), "utf8"));
   const token_x = d.contracts.vault;
@@ -77,14 +86,42 @@ async function deploy() {
   const vault = await client(d, token_x);
   const price = (await feedPrice(d, feed, token_x)) ?? Number((await vault.nav_info()).result.nav) / 1e8;
   const active = binOf(price);
-  const cfg = { token_x, token_y, feed, ...CONFIG, base_price: String(CONFIG.base_price) };
+  // The clock is the one the feed's guard keeps its hours by.
+  const cfg = { token_x, token_y, feed, clock: d.contracts.clock, ...CONFIG, base_price: String(CONFIG.base_price) };
   const stellar = (args) => execFileSync("stellar", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).trim();
   stellar(["contract", "build", "--locked", "--optimize=false", "--package", "orbit7-pool"]);
   const wasm = "target/wasm32v1-none/release/orbit7_pool.wasm";
   const pool = stellar(["contract", "deploy", "--wasm", wasm, "--source", "orbit7-admin", "--network", "testnet", "--", "--cfg", JSON.stringify(cfg), "--active", String(active)]);
   const wasmHash = execFileSync("sha256sum", [join(root, wasm)], { encoding: "utf8" }).split(" ")[0];
-  save({ network: "testnet", pool, wasmHash, deployedAt: new Date().toISOString(), startedAt: { price, active }, config: cfg, seeds: [] });
+  const previous = before ? [...(before.previous ?? []), { ...before, previous: undefined, replaced: why, replacedAt: new Date().toISOString() }] : [];
+  save({ network: "testnet", pool, commit, wasmHash, deployedAt: new Date().toISOString(), startedAt: { price, active }, config: cfg, seeds: [], ...(previous.length ? { previous } : {}) });
   console.log(`pool ${pool}\n  started in bin ${active} ($${price.toFixed(2)})\n  ${FILE}`);
+}
+
+/** Every account that seeded a previous pool takes all it has there out again. */
+async function retire() {
+  const r = record();
+  const d = deployment();
+  for (const old of r?.previous ?? []) {
+    old.retired ??= [];
+    for (const s of old.seeds ?? []) {
+      if (old.retired.some((x) => x.account === s.account)) continue;
+      const secret = JSON.parse(readFileSync(join(KEYS, `${s.account}.json`), "utf8")).secret;
+      const pool = await client(d, old.pool, secret);
+      const held = (await pool.position({ user: s.account })).result;
+      const out = [];
+      // A call names sixty bins at most.
+      for (let i = 0; i < held.length; i += 60) {
+        const takes = held.slice(i, i + 60).map((h) => ({ id: h.id, shares: h.shares }));
+        out.push(await send(await pool.remove({ user: s.account, takes })));
+      }
+      old.retired.push({ account: s.account, bins: held.length, removed: out, at: new Date().toISOString() });
+      save(r);
+      console.log(`${s.account} took ${held.length} bins out of ${old.pool}${out.length ? "  " + explorer(out[0]) : ""}`);
+    }
+    const info = (await (await client(d, old.pool)).info()).result;
+    console.log(`${old.pool} now holds ${(Number(info.x) / 1e7).toFixed(4)} sMAG7 and ${usd(info.y)} (others', if any)`);
+  }
 }
 
 /** Buy `dollars` of sMAG7 from the vault and wait for the fill. Returns the tokens held after. */
@@ -161,6 +198,7 @@ async function trade() {
 async function main() {
   const a = process.argv.slice(2);
   if (a.includes("--deploy")) return deploy();
+  if (a.includes("--retire")) return retire();
   if (a.includes("--trade")) return trade();
   if (a.includes("--seed")) return seed(Number(a[a.indexOf("--seed") + 1]) || 1);
   return read();

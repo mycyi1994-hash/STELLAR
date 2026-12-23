@@ -237,10 +237,11 @@ const runs = async (id, name) => {
 const binpool = json("pool-testnet.json");
 if (binpool?.pool) {
   // The sMAG7 / USDC pool: BinPool as its commit builds it, on this vault's token, read against the
-  // feed the sMAG7 Blend pool reads.
+  // feed the sMAG7 Blend pool reads, with the guard's own clock to say when no price is the closed
+  // market's.
   const pool = await client(d, binpool.pool);
   const [bin, cfg, info] = [await runs(binpool.pool, "orbit7_pool"), (await pool.config()).result, (await pool.info()).result];
-  line(bin.ok && cfg.token_x === d.contracts.vault && cfg.token_y === d.contracts.usd && cfg.feed === blend?.navfeed,
+  line(bin.ok && cfg.token_x === d.contracts.vault && cfg.token_y === d.contracts.usd && cfg.feed === blend?.navfeed && cfg.clock === d.contracts.clock,
     `BinPool ${binpool.pool}  ${bin.code.slice(0, 16)}: sMAG7 / USDC at $${(Number(info.price) / 1e18).toFixed(2)} in bin ${info.active}, ${(Number(info.x) / 1e7).toFixed(2)} sMAG7 and $${(Number(info.y) / 1e7).toFixed(0)} in it`);
 }
 const more = json("products-testnet.json");

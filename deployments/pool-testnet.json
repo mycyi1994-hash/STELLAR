@@ -1,16 +1,18 @@
 {
  "network": "testnet",
- "pool": "CCM5LC5UVFAAK34RIIOBNLKCUVAW4WGOD42WXOXQIFAIST3LFC73ZV2K",
- "wasmHash": "59e6823170228c968364433fef3a6e4468d600214eec41ad9d72e6296f1b8ae2",
- "deployedAt": "2026-12-23T13:36:20.772Z",
+ "pool": "CDWT6YRS7DY7EADV3FWKNQIB4SVQRHJ35EOGHCLIEOK7M7WFE6V7TLOQ",
+ "commit": "efcdbbfb50db8fdd949e8e70cdb859a534bf1edd",
+ "wasmHash": "6589bec2cd03720a0c2f1088f7b60f4c5cc02e52f00d000e908cf2529b61c87b",
+ "deployedAt": "2026-12-23T16:14:50.166Z",
  "startedAt": {
-  "price": 100.0219381,
-  "active": 0
+  "price": 99.600201,
+  "active": -5
  },
  "config": {
   "token_x": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD",
   "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
   "feed": "CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD",
+  "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
   "bin_step_bps": 10,
   "base_price": "1000000000",
   "fee_bps": 10,
@@ -20,39 +22,127 @@
  },
  "seeds": [
   {
-   "account": "GBXJBAXVTEIHLNCLFFSPKROWV7BXN5WWANXYODUPQIPSAR3X5FGR7CM2",
-   "at": "2026-12-23T13:37:10.203Z",
-   "smag7": "44720594",
+   "account": "GAAWSYFXVEQUHC7MISCQTEDAOJQ7V2GPZP7IBSI7MIDH6TTYUYZ3D4MC",
+   "at": "2026-12-23T16:16:31.362Z",
+   "smag7": "44909954",
    "usdc": "4950000000",
-   "boughtIndex": "a87f1f00b7bb266d28516508989d89236f8fd7d169f59d9232d2e738d325ef3c",
-   "added": "1e90e9d00ca95779f7e82caf2718df4a66f57c6ef2cc364ab2b80f20750d9c48"
+   "boughtIndex": "e96ee77aac9b5993bd56ae39d40f4d8bb711a42746230865bed909e2635d9d8e",
+   "added": "8450790194089e7dd3ee75b13b4ea312c96e03328257410c5a0f1641442c413a"
   },
   {
-   "account": "GCO7JD6TZ5VEP3PZ56H5OVGMLD3WEJ4UU3NGYQWHKKOH2VDMXXVWUAI6",
-   "at": "2026-12-23T13:38:25.346Z",
-   "smag7": "44720594",
+   "account": "GAXZCZE7XOMHDZX6K5YL6UE4XAZNHTP3HO4CF6TFEJYDQCCB2RFQZSLL",
+   "at": "2026-12-23T16:17:19.672Z",
+   "smag7": "44909954",
    "usdc": "4950000000",
-   "boughtIndex": "e13111a11b506a55cc11b7a55b4ba8c1e6a3de9610be2d2f7af8975db4bccf98",
-   "added": "b71db1d295d1da5f09aa898040f7eaaf3bee7f47f6f1556afdb828bad6f0761c"
+   "boughtIndex": "9c2a4e5971283cbc82f3b5ab7d19189ad9ca10e9d11c3bde89e0680614a2a0f2",
+   "added": "b31f1abc26b716287633a4028ae864b9b86bce5a84c1d7d3df49c32fc52c8ac6"
   },
   {
-   "account": "GDYUA4EVT256RFVIOCSMVCJ3BJ2ZWW7LZZVUPJ5JBL5VG2G7T5AI6HES",
-   "at": "2026-12-23T13:44:46.304Z",
-   "smag7": "44720594",
+   "account": "GAHCL6WX3ROU2XPJGF4ATL3BIOOBDOU2EL2RS6WPGUVUW66JYSQ2A4OD",
+   "at": "2026-12-23T16:18:36.224Z",
+   "smag7": "44909954",
    "usdc": "4950000000",
-   "boughtIndex": "5385d08114ffd887665d4356a5443437dda90fe590bd32dbc6b7d84c5209ac22",
-   "added": "63d8eba74468276ea6d2ece99c0169bef091a025ccf755caad6a82c63e01f3d8"
+   "boughtIndex": "6dc4a69ad2818e5cb1a213745c41b5041811d4346496555c3e5cd797f3bd990b",
+   "added": "b7fad4d5bd8414f4320ac75d3b294bd2cc2736f266e1dc69b26f9cadd8b075b7"
+  }
+ ],
+ "previous": [
+  {
+   "network": "testnet",
+   "pool": "CCM5LC5UVFAAK34RIIOBNLKCUVAW4WGOD42WXOXQIFAIST3LFC73ZV2K",
+   "wasmHash": "59e6823170228c968364433fef3a6e4468d600214eec41ad9d72e6296f1b8ae2",
+   "deployedAt": "2026-12-23T13:36:20.772Z",
+   "startedAt": {
+    "price": 100.0219381,
+    "active": 0
+   },
+   "config": {
+    "token_x": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD",
+    "bin_step_bps": 10,
+    "base_price": "1000000000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GBXJBAXVTEIHLNCLFFSPKROWV7BXN5WWANXYODUPQIPSAR3X5FGR7CM2",
+     "at": "2026-12-23T13:37:10.203Z",
+     "smag7": "44720594",
+     "usdc": "4950000000",
+     "boughtIndex": "a87f1f00b7bb266d28516508989d89236f8fd7d169f59d9232d2e738d325ef3c",
+     "added": "1e90e9d00ca95779f7e82caf2718df4a66f57c6ef2cc364ab2b80f20750d9c48"
+    },
+    {
+     "account": "GCO7JD6TZ5VEP3PZ56H5OVGMLD3WEJ4UU3NGYQWHKKOH2VDMXXVWUAI6",
+     "at": "2026-12-23T13:38:25.346Z",
+     "smag7": "44720594",
+     "usdc": "4950000000",
+     "boughtIndex": "e13111a11b506a55cc11b7a55b4ba8c1e6a3de9610be2d2f7af8975db4bccf98",
+     "added": "b71db1d295d1da5f09aa898040f7eaaf3bee7f47f6f1556afdb828bad6f0761c"
+    },
+    {
+     "account": "GDYUA4EVT256RFVIOCSMVCJ3BJ2ZWW7LZZVUPJ5JBL5VG2G7T5AI6HES",
+     "at": "2026-12-23T13:44:46.304Z",
+     "smag7": "44720594",
+     "usdc": "4950000000",
+     "boughtIndex": "5385d08114ffd887665d4356a5443437dda90fe590bd32dbc6b7d84c5209ac22",
+     "added": "63d8eba74468276ea6d2ece99c0169bef091a025ccf755caad6a82c63e01f3d8"
+    }
+   ],
+   "trades": [
+    {
+     "account": "GDRHEI4ZH4VOQ5WDFS2N5QXS67KUUHOXWR3CIUGCQHJDCNDUBJFSF5SD",
+     "at": "2026-12-23T13:45:20.867Z",
+     "paid": "500000000",
+     "got": "4990009",
+     "bought": "ce40aa73c893430921855bbf0a047c7525a5a476170b6b6e37454d1d9b5a1e7b",
+     "back": "498688690",
+     "sold": "a94c8ef5e740785cec6c5005a5e091edbdcd18cc32621b6b026f537e459d9da4"
+    }
+   ],
+   "replaced": "the first build took a feed with no price for a closed market, which a trader could bring about by wrapping the trade (see docs/pool.md)",
+   "replacedAt": "2026-12-23T16:14:50.162Z",
+   "retired": [
+    {
+     "account": "GBXJBAXVTEIHLNCLFFSPKROWV7BXN5WWANXYODUPQIPSAR3X5FGR7CM2",
+     "bins": 40,
+     "removed": [
+      "791669cace30abb060ae8924173f32406e83d88a961ce77539b1bdcc9ab935b6"
+     ],
+     "at": "2026-12-23T16:15:00.616Z"
+    },
+    {
+     "account": "GCO7JD6TZ5VEP3PZ56H5OVGMLD3WEJ4UU3NGYQWHKKOH2VDMXXVWUAI6",
+     "bins": 40,
+     "removed": [
+      "6c7787c8b685a943c06584875f94b8a628d644a7053481e65732c3fb8ad19689"
+     ],
+     "at": "2026-12-23T16:15:06.114Z"
+    },
+    {
+     "account": "GDYUA4EVT256RFVIOCSMVCJ3BJ2ZWW7LZZVUPJ5JBL5VG2G7T5AI6HES",
+     "bins": 40,
+     "removed": [
+      "752a4b3b4f5eb3089a9ed883ec942f2fbe8fa9b7788fc3d01763d3b05c4555a0"
+     ],
+     "at": "2026-12-23T16:15:09.272Z"
+    }
+   ]
   }
  ],
  "trades": [
   {
-   "account": "GDRHEI4ZH4VOQ5WDFS2N5QXS67KUUHOXWR3CIUGCQHJDCNDUBJFSF5SD",
-   "at": "2026-12-23T13:45:20.867Z",
+   "account": "GCSRKAL7NIWHC2FTDNLMTYUGAIKOXMRRCIUMWNH24JHYSBOULF7UVRF3",
+   "at": "2026-12-23T16:19:05.508Z",
    "paid": "500000000",
-   "got": "4990009",
-   "bought": "ce40aa73c893430921855bbf0a047c7525a5a476170b6b6e37454d1d9b5a1e7b",
-   "back": "498688690",
-   "sold": "a94c8ef5e740785cec6c5005a5e091edbdcd18cc32621b6b026f537e459d9da4"
+   "got": "5015009",
+   "bought": "af186793a4d82ef944e3be8ae46421422ff05af33004dc8d77105b0f0adf053d",
+   "back": "498997314",
+   "sold": "e6810b74b633de99a01be5494d352e959604e64261885e21cce211dd089924e8"
   }
  ]
 }

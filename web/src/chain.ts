@@ -388,6 +388,16 @@ const BLEND_ERRORS: Record<number, string> = {
   1220: "Blend is full for sMAG7.",
 };
 
+const POOL_ERRORS: Record<number, string> = {
+  4: "The price moved past those bins. Try again.",
+  5: "Too small for those bins.",
+  7: "The pool's price is too far from the confirmed price.",
+  8: "The pool cannot fill that much.",
+  9: "The price moved. Try again.",
+  11: "Too many bins for one position.",
+  12: "The pool waits for a confirmed price.",
+};
+
 export function explainError(e: unknown): string {
   const msg = String((e as Error)?.message ?? e);
   const dear = tooDear(msg);
@@ -398,6 +408,8 @@ export function explainError(e: unknown): string {
     if (msg.includes(C.usd) && code === 10) return "Not enough USDC.";
     // Stellar asset contract: the account has no trustline for that asset.
     if (code === 13 && /trustline/i.test(msg)) return "This account cannot hold that asset yet.";
+    // The sMAG7 / USDC pool numbers its own errors (contracts/pool).
+    if (msg.includes(BINPOOL) && POOL_ERRORS[code]) return POOL_ERRORS[code];
     if (BLEND_ERRORS[code]) return BLEND_ERRORS[code];
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }

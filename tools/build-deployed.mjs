@@ -21,8 +21,8 @@ const LATER = [
   { commit: "955f3a37042fa231e07565865874b12f278a22a2", wasm: "orbit7_navfeed", as: "orbit7_navfeed_3" },
   // The stand-in that reports a test token's share ratio to the Share pool's NavFeed (23 Dec 2026).
   { commit: "7fe1d39dd6491462f1565d5d6fd2d150feea9526", wasm: "orbit7_test_ratio", as: "orbit7_test_ratio" },
-  // BinPool, the sMAG7 / USDC pool (23 Dec 2026).
-  { commit: "5a0b24bd3182a4788def88fbb7aacaeb424aedd3", wasm: "orbit7_pool", as: "orbit7_pool" },
+  // BinPool, the sMAG7 / USDC pool: its second build, with the market clock beside the feed (23 Dec 2026).
+  { commit: "efcdbbfb50db8fdd949e8e70cdb859a534bf1edd", wasm: "orbit7_pool", as: "orbit7_pool" },
   // The vault that names its own token, one for each basket and single stock beside sMAG7, and the
   // router over their feeds (23 Dec 2026). Their NavFeeds are NavFeed 3.
   { commit: "3ef9591ddb4e884c2f05811b91a9e48eabbf131b", wasm: "orbit7_index", as: "orbit7_index_2" },
