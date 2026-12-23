@@ -173,9 +173,6 @@ html { color-scheme: dark; }
 /* Grey text that was tuned for black */
 [data-theme="light"] :is(.index-name h1 span, .preview summary span) { color: var(--muted); background: var(--soft); border-color: var(--line); }
 @media (max-width: 640px) { .app .top .market-network { display: none; } }
-/* where the bar has room, the pill also says what the footer says: nothing here is real money */
-.market-network em { display: none; font-style: normal; }
-@media (min-width: 1240px) { .market-network em { display: inline; margin-left: -4px; } }
 
 /* Closed-hours hatch in charts: readable in both themes. */
 .chart .shade-bg { fill: color-mix(in srgb, var(--muted) 5%, transparent); }

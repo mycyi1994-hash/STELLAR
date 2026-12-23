@@ -331,6 +331,28 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   expect(errors).toEqual([]);
 });
 
+// The header holds the name, both halves' tabs with their two labels, the network, the theme and the
+// way into practice. Nothing of it may stand outside the header at any desktop width.
+test("the header's contents stay inside it at every desktop width", async ({ page }) => {
+  const fits = () =>
+    page.evaluate(() => {
+      const top = document.querySelector("header.top");
+      if (!top?.querySelector(".tabs-for")) return null; // between two renders
+      const edge = top.getBoundingClientRect().right - parseFloat(getComputedStyle(top).paddingRight) + 0.5;
+      const right = Math.max(...[...top.querySelectorAll("*")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => r.right));
+      const shown = (q: string) => getComputedStyle(document.querySelector(q)!).display !== "none";
+      return { inside: right <= edge, page: document.scrollingElement!.scrollWidth <= innerWidth, labels: shown(".tabs-for") === shown(".tabs-demo"), named: shown(".tabs-for") !== shown(".brand-half") };
+    });
+  for (const width of [901, 980, 981, 1080, 1081, 1160, 1161, 1240, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.goto("./#build");
+    await expect(page.locator(".tabs button.on")).toHaveText("Build");
+    await expect(page.locator("header.top .demo-link")).toBeVisible(); // the last thing to arrive in it
+    // both labels or neither, and where there are none the half is named under the brand
+    await expect.poll(fits, `${width}px`).toEqual({ inside: true, page: true, labels: true, named: true });
+  }
+});
+
 test("the theme follows the system until the viewer picks one", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("./");

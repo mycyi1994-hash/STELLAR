@@ -369,7 +369,7 @@ export function App() {
           {/* Signed out, an invisible copy of the account button keeps this cluster as wide as when
               signed in, so the tabs do not move when the account appears (theme.css, header block). */}
           {me === null && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
-          <span className="market-network"><span />Testnet<em>· no real money</em></span>
+          <span className="market-network"><span />Testnet</span>
           <ThemeToggle />
           <a className={"demo-link" + (practiced() ? " done" : "")} href="#demo" aria-label="Practice"><Play size={13} fill="currentColor" /><span>Practice</span></a>
           {me ? <AccountChip me={me} onForget={forget} /> : me === undefined && <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>}

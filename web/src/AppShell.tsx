@@ -36,7 +36,7 @@ export function AppShell() {
           <span>Orbit7<small className="brand-half">{tab === "guard" || tab === "build" ? "For lenders" : "Demo app"}</small></span>
         </a>
         <nav className="tabs" aria-label="Sections">{items(true)}</nav>
-        <div className="top-end"><span className="market-network"><span />Testnet<em>· no real money</em></span></div>
+        <div className="top-end"><span className="market-network"><span />Testnet</span></div>
       </header>
       <main className="view" aria-busy="true">
         <p className="shell-note" role="status">Opening {TABS.find((t) => t.id === tab)!.label}…</p>
