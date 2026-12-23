@@ -165,10 +165,10 @@ function Checks() {
 const FAQ: [string, string][] = [
   ["Do I own the shares?", "No. sMAG7 is a synthetic token: a pool of USDC pays what the seven stocks gain or lose."],
   ["Can you change a price?", "Not on our own word. A price needs the signatures of Chainlink's nodes; our keys can only hold one back."],
-  ["When can I trade?", "Sunday 20:00 to Friday 20:00 New York, holidays aside. Outside those hours an order waits."],
+  ["When can I trade?", "Sunday 20:00 to Friday 20:00 New York, holidays aside. Outside those hours an order waits, or the sMAG7 pool fills it at once."],
   ["What does it cost?", `${(DEPLOY.config.fee_bps / 100).toFixed(2)}% a trade. Network fees are paid for you.`],
   ["Is it audited?", "No. It runs on Stellar testnet with test USDC, and the code is open."],
-  ["Which stocks?", `${DEPLOY.config.components.join(", ")}.`],
+  ["Which stocks?", `${DEPLOY.config.components.join(", ")}. Each is also a token of its own, and there are two smaller baskets.`],
 ];
 
 function Faq() {
