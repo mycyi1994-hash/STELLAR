@@ -9,7 +9,7 @@ import type { Account } from "./account";
 import { Holdings, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chain";
 import { LEVELS, Offer, Shape, blocksFrom, fitBlocks, layoutBlocks } from "./bins";
 import { BlockGrid } from "./BlockGrid";
-import { EarnNav } from "./EarnNav";
+import { EarnHead } from "./EarnNav";
 import { Toast } from "./lib";
 
 const STEP = deployed.config.bin_step_bps / 10_000;
@@ -159,10 +159,7 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
   return (
     <div className="grid pl lq">
       <section className="main pl-main">
-        <header className="pl-head">
-          <h1>Earn</h1>
-          <EarnNav at="liquidity" />
-        </header>
+        <EarnHead title="sMAG7 / USDC pool" />
         <section className="pl-card pl-earn" aria-busy={!r && !down}>
           <div className="pl-price">
             <h2 className="pl-title">sMAG7 / USDC</h2>

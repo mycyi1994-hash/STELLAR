@@ -162,7 +162,7 @@ export function Portfolio(p: {
   const stockRows = rows.filter((x) => x.p.components.length === 1 && !mix?.parts.some((y) => y.p.vault === x.p.vault));
   const postedRows = rows.filter((x) => x.posted > 0n);
   const productLimit = useProductLimit(me.address, postedRows.map((x) => x.p));
-  const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), others?.debt ?? 0n) : null;
+  const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n)) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
   const first = !!h && !!w && !holds && !h.order && !order;
@@ -225,7 +225,7 @@ export function Portfolio(p: {
         ))}
         {mix && <MineCard me={me} mix={mix} rows={rows} toast={toast} />}
         {stockRows.length > 0 && <StocksCard rows={stockRows} />}
-        {(h.lpValue >= DUST || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} bins={h.bins} nav={nav} />}
+        {(h.lpValue >= DUST || !!others?.vaults.length || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} vaults={others?.vaults ?? []} bins={h.bins} nav={nav} />}
         {debts.length > 0 && <LoansCard debts={debts} />}
 
         <div className="card acts-card">
@@ -264,7 +264,7 @@ function PageHead({ children }: { children?: ReactNode }) {
 /** The allocation under the balance: one bar, then a row per holding with its share, then the loan. */
 function Allocation({ parts }: { parts: Part[] }) {
   const held = parts.filter((x) => x.tenths !== null);
-  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks and baskets", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vault", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Blend loan" };
+  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks and baskets", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vaults", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Blend loan" };
   const ICON: Record<Part["key"], ReactNode> = {
     smag7: <img alt="" width={22} height={22} src="./smag7.svg" />,
     products: <TrendingUp size={16} />,

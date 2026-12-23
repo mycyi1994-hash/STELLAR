@@ -168,7 +168,7 @@ export function StocksCard({ rows }: { rows: ProductHolding[] }) {
 }
 
 /** What the account has put to work: its part of the USDC vault, and its liquidity in the pool. */
-export function EarnCard({ vault, bins, nav }: { vault: bigint; bins?: { x: bigint; y: bigint }; nav: bigint }) {
+export function EarnCard({ vault, vaults, bins, nav }: { vault: bigint; vaults: { p: Product; value: bigint }[]; bins?: { x: bigint; y: bigint }; nav: bigint }) {
   const x = bins ? (bins.x * nav) / 100_000_000n : 0n;
   const pool = bins ? x + bins.y : 0n;
   return (
@@ -177,14 +177,22 @@ export function EarnCard({ vault, bins, nav }: { vault: bigint; bins?: { x: bigi
       <ul className="pfc-rows">
         {vault >= 100_000n && (
           <li>
-            <a href="#pool">
-              <span className="pfc-ico k-pool"><Layers size={17} /></span>
-              <b>USDC vault</b>
-              <span />
+            <a href="#pool/vault/MAG7">
+              <img alt="" width={34} height={34} src="./smag7.svg" />
+              <b>sMAG7 vault</b>
               <b className="pfc-usd">{usd7(vault)}</b>
             </a>
           </li>
         )}
+        {vaults.filter((v) => v.value >= 100_000n).map((v) => (
+          <li key={v.p.key}>
+            <a href={`#pool/vault/${v.p.key}`}>
+              <Badge sym={v.p.key} size={34} />
+              <b>{v.p.symbol} vault</b>
+              <b className="pfc-usd">{usd7(v.value)}</b>
+            </a>
+          </li>
+        ))}
         {bins && pool >= 100_000n && (
           <li>
             <a href="#pool/liquidity">

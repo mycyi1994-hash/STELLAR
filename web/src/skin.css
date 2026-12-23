@@ -304,3 +304,27 @@
   .app .pfc-pair { display: none; }
   .app .pfc-head .pfc-tag { display: none; }
 }
+
+/* ---- Earn: everything one can earn on ---- */
+.app .pl-back { display: inline-grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 999px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair); color: var(--text); }
+.app .pl-back:hover { color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.app .eh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; }
+.app .eh .pl-head h1 { margin: 0; }
+.app .eh-sec { display: grid; gap: 14px; }
+.app .eh-sec h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.app .eh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
+.app .eh-tile { position: relative; display: grid; gap: 14px; padding: 20px; border-radius: 22px; background: var(--panel); border: 1px solid var(--hair); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
+.app .eh-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
+.app .eh-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.app .eh-top b { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app .eh-top > svg { flex: none; color: var(--muted); }
+.app .eh-num { font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.app .eh-bar { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--sunk); }
+.app .eh-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--green); }
+.app .eh-bar i.full { background: var(--red); }
+.app .eh-bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.app .eh-mine { justify-self: start; padding: 4px 11px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.app .eh-pair { display: inline-flex; flex: none; }
+.app .eh-pair > * + * { margin-left: -10px; box-shadow: 0 0 0 2px var(--panel), inset 0 0 0 1px var(--hair); }
+@media (prefers-reduced-motion: reduce) { .app .eh-tile { transition: none; } }
+@media (max-width: 600px) { .app .eh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .app .eh-tile { padding: 16px; } .app .eh-num { font-size: 22px; } }

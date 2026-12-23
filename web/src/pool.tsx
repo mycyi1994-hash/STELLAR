@@ -8,7 +8,7 @@ import { CalendarClock, Coins, FingerprintPattern, Hourglass, LoaderCircle, Minu
 import { saved, type Account } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
-import { EarnNav } from "./EarnNav";
+import { EarnHead } from "./EarnNav";
 import { CAP_BPS, Toast, money, pctText } from "./lib";
 import { equation, exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
 
@@ -22,13 +22,11 @@ const cents = (v: bigint) => (v > 0n && v < 100_000n ? "<$0.01" : usd7(v));
 
 type Status = { cls: string; text: string };
 /** The page title, shared by the live, loading and offline pages. The pill is a status, not a link. */
-function PoolHead({ status }: { status: Status | null }) {
+function PoolHead({ status, symbol = "sMAG7" }: { status: Status | null; symbol?: string }) {
   return (
-    <header className="pl-head">
-      <h1>Earn</h1>
-      <EarnNav at="vault" />
+    <EarnHead title={`${symbol} vault`}>
       {status && status.cls !== "ok" && <span className={`pl-status ${status.cls}`} role="status"><i aria-hidden />{status.text}</span>}
-    </header>
+    </EarnHead>
   );
 }
 
@@ -74,7 +72,7 @@ function loadSnap(): { t: number; s: Snap } | null {
 
 /** The main column: reward and risk, the balance sheet, the limit, the facts. `s` null: loading
  * (shimmer) when `loading`, otherwise unavailable ("—"). */
-function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; now: number; loading?: boolean; stale?: boolean }) {
+function PoolBody({ s, now, loading = false, stale = false, symbol = "sMAG7" }: { s: Snap | null; now: number; loading?: boolean; stale?: boolean; symbol?: string }) {
   const v = (x: string | null, cls = "") => (loading ? <span className={`sk ${cls}`} /> : x ?? "—");
   const pool = s?.pool;
   const price = pool ? sharePrice(pool) : null;
@@ -105,7 +103,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
         </div>
         <ul className="pl-why">
           <li className="up"><TrendingUp size={16} aria-hidden />Earns {FEE} per trade</li>
-          <li className="down"><TrendingDown size={16} aria-hidden />Loses when the index rises</li>
+          <li className="down"><TrendingDown size={16} aria-hidden />Loses when {symbol} rises</li>
         </ul>
       </section>
 
@@ -138,17 +136,20 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
   );
 }
 
-export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void; start: ReactNode }) {
-  const { m, me, h, now, refresh, toast, onChange, start } = p;
+export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void; start: ReactNode;
+  /** Another vault than sMAG7's: its token, for the page's words. `m`, `h` and `me` are then that vault's. */
+  symbol?: string }) {
+  const { m, me, h, now, refresh, toast, onChange, start, symbol } = p;
   const s = snap(m);
-  useEffect(() => saveSnap(s, m.now), [m.now]);
+  // The reading kept for the offline page is sMAG7's vault's.
+  useEffect(() => { if (!symbol) saveSnap(s, m.now); }, [m.now]);
   const status = m.pool.paused ? { cls: "warn", text: "Deposits paused" } : m.nav.live ? { cls: "ok", text: "Price live" } : isClosed(m.nav) ? { cls: "closed", text: "Market closed" } :
     { cls: "warn", text: m.nav.blocked_by === 9 ? "Sources disagree" : "Price on hold" };
   return (
     <div className="grid pl">
       <section className="main pl-main">
-        <PoolHead status={status} />
-        <PoolBody s={s} now={now} />
+        <PoolHead status={status} symbol={symbol} />
+        <PoolBody s={s} now={now} symbol={symbol} />
       </section>
       <aside className="side pl-side">{me && !h ? <div className={`card pl-panel pl-loading${hasLp() ? " has" : ""}`} role="status"><LoaderCircle className="spin-ico" size={20} /> Reading balances…</div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} /> : (
         <section className="card onboard pl-panel pl-start" aria-label="Provide liquidity">

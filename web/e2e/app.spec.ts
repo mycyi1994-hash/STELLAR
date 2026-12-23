@@ -215,10 +215,21 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator("#b-loan a.text-link")).toHaveAttribute("href", new RegExp(blend.strict.pool + "$"));
 
   await tab(page, "Earn");
-  await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();
-  // Earn's two products: the USDC vault, and the sMAG7 / USDC pool with its liquidity in bins.
-  await expect(page.locator(".earn-nav a")).toHaveText(["USDC vault", "sMAG7 / USDC pool"]);
-  await page.click('.earn-nav a:has-text("sMAG7 / USDC pool")');
+  // Earn opens on everything there is to earn on: a USDC vault for sMAG7 and for each of the nine
+  // other tokens, each with what is in it, and the sMAG7 / USDC pool with its liquidity in bins.
+  const vaults = page.locator('section[aria-label="USDC vaults"] .eh-tile');
+  await expect(vaults).toHaveCount(10);
+  await expect(vaults.locator(".eh-top b")).toHaveText(["sMAG7", "sCLOUD3", "sAI4", "sAAPL", "sMSFT", "sNVDA", "sAMZN", "sMETA", "sTSLA", "sGOOGL"]);
+  await expect(vaults.locator(".eh-num")).toHaveText(Array(10).fill(/^\$[\d,]+(\.\d\d)?$/), { timeout: 60_000 });
+  // A token's vault has the page sMAG7's has: its own pool, and a deposit that asks for an account.
+  await vaults.nth(1).click();
+  await expect(page).toHaveURL(/#pool\/vault\/CLOUD3$/);
+  await expect(page.locator(".pl-head h1")).toHaveText("sCLOUD3 vault");
+  await expect(page.locator(".pl-bar[role=meter]")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".pl-why li.down")).toHaveText("Loses when sCLOUD3 rises");
+  await page.click(".pl-back");
+  await expect(page).toHaveURL(/#pool$/);
+  await page.locator('section[aria-label="Liquidity pools"] .eh-tile').click();
   await expect(page).toHaveURL(/#pool\/liquidity$/);
   await expect(page.locator(".pl-price b")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 30_000 });
   // every bin the contract returned is a block: thirty each side of the active one, and that one
@@ -226,7 +237,10 @@ test("every tab renders from the contracts", async ({ page }) => {
   expect(await page.locator(".lq-blocks .lq-bar.x").count()).toBe(30);
   await expect(page.locator(".lq-stats dd").nth(1)).toHaveText(/^\$[\d,]+\.\d\d$/);
   await expect(page.locator(".pl-start .cta")).toHaveText("Continue with passkey");
-  await page.click('.earn-nav a:has-text("USDC vault")');
+  await page.click(".pl-back");
+  await vaults.first().click();
+  await expect(page).toHaveURL(/#pool\/vault\/MAG7$/);
+  await expect(page.locator(".pl-head h1")).toHaveText("sMAG7 vault");
   await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();
 
   await tab(page, "Portfolio");
@@ -434,7 +448,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
 
   // And provides liquidity to it: $20 over the twenty bins under the price, then all of it out.
   await tab(page, "Earn");
-  await page.click('.earn-nav a:has-text("sMAG7 / USDC pool")');
+  await page.locator('section[aria-label="Liquidity pools"] .eh-tile').click();
   await page.locator('.lq-field input[aria-label="USDC to add"]').fill("20");
   await expect(page.locator(".lq-blocks .lq-more")).toHaveCount(20);
   await page.click(".lq-panel .cta");

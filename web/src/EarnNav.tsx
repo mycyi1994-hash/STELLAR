@@ -1,15 +1,13 @@
-// Earn has two products. This is the switch between them, at the top of both pages.
-const PRODUCTS = [
-  { id: "vault", label: "USDC vault", hash: "#pool" },
-  { id: "liquidity", label: "sMAG7 / USDC pool", hash: "#pool/liquidity" },
-] as const;
+// The head of an Earn page under the hub: back to everything one can earn on, and what this page is.
+import type { ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
 
-export function EarnNav({ at }: { at: (typeof PRODUCTS)[number]["id"] }) {
+export function EarnHead({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <nav className="earn-nav" aria-label="Earn">
-      {PRODUCTS.map((p) => (
-        <a key={p.id} href={p.hash} className={p.id === at ? "on" : ""} aria-current={p.id === at ? "page" : undefined}>{p.label}</a>
-      ))}
-    </nav>
+    <header className="pl-head">
+      <a className="pl-back" href="#pool" aria-label="Back to Earn" title="Back to Earn"><ArrowLeft size={19} /></a>
+      <h1>{title}</h1>
+      {children}
+    </header>
   );
 }

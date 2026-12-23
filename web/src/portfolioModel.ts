@@ -65,13 +65,14 @@ export type Worth = {
  * locked, an open sell the sMAG7 it locked; the Blend loan is a negative row and is not part of the
  * percentages.
  */
-export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n, productDebt = 0n): Worth {
+export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n, productDebt = 0n, otherVaults = 0n): Worth {
   const posted = loan?.collateral ?? 0n;
   const shares = h.shares + posted;
   const smag7 = (shares * nav) / P8;
   const usd = h.usd;
   const blendUsd = loan?.cash ?? 0n;
-  const pool = h.lpValue;
+  // What is deposited in the USDC vaults: sMAG7's, and the other tokens' own.
+  const pool = h.lpValue + otherVaults;
   // Liquidity in the sMAG7 / USDC pool: its sMAG7 at the index's price, and its dollars.
   const bins = h.bins ? (h.bins.x * nav) / P8 + h.bins.y : 0n;
   const order = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * nav) / P8) : 0n;

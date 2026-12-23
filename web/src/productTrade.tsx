@@ -53,7 +53,8 @@ export function useBasketMarkets(on: boolean): Record<string, Market | undefined
 
 /** `posted`: of `shares`, how many are collateral on Blend. */
 export type ProductHolding = { p: Product; shares: bigint; posted: bigint; value: bigint };
-export type ProductHoldings = { rows: ProductHolding[]; /** Owed to the products' Blend pool. */ debt: bigint };
+export type ProductHoldings = { rows: ProductHolding[]; /** Owed to the products' Blend pool. */ debt: bigint;
+  /** The account's deposits in the products' own USDC vaults, in dollars (7 decimals). */ vaults: { p: Product; value: bigint }[] };
 const R12 = 1_000_000_000_000n;
 /** What the account has on the products' Blend pool: tokens posted, by vault, and dollars owed. */
 async function onProductsPool(address: string): Promise<{ posted: Map<string, bigint>; debt: bigint }> {
@@ -82,15 +83,19 @@ export function useProductHoldings(address: string | undefined): ProductHoldings
       try {
         // A Blend read that fails leaves the posted tokens out rather than hold up the wallet's.
         const blend = await onProductsPool(address).catch(() => ({ posted: new Map<string, bigint>(), debt: 0n }));
+        const vaults: { p: Product; value: bigint }[] = [];
         const rows = await Promise.all(PRODUCTS.map(async (p) => {
           const v = await reader(p.vault);
           const posted = blend.posted.get(p.vault) ?? 0n;
-          const shares: bigint = (await v.balance({ id: address })).result + posted;
+          const [bal, lp] = await Promise.all([v.balance({ id: address }), v.lp_value({ who: address })]);
+          if ((lp.result as bigint) > 0n) vaults.push({ p, value: lp.result as bigint });
+          const shares: bigint = bal.result + posted;
           if (shares === 0n) return null;
           const nav: bigint = (await v.nav_info()).result.nav;
           return { p, shares, posted, value: (shares * nav) / 100_000_000n };
         }));
-        if (live) setGot({ address, all: { rows: rows.filter((r): r is ProductHolding => !!r), debt: blend.debt } });
+        vaults.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
+        if (live) setGot({ address, all: { rows: rows.filter((r): r is ProductHolding => !!r), debt: blend.debt, vaults } });
       } catch (e) {
         console.warn("product balances read failed, keeping the last ones:", explainError(e));
       }
@@ -123,7 +128,7 @@ function useProductLoan(address: string | undefined, lend: Lend | null) {
 }
 
 /** The account as this vault's trader: its orders, cancels and fills go to `vault`, not sMAG7's. */
-function trading(me: Account, vault: string): Account {
+export function trading(me: Account, vault: string): Account {
   return { ...me, send: (build) => me.send(async (w) => build({ ...w, vault: await w.at(vault) })), settle: () => me.settle(vault) };
 }
 
