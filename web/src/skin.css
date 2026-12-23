@@ -24,9 +24,9 @@
 .app .top { border-bottom-color: var(--hair); }
 .app .tabs { margin: 0 auto; padding: 0; gap: 6px; border: 0; background: none; }
 .app .tabs button { height: 40px; padding: 0 18px; font-size: 15px; font-weight: 700; color: var(--muted); }
-.app .tabs button svg { display: none; }
+:root .app .tabs button svg { display: none; }
 .app .tabs button:hover { color: var(--text); }
-.app .tabs button.on, :root[data-theme="light"] .app .tabs button.on { color: var(--text); background: var(--soft); box-shadow: none; border: 0; }
+:root .app .tabs button.on, :root[data-theme="light"] .app .tabs button.on { color: var(--text); background: var(--soft); box-shadow: none; border: 0; }
 .app .tabs button .badge-dot { position: static; margin-left: 6px; }
 /* the demo's three pages, in a row of their own */
 .app .subtabs { display: flex; width: max-content; max-width: 100%; margin: 0 auto 28px; padding: 4px; gap: 2px; border-radius: 999px; background: var(--panel); box-shadow: 0 0 0 1px var(--hair), 0 10px 24px -14px #1d1a1040; }

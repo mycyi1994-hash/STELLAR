@@ -93,7 +93,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   const { m, hist, histFailed = false, range, setRange, focus, setFocus, me, now } = p;
   const histWait = !hist && !histFailed;
   const [hover, setHover] = useState<Pt | null>(null);
-  const [kinds, setKinds] = useState("");
   const narrow = useNarrow();
   const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
   const tablet = useNarrow("(min-width: 601px) and (max-width: 900px)");
@@ -176,7 +175,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
           label={(comp?.symbol ?? "sMAG7") + " price history"}
           pts={pts}
           marks={marks}
-          onMarks={setKinds}
           overlay={overlay}
           sessions={hist.sessions}
           view={range}
@@ -205,18 +203,11 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
       {pts.length > 1 && <TimeScale pts={pts} day={range === "1D"} sessions={hist?.sessions} hold={hold} />}
       <div className="mk-chart-foot">
         {ranges}
-        {comp ? (
+        {comp && (
           <div className="legend source-compare" aria-label="Two price sources">
             <span title={SOURCE_TIP[priceName]}><i className={`sw ${up ? "up" : "down"}`} />{priceName} <b>{money(shown.v)}</b></span>
             <span title={SOURCE_TIP[checkName]}><i className="sw dash" />{checkName} <b>{checkPrice ? money(checkPrice) : "—"}</b></span>
           </div>
-        ) : (
-          hist && kinds && (
-            <div className="legend" aria-label="Your fills on the chart">
-              {kinds.includes("b") && <span title="Your buy filled"><i className="dot b you" /> Buy</span>}
-              {kinds.includes("s") && <span title="Your sell filled"><i className="dot s you" /> Sell</span>}
-            </div>
-          )
         )}
       </div>
     </section>
