@@ -1,0 +1,47 @@
+# More than sMAG7: baskets and single stocks
+
+sMAG7 is one vault. Each product here is another one: the same contract (`contracts/index`) over the same price guard, with other stocks and its own token.
+
+> **Testnet only and unaudited.** These tokens follow prices. They are not shares and are not backed by shares.
+
+## What a product is
+
+- **A vault of its own.** Its configuration names the stocks, the token's name and its symbol. Orders are queued and filled at the guard's next confirmed price, 0.30% each way, as for sMAG7.
+- **A pool of its own.** The other side of every order is that vault's USDC pool, with its own limit: holders' claims may not pass 80% of it. A product's pool does not stand behind another product.
+- **A basket is equal-weight**, like the index, and starts at $100.
+- **A single stock is a basket of one.** Its token starts at that stock's price, so one token is worth about one share. It is still a claim on the vault's pool at the guard's price, not a share.
+- **A price for a lender.** Each vault has a NavFeed: what the vault pays for one token now, and nothing while the guard refuses the prices.
+
+## One feed address for a lending pool
+
+A lending pool has one oracle. `contracts/router` (FeedRouter) is that address: each token is listed with the feed that prices it and is asked of it unchanged. A feed that fails, a price that is not positive, a feed that changed its scale and a token that is not listed are all no price. It has no admin.
+
+The router on testnet lists the nine products, sMAG7 (by the feed its Blend pool reads) and the two testnet dollars: [`CBPQ…NDTT`](https://stellar.expert/explorer/testnet/contract/CBPQH3O7M3G3Y4XZ5BDRJUDRFDTJ2CFUJULMJ3SMITDYZ2FSAIKBNDTT).
+
+## On testnet
+
+Built from [`3ef9591`](https://github.com/mycyi1994-hash/STELLAR/commit/3ef9591ddb4e884c2f05811b91a9e48eabbf131b). `npm run verify` compares every one of these with the binary that commit builds.
+
+| Token | Follows | Stocks | Started at | Vault | NavFeed | Pool's first $5,000 |
+| --- | --- | --- | --- | --- | --- | --- |
+| sCLOUD3 | Cloud 3 | MSFT AMZN GOOGL | $100.00 | [`CDQY…V7RP`](https://stellar.expert/explorer/testnet/contract/CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP) | [`CBPI…6TRX`](https://stellar.expert/explorer/testnet/contract/CBPISNXRAJ5P5DIMHUADNBMOY6ZZAFRULSPX2FDFQZCKTHWWPU5V6TRX) | [`GAZ6…756U`](https://stellar.expert/explorer/testnet/account/GAZ6DXGSOWF54NER7FQ7U7JRWNPKRELX7J3BBTM5V77VEODDBGLQ756U) [cc15a77a…](https://stellar.expert/explorer/testnet/tx/cc15a77a10a4afab290de576ff563e75106e51ac5b36f1cd12c3ed0bacd8affd) |
+| sAI4 | AI 4 | NVDA MSFT GOOGL META | $100.00 | [`CA6W…2SDZ`](https://stellar.expert/explorer/testnet/contract/CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ) | [`CC6I…47ID`](https://stellar.expert/explorer/testnet/contract/CC6I7EL45FV2N3TJ4CP3LK6ZGFEORCW5FPW3NZN7F7LGXQSRJQWF47ID) | [`GBE5…VST5`](https://stellar.expert/explorer/testnet/account/GBE5GSE524XVY5643XS767LQL72OA4X4X4XRYQK7BRAIZGXUESR6VST5) [9524bcd6…](https://stellar.expert/explorer/testnet/tx/9524bcd6623ee01a0708c1c2fb4bd0baff582cca0db3c0426ad9e8d2ac014da9) |
+| sAAPL | Apple | AAPL | $342.31 | [`CCLZ…OS5B`](https://stellar.expert/explorer/testnet/contract/CCLZNKYRQAKNECB4AK2POOLCEETEPFDJYCERR7YOKVWHHRIZZSSZOS5B) | [`CDLX…AXAD`](https://stellar.expert/explorer/testnet/contract/CDLXUALYPCFL6TK3CADVNNJ7WVYYIJ3PIMJS3BUGCU74O5Y3CRJNAXAD) | [`GA6K…YU5T`](https://stellar.expert/explorer/testnet/account/GA6KJMEIOHZLCHXFPROELLHCBRAZWX2KYMFGPKO2RXB62GQQ4VR2YU5T) [5c3a4960…](https://stellar.expert/explorer/testnet/tx/5c3a49606da5a7b43a1785f61c84f26d5f3e562159ebc6116b2d527572d1abeb) |
+| sMSFT | Microsoft | MSFT | $459.98 | [`CAML…TBMP`](https://stellar.expert/explorer/testnet/contract/CAMLBHVEK2GK2AZEZEQZ7X6WODGFB4PLVZGTRPOMP5JQ75JAAF7ITBMP) | [`CAAW…HQ7T`](https://stellar.expert/explorer/testnet/contract/CAAW42WJRXV62JRUD6JYM4HGZ6OXNLZNFCST3WXR2CAIQIIP4ZJSHQ7T) | [`GB5M…TM6D`](https://stellar.expert/explorer/testnet/account/GB5MRYQWS2DFODBVUCVZEI2BSISAOKNUGEZVII424IJUYJPYI2BXTM6D) [d1eb69d0…](https://stellar.expert/explorer/testnet/tx/d1eb69d0a92313a16b36308aec091503d7f5f84eb86f1c8bbb7ed5ca4eded7b2) |
+| sNVDA | Nvidia | NVDA | $134.68 | [`CBBF…3HID`](https://stellar.expert/explorer/testnet/contract/CBBFWB7V3LMSUBUBQYNLBGJ2WU7VS6RYBBULXXYFCBCOGCEHLQGD3HID) | [`CC2M…TXRZ`](https://stellar.expert/explorer/testnet/contract/CC2MHGXSPGTADTLRYFQ6Z7NFFQA7OOVWG2MBY244JUZGDRKY7MCVTXRZ) | [`GCKT…TM63`](https://stellar.expert/explorer/testnet/account/GCKTCSXNHRKTZOD3NT2K3EXRTAAZW4PCFFQCQCLINYERHCGWGCLCTM63) [a0302def…](https://stellar.expert/explorer/testnet/tx/a0302def6b36d7c410be2c5de7e71fd0593166d72b2842d8a09d7c13e16090fe) |
+| sAMZN | Amazon | AMZN | $272.89 | [`CD55…2JGH`](https://stellar.expert/explorer/testnet/contract/CD55RWX4IQY7NG6BC3VMR2GIGDSGS2HXPZRGVDLD4RX3ADJRBA3E2JGH) | [`CBRQ…TEPQ`](https://stellar.expert/explorer/testnet/contract/CBRQCXZC5OK2LSGFRMUQJSGGSMUMYKVZKDHB5BP5TXRQBPA67FNQTEPQ) | [`GCME…TUGW`](https://stellar.expert/explorer/testnet/account/GCME7DZBLIF6SHKVXAUUGMAJVIPMMETNQROCQBSTGZD2U4PNVH5JTUGW) [6c618209…](https://stellar.expert/explorer/testnet/tx/6c618209e20b61bd137c1dc84bb9218fa044375edf2e0926e0c3e3edb22f5330) |
+| sMETA | Meta | META | $733.49 | [`CCGF…VY4G`](https://stellar.expert/explorer/testnet/contract/CCGFMMCIFAHVLNNOVD4FTIVS3R7HHPUPBZE2UWPRHTQD3ZQYEBSYVY4G) | [`CCES…55BQ`](https://stellar.expert/explorer/testnet/contract/CCESV7I2VXDPEOTIHUZSJLEAOF5HZFKC7QEBMVDLGBGGUJW7OX2L55BQ) | [`GADN…54XN`](https://stellar.expert/explorer/testnet/account/GADNYICUBTJV7CMNYL7R3RXNMKW2HUYQ2WEOVKH66ZB7E4GFNQRO54XN) [b8bf9a6a…](https://stellar.expert/explorer/testnet/tx/b8bf9a6a70374078dc0fdc80acd343d465f73d7d98d22bcb6b7adc8c4926085d) |
+| sTSLA | Tesla | TSLA | $391.11 | [`CCMN…P7HI`](https://stellar.expert/explorer/testnet/contract/CCMN5H4GHPD5FXYW4BMLYSIBJAPNGW4M3Z4QIEV4F2FRWU6KBH7YP7HI) | [`CDKL…OICD`](https://stellar.expert/explorer/testnet/contract/CDKL5FGPU2AT456Q3PONC7TTFZWLXMDE5ILEUYA7SAVJ6RLQ6K7HOICD) | [`GCY4…6ADG`](https://stellar.expert/explorer/testnet/account/GCY4IRELFFVPZ22EIX7ZKWARLVSXSLVP2OIMRWU3NGJ34LEKYFLV6ADG) [0aa1eb4b…](https://stellar.expert/explorer/testnet/tx/0aa1eb4b87633f44f5506f9ac6b26b846795f2f4690775cbd60e6210c6aaaac3) |
+| sGOOGL | Alphabet | GOOGL | $289.99 | [`CDGF…ZLEW`](https://stellar.expert/explorer/testnet/contract/CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW) | [`CBJK…KHZY`](https://stellar.expert/explorer/testnet/contract/CBJKOL7QZBVV4EN7D47XY4WUJZW56SH6K6EQPUVE5CO2JNRWDINRKHZY) | [`GBJL…B2BH`](https://stellar.expert/explorer/testnet/account/GBJLR2Q3BVIKVVVUIADG4UZMOJKSMMDA23M5SCALUWYBF4RD6HBJB2BH) [ca517478…](https://stellar.expert/explorer/testnet/tx/ca517478732db495ddf6022cfc425756db6e0d0ec2863b80ec09cf42aeb8d009) |
+
+**The dollars in these pools are ours.** `node tools/products.mjs --seed` made one account per product, bought its USDC on the testnet DEX and deposited it.
+
+The relayer that settles sMAG7's orders settles these vaults' too (`settleOthers` in `tools/relay.mjs`); anyone else may, as for sMAG7.
+
+## Commands
+
+```bash
+cargo test -p orbit7-index a_vault_of_one_stock    # a one-stock vault beside the seven-stock one
+cargo test -p orbit7-router                        # the router's rules
+node tools/products.mjs                            # every product now: price, pool, lender's price
+```

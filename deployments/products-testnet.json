@@ -1,0 +1,181 @@
+{
+ "network": "testnet",
+ "commit": "3ef9591ddb4e884c2f05811b91a9e48eabbf131b",
+ "guard": "CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG",
+ "wasm": {
+  "index": "ddeffccc16a0113eefa3ced2eda297c0373faa802d3f22256e41f13fe07272ae",
+  "navfeed": "6f8d365af9ed29c29826b43fc2034d736b9b08fa68dc9e3222b8ec73968aac30",
+  "router": "a229f50b6c880dc70de66d9f41000de520b7e252b336a16d38046a6cc4564723"
+ },
+ "products": [
+  {
+   "symbol": "sCLOUD3",
+   "name": "Orbit7 Cloud 3",
+   "title": "Cloud 3",
+   "components": [
+    "MSFT",
+    "AMZN",
+    "GOOGL"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP",
+   "started": "2026-12-23T14:23:20.317Z",
+   "navfeed": "CBPISNXRAJ5P5DIMHUADNBMOY6ZZAFRULSPX2FDFQZCKTHWWPU5V6TRX",
+   "seed": {
+    "account": "GAZ6DXGSOWF54NER7FQ7U7JRWNPKRELX7J3BBTM5V77VEODDBGLQ756U",
+    "usdc": "50000000000",
+    "deposit": "cc15a77a10a4afab290de576ff563e75106e51ac5b36f1cd12c3ed0bacd8affd",
+    "at": "2026-12-23T14:25:50.232Z"
+   }
+  },
+  {
+   "symbol": "sAI4",
+   "name": "Orbit7 AI 4",
+   "title": "AI 4",
+   "components": [
+    "NVDA",
+    "MSFT",
+    "GOOGL",
+    "META"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ",
+   "started": "2026-12-23T14:23:35.401Z",
+   "navfeed": "CC6I7EL45FV2N3TJ4CP3LK6ZGFEORCW5FPW3NZN7F7LGXQSRJQWF47ID",
+   "seed": {
+    "account": "GBE5GSE524XVY5643XS767LQL72OA4X4X4XRYQK7BRAIZGXUESR6VST5",
+    "usdc": "50000000000",
+    "deposit": "9524bcd6623ee01a0708c1c2fb4bd0baff582cca0db3c0426ad9e8d2ac014da9",
+    "at": "2026-12-23T14:26:04.951Z"
+   }
+  },
+  {
+   "symbol": "sAAPL",
+   "name": "Orbit7 Apple",
+   "title": "Apple",
+   "components": [
+    "AAPL"
+   ],
+   "launch_nav": "34231000000",
+   "vault": "CCLZNKYRQAKNECB4AK2POOLCEETEPFDJYCERR7YOKVWHHRIZZSSZOS5B",
+   "started": "2026-12-23T14:23:50.837Z",
+   "navfeed": "CDLXUALYPCFL6TK3CADVNNJ7WVYYIJ3PIMJS3BUGCU74O5Y3CRJNAXAD",
+   "seed": {
+    "account": "GA6KJMEIOHZLCHXFPROELLHCBRAZWX2KYMFGPKO2RXB62GQQ4VR2YU5T",
+    "usdc": "50000000000",
+    "deposit": "5c3a49606da5a7b43a1785f61c84f26d5f3e562159ebc6116b2d527572d1abeb",
+    "at": "2026-12-23T14:26:19.594Z"
+   }
+  },
+  {
+   "symbol": "sMSFT",
+   "name": "Orbit7 Microsoft",
+   "title": "Microsoft",
+   "components": [
+    "MSFT"
+   ],
+   "launch_nav": "45998000000",
+   "vault": "CAMLBHVEK2GK2AZEZEQZ7X6WODGFB4PLVZGTRPOMP5JQ75JAAF7ITBMP",
+   "started": "2026-12-23T14:24:06.260Z",
+   "navfeed": "CAAW42WJRXV62JRUD6JYM4HGZ6OXNLZNFCST3WXR2CAIQIIP4ZJSHQ7T",
+   "seed": {
+    "account": "GB5MRYQWS2DFODBVUCVZEI2BSISAOKNUGEZVII424IJUYJPYI2BXTM6D",
+    "usdc": "50000000000",
+    "deposit": "d1eb69d0a92313a16b36308aec091503d7f5f84eb86f1c8bbb7ed5ca4eded7b2",
+    "at": "2026-12-23T14:26:34.922Z"
+   }
+  },
+  {
+   "symbol": "sNVDA",
+   "name": "Orbit7 Nvidia",
+   "title": "Nvidia",
+   "components": [
+    "NVDA"
+   ],
+   "launch_nav": "13468000000",
+   "vault": "CBBFWB7V3LMSUBUBQYNLBGJ2WU7VS6RYBBULXXYFCBCOGCEHLQGD3HID",
+   "started": "2026-12-23T14:24:19.018Z",
+   "navfeed": "CC2MHGXSPGTADTLRYFQ6Z7NFFQA7OOVWG2MBY244JUZGDRKY7MCVTXRZ",
+   "seed": {
+    "account": "GCKTCSXNHRKTZOD3NT2K3EXRTAAZW4PCFFQCQCLINYERHCGWGCLCTM63",
+    "usdc": "50000000000",
+    "deposit": "a0302def6b36d7c410be2c5de7e71fd0593166d72b2842d8a09d7c13e16090fe",
+    "at": "2026-12-23T14:26:49.539Z"
+   }
+  },
+  {
+   "symbol": "sAMZN",
+   "name": "Orbit7 Amazon",
+   "title": "Amazon",
+   "components": [
+    "AMZN"
+   ],
+   "launch_nav": "27289000000",
+   "vault": "CD55RWX4IQY7NG6BC3VMR2GIGDSGS2HXPZRGVDLD4RX3ADJRBA3E2JGH",
+   "started": "2026-12-23T14:24:34.403Z",
+   "navfeed": "CBRQCXZC5OK2LSGFRMUQJSGGSMUMYKVZKDHB5BP5TXRQBPA67FNQTEPQ",
+   "seed": {
+    "account": "GCME7DZBLIF6SHKVXAUUGMAJVIPMMETNQROCQBSTGZD2U4PNVH5JTUGW",
+    "usdc": "50000000000",
+    "deposit": "6c618209e20b61bd137c1dc84bb9218fa044375edf2e0926e0c3e3edb22f5330",
+    "at": "2026-12-23T14:27:05.309Z"
+   }
+  },
+  {
+   "symbol": "sMETA",
+   "name": "Orbit7 Meta",
+   "title": "Meta",
+   "components": [
+    "META"
+   ],
+   "launch_nav": "73349000000",
+   "vault": "CCGFMMCIFAHVLNNOVD4FTIVS3R7HHPUPBZE2UWPRHTQD3ZQYEBSYVY4G",
+   "started": "2026-12-23T14:24:50.023Z",
+   "navfeed": "CCESV7I2VXDPEOTIHUZSJLEAOF5HZFKC7QEBMVDLGBGGUJW7OX2L55BQ",
+   "seed": {
+    "account": "GADNYICUBTJV7CMNYL7R3RXNMKW2HUYQ2WEOVKH66ZB7E4GFNQRO54XN",
+    "usdc": "50000000000",
+    "deposit": "b8bf9a6a70374078dc0fdc80acd343d465f73d7d98d22bcb6b7adc8c4926085d",
+    "at": "2026-12-23T14:27:20.238Z"
+   }
+  },
+  {
+   "symbol": "sTSLA",
+   "name": "Orbit7 Tesla",
+   "title": "Tesla",
+   "components": [
+    "TSLA"
+   ],
+   "launch_nav": "39111000000",
+   "vault": "CCMN5H4GHPD5FXYW4BMLYSIBJAPNGW4M3Z4QIEV4F2FRWU6KBH7YP7HI",
+   "started": "2026-12-23T14:25:05.333Z",
+   "navfeed": "CDKL5FGPU2AT456Q3PONC7TTFZWLXMDE5ILEUYA7SAVJ6RLQ6K7HOICD",
+   "seed": {
+    "account": "GCY4IRELFFVPZ22EIX7ZKWARLVSXSLVP2OIMRWU3NGJ34LEKYFLV6ADG",
+    "usdc": "50000000000",
+    "deposit": "0aa1eb4b87633f44f5506f9ac6b26b846795f2f4690775cbd60e6210c6aaaac3",
+    "at": "2026-12-23T14:27:35.056Z"
+   }
+  },
+  {
+   "symbol": "sGOOGL",
+   "name": "Orbit7 Alphabet",
+   "title": "Alphabet",
+   "components": [
+    "GOOGL"
+   ],
+   "launch_nav": "28999000000",
+   "vault": "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW",
+   "started": "2026-12-23T14:25:20.899Z",
+   "navfeed": "CBJKOL7QZBVV4EN7D47XY4WUJZW56SH6K6EQPUVE5CO2JNRWDINRKHZY",
+   "seed": {
+    "account": "GBJLR2Q3BVIKVVVUIADG4UZMOJKSMMDA23M5SCALUWYBF4RD6HBJB2BH",
+    "usdc": "50000000000",
+    "deposit": "ca517478732db495ddf6022cfc425756db6e0d0ec2863b80ec09cf42aeb8d009",
+    "at": "2026-12-23T14:27:49.642Z"
+   }
+  }
+ ],
+ "router": "CBPQH3O7M3G3Y4XZ5BDRJUDRFDTJ2CFUJULMJ3SMITDYZ2FSAIKBNDTT",
+ "deployedAt": "2026-12-23T14:25:30.092Z"
+}

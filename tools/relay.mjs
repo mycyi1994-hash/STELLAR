@@ -35,6 +35,7 @@ import { configurationOf, fromNodes, handOver, provable, toNodes } from "./nodes
 import { errorCode } from "./explain.mjs";
 import { applyDue } from "./split.mjs";
 import { client, deployment, send } from "./stellar.mjs";
+import { existsSync, readFileSync } from "node:fs";
 
 /** What each process looks after: its contract in deployments/testnet.json and its source. */
 export const ROLES = {
@@ -45,6 +46,35 @@ export const ROLES = {
 const COVER = 120;
 const MAX_READ_AGE = 15;
 const NODES_EVERY = 600;
+/** The vaults of deployments/products-testnet.json, read once: `[{ symbol, vault }]`, or none. */
+let others;
+export function otherVaults(file = new URL("../deployments/products-testnet.json", import.meta.url)) {
+  if (others) return others;
+  try {
+    others = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).products.filter((p) => p.vault && p.started).map((p) => ({ symbol: p.symbol, vault: p.vault })) : [];
+  } catch {
+    others = [];
+  }
+  return others;
+}
+
+/** Fill the ready orders of the vaults beside sMAG7's: each has a queue of its own. One that fails
+ *  is said and does not hold up the others. `cache` keeps the clients between ticks. */
+export async function settleOthers(d, secret, cache = {}, vaults = otherVaults()) {
+  const out = [];
+  for (const p of vaults) {
+    try {
+      const vault = (cache[p.vault] ??= await client(d, p.vault, secret));
+      if (!(await vault.queue()).result.length) continue;
+      const tx = await vault.settle({ max: 10 });
+      if (tx.result > 0) out.push(`${p.symbol} settled ${tx.result} ${(await send(tx)).slice(0, 10)}`);
+    } catch (e) {
+      out.push(`${p.symbol} FAILED ${short(e)}`);
+    }
+  }
+  return out.join("; ") || null;
+}
+
 const WAITING = { 4: "market closed", 5: "stale price", 9: "sources disagree", 19: "USDC off peg", 23: "split unclear", 24: "not trading", 90: "NAV too large to compute" };
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -211,6 +241,8 @@ async function main() {
     return `${waiting} waiting${why ? ` (${WAITING[why] ?? why})` : ""}`;
   }
 
+  const settleProducts = () => settleOthers(d, secret, c);
+
   /** One tick; returns how many seconds to wait before the next one. */
   async function tick() {
     const out = [];
@@ -228,6 +260,7 @@ async function main() {
       await run("nodes", () => followNodes(role));
       await run("splits", splits);
       if (role === "primary") await run("settle", settle);
+      if (role === "primary") await run("products", settleProducts);
     }
     log(out.join(" | "));
     // Closed: a heartbeat every 5 minutes, and one a second after the next open. The feed counts the

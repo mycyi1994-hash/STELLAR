@@ -21,6 +21,12 @@ const LATER = [
   { commit: "955f3a37042fa231e07565865874b12f278a22a2", wasm: "orbit7_navfeed", as: "orbit7_navfeed_3" },
   // The stand-in that reports a test token's share ratio to the Share pool's NavFeed (23 Dec 2026).
   { commit: "7fe1d39dd6491462f1565d5d6fd2d150feea9526", wasm: "orbit7_test_ratio", as: "orbit7_test_ratio" },
+  // BinPool, the sMAG7 / USDC pool (23 Dec 2026).
+  { commit: "5a0b24bd3182a4788def88fbb7aacaeb424aedd3", wasm: "orbit7_pool", as: "orbit7_pool" },
+  // The vault that names its own token, one for each basket and single stock beside sMAG7, and the
+  // router over their feeds (23 Dec 2026). Their NavFeeds are NavFeed 3.
+  { commit: "3ef9591ddb4e884c2f05811b91a9e48eabbf131b", wasm: "orbit7_index", as: "orbit7_index_2" },
+  { commit: "3ef9591ddb4e884c2f05811b91a9e48eabbf131b", wasm: "orbit7_router", as: "orbit7_router" },
 ];
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
@@ -29,22 +35,27 @@ const version = execFileSync("stellar", ["version"], { encoding: "utf8" });
 if (!/^stellar 30\.0\.1\b/m.test(version)) throw new Error("use the Stellar CLI 30.0.1");
 const build = (cwd, only = []) => run("stellar", ["contract", "build", "--locked", "--optimize=false", ...only], cwd);
 const wasms = "target/wasm32v1-none/release";
-/** Build `commit` in a worktree of its own and hand each binary to `keep`. */
+/** Build `commit` in a worktree of its own and hand each binary to `keep`. `only` is the arguments
+ *  of one build, or a list of them for several packages of the same commit. */
 const at = (commit, only, keep) => {
   const tree = `target/at-${commit.slice(0, 7)}`;
   rmSync(tree, { recursive: true, force: true });
   run("git", ["worktree", "prune"]);
   run("git", ["worktree", "add", "--detach", tree, commit]);
-  build(tree, only);
+  for (const one of Array.isArray(only[0]) ? only : [only]) build(tree, one);
   mkdirSync(wasms, { recursive: true });
   for (const f of readdirSync(`${tree}/${wasms}`).filter((f) => /^orbit7_\w+\.wasm$/.test(f))) keep(`${tree}/${wasms}/${f}`, f);
   run("git", ["worktree", "remove", "--force", tree]);
 };
 if (!COMMIT) build(".");
 else at(COMMIT, [], (from, f) => copyFileSync(from, `${wasms}/${f}`));
-for (const l of LATER) {
-  rmSync(`${wasms}/${l.as}.wasm`, { force: true });
-  at(l.commit, ["--package", l.wasm.replaceAll("_", "-")], (from, f) => f === `${l.wasm}.wasm` && copyFileSync(from, `${wasms}/${l.as}.wasm`));
-  if (!existsSync(`${wasms}/${l.as}.wasm`)) throw new Error(`${l.commit.slice(0, 7)} built no ${l.wasm}.wasm`);
+// One worktree a commit, however many of its contracts were deployed from it.
+for (const commit of new Set(LATER.map((l) => l.commit))) {
+  const from = LATER.filter((l) => l.commit === commit);
+  for (const l of from) rmSync(`${wasms}/${l.as}.wasm`, { force: true });
+  at(commit, from.map((l) => ["--package", l.wasm.replaceAll("_", "-")]), (file, f) => {
+    for (const l of from) if (f === `${l.wasm}.wasm`) copyFileSync(file, `${wasms}/${l.as}.wasm`);
+  });
+  for (const l of from) if (!existsSync(`${wasms}/${l.as}.wasm`)) throw new Error(`${commit.slice(0, 7)} built no ${l.wasm}.wasm`);
 }
 if (COMMIT) build(".", ["--package", "orbit7-lender"]);

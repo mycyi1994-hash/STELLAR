@@ -227,5 +227,43 @@ if (byHash && blend?.strict?.navfeed) {
   const built = local ? sha(local) === code : !process.env.CI;
   line(built && (await one.guard()).result === d.contracts.strictGuard && a.result?.price === b.result?.price, `NavFeed 3.0.0 deployed by its published hash ${byHash}  ${code.slice(0, 16)}: ${a.result ? usd(a.result.price) : "no price now"}, as the strict pool's feed`);
 }
+const built = (name) => new URL(`../target/wasm32v1-none/release/${name}.wasm`, import.meta.url);
+/** The contract runs the binary `name`: compared when it was built here, and required in CI. */
+const runs = async (id, name) => {
+  const local = read(built(name));
+  const code = sha(await server.getContractWasmByContractId(id));
+  return { ok: local ? sha(local) === code : !process.env.CI, code };
+};
+const binpool = json("pool-testnet.json");
+if (binpool?.pool) {
+  // The sMAG7 / USDC pool: BinPool as its commit builds it, on this vault's token, read against the
+  // feed the sMAG7 Blend pool reads.
+  const pool = await client(d, binpool.pool);
+  const [bin, cfg, info] = [await runs(binpool.pool, "orbit7_pool"), (await pool.config()).result, (await pool.info()).result];
+  line(bin.ok && cfg.token_x === d.contracts.vault && cfg.token_y === d.contracts.usd && cfg.feed === blend?.navfeed,
+    `BinPool ${binpool.pool}  ${bin.code.slice(0, 16)}: sMAG7 / USDC at $${(Number(info.price) / 1e18).toFixed(2)} in bin ${info.active}, ${(Number(info.x) / 1e7).toFixed(2)} sMAG7 and $${(Number(info.y) / 1e7).toFixed(0)} in it`);
+}
+const more = json("products-testnet.json");
+if (more?.products?.length) {
+  // The vaults beside sMAG7's: each the vault that names its own token, over the same guard, under
+  // its own name, and priced for a lender by a NavFeed of its own. Then the router over those feeds.
+  const wrong = [];
+  for (const e of more.products) {
+    const vault = await client(d, e.vault);
+    const [v, f, cfg, of] = await Promise.all([runs(e.vault, "orbit7_index_2"), runs(e.navfeed, "orbit7_navfeed_3"), vault.config(), (await client(d, e.navfeed)).vault()]);
+    const same = cfg.result.guard === d.contracts.guard && cfg.result.symbol === e.symbol && JSON.stringify(cfg.result.components) === JSON.stringify(e.components) && of.result === e.vault;
+    if (!v.ok || !f.ok || !same) wrong.push(e.symbol);
+  }
+  line(!wrong.length, `${more.products.length} vaults beside sMAG7's (${more.products.map((e) => e.symbol).join(" ")}): each the vault that names its token, over this guard, with a NavFeed of its own${wrong.length ? `; not ${wrong.join(" ")}` : ""}`);
+  if (more.router) {
+    const router = await client(d, more.router);
+    const [bin, routes] = [await runs(more.router, "orbit7_router"), (await router.routes()).result];
+    const listed = more.products.every((e) => routes.some((r) => r.token === e.vault && r.feed === e.navfeed));
+    const first = more.products[0];
+    const [x, y] = await Promise.all([router, await client(d, first.navfeed)].map((c) => c.lastprice({ asset: { tag: "Stellar", values: [first.vault] } })));
+    line(bin.ok && listed && (x.result?.price ?? null) === (y.result?.price ?? null),
+      `FeedRouter ${more.router}  ${bin.code.slice(0, 16)}: ${routes.length} tokens, each asked of its own feed (${first.symbol}: ${x.result ? usd(x.result.price) : "no price now"})`);
+  }
+}
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);
