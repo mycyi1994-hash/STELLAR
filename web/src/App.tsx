@@ -18,6 +18,7 @@ import { readBuyPreset } from "./buyPreset";
 import { Position, PriceView, Stats, Stocks } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
+import { LiquidityTab } from "./liquidity";
 import { Onboard, OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
 import { ThemeToggle } from "./theme";
@@ -55,11 +56,13 @@ const tabOf = (h: string): Tab => {
  * address bar, the highlighted tab and the page agree. Guard's, Build's and Index's sub-routes are left to them. */
 function canonRoute() {
   const h = location.hash, t = tabOf(h);
-  if (h !== `#${t}` && !/^#(market|guard)\//.test(h) && h !== "#build/loan") history.replaceState(history.state, "", `#${t}`);
+  if (h !== `#${t}` && !/^#(market|guard)\//.test(h) && h !== "#build/loan" && h !== "#pool/liquidity") history.replaceState(history.state, "", `#${t}`);
 }
 
 export function App() {
   const [tab, setTabState] = useState<Tab>(() => tabOf(location.hash));
+  // Earn's second product has a route of its own under the tab.
+  const [liquidity, setLiquidity] = useState(() => location.hash === "#pool/liquidity");
   useLayoutEffect(canonRoute, []);
   const [m, setM] = useState<Market | null>(null);
   const [mErr, setMErr] = useState<string | null>(null);
@@ -114,6 +117,7 @@ export function App() {
 
   const setTab = useCallback((t: Tab) => {
     setTabState(t);
+    setLiquidity(false); // a tab opens on its own first page
     if (t === "market") setFocus(null); // tapping Market again returns to the index
     setSideLock(null);
     // A new history entry per tab, so the browser's and Android's Back step through the tabs
@@ -125,6 +129,7 @@ export function App() {
     const on = () => {
       canonRoute();
       setTabState(tabOf(location.hash));
+      setLiquidity(location.hash === "#pool/liquidity");
       window.scrollTo(0, 0);
     };
     addEventListener("hashchange", on);
@@ -433,7 +438,9 @@ export function App() {
               <PortfolioWelcome m={m}>{onboard}</PortfolioWelcome>
             ))}
           {tab === "guard" && <GuardTab m={m} g={g} hist={hist} now={now} />}
-          {tab === "pool" && <PoolTab m={m} me={me ?? null} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard} />}
+          {tab === "pool" && (liquidity
+            ? <LiquidityTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
+            : <PoolTab m={m} me={me ?? null} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard} />)}
         </main>
       )}
 

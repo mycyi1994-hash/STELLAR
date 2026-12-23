@@ -8,6 +8,7 @@ import { CalendarClock, Coins, FingerprintPattern, Hourglass, LoaderCircle, Minu
 import { saved, type Account } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
+import { EarnNav } from "./EarnNav";
 import { CAP_BPS, Toast, money, pctText } from "./lib";
 import { equation, exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
 
@@ -24,7 +25,8 @@ type Status = { cls: string; text: string };
 function PoolHead({ status }: { status: Status | null }) {
   return (
     <header className="pl-head">
-      <h1>Liquidity pool</h1>
+      <h1>Earn</h1>
+      <EarnNav at="vault" />
       {status ? <span className={`pl-status ${status.cls}`} role="status"><i aria-hidden />{status.text}</span> : <span className="pl-status pl-status-sk sk" aria-hidden />}
     </header>
   );

@@ -155,6 +155,18 @@ test("every tab renders from the contracts", async ({ page }) => {
 
   await tab(page, "Earn");
   await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();
+  // Earn's two products: the USDC vault, and the sMAG7 / USDC pool with its liquidity in bins.
+  await expect(page.locator(".earn-nav a")).toHaveText(["USDC vault", "sMAG7 / USDC pool"]);
+  await page.click('.earn-nav a:has-text("sMAG7 / USDC pool")');
+  await expect(page).toHaveURL(/#pool\/liquidity$/);
+  await expect(page.locator(".pl-price b")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 30_000 });
+  // every bin the contract returned is a block: thirty each side of the active one, and that one
+  await expect(page.locator(".lq-blocks .lq-bar")).toHaveCount(61);
+  expect(await page.locator(".lq-blocks .lq-bar.x").count()).toBe(30);
+  await expect(page.locator(".lq-stats dd").nth(1)).toHaveText(/^\$[\d,]+\.\d\d$/);
+  await expect(page.locator(".pl-start .cta")).toHaveText("Continue with passkey");
+  await page.click('.earn-nav a:has-text("USDC vault")');
+  await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();
 
   await tab(page, "Portfolio");
   await expect(page.locator(".onboard .cta")).toBeVisible();
