@@ -19,6 +19,9 @@
 // build.mjs (calls.json), and the answer is read with the few XDR types it is made of.
 import CALLS from "./calls.json" with { type: "json" };
 
+/** The token a command-line run may use: only when it was asked to start jobs (run.mjs --start). */
+export const tokenFor = (argv, env) => (argv.includes("--start") ? env.GH_TOKEN || undefined : undefined);
+
 /** Seconds without a confirmation before a source counts as stopped: tools/watchdog.mjs has the same. */
 export const STALE_AFTER = 900;
 const WORKFLOW = "relayer.yml";

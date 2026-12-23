@@ -1,8 +1,9 @@
 // A loan on the strict pool by an account made for this one run: it buys test AAPL from the test
 // issuer's offer on the Stellar DEX (tools/blend.mjs --offer), posts it to Blend and borrows test
-// USDC, with Chainlink's newest signed prices in the same transaction. Outside regular hours the
-// strict guard has no price, Blend refuses, and nothing is sent for the loan. Nothing of the
-// visitor's own is touched and the key is not kept.
+// USDC, with Chainlink's newest signed prices in the same transaction, then pays the USDC back.
+// Outside regular hours the strict guard has no price, Blend refuses, and nothing is sent for the
+// loan. Nothing of the visitor's own is touched. The key is not kept: the test AAPL stays posted,
+// with the few millionths of a dollar of interest that the repayment did not cover.
 import { Asset, Keypair, Operation, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import blend from "../../deployments/blend-testnet.json";
 import { blendUsdc, hashOf, submitClassic, type Writers } from "./account";
@@ -21,7 +22,7 @@ export const LOAN = {
 
 /** How the loan ended: sent, or refused before anything was sent, with the strict guard's code. */
 export type Outcome = { kind: "lent"; hash: string } | { kind: "refused"; reason: number };
-export type Progress = { account?: string; bought?: string; outcome?: Outcome };
+export type Progress = { account?: string; bought?: string; outcome?: Outcome; repaid?: string };
 
 /** What the strict pool's oracle says the test stock is worth now (8 decimals), or null: no loan. */
 export async function loanPrice(): Promise<bigint | null> {
@@ -93,5 +94,10 @@ export async function runLoan(on: (p: Progress) => void): Promise<void> {
     on({ account: me, bought, outcome: { kind: "refused", reason: v.reason } });
     return;
   }
-  on({ account: me, bought, outcome: { kind: "lent", hash: hashOf(await tx.signAndSend()) } });
+  const outcome: Outcome = { kind: "lent", hash: hashOf(await tx.signAndSend()) };
+  on({ account: me, bought, outcome });
+  // Paid back at once, so that the pool's test USDC is there for the next run.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const back = await (pool as any).submit({ ...args, requests: [{ request_type: 5, address: blend.blend.USDC, amount: LOAN.borrowed * D7 }] });
+  on({ account: me, bought, outcome, repaid: hashOf(await padAssembled(back).signAndSend()) });
 }

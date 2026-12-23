@@ -58,7 +58,7 @@ function State({ v, down, shut = false }: { v: Verdict | null; down: boolean; sh
 /** Why the strict guard has no price, in a few words. Outside regular hours it never has one. */
 function strictWhy(reason: number, now: number) {
   if (reason === 4) return "US market closed.";
-  if (!regularHours(now)) return "Prices 09:30 to 16:00 New York only.";
+  if (!regularHours(now)) return "Prices in regular New York hours only.";
   if (reason === 9) return "The two signed prices are too far apart.";
   if (reason === 19) return "USDC is off $1.";
   return "Waiting for two signed prices.";
@@ -83,7 +83,7 @@ function Strict() {
       <p className="gm-note">Two signed prices must agree. No unsigned source can let a price through.</p>
       {STRICT_POOL && (
         <a className="text-link" href="#build/loan">
-          Run a loan against test AAPL at this price <ArrowRight size={15} aria-hidden />
+          Try a loan against test AAPL on this guard <ArrowRight size={15} aria-hidden />
         </a>
       )}
     </div>

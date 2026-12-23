@@ -66,7 +66,7 @@ const RATIO = "target/wasm32v1-none/release/orbit7_test_ratio.wasm";
 const XLM = Asset.native().contractId(Networks.TESTNET);
 // The issuer's standing offer: test XLM for one test AAPL, and how many are on offer at a time.
 // Friendbot gives a new account 10,000 XLM, so two cost it little and leave the rest for fees.
-const OFFER = { price: "100", amount: "500" };
+const OFFER = { price: "100", amount: "100000" };
 
 const d = deployment();
 const server = serverFor(d.rpcUrl);

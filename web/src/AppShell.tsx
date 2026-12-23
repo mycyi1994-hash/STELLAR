@@ -20,8 +20,8 @@ export function AppShell() {
   const tab = current();
   const items = (demo: boolean) => TABS.map((t) => (
     <Fragment key={t.id}>
-    {demo && t.id === "guard" && <span className="tabs-for" aria-hidden>For lenders</span>}
-    {demo && t.id === "market" && <span className="tabs-demo" aria-hidden>Demo app</span>}
+    {demo && t.id === "guard" && <span className="tabs-for">For lenders</span>}
+    {demo && t.id === "market" && <span className="tabs-demo">Demo app</span>}
     <button aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => { location.hash = t.id; }}>
       {t.icon}
       <span>{t.label}</span>

@@ -207,9 +207,8 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
   expect(errors).toEqual([]);
 });
 
-// Stellar Wallets Kit with Freighter. The extension itself is replaced by a stand-in that answers
-// Freighter's page messages (the protocol of @stellar/freighter-api) and signs with a fresh testnet
-// key here in the test; everything else (the kit, its wallet picker, the app) is the real thing.
+// Build's "Try the loan", pressed: an account made by the page buys test AAPL and asks the strict
+// pool for test USDC. What must follow depends on the hour, so the test asks the strict guard first.
 test("the strict pool's loan runs from Build: lent while the strict guard has a price, refused without one", async ({ page }) => {
   test.skip(!TRADE, TRADE_SKIP);
   const errors = watchErrors(page);
@@ -234,22 +233,36 @@ test("the strict pool's loan runs from Build: lent while the strict guard has a 
     return;
   }
   const lent = /\bok\b/.test((await rows.nth(2).getAttribute("class")) ?? "");
+  const went = lent
+    ? `the strict pool lent to ${account}: ${await rows.nth(2).locator("a").getAttribute("href")}`
+    : `the strict pool refused ${account} (${(await rows.nth(2).locator(".bd-done").innerText()).replace(/\s+/g, " ")}); the strict guard's reason before the run was ${before}`;
+  test.info().annotations.push({ type: "strict loan", description: went });
+  console.log(`::notice title=Build's loan on the strict pool::${went}`);
   // With a price before the run, Blend must have lent. Without one it may still have: the loan
   // carries Chainlink's newest reports, which is what a stale feed lacks.
   if (before === 0) expect(lent).toBe(true);
   const positions = (await (await read(blend.strict.pool)).get_positions({ address: account })).result as { collateral: Map<number, bigint>; liabilities: Map<number, bigint> };
   const sum = (m: Map<number, bigint>) => [...new Map(m).values()].reduce((a, b) => a + b, 0n);
   if (lent) {
+    // Lent, and paid back in the next transaction. The read above may fall on either side of the
+    // repayment, so it is made again after it: the test AAPL stays posted, and of the 100 USDC
+    // only the interest of those seconds is still owed.
     await expect(rows.nth(2).locator("a")).toHaveAttribute("href", /tx\/[0-9a-f]{64}$/);
-    expect(sum(positions.collateral)).toBeGreaterThan(0n);
-    expect(sum(positions.liabilities)).toBeGreaterThan(0n);
+    await expect(rows.nth(3).locator("a")).toHaveAttribute("href", /tx\/[0-9a-f]{64}$/, { timeout: 120_000 });
+    const after = (await (await read(blend.strict.pool)).get_positions({ address: account })).result as typeof positions;
+    expect(sum(after.collateral)).toBeGreaterThan(0n);
+    expect(sum(after.liabilities)).toBeLessThan(100_000n);
   } else {
-    await expect(rows.nth(2).locator(".bd-done")).toHaveText(/^Refused · (Error \d+ · \w+|no price)$/);
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(2).locator(".bd-done")).toHaveText(/^Refused · no price( · Error \d+ · \w+)?$/);
     expect(sum(positions.collateral) + sum(positions.liabilities)).toBe(0n);
   }
   expect(errors.filter((e) => !/429|50\d|CORS|ERR_FAILED/.test(e))).toEqual([]);
 });
 
+// Stellar Wallets Kit with Freighter. The extension itself is replaced by a stand-in that answers
+// Freighter's page messages (the protocol of @stellar/freighter-api) and signs with a fresh testnet
+// key here in the test; everything else (the kit, its wallet picker, the app) is the real thing.
 test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets USDC and trades", async ({ page }) => {
   test.skip(!TRADE, TRADE_SKIP);
   const errors = watchErrors(page);

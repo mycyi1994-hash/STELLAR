@@ -356,8 +356,8 @@ export function App() {
         <nav className="tabs" aria-label="Sections">
           {TABS.map((t) => (
             <Fragment key={t.id}>
-              {t.id === "guard" && <span className="tabs-for" aria-hidden>For lenders</span>}
-              {t.id === "market" && <span className="tabs-demo" aria-hidden>Demo app</span>}
+              {t.id === "guard" && <span className="tabs-for">For lenders</span>}
+              {t.id === "market" && <span className="tabs-demo">Demo app</span>}
               <button aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
                 {t.icon}
                 <span>{t.label}</span>

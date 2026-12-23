@@ -278,7 +278,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 }
 
 @media (max-width: 1080px) and (min-width: 901px) {
-  .tabs-for { display: none; }
+  .tabs-demo { margin-left: 4px; padding-left: 10px; }
   .tabs button svg { display: none; }
   .tabs button { padding: 0 9px; }
 }

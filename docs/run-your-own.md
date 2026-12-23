@@ -39,7 +39,7 @@ Your two watcher keys are also the ones that can announce a split ratio (`npm ru
 
 ## A timer outside GitHub
 
-Our three posters are GitHub Actions jobs that queue their own successors and restart each other. If all three are gone, only a schedule brings them back, and GitHub starts scheduled runs when it has room: from 19 to 21 Dec 2026 the watchdog's were 2 to 10 hours apart. [`tools/timer`](../tools/timer/timer.mjs) is the same check on a clock that keeps time. Every five minutes it reads from the chain when each source was last confirmed. For one that stopped, and has no job running or waiting, it starts the job. It holds no Stellar key and posts no price; its one secret is a GitHub token that may read and start this repository's Actions runs. It has no dependency, so it runs as a Cloudflare Worker on the free plan:
+Our three posters are GitHub Actions jobs that queue their own successors and restart each other. If all three are gone, only a schedule brings them back, and GitHub starts scheduled runs when it has room: from 19 to 21 Dec 2026 the watchdog's were 2 to 10 hours apart. [`tools/timer`](../tools/timer/timer.mjs) is the same check on a clock that keeps time. Every five minutes it reads from the chain when each source was last confirmed. For one that stopped, and has no job running or waiting, it starts the job. It holds no Stellar key and posts no price; its one secret is a GitHub token that may read and start this repository's Actions runs. We do not run it ourselves yet ([what keeps running](freeze.md#what-keeps-running)). It has no dependency, so it runs as a Cloudflare Worker on the free plan:
 
 ```sh
 cd tools/timer
@@ -47,7 +47,7 @@ npx wrangler deploy                # signs you in to Cloudflare the first time
 npx wrangler secret put GH_TOKEN   # a fine-grained token: this repository, Actions read and write, nothing else
 ```
 
-or on any machine with Node: `GH_TOKEN=... node tools/timer/run.mjs --loop`. Without the token it starts nothing and says what it would: `npm run timer`. It still needs GitHub to run the jobs it starts. For a poster that runs elsewhere, start one of the three processes above on a machine of yours, with that source's key.
+or on any machine with Node: `GH_TOKEN=... node tools/timer/run.mjs --start --loop`. `npm run timer` is one look that starts nothing and says what it would start, whatever token is in the shell. It still needs GitHub to run the jobs it starts. For a poster that runs elsewhere, start one of the three processes above on a machine of yours, with that source's key.
 
 ## Watch for
 

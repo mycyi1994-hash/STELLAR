@@ -26,7 +26,7 @@ npm run moments
 | 30 s | Open the [app](https://mycyi1994-hash.github.io/STELLAR/) | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
 | 30 s | On the same page, **Fake a price** | The same report with one cent added: the nodes did not sign that |
 | 1 min | [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof) | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
-| 1 min | [Build → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) | A throwaway test account borrows from the Blend pool on the strict guard. In regular New York hours it gets the loan; outside them Blend refuses, with the guard's reason |
+| 1 min | [Build → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) | A throwaway test account asks the Blend pool on the strict guard for a loan. Outside regular New York hours Blend refuses, with the guard's reason; with a price it lends and the account pays back ([what has been seen](docs/blend.md#at-the-strict-guards-price)) |
 | 2 min | [Practice](https://mycyi1994-hash.github.io/STELLAR/#demo) | Buy, borrow, repay and sell with pretend money. Nothing is sent, no wallet |
 | 1 min | `npm ci && npm run moments` | Nine real moments, each judged by the contract with the signatures of that day |
 | 2 min | `npm run demo`, while the market is open | A new testnet account buys and sells $100 of the demo index, with a link for every transaction |
@@ -53,7 +53,7 @@ There are two guards, the same code. With real money a lender should ask the str
 
 The same call prices XLM, BTC, ETH and USDC from the oracles Stellar already has (Chainlink's price or RedStone's, if another of the three agrees), with [no poster of ours](docs/contracts.md#the-guard-over-stellars-own-oracles).
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 178 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.2.tgz`.
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 178 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.2.tgz`. Earlier versions ask a [replaced guard](docs/contracts.md#the-guard-over-stellars-own-oracles) for XLM, BTC, ETH and USDC.
 
 ## Does it work?
 

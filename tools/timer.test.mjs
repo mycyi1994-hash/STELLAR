@@ -8,7 +8,7 @@ import { ROLES } from "./relay.mjs";
 import { deployment } from "./stellar.mjs";
 import { STALE_AFTER as WATCHDOG } from "./watchdog.mjs";
 import { calls } from "./timer/build.mjs";
-import { STALE_AFTER, scval, stale, tick } from "./timer/timer.mjs";
+import { STALE_AFTER, scval, stale, tick, tokenFor } from "./timer/timer.mjs";
 
 const CALLS = JSON.parse(readFileSync(new URL("./timer/calls.json", import.meta.url), "utf8"));
 const NOW = 1_800_000_000;
@@ -122,4 +122,13 @@ test("its three calls are of this deployment, and each only reads the quotes of 
     assert.equal(tx.source, "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF");
     assert.deepEqual([tx.signatures.length, tx.timeBounds.maxTime], [0, "0"]);
   }
+});
+
+test("from the command line a token is used only when asked to start jobs", () => {
+  const env = { GH_TOKEN: "a token that happens to be in the shell" };
+  assert.equal(tokenFor(["node", "run.mjs"], env), undefined);
+  assert.equal(tokenFor(["node", "run.mjs", "--loop"], env), undefined);
+  assert.equal(tokenFor(["node", "run.mjs", "--start"], env), env.GH_TOKEN);
+  assert.equal(tokenFor(["node", "run.mjs", "--start"], {}), undefined);
+  assert.equal(tokenFor(["node", "run.mjs", "--start"], { GH_TOKEN: "" }), undefined);
 });

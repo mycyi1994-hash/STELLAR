@@ -66,9 +66,9 @@
   "offer": {
    "id": "1416788",
    "xlmEach": 100,
-   "amount": "500.0000000",
-   "tx": "1e4edb296568eb68ecadef6a70ab268e173ea4af9b03394010ced4e60222d6df",
-   "at": "2026-12-23T02:14:38.923Z"
+   "amount": "100000.0000000",
+   "tx": "2ab11a1284739fe0c3cef0723e6f8a495c30dcb2c00323992c4992db12d2db7e",
+   "at": "2026-12-23T02:57:53.486Z"
   }
  },
  "open": {
@@ -76,7 +76,12 @@
    {
     "guard": "CAFSLUXPAKRHTKBKJMWSDQZGLJFNVWJN6VRMCPK3DEBVOJIYUOABL4SK",
     "navfeed": "CBMO6CMFNYDZBQYT5QNTLNGWVMNS3P6JJFSXXPJYZSC7DWEN5IQNMORW",
-    "pool": "CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4"
+    "pool": "CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4",
+    "frozen": {
+     "tx": "8f5fe859d0a3e9a435fb7632f4d4b2e9a66310786375c87774ed96d2cb5f848a",
+     "at": "2026-12-23T02:58:42Z",
+     "status": 4
+    }
    }
   ],
   "guard": "CCGQKRHWRRWWTCLU3FHRNUBY7SP4HLQXY7AX7GGN6NMPOKBHPTSZTCM2",
@@ -518,6 +523,12 @@
     ],
     "supply": []
    }
+  },
+  "earlier": {
+   "at": "2026-12-23T01:53:37Z",
+   "account": "GCBE4FMQWCBAEBBWXCBEATAVZSVVANDKW2MULRY7GO27IWEVTMFBZOA3",
+   "received": "eeb56714fa203d459e8e015a89d7aa123fa9bb0a0b2d308c41e77a982d7b7738",
+   "note": "the first run of --share --demo: it stopped at the refused loan, which the script did not yet recognise as Blend's refusal. Its 2 AAPLshare and its loan stay in the pool"
   }
  }
 }
