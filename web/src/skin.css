@@ -243,3 +243,64 @@
   .app .mx-row { grid-template-columns: 40px 56px minmax(0, 1fr) 48px; gap: 12px; }
   .app[data-tab="market"] .mk .stocks.has-w.mine .stock { grid-template-columns: 40px 56px auto minmax(40px, 1fr) minmax(84px, auto); }
 }
+
+/* ---- Portfolio: what is held, card by card ---- */
+.donut { position: relative; display: inline-grid; place-items: center; flex: none; }
+.donut svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.donut circle { fill: none; stroke-width: 12; }
+.donut .donut-bg { stroke: var(--sunk); }
+.donut-mid { position: relative; display: grid; place-items: center; }
+.donut-n { font-size: 36px; font-weight: 800; letter-spacing: -.03em; }
+.app .pfc { display: grid; gap: 20px; }
+.app .pfc-head { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+.app .pfc-head > img { flex: none; }
+.app .pfc-name { font-size: 19px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app .pfc-num { margin-left: auto; display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app .pfc-num > b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; }
+.app .pfc-ret { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.app .pfc-ret.up { color: var(--green-ink); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.app .pfc-ret.down { color: var(--red); background: color-mix(in srgb, var(--red) 11%, transparent); }
+[data-theme="light"] .app .pfc-ret.up { color: #08714f; }
+.app .pfc-go { display: inline-grid; flex: none; color: var(--muted); }
+.app .pfc-head:hover .pfc-go, .app a.pfc-go:hover { color: var(--accent-ink); }
+.app .pfc-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app .pfc-body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 32px; }
+.app .pfc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 32px; }
+.app .pfc-list.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app .pfc-list li { display: grid; grid-template-columns: 30px 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; font-variant-numeric: tabular-nums; }
+.app .pfc-list li > b { font-size: 15px; font-weight: 700; }
+.app .pfc-list li > span { font-size: 15px; font-weight: 500; }
+.app .pfc-list.mine li { grid-template-columns: 30px 52px 58px minmax(36px, 1fr) auto; gap: 12px; }
+.app .pfc-usd { margin-left: auto; text-align: right; }
+.app .pfc-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.app .pfc-rows { list-style: none; margin: -6px 0; padding: 0; display: grid; }
+.app .pfc-rows li + li { border-top: 1px solid var(--hair); }
+.app .pfc-rows a { display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.app .pfc-rows a > b { font-size: 16px; font-weight: 700; white-space: nowrap; }
+.app .pfc-rows a > span { font-size: 15px; font-weight: 500; white-space: nowrap; }
+.app .pfc-ico { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--c, var(--accent)) 16%, transparent); color: color-mix(in srgb, var(--c, var(--accent)) 70%, var(--text)); }
+.app .pfc-pair { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.app .pfc-two { display: inline-flex; gap: 2px; width: 64px; height: 8px; }
+.app .pfc-two i { display: block; min-width: 3px; border-radius: 4px; background: var(--accent); }
+.app .pfc-two i + i { background: color-mix(in srgb, var(--text) 70%, transparent); }
+.app .pfc-debts { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
+.app .pfc-debts li + li { padding-top: 20px; border-top: 1px solid var(--hair); }
+.app .pfc-debts a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.app .pfc-posted { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.app .pfc-coll { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.app .pfc-coll b { font-size: 15px; font-weight: 700; }
+.app .pfc-coll span { font-size: 15px; font-weight: 500; }
+.app .pfc-owed b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; color: var(--red); }
+.app .pfc-meter { display: block; height: 10px; border-radius: 5px; background: var(--sunk); overflow: hidden; }
+.app .pfc-meter i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
+.app .pfc-meter.hot i { background: var(--red); }
+.app .pfc-limit { font-size: 15px; font-weight: 500; text-align: right; white-space: nowrap; }
+.app .pfc-limit b { font-weight: 800; }
+.app .pfc-mine .mx-rename input { height: 36px; font-size: 16px; }
+@media (max-width: 700px) {
+  .app .pfc-body { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 18px; }
+  .app .pfc-list, .app .pfc-list.two { width: 100%; grid-template-columns: minmax(0, 1fr); }
+  .app .pfc-num { flex-direction: column; align-items: flex-end; gap: 4px; }
+  .app .pfc-pair { display: none; }
+  .app .pfc-head .pfc-tag { display: none; }
+}

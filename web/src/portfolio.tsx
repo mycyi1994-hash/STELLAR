@@ -8,15 +8,19 @@ import type { Account } from "./account";
 import { ActivityLog, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
 import { Toast, age, nyTime, pctText, short } from "./lib";
 import { Avatar, Head } from "./ui";
-import { BRAND, Badge, Qr } from "./viz";
+import { Badge, Logos, Qr } from "./viz";
 import { Orbit } from "./Orbit";
 import { LAUNCH, gapLimit } from "./lib";
 import { isClosed, marketNotice } from "./marketStatus";
 import { Borrow, onBlend } from "./borrow";
-import { ProductHolding, useProductHoldings } from "./productTrade";
+import { useBasketMarkets, useProductHoldings } from "./productTrade";
+import { useMyMix } from "./mine";
+import { BasketCard, type Debt, EarnCard, LoansCard, MineCard, StocksCard, useProductLimit } from "./pfCards";
 import { NEW_SHAPE, Part, Row, Shape, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
 
 const P8 = 100_000_000n;
+/** Under a cent is not a position: a repaid loan and an emptied bin leave slivers. */
+const DUST = 100_000n;
 
 /** Profit and loss on sMAG7 from your fills, when every fill since launch is still on the RPC. */
 export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint, posted = 0n) {
@@ -149,6 +153,15 @@ export function Portfolio(p: {
   const waitBlend = !known && recall(me.address)?.shape.borrow === "loan";
   // The baskets' and single stocks' tokens: counted in the total once their read is in.
   const others = useProductHoldings(me.address);
+  // Our baskets held are drawn by the stocks they follow, which their vaults say; one's own basket
+  // takes its stocks' tokens into its card, and the rest are the single stocks.
+  const { mix } = useMyMix(me.address);
+  const rows = others?.rows ?? [];
+  const basketRows = rows.filter((x) => x.p.components.length > 1);
+  const baskets = useBasketMarkets(basketRows.length > 0);
+  const stockRows = rows.filter((x) => x.p.components.length === 1 && !mix?.parts.some((y) => y.p.vault === x.p.vault));
+  const postedRows = rows.filter((x) => x.posted > 0n);
+  const productLimit = useProductLimit(me.address, postedRows.map((x) => x.p));
   const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), others?.debt ?? 0n) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
@@ -174,6 +187,17 @@ export function Portfolio(p: {
     });
   }, [me.address, total, shapeKey, h, loan, log, rowsCount, daysCount]);
 
+  // What is owed, pool by pool, with what backs it: Blend's own figures.
+  const debts: Debt[] = [];
+  if (loan && loan.debt >= DUST) {
+    debts.push({ key: "smag7", href: "#portfolio", owed: loan.debt, limit: loan.limit,
+      posted: [{ sym: "sMAG7", icon: <img alt="" width={24} height={24} src="./smag7.svg" />, amount: loan.collateral, value: (loan.collateral * (loan.price ?? nav)) / P8 }] });
+  }
+  if (others && others.debt >= DUST && postedRows.length && productLimit !== null) {
+    debts.push({ key: "products", href: `#market/${postedRows[0].p.key}`, owed: others.debt, limit: productLimit,
+      posted: postedRows.map((x) => ({ sym: x.p.symbol, icon: <Badge sym={x.p.key} size={24} />, amount: x.posted, value: (x.value * x.posted) / x.shares })) });
+  }
+
   if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} since={since} />;
 
   return (
@@ -186,11 +210,23 @@ export function Portfolio(p: {
             <b>{money(usd7(w.total))}</b>
           </div>
           <Actions me={me} h={h} trade label={holds || h.order ? "Trade" : "Buy"} onTrade={onTrade} refresh={refresh} toast={toast} onDone={reloadLog} />
-          {showList && <Allocation parts={w.parts} r={r} posted={blend ? w.posted : 0n} />}
+          {showList && <Allocation parts={w.parts} />}
         </div>
 
-        {!!others?.rows.length && <Others rows={others.rows} />}
-        {holds && <Underneath m={m} shares={w.shares} />}
+        {holds && (
+          <BasketCard symbol="sMAG7" href="#market" icon={<img alt="" width={34} height={34} src="./smag7.svg" />} mark={<img alt="" width={58} height={58} src="./smag7.svg" />}
+            shares={w.shares} value={(w.shares * nav) / P8} ret={r} posted={blend ? w.posted : 0n}
+            slices={m.components.map((c) => ({ symbol: c.symbol, usd: (w.shares * c.value) / P8, bps: c.weight_bps }))} />
+        )}
+        {basketRows.map((x) => (
+          <BasketCard key={x.p.key} symbol={x.p.symbol} href={`#market/${x.p.key}`} icon={<Badge sym={x.p.key} size={34} />} mark={<Logos syms={x.p.components} size={x.p.components.length > 3 ? 30 : 36} />}
+            shares={x.shares} value={x.value} posted={x.posted}
+            slices={(baskets[x.p.key]?.components ?? []).map((c) => ({ symbol: c.symbol, usd: (x.shares * c.value) / P8, bps: c.weight_bps }))} />
+        ))}
+        {mix && <MineCard me={me} mix={mix} rows={rows} toast={toast} />}
+        {stockRows.length > 0 && <StocksCard rows={stockRows} />}
+        {(h.lpValue >= DUST || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} bins={h.bins} nav={nav} />}
+        {debts.length > 0 && <LoansCard debts={debts} />}
 
         <div className="card acts-card">
           <Head
@@ -226,11 +262,11 @@ function PageHead({ children }: { children?: ReactNode }) {
 }
 
 /** The allocation under the balance: one bar, then a row per holding with its share, then the loan. */
-function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof pnl>; posted: bigint }) {
+function Allocation({ parts }: { parts: Part[] }) {
   const held = parts.filter((x) => x.tenths !== null);
   const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks and baskets", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vault", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Blend loan" };
   const ICON: Record<Part["key"], ReactNode> = {
-    smag7: <OrbitIcon size={16} />,
+    smag7: <img alt="" width={22} height={22} src="./smag7.svg" />,
     products: <TrendingUp size={16} />,
     usd: <CircleDollarSign size={16} />,
     blendUsd: <Landmark size={16} />,
@@ -255,18 +291,6 @@ function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof 
             <span className="bd-label">{LABEL[x.key]}</span>
             <span className="bd-pct">{x.tenths === null ? "" : `${pctOf(x.tenths)}%`}</span>
             <b className={`bd-val ${x.v < 0n ? "neg" : ""}`}>{x.v < 0n ? `−${usd7(-x.v)}` : usd7(x.v)}</b>
-            {x.key === "smag7" && (r || posted > 0n) && (
-              <small className="bd-sub">
-                {r && (
-                  <span className={`ret ${r.pl >= 0n ? "up" : "down"}`}>
-                    {r.pl >= 0n ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
-                    {r.pl >= 0n ? "+" : "−"}
-                    {usd7(r.pl < 0n ? -r.pl : r.pl)} ({pctText(r.pct)})
-                  </span>
-                )}
-                {posted > 0n && <span className="bd-tag">{fmt(posted, 7, 4)} on Blend</span>}
-              </small>
-            )}
           </li>
         ))}
       </ul>
@@ -494,54 +518,6 @@ function FirstBuy({ onTrade }: { onTrade: (amount?: string) => void }) {
 
 /** Your dollars in each of the seven stocks, through your sMAG7. */
 /** The baskets' and single stocks' tokens held: each row opens that product's page. */
-function Others({ rows }: { rows: ProductHolding[] }) {
-  return (
-    <div className="card under pf-others">
-      <Head icon={<TrendingUp size={18} />} title="Stocks and baskets" />
-      <ul className="bars">
-        {rows.map(({ p, value }) => (
-          <li key={p.key}>
-            <a className="bar-row" href={`#market/${p.key}`}>
-              <Badge sym={p.key} size={36} />
-              <span className="bar-id">
-                <b className="bar-sym">{p.symbol}</b>
-              </span>
-              <span className="bar-num">
-                <b className="bar-val">{usd7(value)}</b>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function Underneath({ m, shares }: { m: Market; shares: bigint }) {
-  const rows = m.components.map((c) => ({ c, v: (shares * c.value) / P8 }));
-  return (
-    <div className="card under">
-      <Head icon={<OrbitIcon size={18} />} title="Inside your sMAG7" right={<span className="under-total">{fmt(shares, 7, 4)} sMAG7</span>} />
-      <div className="under-mix" aria-hidden>
-        {rows.map(({ c, v }) => <span key={c.symbol} style={{ flexGrow: Number(v), background: BRAND[c.symbol] }} />)}
-      </div>
-      <ul className="bars">
-        {rows.map(({ c, v }) => (
-          <li className="bar-row" key={c.symbol}>
-            <Badge sym={c.symbol} size={36} />
-            <span className="bar-id">
-              <b className="bar-sym">{c.symbol}</b>
-            </span>
-            <span className="bar-num">
-              <b className="bar-val">{usd7(v)}</b>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 /* ---------- activity: one row per trade ---------- */
 type Line = { icon: ReactNode; tone: string; title: string; amount: string; detail?: string; why?: string; quiet?: boolean };
 const NB = "\u00a0";

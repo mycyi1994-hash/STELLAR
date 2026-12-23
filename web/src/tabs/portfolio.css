@@ -325,7 +325,8 @@
   .app[data-tab="portfolio"] .portfolio-grid > .pf-head { order: 0; }
   .app[data-tab="portfolio"] .portfolio-grid .worth { order: 1; }
   .app[data-tab="portfolio"] .portfolio-grid :is(.order, .filled, .small-card, .pf-first, .borrow.has-debt) { order: 2; }
-  .app[data-tab="portfolio"] .portfolio-grid .under { order: 3; }
+  .app[data-tab="portfolio"] .portfolio-grid :is(.under, .pfc) { order: 3; }
+  .app[data-tab="portfolio"] .portfolio-grid :is(.pfc-earn, .pfc-loans) { order: 4; }
   .app[data-tab="portfolio"] .portfolio-grid .acts-card { order: 5; }
   .app[data-tab="portfolio"] .portfolio-grid .borrow:not(.has-debt) { order: 6; }
   .app[data-tab="portfolio"] .portfolio-grid .xfer { order: 7; }

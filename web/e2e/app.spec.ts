@@ -472,6 +472,9 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
       await tab(page, "Portfolio");
       await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
       await expect(page.locator(".breakdown .k-loan")).toBeVisible({ timeout: 60_000 });
+      // What is owed and what backs it, as Blend has them: the token posted, and the loan against its limit.
+      await expect(page.locator(".pfc-loans .pfc-coll b")).toHaveText(/^\d+\.\d{4} sNVDA$/, { timeout: 90_000 });
+      await expect(page.locator(".pfc-loans .pfc-limit")).toHaveText(/^\d+% of \$\d+\.\d\d$/);
     }
   } else {
     await page.click(".order .cancel");
