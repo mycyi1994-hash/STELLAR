@@ -1,9 +1,9 @@
 // The front page: a price nobody can fake, shown with prices that were wrong. The replay and the forge
 // ask the deployed contracts; nothing on this page is sample data.
-import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
 import {
-  ArrowRight, ArrowUpRight, BadgeCheck, Clock, FileCode2, FolderGit2, HandCoins, Landmark, Layers, Minus,
-  Plus, ReceiptText, Scale, ShieldCheck, TestTubes,
+  ArrowRight, ArrowUpRight, Check, FileCode2, FolderGit2, HandCoins, Landmark, Layers, Minus,
+  Plus, ReceiptText, ShieldCheck, TestTubes,
 } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
 import { HOURS } from "./sources";
@@ -11,6 +11,7 @@ import { Boundary } from "./Boundary";
 import { Code } from "./Code";
 import { RUST } from "./snippets";
 import { ThemeToggle } from "./theme";
+import { BandArt, CheckArt, Orbits, SealArt, useInView } from "./homeArt";
 import "./home.css";
 
 const Replay = lazy(() => import("./Replay"));
@@ -18,23 +19,10 @@ const Forge = lazy(() => import("./Forge"));
 
 const REPO = "https://github.com/mycyi1994-hash/STELLAR";
 const LIMIT = `${DEPLOY.guard.max_gap_bps / 100}%`;
+const SPREAD = `${DEPLOY.guard.max_spread_bps / 100}%`;
 
 const reduceMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
-
-/** True while the element is on screen (decorative motion runs only then). */
-function useInView<T extends Element>(threshold = 0) {
-  const ref = useRef<T>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver !== "function") { setSeen(true); return; }
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [threshold]);
-  return [ref, seen] as const;
-}
 
 export default function Home() {
   // An account saved on this device, read from storage before the first paint (no network).
@@ -43,40 +31,51 @@ export default function Home() {
   return (
     <div className="home">
       <div className="home-bg" aria-hidden><Orbits /></div>
+      <div className="home-rails" aria-hidden />
       <header className="home-top">
         <a className="brand" href="./" aria-label="Orbit7 home">
           <img src="./logo.svg" alt="" width={28} height={28} />
           <span>Orbit7</span>
         </a>
         <nav aria-label="Page">
-          <button onClick={() => go("forge")}>Fake a price</button>
           <button onClick={() => go("how")}>How it works</button>
+          <button onClick={() => go("forge")}>Fake a price</button>
           <button onClick={() => go("faq")}>FAQ</button>
           <a href="#build">Build</a>
         </nav>
         <ThemeToggle />
-        <a className="home-ghost sm" href={back ? "#portfolio" : "#guard"}>{back ? "Portfolio" : "Live prices"} <ArrowRight size={14} /></a>
+        <a className="home-cta sm" href={back ? "#portfolio" : "#guard"}>{back ? "Portfolio" : "Live prices"} <ArrowRight size={14} /></a>
       </header>
 
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
           <span className="hero-tag"><i />Stellar testnet · no real money</span>
-          <h1><span className="nowrap">Stock prices</span> <span className="nowrap"><u>even we can't fake</u>.</span></h1>
-          <p className="hero-cond">A price needs the signatures of Chainlink's nodes. Our keys cannot make them. What our keys can do is hold a price back.</p>
-          <p className="hero-sub">A Stellar contract checks the signatures and asks a second source. If they disagree, your app gets no price.</p>
+          <h1><span className="nowrap">Stock prices</span> <span className="nowrap"><u>even we can't fake.</u></span></h1>
+          <p className="hero-sub">A price needs the signatures of Chainlink's nodes. Our keys cannot make them; they can only hold a price back. A Stellar contract checks each signature and asks a second source. If they disagree, your app gets no price.</p>
           <div className="hero-actions">
-            <a className="home-cta" href="#build">Use it in your app <ArrowRight size={14} /></a>
+            <a className="home-cta" href="#build">Use it in your app <ArrowRight size={16} /></a>
             <a className="home-ghost" href="#guard">See live prices</a>
-            <a className="home-ghost" href="#demo">Practice, no wallet</a>
           </div>
+          <a className="hero-more" href="#demo">Or practice with no wallet <ArrowRight size={14} /></a>
         </div>
         <div className="hero-card-wrap">
+          <span className="float-chip a"><i className="live" />Asked of the live contract</span>
           <Boundary area="replay">
             <Suspense fallback={<div className="rp rp-wait" aria-busy="true" />}><Replay /></Suspense>
           </Boundary>
+          <span className="float-chip b"><Check size={13} />No admin key on a price</span>
         </div>
       </section>
+
+      <section className="h-facts" aria-label="The rules, in numbers">
+        <Fact n="4" unit="of 10">node signatures a price needs</Fact>
+        <Fact n={LIMIT}>most a second source may differ</Fact>
+        <Fact n="24/5">a market week kept on chain</Fact>
+        <Fact n="0">admin keys on a signed price</Fact>
+      </section>
+
+      <Checks />
 
       <section className="home-sec forge-sec" id="forge">
         <div>
@@ -87,16 +86,6 @@ export default function Home() {
         <Boundary area="forge">
           <Suspense fallback={<div className="fg fg-wait" aria-busy="true" />}><Forge /></Suspense>
         </Boundary>
-      </section>
-
-      <section className="home-sec" id="how">
-        <span className="home-eyebrow">How it works</span>
-        <h2>Three checks, or no price.</h2>
-        <div className="how">
-          <How icon={<BadgeCheck size={20} />} title="Signed">At least 4 of 10 Chainlink nodes signed it. The contract checks each signature itself.</How>
-          <How icon={<Scale size={20} />} title="Agreed">A second source is within {LIMIT}, and none is over {DEPLOY.guard.max_spread_bps / 100}% away.</How>
-          <How icon={<Clock size={20} />} title="In session">The US market is open and prices are moving.<small>{HOURS}</small></How>
-        </div>
       </section>
 
       <section className="home-sec use-sec">
@@ -113,10 +102,10 @@ export default function Home() {
         <span className="home-eyebrow">Running on it</span>
         <h2>Three examples, all ours.</h2>
         <p className="sec-p">Nobody else uses it yet. Copy what you need.</p>
-        <div className="how">
-          <Use href="#build/loan" icon={<HandCoins size={20} />} title="Blend pool">Run a test loan against a stock.</Use>
-          <Use href="#market" icon={<Layers size={20} />} title="sMAG7">Seven stocks in one token.</Use>
-          <Use href={`${REPO}/tree/main/examples/lender`} icon={<Landmark size={20} />} title="Example lender">One short contract.</Use>
+        <div className="uses">
+          <Use href="#build/loan" icon={<HandCoins size={22} />} title="Blend pool">Run a test loan against a stock.</Use>
+          <Use href="#market" icon={<Layers size={22} />} title="sMAG7">Seven stocks in one token.</Use>
+          <Use href={`${REPO}/tree/main/examples/lender`} icon={<Landmark size={22} />} title="Example lender">One short contract.</Use>
         </div>
       </section>
 
@@ -127,6 +116,7 @@ export default function Home() {
             <h2>Check it yourself.</h2>
             <p>Testnet and unaudited.</p>
           </div>
+          <div className="checks-art"><SealArt /></div>
           <ul className="checks-list">
             <Row icon={<ReceiptText size={18} />} title="Every price against its chain" href="#guard/proof" />
             <Row icon={<FileCode2 size={18} />} title="Code matches the chain" href="#guard/code" />
@@ -138,12 +128,13 @@ export default function Home() {
       <Faq />
 
       <section className="home-final">
+        <BandArt />
         <div>
           <span className="home-eyebrow">Testnet · no real money</span>
           <h2>Put it in your contract.</h2>
         </div>
         <div className="hero-actions">
-          <a className="home-cta" href="#build">Use it in your app <ArrowRight size={14} /></a>
+          <a className="home-cta ink" href="#build">Use it in your app <ArrowRight size={16} /></a>
           <a className="home-ghost" href="#guard">See live prices</a>
         </div>
       </section>
@@ -162,17 +153,66 @@ export default function Home() {
   );
 }
 
-function How({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
-  return <div className="how-card"><span className="check-ico">{icon}</span><h3>{title}</h3><p>{children}</p></div>;
+function Fact({ n, unit, children }: { n: string; unit?: string; children: ReactNode }) {
+  return <div className="fact"><b>{n}{unit && <small>{unit}</small>}</b><span>{children}</span></div>;
+}
+
+const CHECKS: { title: string; body: ReactNode }[] = [
+  { title: "Signed", body: <>At least 4 of 10 Chainlink nodes signed it. The contract checks each signature itself.</> },
+  { title: "Agreed", body: <>A second source is within {LIMIT}, and none is over {SPREAD} away.</> },
+  { title: "In session", body: <>The US market is open and prices are moving.</> },
+];
+const STEP_MS = 5200;
+
+/** How it works: the three checks down the left, each one drawn on the stage as it is picked. The
+ *  steps advance by themselves once while they are on screen, then rest (WCAG 2.2.2); a click or a
+ *  key picks one and ends that. */
+function Checks() {
+  const [step, setStep] = useState(0);
+  const [auto, setAuto] = useState(() => !reduceMotion());
+  const [ref, seen] = useInView<HTMLElement>(0.35);
+  useEffect(() => {
+    if (!auto || !seen) return;
+    const id = setTimeout(() => (step < CHECKS.length - 1 ? setStep(step + 1) : setAuto(false)), STEP_MS);
+    return () => clearTimeout(id);
+  }, [auto, seen, step]);
+  const pick = (i: number) => { setAuto(false); setStep(i); };
+  return (
+    <section className="home-sec how-sec" id="how" ref={ref}>
+      <div className="how-copy">
+        <span className="home-eyebrow">How it works</span>
+        <h2>Three checks, or no price.</h2>
+        <ol className={`steps ${auto && seen ? "auto" : ""}`}>
+          {CHECKS.map((c, i) => (
+            <li key={c.title} className={i === step ? "on" : i < step ? "done" : ""}>
+              <button onClick={() => pick(i)} aria-current={i === step ? "step" : undefined}>
+                <i>{String(i + 1).padStart(2, "0")}</i>
+                <span><b>{c.title}</b><em>{c.body}</em></span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <a className="home-ghost" href="#guard">Watch them live <ArrowRight size={14} /></a>
+      </div>
+      <div className="stage">
+        <div className="stage-top">
+          <span><img src="./logo.svg" alt="" width={20} height={20} /> Orbit7 guard</span>
+          <code>check {String(step + 1).padStart(2, "0")} / 03</code>
+        </div>
+        <CheckArt step={step} limit={LIMIT} spread={SPREAD} hours={HOURS} />
+      </div>
+    </section>
+  );
 }
 
 function Use({ icon, title, href, children }: { icon: ReactNode; title: string; href: string; children: ReactNode }) {
   const ext = href.startsWith("http");
   return (
-    <a className="how-card" href={href} {...(ext ? { target: "_blank", rel: "noreferrer" } : {})}>
-      <span className="check-ico">{icon}</span>
-      <h3>{title} {ext ? <ArrowUpRight size={16} /> : <ArrowRight size={16} />}</h3>
+    <a className="use-card" href={href} {...(ext ? { target: "_blank", rel: "noreferrer" } : {})}>
+      <span className="use-ico">{icon}</span>
+      <h3>{title}</h3>
       <p>{children}</p>
+      <i>{ext ? <ArrowUpRight size={18} /> : <ArrowRight size={18} />}</i>
     </a>
   );
 }
@@ -193,8 +233,11 @@ function Faq() {
   const [open, setOpen] = useState(0);
   return (
     <section className="home-sec faq-sec" id="faq">
-      <span className="home-eyebrow">FAQ</span>
-      <h2>Questions.</h2>
+      <div className="faq-copy">
+        <span className="home-eyebrow">FAQ</span>
+        <h2>Questions.</h2>
+        <a className="home-ghost" href={`${REPO}/blob/main/SECURITY.md`} target="_blank" rel="noreferrer">Security policy <ArrowUpRight size={14} /></a>
+      </div>
       <div className="faq-list">
         {FAQ.map(([q, a], i) => (
           <div key={q} className={`faq-item ${open === i ? "on" : ""}`}>
@@ -207,72 +250,5 @@ function Faq() {
         ))}
       </div>
     </section>
-  );
-}
-
-/** Background: faint grid and orbits with dots that travel each orbit once, then rest (WCAG 2.2.2). */
-function Orbits() {
-  const rings = [
-    { rx: 520, ry: 190, rot: -14, dur: 38 },
-    { rx: 700, ry: 260, rot: -14, dur: 52 },
-    { rx: 880, ry: 330, rot: -14, dur: 70 },
-  ];
-  const [ref, seen] = useInView<SVGSVGElement>();
-  useEffect(() => {
-    const svg = ref.current;
-    if (!svg?.pauseAnimations) return;
-    if (seen) svg.unpauseAnimations(); else svg.pauseAnimations();
-  }, [seen, ref]);
-  // The dots stay clear of text: they fade out below the hero and left of the hero card, where the
-  // headline sits (the hero is centred like the viewBox, so its copy ends near x = 40 at every desktop
-  // width). Below 980 px the copy spans the page, so the orbits are hidden there (home.css).
-  // Each ring's second dot rides the same ellipse turned half a turn, so the two rest apart.
-  return (
-    <svg ref={ref} viewBox="-900 -450 1800 900" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="orb-fade" gradientUnits="userSpaceOnUse" x1="0" y1="-450" x2="0" y2="450">
-          <stop offset="0.58" stopColor="#fff" />
-          <stop offset="0.66" stopColor="#000" />
-        </linearGradient>
-        <linearGradient id="orb-side" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="110" y2="0">
-          <stop offset="0" stopColor="#000" />
-          <stop offset="1" stopColor="#fff" />
-        </linearGradient>
-        <linearGradient id="orb-copy" gradientUnits="userSpaceOnUse" x1="-60" y1="0" x2="90" y2="0">
-          <stop offset="0" stopColor="#262626" />
-          <stop offset="1" stopColor="#fff" />
-        </linearGradient>
-        <mask id="orb-mask" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
-          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-fade)" />
-        </mask>
-        <mask id="orb-mask-side" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
-          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-side)" />
-        </mask>
-        <mask id="orb-mask-copy" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
-          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-copy)" />
-        </mask>
-      </defs>
-      {/* The lines fade to a trace behind the headline and paragraph, so they never cross the text. */}
-      <g mask="url(#orb-mask-copy)">{rings.map((r, i) => (
-        <g key={i} transform={`translate(380,-40) rotate(${r.rot})`}>
-          <path id={`orb${i}`} d={`M ${-r.rx},0 a ${r.rx},${r.ry} 0 1,0 ${2 * r.rx},0 a ${r.rx},${r.ry} 0 1,0 ${-2 * r.rx},0`} className="orb-path" />
-        </g>
-      ))}</g>
-      <g mask="url(#orb-mask)"><g mask="url(#orb-mask-side)">
-        {rings.map((r, i) => (
-          <g key={i} transform={`translate(380,-40) rotate(${r.rot})`}>
-            {[0, 180].map((turn) => (
-              <g key={turn} transform={`rotate(${turn})`}>
-                <circle r={4} className="orb-dot">
-                  <animateMotion dur={`${r.dur}s`} repeatCount="1" fill="freeze">
-                    <mpath href={`#orb${i}`} />
-                  </animateMotion>
-                </circle>
-              </g>
-            ))}
-          </g>
-        ))}
-      </g></g>
-    </svg>
   );
 }
