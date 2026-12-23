@@ -1,7 +1,7 @@
 // What a developer needs to stop trusting us: the stored prices next to Chainlink's own contracts, and
 // every contract with its source.
 import { useEffect, useRef, useState } from "react";
-import { Check, Code2, ExternalLink, LoaderCircle, ScanSearch, X } from "lucide-react";
+import { Check, Code2, LoaderCircle, ScanSearch, X } from "lucide-react";
 import { BLEND, C, DEPLOY, contractUrl } from "./chain";
 import type { Compared } from "./compare";
 import { nyTime } from "./lib";
@@ -27,15 +27,11 @@ export function Evidence() {
     <div className="grid2 gd-evidence">
       <Compare />
       <div className="card" id="g-code">
-        <Head
-          icon={<Code2 size={18} />}
-          title="Contracts"
-          right={<a className="src" href={`${REPO}/actions/workflows/ci.yml`} target="_blank" rel="noreferrer">Rebuilt and compared by CI <ExternalLink size={14} aria-hidden /></a>}
-        />
+        <Head icon={<Code2 size={18} />} title="Contracts" />
         <ul className="ev-list">
           {CONTRACTS.map(([name, what, id, path]) => (
             <li key={id}>
-              <span><b>{name}</b><small>{what}</small></span>
+              <span><b>{name}</b></span>
               <a href={contractUrl(id)} target="_blank" rel="noreferrer" aria-label={`${name}, ${what}: on Stellar Expert`}><code>{id.slice(0, 4)}…{id.slice(-4)}</code></a>
               <a href={src(path)} target="_blank" rel="noreferrer" aria-label={`${name}, ${what}: source code`}>Source</a>
             </li>
@@ -77,7 +73,6 @@ function Compare() {
   }, []);
   const all = rows?.flatMap((r) => r ?? []) ?? [];
   const same = all.filter((r) => r.samePrice && r.sameNodes).length;
-  const one = all[0];
   return (
     <div className="card" id="g-proof" ref={card}>
       <Head
@@ -85,8 +80,8 @@ function Compare() {
         title="Compare with Chainlink"
         right={<button className="gap-switch" onClick={run} disabled={busy}>{busy ? <><LoaderCircle size={14} className="spin-ico" aria-hidden /> Reading</> : "Compare again"}</button>}
       />
-      <p className="gd-sub" role="status">
-        {!rows ? "Your browser reads Stellar, Base and Arbitrum." : !all.length ? "Base and Arbitrum could not be read. Try again." : `${same}/${all.length} have Chainlink's price and node list · ${one.need} of ${one.nodes} nodes must sign`}
+      <p className={all.length ? "ev-sum" : "sr-only"} role="status">
+        {!rows ? "" : !all.length ? "Base and Arbitrum could not be read. Try again." : <><b>{same}/{all.length}</b> match Chainlink</>}
       </p>
       <table className="ev-table">
         <thead><tr><th>Stock</th>{FEEDS.map((f) => <th key={f.key}>{f.name}</th>)}</tr></thead>
@@ -99,7 +94,7 @@ function Compare() {
                 const ok = r && r.samePrice && r.sameNodes;
                 return (
                   <td key={f.key} title={r ? `Observed ${nyTime(r.time, { date: true })}` : undefined}>
-                    {r ? <><small>{nyTime(r.time).replace(" New York", "")}</small> ${r.price.toFixed(2)} {ok ? <Check size={15} strokeWidth={3} className="ev-ok" aria-label="the same on Chainlink" /> : <X size={15} strokeWidth={3} className="ev-bad" aria-label={r.samePrice ? "another node list" : "another price"} />}</> : rows ? <span className="ev-none">–</span> : <span className="sk ev-sk" />}
+                    {r ? <>${r.price.toFixed(2)} {ok ? <Check size={15} strokeWidth={3} className="ev-ok" aria-label="the same on Chainlink" /> : <X size={15} strokeWidth={3} className="ev-bad" aria-label={r.samePrice ? "another node list" : "another price"} />}</> : rows ? <span className="ev-none">–</span> : <span className="sk ev-sk" />}
                   </td>
                 );
               })}
@@ -107,7 +102,6 @@ function Compare() {
           ))}
         </tbody>
       </table>
-      <p className="ev-hint">New York time. Arbitrum's prices rest outside 09:30 to 16:00.</p>
     </div>
   );
 }

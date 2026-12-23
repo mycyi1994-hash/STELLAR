@@ -45,7 +45,7 @@ export default function Forge() {
     <div className="fg">
       <div className="fg-report">
         <FileSignature size={22} />
-        <span><b>{event.symbol} ${real.toFixed(2)}</b><small>A real report with {report.signatures.length} node signatures</small></span>
+        <span><b>{event.symbol} ${real.toFixed(2)}</b></span>
       </div>
       <div className="fg-tries" role="group" aria-label="The price to send">
         {TRIES.map((t, i) => (
@@ -58,7 +58,7 @@ export default function Forge() {
         {answer && !answer.ok ? <CircleSlash size={22} /> : <BadgeCheck size={22} />}
         <span>
           <b>{answer ? answer.word : reply === "asking" ? "Asking the contract" : reply === "down" ? "Testnet unreachable" : "Pick a price"}</b>
-          <small>{answer ? answer.why : reply === "down" ? "No answer without the contract" : "The contract answers, not this page"}</small>
+          {answer && <small>{answer.why}</small>}
         </span>
         <a className="fg-link" href={contractUrl(C.primaryFeed)} target="_blank" rel="noreferrer" aria-label="The contract on Stellar Expert"><ArrowUpRight size={16} /></a>
       </div>

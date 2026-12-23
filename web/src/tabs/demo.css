@@ -120,9 +120,6 @@
 .trial .tr-sum > svg { color: var(--muted); }
 .trial .tr-held { display: flex; align-items: center; gap: 8px; color: var(--green-ink); font-weight: 600; }
 /* after the round trip: the account is the next step; recorded trades are a quiet link on its own line */
-.trial .tr-next { display: grid; justify-items: center; gap: 4px; text-align: center; font-size: 14px; color: var(--muted); }
-.trial .tr-next a { color: var(--accent-ink); font-weight: 700; white-space: nowrap; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.trial .tr-next a:hover { text-decoration-thickness: 2px; }
 
 /* the guard test: four scenarios inside the lesson, next to the button they hold */
 .trial .tr-field { display: grid; gap: 8px; }
@@ -193,10 +190,6 @@
 .trial .tr-log li:first-child span { background: var(--accent-soft); color: var(--accent-ink); }
 .trial .tr-log li:first-child { animation: tr-rise .35s ease-out; }
 .trial .tr-log li + li::before { content: ""; position: absolute; left: 11px; top: -8px; height: 16px; width: 2px; background: var(--hair); }
-.trial .tr-assume { margin-top: 24px; color: var(--muted); font-size: 12px; }
-.trial .tr-assume summary { cursor: pointer; font-size: 14px; font-weight: 600; width: max-content; max-width: 100%; min-height: 36px; display: flex; align-items: center; gap: 6px; }
-
-.trial .tr-assume p { margin-top: 8px; font-size: 14px; max-width: 72ch; }
 
 /* 720–900: lesson and guard still side by side, at equal width */
 @media (max-width: 900px) {
@@ -257,7 +250,7 @@
   .trial .tr-seg button, .trial .tr-signers button, .trial .tr-link, .trial .trial-top .tr-restart, .trial .trial-top .tr-back { min-height: 44px; }
   /* 44 px to the finger, same place to the eye: the negative margin keeps the bar's layout */
   .trial .tr-home { width: 44px; height: 44px; margin: -10px; }
-  .trial .tr-link, .trial .tr-next a, .trial .trial-top .tr-back { display: inline-flex; align-items: center; min-height: 44px; }
+  .trial .tr-link, .trial .trial-top .tr-back { display: inline-flex; align-items: center; min-height: 44px; }
   .trial .trial-top .theme-toggle button { width: 44px; height: 44px; }
   .trial .trial-top .theme-toggle { padding: 0; }
 }
@@ -266,7 +259,6 @@
   .trial .cta:hover:not(:disabled) { transform: none; }
   .trial .tr-lab-sum .tr-chev, .trial .tr-steps i { transition: none; }
 }
-
 
 /* the ending: the activity list keeps the centred card's width */
 .trial .tr-stage.end + .tr-log { max-width: 560px; margin-inline: auto; }
@@ -277,14 +269,14 @@
 /* the line into a skipped step is dashed and grey: nothing happened there */
 .trial .tr-steps li.done.skipped::before { background: repeating-linear-gradient(90deg, var(--line) 0 4px, transparent 4px 8px); }
 /* What happens if prices fall: plain, one line, above the borrow button */
-.trial .tr-risk { font-size: 14px; color: var(--text); padding: 10px 12px; border-radius: 12px; background: var(--soft); }
+
 /* The guard test is optional: a fold under the step */
 /* both folds (this one and "How practice differs") share one look: a + / − ring */
-.trial details.tr-try > summary, .trial .tr-assume > summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; list-style: none; }
-.trial details.tr-try > summary::-webkit-details-marker, .trial .tr-assume > summary::-webkit-details-marker { display: none; }
-.trial details.tr-try > summary::before, .trial .tr-assume > summary::before { content: "+"; display: grid; place-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); font-size: 13px; line-height: 1; }
-.trial details.tr-try[open] > summary::before, .trial .tr-assume[open] > summary::before { content: "−"; }
-@media (pointer: coarse), (max-width: 640px) { .trial details.tr-try > summary, .trial .tr-assume > summary { min-height: 44px; } }
+.trial details.tr-try > summary { cursor: pointer; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 36px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.trial details.tr-try > summary::-webkit-details-marker { display: none; }
+.trial details.tr-try > summary::before { content: "+"; display: grid; place-content: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--line); font-size: 13px; line-height: 1; }
+.trial details.tr-try[open] > summary::before { content: "−"; }
+@media (pointer: coarse), (max-width: 640px) { .trial details.tr-try > summary { min-height: 44px; } }
 
 /* phones and short windows: the step's one button stays in reach. It sticks to the bottom of the screen
    while its step card is on screen, and sits back in place as the card scrolls by (sticky moves are not

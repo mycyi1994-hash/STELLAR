@@ -7,7 +7,8 @@ export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
 export const FILL_DELAY = DEPLOY.config.fill_delay;
 /** The guard's gap limit: the price used and the source that agrees must be this close, at every hour. */
 export const MAX_GAP = DEPLOY.guard.max_gap_bps;
-export { FLOOR_USD, HOURS, SOURCE, SOURCE_NAME } from "./sources";
+export { SOURCE, SOURCE_NAME } from "./sources";
+
 /** Whether `t` is in regular NYSE hours (09:30 to 16:00 New York, Monday to Friday). Holidays and
  * early closes need no check here: the guard only asks while the market clock says open, and an
  * early close ends the whole session at 13:00. */
@@ -21,9 +22,6 @@ export function regularHours(t: number) {
 export const gapLimit = (_t?: number) => MAX_GAP;
 export const CAP_BPS = DEPLOY.config.cap_bps;
 
-/** Said beside every pool or supply figure: the money in them came from our own scripts. */
-export const SEEDED = "Test money, seeded by our own scripts";
-
 export type Toast = { kind: "ok" | "err"; text: string; href?: string } | null;
 export type Range = "1D" | "1W" | "1M";
 export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M": 30 * 86400 };
@@ -31,7 +29,7 @@ export const RANGES: Record<Range, number> = { "1D": 86400, "1W": 7 * 86400, "1M
 /* ---------- time and money ---------- */
 /** One duration style everywhere ("1d 12h", "5h 20m", "45m"); kept in marketStatus.ts so node tests can load it. */
 export { until, nyTime } from "./marketStatus";
-import { isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
+import { nyTime } from "./marketStatus";
 import { vote } from "./vote";
 import { inSessions, lastRecord, nyWeekday, tradingFrom, tradingPoints } from "./chartTime";
 export function age(s: number) {
@@ -183,12 +181,3 @@ export function nyMidnight(y: number, m: number, d: number) {
   return Date.UTC(y, m - 1, d, 5) / 1000;
 }
 
-/** The line under the order button: when an order placed now fills. Home's order card uses it too,
- * without the countdown (its chip shows it). */
-export function orderNote(nav: Market["nav"], notice: MarketNotice | null, side: "buy" | "sell" = "buy", countdown = true) {
-  if (side === "buy" && notice?.state === "paused") return "The vault has paused new buys.";
-  if (nav.live) return "Fills at the next confirmed price, " + FILL_DELAY + " s or more after you order";
-  if (!isClosed(nav)) return "Queued until prices recover.";
-  const opens = countdown ? reopening(nav.next_open) : Number(nav.next_open) > Date.now() / 1000 ? nyTime(Number(nav.next_open)) : null;
-  return opens ? "Fills " + opens + "." : "Fills when the market opens.";
-}

@@ -27,7 +27,6 @@
 .app[data-tab="market"] .stocks-wrap > .mk-sec-head { padding: 0 12px; }
 .app[data-tab="market"] .mk-sec-head h2 { font-size: 19px; font-weight: 700; letter-spacing: -.025em; }
 .app[data-tab="market"] .mk-sec-head > span { font-size: 13px; color: var(--muted); font-weight: 600; }
-.app[data-tab="market"] .stocks-wrap > .mk-period { padding: 0 12px; font-size: 13px; }
 
 /* ---------- price card ---------- */
 .app[data-tab="market"] .mk-hero {
@@ -57,7 +56,6 @@
 .app[data-tab="market"] .mk-chg.down { color: var(--red); }
 .app[data-tab="market"] .mk-chg span { margin-left: 4px; color: var(--muted); font-size: 15px; font-weight: 600; }
 
-.app[data-tab="market"] .mk-hero .chart .launch text { font-size: 12px; }
 /* the y-axis labels sit in a gutter right of the plot; the time axis spans the plot only */
 .app[data-tab="market"] { --mk-axis: 56px; }
 .app[data-tab="market"] .mk-hero .chart { margin: 4px var(--mk-axis) 0 0; width: calc(100% - var(--mk-axis)); }
@@ -85,16 +83,13 @@
 .app[data-tab="market"] .mk-chart-foot .legend { margin-left: auto; font-size: 13px; color: var(--muted); }
 .app[data-tab="market"] .mk-hero .source-compare { display: flex; align-items: center; flex-wrap: wrap; width: auto; flex: 1 1 260px; justify-content: flex-end; gap: 6px 16px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 1100px) { .app[data-tab="market"] .mk-chart-foot .legend:not(.source-compare) { gap: 10px; } }
-.app[data-tab="market"] .mk-recon { flex-basis: 100%; color: var(--muted); font-size: 12px; margin-top: -4px; }
+
 /* closed hours: hatched (session breaks, and the tail after the last close), named in the foot */
-.app[data-tab="market"] .mk-notes { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: -4px; }
-.app[data-tab="market"] .mk-notes .mk-recon { flex-basis: auto; margin: 0; }
-.app[data-tab="market"] .mk-closed { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+
 .sw.hatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid color-mix(in srgb, var(--muted) 30%, transparent);
   background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--muted) 40%, transparent) 0 1.5px, transparent 1.5px 4px); }
 .chart .shade.closed { opacity: 1; }
 .chart .hold { fill: none; stroke-width: 1.8; stroke-dasharray: 3 4; stroke-linecap: round; opacity: .75; }
-.chart .hold-label { fill: var(--muted); font-size: 11px; font-weight: 700; }
 .app[data-tab="market"] .mk-hero .chart-cap { position: absolute; top: 4px; left: 0; padding: 3px 8px; border-radius: 10px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; pointer-events: none; }
 .time-scale .ticks span.now { display: block; color: var(--text); }
 .spark .spark-base { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 1 3; opacity: .55; }
@@ -162,7 +157,6 @@
 .app[data-tab="market"] .mk .stock-px small.down { color: var(--red); background: color-mix(in srgb, var(--red) 11%, transparent); }
 [data-theme="light"] .app[data-tab="market"] .mk .stock-px small.up { color: #08714f; }
 [data-theme="light"] .app[data-tab="market"] .mk .stock-px small.down { color: var(--danger-ink, #b4232f); }
-.app[data-tab="market"] .mk-w { font-size: 13px; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- offline archive: the live price card and list, on stored prices ----------
    Archive.tsx reuses the live classes (.mk-hero, .mk-sec, .stocks); only the read-only row and the
@@ -323,7 +317,7 @@
   .app[data-tab="market"] .market-check > span span { font-size: 13px; }
   .app[data-tab="market"] .market-practice { padding: 11px var(--mk-pad) 11px calc(var(--mk-pad) + 46px); min-height: 44px; }
   .app[data-tab="market"] .mk .stock { grid-template-columns: 40px minmax(0, 1fr) 64px minmax(92px, auto); gap: 12px; padding: 10px 12px; }
-  .app[data-tab="market"] .mk .stock .mk-w { display: none; }
+
   /* loading: bars in place of the price and change (same line heights, so nothing moves); offline: the
    stored price greyed, its time right under it */
 .app[data-tab="market"] .mk-archive .sk-bar { display: inline-block; width: 3.4em; height: 1em; border-radius: 12px; background: linear-gradient(90deg, var(--soft), var(--panel-2), var(--soft)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
@@ -518,8 +512,7 @@
 .app[data-tab="market"] .panel.ticket .quote.is-err { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--danger-ink); }
 .app[data-tab="market"] .panel.ticket .quote.is-err svg { flex: none; }
 /* M5: what you buy, next to the button that buys it */
-.app[data-tab="market"] .panel.ticket .ticket-risk { margin: 10px 0 0; font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--muted); text-align: center; }
-.app[data-tab="market"] .panel.ticket .ticket-risk + .order-explainer { margin-top: 2px; }
+
 /* G5: the setup cost, said under the button (it was a tooltip) */
 .app[data-tab="market"] .panel .onboard-note { display: block; font-size: 13px; line-height: 1.4; color: var(--muted); text-align: center; }
 /* M5 at 320: the account button stays on one line, like the bar that mirrors it */

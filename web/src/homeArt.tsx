@@ -92,12 +92,12 @@ export function Orbits() {
 }
 
 /** The three checks, drawn. `step` picks the drawing; a new step draws itself in. */
-export function CheckArt({ step, limit, spread, hours }: { step: number; limit: string; spread: string; hours: string }) {
+export function CheckArt({ step, limit, spread }: { step: number; limit: string; spread: string }) {
   return (
     <svg key={step} className="st-art" viewBox="0 0 560 380" role="img" aria-label={["Four of ten nodes sign a report", `Two sources within ${limit}`, "The market's week"][step]}>
       {step === 0 && <Signed />}
       {step === 1 && <Agreed limit={limit} spread={spread} />}
-      {step === 2 && <Session hours={hours} />}
+      {step === 2 && <Session />}
     </svg>
   );
 }
@@ -131,7 +131,6 @@ function Signed() {
           {p.on && <path d={`M ${p.x - 5} ${p.y} l 3.6 3.6 l 6.4 -7`} />}
         </g>
       ))}
-      <Caption y={356}>4 of 10 signatures, each checked by the contract</Caption>
     </g>
   );
 }
@@ -145,14 +144,12 @@ function Agreed({ limit, spread }: { limit: string; spread: string }) {
       <g className="st-chip">
         <rect x={56} y={62} width={176} height={66} rx={16} className="st-card" />
         <circle cx={84} cy={95} r={9} className="st-dot on" />
-        <text x={104} y={91} className="st-t">Chainlink</text>
-        <text x={104} y={109} className="st-s">signed by its nodes</text>
+        <text x={104} y={100} className="st-t">Chainlink</text>
       </g>
       <g className="st-chip">
         <rect x={328} y={62} width={176} height={66} rx={16} className="st-card" />
         <circle cx={356} cy={95} r={9} className="st-dot" />
-        <text x={376} y={91} className="st-t">Second source</text>
-        <text x={376} y={109} className="st-s">asked every time</text>
+        <text x={376} y={100} className="st-t">Second source</text>
       </g>
       <path d={`M 144 128 C 144 178, ${mid - 10} 168, ${mid - 10} ${y - 8}`} pathLength={1} className="st-line draw" style={{ animationDelay: ".15s" }} />
       <path d={`M 416 128 C 416 178, ${mid + 14} 168, ${mid + 14} ${y - 8}`} pathLength={1} className="st-line draw dim" style={{ animationDelay: ".4s" }} />
@@ -166,13 +163,12 @@ function Agreed({ limit, spread }: { limit: string; spread: string }) {
       <text x={mid + out} y={y + 30} textAnchor="middle" className="st-s">{spread}</text>
       <circle cx={mid - 10} cy={y} r={8} className="st-dot on pop" style={{ animationDelay: ".7s", transformOrigin: `${mid - 10}px ${y}px` }} />
       <circle cx={mid + 14} cy={y} r={8} className="st-dot pop" style={{ animationDelay: ".9s", transformOrigin: `${mid + 14}px ${y}px` }} />
-      <Caption y={356}>Within {limit} there is a price. Past it, none.</Caption>
     </g>
   );
 }
 
 /** The week the feeds are open: Sunday evening to Friday evening, New York. */
-function Session({ hours }: { hours: string }) {
+function Session() {
   const days = ["S", "M", "T", "W", "T", "F", "S"];
   const w = 56, gap = 10, x0 = (560 - (7 * w + 6 * gap)) / 2, y = 176;
   // the open part of each day, as a share of its 24 hours
@@ -196,15 +192,8 @@ function Session({ hours }: { hours: string }) {
         <line x1={x0 + 2 * (w + gap) + 30} y1={y - 46} x2={x0 + 2 * (w + gap) + 30} y2={y + 46} />
         <circle cx={x0 + 2 * (w + gap) + 30} cy={y - 46} r={5} />
       </g>
-      <text x={x0} y={y + 74} className="st-s">Sun 20:00</text>
-      <text x={x0 + 7 * w + 6 * gap} y={y + 74} textAnchor="end" className="st-s">Fri 20:00</text>
-      <Caption y={356}>{hours}</Caption>
     </g>
   );
-}
-
-function Caption({ y, children }: { y: number; children: React.ReactNode }) {
-  return <text x={280} y={y} textAnchor="middle" className="st-cap">{children}</text>;
 }
 
 /** Beside "Check it yourself": a seal on three rings. */

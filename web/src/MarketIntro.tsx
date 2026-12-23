@@ -1,7 +1,6 @@
 import { ArrowRight, ChevronRight, Moon, Play, ShieldAlert, ShieldCheck } from "lucide-react";
 import type { MarketNotice } from "./marketStatus";
 import { practiced } from "./handover";
-import { SOURCE_NAME } from "./sources";
 
 // Practice is one tap from every Market view: fetch its code while the browser is idle, so the
 // first tap shows the lesson, not a loading line.
@@ -48,7 +47,6 @@ export function IndexName() {
       <img src="./smag7.svg" width="44" height="44" alt="" />
       <div>
         <h1>Magnificent 7 <span>sMAG7</span></h1>
-        <p>Seven US tech stocks, one token</p>
       </div>
     </div>
   );
@@ -76,7 +74,6 @@ export function ProofLink() {
   return (
     <a href="#guard" className="market-proof">
       <span><b>Where prices come from <ArrowRight size={16} /></b>
-        <span>{SOURCE_NAME[0]}, checked on Stellar.</span>
       </span>
       <svg aria-hidden="true" viewBox="0 0 180 126" fill="none">
         <defs>

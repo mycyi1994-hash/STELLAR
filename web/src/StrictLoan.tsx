@@ -43,9 +43,9 @@ export default function StrictLoan() {
   const o = p.outcome;
   const rows: [string, ReactNode][] = [
     ["A new test account", p.account && <Out href={accountUrl(p.account)}>{p.account.slice(0, 4)}…{p.account.slice(-4)}</Out>],
-    [`Buys ${LOAN.posted} test ${LOAN.stock.ticker} from the test issuer`, p.bought && <Out href={txUrl(p.bought)}>Transaction</Out>],
+    [`Buys ${LOAN.posted} test ${LOAN.stock.ticker}`, p.bought && <Out href={txUrl(p.bought)}>Transaction</Out>],
     [
-      `Posts them, borrows ${LOAN.borrowed} test USDC`,
+      `Borrows ${LOAN.borrowed} test USDC`,
       o?.kind === "lent" ? <Out href={txUrl(o.hash)}>Lent</Out> : o && <span>Refused · no price{o.reason ? <> · <code>Error {o.reason} · {ERRORS[o.reason] ?? "Unknown"}</code></> : null}</span>,
     ],
   ];
@@ -57,9 +57,8 @@ export default function StrictLoan() {
     <section className="bd-step bd-run" id="b-loan" data-price={price === undefined ? undefined : price ? "yes" : "no"}>
       <div>
         <h2>Try the loan</h2>
-        <p>A throwaway test account borrows from our Blend pool at the strict guard's price and pays it back. Nothing of yours is used.</p>
         <p className="bd-price" role="status">
-          {price === undefined ? (down ? "The pool's price could not be read." : <span className="sk sk-val" />) : price ? <>Price now · <b>${fmt(price, 8)}</b></> : <>No price now · <b>Blend will refuse</b><small>The strict guard prices regular New York hours only.</small></>}
+          {price === undefined ? (down ? "The pool's price could not be read." : <span className="sk sk-val" />) : price ? <>Price now · <b>${fmt(price, 8)}</b></> : <>No price now · <b>Blend will refuse</b></>}
         </p>
         <button className="cta" onClick={run} disabled={busy}>
           {busy ? <LoaderCircle className="spin-ico" size={18} /> : <Play size={15} fill="currentColor" />} Run on testnet

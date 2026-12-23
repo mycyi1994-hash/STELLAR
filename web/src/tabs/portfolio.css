@@ -56,8 +56,7 @@
 .app[data-tab="portfolio"] .pf-act:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
 .app[data-tab="portfolio"] .pf-act:disabled { opacity: .5; cursor: default; }
 .app[data-tab="portfolio"] .pf-act-ico { display: grid; place-content: center; color: var(--accent-ink); }
-.app[data-tab="portfolio"] .pf-act-sub { color: var(--muted); font-size: 14px; font-weight: 500; }
-.app[data-tab="portfolio"] .pf-act-sub:empty { display: none; }
+
 .app[data-tab="portfolio"] .pf-act.cta { width: auto; min-height: var(--cta-h); padding: 0 20px 0 16px; gap: 8px; border: 0; border-radius: 14px; font-size: 16px; font-weight: 800;
   background: var(--cta); color: var(--cta-ink); box-shadow: 0 6px 18px var(--cta-shadow); }
 .app[data-tab="portfolio"] .pf-act.cta .pf-act-ico { color: inherit; }
@@ -351,8 +350,7 @@
   .app[data-tab="portfolio"] .pf-act:hover:not(:disabled) .pf-act-ico { border-color: var(--accent); }
   .app[data-tab="portfolio"] .pf-act-label { font-size: 12px; line-height: 16px; }
   .app[data-tab="portfolio"] .pf-wide { display: none; }
-  .app[data-tab="portfolio"] .pf-act-sub { display: none; }
-  .app[data-tab="portfolio"] .pf-act-sub.low { display: block; margin-top: -6px; font-size: 12px; line-height: 16px; }
+
   .app[data-tab="portfolio"] .pf-loading .sk-act, .app[data-tab="portfolio"] .pf-loading .sk-act.lead { width: auto; background: none; }
   .app[data-tab="portfolio"] .pf-loading .sk-act .pf-act-ico { width: 44px; height: 44px; }
   .app[data-tab="portfolio"] .pf-loading .sk-act .sk-word { width: 44px; height: 12px; }
@@ -419,12 +417,11 @@
 /* tablets and small laptops: the actions share one row, however many there are */
 @media (min-width: 601px) and (max-width: 1080px) {
   .app[data-tab="portfolio"] .pf-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-  .app[data-tab="portfolio"] .pf-wide, .app[data-tab="portfolio"] .pf-act-sub { display: none; }
+  .app[data-tab="portfolio"] .pf-wide { display: none; }
   .app[data-tab="portfolio"] .pf-act, .app[data-tab="portfolio"] .pf-act.cta { justify-content: center; padding: 0 10px; min-width: 0; }
   /* few or no refills left: a corner badge, so a greyed Add cash still says why */
   .app[data-tab="portfolio"] .pf-act { position: relative; }
-  .app[data-tab="portfolio"] .pf-act-sub.low { display: block; position: absolute; top: -9px; right: 8px; padding: 0 6px; font-size: 12px; font-weight: 600; line-height: 16px;
-    border-radius: 999px; background: var(--panel); border: 1px solid var(--line); white-space: nowrap; }
+
   /* a greyed pill keeps its badge legible: muted text instead of half opacity */
   .app[data-tab="portfolio"] .pf-act:disabled { opacity: 1; color: var(--muted); }
   .app[data-tab="portfolio"] .act-amt small { max-width: 14em; }
@@ -447,12 +444,10 @@
 @media (min-width: 1081px) { .app[data-tab="portfolio"] .act-amt small { max-width: 14em; } }
 
 /* What a fall does to a loan: plain, always next to the borrow action */
-.app[data-tab="portfolio"] .borrow-risk { display: block; margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.45; }
-.app[data-tab="portfolio"] .borrow-meter .borrow-risk { margin-top: 10px; padding: 0; background: none; color: var(--muted); font-size: 13px; }
 
 /* ---------- box pass (P2–P9) ---------- */
 /* P3b: why the seven shares are not exactly equal */
-.app[data-tab="portfolio"] .under-note { margin: -6px 0 8px; color: var(--muted); font-size: 14px; font-weight: 500; line-height: 1.4; }
+
 /* P4: the rate line under the loan figures; the rate itself in tabular figures, its width held while read */
 .app[data-tab="portfolio"] .borrow-rate { margin: 0; }
 .app[data-tab="portfolio"] .borrow-apr { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }

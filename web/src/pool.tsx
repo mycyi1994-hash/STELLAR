@@ -4,11 +4,11 @@
 // last reading (marked with its time) or "—" while the network is down.
 import { isClosed, nyTime, reopening, until } from "./marketStatus";
 import { ReactNode, useEffect, useState } from "react";
-import { ArrowRight, CalendarClock, Coins, FingerprintPattern, Hourglass, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { CalendarClock, Coins, FingerprintPattern, Hourglass, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
 import { saved, type Account } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
-import { CAP_BPS, SEEDED, Toast, money, pctText } from "./lib";
+import { CAP_BPS, Toast, money, pctText } from "./lib";
 import { equation, exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
 
 const FEE_BPS = DEPLOY.config.fee_bps;
@@ -30,9 +30,6 @@ function PoolHead({ status }: { status: Status | null }) {
   );
 }
 
-/** The LP's two hard facts, said next to the button that commits money (contracts/index lib.rs:
- * a rising index can take the pool's whole value; lp_withdraw reverts with ExposureCap past cap_bps). */
-const RISK = `You can lose it all. Withdrawals pause once holders are owed ${CAP}% of pool value.`;
 /** Thousands separators on the amount as typed: "5000.5" shows as "5,000.5" (as on Market). */
 const grouped = (raw: string) => { const [i, ...r] = raw.split("."); const g = i.replace(/\B(?=(\d{3})+(?!\d))/g, ","); return r.length ? g + "." + r.join("") : g; };
 
@@ -102,7 +99,7 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
         <div className="pl-price">
           <h2 className="pl-title" id="pl-h-price">Unit price</h2>
           <b>{v(pool ? money(price ?? 1, 4) : null, "sk-num")}</b>
-          <span className={`pl-chg${up}`}>{v(pool ? (chg === null ? "First deposit sets $1 a unit" : pctText(chg) === "0.00%" ? "Unchanged since launch" : `${pctText(chg)} since launch`) : "No reading on this device", "sk-line")}</span>
+          <span className={`pl-chg${up}`}>{v(pool ? (chg === null ? "First deposit sets $1 a unit" : pctText(chg)) : "No reading on this device", "sk-line")}</span>
         </div>
         <ul className="pl-why">
           <li className="up"><TrendingUp size={16} aria-hidden />Earns {FEE} per trade</li>
@@ -110,7 +107,6 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
         </ul>
       </section>
 
-      <p className="pl-seeded">{SEEDED}</p>
       <dl className="pl-stats" aria-label="Pool assets minus owed to holders equals pool value">
         {rows.map((r) => <div key={r.k}><dt>{r.k}</dt><dd>{v(r.v, "sk-num")}</dd></div>)}
       </dl>
@@ -159,7 +155,6 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
       <aside className="side pl-side">{me && !h ? <div className={`card pl-panel pl-loading${hasLp() ? " has" : ""}`} role="status"><LoaderCircle className="spin-ico" size={20} /> Reading balances…</div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} /> : (
         <section className="card onboard pl-panel pl-start" aria-label="Provide liquidity">
           <h2>Start with $1,000 test USDC.</h2>
-          <p className="pl-risk">{RISK}</p>
           {start}
         </section>
       )}</aside>
@@ -305,7 +300,6 @@ function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me:
           {busy ? spin : block ?? error ?? <><Plus size={20} /> Deposit</>}
         </button>
       )}
-      <p className="pl-risk pl-foot">{RISK}</p>
     </section>
   );
 }

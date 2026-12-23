@@ -45,11 +45,9 @@ code { font-family: "JetBrains Mono", monospace; font-size: .92em; background: v
 .tabs button:hover { color: var(--text); }
 .tabs button.on { background: var(--text); color: var(--bg); }
 /* Guard and Build are the product, for lenders; Index, Portfolio and Pool are a demo app built on it. */
-.tabs-for, .tabs-demo { align-self: center; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.tabs-for { margin-right: 2px; }
+
 /* Where the tab bar has no room for those two words, the one that applies stands under the name. */
-.brand-half { display: none; }
-.tabs-demo { margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--line); }
+
 .tabbar { display: none; }
 .pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .pill.open { color: var(--green-ink); border-color: var(--ok-line); }
@@ -108,7 +106,6 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 @media (prefers-reduced-motion: no-preference) { .chart g.swap :is(.area, .over) { opacity: .9; animation: swapin .18s ease-out both; } }
 @keyframes swapin { from { opacity: 0; } }
 .chart .launch line { stroke: #4a4a5c; stroke-dasharray: 3 4; }
-.chart .launch text { fill: var(--muted); font-size: 11px; font-weight: 600; }
 .chart .mark { stroke: var(--bg); stroke-width: 2; animation: pop .4s ease-out; }
 .chart .mark.b { fill: var(--green); }
 .chart .mark.s { fill: var(--red); }
@@ -278,16 +275,11 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 }
 
 @media (max-width: 1160px) and (min-width: 901px) {
-  .tabs-demo { margin-left: 4px; padding-left: 10px; }
   .tabs button svg { display: none; }
   .tabs button { padding: 0 9px; }
 }
 
 /* Below this the tab bar has no room for the two words: the half one is in stands under the name. */
-@media (max-width: 980px) {
-  .tabs-for, .tabs-demo { display: none; }
-  .brand-half { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 600; line-height: 1.1; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
-}
 
 @media (max-width: 900px) {
   .app { padding: 0 16px 96px; }
@@ -296,11 +288,9 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
   .tabs { display: none; }
   .proof { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .proof b { font-size: 12px; overflow-wrap: anywhere; }
-  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--tabbar-bg); backdrop-filter: blur(12px); border-top: 1px solid var(--tabbar-line); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--tabbar-bg); backdrop-filter: blur(12px); border-top: 1px solid var(--tabbar-line); }
   .tabbar button { position: relative; display: grid; justify-items: center; gap: 3px; padding: 6px 0; border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 700; }
   .tabbar button.on { color: var(--yellow); }
-  /* Guard and Build, then the demo's three */
-  .tabbar button:nth-of-type(3)::after { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: var(--line); }
   .tabbar .badge-dot { position: absolute; top: 4px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); animation: pulse-y 1.4s infinite; }
   .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }

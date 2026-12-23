@@ -159,7 +159,6 @@ export function GapChart(p: {
           {geo.holes.map(([a, b]) => (
             <g key={a} className="gd-hole">
               <line x1={a + 6} x2={b - 6} y1={height - pad} y2={height - pad} />
-              <text x={(a + b) / 2} y={height - pad - 8} textAnchor="middle">Not saved</text>
             </g>
           ))}
           <g className="hline">

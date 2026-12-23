@@ -37,7 +37,7 @@
 .app[data-tab="guard"] .guard-tab .legend { gap: 16px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .app[data-tab="guard"] .guard-tab .sw { border-radius: 999px; }
 /* a card's one quiet sub-line under its title: what it compares, or where its data comes from */
-.app[data-tab="guard"] .guard-tab .gd-sub { margin: -10px 0 16px; font-size: 13px; font-weight: 600; line-height: 1.45; color: var(--muted); }
+
 .app[data-tab="guard"] .guard-tab .gap-row .badge { border-radius: 999px !important; font-size: 13px !important; font-weight: 800; }
 
 /* ---------- the verdict ---------- */
@@ -100,41 +100,23 @@
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .app[data-tab="guard"] .guard-tab .gap-switch:hover { border-color: var(--muted); }
-.app[data-tab="guard"] .gd-axis, .app[data-tab="guard"] .gaps:not(.prices) .gap-row {
+ .app[data-tab="guard"] .gaps:not(.prices) .gap-row {
   display: grid; grid-template-columns: 26px 54px minmax(0, 1fr) 58px; align-items: center; column-gap: 12px;
 }
-.app[data-tab="guard"] .gd-axis { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; min-height: 16px; }
-.app[data-tab="guard"] .gd-axis > span:last-child { text-align: right; }
-.app[data-tab="guard"] .gd-axis > span:nth-child(1) { grid-column: 1 / 3; }
-.app[data-tab="guard"] .gd-axis-bar { position: relative; height: 16px; }
-.app[data-tab="guard"] .gd-axis-bar em { position: absolute; bottom: 0; transform: translateX(-50%); font-style: normal; white-space: nowrap; }
+
 .app[data-tab="guard"] .guard-tab .gaps { gap: 4px; }
 .app[data-tab="guard"] .gaps:not(.prices) .gap-row { min-height: 38px; row-gap: 2px; }
 .app[data-tab="guard"] .gap-sym { font-size: 13px; font-weight: 800; }
-.app[data-tab="guard"] .guard-tab .gap-bar { position: relative; height: 8px; border-radius: 999px; background: var(--gd-track); }
-.app[data-tab="guard"] .guard-tab .gap-bar span { height: 100%; border-radius: 999px; }
-.app[data-tab="guard"] .guard-tab .gap-bar span.ok { background: var(--gd-ok); }
-.app[data-tab="guard"] .guard-tab .gap-bar span.warm { background: var(--gd-warn); }
-.app[data-tab="guard"] .guard-tab .gap-bar span.bad { background: var(--gd-bad); }
-.app[data-tab="guard"] .guard-tab .gap-bar i { top: -6px; bottom: -6px; width: 2px; margin-left: -1px; border-radius: 999px; background: var(--text); opacity: .55; box-shadow: none; }
+
 .app[data-tab="guard"] .guard-tab .gap-val { font-size: 13px; font-weight: 600; color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
 .app[data-tab="guard"] .guard-tab .gap-val.bad { color: var(--red); font-weight: 800; }
 /* a stock priced by a different pair names it; a stock over the limit says it is held */
-.app[data-tab="guard"] .gd-row-note { grid-column: -3 / -1; font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.3; }
-.app[data-tab="guard"] .gd-row-note.bad { color: var(--red); }
-.app[data-tab="guard"] .gaps:not(.prices) .gap-row.noted { padding-bottom: 4px; }
+
 .app[data-tab="guard"] .guard-tab .gap-labels { color: var(--muted); font-size: 13px; font-weight: 600; margin: 0 0 8px; }
 .app[data-tab="guard"] .guard-tab .gaps.prices .gap-row { min-height: 38px; border-top: 1px solid var(--hair); font-size: 13px; }
 .app[data-tab="guard"] .guard-tab .gaps.prices { gap: 0; }
-.app[data-tab="guard"] .gd-by { display: block; font-size: 13px; font-weight: 600; color: var(--muted); }
+
 /* what each source is, said once in visible text (touch has no tooltips) */
-.app[data-tab="guard"] .gd-srcs { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--muted); }
-.app[data-tab="guard"] .gd-srcs dl { display: grid; gap: 4px; margin: 0; }
-.app[data-tab="guard"] .gd-srcs dl { grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; }
-.app[data-tab="guard"] .gd-srcs dl > div { display: contents; }
-.app[data-tab="guard"] .gd-srcs dt { font-weight: 600; color: var(--text); }
-.app[data-tab="guard"] .gd-srcs dd { margin: 0; }
-.app[data-tab="guard"] .gd-srcs p { margin: 8px 0 0; font-weight: 600; color: var(--text); }
 
 /* ---------- market hours ---------- */
 .app[data-tab="guard"] .guard-tab .cal { display: flex; flex-direction: column; }
@@ -164,7 +146,7 @@
 .app[data-tab="guard"] .guard-tab .cal-bar i { border-radius: 999px; background: var(--gd-ok); }
 .app[data-tab="guard"] .guard-tab .cal-day.early .cal-bar i { background: linear-gradient(90deg, var(--gd-ok) 80%, var(--accent)); }
 .app[data-tab="guard"] .guard-tab .cal-bar em { top: -5px; width: 3px; height: 15px; margin-left: -1.5px; border-radius: 999px; background: var(--text); box-shadow: 0 0 0 2px var(--panel); }
-.app[data-tab="guard"] .cal-legend { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hair); }
+
 .app[data-tab="guard"] .guard-tab .guard-panels > .card.cal { padding-bottom: 22px; }
 .app[data-tab="guard"] .sw.cal-open { width: 16px; height: 5px; background: var(--gd-ok); }
 .app[data-tab="guard"] .sw.cal-hol { width: 12px; height: 12px; background: color-mix(in srgb, var(--red) 22%, transparent); }
@@ -209,7 +191,6 @@
 .app[data-tab="guard"] .guard-tab .chart .cross-time { font-size: 13px; font-weight: 600; }
 /* a stretch with no samples is named on the chart, not left blank */
 .app[data-tab="guard"] .guard-tab .gd-hole line { stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 2 4; }
-.app[data-tab="guard"] .guard-tab .gd-hole text { fill: var(--muted); font-size: 13px; font-weight: 600; }
 
 /* ---------- folds ---------- */
 .app[data-tab="guard"] .guard-tab details.fold > summary { align-items: center; }
@@ -221,7 +202,7 @@
 .app[data-tab="guard"] .gd-pass { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px 4px 8px; border-radius: 999px; font-size: 13px; font-weight: 800; white-space: nowrap;
   color: var(--gd-ok-ink); background: color-mix(in srgb, var(--green) 14%, transparent); }
 .app[data-tab="guard"] .gd-pass.bad { color: var(--red); background: color-mix(in srgb, var(--red) 12%, transparent); }
-.app[data-tab="guard"] .gd-proof-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 14px; }
+
 .app[data-tab="guard"] .guard-tab .proof { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 8px; }
 .app[data-tab="guard"] .guard-tab .proof li > a, .app[data-tab="guard"] .guard-tab .proof li > .proof-noTx {
   display: grid; grid-template-columns: 18px 28px minmax(0, 1fr) 16px; grid-template-areas: "n ico b go" "n ico er go"; align-items: center; justify-items: start; gap: 2px 10px;
@@ -288,11 +269,11 @@
 /* a check still waiting for the chain: a short bar in the value's place */
 .app[data-tab="guard"] .gd-loading .gd-v .sk.sk-val { display: inline-block; width: 64px; vertical-align: middle; background: var(--gd-track); animation: none; }
 /* what the wait is: says nothing for 2 s, then names the network, then says it is slow */
-.app[data-tab="guard"] .gd-loading .gd-sub.sk-note { color: var(--muted); }
+
 .app[data-tab="guard"] .gd-loading .gap-val .sk.sk-val { display: inline-block; width: 40px; height: 12px; vertical-align: middle; background: var(--gd-track); animation: none; }
 .app[data-tab="guard"] .gd-loading .gap-switch:disabled { cursor: default; opacity: .6; }
 /* a note's room in a waiting row: only where notes take their own line (narrow phones) */
-.app[data-tab="guard"] .gd-v .sk-hold { display: none; }
+
 @keyframes gd-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
 /* without the page skeleton, the app's spinner still holds the page's height so the footer stays put */
 .app[data-tab="guard"] > .skeleton { min-height: max(640px, 100vh); }
@@ -326,7 +307,7 @@
   .app[data-tab="guard"] .gd-check { padding: 11px 0; column-gap: 10px; }
   .app[data-tab="guard"] .gd-check.bare { padding-block: 18px; }
   .app[data-tab="guard"] .gd-check.bare .gd-k { white-space: nowrap; }
-  .app[data-tab="guard"] .gd-check.bare .gd-note { display: block; margin: 0; text-align: right; }
+
   .app[data-tab="guard"] .gd-head h1 { font-size: 28px; }
   .app[data-tab="guard"] .gd-head p { font-size: 13px; }
   .app[data-tab="guard"] .gd-sk-hero { min-height: 486px; }
@@ -334,10 +315,10 @@
   /* the gaps card: title, then the switch on its own line, both left-aligned */
   .app[data-tab="guard"] .gd-agree .head { flex-direction: column; align-items: flex-start; }
   .app[data-tab="guard"] .gd-agree .head-right { margin-left: 0; }
-  .app[data-tab="guard"] .gd-agree .gd-sub { margin-top: 0; }
+
   /* phones: the ticker alone names the stock */
-  .app[data-tab="guard"] .gd-axis, .app[data-tab="guard"] .gaps:not(.prices) .gap-row { grid-template-columns: 50px minmax(0, 1fr) 50px; column-gap: 8px; }
-  .app[data-tab="guard"] .gd-axis > span:nth-child(1) { grid-column: 1; }
+   .app[data-tab="guard"] .gaps:not(.prices) .gap-row { grid-template-columns: 50px minmax(0, 1fr) 50px; column-gap: 8px; }
+
   .app[data-tab="guard"] .gaps:not(.prices) .gap-row .badge { display: none; }
   .app[data-tab="guard"] .guard-tab .cal-grid { gap: 4px; }
   .app[data-tab="guard"] .guard-tab .cal-day { padding: 7px 3px 5px; gap: 6px; }
@@ -346,7 +327,7 @@
   .app[data-tab="guard"] .gd-stat b { font-size: 19px; }
   .app[data-tab="guard"] .gaphist-top .legend { margin-left: 0; width: 100%; }
   .app[data-tab="guard"] .guard-tab .proof { grid-template-columns: minmax(0, 1fr); }
-  .app[data-tab="guard"] .gd-proof-top { margin-top: -6px; }
+
 }
 /* phones: the scripted run's headline sits under its title, left-aligned, so the folded card stays one short block */
 @media (max-width: 480px) {
@@ -378,32 +359,16 @@
   .app[data-tab="guard"] .gd-v { white-space: normal; }
 }
 /* what follows a value ("/ 5 min", "market closes Thu 13:00") goes under it whole when it does not fit beside it */
-@media (max-width: 480px) {
-  .app[data-tab="guard"] .gd-check:not(.bare) .gd-v small:not(.gd-note) { display: inline-block; margin-left: .28em; }
-  .app[data-tab="guard"] .gd-v .gd-note { text-wrap: balance; }
-}
-@media (min-width: 371px) and (max-width: 480px) {
-  .app[data-tab="guard"] .gd-check:not(.bare) .gd-v .gd-note { display: inline-block; margin-left: .28em; }
-}
 /* narrow phones: a check's note ("Closes in 5h 20m", "last check") always goes under its value */
-@media (max-width: 370px) {
-  .app[data-tab="guard"] .gd-v .gd-note { display: block; line-height: 1.3; }
-}
-@media (max-width: 370px) {
-  .app[data-tab="guard"] .guard-tab .cal-legend { flex-wrap: nowrap; justify-content: space-between; gap: 6px; font-size: 13px; }
-  .app[data-tab="guard"] .guard-tab .cal-legend span { gap: 4px; white-space: nowrap; }
-  .app[data-tab="guard"] .guard-tab .cal-legend .sw.cal-open, .app[data-tab="guard"] .guard-tab .cal-legend .sw.cal-early { width: 12px; }
-}
 @media (prefers-reduced-motion: reduce) {
   .app[data-tab="guard"] .gd-loading .sk { animation: none; }
-  .app[data-tab="guard"] .guard-tab .gap-bar span, .app[data-tab="guard"] .guard-tab .cal-day { animation: none; }
+   .app[data-tab="guard"] .guard-tab .cal-day { animation: none; }
 }
 
 /* touch: every link and switch on the page is at least 44px tall */
 @media (pointer: coarse) {
   .app[data-tab="guard"] .guard-tab .gd-verdict .text-link,
-  .app[data-tab="guard"] .guard-tab .head .src,
-  .app[data-tab="guard"] .guard-tab .gd-proof-top > a.src { display: inline-flex; align-items: center; min-height: 44px; }
+  .app[data-tab="guard"] .guard-tab .head .src { display: inline-flex; align-items: center; min-height: 44px; }
   .app[data-tab="guard"] .guard-tab .head .src { padding-block: 0; }
   .app[data-tab="guard"] .guard-tab .gap-switch { min-height: 44px; }
   .app[data-tab="guard"] .guard-tab .ranges button { min-height: 44px; }
@@ -411,7 +376,7 @@
 }
 
 /* Closed market: the bars are the last prices, not a live check. */
-.app[data-tab="guard"] .gd-agree.closed .gap-bar > span { background: var(--gd-off, var(--muted)); }
+
 .app[data-tab="guard"] .gd-agree.closed .gap-val { color: var(--muted); }
 /* 320px: the verdict's two actions stack; the plain skeleton keeps that height (after the 370 px rule) */
 @media (max-width: 340px) {
@@ -451,7 +416,7 @@
 @media (max-width: 900px) { .app[data-tab="guard"] .gd-blend dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .app[data-tab="guard"] .ev-table td small { margin-right: 4px; font-size: 12px; font-weight: 500; color: var(--muted); }
-.app[data-tab="guard"] .ev-hint { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
 /* on a phone the time goes under its price */
 @media (max-width: 600px) {
   .app[data-tab="guard"] .ev-table td { position: relative; padding: 6px 0 24px; }
@@ -472,7 +437,7 @@
 .app[data-tab="guard"] .gm-state.down { font-size: 14px; font-weight: 600; color: var(--muted); }
 .app[data-tab="guard"] .gm-state code { padding: 3px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--hair); font-size: 13px; white-space: nowrap; }
 .app[data-tab="guard"] .gm-fig { margin: 0; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.app[data-tab="guard"] .gm-note, .app[data-tab="guard"] .gr-foot { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+
 .app[data-tab="guard"] .gd-more .text-link { color: var(--accent-ink); font-size: 13px; gap: 4px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .app[data-tab="guard"] :is(.gm-table, .gr-table) { width: 100%; border-collapse: collapse; font-size: 13px; }
 .app[data-tab="guard"] :is(.gm-table, .gr-table) :is(th, td) { height: 36px; padding: 0 0 0 12px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; border-top: 1px solid var(--hair); white-space: nowrap; }
@@ -488,8 +453,7 @@
 .app[data-tab="guard"] .gr-head b { font-size: 40px; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .app[data-tab="guard"] .gr-head span { display: grid; gap: 2px; font-size: 14px; font-weight: 600; line-height: 1.35; }
 .app[data-tab="guard"] .gr-head small { font-size: 13px; font-weight: 600; color: var(--muted); }
-.app[data-tab="guard"] .gr-foot { margin-top: 14px; }
-.app[data-tab="guard"] .gr-foot code { font-size: 12px; white-space: nowrap; }
+
 @media (max-width: 900px) {
   .app[data-tab="guard"] .gm-parts { grid-template-columns: minmax(0, 1fr); }
   .app[data-tab="guard"] .gm-part { padding: 0; }
@@ -501,15 +465,14 @@
 }
 
 /* ---------- round 5: the hours under "US market", "Signed at", the Blend price's caption ---------- */
-.app[data-tab="guard"] .gd-under { grid-area: u; margin-top: 3px; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--muted); }
-.app[data-tab="guard"] .guard-tab :is(.gap-labels, .gaps.prices .gap-row) { grid-template-columns: .7fr 1.25fr 1.1fr 1.2fr .75fr; }
+
+.app[data-tab="guard"] .guard-tab :is(.gap-labels, .gaps.prices .gap-row) { grid-template-columns: .8fr 1.2fr 1.2fr .8fr; }
 .app[data-tab="guard"] .guard-tab .gap-labels { align-items: start; line-height: 1.3; }
 .app[data-tab="guard"] .guard-tab .gap-labels small { display: block; font-size: 12px; font-weight: 500; white-space: nowrap; text-align: right; }
-.app[data-tab="guard"] .gd-srcs dd { grid-column: 2; }
-.app[data-tab="guard"] .guard-tab .gaps.prices .gd-at { color: var(--muted); font-weight: 600; white-space: nowrap; }
+
 .app[data-tab="guard"] .gd-blend dd small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; letter-spacing: 0; line-height: 1.35; color: var(--muted); }
 @media (max-width: 480px) {
-  .app[data-tab="guard"] .guard-tab :is(.gap-labels, .gaps.prices .gap-row) { grid-template-columns: .62fr 1.3fr 1.08fr 1.1fr .72fr; gap: 4px; font-size: 12px; }
+  .app[data-tab="guard"] .guard-tab :is(.gap-labels, .gaps.prices .gap-row) { grid-template-columns: .8fr 1.2fr 1.2fr .8fr; gap: 4px; }
   .app[data-tab="guard"] .guard-tab .gaps.prices :is(.gap-sym, .gap-val) { font-size: 12px; }
   .app[data-tab="guard"] .guard-tab .gap-labels small { font-size: 11px; }
 }

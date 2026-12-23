@@ -15,14 +15,6 @@ const P8 = 100_000_000n;
 const D7 = 10_000_000n;
 /** One tap borrows up to this share of the collateral's value (Blend allows cFactor x lFactor = 47.5%). */
 const TARGET_BPS = 4_000n;
-/** Blend's limit as a fraction of the collateral's value, and how far sMAG7 can fall from a one-tap
- * loan before that limit is reached and Blend may sell collateral. */
-const LIMIT = (BLEND.cFactor * BLEND.lFactor) / 1e14;
-const FALL = Math.round((1 - Number(TARGET_BPS) / 10_000 / LIMIT) * 100);
-// A liquidation is an auction: the collateral goes for less than it is worth. Interest grows the debt,
-// and NavFeed gives no price while the market is closed, so a weekend fall arrives in one step.
-const RISK = `If sMAG7 falls about ${FALL}% after you borrow, part can be sold below its value to repay. Interest brings that closer; weekend falls land at once.`;
-const RISK_AT_LIMIT = "At 100%, part of your sMAG7 can be sold below its value to repay. Interest moves you closer; weekend falls land at once.";
 const ask = (type: number, address: string, amount: bigint) => ({ request_type: type, address, amount });
 
 /** Blend's borrow rate now (a fraction a year): read from the pool's USDC reserve, the same read the
@@ -50,9 +42,10 @@ function useRate() {
   return rate ? rate.apr : undefined;
 }
 /** ", at 0.05% a year now": its width is held by a hidden stand-in while the rate is read. */
+/** The loan's price, as its one line: "Interest 0.14% a year". */
 function Rate({ apr }: { apr: number | null | undefined }): ReactNode {
-  if (apr === null) return <>, interest rate unavailable</>;
-  return <>, at <span className="borrow-apr" style={apr === undefined ? { visibility: "hidden" } : undefined}>{apr === undefined ? "0.00%" : aprText(apr)}</span> a year now</>;
+  if (apr === null) return <>Interest rate unavailable</>;
+  return <>Interest <span className="borrow-apr" style={apr === undefined ? { visibility: "hidden" } : undefined}>{apr === undefined ? "0.00%" : aprText(apr)}</span> a year</>;
 }
 
 /** Something is on Blend: a debt of a cent or more, or ten cents or more of sMAG7 posted. A repay
@@ -149,23 +142,15 @@ export function Borrow(p: {
     </div>
   );
 
-  // Nothing to borrow against yet: say what borrowing is and what it risks, with no button.
-  if (!posted && h.shares === 0n)
-    return (
-      <div className="card borrow ahead">
-        {head}
-        <p className="borrow-line">Once you own sMAG7: borrow Blend test USDC, up to {Number(TARGET_BPS) / 100}% of its value<Rate apr={apr} />.</p>
-        <p className="borrow-risk">{RISK}</p>
-      </div>
-    );
+  // Nothing to borrow against yet: no card.
+  if (!posted && h.shares === 0n) return null;
 
-  // Before a loan: one line and one button; the numbers come once there is something to watch.
+  // Before a loan: the rate and one button; the numbers come once there is something to watch.
   if (!posted)
     return (
       <div className="card borrow">
         {head}
-        {paused || <p className="borrow-line">Blend test USDC against your sMAG7<Rate apr={apr} />. Repay any time.</p>}
-        <p className="borrow-risk">{RISK}</p>
+        {paused || <p className="borrow-line borrow-rate"><Rate apr={apr} /></p>}
         <div className="borrow-acts">{borrowBtn}</div>
       </div>
     );
@@ -184,7 +169,7 @@ export function Borrow(p: {
           <dd>{usd7(topUp ? allValue : postedValue)}</dd>
         </div>
       </dl>
-      <p className="borrow-line borrow-rate">{apr === null ? "Interest rate unavailable" : <>Interest <span className="borrow-apr" style={apr === undefined ? { visibility: "hidden" } : undefined}>{apr === undefined ? "0.00%" : aprText(apr)}</span> a year now</>}, added to Owed.</p>
+      <p className="borrow-line borrow-rate"><Rate apr={apr} /></p>
       {max > 0n && (
         <div className={`borrow-meter ${used > 0.9 ? "hot" : ""}`}>
           <span className="meter-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Borrow limit used">
@@ -194,7 +179,6 @@ export function Borrow(p: {
             <span>{pct}% of limit used</span>
             <span>Limit {usd7(max)}</span>
           </span>
-          <span className="borrow-risk">{RISK_AT_LIMIT}</span>
         </div>
       )}
       {paused}

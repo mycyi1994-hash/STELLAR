@@ -154,10 +154,8 @@
 .app[data-tab="pool"] .pl-panel .cta { border-radius: 14px; min-height: var(--cta-h); height: var(--cta-h); padding: 6px 12px; font-size: 16px; font-weight: 800; line-height: 1.25; text-wrap: balance; }
 /* a reason, not an action: the quieter 15/600 keeps "Opens Sun 20:00 New York (in 22h 24m)" on one line from 390 */
 .app[data-tab="pool"] .pl-panel .cta:disabled { opacity: 1; background: var(--panel-2); color: var(--muted); box-shadow: none; filter: none; font-size: 15px; font-weight: 600; }
-.app[data-tab="pool"] .pl-foot { margin: -4px 0 0; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.5; }
+
 /* the LP's risk next to the button: what can be lost, and when money cannot leave */
-.app[data-tab="pool"] .pl-risk { text-wrap: balance; }
-.app[data-tab="pool"] .pl-panel .pl-risk { display: block; }
 
 /* ---------- dark ---------- */
 /* the chosen side reads in dark too: a lighter face than the darker track, the same --muted edge */
@@ -230,7 +228,7 @@
   .app[data-tab="pool"] .view > .grid.pl > .main,
   .app[data-tab="pool"] .view > .grid.pl > .side { display: contents; }
   .app[data-tab="pool"] .pl-head { order: 1; }
-  .app[data-tab="pool"] .pl-earn, .app[data-tab="pool"] .pl-seeded, .app[data-tab="pool"] .pl-stats { order: 2; }
+  .app[data-tab="pool"] .pl-earn, .app[data-tab="pool"] .pl-stats { order: 2; }
   .app[data-tab="pool"] .pl-panel { order: 3; }
   /* offline: the notice and its Retry come right under the title, before the greyed numbers */
   .app[data-tab="pool"] .pl-offline .card.center.error { order: 1; }
@@ -291,4 +289,4 @@
   .app[data-tab="pool"] .pl-head h1 { flex: none; }
 }
 /* whose money these figures are: directly over the balance sheet */
-.app[data-tab="pool"] .pl-seeded { margin: 0 0 -8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+

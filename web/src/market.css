@@ -48,7 +48,7 @@
 .mk-sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding: 0; border: 0; background: none; text-align: left; color: var(--text); }
 .mk-sec-head h2 { margin: 0; font-size: var(--fs-h2); font-weight: 700; letter-spacing: -0.02em; }
 .mk-sec-head > span { color: var(--muted); font-size: var(--fs-sub); font-weight: 600; }
-.mk .mk-period { margin: -8px 0 0; color: var(--muted); font-size: var(--fs-sub); font-weight: 600; }
+
 .mk-sec-head.link-head { align-items: center; justify-content: flex-start; gap: 4px; }
 .mk-sec-head.link-head svg { color: var(--muted); }
 .mk-sec-head.link-head:hover svg { color: var(--text); }
@@ -81,7 +81,6 @@
 .mk .stock-px small.up { color: var(--green); }
 .mk .stock-px small.down { color: var(--red); }
 .mk .stock .spark { opacity: 0.9; }
-.mk-w { justify-self: end; font-size: var(--fs-sub); color: var(--muted); font-weight: 600; }
 
 /* ---------- trade panel (Market and Portfolio) ---------- */
 .card.panel { padding: 20px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 0; }
@@ -125,7 +124,7 @@
   .mk-hero .chart { margin-inline: -20px; width: calc(100% + 40px); }
   .mk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mk .stock { grid-template-columns: 40px minmax(0, 1fr) 56px 92px; gap: 12px; }
-  .mk .stock .mk-w { display: none; }
+
   .card.panel { padding: 18px; }
   .panel .amount.big { margin-top: 18px; font-size: 46px; }
 }
@@ -205,42 +204,17 @@
 .market-proof:hover { border-color: #ffdf5470; }
 
 @media (max-width: 900px) {
-  
-  
-  
   .market-check { order: 2; padding: 13px 15px; gap: 10px; }
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
+
   .market-proof > svg { width: 160px; }
 }
 @media (max-width: 540px) {
-  
-  
-  
   .index-name { gap: 10px; }
   .index-name img { width: 42px; height: 42px; }
   .index-name h1 { font-size: 19px; gap: 7px; }
   .index-name p { font-size: 12px; margin-top: 3px; }
   .index-name h1 span { font-size: 12px; }
-  
-  
-  
-  
-  
-  
+
   .market-axis text { font-size: 12px; }
   .market-check strong { display: none; }
   .market-check > svg:last-child { margin-left: auto; }
@@ -345,7 +319,7 @@
   background: none; color: var(--yellow); padding: 0; font-family: inherit; border: none;
   font-weight: 600; font-size: 14px; min-height: 40px; justify-self: start;
 }
-.guard-tab .gap-bar i { width: 3px; box-shadow: 0 0 0 1px #161a21; opacity: 1; }
+
 .guard-tab .gap-labels, .guard-tab .gaps.prices .gap-row {
   display: grid; grid-template-columns: 1fr 1.2fr 1.2fr .86fr; text-align: right; gap: 5px;
   align-items: center; font-size: 14px; font-variant-numeric: tabular-nums;
@@ -366,15 +340,7 @@
   .app .panel.ticket .presets { margin-bottom: 12px; }
   .app .panel .seg button, .app .panel .presets button, .app .mk-ranges button { min-height: 40px; }
   .app .panel .cta { min-height: 48px; }
-  
-  
-  
-  
-  
-  
-  
-  
-  
+
   .app .account-art small { font-size: 13px; text-align: center; }
   .app .account-art { gap: 10px; }
   .app .welcome-account { margin-top: 0; gap: 18px; }
@@ -394,12 +360,9 @@
 }
 @media (max-width: 370px) {
   .app .guard-tab .gaps.prices :is(.gap-sym,.gap-val), .app .guard-tab .gaps.prices .gap-row { font-size: 12px; }
-  
-  
-  
+
   .app .panel.ticket .trade-name img { display: none; }
 }
-
 
 /* Order in flight (Market and Portfolio): cancel is a labelled button under the tracker, and it asks
    once before it signs. Overrides the old corner "×" (styles.css .order .cancel). */

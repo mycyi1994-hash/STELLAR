@@ -2,12 +2,12 @@
 // behind it, each stock's gap, the market calendar read from the MarketClock contract, the gap over
 // time with the closed hours shaded, the guard tested on-chain, and the evidence (Evidence.tsx).
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, ExternalLink, FlaskConical, History as HistoryIcon, Hourglass, Minus, Moon, Pause, Scale, ShieldCheck, Undo2, X } from "lucide-react";
-import { C, DEPLOY, Market, NAMES, contractUrl, fmt, readSessions, txUrl } from "./chain";
+import { ArrowLeft, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, FlaskConical, History as HistoryIcon, Hourglass, Minus, Moon, Pause, Scale, ShieldCheck, Undo2, X } from "lucide-react";
+import { DEPLOY, Market, NAMES, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
-import { FLOOR_USD, Guard, HOURS, History, RANGES, SOURCE, SOURCE_NAME, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, regularHours, until, useNarrow } from "./lib";
+import { Guard, History, RANGES, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, until, useNarrow } from "./lib";
 import { Head } from "./ui";
-import { Badge, Pt } from "./viz";
+import { Pt } from "./viz";
 import { sessionPart } from "./chartTime";
 import { GapChart, GapScale } from "./guardChart";
 import { BlendPool } from "./blend";
@@ -44,26 +44,15 @@ function useArchive(given: History | null) {
 const lastSample = (h: History) => h.t0 + (h.n - 1) * h.step;
 /** The app's one stale stamp, "As of Thu 01:00 New York", for data read from the bundled archive, not
  * the chain. Past six days a weekday alone would mislead, so the date is named instead. */
-const savedAt = (h: History) => {
-  const t = lastSample(h);
-  return `As of ${nyTime(t, { date: Date.now() / 1000 - t > 6 * 86400 })}`;
-};
 
 /** What "confirmed" means, under the row that counts its age: the price's own age is "Signed at". */
-const CONFIRMED = "A watcher's key said it is still Chainlink's newest";
-/** The heads of the two price columns in Prices now, by source: who signs, and which feed. */
-const HEADS: [string, string][] = [["Chainlink", "Coinbase feed"], ["Binance", "not signed"], ["Chainlink", "Arbitrum feed"]];
-/** "Mon 15:55": when Chainlink's nodes signed a price, in New York. A week or older names its date. */
-const signedAt = (t: bigint, now: number) => (t > 0n ? nyTime(Number(t), { date: now - Number(t) > 6 * 86400 }).replace(" New York", "") : "–");
+/** The heads of the two price columns in Prices now, by source. */
+const HEADS = ["Chainlink", "Binance", "Chainlink"];
 /** The column heads of Prices now. Before the sources are known, the two price columns are unnamed. */
 function PriceHeads({ price, check }: { price?: number; check?: number }) {
-  const head = (k: number | undefined, none: string) => {
-    const [a, b] = k !== undefined && HEADS[k] ? HEADS[k] : [none, "\u00a0"];
-    return <span>{a}<small>{b}</small></span>;
-  };
   return (
     <div className="gap-labels">
-      <span>Stock</span>{head(price, "Price")}<span>Signed at<small>New York</small></span>{head(check, "Check")}<span>Gap</span>
+      <span>Stock</span><span>{(price !== undefined && HEADS[price]) || "Price"}</span><span>{(check !== undefined && HEADS[check]) || "Check"}</span><span>Gap</span>
     </div>
   );
 }
@@ -73,7 +62,6 @@ function GuardHead() {
   return (
     <header className="gd-head">
       <h1>Price guard</h1>
-      <p>A stock price, or the reason there is none.</p>
     </header>
   );
 }
@@ -98,14 +86,9 @@ function useSection() {
 
 export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: History | null; now: number }) {
   const { ref, at } = useSection();
-  return (
-    <div className="guard-tab" ref={ref}>
-      <GuardHead />
-      <Hero m={m} g={g} now={now} />
-      <div className="grid2 guard-panels">
-        <GapNow m={m} now={now} />
-        <Calendar hist={hist} now={now} />
-      </div>
+  if (at) return (
+    <div className="guard-tab gd-proofs" ref={ref}>
+      <ProofHead />
       <BlendPool />
       <MoreGuards />
       <GapHistory hist={hist} now={now} live={maxGap(m) === null ? null : maxGap(m)! / 100} />
@@ -114,25 +97,52 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
       <Evidence />
     </div>
   );
+  return (
+    <div className="guard-tab" ref={ref}>
+      <GuardHead />
+      <Hero m={m} g={g} now={now} />
+      <div className="grid2 guard-panels">
+        <GapNow m={m} now={now} />
+        <Calendar hist={hist} now={now} />
+      </div>
+    </div>
+  );
+}
+
+/** The second page of Guard: everything a reader can check for themselves. */
+function ProofHead() {
+  return (
+    <header className="gd-head">
+      <a className="gd-back" href="#guard" aria-label="Back to Price guard"><ArrowLeft size={18} aria-hidden /></a>
+      <h1>Check it yourself</h1>
+    </header>
+  );
 }
 
 /** Stellar testnet unreachable: what needs no network still shows. The calendar and the gap
  * archive come from the bundled history file, the tests and the contracts are static.
  * `children` is the app's offline notice (demo link and retry). */
 export function GuardOffline({ hist, now, children }: { hist: History | null; now: number; children: ReactNode }) {
+  const { ref, at } = useSection();
   return (
     <main className="view">
-      <div className="guard-tab gd-offline">
-        <GuardHead />
-        <div className="grid2 guard-panels">
-          {children}
-          <Calendar hist={hist} now={now} />
+      {at ? (
+        <div className="guard-tab gd-proofs gd-offline" ref={ref}>
+          <ProofHead />
+          <GapHistory hist={hist} now={now} live={null} />
+          <RelayerRecord />
+          <Proof open={at === "tests"} />
+          <Evidence />
         </div>
-        <GapHistory hist={hist} now={now} live={null} />
-        <RelayerRecord />
-        <Proof />
-        <Evidence />
-      </div>
+      ) : (
+        <div className="guard-tab gd-offline" ref={ref}>
+          <GuardHead />
+          <div className="grid2 guard-panels">
+            {children}
+            <Calendar hist={hist} now={now} />
+          </div>
+        </div>
+      )}
     </main>
   );
 }
@@ -151,22 +161,29 @@ export function GuardSkeleton({ hist = null, now: given }: { hist?: History | nu
       clearTimeout(b);
     };
   }, []);
+  const { ref, at } = useSection();
   return (
     <main className="view" aria-label="Loading">
-      <div className="guard-tab gd-loading">
-        <GuardHead />
-        <SkHero hist={hist} now={now} />
-        <div className="grid2 guard-panels">
-          <SkGaps note={note} />
-          <Calendar hist={null} now={now} />
+      {at ? (
+        <div className="guard-tab gd-proofs gd-loading" ref={ref}>
+          <ProofHead />
+          <BlendPool />
+          <MoreGuards />
+          <GapHistory hist={null} now={now} live={null} />
+          <RelayerRecord />
+          <Proof open={at === "tests"} />
+          <Evidence />
         </div>
-        <BlendPool />
-        <MoreGuards />
-        <GapHistory hist={null} now={now} live={null} />
-        <RelayerRecord />
-        <Proof />
-        <Evidence />
-      </div>
+      ) : (
+        <div className="guard-tab gd-loading" ref={ref}>
+          <GuardHead />
+          <SkHero hist={hist} now={now} />
+          <div className="grid2 guard-panels">
+            <SkGaps note={note} />
+            <Calendar hist={null} now={now} />
+          </div>
+        </div>
+      )}
     </main>
   );
 }
@@ -197,15 +214,13 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
         <li className={`gd-check ${cur ? "ok" : "off bare"}`}>
           <span className="gd-dot" role="img" aria-label={cur ? "Pass" : "Closed"}>{TONE_ICON[cur ? "ok" : "off"]}</span>
           <span className="gd-k">US market</span>
-          <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b>{cur && <small className="gd-note"> market closes {nyTime(cur[1]).replace(" New York", "")}</small>}</span>
-          {cur && <small className="gd-under">{HOURS}</small>}
+          <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b></span>
         </li>
         {["Largest gap", "Last confirmed"].map((k) => (
           <li key={k} className={"gd-check off" + (cur ? "" : " bare")}>
             <span className="gd-dot" role="img" aria-label="Checking">{TONE_ICON.off}</span>
             <span className="gd-k">{k}</span>
-            <span className="gd-v">{wait}{!cur && <small className="gd-note sk-hold" aria-hidden>{"\u00a0"}</small>}</span>
-            {cur && k === "Last confirmed" && <small className="gd-under">{CONFIRMED}</small>}
+            <span className="gd-v">{wait}</span>
             {cur && <span className="gd-meter" aria-hidden />}
           </li>
         ))}
@@ -225,18 +240,17 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
 function SkGaps({ note }: { note: string }) {
   return (
     <div className="card gd-agree gd-sk-gaps" aria-busy="true">
-      <Head icon={<Scale size={18} />} title="Prices now" right={<button className="gap-switch" disabled>Show gap bars</button>} />
-      <p className="gd-sub sk-note" role="status">{note || "\u00a0"}</p>
+      <Head icon={<Scale size={18} />} title="Prices now" />
+      <p className="sr-only" role="status">{note}</p>
       <PriceHeads />
       <div className="gaps prices">
         {Object.keys(NAMES).map((sym) => (
           <div key={sym} className="gap-row">
             <b className="gap-sym">{sym}</b>
-            {[0, 1, 2, 3].map((k) => <span key={k} className="gap-val"><span className="sk sk-val" /></span>)}
+            {[0, 1, 2].map((k) => <span key={k} className="gap-val"><span className="sk sk-val" /></span>)}
           </div>
         ))}
       </div>
-      <Sources />
     </div>
   );
 }
@@ -290,12 +304,12 @@ function Acts() {
   return (
     <div className="gd-acts">
       <a className="gd-cta" href="#build">Use it in your contract</a>
-      <a className="text-link" href="#guard/proof">Check it yourself <ArrowRight size={15} aria-hidden /></a>
+      <a className="gd-ghost" href="#guard/proof">Check it yourself</a>
     </div>
   );
 }
 
-type Row = { k: string; v: string; of?: string; note?: string; under?: string; tone: Tone; meter?: number; dot?: string };
+type Row = { k: string; v: string; of?: string; tone: Tone; meter?: number; dot?: string };
 
 function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   const n = m.nav;
@@ -308,14 +322,14 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   // Every fact is in the row's own text (touch has no tooltips).
   const checks: Row[] = [
     g.open
-      ? { k: "US market", v: sessionPart(now), note: `market closes ${nyTime(Number(n.closes_at)).replace(" New York", "")}`, under: HOURS, tone: "ok" }
+      ? { k: "US market", v: sessionPart(now), tone: "ok" }
       : { k: "US market", v: "Closed", tone: "off", dot: "Closed" },
     g.open
       ? { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: g.gap, meter: gap / limit }
-      : { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, note: "last check", tone: "off" },
+      : { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: "off" },
     g.open
-      ? { k: "Last confirmed", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, under: CONFIRMED, tone: g.fresh, meter: fresh / MAX_AGE }
-      : { k: "Last confirmed", v: ageIn(fresh), note: "checked at open", tone: "off" },
+      ? { k: "Last confirmed", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, tone: g.fresh, meter: fresh / MAX_AGE }
+      : { k: "Last confirmed", v: ageIn(fresh), tone: "off" },
   ];
   if (d) checks.push({ k: "USDC", v: `$${(Number(d.price) / 1e8).toFixed(4)}`, of: `$1\u00a0±\u00a0${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT });
   if (code === 24) checks[0] = { k: "US market", v: "No trades", tone: "bad" };
@@ -332,15 +346,13 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
       </div>
       <ul className="gd-checks" aria-label="Guard checks">
         {checks.map((c) => (
-          <li key={c.k} className={`gd-check ${c.tone}${c.under || (c.meter !== undefined && c.tone !== "off") ? "" : " bare"}`}>
+          <li key={c.k} className={`gd-check ${c.tone}${c.meter !== undefined && c.tone !== "off" ? "" : " bare"}`}>
             <span className="gd-dot" role="img" aria-label={c.dot ?? (c.tone === "ok" ? "Pass" : c.tone === "bad" ? "Fail" : c.tone === "warn" ? "Waiting" : "Not checked")}>{TONE_ICON[c.tone]}</span>
             <span className="gd-k">{c.k}</span>
             <span className="gd-v">
               {c.v && <b>{c.v}</b>}
               {c.of && <small> / {c.of}</small>}
-              {c.note && <small className="gd-note"> {c.note}</small>}
             </span>
-            {c.under && <small className="gd-under">{c.under}</small>}
             {c.meter !== undefined && c.tone !== "off" && (
               <span className="gd-meter" aria-hidden>
                 <i style={{ width: `${Math.max(2, Math.min(1, c.meter) * 100)}%` }} />
@@ -427,23 +439,9 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
     return out;
   }, [sessions, start, todayStart, live]);
   const nowF = (now - todayStart) / 86400;
-  const first = nyParts(start + 43200);
-  const last = nyParts(start + 20 * 86400 + 43200);
-  const span = `${MON[first.m - 1]} ${first.d} – ${MON[last.m - 1]} ${last.d}`;
   return (
     <div className="card cal">
-      <Head
-        icon={<CalendarDays size={18} />}
-        title="Market hours"
-        right={
-          <a className="src" href={contractUrl(C.clock)} target="_blank" rel="noreferrer" aria-label="Calendar contract">
-            <span className="dot-live" aria-hidden style={live ? undefined : { visibility: "hidden" }} /> Contract <ExternalLink size={14} aria-hidden />
-          </a>
-        }
-      />
-      <p className="gd-sub">
-        {span} · {sessions && !live && hist ? savedAt(hist) : "New York time"}
-      </p>
+      <Head icon={<CalendarDays size={18} />} title="Market hours" />
       {!sessions ? (
         <div className="cal-grid skel" />
       ) : (
@@ -475,12 +473,6 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
           })}
         </div>
       )}
-      <div className="legend cal-legend">
-        <span><i className="sw cal-open" /> Open</span>
-        <span><i className="sw cal-hol" /> Holiday</span>
-        <span><i className="sw cal-early" /> Early close</span>
-        <span><i className="sw cal-now" /> Now</span>
-      </div>
     </div>
   );
 }
@@ -491,11 +483,8 @@ function ymdAfter(y: number, m: number, d: number, n: number): [number, number, 
 
 /* ---------- each stock's price now, the source that agrees, and how close ---------- */
 function GapNow({ m, now }: { m: Market; now: number }) {
-  const [prices, setPrices] = useState(true);
   const closed = m.nav.state !== 0 || reasonOf(m) === 4;
   const limit = gapLimit(now);
-  const scale = Math.max(limit * 1.5, ...m.components.map((c) => readable(c.gap_bps) ?? 0));
-  const limitAt = `${(limit / scale) * 100}%`;
   const src = m.sources;
   // The pair of sources most stocks are priced by; only a stock priced by another pair names its own.
   const shared = useMemo(() => {
@@ -505,77 +494,25 @@ function GapNow({ m, now }: { m: Market; now: number }) {
     const top = [...count].sort((a, b) => b[1] - a[1])[0];
     if (!top) return null;
     const [price, check] = top[0].split("-").map(Number);
-    return { price, check, spare: [0, 1, 2].find((k) => k !== price && k !== check) };
+    return { price, check };
   }, [src]);
-  const pairOf = (i: number) => src?.[i];
-  const differs = (i: number) => {
-    const p = pairOf(i);
-    return !!(p && shared && (p.price !== shared.price || p.check !== shared.check));
-  };
   return (
     <div className={"card gd-agree" + (closed ? " closed" : "")}>
-      <Head icon={<Scale size={18} />} title={closed ? "Last prices" : "Prices now"} right={
-        <button className="gap-switch" aria-pressed={prices} onClick={() => setPrices(!prices)}>
-          {prices ? "Show gap bars" : "Show prices"}
-        </button>
-      } />
-      {shared && (
-        <p className="gd-sub">
-          {SOURCE_NAME[shared.price]} vs {SOURCE_NAME[shared.check]}
-          {shared.spare === 2 && !closed && !regularHours(now) && <> · Arbitrum feed rests until 09:30</>}
-        </p>
-      )}
-      {prices ? (
-        <PriceHeads price={shared?.price} check={shared?.check} />
-      ) : (
-        <div className="gd-axis" aria-hidden>
-          <span />
-          <span className="gd-axis-bar"><em style={{ left: limitAt }}>{limit / 100}% limit</em></span>
-          <span>Gap</span>
-        </div>
-      )}
-      <div className={"gaps" + (prices ? " prices" : "")}>
-        {m.components.map((c, i) => {
-          const p = pairOf(i);
-          const over = c.gap_bps > limit;
-          const other = differs(i);
-          const f = Math.min(1, c.gap_bps / scale);
-          const tone = over ? "bad" : c.gap_bps > limit / 2 ? "warm" : "ok";
-          const note = over ? "No price" : other && p ? `${SOURCE[p.price]} vs ${SOURCE[p.check]}` : null;
+      <Head icon={<Scale size={18} />} title={closed ? "Last prices" : "Prices now"} />
+      <PriceHeads price={shared?.price} check={shared?.check} />
+      <div className="gaps prices">
+        {m.components.map((c) => {
+          const tone = c.gap_bps > limit ? "bad" : c.gap_bps > limit / 2 ? "warm" : "ok";
           return (
-            <div key={c.symbol} className={"gap-row" + (note && !prices ? " noted" : "")} aria-label={NAMES[c.symbol]} role="group">
-              {!prices && <Badge sym={c.symbol} size={26} />}
+            <div key={c.symbol} className="gap-row" aria-label={NAMES[c.symbol]} role="group">
               <b className="gap-sym">{c.symbol}</b>
-              {prices ? <>
-                <span>${fmt(c.price, 8, 2)}{other && p && <small className="gd-by">{SOURCE[p.price]}</small>}</span>
-                <span className="gd-at">{signedAt(c.source_time, now)}</span>
-                <span>${fmt(c.check_price, 8, 2)}{other && p && <small className="gd-by">{SOURCE[p.check]}</small>}</span>
-              </> : <>
-                <span className="gap-bar">
-                  <span className={tone} style={{ width: `${Math.max(1.5, f * 100)}%` }} />
-                  <i style={{ left: limitAt }} />
-                </span>
-              </>}
+              <span>${fmt(c.price, 8, 2)}</span>
+              <span>${fmt(c.check_price, 8, 2)}</span>
               <b className={`gap-val ${tone}`}>{gapText(c.gap_bps)}</b>
-              {note && !prices && <small className={"gd-row-note" + (over ? " bad" : "")}>{note}</small>}
             </div>
           );
         })}
       </div>
-      <Sources />
-    </div>
-  );
-}
-
-/** What each source is, and who copies them: visible text, not a tooltip (touch has none). */
-function Sources() {
-  return (
-    <div className="gd-srcs">
-      <dl aria-label="Price sources">
-        <div><dt>Coinbase feed</dt><dd>signed by Chainlink's nodes on Base</dd></div>
-        <div><dt>Arbitrum feed</dt><dd>signed by Chainlink's nodes, regular hours</dd></div>
-        <div><dt>Binance</dt><dd>not signed: confirms or blocks, never the price</dd><dd>no vote under ${FLOOR_USD} traded in the hour</dd></div>
-      </dl>
     </div>
   );
 }
@@ -635,8 +572,6 @@ function GapHistory({ hist: given, now, live }: { hist: History | null; now: num
           </div>
         }
       />
-      {/* the same line live and saved, so the card keeps its height when the chain answers */}
-      <p className="gd-sub">{!hist ? "\u00a0" : live === null ? savedAt(hist) : `Largest source gap of the ${Object.keys(hist.prices).length} stocks`}</p>
       {data && shown && hist ? (
         <>
           <div className="gaphist-top">
@@ -651,11 +586,6 @@ function GapHistory({ hist: given, now, live }: { hist: History | null; now: num
             <div className="gd-stat">
               <small>In limit while open</small>
               <b>{data.pass === null ? "–" : data.pass === 1 ? "100%" : `${(Math.floor(data.pass * 1000) / 10).toFixed(1)}%`}</b>
-            </div>
-            <div className="legend">
-              <span><i className="sw y" /> Open</span>
-              <span><i className="sw hatch" /> Closed</span>
-              <span><i className="sw lim" /> Limit</span>
             </div>
           </div>
           <GapChart key={range} pts={data.pts} open={hist.sessions} step={hist.step} hline={limit} height={narrow ? 140 : 180} onHover={setHover} animKey={range} label="Largest source gap over time" />
@@ -713,11 +643,6 @@ function Proof({ open = false }: { open?: boolean }) {
         />
       }
     >
-      <div className="gd-proof-top">
-        <a className="src" href={contractUrl(scenarios.contracts.guard)} target="_blank" rel="noreferrer">
-          Test copy, invented prices · {nyTime(Date.parse(scenarios.ranAt) / 1000, { date: true })} <ExternalLink size={14} />
-        </a>
-      </div>
       <ol className="proof">
         {steps.map((st, i) => {
           const o = outcome(st.got);
@@ -727,7 +652,7 @@ function Proof({ open = false }: { open?: boolean }) {
               <span className={`proof-ico ${o.tone}`}>{o.icon}</span>
               <b>{sentence(st.scene)}</b>
               <small className="proof-er">
-                <span className={st.ok ? "hit" : "miss"}>{sentence(st.got)} {!st.ok && <X size={13} strokeWidth={3} aria-label="not as expected" />}</span>
+                <span className={st.ok ? "hit" : "miss"}>{sentence(st.got.split(":")[0])} {!st.ok && <X size={13} strokeWidth={3} aria-label="not as expected" />}</span>
               </small>
               {st.tx ? <ArrowUpRight size={15} className="proof-go" aria-label="Transaction" /> : null}
             </>

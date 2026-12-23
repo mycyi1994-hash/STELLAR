@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { asUptime, pctText, sinceText, spanText, waitText } from "../src/record.ts";
+import { asUptime, pctText, sinceText, waitText } from "../src/record.ts";
 
 const nb = (s) => s.replace(/\u00a0/g, " ");
 
@@ -14,10 +14,7 @@ test("a share of minutes is never rounded up to a clean record", () => {
   assert.equal(pctText(null), "–");
 });
 
-test("the record's span and its longest wait, in their two largest units", () => {
-  assert.equal(nb(spanText("2026-12-22T05:48:13.000Z", "2026-12-22T07:56:11.000Z")), "2 h 7 min");
-  assert.equal(nb(spanText("2026-12-22T05:48:13.000Z", "2026-12-25T09:50:00.000Z")), "3 d 4 h");
-  assert.equal(nb(spanText("2026-12-22T05:48:13.000Z", "2026-12-22T06:28:13.000Z")), "40 min");
+test("the record's start and its longest wait", () => {
   assert.equal(nb(sinceText("2026-12-22T05:48:13.000Z")), "22 Dec, 05:48 UTC");
   assert.equal(nb(waitText(138, 128)), "2 min 18 s");
   assert.equal(nb(waitText(38, 128)), "38 s");

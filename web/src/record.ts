@@ -26,15 +26,6 @@ export function pctText(pct: number | null | undefined) {
   return `${tenths % 1 === 0 ? tenths.toFixed(0) : tenths.toFixed(1)}%`;
 }
 
-/** How long the record runs, in its two largest units: "3 d 4 h", "2 h 8 min", "40 min". */
-export function spanText(from: string, to: string) {
-  const min = Math.max(0, Math.floor((Date.parse(to) - Date.parse(from)) / 60_000));
-  const [d, h, m] = [Math.floor(min / 1440), Math.floor((min % 1440) / 60), min % 60];
-  if (d) return h ? `${d}\u00a0d\u00a0${h}\u00a0h` : `${d}\u00a0d`;
-  if (h) return m ? `${h}\u00a0h\u00a0${m}\u00a0min` : `${h}\u00a0h`;
-  return `${m}\u00a0min`;
-}
-
 /** The longest gap between two confirmations while the market was open. None on record reads "–". */
 export function waitText(s: number, openMinutes: number) {
   if (!openMinutes) return "–";

@@ -34,8 +34,7 @@
 .rp-prices dt i { width: 14px; height: 0; border-top: 3px solid var(--rp-signed); }
 .rp-prices dt i.seen { border-top: 2px dashed var(--muted); }
 .rp-prices dd { margin: 2px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.rp-prices .rp-note { display: flex; align-items: center; gap: 5px; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0; }
-.rp-prices .rp-note svg { color: var(--green-ink); }
+
 .rp-verdict { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--hair); }
 .rp-verdict span { display: grid; gap: 1px; }
 .rp-verdict b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
@@ -55,10 +54,7 @@
 .rp-loan b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
 .rp-loan b.bad { color: var(--danger-ink); }
 .rp-loan b.good { color: var(--green-ink); }
-.rp-foot { margin: 0; padding-top: 12px; border-top: 1px solid var(--hair); color: var(--muted); font-size: 12px; line-height: 1.5; }
-.rp-foot a { color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; }
-.rp-foot a:hover { text-decoration: underline; }
-.rp-foot svg { vertical-align: -2px; }
+
 /* where the player will be while its data loads, at its final height */
 .rp-wait { min-height: 594px; }
 @media (pointer: coarse) { .rp-tabs button, .rp-steps button, .rp-play { min-height: 44px; } }

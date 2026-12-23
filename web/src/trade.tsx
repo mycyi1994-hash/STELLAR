@@ -5,8 +5,8 @@ import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { DEPLOY, Fill, Holdings, Market, type Order, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
-import { FILL_DELAY, Guard, Toast, orderNote, until, useNarrow } from "./lib";
-import { cancelLocked, isClosed, nyTime, reopening, type MarketNotice } from "./marketStatus";
+import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
+import { cancelLocked, isClosed, nyTime, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
 import { Fan } from "./viz";
 import { createLabel, useHandover } from "./handover";
@@ -96,7 +96,6 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
           {createLabel()}
         </button>
         {alt}
-        <small className="onboard-note">Fees are paid for you.</small>
       </div>
     );
 }
@@ -105,16 +104,6 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
 const BUY_PRESETS = [25, 50, 100, 250];
 const SELL_PRESETS = [25, 50, 100];
 export type Act = (label: string, build: (w: acct.Writers) => Promise<unknown>, ok: string) => Promise<boolean>;
-
-/** The ticket's line under the order button. While the market is closed or prices are held it says
- * the order fills at the next confirmed price (not the one shown); other states use lib's orderNote. */
-function ticketNote(nav: Market["nav"], notice: MarketNotice | null, side: "buy" | "sell") {
-  if ((side === "buy" && notice?.state === "paused") || nav.live) return orderNote(nav, notice, side);
-  if (!isClosed(nav)) return "Queued; fills at the next confirmed price.";
-  const opens = reopening(nav.next_open);
-  return (opens ? "Fills from " + opens : "Fills when the market opens") + ", at the next confirmed price.";
-}
-
 
 type TicketProps = {
   m: Pick<Market, "nav" | "components">;
@@ -255,7 +244,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
     </button>
   ) : (
     <div className="onboard">
-      <p>{lead ?? <>Start with <b>$1,000 in test USDC</b></>}</p>
+      {lead && <p>{lead}</p>}
       {start}
     </div>
   );
@@ -317,8 +306,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
           </>
         )}
         <div ref={action} className="ticket-action">{cta}</div>
-        <p className="ticket-risk">Not shares. You can lose money.</p>
-        {known ? <p className="order-explainer">{needUsdc ? NO_USDC : ticketNote(m.nav, notice, side)}</p> : wait && <p className="order-explainer" aria-hidden="true" />}
+        {known && needUsdc && <p className="order-explainer">{NO_USDC}</p>}
       </section>
       <BuyBar target={action} direct={practiceOnly || (!me && !wait)}
         label={practiceOnly ? "Try with $1,000" : wait ?? (me ? (busy ? "Signing…" : label) : createLabel())}

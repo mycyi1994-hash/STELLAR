@@ -1,19 +1,19 @@
-// The app shell: five tabs (Guard, Build, Index, Portfolio, Pool), the header, the bottom tab bar on
-// phones, and the state every tab shares. Prices come from Coinbase, Binance and Arbitrum, checked
+// The app shell: three places in the menu (Guard, Build and the demo, whose three pages are Index,
+// Portfolio and Pool), the header, the bottom bar on phones, and the state every page shares. Prices come from Coinbase, Binance and Arbitrum, checked
 // by the guard (history from web/public/history.json, the live point from the vault); balances,
 // orders, fills and your activity are read from the contracts and their events.
-import { Fragment, lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { CircleAlert, Code2, Play, Check, ExternalLink, KeyRound, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet, X } from "lucide-react";
+import { CircleAlert, Code2, Check, ExternalLink, KeyRound, LayoutGrid, LoaderCircle, RefreshCw, Server, ShieldCheck } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
-import { ActivityLog, C, Fill, Holdings, Market, NAMES, contractUrl, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
+import { ActivityLog, Fill, Holdings, Market, NAMES, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
 import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { REPO } from "./Evidence";
 import { GuardNotice, ProofLink } from "./MarketIntro";
-import { intentAmount, peekIntent, practiced } from "./handover";
+import { intentAmount, peekIntent } from "./handover";
 import { readBuyPreset } from "./buyPreset";
 import { Position, PriceView, Stats, Stocks } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
@@ -37,13 +37,22 @@ const Build = lazy(() => import("./Build").then((m) => ({ default: m.Build })));
 type Tab = "guard" | "build" | "market" | "portfolio" | "pool";
 /** The seven stocks from the stored history, for the waiting ticket's split (no weights: it shows dashes). */
 const archived = (h: History | null) => Object.keys(h?.prices ?? NAMES).map((symbol) => ({ symbol, weight_bps: 0 })) as unknown as Market["components"];
-const TABS: { id: Tab; label: string; icon: ReactNode }[] = [
+const TABS: { id: Tab; label: string }[] = [
+  { id: "guard", label: "Guard" },
+  { id: "build", label: "Build" },
+  // The demo: an index on the guard, and an account to try it with.
+  { id: "market", label: "Index" },
+  { id: "portfolio", label: "Portfolio" },
+  { id: "pool", label: "Pool" },
+];
+/** The demo's three pages: one place in the menu, and a row of their own under the header. */
+const DEMO = TABS.slice(2);
+const inDemo = (t: Tab) => DEMO.some((d) => d.id === t);
+/** The menu: the guard, how to use it, and the demo built on it. */
+const MENU: { id: Tab; label: string; icon: ReactNode }[] = [
   { id: "guard", label: "Guard", icon: <ShieldCheck size={20} /> },
   { id: "build", label: "Build", icon: <Code2 size={20} /> },
-  // The demo: an index on the guard, and an account to try it with.
-  { id: "market", label: "Index", icon: <TrendingUp size={20} /> },
-  { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
-  { id: "pool", label: "Pool", icon: <Layers size={20} /> },
+  { id: "market", label: "Demo", icon: <LayoutGrid size={20} /> },
 ];
 /** The tab a route names, read by its first part and in any case. Anything unknown opens Guard. */
 const tabOf = (h: string): Tab => {
@@ -347,35 +356,44 @@ export function App() {
   // No sign-up card while a saved account is still connecting.
   const onboard = m && g && me === null ? <Onboard onDone={started} toast={setToast} /> : null;
 
+  const menu = MENU.map((t) => {
+    const on = t.id === "market" ? inDemo(tab) : tab === t.id;
+    return (
+      <button key={t.id} aria-label={t.label} className={on ? "on" : ""} aria-current={on ? "page" : undefined} onClick={() => setTab(t.id)}>
+        {t.icon}
+        <span>{t.label}</span>
+        {t.id === "market" && h?.order && <i className="badge-dot" />}
+      </button>
+    );
+  });
+
   return (
     <div className="app" data-tab={tab}>
       <header className="top">
         <a className="brand" href="./" aria-label="Orbit7 home">
           <img src="./logo.svg" alt="" width={28} height={28} />
-          <span>Orbit7<small className="brand-half">{tab === "guard" || tab === "build" ? "For lenders" : "Demo app"}</small></span>
+          <span>Orbit7</span>
         </a>
-        <nav className="tabs" aria-label="Sections">
-          {TABS.map((t) => (
-            <Fragment key={t.id}>
-              {t.id === "guard" && <span className="tabs-for">For lenders</span>}
-              {t.id === "market" && <span className="tabs-demo">Demo app</span>}
-              <button aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-                {t.icon}
-                <span>{t.label}</span>
-              </button>
-            </Fragment>
-          ))}
-        </nav>
+        <nav className="tabs" aria-label="Sections">{menu}</nav>
         <div className="top-end">
           {/* Signed out, an invisible copy of the account button keeps this cluster as wide as when
               signed in, so the tabs do not move when the account appears (theme.css, header block). */}
           {me === null && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
-          <span className="market-network"><span />Testnet</span>
           <ThemeToggle />
-          <a className={"demo-link" + (practiced() ? " done" : "")} href="#demo" aria-label="Practice"><Play size={13} fill="currentColor" /><span>Practice</span></a>
           {me ? <AccountChip me={me} onForget={forget} /> : me === undefined && <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>}
         </div>
       </header>
+
+      {inDemo(tab) && (
+        <nav className="subtabs" aria-label="Demo">
+          {DEMO.map((t) => (
+            <button key={t.id} aria-label={t.id === "portfolio" && h?.order ? "Portfolio, open order" : t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+              {t.label}
+              {t.id === "portfolio" && h?.order && <i className="badge-dot" />}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {tab === "build" && <Boundary area="build"><Suspense fallback={<Skeleton page />}><Build /></Suspense></Boundary>}
       {tab === "market" && (
@@ -443,22 +461,13 @@ export function App() {
       )}
 
       <footer className="foot">
-        <span>Testnet · no real money · not shares · unaudited</span>
-        <a href="#guard/proof">Check it yourself</a>
+        <span>Testnet · unaudited</span>
         <a href={REPO} target="_blank" rel="noreferrer">
           GitHub <ExternalLink size={14} />
         </a>
       </footer>
 
-      <nav className="tabbar" aria-label="Sections">
-        {TABS.map((t) => (
-          <button key={t.id} aria-label={t.id === "portfolio" && h?.order ? "Portfolio, open order" : t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-            {t.icon}
-            <span>{t.label}</span>
-            {t.id === "portfolio" && h?.order && <i className="badge-dot" />}
-          </button>
-        ))}
-      </nav>
+      <nav className="tabbar" aria-label="Sections">{menu}</nav>
 
       {/* Always-mounted live regions read the toast out (a region mounted with its text is often
           skipped): success politely, errors at once. The visible toast below carries no role. */}

@@ -2,11 +2,11 @@
 // then (replays/moments.json, collected from Base, Arbitrum and Binance); the verdict is the deployed
 // contract's answer now, to the reports Chainlink's nodes signed then. Reads only: no account, no fee.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, BadgeCheck, CircleSlash, Play, RotateCcw, ShieldCheck } from "lucide-react";
+import { CircleSlash, Play, RotateCcw, ShieldCheck } from "lucide-react";
 import data from "../../replays/moments.json";
-import { DEPLOY, contractUrl } from "./units";
+import { DEPLOY } from "./units";
 import { SOURCE_NAME } from "./sources";
-import { keyMoment, outcome, seenPrice, signedPrice, story, verdictText, type Incident, type Shown, type SignedReport } from "./replayModel";
+import { keyMoment, outcome, seenPrice, signedPrice, story, verdictText, type Incident, type Shown } from "./replayModel";
 import "./replay.css";
 
 const calls = () => import("./replayCall");
@@ -107,7 +107,6 @@ export default function Replay({ start = 0 }: { start?: number }) {
   const m = e.moments[i];
   const s = shown[key(i)];
   const v = s ? verdictText(s, LIMIT) : null;
-  const report = (data.reports as unknown as Record<string, SignedReport>)[m.primary];
   const o = outcome(all, e, i, e.moments.map((x) => shown[`${e.id}/${x.name}`]?.reason ?? null));
   // The guarded outcome depends on every answer so far.
   const answered = e.moments.slice(0, i + 1).every((x) => shown[`${e.id}/${x.name}`]);
@@ -130,14 +129,14 @@ export default function Replay({ start = 0 }: { start?: number }) {
         ))}
       </div>
       <dl className="rp-prices">
-        <div><dt><i className="signed" />{SOURCE_NAME[0]}</dt><dd>${signedPrice(all, m).toFixed(2)}</dd><dd className="rp-note"><BadgeCheck size={14} /> {s ? s.signatures : report.signatures.length} node signatures</dd></div>
-        <div><dt><i className="seen" />{SOURCE_NAME[1]}</dt><dd>${seenPrice(m).toFixed(2)}</dd><dd className="rp-note">not signed</dd></div>
+        <div><dt><i className="signed" />{SOURCE_NAME[0]}</dt><dd>${signedPrice(all, m).toFixed(2)}</dd></div>
+        <div><dt><i className="seen" />{SOURCE_NAME[1]}</dt><dd>${seenPrice(m).toFixed(2)}</dd></div>
       </dl>
       <div className={`rp-verdict ${v ? (s!.reason ? "no" : "yes") : "wait"}`} aria-live="polite">
         {v ? (s!.reason ? <CircleSlash size={22} /> : <ShieldCheck size={22} />) : <ShieldCheck size={22} />}
         <span>
           <b>{v ? v.word : down ? "Testnet unreachable" : "Asking the contract"}</b>
-          <small>{v ? v.why : down ? "No verdict without the contract" : "On Stellar testnet"}</small>
+          {v && <small>{v.why}</small>}
         </span>
         {!v && down && <button type="button" className="rp-retry" onClick={load}>Try again</button>}
       </div>
@@ -146,9 +145,6 @@ export default function Replay({ start = 0 }: { start?: number }) {
         <div><small>Without the guard</small><b className={o.harm ? "bad" : ""}>{o.alone}</b></div>
         <div><small>With the guard</small><b className={answered && o.harm ? "good" : ""}>{answered ? o.guarded : "…"}</b></div>
       </div>
-      <p className="rp-foot">Real reports, checked by the contract as you look.{" "}
-        <a href={contractUrl(DEPLOY.replay.replay)} target="_blank" rel="noreferrer">Contract <ArrowUpRight size={13} /></a>
-      </p>
     </article>
   );
 }

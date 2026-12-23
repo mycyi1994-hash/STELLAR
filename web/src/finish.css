@@ -44,7 +44,6 @@ body {
   background: #ffdc4915;
   color: var(--yellow);
 }
-.demo-link,
 .trial-top > * {
   display: inline-flex;
   align-items: center;
@@ -54,14 +53,7 @@ body {
   font-size: 14px;
   font-weight: 750;
 }
-.demo-link {
-  border-radius: 11px;
-  background: var(--yellow);
-  padding: 11px 17px;
-  color: var(--bg);
-  white-space: nowrap;
-}
-.demo-link:hover,
+
 .cta:hover {
   filter: brightness(1.07);
 }
@@ -403,20 +395,7 @@ body {
 
 /* One yellow call to action per screen: the header Practice link is secondary, Start stays yellow.
    Its size per screen width is set once, in theme.css (header block). */
-.demo-link {
-  background: transparent;
-  color: var(--text);
-  border: 1px solid var(--line);
-  padding: 8px 13px;
-  font-size: 13px;
-}
-.demo-link svg {
-  color: var(--yellow);
-}
-.demo-link:hover {
-  border-color: var(--yellow);
-  filter: none;
-}
+
 /* Four shortcuts as icon tiles: a word each, the full name on hover and for screen readers. */
 /* The Guard verdict leads the status bar; on phones the header pill already says it. */
 /* Desktop balance: the signed-out Portfolio card sits in the middle of the screen. */

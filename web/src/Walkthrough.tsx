@@ -13,8 +13,8 @@ import {
   X,
 } from "lucide-react";
 import { gapLimit } from "./lib";
-import { advance, dollars, FALL, fee, hold, initial, LIMIT, loan, LTV, nvda, SOURCE_NAMES, sourceGap, unit, type Fault } from "./walkthrough";
-import { createLabel, markPracticed, passkeys, saveIntent } from "./handover";
+import { advance, dollars, fee, hold, initial, LIMIT, loan, LTV, nvda, SOURCE_NAMES, sourceGap, unit, type Fault } from "./walkthrough";
+import { markPracticed, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
 import "./tabs/demo.css";
 
@@ -26,8 +26,6 @@ const conditions: [Fault, string, string][] = [
   ["stale", "Old price", "Old"],
 ];
 const steps = ["Buy", "Fill", "Borrow", "Repay", "Sell", "Done"];
-// Practice prices are fixed at $100, so its quotes differ a little from the live ones.
-const PRICE_LINE = "Fixed practice price $100";
 const pct = (n: number) => (n === 0 ? "0%" : n.toFixed(1) + "%");
 const shares = (n: number) => (n / (100 * unit)).toFixed(4);
 
@@ -114,14 +112,13 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
     );
   const quotes = nvda(s.fault === "gap");
   // Each row: what is checked, the rule in plain words, and what it reads now.
-  const checks: { name: string; value: string; sub?: string; ok: boolean }[] = [
+  const checks: { name: string; value: string; ok: boolean }[] = [
     { name: "Market", value: s.fault === "closed" ? "Closed" : "Open", ok: s.fault !== "closed" },
-    { name: "Price age", value: s.fault === "stale" ? "6 min" : "Fresh", sub: "Max 5 min", ok: s.fault !== "stale" },
-    { name: "Sources", value: votes + " of 3", sub: "2 must agree", ok: votes >= 2 },
+    { name: "Price age", value: s.fault === "stale" ? "6 min" : "Fresh", ok: s.fault !== "stale" },
+    { name: "Sources", value: votes + " of 3", ok: votes >= 2 },
     {
       name: `Source gap · max ${gapLimit() / 100}%`,
       value: pct(sourceGap(quotes)),
-      sub: (([c, b, a]) => `Coinbase $${c} · Binance $${b} · Arbitrum $${a}`)(quotes),
       ok: s.fault !== "gap",
     },
   ];
@@ -188,7 +185,6 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
 
       <section className={started ? "tr-hero tr-sr" : "tr-hero"}>
         <h1>Practice with $1,000</h1>
-        {!started && <p>Seven US tech stocks in one token · fixed $100 price · nothing leaves this tab</p>}
       </section>
 
       <ol className="tr-steps" aria-label="Progress">
@@ -236,7 +232,7 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
             {queued || step === 2 ? (blocked ? "Held. " + blocked : "Guard accepts the price.") : ""}
           </p>
           <div className="tr-body" key={beat}>
-            <small className="tr-kicker" id="tr-kicker">
+            <small className="sr-only" id="tr-kicker">
               Step {step + 1} of 6
             </small>
             {step === 0 && (
@@ -256,9 +252,6 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                   <b>
                     {shares(amount - fee(amount))} <em>sMAG7</em>
                   </b>
-                  <span>
-                    {PRICE_LINE} · fee {dollars(fee(amount))}
-                  </span>
                 </div>
                 {ready("Place buy order", () => send({ type: "buy", amount }))}
               </>
@@ -318,10 +311,6 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                     You borrow {LTV}% of {dollars(s.position)}
                   </span>
                 </div>
-                <p className="tr-risk">
-                  If sMAG7 falls about {FALL}%, part of it can be sold below its value to repay. On real loans, interest
-                  makes that sooner and a weekend fall lands all at once.
-                </p>
                 {ready("Borrow " + dollars(loan(s)), () => send({ type: "borrow" }), !!blocked)}
                 <button className="tr-link" onClick={() => send({ type: "skip" })}>
                   Skip the loan
@@ -331,7 +320,6 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
             {step === 3 && (
               <>
                 {h2("Repay the loan")}
-                <p>Pay back {dollars(s.debt)} to unlock.</p>
                 {ready("Repay " + dollars(s.debt), () => send({ type: "repay" }))}
               </>
             )}
@@ -341,9 +329,6 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                 <div className="tr-quote">
                   <small>You get</small>
                   <b>{dollars(s.position - fee(s.position))}</b>
-                  <span>
-                    {PRICE_LINE} · fee {dollars(fee(s.position))}
-                  </span>
                 </div>
                 {ready("Sell all sMAG7", () => send({ type: "sell" }))}
               </>
@@ -378,10 +363,6 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                   {signedIn ? "Trade sMAG7" : "Set up a test account"}
                   <ArrowRight size={16} aria-hidden />
                 </a>
-                <p className="tr-next">
-                  {!signedIn && <span>{passkeys() ? "On Index, tap Create and confirm with your fingerprint or face." : "On Index, tap " + createLabel() + "."} Starts with $1,000 test USDC.</span>}
-                  <a href="#guard/tests">See it on testnet</a>
-                </p>
               </>
             )}
           </div>
@@ -430,16 +411,12 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                           </button>
                         ))}
                       </div>
-                      <small className="tr-src-note">Live, Coinbase's and Arbitrum's prices are signed by Chainlink.</small>
                     </div>
                     <ul className="tr-checks" aria-label="Guard checks">
                       {checks.map((c) => (
                         <li key={c.name} className={c.ok ? "ok" : "bad"}>
                           <i>{c.ok ? <Check size={12} strokeWidth={3} /> : <X size={12} strokeWidth={3} />}</i>
-                          <span>
-                            {c.name}
-                            {c.sub && <small>{c.sub}</small>}
-                          </span>
+                          <span>{c.name}</span>
                           <b>{c.value}</b>
                         </li>
                       ))}
@@ -467,7 +444,6 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
                         </li>
                       ))}
                     </ul>
-                    <p>After you buy, break a price or a source and watch your order wait.</p>
                   </>
                 )}
               </div>
@@ -489,14 +465,6 @@ function Trial({ reset, restarted }: { reset: () => void; restarted: boolean }) 
           </ol>
         </section>
       )}
-      <details className="tr-assume">
-        <summary>How practice differs</summary>
-        <p>
-          Prices stay at a fixed $100, so amounts differ a little from live prices. No interest, and the market is open
-          unless you pick Weekend. Real loans charge interest, and part of your sMAG7 can be sold below its value if prices fall. Balances
-          show rounded cents.
-        </p>
-      </details>
     </main>
   );
 }

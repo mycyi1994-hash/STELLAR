@@ -18,12 +18,10 @@
 .app[data-tab="build"] .vf-c { font-family: var(--mono, ui-monospace, monospace); font-weight: 600; }
 .app[data-tab="build"] .vf.ok:hover { text-decoration: underline; }
 .app[data-tab="build"] .vf.no { color: var(--danger-ink); }
-.app[data-tab="build"] .bd-which { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 /* Try the loan: what it will do on the left, the three steps and their transactions on the right. */
 .app[data-tab="build"] .bd-run { scroll-margin-top: 16px; min-height: 250px; }
 .app[data-tab="build"] .bd-run .cta { width: auto; min-width: 190px; }
 .app[data-tab="build"] .bd-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-height: 22px; color: var(--text); }
-.app[data-tab="build"] .bd-price small { flex-basis: 100%; font-size: 13px; color: var(--muted); }
 .app[data-tab="build"] .bd-steps { display: grid; gap: 0; margin: 0; padding: 4px 18px; list-style: none; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--hair); }
 .app[data-tab="build"] .bd-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 56px; padding: 10px 0; font-size: 15px; color: var(--muted); }
 .app[data-tab="build"] .bd-steps li + li { border-top: 1px solid var(--hair); }
@@ -48,8 +46,6 @@
 .app[data-tab="build"] .bd-codes dt b { display: inline-block; min-width: 26px; font-weight: 800; }
 .app[data-tab="build"] .bd-codes dt code { font-size: 14px; }
 .app[data-tab="build"] .bd-codes dd { margin: 0; font-size: 15px; color: var(--muted); }
-.app[data-tab="build"] .bd-note { margin: 0; padding: 0 4px; font-size: 14px; line-height: 1.55; color: var(--muted); }
-.app[data-tab="build"] .bd-note a { color: var(--accent-ink); }
 @media (max-width: 900px) {
   .app[data-tab="build"] .bd { gap: 16px; }
   .app[data-tab="build"] .gd-head h1 { font-size: 28px; }
@@ -61,9 +57,11 @@
 /* the codes of both contracts, side by side: the same number means different things */
 .app[data-tab="build"] .bd-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; }
 .app[data-tab="build"] .bd-two h3 { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
-.app[data-tab="build"] .bd-two h3 small { margin-left: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .app[data-tab="build"] .bd-two dl > div { grid-template-columns: 170px minmax(0, 1fr); }
 @media (max-width: 900px) {
   .app[data-tab="build"] .bd-two { grid-template-columns: minmax(0, 1fr); gap: 22px; }
 }
 @media (max-width: 520px) { .app[data-tab="build"] .bd-two dl > div { grid-template-columns: minmax(0, 1fr); } }
+.app[data-tab="build"] details.bd-codes > summary { align-items: center; }
+.app[data-tab="build"] details.bd-codes > summary h2 { flex: 1; }
+.app[data-tab="build"] details.bd-codes:not([open]) { gap: 0; }

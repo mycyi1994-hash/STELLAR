@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advance, dollars, initial, unit, hold, FALL, LTV, LIMIT, nvda, sourceGap } from "../src/walkthrough.ts";
+import { advance, dollars, initial, unit, hold, LTV, LIMIT, nvda, sourceGap } from "../src/walkthrough.ts";
 
 const run = (s, types, amount = 200 * unit) => types.reduce((x, type) => advance(x, { type, amount }), s);
 const total = (s) => s.cash + s.position + s.escrow + s.escrowShares + s.fees - s.debt;
@@ -83,11 +83,9 @@ test("the loan is optional: skipping goes straight to the sell step", () => {
   assert.equal(advance(sold, { type: "buy", amount: 100 * unit }).skipped, false);
 });
 
-test("the fall-risk figure and the source gap come from the rules, not from copy", () => {
-  // 1 - 40 / 47.5 = 15.8%: the fall that takes a 40% loan to the 47.5% limit.
+test("the loan's limits and the source gap come from the rules, not from copy", () => {
   assert.equal(LTV, 40);
   assert.equal(LIMIT, 47.5);
-  assert.equal(FALL, 16);
   assert.equal(sourceGap(nvda(false)), 0);
   // "Sources disagree": the closest two quotes are 3.8% apart, over any limit the guard has run at.
   assert.ok(sourceGap(nvda(true)) > 3);

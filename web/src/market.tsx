@@ -3,11 +3,11 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
 import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
-import { History, SEEDED, gapLimit, RANGES, Range, SOURCE, SOURCE_NAME, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
+import { History, gapLimit, RANGES, Range, SOURCE, SOURCE_NAME, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 import { pnl } from "./portfolio";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
-import { holdKind, nyClock, nyWeekday, timeAxis } from "./chartTime";
+import { holdKind, nyWeekday, timeAxis } from "./chartTime";
 
 /** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
  * the action, so phones keep a real chart; short phones a little less. */
@@ -85,9 +85,6 @@ export function useStockRoute(focus: string | null, set: (s: string | null) => v
 // Whether the index chart last showed its "Before launch" line, so its room is kept while the
 // history loads (per-viewer hint only).
 const RECON_HINT = "orbit7.recon";
-function reconHint() {
-  try { return localStorage.getItem(RECON_HINT) !== "0"; } catch { return true; }
-}
 function noteRecon(on: boolean) {
   try { localStorage.setItem(RECON_HINT, on ? "1" : "0"); } catch { /* storage off */ }
 }
@@ -171,7 +168,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
         {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
           {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
           {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
-          <span>{hover ? "" : rangeLabel(hist, range, minute) + (recon ? " · estimated" : "")}</span>
         </div>}
         {histWait && pts.length < 2 && <div className="mk-chg" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</div>}
       </div>
@@ -222,14 +218,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
             </div>
           )
         )}
-        {(closedShown || hold === "gap" || (!comp && hist && pts[0].t < hist.launch)) && (
-          <span className="mk-notes">
-            {closedShown && <small className="mk-closed"><i className="sw hatch" aria-hidden="true" />Market closed</small>}
-            {hold === "gap" && <small className="mk-recon">Chart saved to {nyClock(recEnd)} New York; dashed to the live price</small>}
-            {!comp && hist && pts[0].t < hist.launch && <small className="mk-recon">Before launch: estimated</small>}
-          </span>
-        )}
-        {!comp && histWait && reconHint() && <small className="mk-recon" aria-hidden="true" style={{ visibility: "hidden" }}>Before launch: estimated</small>}
       </div>
     </section>
   );
@@ -305,11 +293,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
       <div className="mk-sec-head">
         <h2>Inside sMAG7</h2>
-        <span>Equal-weighted</span>
       </div>
-      {/* each stock's change is over the chart range (the index above adds "estimated" before the launch), so
-          the period is on screen, not only in the row's aria-label */}
-      <p className="mk-period">{period.startsWith("past") ? `Change over the ${period}` : `Change on ${period}`}</p>
       <div className="stocks" aria-label="The seven stocks">
         {rows.map(({ c, pts, chg, hold }) => (
           <button key={c.symbol} data-sym={c.symbol} className={`stock ${focus === c.symbol ? "on" : ""}`} onClick={() => pick(c.symbol)} aria-pressed={focus === c.symbol}
@@ -317,14 +301,12 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
             <Badge sym={c.symbol} size={40} />
             <span className="stock-id">
               <b>{c.symbol}</b>
-              <small>{NAMES[c.symbol]}</small>
             </span>
             <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />
             <span className="stock-px">
               <b>${fmt(c.price, 8)}</b>
               {chg !== null && <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}
             </span>
-            <span className="mk-w">{(c.weight_bps / 100).toFixed(1)}%</span>
           </button>
         ))}
       </div>
@@ -350,7 +332,6 @@ export function Stats({ m, focus, now }: { m: Market | null; focus: string | nul
     <section className="mk-sec" aria-label="Stats">
       <div className="mk-sec-head">
         <h2>{c ? `${c.symbol} stats` : "Stats"}</h2>
-        {!c && <span>{SEEDED}</span>}
       </div>
       <dl className="mk-stats">
         {rows.map(([k, v, tip]) => (

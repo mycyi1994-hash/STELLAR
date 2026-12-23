@@ -272,9 +272,6 @@ export function Chart(p: {
               return <rect key={i} className="shade" x={x0} y={0} width={Math.max(0, geo.x(Math.min(b, geo.t1)) - x0)} height={height} fill={`url(#h${id})`} />;
             })}
           {geo.shut.map(([a, b], i) => <rect key={"c" + i} className="shade closed" x={a} y={0} width={Math.max(0, b - a)} height={height} fill={`url(#h${id})`} />)}
-          {geo.tail > 0 && (
-            <text className="hold-label" x={w - geo.tail / 2} y={12} textAnchor="middle">{hold === "closed" ? "Closed" : "Not saved"}</text>
-          )}
           {hline !== undefined && (
             <g className="hline">
               <line x1={0} x2={w} y1={geo.y(hline)} y2={geo.y(hline)} />
@@ -286,9 +283,6 @@ export function Chart(p: {
           {launch !== undefined && launch > geo.t0 && launch < geo.t1 && (
             <g className="launch">
               <line x1={geo.x(launch)} x2={geo.x(launch)} y1={0} y2={height} />
-              <text x={geo.x(launch) + (geo.x(launch) > w - geo.tail - 56 ? -6 : 6)} y={12} textAnchor={geo.x(launch) > w - geo.tail - 56 ? "end" : "start"}>
-                launch
-              </text>
             </g>
           )}
           <g key={`v${view}`} className={swapped.current ? "swap" : undefined}>

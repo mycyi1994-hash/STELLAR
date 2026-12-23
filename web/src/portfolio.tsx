@@ -31,7 +31,7 @@ import {
 } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
-import { ActivityLog, Holdings, Loan, Market, NAMES, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
+import { ActivityLog, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
 import { Toast, age, nyTime, pctText, short } from "./lib";
 import { Avatar, Head } from "./ui";
 import { BRAND, Badge, Qr } from "./viz";
@@ -70,15 +70,14 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
     <section className="welcome-account">
       <div className="account-copy">
         <h1>Your test portfolio</h1>
-        <p>Track your sMAG7, borrow on Blend and review past trades.</p>
         <div className="onboard">
           <div className="starter-funds">
             <CircleDollarSign size={27} />
-            <span>Free test funding · no real money<b>$1,000 test USDC</b></span>
+            <span><b>$1,000 test USDC</b></span>
           </div>
           {children}
         </div>
-        <a href="#demo" className="text-link">Practice first, no account needed <ArrowRight size={16} /></a>
+        <a href="#demo" className="text-link">Practice first <ArrowRight size={16} /></a>
       </div>
       <div className="account-art">
         <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
@@ -281,7 +280,7 @@ function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof 
                   <span className={`ret ${r.pl >= 0n ? "up" : "down"}`}>
                     {r.pl >= 0n ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
                     {r.pl >= 0n ? "+" : "−"}
-                    {usd7(r.pl < 0n ? -r.pl : r.pl)} ({pctText(r.pct)}) after fees
+                    {usd7(r.pl < 0n ? -r.pl : r.pl)} ({pctText(r.pct)})
                   </span>
                 )}
                 {posted > 0n && <span className="bd-tag">{fmt(posted, 7, 4)} on Blend</span>}
@@ -337,11 +336,9 @@ function Actions(p: {
           <span className="pf-act-label">{label}<span className="pf-wide"> sMAG7</span></span>
         </button>
       )}
-      <button className="pf-act" onClick={refill} disabled={busy || left === 0} aria-describedby="pf-refills">
+      <button className="pf-act" onClick={refill} disabled={busy || left === 0}>
         <span className="pf-act-ico" aria-hidden>{busy ? <LoaderCircle className="spin-ico" size={20} /> : <Plus size={20} />}</span>
         <span className="pf-act-label">Add cash</span>
-        <small id="pf-refills" className={`pf-act-sub ${left !== null && left <= 3 ? "low" : ""}`}>{/* while the count is read, a hidden stand-in holds its width so Receive does not move */}
-          {left === null ? <span style={{ visibility: "hidden" }}>20 refills left</span> : left === 0 ? "No refills left" : `${left} refill${left === 1 ? "" : "s"} left`}</small>
       </button>
       {h.shares > 0n && (
         <button className="pf-act" onClick={(e) => { back.current = e.currentTarget; setSheet("send"); }} aria-haspopup="dialog">
@@ -510,7 +507,6 @@ function FirstBuy({ onTrade }: { onTrade: (amount?: string) => void }) {
           </button>
         ))}
       </div>
-      <small>Seven stocks, equal weight. You review first.</small>
     </div>
   );
 }
@@ -518,25 +514,21 @@ function FirstBuy({ onTrade }: { onTrade: (amount?: string) => void }) {
 /** Your dollars in each of the seven stocks, through your sMAG7. */
 function Underneath({ m, shares }: { m: Market; shares: bigint }) {
   const rows = m.components.map((c) => ({ c, v: (shares * c.value) / P8 }));
-  const t = tenths(rows.map((x) => x.v));
   return (
     <div className="card under">
       <Head icon={<OrbitIcon size={18} />} title="Inside your sMAG7" right={<span className="under-total">{fmt(shares, 7, 4)} sMAG7</span>} />
       <div className="under-mix" aria-hidden>
         {rows.map(({ c, v }) => <span key={c.symbol} style={{ flexGrow: Number(v), background: BRAND[c.symbol] }} />)}
       </div>
-      <p className="under-note">Equal weight at each rebalance; prices move it in between.</p>
       <ul className="bars">
-        {rows.map(({ c, v }, i) => (
+        {rows.map(({ c, v }) => (
           <li className="bar-row" key={c.symbol}>
             <Badge sym={c.symbol} size={36} />
             <span className="bar-id">
               <b className="bar-sym">{c.symbol}</b>
-              <small>{NAMES[c.symbol]}</small>
             </span>
             <span className="bar-num">
               <b className="bar-val">{usd7(v)}</b>
-              <small>{pctOf(t[i])}%</small>
             </span>
           </li>
         ))}
@@ -757,7 +749,6 @@ export function PortfolioSkeleton({ signedIn, bare = false, since = 0, slow = fa
         <section className="welcome-account pf-sk-welcome pf-loading">
           <div className="account-copy">
             <h1>Your test portfolio</h1>
-            <p>Track your sMAG7, borrow on Blend and review past trades.</p>
             {note ? <p className="sk-note sk-row" role="status">{note}</p> : <span className="sk sk-row" />}
             <span className="sk sk-btn" />
           </div>

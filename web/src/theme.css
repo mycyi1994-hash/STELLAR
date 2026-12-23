@@ -44,18 +44,11 @@ html { color-scheme: dark; }
 /* ---------- header: one bar for every tab (these rules used to live in market.css) ---------- */
 .app .top { margin-bottom: 32px; }
 .app .tabs button.on { color: var(--yellow); background: #ffdf5410; }
-.demo-link { background: none; color: var(--text); border: 1px solid var(--line); }
-.demo-link svg { color: var(--yellow); }
-.app .demo-link { color: var(--yellow); border-color: #ffdf5440; background: #ffdf5408; }
-.app .demo-link:hover { background: #ffdf5414; border-color: var(--yellow); }
-.app .top .demo-link.done, [data-theme="light"] .app .top .demo-link.done { color: var(--text); border-color: var(--line); background: none; }
-.app .top .demo-link.done svg, [data-theme="light"] .app .top .demo-link.done svg { color: var(--muted); }
-.market-network { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; margin-right: 8px; }
-.market-network span { width: 7px; height: 7px; border-radius: 50%; background: #ac96ff; box-shadow: 0 0 0 4px #ad95ff13; }
+
 @media (min-width: 901px) and (max-width: 1080px) { .app .top:has(.acct) .tabs button svg { display: none; } }
 @media (max-width: 900px) {
   .app .top { margin-bottom: 19px; }
-  .app .top-end .market-network { margin-right: 0; }
+
 }
 @media (max-width: 540px) { .app .top { padding-block: 10px; } }
 
@@ -112,16 +105,13 @@ html { color-scheme: dark; }
 [data-theme="light"] .cta:hover:not(:disabled) { box-shadow: 0 8px 24px var(--cta-shadow); }
 
 [data-theme="light"] .tabs button.on, [data-theme="light"] .app .tabs button.on { background: var(--accent-soft); color: var(--accent-ink); }
-[data-theme="light"] .app .demo-link { color: var(--accent-ink); border-color: #e6b20055; background: #ffd43b1a; }
-[data-theme="light"] .app .demo-link:hover { background: #ffd43b33; border-color: var(--accent); }
-[data-theme="light"] .demo-link svg { color: var(--accent-ink); }
+
 [data-theme="light"] .mk-ranges button.on { background: var(--text); color: var(--panel); }
 [data-theme="light"] .panel .seg { background: var(--panel-2); }
 [data-theme="light"] .panel .seg button.on { background: var(--panel); box-shadow: 0 1px 3px #0000001f; }
 [data-theme="light"] .presets button.on, [data-theme="light"] .preview .presets button[aria-pressed=true] { color: var(--accent-ink); background: #ffd43b22; border-color: var(--accent); }
 [data-theme="light"] .panel .presets button:hover { border-color: var(--line-strong); }
 [data-theme="light"] .countdown .track-c { stroke: #f1e5bb; }
-[data-theme="light"] .market-network span { background: #7a5cff; box-shadow: 0 0 0 4px #7a5cff1f; }
 
 /* stock monograms: brand tint on white, letter in a darker brand shade */
 [data-theme="light"] .badge { background: color-mix(in srgb, var(--b, #8a8f9c) 15%, #ffffff) !important; color: color-mix(in srgb, var(--b, #5d6471) 58%, #000) !important;
@@ -155,7 +145,7 @@ html { color-scheme: dark; }
 [data-theme="light"] .cal-bar { background: #e7e3d8; }
 [data-theme="light"] .cal-grid.skel { background: linear-gradient(90deg, var(--panel-2), #e9e6dc, var(--panel-2)); background-size: 200% 100%; }
 [data-theme="light"] .guard-panels .cal-day.open, [data-theme="light"] .guard-panels .cal-day.early { background: var(--panel-2); }
-[data-theme="light"] .guard-tab .gap-bar i { box-shadow: 0 0 0 1px var(--panel); }
+
 [data-theme="light"] .stocks-wrap { border-top-color: var(--line); }
 [data-theme="light"] .acts li { border-bottom-color: var(--line); }
 [data-theme="light"] .alt-accounts .link { color: var(--muted); }
@@ -172,7 +162,6 @@ html { color-scheme: dark; }
 
 /* Grey text that was tuned for black */
 [data-theme="light"] :is(.index-name h1 span, .preview summary span) { color: var(--muted); background: var(--soft); border-color: var(--line); }
-@media (max-width: 640px) { .app .top .market-network { display: none; } }
 
 /* Closed-hours hatch in charts: readable in both themes. */
 .chart .shade-bg { fill: color-mix(in srgb, var(--muted) 5%, transparent); }
@@ -186,7 +175,7 @@ html { color-scheme: dark; }
 .app .top-end .acct-ghost { display: inline-flex; visibility: hidden; pointer-events: none; }
 @media (min-width: 901px) {
   .app .top, .app .top:has(.acct) { gap: 10px; }
-  .app .top-end .market-network { margin-right: 6px; }
+
 }
 @media (min-width: 1081px) {
   .app .top:has(.acct) .tabs button svg { display: inline-block; }
@@ -196,17 +185,14 @@ html { color-scheme: dark; }
   .app .top-end .acct-ghost { display: none; }
 }
 /* The logo and the Orbit7 wordmark show in every state. What gives way on a narrow screen is the
-   theme switch, which keeps only the button that changes the theme. Practice keeps its word down
-   to 320 px (an unlabelled play icon read as a video), with tighter padding. Same rules signed in and out.
-   (.top .top-end is repeated so these win over the base .demo-link rules above and in finish.css.) */
-.app .top .top-end .demo-link { min-height: 40px; padding: 8px 14px; font-size: 13px; gap: 7px; font-weight: 700; }
-.app .top .top-end .demo-link svg { display: inline-block; flex: none; }
+   theme switch, which keeps only the button that changes the theme. Same rules signed in and out. */
+
 /* a saved passkey account still connecting: the account button's place, no address yet */
 .app .top .acct-wait .addr { width: 67px; }
 .app .top .acct-wait .avatar { background: var(--soft); }
 @media (max-width: 520px) {
   .app .top, .app .top:has(.acct) { gap: 8px; }
-  .app .top .top-end .demo-link { padding: 0 12px; gap: 6px; }
+
 }
 @media (max-width: 400px) {
   .app .top .top-end .theme-toggle button[aria-pressed="true"] { display: none; }
@@ -215,12 +201,11 @@ html { color-scheme: dark; }
    bar fits a 320 px screen without cutting the account off; Practice keeps its word. */
 @media (max-width: 359px) {
   .app .top, .app .top:has(.acct) { gap: 4px; }
-  .app .top .top-end .demo-link { padding: 0 10px; }
+
   .app .top .acct .addr { width: 44px; padding: 0; justify-content: center; }
   .app .top .acct .addr > svg { display: none; }
 }
 @media (pointer: coarse) {
-  .app .top .top-end .demo-link { min-height: 44px; }
   .app .top .acct .addr { height: 44px; }
 }
 /* Short screens (a small phone, any phone sideways): the top bar scrolls away instead of

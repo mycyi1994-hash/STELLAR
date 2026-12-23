@@ -78,12 +78,7 @@
 .gaps { display: grid; gap: 10px; }
 .gap-row { display: grid; grid-template-columns: 26px 52px minmax(0, 1fr) 54px; align-items: center; gap: 10px; }
 .gap-sym { font-size: 14px; }
-.gap-bar { position: relative; height: 10px; border-radius: 6px; background: var(--panel-2); }
-.gap-bar span { display: block; height: 100%; border-radius: 6px; animation: grow .8s cubic-bezier(.2,.8,.2,1); transform-origin: left; }
-.gap-bar span.ok { background: var(--green); }
-.gap-bar span.warm { background: var(--yellow); }
-.gap-bar span.bad { background: var(--red); }
-.gap-bar i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--red); border-radius: 2px; opacity: .8; }
+
 .gap-val { text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
 .gap-val.ok { color: var(--green-ink); }
 .gap-val.warm { color: var(--yellow); }

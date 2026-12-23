@@ -11,8 +11,8 @@ for (const width of [320, 390, 768, 1280]) {
     await page.goto("./#demo");
     const button = (name: RegExp) => page.getByRole("button", { name });
     await expect(button(/^Coinbase$/)).toHaveCount(0);
-    // Practice is local at a fixed $100, and its logo goes home.
-    await expect(page.locator(".tr-quote")).toContainText("Fixed practice price $100");
+    // Practice is local at a fixed $100 ($100 less the fee buys 0.9970), and its logo goes home.
+    await expect(page.locator(".tr-quote")).toContainText("0.9970 sMAG7");
     await expect(page.locator('header.trial-top a[href="./"]')).toBeVisible();
     await button(/Place buy/).click();
     const fill = button(/Fill order/);
@@ -32,7 +32,6 @@ for (const width of [320, 390, 768, 1280]) {
     await expect(fill).toBeDisabled();
     await button(/Restore normal/).click();
     await fill.click();
-    await expect(page.locator(".tr-risk")).toContainText(/falls about 16%.*below its value.*interest.*weekend/);
     await button(/Borrow \$39.88/).click();
     await button(/Repay \$39.88/).click();
     await button(/Sell all/).click();
@@ -62,7 +61,8 @@ test("without a network the app says so and keeps the last prices read-only", as
   await page.goto("./");
   await page.reload();
   const replay = page.locator(".rp");
-  await expect(replay.locator(".rp-verdict")).toContainText("No verdict without the contract");
+  await expect(replay.locator(".rp-verdict")).toContainText("Testnet unreachable");
+  await expect(replay.locator(".rp-verdict")).not.toContainText(/Refused|Accepted/);
   await expect(replay.getByRole("button", { name: "Try again" })).toBeVisible();
   await page.goto("./#build");
   await page.reload();

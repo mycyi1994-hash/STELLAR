@@ -90,7 +90,12 @@ async function navInfo() {
 const TRADE = process.env.E2E_TRADE !== "0";
 const TRADE_SKIP = "E2E_TRADE=0: no orders on the shared testnet vault";
 
-const tab = (page: Page, name: string) => page.click(`.tabs button:has-text("${name}")`);
+/** The menu has three places: Guard, Build and the demo, whose pages have a row of their own. */
+const tab = async (page: Page, name: string) => {
+  if (name === "Guard" || name === "Build") return page.click(`.tabs button:has-text("${name}")`);
+  if (!(await page.locator(".subtabs").count())) await page.click('.tabs button:has-text("Demo")');
+  await page.click(`.subtabs button:has-text("${name}")`);
+};
 
 test("every tab renders from the contracts", async ({ page }) => {
   const errors = watchErrors(page);
@@ -115,16 +120,21 @@ test("every tab renders from the contracts", async ({ page }) => {
   await tab(page, "Guard");
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
   await expect(page.locator(".gaps.prices .gap-row span").first()).toHaveText(/^\$\d/, { timeout: 30_000 });
-  await page.getByRole("button", { name: "Show gap bars" }).click();
-  await expect(page.locator(".gap-bar")).toHaveCount(7);
-  await expect(page.locator(".gd-blend dd").nth(1)).toHaveText(/^\$/, { timeout: 30_000 });
   await expect(page.locator(".hero-word")).toBeVisible();
   await expect(page.locator(".cal-grid:not(.skel)")).toBeVisible({ timeout: 30_000 });
+  // The page says nothing in small print: no captions, notes or legends beside the figures.
+  await expect(page.locator(".guard-tab :is(.gd-sub, .gd-note, .gd-under, .legend)")).toHaveCount(0);
+  // What can be checked is one step away, on a page of its own.
+  await page.click('.gd-acts a:has-text("Check it yourself")');
+  await expect(page.locator(".gd-proofs h1")).toHaveText("Check it yourself");
+  await expect(page.locator(".gd-blend dd").nth(1)).toHaveText(/^\$/, { timeout: 30_000 });
   await expect(page.locator(".proof li")).toHaveCount(scenarios.steps.length);
   // Every price on Stellar against Chainlink's own contracts, read by this browser.
   await page.locator("#g-proof").scrollIntoViewIfNeeded();
-  await expect(page.locator("#g-proof [role=status]")).toContainText(/^(\d+)\/\1 have Chainlink's price and node list/, { timeout: 60_000 });
+  await expect(page.locator("#g-proof [role=status]")).toContainText(/^(\d+)\/\1 match Chainlink/, { timeout: 60_000 });
   await expect(page.locator(".ev-list li")).toHaveCount(9);
+  await page.click(".gd-back");
+  await expect(page.locator(".gd-proofs")).toHaveCount(0);
 
   await tab(page, "Build");
   await expect(page.locator(".code")).toHaveCount(3);
@@ -331,26 +341,32 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   expect(errors).toEqual([]);
 });
 
-// The header holds the name, both halves' tabs with their two labels, the network, the theme and the
-// way into practice. Nothing of it may stand outside the header at any desktop width.
-test("the header's contents stay inside it at every desktop width", async ({ page }) => {
+// The menu is three places and nothing else: the name, Guard, Build, Demo, and the theme. The demo's
+// three pages have a row of their own. Nothing may stand outside the header at any desktop width.
+test("the menu has three places, and the header's contents stay inside it at every desktop width", async ({ page }) => {
   const fits = () =>
     page.evaluate(() => {
       const top = document.querySelector("header.top");
-      if (!top?.querySelector(".tabs-for")) return null; // between two renders
+      if (!top?.querySelector(".theme-toggle, [aria-label$=' theme']")) return null; // between two renders
       const edge = top.getBoundingClientRect().right - parseFloat(getComputedStyle(top).paddingRight) + 0.5;
       const right = Math.max(...[...top.querySelectorAll("*")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => r.right));
-      const shown = (q: string) => getComputedStyle(document.querySelector(q)!).display !== "none";
-      return { inside: right <= edge, page: document.scrollingElement!.scrollWidth <= innerWidth, labels: shown(".tabs-for") === shown(".tabs-demo"), named: shown(".tabs-for") !== shown(".brand-half") };
+      return { inside: right <= edge, page: document.scrollingElement!.scrollWidth <= innerWidth };
     });
-  for (const width of [901, 980, 981, 1080, 1081, 1160, 1161, 1240, 1280, 1440]) {
+  for (const width of [901, 980, 1080, 1160, 1280, 1440]) {
     await page.setViewportSize({ width, height: 700 });
     await page.goto("./#build");
+    await expect(page.locator(".tabs button")).toHaveText(["Guard", "Build", "Demo"]);
     await expect(page.locator(".tabs button.on")).toHaveText("Build");
-    await expect(page.locator("header.top .demo-link")).toBeVisible(); // the last thing to arrive in it
-    // both labels or neither, and where there are none the half is named under the brand
-    await expect.poll(fits, `${width}px`).toEqual({ inside: true, page: true, labels: true, named: true });
+    await expect(page.locator(".subtabs")).toHaveCount(0);
+    await expect.poll(fits, `${width}px`).toEqual({ inside: true, page: true });
   }
+  await page.click('.tabs button:has-text("Demo")');
+  await expect(page.locator(".subtabs button")).toHaveText(["Index", "Portfolio", "Pool"]);
+  await expect(page.locator(".subtabs button.on")).toHaveText("Index");
+  await expect(page.locator(".tabs button.on")).toHaveText("Demo");
+  await page.click('.subtabs button:has-text("Pool")');
+  await expect(page).toHaveURL(/#pool$/);
+  await expect(page.locator(".tabs button.on")).toHaveText("Demo");
 });
 
 test("the theme follows the system until the viewer picks one", async ({ page }) => {

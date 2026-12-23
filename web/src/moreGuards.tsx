@@ -8,7 +8,7 @@ import { C, DEPLOY, contractUrl, fmt, reader, type Pick, type Verdict } from "./
 import { regularHours } from "./lib";
 import { Head } from "./ui";
 import ERRORS from "./guardErrors";
-import { asUptime, pctText, sinceText, spanText, waitText, type Uptime } from "./record";
+import { asUptime, pctText, sinceText, waitText, type Uptime } from "./record";
 
 const OPEN = DEPLOY.open;
 const STOCKS = DEPLOY.config.components;
@@ -80,10 +80,9 @@ function Strict() {
           {!r ? <span className="sk sk-val" /> : r.reason === 0 ? `${STOCKS.length} stocks · largest gap ${(r.max_gap_bps / 100).toFixed(2)}%` : strictWhy(r.reason, now)}
         </p>
       )}
-      <p className="gm-note">Two signed prices must agree. No unsigned source can let a price through.</p>
       {STRICT_POOL && (
         <a className="text-link" href="#build/loan">
-          Try a loan against test AAPL on this guard <ArrowRight size={15} aria-hidden />
+          Try a loan on this guard <ArrowRight size={15} aria-hidden />
         </a>
       )}
     </div>
@@ -118,10 +117,9 @@ function Open() {
           })}
         </tbody>
       </table>
-      <p className="gm-note">Chainlink, RedStone and Reflector post on Stellar themselves. No relayer of ours.</p>
       {XLM_POOL && (
         <a className="text-link" href={contractUrl(XLM_POOL)} target="_blank" rel="noreferrer">
-          A Blend pool lends against XLM at this price <ArrowUpRight size={15} aria-hidden />
+          Blend pool on this price <ArrowUpRight size={15} aria-hidden />
         </a>
       )}
     </div>
@@ -160,7 +158,7 @@ export function RelayerRecord() {
       <div className="gr-body">
         <p className="gr-head">
           <b>{pctText(u.enough_for_a_price.pct)}</b>
-          <span>of open minutes had prices fresh enough for the guard<small>Since {sinceText(u.from)} · {spanText(u.from, u.generated)} · counted {sinceText(u.generated)}</small></span>
+          <span>of open minutes since {sinceText(u.from)} had fresh prices</span>
         </p>
         <table className="gr-table">
           <thead><tr><th>Source</th><th>Confirmations</th><th>Fresh</th><th>Longest wait</th></tr></thead>
@@ -179,7 +177,6 @@ export function RelayerRecord() {
           </tbody>
         </table>
       </div>
-      <p className="gr-foot">Counted from Stellar's own history (Horizon) · <code>npm run uptime</code></p>
     </section>
   );
 }

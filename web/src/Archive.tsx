@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server } from "lucide-react";
 import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
-import { money, nyTime, pctText, RANGES, rangeLabel, rangePoints, useNarrow, type History, type Range } from "./lib";
+import { money, nyTime, pctText, RANGES, rangePoints, useNarrow, type History, type Range } from "./lib";
 import { NAMES } from "./chain";
 import { holdKind } from "./chartTime";
 import { IndexName, SkipToTrade } from "./MarketIntro";
@@ -90,7 +90,6 @@ export function Archive({
       <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
         <div className="mk-sec-head">
           <h2>Inside sMAG7</h2>
-          <span>Equal-weighted</span>
         </div>
         <div className="stocks archive-stocks" aria-label="The seven stocks">
           {rows.map(({ sym, pts, chg }) => (
@@ -107,7 +106,6 @@ export function Archive({
               <Badge sym={sym} size={40} />
               <span className="stock-id">
                 <b>{sym}</b>
-                <small>{NAMES[sym]}</small>
               </span>
               <Spark values={pts.map((v) => v.v)} up={chg >= 0} h={28} />
               <span className="stock-px">
@@ -208,7 +206,6 @@ function ArchivedPrice({
             <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
               {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
               {money(Math.abs(diff))} ({Math.abs(first ? (diff / first) * 100 : 0).toFixed(2)}%)
-              <span>{hover ? "" : rangeLabel(h, range, Math.floor(Date.now() / 1000)) + (recon ? " · estimated" : "")}</span>
             </div>
             {stale && <small className="mk-asof">{stale} · offline</small>}
           </div>
@@ -232,7 +229,6 @@ function ArchivedPrice({
       <TimeScale pts={pts} day={range === "1D"} sessions={h.sessions} hold={hold} />
       <div className="mk-chart-foot">
         {rangeTabs(range, setRange)}
-        {!symbol && pts[0].t < h.launch && <small className="mk-recon">Before launch: estimated</small>}
       </div>
     </section>
   );

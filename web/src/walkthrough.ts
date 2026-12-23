@@ -46,8 +46,6 @@ export const fee = (amount: number) => Math.floor((amount * 30) / 10000);
 /** The practice loan: 40% of the sMAG7 value, against a 47.5% limit (Blend's 50% collateral factor x 95%). */
 export const LTV = 40;
 export const LIMIT = 47.5;
-/** How far sMAG7 can fall before the loan reaches the limit: 1 - 40 / 47.5, about 16%. */
-export const FALL = Math.round((1 - LTV / LIMIT) * 100);
 export const loan = (s: State) => Math.floor((s.position * LTV) / 100);
 /** The three practice sources, named as in the live guard (the app calls them sources, never signers). */
 export const SOURCE_NAMES = ["Coinbase", "Binance", "Arbitrum"] as const;

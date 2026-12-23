@@ -1,6 +1,6 @@
 // The Build tab: how a lending app uses the guard. Code first; every block is taken from the examples.
 import { Suspense, lazy, useEffect } from "react";
-import { ArrowUpRight, Download } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { Code } from "./Code";
 import { REPO } from "./Evidence";
 import ERRORS from "./guardErrors";
@@ -64,17 +64,14 @@ export function Build() {
     <main className="view bd">
       <header className="gd-head">
         <h1>Build</h1>
-        <p>Three ways to use the guard. No key, no fee, no sign-up with us.</p>
       </header>
 
       <section className="bd-step">
         <div>
           <h2>In your contract</h2>
-          <p>Ask for the price where you need it. If there is none, your call fails with the reason.</p>
-          <div className="bd-id"><span>Strict guard · two signed prices · regular hours<Verified name="orbit7-strict-guard" id={C.strictGuard} /></span><code>{C.strictGuard}</code><CopyButton text={C.strictGuard} label="Copy the strict guard's address" /></div>
-          <div className="bd-id"><span>24/5 guard · at night Binance is the second source<Verified name="orbit7-guard" id={C.guard} /></span><code>{C.guard}</code><CopyButton text={C.guard} label="Copy the 24/5 guard's address" /></div>
-          <p className="bd-which">With real money, lend on the strict one. We run a Blend pool on each.</p>
-          <a className="text-link" href={`${REPO}/blob/main/examples/lender/src/lib.rs`} target="_blank" rel="noreferrer">A whole lender in one short file <ArrowUpRight size={15} aria-hidden /></a>
+          <div className="bd-id"><span>Strict guard<Verified name="orbit7-strict-guard" id={C.strictGuard} /></span><code>{C.strictGuard}</code><CopyButton text={C.strictGuard} label="Copy the strict guard's address" /></div>
+          <div className="bd-id"><span>24/5 guard<Verified name="orbit7-guard" id={C.guard} /></span><code>{C.guard}</code><CopyButton text={C.guard} label="Copy the 24/5 guard's address" /></div>
+          <a className="text-link" href={`${REPO}/blob/main/examples/lender/src/lib.rs`} target="_blank" rel="noreferrer">Example lender <ArrowUpRight size={15} aria-hidden /></a>
         </div>
         <Code lang="Rust" code={RUST} />
       </section>
@@ -82,18 +79,15 @@ export function Build() {
       <section className="bd-step">
         <div>
           <h2>On your screen</h2>
-          <p>Show the price, or say why borrowing is paused.</p>
           <div className="bd-id"><span>Install</span><code>{INSTALL}</code><CopyButton text={INSTALL} label="Copy the install command" /></div>
-          <a className="text-link" href={`./${SDK}`} download>Or download the file <Download size={15} aria-hidden /></a>
         </div>
         <Code lang="TypeScript" code={TYPESCRIPT} />
       </section>
 
       <section className="bd-step">
         <div>
-          <h2>Price and loan together</h2>
-          <p>Your user carries Chainlink's newest signed price into the same transaction. Both happen, or neither.</p>
-          <a className="text-link" href={`${REPO}/tree/main/contracts/bundle`} target="_blank" rel="noreferrer">How Bundle works <ArrowUpRight size={15} aria-hidden /></a>
+          <h2>Price and loan in one transaction</h2>
+          <a className="text-link" href={`${REPO}/tree/main/contracts/bundle`} target="_blank" rel="noreferrer">Bundle <ArrowUpRight size={15} aria-hidden /></a>
         </div>
         <Code lang="TypeScript" code={BUNDLE} />
       </section>
@@ -102,13 +96,11 @@ export function Build() {
         <StrictLoan />
       </Suspense>
 
-      <p className="bd-note">This is a testnet. Before real money, note that Chainlink asks everyone who builds on its stock feeds to <a href="https://docs.chain.link/data-feeds/tokenized-equity-feeds" target="_blank" rel="noreferrer">contact it first</a>. We have not done so yet.</p>
-
-      <section className="card bd-codes">
-        <h2>When there is no price</h2>
+      <details className="card bd-codes fold">
+        <summary><h2>Error codes</h2><ChevronDown size={18} className="fold-chev" aria-hidden /></summary>
         <div className="bd-two">
           <div>
-            <h3>PriceGuard <small>asked for a price</small></h3>
+            <h3>PriceGuard</h3>
             <dl>
               {Object.entries(ERRORS).map(([code, name]) => (
                 <div key={code}><dt><b>{code}</b> <code>{name}</code></dt><dd>{MEANS[Number(code)]}</dd></div>
@@ -116,7 +108,7 @@ export function Build() {
             </dl>
           </div>
           <div>
-            <h3>SignedFeed <small>given a report</small></h3>
+            <h3>SignedFeed</h3>
             <dl>
               {Object.entries(SIGNED).map(([code, name]) => (
                 <div key={code}><dt><b>{code}</b> <code>{name}</code></dt><dd>{SIGNED_MEANS[Number(code)]}</dd></div>
@@ -124,7 +116,7 @@ export function Build() {
             </dl>
           </div>
         </div>
-      </section>
+      </details>
     </main>
   );
 }
