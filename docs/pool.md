@@ -18,7 +18,7 @@
 ## In the app
 
 - **Trade.** The ticket asks the vault and the pool for the same order. When the pool can fill it, the ticket offers the choice (Instant, or Index price) and starts on the pool whenever the vault cannot fill now or the pool gives at least as much (`web/src/route.ts`). A swap is refused if it would give half a percent less than quoted.
-- **Earn.** The pool's page draws every bin as a block and lays a deposit out over them: evenly over 2% each side, or in Pro by shape (spot, curve, bid-ask) and reach (`web/src/bins.ts`).
+- **Earn.** The pool's page draws every bin as a block and lays a deposit out over them: evenly over 2% each side, or in Pro by shape (spot, curve, bid-ask) and reach, with single blocks turned on and off by a click or a drag on the chart (`web/src/bins.ts`).
 - **Portfolio.** Liquidity in the bins is a row of the account's value, and swaps and liquidity moves are lines of its activity.
 
 ## What it does not do

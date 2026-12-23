@@ -104,6 +104,8 @@
 .app .lq-stats dd { margin: 6px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app .lq-chart { padding: 20px 20px 14px; }
 .app .lq-blocks { display: block; width: 100%; height: auto; }
+.app .lq-blocks.pick { cursor: pointer; touch-action: pan-y; user-select: none; }
+.app .lq-sel { fill: color-mix(in srgb, var(--accent) 11%, transparent); }
 .app .lq-bar.y { fill: color-mix(in srgb, var(--text) 78%, transparent); }
 .app .lq-bar.x { fill: var(--accent); }
 .app .lq-bar.now { fill: color-mix(in srgb, var(--accent) 55%, var(--text)); }

@@ -379,6 +379,22 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await expect(page.locator(".acts li").first()).toContainText("in the pool", { timeout: 60_000 });
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7");
   }
+
+  // And provides liquidity to it: $20 over the twenty bins under the price, then all of it out.
+  await tab(page, "Earn");
+  await page.click('.earn-nav a:has-text("sMAG7 / USDC pool")');
+  await page.locator('.lq-field input[aria-label="USDC to add"]').fill("20");
+  await expect(page.locator(".lq-blocks .lq-more")).toHaveCount(20);
+  await page.click(".lq-panel .cta");
+  if (!(await tooDear(page, page.locator(".toast", { hasText: "Added" }), "liquidity in twenty bins", 120_000))) {
+    await expect(page.locator(".lq-mine > b")).toHaveText("$20.00", { timeout: 30_000 });
+    await expect(page.locator(".lq-parts dd").last()).toHaveText("20");
+    await expect(page.locator(".toast")).toHaveCount(0, { timeout: 30_000 });
+    await page.click('.lq-panel .seg button:has-text("Remove")');
+    await page.click(".lq-panel .cta");
+    await expect(page.locator(".toast")).toContainText("Removed", { timeout: 120_000 });
+    await expect(page.locator(".lq-mine")).toHaveCount(0, { timeout: 30_000 });
+  }
   expect(errors).toEqual([]);
 });
 
