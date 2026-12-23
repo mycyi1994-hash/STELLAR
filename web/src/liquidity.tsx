@@ -1,13 +1,14 @@
 // Earn's second product: the sMAG7 / USDC pool (contracts/pool). Liquidity sits in price bins; the
 // chart shows every bin as a block. Simple lays an amount out evenly over two percent each side of
 // the price; Pro chooses the range and the shape. Everything shown is read from the pool contract.
-import { PointerEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { FingerprintPattern, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
 import deployed from "../../deployments/pool-testnet.json";
 import { BINPOOL } from "./chain";
 import type { Account } from "./account";
 import { Holdings, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chain";
-import { Offer, Shape, layout, reach, toggle, weights } from "./bins";
+import { LEVELS, Offer, Shape, blocksFrom, fitBlocks, layoutBlocks } from "./bins";
+import { BlockGrid } from "./BlockGrid";
 import { EarnNav } from "./EarnNav";
 import { Toast } from "./lib";
 
@@ -18,6 +19,7 @@ const VIEW = 30;
 /** The most bins one deposit or withdrawal names (the contract's limit is 64). */
 const PER_CALL = 60;
 const SCALE = 10n ** 18n;
+const SIMPLE = blocksFrom("spot", 20);
 
 type Bin = { id: number; price: bigint; x: bigint; y: bigint; shares: bigint };
 type Held = { id: number; shares: bigint; x: bigint; y: bigint };
@@ -40,23 +42,8 @@ async function readPool(user?: string): Promise<Read> {
 
 /** Every bin as a block: dollars under the price, the token over it, the viewer's own part marked,
  * and what a deposit would add drawn on top. */
-function Blocks({ r, preview, chosen, onPick }: { r: Read; preview: Offer[];
-  /** Pro: the bins the deposit reaches, and a block turned on or off by a click or a drag. */
-  chosen?: ReadonlySet<number>; onPick?: (id: number, on: boolean) => void }) {
+function Blocks({ r, preview }: { r: Read; preview: Offer[] }) {
   const W = 720, H = 220, PAD = 6;
-  // A drag paints: the first block decides whether it turns blocks on or off.
-  const paint = useRef<boolean | null>(null);
-  const at = (e: PointerEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    return r.bins[Math.min(r.bins.length - 1, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * r.bins.length)))].id;
-  };
-  const pick = onPick && chosen ? {
-    onPointerDown: (e: PointerEvent<SVGSVGElement>) => { const id = at(e); paint.current = !chosen.has(id); onPick(id, paint.current); },
-    onPointerMove: (e: PointerEvent<SVGSVGElement>) => { if (paint.current !== null) onPick(at(e), paint.current); },
-    onPointerUp: () => { paint.current = null; },
-    onPointerLeave: () => { paint.current = null; },
-    onPointerCancel: () => { paint.current = null; },
-  } : {};
   const price = new Map(r.bins.map((b) => [b.id, b.price]));
   const mine = new Map(r.mine.map((h) => [h.id, h]));
   const add = new Map(preview.map((o) => [o.id, o]));
@@ -70,13 +57,12 @@ function Blocks({ r, preview, chosen, onPick }: { r: Read; preview: Offer[];
   const h = (v: number) => (v / top) * (H - PAD * 2);
   const feedAt = r.info.feed_price > 0n ? r.bins[0].id + Math.log(dollars(r.info.feed_price) / dollars(r.bins[0].price)) / Math.log(1 + STEP) : null;
   return (
-    <svg className={`lq-blocks${onPick ? " pick" : ""}`} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Liquidity in each price bin" {...pick}>
+    <svg className="lq-blocks" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Liquidity in each price bin">
       {rows.map(({ b, all, own, more }, i) => {
         const x = i * w + 1.5, bw = w - 3;
         const side = b.id === r.info.active ? "now" : b.id > r.info.active ? "x" : "y";
         return (
           <g key={b.id}>
-            {chosen?.has(b.id) && <rect className="lq-sel" x={i * w} y={0} width={w} height={H} />}
             <rect className={`lq-bar ${side}`} x={x} y={H - PAD - h(all)} width={bw} height={h(all)} rx={3} />
             {own > 0 && <rect className="lq-own" x={x} y={H - PAD - h(own)} width={bw} height={h(own)} rx={3} />}
             {more > 0 && <rect className="lq-more" x={x} y={H - PAD - h(all + more)} width={bw} height={h(more)} rx={3} />}
@@ -103,11 +89,11 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
 
   const [out, setOut] = useState(false);
   const [pro, setPro] = useState(false);
-  const [shape, setShape] = useState<Shape>("spot");
-  const [below, setBelow] = useState(20);
-  const [above, setAbove] = useState(20);
-  // Pro: blocks inside the reach that were turned off by hand.
-  const [skip, setSkip] = useState<ReadonlySet<number>>(new Set());
+  // Pro: the deposit's shape as columns of blocks, `reach` bins a side; `shape` names the preset it
+  // still is, and is none once a block was moved by hand.
+  const [reach, setReach] = useState(20);
+  const [levels, setLevels] = useState<number[]>(() => blocksFrom("spot", 20));
+  const [shape, setShape] = useState<Shape | null>("spot");
   const [tok, setTok] = useState("");
   const [usd, setUsd] = useState("");
   const [pct, setPct] = useState(100);
@@ -115,27 +101,21 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
 
   const x = parse7(tok), y = parse7(usd);
   const active = r?.info.active;
-  const offers = useMemo(() => (active !== undefined && !out ? layout(active, pro ? below : 20, pro ? above : 20, x, y, pro ? shape : "spot", pro ? skip : undefined) : []), [active, out, pro, below, above, x, y, shape, skip]);
-  const chosen = useMemo(() => { const c = active === undefined ? { up: [], down: [] } : reach(active, below, above, skip); return new Set([...c.up, ...c.down]); }, [active, below, above, skip]);
-  const onPick = useCallback((id: number, on: boolean) => {
-    if (active === undefined || Math.abs(id - active) > VIEW) return;
-    const t = toggle(active, below, above, skip, id, on);
-    setBelow(t.below);
-    setAbove(t.above);
-    setSkip(t.skip);
-  }, [active, below, above, skip]);
-  // Moving a slider sets that side's reach afresh: the blocks turned off on it come back.
-  const slide = (dir: 1 | -1, n: number) => {
-    if (active !== undefined) setSkip(new Set([...skip].filter((id) => (id > active ? 1 : -1) !== dir)));
-    (dir > 0 ? setAbove : setBelow)(n);
-  };
+  // Simple is Spot over twenty bins a side; Pro is the drawing.
+  const offers = useMemo(() => (active !== undefined && !out ? layoutBlocks(active, pro ? levels : SIMPLE, x, y) : []), [active, out, pro, levels, x, y]);
+  const pick = (next: Shape) => { setShape(next); setLevels(blocksFrom(next, reach)); };
+  const widen = (n: number) => { setReach(n); setLevels(shape ? blocksFrom(shape, n) : fitBlocks(levels, n)); };
+  const drawing = !!me && pro && !out;
+  // A side with an amount and no block to take it.
+  const half = levels.length / 2;
+  const undrawn = drawing && ((x > 0n && levels.slice(half).every((v) => v === 0)) || (y > 0n && levels.slice(0, half).every((v) => v === 0)));
   const held = r?.mine ?? [];
   const mineX = held.reduce((a, b) => a + b.x, 0n), mineY = held.reduce((a, b) => a + b.y, 0n);
   const mineWorth = r ? (mineX * r.info.price) / SCALE + mineY : 0n;
   const inRange = r && held.length > 0 && r.info.active >= Math.min(...held.map((b) => b.id)) - 1 && r.info.active <= Math.max(...held.map((b) => b.id)) + 1;
 
   const error = out ? (held.length === 0 ? "Nothing to remove" : null)
-    : x === 0n && y === 0n ? null : h && x > h.shares ? "Not enough sMAG7" : h && y > h.usd ? "Not enough cash" : null;
+    : x === 0n && y === 0n ? null : h && x > h.shares ? "Not enough sMAG7" : h && y > h.usd ? "Not enough cash" : undrawn ? "Draw blocks first" : null;
   const idle = out ? held.length === 0 : x === 0n && y === 0n;
 
   const run = async () => {
@@ -199,8 +179,11 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
           <div><dt>Guard price</dt><dd>{r ? (r.info.feed_price > 0n ? `$${dollars(r.info.feed_price).toFixed(2)}` : "None") : "–"}</dd></div>
         </dl>
         <section className="pl-card lq-chart" aria-label="Bins">
-          {r ? <Blocks r={r} preview={offers} chosen={me && pro && !out ? chosen : undefined} onPick={me && pro && !out && !busy ? onPick : undefined} /> : <div className="lq-wait" role="status">{down ? "Testnet unreachable" : ""}</div>}
-          {r && (
+          {!r ? <div className="lq-wait" role="status">{down ? "Testnet unreachable" : ""}</div>
+            : drawing ? <BlockGrid levels={levels} price={dollars(r.info.price)} low={dollars(r.info.price) * (1 + STEP) ** -reach} high={dollars(r.info.price) * (1 + STEP) ** reach}
+                onPaint={(next) => { if (!busy) { setShape(null); setLevels(next); } }} />
+            : <Blocks r={r} preview={offers} />}
+          {r && !drawing && (
             <div className="lq-axis" aria-hidden>
               <span>${dollars(r.bins[0].price).toFixed(2)}</span>
               <span>${dollars(r.info.price).toFixed(2)}</span>
@@ -249,15 +232,18 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
                 {pro && (
                   <div className="lq-pro">
                     <div className="lq-shapes" role="group" aria-label="Shape">
-                      {(["spot", "curve", "bidask"] as Shape[]).map((s) => (
-                        <button key={s} disabled={busy} aria-pressed={shape === s} className={shape === s ? "on" : ""} onClick={() => setShape(s)}>
-                          <svg viewBox="0 0 30 18" aria-hidden>{weights(5, s).map((k, i) => <rect key={i} x={i * 6 + 1} y={18 - (k / Math.max(...weights(5, s))) * 16} width={4} height={(k / Math.max(...weights(5, s))) * 16} rx={1} />)}</svg>
-                          {s === "spot" ? "Spot" : s === "curve" ? "Curve" : "Bid-Ask"}
+                      {(["spot", "curve", "bidask"] as Shape[]).map((k) => (
+                        <button key={k} disabled={busy} aria-pressed={shape === k} className={shape === k ? "on" : ""} onClick={() => pick(k)}>
+                          <svg viewBox="0 0 48 18" aria-hidden>{blocksFrom(k, 4).map((v, i) => <rect key={i} x={i * 6 + 1} y={18 - (v / LEVELS) * 16} width={4} height={(v / LEVELS) * 16} rx={1} />)}</svg>
+                          {k === "spot" ? "Spot" : k === "curve" ? "Curve" : "Bid-Ask"}
                         </button>
                       ))}
                     </div>
-                    <label className="lq-range"><span>Below</span><input type="range" min={1} max={VIEW} value={below} disabled={busy} onChange={(e) => slide(-1, Number(e.target.value))} aria-label="Bins below the price" /><b>−{(below * STEP * 100).toFixed(1)}%</b></label>
-                    <label className="lq-range"><span>Above</span><input type="range" min={1} max={VIEW} value={above} disabled={busy} onChange={(e) => slide(1, Number(e.target.value))} aria-label="Bins above the price" /><b>+{(above * STEP * 100).toFixed(1)}%</b></label>
+                    <div className="lq-reach" role="group" aria-label="Range">
+                      {[10, 20, 30].map((n) => (
+                        <button key={n} disabled={busy} aria-pressed={reach === n} className={reach === n ? "on" : ""} onClick={() => widen(n)}>±{(n * STEP * 100).toFixed(0)}%</button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </>
