@@ -3,12 +3,13 @@ import { Address, SorobanDataBuilder, Transaction, TransactionBuilder, contract,
 import deploy from "../../deployments/testnet.json";
 import blend from "../../deployments/blend-testnet.json";
 import binpool from "../../deployments/pool-testnet.json";
+import { PRODUCTS } from "./products";
 import specs from "./specs.json";
 import { patient } from "./retry";
 import { offer, tooDear } from "./fee";
 
 export * from "./units";
-import { C, D7, P8, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
+import { C, D7, P8, type Lend, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
 export const server = new rpc.Server(deploy.rpcUrl);
 // Our contract clients, the ones that read and the ones that sign, all use this one server, so one
 // rule covers them. The passkey kit makes a server of its own, given the same rule where the kit is
@@ -150,6 +151,8 @@ export const BLEND = {
   cFactor: (blend.reserves as Record<string, { c_factor: number } | undefined>)[C.vault]?.c_factor ?? 0,
   lFactor: blend.reserves[blend.blend.USDC as keyof typeof blend.reserves].l_factor,
 };
+/** sMAG7 on its own Blend pool. */
+export const MAIN_LEND: Lend = { pool: BLEND.pool, token: C.vault, symbol: "sMAG7", feed: BLEND.navfeed, index: 0, usdcIndex: 1, cFactor: BLEND.cFactor, lFactor: BLEND.lFactor };
 const R12 = 1_000_000_000_000n;
 export type Loan = {
   /** sMAG7 posted as collateral. */
@@ -165,22 +168,22 @@ export type Loan = {
 };
 const pairs = (m: unknown): Map<number, bigint> => new Map((m as [number, bigint][]) ?? []);
 
-export async function readLoan(addr: string): Promise<Loan> {
-  const [pool, feed, usdc] = await Promise.all([reader(BLEND.pool), reader(BLEND.navfeed), reader(BLEND.usdc)]);
+export async function readLoan(addr: string, lend: Lend = MAIN_LEND): Promise<Loan> {
+  const [pool, feed, usdc] = await Promise.all([reader(lend.pool), reader(lend.feed), reader(BLEND.usdc)]);
   type Reserve = { data: { b_rate: bigint; d_rate: bigint } };
   const [pos, rv, ru, pd, cash] = await Promise.all([
     res<{ collateral: unknown; liabilities: unknown }>(pool.get_positions({ address: addr })),
-    res<Reserve>(pool.get_reserve({ asset: C.vault })),
+    res<Reserve>(pool.get_reserve({ asset: lend.token })),
     res<Reserve>(pool.get_reserve({ asset: BLEND.usdc })),
-    res<{ price: bigint } | undefined>(feed.lastprice({ asset: { tag: "Stellar", values: [C.vault] } })),
+    res<{ price: bigint } | undefined>(feed.lastprice({ asset: { tag: "Stellar", values: [lend.token] } })),
     // A key account without a Blend USDC trustline cannot hold it: the token contract refuses the read.
     res<bigint>(usdc.balance({ id: addr })).catch(() => 0n),
   ]);
-  const collateral = ((pairs(pos.collateral).get(0) ?? 0n) * rv.data.b_rate) / R12;
-  const d = pairs(pos.liabilities).get(1) ?? 0n;
+  const collateral = ((pairs(pos.collateral).get(lend.index) ?? 0n) * rv.data.b_rate) / R12;
+  const d = pairs(pos.liabilities).get(lend.usdcIndex) ?? 0n;
   const debt = (d * ru.data.d_rate + R12 - 1n) / R12;
   const price = pd?.price ?? null;
-  const limit = price === null ? 0n : (((collateral * price) / P8) * BigInt(BLEND.cFactor) * BigInt(BLEND.lFactor)) / 100_000_000_000_000n;
+  const limit = price === null ? 0n : (((collateral * price) / P8) * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
   return { collateral, debt, cash, price, limit };
 }
 
@@ -220,6 +223,8 @@ export type Activity = {
   nav?: bigint;
   reason?: number;
   other?: string;
+  /** The token traded, when it is not sMAG7: a basket's or a single stock's. */
+  token?: string;
 };
 /** `complete`: every event since the deployment is still kept, so totals over `items` are whole. */
 export type ActivityLog = { items: Activity[]; complete: boolean; since: number };
@@ -246,20 +251,24 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     // The sMAG7 / USDC pool: swapped | added | removed, each with the user as its second topic
     { type: "contract" as const, contractIds: [BINPOOL], topics: [["*", me]] },
   ];
+  // The vaults of the baskets and single stocks: their orders and fills, in a request of their own
+  // (a request takes five filters, a filter five contracts).
+  const others = new Map(PRODUCTS.map((p) => [p.vault, p.symbol]));
+  const ids = [...others.keys()];
+  const more = Array.from({ length: Math.ceil(ids.length / 5) }, (_, i) => ({ type: "contract" as const, contractIds: ids.slice(i * 5, i * 5 + 5), topics: [["*", me]] }));
   const ranges: [number, number][] = [];
   for (let a = start; a <= latest; a += CHUNK) ranges.push([a, Math.min(a + CHUNK, latest + 1)]);
-  const pages = await Promise.all(
-    ranges.map(async ([a, b]) => {
-      const evs: rpc.Api.EventResponse[] = [];
-      let r = await server.getEvents({ startLedger: a, endLedger: b, filters, limit: 200 });
-      evs.push(...r.events);
-      while (r.events.length === 200) {
-        r = await server.getEvents({ cursor: r.cursor, filters, limit: 200 });
-        evs.push(...r.events.filter((e) => e.ledger < b));
-      }
-      return evs;
-    }),
-  );
+  const pull = async (f: typeof filters, [a, b]: [number, number]) => {
+    const evs: rpc.Api.EventResponse[] = [];
+    let r = await server.getEvents({ startLedger: a, endLedger: b, filters: f, limit: 200 });
+    evs.push(...r.events);
+    while (r.events.length === 200) {
+      r = await server.getEvents({ cursor: r.cursor, filters: f, limit: 200 });
+      evs.push(...r.events.filter((e) => e.ledger < b));
+    }
+    return evs;
+  };
+  const pages = await Promise.all(ranges.flatMap((range) => [pull(filters, range), ...(more.length ? [pull(more, range)] : [])]));
   const items: Activity[] = [];
   const seen = new Set<string>();
   for (const e of pages.flat()) {
@@ -270,7 +279,10 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     const kind = String(topic[0]);
     const v = scValToNative(e.value);
     const cid = String((e.contractId as unknown as { contractId?: () => string })?.contractId?.() ?? e.contractId);
-    const base = { id: e.id, at: Math.floor(Date.parse(e.ledgerClosedAt) / 1000), tx: e.txHash };
+    const token = others.get(cid);
+    const base = { id: e.id, at: Math.floor(Date.parse(e.ledgerClosedAt) / 1000), tx: e.txHash, ...(token ? { token } : {}) };
+    // Of another vault, only the trades are shown: its pool is not one this app deposits into.
+    if (token && !["order", "fill", "cancel", "refund"].includes(kind)) continue;
     if (cid === BINPOOL) {
       // One line for the swap or the liquidity; the token transfers under it are skipped below.
       const d = v as { buy?: boolean; amount_in?: bigint; out?: bigint; fee?: bigint; x?: bigint; y?: bigint };
@@ -283,7 +295,7 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
       const from = String(topic[1]);
       const to = String(topic[2]);
       // A path payment also emits a self-transfer; it is not money in or out.
-      if (kind !== "transfer" || from === to || from === C.vault || to === C.vault || from === BINPOOL || to === BINPOOL) continue;
+      if (kind !== "transfer" || from === to || from === C.vault || to === C.vault || from === BINPOOL || to === BINPOOL || others.has(from) || others.has(to)) continue;
       const amount = BigInt((v as { amount?: bigint })?.amount ?? v);
       items.push(to === addr ? { ...base, kind: "cash_in", usd: amount, other: from } : { ...base, kind: "cash_out", usd: amount, other: to });
       continue;

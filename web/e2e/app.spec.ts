@@ -23,7 +23,8 @@ function watchErrors(page: Page) {
   page.on("console", (m) => {
     const url = m.location().url;
     // A public Base or Arbitrum endpoint that turns a read away is expected: the next one is asked.
-    if (m.type() !== "error" || CHAIN_RPCS.some((u) => url.startsWith(u))) return;
+    // The browser reports one refused for its CORS headers against the page, and names it in the text.
+    if (m.type() !== "error" || CHAIN_RPCS.some((u) => url.startsWith(u) || m.text().startsWith(`Access to fetch at '${u}'`))) return;
     // A picture on someone else's site that does not load is theirs: the Wallets Kit's list shows
     // each wallet's logo from that wallet's own site.
     const picture = /^Failed to load resource/.test(m.text()) && /\.(png|svg|jpe?g|webp|ico)(\?|$)/.test(url);
@@ -426,6 +427,15 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await page.click(".filled");
     await tab(page, "Portfolio");
     await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sNVDA", { timeout: 60_000 });
+    // And borrows against it from its page: Blend prices it through the router and its own NavFeed.
+    await page.goto("./#market/NVDA");
+    await page.click(".mk-side .borrow .borrow-go:not([disabled])", { timeout: 90_000 });
+    if (!(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
+      await expect(page.locator(".mk-side .borrow dt").nth(1)).toHaveText("sNVDA locked", { timeout: 60_000 });
+      await tab(page, "Portfolio");
+      await expect(page.locator(".pf-others .bar-qty")).toContainText("on Blend", { timeout: 60_000 });
+    }
   } else {
     await page.click(".order .cancel");
     await page.click(".order .cancel-yes");

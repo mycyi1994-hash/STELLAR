@@ -38,6 +38,8 @@ The pool's USDC and its backstop are ours, from Blend's testnet faucet.
 - **Trade.** The index's page lists the baskets above the seven stocks. A stock's page (`#market/AAPL`) and a basket's (`#market/CLOUD3`) carry the same ticket as sMAG7's, for that product's own token and vault: the order, its wait for the next confirmed price, the fill, the cancel.
 - **A basket's chart** is today's basket at each time's recorded prices of its stocks (`web/src/basket.ts`).
 - **Portfolio.** The tokens held are a row of the account's value and a card of their own; each opens its page.
+- **Borrow.** A product's page shows a loan card once the account holds its token: post it and borrow on the products' Blend pool, repay and take it back. Portfolio counts the tokens posted and what is owed.
+- **Activity.** Orders and fills on these vaults are lines of the account's activity, named by their tokens.
 
 ## On testnet
 

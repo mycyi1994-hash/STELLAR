@@ -5,7 +5,7 @@
 import { ReactNode, useEffect, useState } from "react";
 import { ExternalLink, FingerprintPattern, Landmark, LoaderCircle, ShieldOff, Undo2 } from "lucide-react";
 import type { Account } from "./account";
-import { BLEND, C, Holdings, Loan, contractUrl, explainError, reader, txUrl, usd7 } from "./chain";
+import { BLEND, Holdings, type Lend, Loan, MAIN_LEND, contractUrl, explainError, reader, txUrl, usd7 } from "./chain";
 import { BlendReserve, aprText, borrowApr, repayPlan } from "./portfolioModel";
 import ERRORS from "./guardErrors";
 import type { Toast } from "./lib";
@@ -19,26 +19,28 @@ const ask = (type: number, address: string, amount: bigint) => ({ request_type: 
 
 /** Blend's borrow rate now (a fraction a year): read from the pool's USDC reserve, the same read the
  * loan uses, at most once a minute for the whole page. undefined while reading, null if unreadable. */
-let rate: { at: number; apr: number | null } | null = null;
-let rateRead: Promise<void> | null = null;
-function readRate() {
+const rates = new Map<string, { at: number; apr: number | null }>();
+const rateReads = new Map<string, Promise<void>>();
+function readRate(pool: string) {
+  const rate = rates.get(pool);
   if (rate && Date.now() - rate.at < 60_000) return Promise.resolve();
-  rateRead ??= reader(BLEND.pool)
-    .then((pool) => pool.get_reserve({ asset: BLEND.usdc }))
-    .then((x: { result: BlendReserve }) => void (rate = { at: Date.now(), apr: borrowApr(x.result) }))
-    .catch(() => void (rate = { at: Date.now(), apr: rate?.apr ?? null }))
-    .finally(() => void (rateRead = null));
-  return rateRead;
+  if (!rateReads.has(pool)) rateReads.set(pool, reader(pool)
+    .then((c) => c.get_reserve({ asset: BLEND.usdc }))
+    .then((x: { result: BlendReserve }) => void rates.set(pool, { at: Date.now(), apr: borrowApr(x.result) }))
+    .catch(() => void rates.set(pool, { at: Date.now(), apr: rates.get(pool)?.apr ?? null }))
+    .finally(() => void rateReads.delete(pool)));
+  return rateReads.get(pool)!;
 }
-function useRate() {
+function useRate(pool: string) {
   const [, bump] = useState(0);
   useEffect(() => {
     let live = true;
-    const go = () => readRate().then(() => live && bump((x) => x + 1));
+    const go = () => readRate(pool).then(() => live && bump((x) => x + 1));
     void go();
     const t = setInterval(go, 60_000);
     return () => { live = false; clearInterval(t); };
-  }, []);
+  }, [pool]);
+  const rate = rates.get(pool);
   return rate ? rate.apr : undefined;
 }
 /** ", at 0.05% a year now": its width is held by a hidden stand-in while the rate is read. */
@@ -65,10 +67,13 @@ export function Borrow(p: {
   reload: () => Promise<unknown>;
   toast: (t: Toast) => void;
   onDone: () => void;
+  /** Another token than sMAG7, on the pool that lends against it. */
+  lend?: Lend;
 }) {
-  const { me, h, loan, nav, guard, refresh, reload, toast, onDone } = p;
+  const { me, h, loan, nav, guard, refresh, reload, toast, onDone, lend = MAIN_LEND } = p;
+  const sym = lend.symbol;
   const [busy, setBusy] = useState<"borrow" | "repay" | null>(null);
-  const apr = useRate();
+  const apr = useRate(lend.pool);
 
   if (!loan) return null;
   const posted = onBlend(loan, nav);
@@ -80,7 +85,7 @@ export function Borrow(p: {
   const borrowNow = (allValue * TARGET_BPS) / 10_000n - loan.debt;
   const canBorrow = live && borrowNow >= D7;
   // The limit counts every sMAG7 you have, because the borrow button posts what is still in the wallet.
-  const max = (allValue * BigInt(BLEND.cFactor) * BigInt(BLEND.lFactor)) / 100_000_000_000_000n;
+  const max = (allValue * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
   const topUp = posted && h.shares > 0n;
   const used = max > 0n ? Math.min(1, Number((loan.debt * 1000n) / max) / 1000) : 0;
 
@@ -90,7 +95,7 @@ export function Borrow(p: {
       // A loan brings Chainlink's newest signed prices along in its own transaction.
       const [prices] = kind === "borrow" ? await Promise.all([newerPrices(), me.blendReady()]) : [[]];
       const args = { from: me.address, spender: me.address, to: me.address, requests };
-      const hash = await me.send((w) => withPrices(w, me.address, prices, w.pool, BLEND.pool, "submit", args));
+      const hash = await me.send(async (w) => withPrices(w, me.address, prices, lend.pool === BLEND.pool ? w.pool : await w.at(lend.pool), lend.pool, "submit", args));
       toast({ kind: "ok", text: done, href: txUrl(hash) });
       await Promise.all([refresh(), reload()]);
       onDone();
@@ -103,7 +108,7 @@ export function Borrow(p: {
 
   const borrow = () => {
     const reqs = [];
-    if (h.shares > 0n) reqs.push(ask(2, C.vault, h.shares));
+    if (h.shares > 0n) reqs.push(ask(2, lend.token, h.shares));
     if (borrowNow >= D7) reqs.push(ask(4, BLEND.usdc, borrowNow));
     return run("borrow", reqs, `Borrowed ${usd7(borrowNow > 0n ? borrowNow : 0n)}`);
   };
@@ -112,21 +117,21 @@ export function Borrow(p: {
     const { pay, take } = repayPlan(loan, price, live);
     const reqs = [];
     if (pay > 0n) reqs.push(ask(5, BLEND.usdc, pay));
-    if (take > 0n) reqs.push(ask(3, C.vault, take));
+    if (take > 0n) reqs.push(ask(3, lend.token, take));
     return run("repay", reqs, "Repaid");
   };
 
   const spin = (size: number) => (me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={size} /> : <LoaderCircle className="spin-ico" size={size} />);
   const borrowBtn = (h.shares > 0n || canBorrow) && (
-    <button className="borrow-go" disabled={!!busy || !canBorrow} onClick={borrow} aria-label={canBorrow ? `Borrow ${usd7(borrowNow)} cash against your sMAG7` : "Borrow cash against your sMAG7"}>
-      {busy === "borrow" ? spin(20) : <><Landmark size={18} /> {canBorrow ? (topUp ? "Post sMAG7 & borrow " : "Borrow ") + usd7(borrowNow) : "Borrow"}</>}
+    <button className="borrow-go" disabled={!!busy || !canBorrow} onClick={borrow} aria-label={canBorrow ? `Borrow ${usd7(borrowNow)} cash against your ${sym}` : `Borrow cash against your ${sym}`}>
+      {busy === "borrow" ? spin(20) : <><Landmark size={18} /> {canBorrow ? (topUp ? `Post ${sym} & borrow ` : "Borrow ") + usd7(borrowNow) : "Borrow"}</>}
     </button>
   );
   const head = (
     <div className="borrow-top">
       <span className="borrow-ico" aria-hidden><Landmark size={18} /></span>
       <h2 className="borrow-title">Borrow cash</h2>
-      <a className="tag" href={contractUrl(BLEND.pool)} target="_blank" rel="noreferrer" aria-label="Blend pool contract">
+      <a className="tag" href={contractUrl(lend.pool)} target="_blank" rel="noreferrer" aria-label="Blend pool contract">
         Blend <ExternalLink size={14} />
       </a>
     </div>
@@ -136,7 +141,7 @@ export function Borrow(p: {
       <ShieldOff size={18} aria-hidden />
       <div>
         <b>Borrowing paused</b>
-        <span>{guard.code ? `${guard.title}. ${guard.detail}` : "Blend has no sMAG7 price now."}</span>
+        <span>{guard.code ? `${guard.title}. ${guard.detail}` : `Blend has no ${sym} price now.`}</span>
         {ERRORS[guard.code] && <code>Error {guard.code} · {ERRORS[guard.code]}</code>}
       </div>
     </div>
@@ -165,7 +170,7 @@ export function Borrow(p: {
           <dd>{usd7(loan.debt)}</dd>
         </div>
         <div>
-          <dt>{topUp ? "All your sMAG7" : "sMAG7 locked"}</dt>
+          <dt>{topUp ? `All your ${sym}` : `${sym} locked`}</dt>
           <dd>{usd7(topUp ? allValue : postedValue)}</dd>
         </div>
       </dl>
@@ -184,7 +189,7 @@ export function Borrow(p: {
       {paused}
       <div className="borrow-acts">
         {borrowBtn}
-        <button className="ghost" disabled={!!busy} onClick={repay} aria-label="Repay and take back your sMAG7">
+        <button className="ghost" disabled={!!busy} onClick={repay} aria-label={`Repay and take back your ${sym}`}>
           {busy === "repay" ? <LoaderCircle className="spin-ico" size={18} /> : <><Undo2 size={18} /> Repay</>}
         </button>
       </div>

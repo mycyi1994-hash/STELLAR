@@ -65,7 +65,7 @@ export type Worth = {
  * locked, an open sell the sMAG7 it locked; the Blend loan is a negative row and is not part of the
  * percentages.
  */
-export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n): Worth {
+export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n, productDebt = 0n): Worth {
   const posted = loan?.collateral ?? 0n;
   const shares = h.shares + posted;
   const smag7 = (shares * nav) / P8;
@@ -75,7 +75,8 @@ export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n
   // Liquidity in the sMAG7 / USDC pool: its sMAG7 at the index's price, and its dollars.
   const bins = h.bins ? (h.bins.x * nav) / P8 + h.bins.y : 0n;
   const order = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * nav) / P8) : 0n;
-  const debt = loan?.debt ?? 0n;
+  // Owed on sMAG7's Blend pool, and on the pool that lends against the other tokens.
+  const debt = (loan?.debt ?? 0n) + productDebt;
   const held = ([
     ["smag7", smag7],
     // The baskets' and single stocks' tokens, at their own vaults' prices.
@@ -133,7 +134,8 @@ export function trades(items: Activity[], hasOpenOrder: boolean): Row[] {
     if (a.kind === "order") waiting.push(a);
     else if (a.kind === "fill" || a.kind === "cancel" || a.kind === "refund") {
       for (let i = waiting.length - 1; i >= 0; i--) {
-        if (!!waiting[i].buy === !!a.buy) {
+        // The same side, of the same token: each vault has its own order.
+        if (!!waiting[i].buy === !!a.buy && waiting[i].token === a.token) {
           outcome.set(a.id, waiting[i]);
           used.add(waiting[i].id);
           waiting.splice(i, 1);

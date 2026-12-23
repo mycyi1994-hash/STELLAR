@@ -24,6 +24,19 @@ test("allocation shares always add up to exactly 100.0%", () => {
   assert.equal(pctOf(1000), "100.0");
 });
 
+test("each vault's order is folded into its own outcome", async () => {
+  const { trades } = await import("../src/portfolioModel.ts");
+  // Newest first: sNVDA's fill, sMAG7's fill, then the two buy orders, sMAG7's placed last.
+  const items = [
+    { id: "4", kind: "fill", at: 4, tx: "", buy: true, usd: 25n * D, shares: D, token: "sNVDA" },
+    { id: "3", kind: "fill", at: 3, tx: "", buy: true, usd: 50n * D, shares: D },
+    { id: "2", kind: "order", at: 2, tx: "", buy: true, usd: 50n * D },
+    { id: "1", kind: "order", at: 1, tx: "", buy: true, usd: 25n * D, token: "sNVDA" },
+  ];
+  const rows = trades(items, false);
+  assert.deepEqual(rows.map((r) => [r.state, r.a.id, r.order?.id]), [["filled", "4", "1"], ["filled", "3", "2"]]);
+});
+
 test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan; Cash stays Circle's USDC", () => {
   const h = { usd: 750n * D, shares: 0n, lp: 0n, lpValue: 0n, order: null, ready: false };
   const loan = { collateral: 25n * D / 10n, debt: 80n * D, cash: 80n * D, price: NAV, limit: 0n };
@@ -54,6 +67,10 @@ test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan
   const more = worth(h, null, NAV, 40n * D);
   assert.equal(more.total, 750n * D + 40n * D);
   assert.deepEqual(more.parts.map((p) => p.key), ["products", "usd"]);
+  // What is owed against them on their own Blend pool is part of the loan row.
+  const owing = worth(h, { ...loan, debt: 80n * D }, NAV, 40n * D, 15n * D);
+  assert.equal(owing.parts.find((p) => p.key === "loan").v, -95n * D);
+  assert.equal(worth(h, null, NAV, 40n * D, 15n * D).total, 750n * D + 40n * D - 15n * D);
   // A repay leaves a sliver of debt under a cent: no loan row.
   assert.equal(worth(h, { ...loan, debt: 99_999n }, NAV).parts.some((p) => p.key === "loan"), false);
 });

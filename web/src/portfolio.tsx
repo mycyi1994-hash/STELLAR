@@ -149,7 +149,7 @@ export function Portfolio(p: {
   const waitBlend = !known && recall(me.address)?.shape.borrow === "loan";
   // The baskets' and single stocks' tokens: counted in the total once their read is in.
   const others = useProductHoldings(me.address);
-  const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others ?? []).reduce((a, r) => a + r.value, 0n)) : null;
+  const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), others?.debt ?? 0n) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
   const first = !!h && !!w && !holds && !h.order && !order;
@@ -189,7 +189,7 @@ export function Portfolio(p: {
           {showList && <Allocation parts={w.parts} r={r} posted={blend ? w.posted : 0n} />}
         </div>
 
-        {!!others?.length && <Others rows={others} />}
+        {!!others?.rows.length && <Others rows={others.rows} />}
         {holds && <Underneath m={m} shares={w.shares} />}
 
         <div className="card acts-card">
@@ -499,7 +499,7 @@ function Others({ rows }: { rows: ProductHolding[] }) {
     <div className="card under pf-others">
       <Head icon={<TrendingUp size={18} />} title="Stocks and baskets" />
       <ul className="bars">
-        {rows.map(({ p, shares, value }) => (
+        {rows.map(({ p, shares, posted, value }) => (
           <li key={p.key}>
             <a className="bar-row" href={`#market/${p.key}`}>
               <Badge sym={p.key} size={36} />
@@ -508,7 +508,7 @@ function Others({ rows }: { rows: ProductHolding[] }) {
               </span>
               <span className="bar-num">
                 <b className="bar-val">{usd7(value)}</b>
-                <span className="bar-qty">{fmt(shares, 7, 4)}</span>
+                <span className="bar-qty">{fmt(shares, 7, 4)}{posted > 0n && ` · ${fmt(posted, 7, 4)} on Blend`}</span>
               </span>
             </a>
           </li>
@@ -546,26 +546,27 @@ function Underneath({ m, shares }: { m: Market; shares: bigint }) {
 /* ---------- activity: one row per trade ---------- */
 type Line = { icon: ReactNode; tone: string; title: string; amount: string; detail?: string; why?: string; quiet?: boolean };
 const NB = "\u00a0";
-const sm = (v?: bigint) => `${fmt(v ?? 0n, 7, 4)}${NB}sMAG7`;
+const sm = (v?: bigint, token = "sMAG7") => `${fmt(v ?? 0n, 7, 4)}${NB}${token}`;
 /** "GCWA…OEP6" that never breaks at the ellipsis. */
 const addr = (a: string) => short(a).replace("…", "\u2060…\u2060");
 function describe(row: Row): Line {
   const a = row.a;
   if (row.kind === "trade") {
     const o = row.order ?? a;
+    const tk = a.token ?? "sMAG7";
     const side = (a.buy ?? o.buy) ? "Buy" : "Sell";
-    const placed = a.buy ? usd7((o.usd ?? a.usd)!) : sm(o.shares ?? a.shares);
+    const placed = a.buy ? usd7((o.usd ?? a.usd)!) : sm(o.shares ?? a.shares, tk);
     switch (row.state) {
       case "queued":
-        return { icon: <Hourglass size={18} />, tone: "b", title: `${side} sMAG7`, amount: placed, detail: "Open order" };
+        return { icon: <Hourglass size={18} />, tone: "b", title: `${side} ${tk}`, amount: placed, detail: "Open order" };
       case "open":
         return { icon: a.buy ? <ArrowDown size={18} /> : <ArrowUp size={18} />, tone: "n", title: `${side} order`, amount: placed };
       case "filled":
         return a.buy
-          ? { icon: <ArrowDown size={18} />, tone: "g", title: `Bought${NB}sMAG7`, amount: `+${sm(a.shares)}`, detail: `${usd7(a.usd!)} at${NB}$${fmt(a.nav!, 8)}` }
-          : { icon: <ArrowUp size={18} />, tone: "r", title: `Sold${NB}sMAG7`, amount: `+${usd7(a.usd!)}`, detail: `${sm(a.shares)} at${NB}$${fmt(a.nav!, 8)}` };
+          ? { icon: <ArrowDown size={18} />, tone: "g", title: `Bought${NB}${tk}`, amount: `+${sm(a.shares, tk)}`, detail: `${usd7(a.usd!)} at${NB}$${fmt(a.nav!, 8)}` }
+          : { icon: <ArrowUp size={18} />, tone: "r", title: `Sold${NB}${tk}`, amount: `+${usd7(a.usd!)}`, detail: `${sm(a.shares, tk)} at${NB}$${fmt(a.nav!, 8)}` };
       case "cancelled":
-        return { icon: <X size={18} />, tone: "n", title: `${side} cancelled`, amount: placed, detail: a.buy ? "Cash returned" : "sMAG7 returned", quiet: true };
+        return { icon: <X size={18} />, tone: "n", title: `${side} cancelled`, amount: placed, detail: a.buy ? "Cash returned" : `${tk} returned`, quiet: true };
       case "refunded":
         return { icon: <Undo2 size={18} />, tone: "o", title: `${side} refunded`, amount: placed, why: explainError(`Error(Contract, #${a.reason})`) };
     }

@@ -161,37 +161,38 @@
 
 /* ---------- borrow on Blend ---------- */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .borrow { display: grid; gap: 16px; }
-.app[data-tab="portfolio"] .borrow-top { display: flex; align-items: center; gap: 10px; }
-.app[data-tab="portfolio"] .borrow-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); flex: none;
+.app[data-tab="market"] .mk-side > .borrow { display: grid; gap: 16px; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-top { display: flex; align-items: center; gap: 10px; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); flex: none;
   color: var(--purple); background: color-mix(in srgb, var(--purple) 12%, transparent); }
-.app[data-tab="portfolio"] .borrow-title { flex: 1; margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-.app[data-tab="portfolio"] .borrow .tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-color: var(--line); background: var(--panel); font-size: 12px; font-weight: 700; }
-.app[data-tab="portfolio"] .borrow-line { margin: -6px 0 0; color: var(--muted); font-size: 14px; font-weight: 500; }
-.app[data-tab="portfolio"] .borrow-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
-.app[data-tab="portfolio"] .borrow-nums > div { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); min-width: 0; }
-.app[data-tab="portfolio"] .borrow-nums dt { color: var(--muted); font-size: 14px; font-weight: 500; }
-.app[data-tab="portfolio"] .borrow-nums dd { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app[data-tab="portfolio"] .borrow-meter { display: grid; gap: 7px; }
-.app[data-tab="portfolio"] .meter-track { display: block; height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
-.app[data-tab="portfolio"] .meter-track span { display: block; height: 100%; border-radius: 999px; background: var(--purple); transition: width .6s; }
-.app[data-tab="portfolio"] .borrow-meter.hot .meter-track span { background: var(--red); }
-.app[data-tab="portfolio"] .meter-foot { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.app[data-tab="portfolio"] .borrow-paused { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); }
-.app[data-tab="portfolio"] .borrow-paused svg { margin-top: 2px; color: var(--muted); }
-.app[data-tab="portfolio"] .borrow-paused > div { display: grid; justify-items: start; gap: 3px; min-width: 0; font-size: 14px; }
-.app[data-tab="portfolio"] .borrow-paused b { font-size: 15px; }
-.app[data-tab="portfolio"] .borrow-paused span { color: var(--muted); }
-.app[data-tab="portfolio"] .borrow-paused code { margin-top: 3px; padding: 2px 8px; border: 1px solid var(--hair); border-radius: 999px; background: var(--panel); font-size: 13px; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-title { flex: 1; margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow .tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-color: var(--line); background: var(--panel); font-size: 12px; font-weight: 700; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-line { margin: -6px 0 0; color: var(--muted); font-size: 14px; font-weight: 500; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums > div { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); min-width: 0; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums dt { color: var(--muted); font-size: 14px; font-weight: 500; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums dd { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-meter { display: grid; gap: 7px; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .meter-track { display: block; height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .meter-track span { display: block; height: 100%; border-radius: 999px; background: var(--purple); transition: width .6s; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-meter.hot .meter-track span { background: var(--red); }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .meter-foot { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused svg { margin-top: 2px; color: var(--muted); }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused > div { display: grid; justify-items: start; gap: 3px; min-width: 0; font-size: 14px; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused b { font-size: 15px; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused span { color: var(--muted); }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused code { margin-top: 3px; padding: 2px 8px; border: 1px solid var(--hair); border-radius: 999px; background: var(--panel); font-size: 13px; }
 /* Borrow is a side action: the balance card keeps the page's one yellow button. The amount never
    wraps; when it is long, Repay drops to its own row. */
-.app[data-tab="portfolio"] .borrow-acts { display: flex; flex-wrap: wrap; gap: 10px; }
-.app[data-tab="portfolio"] .borrow-acts:empty { display: none; }
-.app[data-tab="portfolio"] .borrow-go { flex: 999 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 18px; border: 0; border-radius: 14px;
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-acts:empty { display: none; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-go { flex: 999 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 18px; border: 0; border-radius: 14px;
   font: inherit; font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer;
   background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); transition: background .15s; }
-.app[data-tab="portfolio"] .borrow-go:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
-.app[data-tab="portfolio"] .borrow-go:disabled { background: var(--panel-2); color: var(--muted); box-shadow: none; cursor: default; }
-.app[data-tab="portfolio"] .borrow-acts .ghost { flex: 1 0 auto; width: auto; min-height: 50px; border-radius: 14px; border-color: var(--line); color: var(--text); font-size: 16px; font-weight: 700; white-space: nowrap; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-go:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 24%, var(--panel)); }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-go:disabled { background: var(--panel-2); color: var(--muted); box-shadow: none; cursor: default; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-acts .ghost { flex: 1 0 auto; width: auto; min-height: 50px; border-radius: 14px; border-color: var(--line); color: var(--text); font-size: 16px; font-weight: 700; white-space: nowrap; }
 
 /* ---------- an order in flight, and the fill (the Market tab's cards, at this page's inset) ---------- */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .order { position: relative; gap: 14px; }
@@ -391,7 +392,7 @@
   .app[data-tab="portfolio"] .act-row { grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 8px; }
   .app[data-tab="portfolio"] .under .head { flex-wrap: wrap; }
   .app[data-tab="portfolio"] .under .head-right { flex-basis: 100%; margin: -8px 0 0 0; }
-  .app[data-tab="portfolio"] .borrow-ico { display: none; }
+  .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-ico { display: none; }
   .app[data-tab="portfolio"] .breakdown li { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px; }
   .app[data-tab="portfolio"] .bd-ico { display: none; }
   .app[data-tab="portfolio"] .bd-sub { grid-column: 1 / -1; }
@@ -399,7 +400,7 @@
 
 /* touch: every control is at least 44px */
 @media (pointer: coarse) {
-  .app[data-tab="portfolio"] .account-copy .text-link, .app[data-tab="portfolio"] .borrow .tag,
+  .app:is([data-tab="portfolio"], [data-tab="market"]) .account-copy .text-link, .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow .tag,
   .app[data-tab="portfolio"] .alt-accounts .link, .app[data-tab="portfolio"] .alt-accounts button { min-height: 44px; }
   .app[data-tab="portfolio"] .acts-card .icon-btn.sm, .app[data-tab="portfolio"] .receive .icon-btn,
   .app[data-tab="portfolio"] .pf-sheet .icon-btn { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
@@ -407,7 +408,7 @@
   .app[data-tab="portfolio"] .send .chip.in { height: 44px; min-width: 52px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app[data-tab="portfolio"] .meter-track span, .app[data-tab="portfolio"] .pf-act, .app[data-tab="portfolio"] .act-row { transition: none; }
+  .app:is([data-tab="portfolio"], [data-tab="market"]) .meter-track span, .app:is([data-tab="portfolio"], [data-tab="market"]) .pf-act, .app:is([data-tab="portfolio"], [data-tab="market"]) .act-row { transition: none; }
   .app[data-tab="portfolio"] .pf-loading .sk, .app[data-tab="portfolio"] .pf-sheet-body { animation: none; }
 }
 :root:not([data-theme="light"]) .app[data-tab="portfolio"] .pf-sheet::backdrop { background: #000000a6; }
@@ -436,10 +437,10 @@
 }
 /* one-column layouts: no card-head icon on Borrow, as on the other cards */
 @media (max-width: 900px) {
-  .app[data-tab="portfolio"] .borrow-ico { display: none; }
+  .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-ico { display: none; }
 }
 /* Borrow is a secondary action until a loan exists: neutral, not a second yellow button */
-.app[data-tab="portfolio"] .borrow:not(.has-debt) .borrow-go { background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow:not(.has-debt) .borrow-go { background: var(--panel); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
 /* the saved total while a slow read runs: line-height 1 keeps the skeleton's height; muted like the offline card */
 .app[data-tab="portfolio"] .pf-loading .worth-num > b.pf-stale-num { color: var(--muted); }
 .app[data-tab="portfolio"] .pf-loading .worth-label svg { vertical-align: -2px; margin-right: 4px; }
@@ -457,8 +458,8 @@
 /* P3b: why the seven shares are not exactly equal */
 
 /* P4: the rate line under the loan figures; the rate itself in tabular figures, its width held while read */
-.app[data-tab="portfolio"] .borrow-rate { margin: 0; }
-.app[data-tab="portfolio"] .borrow-apr { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-rate { margin: 0; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-apr { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 /* P4 before the Blend read: the card's own height, so nothing below it moves when it lands */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow { display: grid; align-content: start; gap: 14px; }
 .app[data-tab="portfolio"] .pf-sk-borrow .sk { display: block; height: 14px; border-radius: 8px; background: var(--panel-2); }

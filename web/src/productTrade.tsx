@@ -3,10 +3,12 @@
 // fills the account's own order when its price has arrived (anyone may), and shows the fill.
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Account } from "./account";
-import { Fill, Holdings, Market, explainError, readHoldings, readMarket, reader } from "./chain";
+import { Borrow } from "./borrow";
+import { Fill, Holdings, type Lend, Loan, Market, explainError, readHoldings, readLoan, readMarket, reader } from "./chain";
+import { BLEND } from "./chain";
 import { Guard, Toast, gapLimit } from "./lib";
-import { marketNotice } from "./marketStatus";
-import { BASKETS, PRODUCTS, type Product } from "./products";
+import { isClosed, marketNotice } from "./marketStatus";
+import { BASKETS, PRODUCTS, type Product, lendFor } from "./products";
 import { TokenProvider, tokenOf } from "./token";
 import { StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
 
@@ -49,24 +51,46 @@ export function useBasketMarkets(on: boolean): Record<string, Market | undefined
   return all;
 }
 
-export type ProductHolding = { p: Product; shares: bigint; value: bigint };
-/** What `address` holds of every product, read every thirty seconds: the tokens, and their worth in
- * dollars (7 decimals) at each vault's price now. Null until the first read is in. */
-export function useProductHoldings(address: string | undefined): ProductHolding[] | null {
-  const [got, setGot] = useState<{ address: string; rows: ProductHolding[] } | null>(null);
+/** `posted`: of `shares`, how many are collateral on Blend. */
+export type ProductHolding = { p: Product; shares: bigint; posted: bigint; value: bigint };
+export type ProductHoldings = { rows: ProductHolding[]; /** Owed to the products' Blend pool. */ debt: bigint };
+const R12 = 1_000_000_000_000n;
+/** What the account has on the products' Blend pool: tokens posted, by vault, and dollars owed. */
+async function onProductsPool(address: string): Promise<{ posted: Map<string, bigint>; debt: bigint }> {
+  const lends = PRODUCTS.map(lendFor).filter((l): l is Lend => !!l);
+  const posted = new Map<string, bigint>();
+  if (!lends.length) return { posted, debt: 0n };
+  const pool = await reader(lends[0].pool);
+  const pos = (await pool.get_positions({ address })).result as { collateral: unknown; liabilities: unknown };
+  const collateral = new Map((pos.collateral as [number, bigint][]) ?? []);
+  const owed = new Map((pos.liabilities as [number, bigint][]) ?? []).get(lends[0].usdcIndex) ?? 0n;
+  const rate = async (asset: string) => (await pool.get_reserve({ asset })).result.data as { b_rate: bigint; d_rate: bigint };
+  await Promise.all(lends.filter((l) => (collateral.get(l.index) ?? 0n) > 0n).map(async (l) => posted.set(l.token, (collateral.get(l.index)! * (await rate(l.token)).b_rate) / R12)));
+  const debt = owed > 0n ? (owed * (await rate(BLEND.usdc)).d_rate + R12 - 1n) / R12 : 0n;
+  return { posted, debt };
+}
+
+/** What `address` holds of every product, read every thirty seconds: the tokens in the wallet and
+ * on Blend, their worth in dollars (7 decimals) at each vault's price now, and what is owed against
+ * them. Null until the first read is in. */
+export function useProductHoldings(address: string | undefined): ProductHoldings | null {
+  const [got, setGot] = useState<{ address: string; all: ProductHoldings } | null>(null);
   useEffect(() => {
     if (!address) return;
     let live = true;
     const load = async () => {
       try {
+        // A Blend read that fails leaves the posted tokens out rather than hold up the wallet's.
+        const blend = await onProductsPool(address).catch(() => ({ posted: new Map<string, bigint>(), debt: 0n }));
         const rows = await Promise.all(PRODUCTS.map(async (p) => {
           const v = await reader(p.vault);
-          const shares: bigint = (await v.balance({ id: address })).result;
+          const posted = blend.posted.get(p.vault) ?? 0n;
+          const shares: bigint = (await v.balance({ id: address })).result + posted;
           if (shares === 0n) return null;
           const nav: bigint = (await v.nav_info()).result.nav;
-          return { p, shares, value: (shares * nav) / 100_000_000n };
+          return { p, shares, posted, value: (shares * nav) / 100_000_000n };
         }));
-        if (live) setGot({ address, rows: rows.filter((r): r is ProductHolding => !!r) });
+        if (live) setGot({ address, all: { rows: rows.filter((r): r is ProductHolding => !!r), debt: blend.debt } });
       } catch (e) {
         console.warn("product balances read failed, keeping the last ones:", explainError(e));
       }
@@ -75,7 +99,27 @@ export function useProductHoldings(address: string | undefined): ProductHolding[
     const t = setInterval(load, 30_000);
     return () => { live = false; clearInterval(t); };
   }, [address]);
-  return got && got.address === address ? got.rows : null;
+  return got && got.address === address ? got.all : null;
+}
+
+/** The account's loan against one product's token, read every twenty seconds. */
+function useProductLoan(address: string | undefined, lend: Lend | null) {
+  const [got, setGot] = useState<{ key: string; loan: Loan } | null>(null);
+  const key = `${address}:${lend?.token}`;
+  const reload = useCallback(async () => {
+    if (!address || !lend) return;
+    try {
+      setGot({ key: `${address}:${lend.token}`, loan: await readLoan(address, lend) });
+    } catch (e) {
+      console.warn("loan read failed, keeping the last one:", explainError(e));
+    }
+  }, [address, lend]);
+  useEffect(() => {
+    void reload();
+    const t = setInterval(reload, 20_000);
+    return () => clearInterval(t);
+  }, [reload]);
+  return { loan: got && got.key === key ? got.loan : null, reload };
 }
 
 /** The account as this vault's trader: its orders, cancels and fills go to `vault`, not sMAG7's. */
@@ -100,6 +144,8 @@ export function ProductTrade(p: {
 }) {
   const { product, pm, reload, g, me, now, toast, draft, setDraft, start, onChange } = p;
   const token = useMemo(() => tokenOf(product), [product]);
+  const lend = useMemo(() => lendFor(product), [product]);
+  const { loan, reload: reloadLoan } = useProductLoan(me?.address, lend);
   const mine = useMemo(() => (me ? trading(me, product.vault) : null), [me, product.vault]);
   const [got, setGot] = useState<{ key: string; h: Holdings } | null>(null);
   const [done, setDone] = useState<Fill | null>(null);
@@ -159,7 +205,12 @@ export function ProductTrade(p: {
         me === null ? <StartPanel nav={0n} components={[]} amt={draft} setAmt={setDraft} wait="Connecting…" start={start} />
           : <WaitPanel nav={0n} components={[]} amt={draft} setAmt={setDraft} wait="Connecting…" />
       ) : mine ? (
-        <Trade key={key} m={pm} g={g} me={mine} h={h} now={now} refresh={refresh} toast={toast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} />
+        <>
+          <Trade key={key} m={pm} g={g} me={mine} h={h} now={now} refresh={refresh} toast={toast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} />
+          {/* Borrow against this token on Blend: the card appears once there is some to post, or a loan */}
+          {me && h && lend && notice && <Borrow me={me} h={h} loan={loan} nav={pm.nav.nav} guard={{ code: isClosed(pm.nav) ? 4 : pm.nav.blocked_by, ...notice }}
+            refresh={refresh} reload={reloadLoan} toast={toast} onDone={onChange} lend={lend} />}
+        </>
       ) : me === undefined ? (
         <WaitPanel nav={pm.nav.nav} components={pm.components} amt={draft} setAmt={setDraft} wait="Connecting…" />
       ) : (

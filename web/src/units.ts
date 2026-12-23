@@ -52,6 +52,10 @@ export type Verdict = { reason: number; prices: bigint[]; checks: bigint[]; gaps
 export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null; sources?: Pick[]; verdict?: Verdict };
 export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; /** What this account's liquidity in the sMAG7 / USDC pool holds now: sMAG7 and dollars. */ bins?: { x: bigint; y: bigint }; order: Order | null; ready: boolean; /** Refunded, but its dollars could not be delivered: `cancel` pays them out. */ parked: boolean };
 
+/** Where a token is lent against: a Blend pool, the token's and the dollar's places among its
+ * reserves, the feed the pool asks about the token, and Blend's two factors (7 decimals). */
+export type Lend = { pool: string; token: string; symbol: string; feed: string; index: number; usdcIndex: number; cFactor: number; lFactor: number };
+
 export const D7 = 10_000_000n;
 export const P8 = 100_000_000n;
 
