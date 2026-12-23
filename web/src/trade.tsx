@@ -6,6 +6,7 @@ import * as acct from "./account";
 import type { Account, Kind } from "./account";
 import { BINPOOL, DEPLOY, Fill, Holdings, Market, type Order, type PoolQuote, explainError, fmt, parse7, quoteBuy, quotePool, quoteSell, txUrl, usd7 } from "./chain";
 import { Route, bestRoute, minOut } from "./route";
+import { useToken } from "./token";
 import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
 import { cancelLocked, isClosed, nyTime, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
@@ -20,12 +21,12 @@ export function askToNotify() {
     /* not supported */
   }
 }
-export function notifyFill(f: Fill) {
+export function notifyFill(f: Fill, symbol = "sMAG7") {
   try {
     navigator.vibrate?.(40);
     if (!("Notification" in window) || Notification.permission !== "granted" || document.visibilityState === "visible") return;
-    new Notification(f.buy ? "Bought sMAG7" : "Sold sMAG7", {
-      body: f.buy ? `+${fmt(f.shares, 7, 4)} sMAG7 for ${usd7(f.usd)}` : `+${usd7(f.usd)} for ${fmt(f.shares, 7, 4)} sMAG7`,
+    new Notification(f.buy ? `Bought ${symbol}` : `Sold ${symbol}`, {
+      body: f.buy ? `+${fmt(f.shares, 7, 4)} ${symbol} for ${usd7(f.usd)}` : `+${usd7(f.usd)} for ${fmt(f.shares, 7, 4)} ${symbol}`,
       icon: "./logo.svg",
       tag: "orbit7-fill",
     });
@@ -190,6 +191,7 @@ export function RefundCard({ amount, busy, disabled, collect }: { amount: bigint
 /** One trade panel for everyone: the same head, amount, presets, quote and split. Signed out, only the
  * button changes (account creation instead of Buy). */
 function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, start, lead, known = true, wait }: TicketProps) {
+  const tk = useToken();
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [pct, setPct] = useState(100);
   const [quote, setQuote] = useState<bigint | null | undefined>();
@@ -207,7 +209,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
     const t = setTimeout(async () => {
       const amount = side === "buy" ? usdIn : sellShares;
       const [q, p] = amount > 0n
-        ? await Promise.all([(side === "buy" ? quoteBuy(usdIn) : quoteSell(sellShares)).catch(() => null), quotePool(side === "buy", amount)])
+        ? await Promise.all([(side === "buy" ? quoteBuy(usdIn, tk.vault) : quoteSell(sellShares, tk.vault)).catch(() => null), tk.main ? quotePool(side === "buy", amount) : null])
         : [null, null];
       if (!live) return;
       setPq(p);
@@ -217,7 +219,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
       live = false;
       clearTimeout(t);
     };
-  }, [side, usdIn, sellShares, nav]);
+  }, [side, usdIn, sellShares, nav, tk.vault, tk.main]);
 
   const [noUsdc, setNoUsdc] = useNoUsdc(me, side === "sell" && !!addUsdc);
 
@@ -231,7 +233,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   // A mistake (not just an empty field) is said in the error colour, with what would fix it.
   const buyWhy = buyErr === "Not enough cash" && h ? "Not enough cash · you have " + usd7(h.usd) : buyErr === "Minimum $1" ? "Minimum order $1" : buyErr;
   const buyBad = !!buyErr && buyErr !== "Enter amount";
-  const sellErr = shares === 0n ? "No sMAG7" : sellShares > 0n && nav > 0n && (sellShares * nav) / 100_000_000n < MIN_BUY ? "Minimum $1" : null;
+  const sellErr = shares === 0n ? "No " + tk.symbol : sellShares > 0n && nav > 0n && (sellShares * nav) / 100_000_000n < MIN_BUY ? "Minimum $1" : null;
   const waitIco = held ? (isClosed(m.nav) ? <Moon size={18} /> : <Hourglass size={18} />) : null;
   const busyIco = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
   // Dollars: the vault's 0.30%, or what the pool's bins kept of this trade.
@@ -281,10 +283,10 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   );
   return (
     <>
-      <section ref={card} className={me || (wait && !start) ? "card trade panel ticket" : "card panel ticket start-ticket"} aria-label="Trade sMAG7">
+      <section ref={card} className={me || (wait && !start) ? "card trade panel ticket" : "card panel ticket start-ticket"} aria-label={"Trade " + tk.symbol}>
         <div className="trade-actions">
           <div className="trade-context">
-            <div className="trade-name"><img alt="" width="23" src="./smag7.svg" /> sMAG7</div>
+            <div className="trade-name">{tk.icon(23)} {tk.symbol}</div>
             <small>{nav > 0n ? "$" + fmt(nav, 8) : "—"}</small>
           </div>
           <div className="seg" role="tablist" aria-label="Order side">
@@ -305,7 +307,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
             </label>
             <p className={"quote" + (buyBad ? " is-err" : "")} id="ticket-quote" role="status">
               {buyBad && <Info size={15} aria-hidden="true" />}
-              {buyWhy || (out === undefined ? "Calculating…" : out === null ? "Quote unavailable" : "≈ " + fmt(out, 7, 4) + " sMAG7")}
+              {buyWhy || (out === undefined ? "Calculating…" : out === null ? "Quote unavailable" : "≈ " + fmt(out, 7, 4) + " " + tk.symbol)}
             </p>
             <div className="presets">
               {BUY_PRESETS.map((v) => (
@@ -314,7 +316,8 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
                 </button>
               ))}
             </div>
-            <Fan components={m.components} usd={buyErr || wait ? null : usdIn} fee={feeNow ?? 0n} />
+            {/* one stock has nothing to fan out into */}
+            {m.components.length !== 1 && <Fan components={m.components} usd={buyErr || wait ? null : usdIn} fee={feeNow ?? 0n} />}
             <dl className="panel-kv trade-kv">
               {routeRow}
               <div><dt>Fee ({feePct}%)</dt><dd>{buyErr || feeNow == null ? "—" : usd7(feeNow)}</dd></div>
@@ -323,7 +326,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
         ) : (
           <>
             <p className="amount big static"><small>Est.</small>{sellShares > 0n ? (out === undefined ? "…" : out === null ? "—" : usd7(out)) : "$0.00"}</p>
-            <p className="quote" role="status">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7{out === null && " · Quote unavailable"}</> : "No shares to sell"}</p>
+            <p className="quote" role="status">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} {tk.symbol}{out === null && " · Quote unavailable"}</> : "No shares to sell"}</p>
             <div className="presets">
               {SELL_PRESETS.map((v) => (
                 <button key={v} aria-pressed={pct === v} className={pct === v ? "on" : ""} onClick={() => setPct(v)}>
@@ -332,7 +335,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
               ))}
             </div>
             <dl className="panel-kv trade-kv">
-              <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} sMAG7</dd></div>
+              <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} {tk.symbol}</dd></div>
               {sellShares > 0n && routeRow}
               <div><dt>Fee ({feePct}%)</dt><dd>{sellShares > 0n && feeNow != null ? usd7(feeNow) : "—"}</dd></div>
             </dl>
@@ -422,6 +425,7 @@ function BuyBar({ target, label, icon, invalid, direct }: { target: RefObject<HT
 
 export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; done: Fill | null; clearDone: () => void; initial?: string; notice: MarketNotice | null }) {
   const { m, g, me, h, now, refresh, toast, done, clearDone } = p;
+  const tk = useToken();
   const [amt, setAmt] = useState(p.initial ?? "100");
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -440,9 +444,10 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
     }
   };
 
-  useEffect(() => { if (h) noteOrder(!!h.order); }, [h]);
+  // The stored hint is about sMAG7's order: it shapes the first paint of the index's own page.
+  useEffect(() => { if (h && tk.main) noteOrder(!!h.order); }, [h, tk.main]);
 
-  if (!h) return hadOrder() ? <OrderWait wait="Reading balances…" /> : <Ticket m={m} notice={p.notice} amt={amt} setAmt={setAmt} me={me} known={false} wait="Reading balances…" />;
+  if (!h) return tk.main && hadOrder() ? <OrderWait wait="Reading balances…" /> : <Ticket m={m} notice={p.notice} amt={amt} setAmt={setAmt} me={me} known={false} wait="Reading balances…" />;
 
   if (done)
     return (
@@ -452,9 +457,9 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
           <Check size={34} strokeWidth={3} />
         </span>
         <span className="filled-kind">{done.buy ? "Bought" : "Sold"}</span>
-        <span className="filled-line">{done.buy ? <>+{fmt(done.shares, 7, 4)} <small>sMAG7</small></> : <>+{usd7(done.usd)}</>}</span>
+        <span className="filled-line">{done.buy ? <>+{fmt(done.shares, 7, 4)} <small>{tk.symbol}</small></> : <>+{usd7(done.usd)}</>}</span>
         <span className="muted">
-          {done.buy ? <>−{usd7(done.usd)}</> : <>−{fmt(done.shares, 7, 4)} sMAG7</>} · @ ${fmt(done.nav, 8)}
+          {done.buy ? <>−{usd7(done.usd)}</> : <>−{fmt(done.shares, 7, 4)} {tk.symbol}</>} · @ ${fmt(done.nav, 8)}
         </span>
       </button>
     );
@@ -487,7 +492,8 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 /** The signed-in ticket before the market can be read (loading, or the testnet unreachable): the
  * same panel on the stored price, its button saying why it waits. */
 export function WaitPanel(p: { nav: bigint; components: Market["components"]; amt: string; setAmt: (a: string) => void; wait: string }) {
-  if (hadOrder()) return <OrderWait wait={p.wait} />;
+  const tk = useToken();
+  if (tk.main && hadOrder()) return <OrderWait wait={p.wait} />;
   const m = { nav: { nav: p.nav, live: true } as Market["nav"], components: p.components };
   return <Ticket m={m} notice={null} amt={p.amt} setAmt={p.setAmt} known={false} wait={p.wait} />;
 }
@@ -559,6 +565,7 @@ function OrderWait({ wait }: { wait: string }) {
 
 function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: number; busy: string | null; act: Act }) {
   const { m, g, me, h, now, busy, act } = p;
+  const tk = useToken();
   const [asking, setAsking] = useState(false);
   const back = useRef(false);
   // When the confirm appeared: a second tap that lands within 400 ms is the first tap repeated, not a yes.
@@ -570,9 +577,9 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
   const [est, setEst] = useState<bigint | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
-    (o.buy ? quoteBuy(o.amount) : quoteSell(o.amount)).then((q) => live && setEst(q)).catch(() => live && setEst(null));
+    (o.buy ? quoteBuy(o.amount, tk.vault) : quoteSell(o.amount, tk.vault)).then((q) => live && setEst(q)).catch(() => live && setEst(null));
     return () => { live = false; };
-  }, [o.buy, o.amount, m.nav.nav]);
+  }, [o.buy, o.amount, m.nav.nav, tk.vault]);
   const priceIn = h.ready;
   const closed = g.tone === "closed";
   const opens = closed && Number(m.nav.next_open) > now;
@@ -606,7 +613,7 @@ function OrderCard(p: { m: Market; g: Guard; me: Account; h: Holdings; now: numb
       {(est !== null || opens) && (
         <p className="order-est" style={{ visibility: est === undefined ? "hidden" : undefined }}>
           {/* Until the quote lands, a same-length stand-in keeps the line's wrap (and the card's height). */}
-          {[est === undefined ? (o.buy ? "≈ 0.0000 sMAG7" : "≈ $00.00") : est != null && (o.buy ? "≈ " + fmt(est, 7, 4) + " sMAG7" : "≈ " + usd7(est)), opens && "priced\u00a0" + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
+          {[est === undefined ? (o.buy ? "≈ 0.0000 " + tk.symbol : "≈ $00.00") : est != null && (o.buy ? "≈ " + fmt(est, 7, 4) + " " + tk.symbol : "≈ " + usd7(est)), opens && "priced\u00a0" + nyTime(Number(m.nav.next_open)).replace(/ /g, "\u00a0")].filter(Boolean).join(" · ")}
         </p>
       )}
       <Track steps={steps} />

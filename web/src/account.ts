@@ -41,8 +41,9 @@ export type Account = {
   testXlm?: () => Promise<string>;
   /** How many more refills the fee account's test XLM pays for, or null if unknown. */
   refillsLeft: () => Promise<number | null>;
-  /** Fill ready orders now (anyone may); the fee account pays. Resolves to "" if none filled. */
-  settle: () => Promise<string>;
+  /** Fill ready orders now (anyone may); the fee account pays. Resolves to "" if none filled.
+   * `vault`: another vault than sMAG7's (a basket's or a single stock's). */
+  settle: (vault?: string) => Promise<string>;
   /** Ready to receive Blend's USDC: a key account needs a trustline; a passkey account does not. */
   blendReady: () => Promise<void>;
   /** Whether this account cannot receive the dollars of a sell: a G account without a USDC trustline. */
@@ -210,8 +211,8 @@ async function refillsLeft(fee: string): Promise<number | null> {
   }
 }
 
-async function settle(w: Writers): Promise<string> {
-  const tx = await w.vault.settle({ max: 10 });
+async function settle(w: Writers, vault?: string): Promise<string> {
+  const tx = await (vault ? await w.at(vault) : w.vault).settle({ max: 10 });
   if (!(Number(tx.result) > 0)) return ""; // nothing ready: the simulation filled nothing
   return hashOf(await padAssembled(tx).signAndSend());
 }
@@ -257,7 +258,7 @@ function keyAccount(kp: Keypair, w: LazyWriters): Account {
     send: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
     refill: () => buyUsdc(kp),
     refillsLeft: () => refillsLeft(kp.publicKey()),
-    settle: async () => settle(await w()),
+    settle: async (vault) => settle(await w(), vault),
     blendReady: async () => trust(kp.publicKey(), [await blendUsdc()], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
     lacksUsdc: async () => (await untrusted(kp.publicKey(), [USDC])).length > 0,
     usdcReady: async () => trust(kp.publicKey(), [USDC], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
@@ -288,7 +289,7 @@ function passkeyAccount(address: string, kit: () => Promise<SmartAccountKit>, fe
       return hashOf(await (await (await w()).usd.transfer({ from: fee.publicKey(), to: address, amount })).signAndSend());
     },
     refillsLeft: () => refillsLeft(fee.publicKey()),
-    settle: async () => settle(await w()),
+    settle: async (vault) => settle(await w(), vault),
     // a contract account holds any token without a trustline
     blendReady: async () => {},
     lacksUsdc: async () => false,
@@ -349,7 +350,7 @@ function walletAccount(address: string, sign: Signer, fee: Keypair, w: LazyWrite
       return hashOf(await (await (await w()).usd.transfer({ from: fee.publicKey(), to: address, amount })).signAndSend());
     },
     refillsLeft: () => refillsLeft(fee.publicKey()),
-    settle: async () => settle(await w()),
+    settle: async (vault) => settle(await w(), vault),
     blendReady: async () => trust(address, [await blendUsdc()], sign),
     lacksUsdc: async () => (await untrusted(address, [USDC])).length > 0,
     usdcReady: async () => trust(address, [USDC], sign),

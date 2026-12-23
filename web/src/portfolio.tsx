@@ -2,7 +2,7 @@
 // the seven stocks underneath your sMAG7, borrowing on Blend, and every trade you made (read back
 // from contract events), one row per trade.
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
+import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, TrendingUp, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
 import { ActivityLog, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
@@ -13,6 +13,7 @@ import { Orbit } from "./Orbit";
 import { LAUNCH, gapLimit } from "./lib";
 import { isClosed, marketNotice } from "./marketStatus";
 import { Borrow, onBlend } from "./borrow";
+import { ProductHolding, useProductHoldings } from "./productTrade";
 import { NEW_SHAPE, Part, Row, Shape, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
 
 const P8 = 100_000_000n;
@@ -146,7 +147,9 @@ export function Portfolio(p: {
   // with a loan waits for it, because there the loan changes the total; otherwise the balances paint
   // now and the Blend rows follow.
   const waitBlend = !known && recall(me.address)?.shape.borrow === "loan";
-  const w = h && !waitBlend ? worth(h, known ? loan : null, nav) : null;
+  // The baskets' and single stocks' tokens: counted in the total once their read is in.
+  const others = useProductHoldings(me.address);
+  const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others ?? []).reduce((a, r) => a + r.value, 0n)) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
   const first = !!h && !!w && !holds && !h.order && !order;
@@ -186,6 +189,7 @@ export function Portfolio(p: {
           {showList && <Allocation parts={w.parts} r={r} posted={blend ? w.posted : 0n} />}
         </div>
 
+        {!!others?.length && <Others rows={others} />}
         {holds && <Underneath m={m} shares={w.shares} />}
 
         <div className="card acts-card">
@@ -224,9 +228,10 @@ function PageHead({ children }: { children?: ReactNode }) {
 /** The allocation under the balance: one bar, then a row per holding with its share, then the loan. */
 function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof pnl>; posted: bigint }) {
   const held = parts.filter((x) => x.tenths !== null);
-  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vault", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Blend loan" };
+  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks and baskets", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vault", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Blend loan" };
   const ICON: Record<Part["key"], ReactNode> = {
     smag7: <OrbitIcon size={16} />,
+    products: <TrendingUp size={16} />,
     usd: <CircleDollarSign size={16} />,
     blendUsd: <Landmark size={16} />,
     pool: <Layers size={16} />,
@@ -488,6 +493,31 @@ function FirstBuy({ onTrade }: { onTrade: (amount?: string) => void }) {
 }
 
 /** Your dollars in each of the seven stocks, through your sMAG7. */
+/** The baskets' and single stocks' tokens held: each row opens that product's page. */
+function Others({ rows }: { rows: ProductHolding[] }) {
+  return (
+    <div className="card under pf-others">
+      <Head icon={<TrendingUp size={18} />} title="Stocks and baskets" />
+      <ul className="bars">
+        {rows.map(({ p, shares, value }) => (
+          <li key={p.key}>
+            <a className="bar-row" href={`#market/${p.key}`}>
+              <Badge sym={p.key} size={36} />
+              <span className="bar-id">
+                <b className="bar-sym">{p.symbol}</b>
+              </span>
+              <span className="bar-num">
+                <b className="bar-val">{usd7(value)}</b>
+                <span className="bar-qty">{fmt(shares, 7, 4)}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Underneath({ m, shares }: { m: Market; shares: bigint }) {
   const rows = m.components.map((c) => ({ c, v: (shares * c.value) / P8 }));
   return (

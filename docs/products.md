@@ -18,6 +18,12 @@ A lending pool has one oracle. `contracts/router` (FeedRouter) is that address: 
 
 The router on testnet lists the nine products, sMAG7 (by the feed its Blend pool reads) and the two testnet dollars: [`CBPQ…NDTT`](https://stellar.expert/explorer/testnet/contract/CBPQH3O7M3G3Y4XZ5BDRJUDRFDTJ2CFUJULMJ3SMITDYZ2FSAIKBNDTT).
 
+## In the app
+
+- **Trade.** The index's page lists the baskets above the seven stocks. A stock's page (`#market/AAPL`) and a basket's (`#market/CLOUD3`) carry the same ticket as sMAG7's, for that product's own token and vault: the order, its wait for the next confirmed price, the fill, the cancel.
+- **A basket's chart** is today's basket at each time's recorded prices of its stocks (`web/src/basket.ts`).
+- **Portfolio.** The tokens held are a row of the account's value and a card of their own; each opens its page.
+
 ## On testnet
 
 Built from [`3ef9591`](https://github.com/mycyi1994-hash/STELLAR/commit/3ef9591ddb4e884c2f05811b91a9e48eabbf131b). `npm run verify` compares every one of these with the binary that commit builds.

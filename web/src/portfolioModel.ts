@@ -42,7 +42,7 @@ export function tenths(values: bigint[]): number[] {
 /** "25.0" from 250 tenths. */
 export const pctOf = (t: number) => (t / 10).toFixed(1);
 
-export type PartKey = "smag7" | "usd" | "blendUsd" | "pool" | "bins" | "order" | "loan";
+export type PartKey = "smag7" | "products" | "usd" | "blendUsd" | "pool" | "bins" | "order" | "loan";
 export type Part = { key: PartKey; v: bigint; tenths: number | null };
 export type Worth = {
   /** sMAG7 in the wallet plus sMAG7 posted on Blend (7 decimals). */
@@ -65,7 +65,7 @@ export type Worth = {
  * locked, an open sell the sMAG7 it locked; the Blend loan is a negative row and is not part of the
  * percentages.
  */
-export function worth(h: Holdings, loan: Loan | null, nav: bigint): Worth {
+export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n): Worth {
   const posted = loan?.collateral ?? 0n;
   const shares = h.shares + posted;
   const smag7 = (shares * nav) / P8;
@@ -78,6 +78,8 @@ export function worth(h: Holdings, loan: Loan | null, nav: bigint): Worth {
   const debt = loan?.debt ?? 0n;
   const held = ([
     ["smag7", smag7],
+    // The baskets' and single stocks' tokens, at their own vaults' prices.
+    ["products", products],
     ["usd", usd],
     ["blendUsd", blendUsd],
     ["pool", pool],
@@ -88,7 +90,7 @@ export function worth(h: Holdings, loan: Loan | null, nav: bigint): Worth {
   const parts: Part[] = held.map(([key, v], i) => ({ key, v, tenths: t[i] }));
   // Interest leaves a sliver of debt after a repay; under a cent is not a loan worth a row.
   if (debt >= 100_000n) parts.push({ key: "loan", v: -debt, tenths: null });
-  const assets = smag7 + usd + blendUsd + pool + bins + order;
+  const assets = smag7 + products + usd + blendUsd + pool + bins + order;
   return { shares, posted, assets, total: assets - debt, debt, parts };
 }
 

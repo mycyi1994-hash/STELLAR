@@ -341,8 +341,8 @@ export async function quotePool(buy: boolean, amountIn: bigint): Promise<PoolQuo
   }
 }
 
-export const quoteBuy = async (usd: bigint) => res<bigint>((await reader(C.vault)).quote_buy({ usd_in: usd }));
-export const quoteSell = async (shares: bigint) => res<bigint>((await reader(C.vault)).quote_sell({ shares }));
+export const quoteBuy = async (usd: bigint, vault = C.vault) => res<bigint>((await reader(vault)).quote_buy({ usd_in: usd }));
+export const quoteSell = async (shares: bigint, vault = C.vault) => res<bigint>((await reader(vault)).quote_sell({ shares }));
 
 // Contract error codes: contracts/index/src/lib.rs, contracts/sep41, and the Stellar Asset Contract.
 const VAULT_ERRORS: Record<number, string> = {

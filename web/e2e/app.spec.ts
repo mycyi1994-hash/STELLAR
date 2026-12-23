@@ -107,9 +107,9 @@ const tab = (page: Page, name: string) => page.click(`.tabs button:has-text("${n
 test("every tab renders from the contracts", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./#market");
-  await expect(page.locator(".stocks:not(.archive-stocks) .stock")).toHaveCount(7, { timeout: 60_000 });
+  await expect(page.locator('section[aria-label="Inside sMAG7"] .stock')).toHaveCount(7, { timeout: 60_000 });
   await expect(page.locator(".onboard .cta")).toBeVisible();
-  const stock = page.locator(".stocks:not(.archive-stocks) .stock").nth(2);
+  const stock = page.locator('section[aria-label="Inside sMAG7"] .stock').nth(2);
   await stock.click();
   await expect(stock).toHaveAttribute("aria-pressed", "true");
   // The legend names the same two sources as Stats. Binance agrees off-hours; in regular hours it is
@@ -121,8 +121,23 @@ test("every tab renders from the contracts", async ({ page }) => {
 
   await expect(page.locator(".source-compare b")).toHaveCount(2);
   await expect(page.locator("dt", { hasText: /^Source gap$/ })).toBeVisible();
+  // A stock's page trades that stock's own token, from a vault of its own.
+  await expect(page.locator(".ticket .trade-name")).toHaveText(/sNVDA/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Back to sMAG7" }).click();
   await expect(page.locator(".source-compare")).toHaveCount(0);
+  await expect(page.locator(".ticket .trade-name")).toHaveText(/sMAG7/);
+  // The baskets beside the index: each a row with its vault's price, and a page of its own.
+  const baskets = page.locator('section[aria-label="Baskets"] .stock');
+  await expect(baskets).toHaveCount(2);
+  await expect(baskets.first().locator(".stock-px b")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 30_000 });
+  await baskets.first().click();
+  await expect(page).toHaveURL(/#market\/CLOUD3$/);
+  await expect(page.locator("h1.mk-asset-name")).toHaveText("Cloud 3 · sCLOUD3");
+  await expect(page.locator(".ticket .trade-name")).toHaveText(/sCLOUD3/, { timeout: 30_000 });
+  await expect(page.locator(".mk-price")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 30_000 });
+  await expect(page.locator('section[aria-label="Inside Cloud 3"] .stock')).toHaveCount(3);
+  await page.getByRole("button", { name: "Back to sMAG7" }).click();
+  await expect(page.locator('section[aria-label="Inside sMAG7"] .stock')).toHaveCount(7);
 
   await tab(page, "Prices");
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
@@ -395,6 +410,27 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await expect(page.locator(".toast")).toContainText("Removed", { timeout: 120_000 });
     await expect(page.locator(".lq-mine")).toHaveCount(0, { timeout: 30_000 });
   }
+
+  // A single stock's token, from its own page and its own vault: filled while the market trades,
+  // cancelled while it does not.
+  await page.goto("./#market/NVDA");
+  await expect(page.locator(".ticket .trade-name")).toHaveText(/sNVDA/, { timeout: 60_000 });
+  await page.click('.presets button:has-text("$25")');
+  await expect(page.locator(".ticket .quote")).toHaveText(/^≈ \d+\.\d{4} sNVDA$/, { timeout: 30_000 });
+  await expect(page.locator(".ticket .route")).toHaveCount(0);
+  await page.click(".trade .cta");
+  if (await tooDear(page, page.locator(".order, .filled").first(), "an order", 120_000)) return;
+  if (n.tradable) {
+    await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
+    await expect(page.locator(".filled")).toContainText("sNVDA");
+    await page.click(".filled");
+    await tab(page, "Portfolio");
+    await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
+  } else {
+    await page.click(".order .cancel");
+    await page.click(".order .cancel-yes");
+    await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
+  }
   expect(errors).toEqual([]);
 });
 
@@ -478,7 +514,7 @@ test("home page: the index live, a real incident refused, and the way into the a
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.click('.h-hero a:has-text("Launch App")');
   await expect(page.locator(".tabs button.on")).toHaveText("Trade");
-  await expect(page.locator(".stocks:not(.archive-stocks) .stock")).toHaveCount(7, { timeout: 60_000 });
+  await expect(page.locator('section[aria-label="Inside sMAG7"] .stock')).toHaveCount(7, { timeout: 60_000 });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(errors).toEqual([]);
 });

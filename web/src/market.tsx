@@ -8,6 +8,7 @@ import { IndexName, SkipToTrade } from "./MarketIntro";
 import { pnl } from "./portfolio";
 import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
 import { holdKind, nyWeekday, timeAxis } from "./chartTime";
+import { BASKETS, Product, basketFor, basketSeries } from "./products";
 
 /** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
  * the action, so phones keep a real chart; short phones a little less. */
@@ -20,11 +21,19 @@ const SOURCE_TIP: Record<string, string> = {
 };
 
 /* ---------- a stock's detail is its own address (#market/AAPL), so Back closes it ---------- */
-const STOCK_HASH = /^#market\/([a-z]{1,6})$/i;
-/** The stock the address opens, or null (the index). */
+const STOCK_HASH = /^#market\/([a-z0-9]{1,8})$/i;
+/** The stock or the basket the address opens, or null (the index). */
 export function stockInHash(): string | null {
   const s = STOCK_HASH.exec(location.hash)?.[1].toUpperCase();
-  return s && NAMES[s] ? s : null;
+  return s && (NAMES[s] || basketFor(s)) ? s : null;
+}
+
+/** A basket's recorded value: today's basket, at each time's prices of its stocks. */
+function basketValues(hist: History | null, pm: Market | null | undefined): number[] | undefined {
+  if (!hist || !pm) return undefined;
+  const cs = pm.components;
+  const v = basketSeries(hist.prices, cs.map((c) => c.symbol), cs.map((c) => c.weight_bps / 1e4), cs.map((c) => Number(c.price) / 1e8), Number(pm.nav.nav) / 1e8);
+  return v.length ? v : undefined;
 }
 // Where the list was when a stock was opened, and which stock is open, so closing it returns to the
 // same row with focus on it; opening one moves focus to its h1.
@@ -89,23 +98,26 @@ function noteRecon(on: boolean) {
   try { localStorage.setItem(RECON_HINT, on ? "1" : "0"); } catch { /* storage off */ }
 }
 
-export function PriceView(p: { m: Market; hist: History | null; histFailed?: boolean; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number }) {
-  const { m, hist, histFailed = false, range, setRange, focus, setFocus, me, now } = p;
-  const histWait = !hist && !histFailed;
+export function PriceView(p: { m: Market; hist: History | null; histFailed?: boolean; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number;
+  /** A basket's page: the basket, and its vault's reading once it is in. */
+  basket?: Product | null; pm?: Market | null }) {
+  const { m, hist, histFailed = false, range, setRange, focus, setFocus, me, now, basket = null, pm = null } = p;
+  const histWait = (!hist && !histFailed) || (!!basket && !pm);
   const [hover, setHover] = useState<Pt | null>(null);
   const narrow = useNarrow();
   const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
   const tablet = useNarrow("(min-width: 601px) and (max-width: 900px)");
   const comp = focus ? m.components.find((c) => c.symbol === focus) : undefined;
   const src = comp ? m.sources?.[m.components.indexOf(comp)] : undefined;
-  const live = comp ? Number(comp.price) / 1e8 : Number(m.nav.nav) / 1e8;
+  const live = comp ? Number(comp.price) / 1e8 : basket ? Number(pm?.nav.nav ?? 0n) / 1e8 : Number(m.nav.nav) / 1e8;
   const minute = now - (now % 60);
+  const basketLine = useMemo(() => (basket ? basketValues(hist, pm) : undefined), [basket, hist, pm]);
   const pts = useMemo(
-    () => rangePoints(hist, comp ? hist?.prices[comp.symbol] : hist?.nav, range, minute, live),
+    () => rangePoints(hist, comp ? hist?.prices[comp.symbol] : basket ? basketLine : hist?.nav, range, minute, live).filter((q) => Number.isFinite(q.v)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [hist, comp?.symbol, range, minute, live],
+    [hist, comp?.symbol, basket?.key, basketLine, range, minute, live],
   );
-  const recon = !comp && hist && pts.length ? pts[0].t < hist.launch : null;
+  const recon = !comp && !basket && hist && pts.length ? pts[0].t < hist.launch : null;
   // The live price after closed hours (or after a stretch with no record) is held at the right edge.
   const hold = hist ? holdKind(pts, hist.sessions, hist.step) : null;
   const recEnd = pts.length > 1 ? pts[hold ? pts.length - 2 : pts.length - 1].t : 0;
@@ -127,8 +139,23 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   }, [hist, comp?.symbol, range, minute, comp?.check_price, checkName]);
   // Only your own fills: other people's trades are noise on your asset page.
   const marks: Mark[] = useMemo(
-    () => (comp || !me ? [] : m.fills.filter((f) => f.user === me).map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: true }))),
-    [m.fills, comp, me],
+    () => (comp || !me ? [] : (basket ? pm?.fills ?? [] : m.fills).filter((f) => f.user === me).map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: true }))),
+    [m.fills, pm?.fills, basket, comp, me],
+  );
+  const back = (
+    <button className="mk-back" onClick={() => openStock(null, setFocus)} aria-label="Back to sMAG7" title="Back to sMAG7">
+      <ArrowLeft size={19} />
+    </button>
+  );
+  // A basket whose vault has not answered yet: its name, and the chart's room kept.
+  if (basket && (!pm || !pts.length)) return (
+    <section className="mk-hero" aria-label="Price" aria-busy="true">
+      <SkipToTrade />
+      <div className="mk-id asset-detail">{back}<Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
+      <div className="market-readout"><div className="mk-price">&nbsp;</div></div>
+      <div className="chart empty wait" style={{ height: chartHeight(narrow, shortScreen && !tablet, tablet) }} />
+      <div className="time-scale" aria-hidden="true"><div className="ticks" /></div>
+    </section>
   );
   // The change is always the selected range's own, first point to last, so it matches the line. A
   // range that starts before the launch rests on rebuilt prices, and says "estimated".
@@ -153,11 +180,11 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   return (
     <section className="mk-hero" aria-label="Price">
       <SkipToTrade />
-      {comp ? (
+      {basket ? (
+        <div className="mk-id asset-detail">{back}<Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
+      ) : comp ? (
         <div className="mk-id asset-detail">
-          <button className="mk-back" onClick={() => openStock(null, setFocus)} aria-label="Back to sMAG7" title="Back to sMAG7">
-            <ArrowLeft size={19} />
-          </button>
+          {back}
           <Badge sym={comp.symbol} size={44} />
           <span><h1 className="mk-asset-name" tabIndex={-1}>{NAMES[comp.symbol]} · {comp.symbol}</h1><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7</small></span>
         </div>
@@ -172,16 +199,16 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
       </div>
       {hist && pts.length > 1 ? (
         <Chart
-          label={(comp?.symbol ?? "sMAG7") + " price history"}
+          label={(comp?.symbol ?? basket?.symbol ?? "sMAG7") + " price history"}
           pts={pts}
           marks={marks}
           overlay={overlay}
           sessions={hist.sessions}
           view={range}
-          launch={comp ? undefined : hist.launch}
+          launch={comp || basket ? undefined : hist.launch}
           height={chartHeight(narrow, shortScreen && !tablet, tablet)}
           priceAxis
-          color={comp ? undefined : "var(--yellow)"}
+          color={comp || basket ? undefined : "var(--yellow)"}
           up={up}
           long={range !== "1D"}
           onHover={setHover}
@@ -271,9 +298,13 @@ export function Position({ m, h, log, logDone = true, onOpen }: { m: Market | nu
 }
 
 /* ---------- what the index holds ---------- */
-export function Stocks(p: { m: Market; hist: History | null; range: Range; focus: string | null; setFocus: (s: string | null) => void; now: number }) {
-  const { m, hist, range, focus, setFocus, now } = p;
-  const rows = m.components.map((c) => {
+export function Stocks(p: { m: Market; hist: History | null; range: Range; focus: string | null; setFocus: (s: string | null) => void; now: number;
+  /** The baskets' vaults as last read, by page key: their rows on the index's page. */
+  baskets?: Record<string, Market | undefined> }) {
+  const { m, hist, range, focus, setFocus, now, baskets = {} } = p;
+  const open = basketFor(focus);
+  // A basket's page lists its own stocks; the index's and a stock's, all seven.
+  const rows = m.components.filter((c) => !open || open.components.includes(c.symbol)).map((c) => {
     const live = Number(c.price) / 1e8;
     const pts = rangePoints(hist, hist?.prices[c.symbol], range, now - (now % 60), live);
     // No history, no change: "0.00%" would be a claim.
@@ -286,10 +317,40 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     openStock(focus === s ? null : s, setFocus);
     scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
+  const others = BASKETS.map((b) => {
+    const bm = baskets[b.key];
+    const live = bm ? Number(bm.nav.nav) / 1e8 : null;
+    const pts = live === null ? [] : rangePoints(hist, basketValues(hist, bm), range, now - (now % 60), live).filter((q) => Number.isFinite(q.v));
+    const chg = live !== null && pts.length > 1 ? ((live - pts[0].v) / pts[0].v) * 100 : null;
+    return { b, bm, pts, chg, hold: hist && pts.length ? holdKind(pts, hist.sessions, hist.step) : null };
+  });
   return (
-    <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
+    <>
+    {!focus && (
+      <section className="mk-sec stocks-wrap" aria-label="Baskets">
+        <div className="mk-sec-head">
+          <h2>Baskets</h2>
+        </div>
+        <div className="stocks">
+          {others.map(({ b, bm, pts, chg, hold }) => (
+            <button key={b.key} data-sym={b.key} className="stock" onClick={() => pick(b.key)} aria-label={`${b.title}, ${b.symbol}${bm ? `, $${fmt(bm.nav.nav, 8)}` : ""}`}>
+              <Badge sym={b.key} size={40} />
+              <span className="stock-id">
+                <b>{b.symbol}</b>
+              </span>
+              <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />
+              <span className="stock-px">
+                <b>{bm ? `$${fmt(bm.nav.nav, 8)}` : "—"}</b>
+                {chg !== null && <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
+    )}
+    <section className="mk-sec stocks-wrap" aria-label={open ? `Inside ${open.title}` : "Inside sMAG7"}>
       <div className="mk-sec-head">
-        <h2>Inside sMAG7</h2>
+        <h2>{open ? `Inside ${open.title}` : "Stocks"}</h2>
       </div>
       <div className="stocks" aria-label="The seven stocks">
         {rows.map(({ c, pts, chg, hold }) => (
@@ -308,11 +369,14 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
         ))}
       </div>
     </section>
+    </>
   );
 }
 
 /** Key numbers, label over value, like a quote page's stats block. One stock's when one is open. */
-export function Stats({ m, focus, now }: { m: Market | null; focus: string | null; now: number }) {
+export function Stats({ m, focus, now, symbol = "sMAG7" }: { m: Market | null; focus: string | null; now: number;
+  /** The token whose vault `m` is, when it is not sMAG7's. */
+  symbol?: string }) {
   const c = m && focus ? m.components.find((x) => x.symbol === focus) : undefined;
   const cfg = DEPLOY.config;
   const day = (t: bigint) => (t > 0n ? new Date(Number(t) * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) : "—");
@@ -321,7 +385,7 @@ export function Stats({ m, focus, now }: { m: Market | null; focus: string | nul
     : [
         ["Pool assets", m ? usd7(m.pool.assets) : "—", "All USDC in the pool that pays buyers and sellers"],
         ["Owed to holders", m ? usd7(m.pool.liability) : "—"],
-        ["Supply", m ? `${fmt(m.pool.supply, 7, 4)} sMAG7` : "—"],
+        ["Supply", m ? `${fmt(m.pool.supply, 7, 4)} ${symbol}` : "—"],
         ["Max order", usd7(BigInt(cfg.max_trade))],
         ["Rebalanced", m ? day(m.pool.last_rebalance) : "—"],
       ];

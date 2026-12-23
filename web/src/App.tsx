@@ -19,6 +19,8 @@ import { Position, PriceView, Stats, Stocks } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
+import { basketFor, productFor } from "./products";
+import { ProductTrade, useBasketMarkets, useProductMarket } from "./productTrade";
 import { Onboard, OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
 import { ThemeToggle } from "./theme";
@@ -349,6 +351,11 @@ export function App() {
   };
 
   const notice = m && g ? marketNotice(m, gapLimit()) : null;
+  // A stock's or a basket's page trades that product's own token, from its own vault.
+  const product = tab === "market" ? productFor(focus) : null;
+  const basket = tab === "market" ? basketFor(focus) : null;
+  const { pm, reload: reloadProduct } = useProductMarket(product);
+  const basketMarkets = useBasketMarkets(tab === "market" && !focus);
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
   // No sign-up card while a saved account is still connecting.
   const onboard = m && g && me === null ? <Onboard onDone={started} toast={setToast} /> : null;
@@ -382,10 +389,10 @@ export function App() {
         <main className="view mk" data-gate={sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "" : undefined}>
           <div className="mk-main">
             {m && g ? <>
-              <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
+              <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now} basket={basket} pm={pm}/>
               {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
-              {me && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
-              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
+              {me && !product && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
+              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basketMarkets}/>
             </> : <>
               <Archive history={hist} histFailed={histFailed} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}>
                 {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}
@@ -393,7 +400,8 @@ export function App() {
             </>}
           </div>
           <aside className={"mk-side" + (sideLock ? " locked" : "")} ref={sideRef} style={sideLock ? { ["--side-lock" as string]: `${sideLock}px` } : undefined}>
-            {m && g ? (me ? trade : me === undefined ? <WaitPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} wait="Connecting…" /> : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
+            {m && g && product ? <ProductTrade key={product.key} product={product} pm={pm} reload={reloadProduct} g={g} me={me} now={now} toast={setToast} draft={draft} setDraft={setDraft} start={onboard} onChange={refresh} /> :
+              m && g ? (me ? trade : me === undefined ? <WaitPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} wait="Connecting…" /> : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
               me !== null ? (
                 // signed in (or a saved account still connecting): the ticket keeps its place on the
                 // stored price, so nothing jumps when the market arrives and no second yellow button shows
@@ -405,7 +413,7 @@ export function App() {
                 lead={mErr && !mSlow ? "Testnet unreachable · practice meanwhile" : undefined}
                 start={<OnboardWait offline={!!mErr && !mSlow} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />} />}
             <div className="mk-side-rest" style={{ visibility: sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "hidden" : undefined }}>
-              <Stats m={m && g ? m : null} focus={focus} now={now}/>
+              <Stats m={m && g ? (basket ? pm : m) : null} focus={basket ? null : focus} now={now} symbol={basket?.symbol}/>
               <ProofLink />
             </div>
           </aside>

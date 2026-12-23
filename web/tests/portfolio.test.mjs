@@ -50,6 +50,10 @@ test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan
   assert.deepEqual(lp.parts.map((p) => p.key), ["usd", "bins"]);
   assert.equal(lp.parts.find((p) => p.key === "bins").v, 150n * D);
   assert.equal(worth({ ...h, bins: { x: 0n, y: 0n } }, null, NAV).parts.some((p) => p.key === "bins"), false);
+  // The baskets' and single stocks' tokens are one row, at the worth their vaults give them.
+  const more = worth(h, null, NAV, 40n * D);
+  assert.equal(more.total, 750n * D + 40n * D);
+  assert.deepEqual(more.parts.map((p) => p.key), ["products", "usd"]);
   // A repay leaves a sliver of debt under a cent: no loan row.
   assert.equal(worth(h, { ...loan, debt: 99_999n }, NAV).parts.some((p) => p.key === "loan"), false);
 });
