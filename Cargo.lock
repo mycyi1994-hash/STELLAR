@@ -1340,6 +1340,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit7-router"
+version = "0.1.0"
+dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-sep41"
 version = "0.1.0"
 dependencies = [

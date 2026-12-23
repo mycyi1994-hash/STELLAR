@@ -139,6 +139,8 @@ async function deploy() {
     max_trade: "10000000000",
     cap_bps: 8000,
     rebalance_interval: 2592000,
+    name: "Orbit7 MAG7 Index",
+    symbol: "sMAG7",
   };
   put("vault", "index", { cfg: config });
   put("bundle", "bundle");

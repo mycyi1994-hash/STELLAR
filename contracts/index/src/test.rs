@@ -84,6 +84,8 @@ fn base_config(admin: &Address, usd: &Address, guard: &Address, syms: &Vec<Symbo
         max_trade: 1_000 * D,
         cap_bps: 8_000,
         rebalance_interval: 30 * 86_400,
+        name: String::from_str(admin.env(), "Orbit7 MAG7 Index"),
+        symbol: String::from_str(admin.env(), "sMAG7"),
     }
 }
 
@@ -1224,6 +1226,73 @@ fn a_per_order_limit_below_the_minimum_is_refused() {
     let mut cfg = base_config(&a, &a, &a, &syms);
     cfg.max_trade = MIN_ORDER - 1;
     env.register(IndexVault, (cfg,));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_token_without_a_symbol_is_refused() {
+    let env = Env::default();
+    let a = Address::generate(&env);
+    let syms = vec![&env, symbol_short!("AAPL")];
+    let mut cfg = base_config(&a, &a, &a, &syms);
+    cfg.symbol = String::from_str(&env, "");
+    env.register(IndexVault, (cfg,));
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #1)")]
+fn a_token_name_longer_than_a_wallet_shows_is_refused() {
+    let env = Env::default();
+    let a = Address::generate(&env);
+    let syms = vec![&env, symbol_short!("AAPL")];
+    let mut cfg = base_config(&a, &a, &a, &syms);
+    cfg.name = String::from_str(&env, "Orbit7 Apple Incorporated Common Stock");
+    env.register(IndexVault, (cfg,));
+}
+
+/// One vault is one basket, and its token is named in its configuration. A single stock is a
+/// basket of one: a pool of its own, orders filled the same way, and a price that is that stock's.
+#[test]
+fn a_vault_of_one_stock_is_named_for_it_and_follows_its_price() {
+    let mut t = T::new();
+    let aapl = vec![&t.env, symbol_short!("AAPL")];
+    let mut cfg = base_config(
+        &t.admin,
+        &t.usd.token.address,
+        &t.vault.config().guard,
+        &aapl,
+    );
+    cfg.name = String::from_str(&t.env, "Orbit7 Apple");
+    cfg.symbol = String::from_str(&t.env, "sAAPL");
+    let v = IndexVaultClient::new(&t.env, &t.env.register(IndexVault, (cfg,)));
+    assert_eq!(v.name(), String::from_str(&t.env, "Orbit7 Apple"));
+    assert_eq!(v.symbol(), String::from_str(&t.env, "sAAPL"));
+    assert_eq!(v.decimals(), 7);
+    // The seven-stock vault beside it keeps its own name.
+    assert_eq!(t.vault.symbol(), String::from_str(&t.env, "sMAG7"));
+
+    v.start();
+    let near = |nav: i128, want: i128| (nav - want).abs() <= P / 1_000;
+    assert!(near(v.nav_info().nav, 100 * P));
+    let lp = t.user(10_000 * D);
+    v.lp_deposit(&lp, &(10_000 * D));
+    let u = t.user(1_000 * D);
+    v.place_buy(&u, &(100 * D));
+    t.wait(25);
+    t.heartbeat();
+    assert_eq!(v.settle(&10), 1);
+    // $100 less the 0.30% fee, at $100 a token.
+    assert!((v.balance(&u) - 997 * D / 1_000).abs() <= D / 1_000);
+    assert_eq!(t.vault.balance(&u), 0);
+
+    // Apple alone rises 10%: its token follows all of it, the seven-stock index a seventh.
+    t.prices[0] = t.prices[0] * 110 / 100;
+    t.checks = t.prices.clone();
+    t.wait(1);
+    t.push();
+    t.push_check();
+    assert!(near(v.nav_info().nav, 110 * P));
+    assert!(near(t.vault.nav_info().nav, 100 * P + 10 * P / 7));
 }
 
 #[test]

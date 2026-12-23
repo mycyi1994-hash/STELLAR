@@ -1,0 +1,17 @@
+[package]
+name = "orbit7-router"
+description = "FeedRouter: one SEP-40 address for a lending pool whose reserves are priced by different feeds. Each token is asked of its own feed, and a feed that fails is no price"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

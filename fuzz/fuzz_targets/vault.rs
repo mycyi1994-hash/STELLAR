@@ -195,6 +195,8 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
             max_trade: 1_000 * D,
             cap_bps: 8_000,
             rebalance_interval: 30 * 86_400,
+            name: soroban_sdk::String::from_str(&env, "Orbit7 MAG7 Index"),
+            symbol: soroban_sdk::String::from_str(&env, "sMAG7"),
         },),
     );
     let prices = [

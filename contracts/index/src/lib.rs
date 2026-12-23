@@ -190,7 +190,15 @@ pub struct Config {
     pub max_trade: i128,
     pub cap_bps: u32,
     pub rebalance_interval: u64,
+    /// The token's name and symbol (SEP-41), such as "Orbit7 MAG7 Index" and "sMAG7": one vault
+    /// per basket, from seven stocks down to a single one.
+    pub name: String,
+    pub symbol: String,
 }
+
+/// The longest token name and symbol a vault takes.
+pub const MAX_NAME: u32 = 32;
+pub const MAX_SYMBOL: u32 = 12;
 
 /// An announced stock split: `num` new shares for every `den` old ones, from `at` on.
 #[contracttype]
@@ -1039,15 +1047,14 @@ impl IndexVault {
             || cfg.max_trade < MIN_ORDER
             || cfg.cap_bps == 0
             || cfg.cap_bps > 10_000
+            || cfg.name.is_empty()
+            || cfg.name.len() > MAX_NAME
+            || cfg.symbol.is_empty()
+            || cfg.symbol.len() > MAX_SYMBOL
         {
             panic_with_error!(&env, Error::InvalidConfig);
         }
-        orbit7_sep41::init_metadata(
-            &env,
-            String::from_str(&env, "Orbit7 MAG7 Index"),
-            String::from_str(&env, "sMAG7"),
-            7,
-        );
+        orbit7_sep41::init_metadata(&env, cfg.name.clone(), cfg.symbol.clone(), 7);
         env.storage().instance().set(&Key::Config, &cfg);
     }
 
