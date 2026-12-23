@@ -114,7 +114,7 @@ export default function Home() {
         <h2>Three examples, all ours.</h2>
         <p className="sec-p">Nobody else uses it yet. Copy what you need.</p>
         <div className="how">
-          <Use href="#guard/blend" icon={<HandCoins size={20} />} title="Blend pool">Lends test USDC against stocks.</Use>
+          <Use href="#build/loan" icon={<HandCoins size={20} />} title="Blend pool">Run a test loan against a stock.</Use>
           <Use href="#market" icon={<Layers size={20} />} title="sMAG7">Seven stocks in one token.</Use>
           <Use href={`${REPO}/tree/main/examples/lender`} icon={<Landmark size={20} />} title="Example lender">One short contract.</Use>
         </div>

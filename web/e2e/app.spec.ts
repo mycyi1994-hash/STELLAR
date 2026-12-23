@@ -3,7 +3,8 @@
 // closed (or no two price sources agree) the order cannot fill, so the test places it and
 // cancels it instead, and checks the dollars come back. Stale prices during market hours fail the
 // test: that means the relayer is down. The two trading tests put real orders on the shared testnet
-// vault, so CI runs them on main, on the weekday schedule and by hand only (E2E_TRADE=0 skips them).
+// vault, and a third runs the Build tab's loan on the strict pool, so CI runs them on main, on the
+// weekday schedule and by hand only (E2E_TRADE=0 skips them).
 // The passkey account's orders go through a busy RPC: see busyRpc. Testnet prices new storage by
 // how full it is, with no ceiling; where it asks more than a transaction can pay, the app says so
 // and sends nothing, and the test checks that and stops there: see tooDear.
@@ -12,6 +13,7 @@ import { Keypair, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json" with { type: "json" };
 import { SOURCES } from "../../sdk/src/feeds.mjs";
 import scenarios from "../../deployments/scenarios-testnet.json" with { type: "json" };
+import blend from "../../deployments/blend-testnet.json" with { type: "json" };
 
 const CHAIN_RPCS = Object.values(SOURCES).flatMap((x: { rpcs?: string[] }) => x.rpcs ?? []);
 
@@ -133,6 +135,10 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".bd-id .vf.ok")).toHaveCount(2, { timeout: 30_000 });
   await expect(page.locator(".bd-id .vf.ok").first()).toHaveText("Source verified · f7d79f0");
   await expect(page.locator(".bd-id code").nth(2)).toHaveText(/^npm install https:.*\.tgz$/);
+  // The loan a visitor can run is on the strict pool, and says first whether Blend has a price.
+  await expect(page.locator("#b-loan")).toHaveAttribute("data-price", /^(yes|no)$/, { timeout: 30_000 });
+  await expect(page.locator("#b-loan .bd-price")).toHaveText(/^(Price now · \$\d|No price now · Blend will refuse)/);
+  await expect(page.locator("#b-loan a.text-link")).toHaveAttribute("href", new RegExp(blend.strict.pool + "$"));
 
   await tab(page, "Pool");
   await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();
@@ -160,7 +166,7 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
   await expect(page.locator(".hold-total")).toHaveText("$1,000.00", { timeout: 30_000 });
   // From here on every simulation and every send is turned away once before it is answered: the
   // order, the loan and the repayment all go through a busy RPC. Not before: creating the account
-  // simulates once through a client the passkey kit makes inside, which the app cannot reach.
+  // simulates, sends and waits through a client the passkey kit makes inside, which the app cannot reach.
   busy.arm();
 
   const n = await navInfo();
@@ -204,6 +210,46 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
 // Stellar Wallets Kit with Freighter. The extension itself is replaced by a stand-in that answers
 // Freighter's page messages (the protocol of @stellar/freighter-api) and signs with a fresh testnet
 // key here in the test; everything else (the kit, its wallet picker, the app) is the real thing.
+test("the strict pool's loan runs from Build: lent while the strict guard has a price, refused without one", async ({ page }) => {
+  test.skip(!TRADE, TRADE_SKIP);
+  const errors = watchErrors(page);
+  const read = (contractId: string) => contract.Client.from({ contractId, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl }) as Promise<any>;
+  await page.goto("./#build/loan");
+  const loan = page.locator("#b-loan");
+  await expect(loan).toHaveAttribute("data-price", /^(yes|no)$/, { timeout: 60_000 });
+  const before = (await (await read(deploy.contracts.strictGuard)).verdict({ assets: [blend.stock.ticker] })).result.reason as number;
+  await loan.getByRole("button", { name: "Run on testnet" }).click();
+
+  const rows = loan.locator(".bd-steps li");
+  await expect(rows.nth(0).locator("a")).toHaveAttribute("href", /account\/G[A-Z2-7]{55}$/, { timeout: 90_000 });
+  await expect(rows.nth(1).locator("a")).toHaveAttribute("href", /tx\/[0-9a-f]{64}$/, { timeout: 90_000 });
+  const account = (await rows.nth(0).locator("a").getAttribute("href"))!.split("/").pop()!;
+  // The loan itself goes through the storage price like every new entry: see tooDear.
+  const dear = loan.locator(".bd-steps li.err", { hasText: /Testnet asks (\d+) XLM/ });
+  await expect(rows.nth(2).locator(".bd-done").or(dear).first()).toBeVisible({ timeout: 120_000 });
+  if (await dear.isVisible()) {
+    const note = `${await dear.textContent()}: the app did not send the loan`;
+    test.info().annotations.push({ type: "testnet", description: note });
+    console.log(`::warning title=Testnet's storage price::${note}`);
+    return;
+  }
+  const lent = /\bok\b/.test((await rows.nth(2).getAttribute("class")) ?? "");
+  // With a price before the run, Blend must have lent. Without one it may still have: the loan
+  // carries Chainlink's newest reports, which is what a stale feed lacks.
+  if (before === 0) expect(lent).toBe(true);
+  const positions = (await (await read(blend.strict.pool)).get_positions({ address: account })).result as { collateral: Map<number, bigint>; liabilities: Map<number, bigint> };
+  const sum = (m: Map<number, bigint>) => [...new Map(m).values()].reduce((a, b) => a + b, 0n);
+  if (lent) {
+    await expect(rows.nth(2).locator("a")).toHaveAttribute("href", /tx\/[0-9a-f]{64}$/);
+    expect(sum(positions.collateral)).toBeGreaterThan(0n);
+    expect(sum(positions.liabilities)).toBeGreaterThan(0n);
+  } else {
+    await expect(rows.nth(2).locator(".bd-done")).toHaveText(/^Refused · (Error \d+ · \w+|no price)$/);
+    expect(sum(positions.collateral) + sum(positions.liabilities)).toBe(0n);
+  }
+  expect(errors.filter((e) => !/429|50\d|CORS|ERR_FAILED/.test(e))).toEqual([]);
+});
+
 test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets USDC and trades", async ({ page }) => {
   test.skip(!TRADE, TRADE_SKIP);
   const errors = watchErrors(page);

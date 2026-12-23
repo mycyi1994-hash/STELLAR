@@ -62,7 +62,14 @@
   "issuer": "GBWR525625GEOGYGHNAVHUM6RSKRGRC7FC2N5FC7TIYKLGC5YARTNOCW",
   "token": "CARTMPTEYQPFRLK5EZG3YHSE44ZJ2S2DZLYNJKYNGSHMABLM26L3ZV2N",
   "deploy": "6a633ef3dfaccd75345543bc1935960511c0d9acc86de27bfbf02e7c9511606e",
-  "note": "issued by tools/blend.mjs for this test; not a real security and not backed by one"
+  "note": "issued by tools/blend.mjs for this test; not a real security and not backed by one",
+  "offer": {
+   "id": "1416788",
+   "xlmEach": 100,
+   "amount": "500.0000000",
+   "tx": "1e4edb296568eb68ecadef6a70ab268e173ea4af9b03394010ced4e60222d6df",
+   "at": "2026-12-23T02:14:38.923Z"
+  }
  },
  "open": {
   "previous": [

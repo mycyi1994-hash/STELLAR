@@ -2,7 +2,7 @@
 // or none, and one over the oracles that post on Stellar themselves. Then what our relayers did,
 // counted from Horizon by tools/uptime.mjs. Read by anybody: no account.
 import { ReactNode, useEffect, useState } from "react";
-import { Activity, ArrowUpRight, Check, ExternalLink, Hourglass, Layers, Minus } from "lucide-react";
+import { Activity, ArrowRight, ArrowUpRight, Check, ExternalLink, Hourglass, Layers, Minus } from "lucide-react";
 import blend from "../../deployments/blend-testnet.json";
 import { C, DEPLOY, contractUrl, fmt, reader, type Pick, type Verdict } from "./chain";
 import { regularHours } from "./lib";
@@ -82,8 +82,8 @@ function Strict() {
       )}
       <p className="gm-note">Two signed prices must agree. No unsigned source can let a price through.</p>
       {STRICT_POOL && (
-        <a className="text-link" href={contractUrl(STRICT_POOL)} target="_blank" rel="noreferrer">
-          A Blend pool lends against test AAPL at this price <ArrowUpRight size={15} aria-hidden />
+        <a className="text-link" href="#build/loan">
+          Run a loan against test AAPL at this price <ArrowRight size={15} aria-hidden />
         </a>
       )}
     </div>

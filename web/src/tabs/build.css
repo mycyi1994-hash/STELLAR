@@ -19,6 +19,29 @@
 .app[data-tab="build"] .vf.ok:hover { text-decoration: underline; }
 .app[data-tab="build"] .vf.no { color: var(--danger-ink); }
 .app[data-tab="build"] .bd-which { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+/* Try the loan: what it will do on the left, the three steps and their transactions on the right. */
+.app[data-tab="build"] .bd-run { scroll-margin-top: 16px; min-height: 250px; }
+.app[data-tab="build"] .bd-run .cta { width: auto; min-width: 190px; }
+.app[data-tab="build"] .bd-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; min-height: 22px; color: var(--text); }
+.app[data-tab="build"] .bd-price small { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+.app[data-tab="build"] .bd-steps { display: grid; gap: 0; margin: 0; padding: 4px 18px; list-style: none; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--hair); }
+.app[data-tab="build"] .bd-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; min-height: 56px; padding: 10px 0; font-size: 15px; color: var(--muted); }
+.app[data-tab="build"] .bd-steps li + li { border-top: 1px solid var(--hair); }
+.app[data-tab="build"] .bd-steps li.ok, .app[data-tab="build"] .bd-steps li.off, .app[data-tab="build"] .bd-steps li.now { color: var(--text); }
+.app[data-tab="build"] .bd-dot { display: grid; place-content: center; width: 22px; height: 22px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); }
+.app[data-tab="build"] .bd-steps li.ok .bd-dot { color: var(--panel); background: var(--green-ink); border-color: transparent; }
+.app[data-tab="build"] .bd-steps li.off .bd-dot { color: var(--panel); background: var(--muted); border-color: transparent; }
+.app[data-tab="build"] .bd-steps li.now .bd-dot { border-color: transparent; color: var(--accent-ink); }
+.app[data-tab="build"] .bd-done { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.app[data-tab="build"] .bd-done a { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-ink); }
+.app[data-tab="build"] .bd-steps li.ok .bd-done a { color: var(--green-ink); }
+.app[data-tab="build"] .bd-done code { font-size: 13px; }
+.app[data-tab="build"] .bd-steps li.err { display: block; min-height: 0; color: var(--danger-ink); font-size: 14px; }
+@media (max-width: 520px) {
+  .app[data-tab="build"] .bd-steps li { grid-template-columns: 22px minmax(0, 1fr); }
+  .app[data-tab="build"] .bd-done { grid-column: 2; white-space: normal; }
+  .app[data-tab="build"] .bd-run .cta { width: 100%; }
+}
 .app[data-tab="build"] .bd-codes { display: grid; gap: 14px; padding: 24px; border: 1px solid var(--hair); border-radius: 22px; }
 .app[data-tab="build"] .bd-codes dl { margin: 0; }
 .app[data-tab="build"] .bd-codes dl > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 4px 20px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--hair); }

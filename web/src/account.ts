@@ -134,7 +134,7 @@ function writersFor(publicKey: string, signTransaction: Signer): LazyWriters {
   });
 }
 
-const hashOf = (sent: Tx): string => sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
+export const hashOf = (sent: Tx): string => sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
 
 // The passkey kit is about a third of the app's code and only signs, so it loads after the first
 // paint: the sign-up card asks for it as soon as it shows (preloadKit), and makeKit waits for it.
@@ -217,7 +217,7 @@ async function settle(w: Writers): Promise<string> {
 }
 
 /** Sign a classic transaction with `sign`, submit it and wait for it. */
-async function submitClassic(tx: Transaction, sign: Signer, what: string): Promise<string> {
+export async function submitClassic(tx: Transaction, sign: Signer, what: string): Promise<string> {
   const signed = TransactionBuilder.fromXDR((await sign(tx.toXDR())).signedTxXdr, DEPLOY.passphrase);
   const sent = await server.sendTransaction(signed);
   if (sent.status === "ERROR") throw new Error(`Could not ${what}. Try again.`);
@@ -245,7 +245,7 @@ async function trust(address: string, assets: Asset[], sign: Signer): Promise<vo
 }
 
 /** Blend's testnet USDC, a classic asset (its SAC's name is CODE:ISSUER). */
-async function blendUsdc(): Promise<Asset> {
+export async function blendUsdc(): Promise<Asset> {
   const [code, issuer] = String((await (await reader(BLEND.usdc)).name()).result).split(":");
   return new Asset(code, issuer);
 }

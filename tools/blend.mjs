@@ -21,6 +21,10 @@
 //                             number). --demo borrows against it, then has that contract count a
 //                             ten for one split before the guard has: NavFeed has no price, and
 //                             Blend lends nothing more, until the number is back.
+//   node blend.mjs --offer    the test issuer offers test AAPL for test XLM on the Stellar DEX, so an
+//                             account made in a browser can get some without the issuer's key: the
+//                             app's Build tab runs a loan on the strict pool that way. Run it again
+//                             to fill the offer up.
 //
 // What a Blend pool needs before it lends: a backstop of BLND:USDC LP tokens large enough that
 // blnd^4 * usdc >= 100k^5 (Blend's threshold). Blend's testnet faucet gives 5,000 BLND and 1,000
@@ -60,6 +64,9 @@ const SHARE_STOCK = { code: "AAPLshare", ticker: "AAPL" };
 const SHARE_LIMITS = { min: 9_000_000n, max: 12_000_000n };
 const RATIO = "target/wasm32v1-none/release/orbit7_test_ratio.wasm";
 const XLM = Asset.native().contractId(Networks.TESTNET);
+// The issuer's standing offer: test XLM for one test AAPL, and how many are on offer at a time.
+// Friendbot gives a new account 10,000 XLM, so two cost it little and leave the rest for fees.
+const OFFER = { price: "100", amount: "500" };
 
 const d = deployment();
 const server = serverFor(d.rpcUrl);
@@ -69,8 +76,8 @@ mkdirSync(dir, { recursive: true });
 let state = existsSync(stateFile) ? JSON.parse(readFileSync(stateFile, "utf8")) : {};
 // A pool belongs to one vault: after a vault redeploy, start a new pool and keep the old one's ids.
 if (state.vault && state.vault !== d.contracts.vault && !process.argv.includes("--demo")) {
-  const { vault, navfeed, pool, stock, previous = [], open, strict } = state;
-  state = { previous: pool ? [...previous, { vault, navfeed, pool }] : previous, stock, open, strict };
+  const { vault, navfeed, pool, stock, previous = [], open, strict, share } = state;
+  state = { previous: pool ? [...previous, { vault, navfeed, pool }] : previous, stock, open, strict, share };
 }
 // The XLM pool belongs to one guard in the same way.
 if (OPEN && state.open?.guard && state.open.guard !== d.open.guard && !process.argv.includes("--demo")) {
@@ -673,5 +680,32 @@ async function demoShare() {
   save();
 }
 
-if (!process.argv.includes("--demo")) await setup();
+/** The test issuer's offer of test AAPL for test XLM. An issuer can offer any amount of its own
+ *  asset; what is bought is made as it is bought. */
+async function offer() {
+  if (!state.stock) throw new Error("run `node blend.mjs` first");
+  const issuer = localKey("stock-issuer.json");
+  const stock = new Asset(state.stock.code, state.stock.issuer);
+  const horizon = "https://horizon-testnet.stellar.org";
+  const mine = async () =>
+    (await (await fetch(`${horizon}/accounts/${issuer.publicKey()}/offers?limit=200`)).json())._embedded.records.find(
+      (o) => o.selling.asset_code === stock.code && o.buying.asset_type === "native",
+    );
+  const had = await mine();
+  const tx = new TransactionBuilder(await server.getAccount(issuer.publicKey()), { fee: "10000", networkPassphrase: d.passphrase })
+    .addOperation(Operation.manageSellOffer({ selling: stock, buying: Asset.native(), amount: OFFER.amount, price: OFFER.price, offerId: had?.id ?? "0" }))
+    .setTimeout(60)
+    .build();
+  tx.sign(issuer);
+  const sent = await server.sendTransaction(tx);
+  const res = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (res.status !== "SUCCESS") throw new Error(`the offer: ${res.status}`);
+  const now = await mine();
+  state.stock.offer = { id: now.id, xlmEach: Number(OFFER.price), amount: now.amount, tx: sent.hash, at: new Date().toISOString() };
+  save();
+  console.log(`${now.amount} ${stock.code} on offer at ${OFFER.price} XLM each (offer ${now.id}): ${explorer(sent.hash)}`);
+}
+
+if (process.argv.includes("--offer")) await offer();
+else if (!process.argv.includes("--demo")) await setup();
 else await (SHARE ? demoShare() : STRICT ? demoStrict() : OPEN ? demoOpen() : demo());

@@ -1,4 +1,5 @@
 // The Build tab: how a lending app uses the guard. Code first; every block is taken from the examples.
+import { Suspense, lazy, useEffect } from "react";
 import { ArrowUpRight, Download } from "lucide-react";
 import { Code } from "./Code";
 import { REPO } from "./Evidence";
@@ -11,6 +12,9 @@ import { Verified } from "./verified";
 import "./tabs/build.css";
 
 declare const __SDK_VERSION__: string;
+
+// The loan signs and sends: its code, and the Stellar SDK with it, load after the page.
+const StrictLoan = lazy(() => import("./StrictLoan"));
 
 const SDK = `orbit7-sdk-${__SDK_VERSION__}.tgz`;
 const INSTALL = `npm install https://mycyi1994-hash.github.io/STELLAR/${SDK}`;
@@ -34,6 +38,28 @@ const SIGNED_MEANS: Record<number, string> = {
 };
 
 export function Build() {
+  // `#build/loan` opens Build at the loan: after the app's own scroll to the top, and once more
+  // when the code blocks above it have their final height, unless the reader has moved meanwhile.
+  useEffect(() => {
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    const go = () => {
+      timers.forEach(clearTimeout);
+      if (location.hash !== "#build/loan") return;
+      let put = -1;
+      const scroll = () => {
+        if (put >= 0 && Math.abs(scrollY - put) > 4) return;
+        document.getElementById("b-loan")?.scrollIntoView({ block: "start" });
+        put = scrollY;
+      };
+      timers = [60, 500, 1400].map((ms) => setTimeout(scroll, ms));
+    };
+    go();
+    addEventListener("hashchange", go);
+    return () => {
+      timers.forEach(clearTimeout);
+      removeEventListener("hashchange", go);
+    };
+  }, []);
   return (
     <main className="view bd">
       <header className="gd-head">
@@ -71,6 +97,10 @@ export function Build() {
         </div>
         <Code lang="TypeScript" code={BUNDLE} />
       </section>
+
+      <Suspense fallback={<section className="bd-step bd-run" id="b-loan" aria-busy="true"><div><h2>Try the loan</h2></div></section>}>
+        <StrictLoan />
+      </Suspense>
 
       <p className="bd-note">This is a testnet. Before real money, note that Chainlink asks everyone who builds on its stock feeds to <a href="https://docs.chain.link/data-feeds/tokenized-equity-feeds" target="_blank" rel="noreferrer">contact it first</a>. We have not done so yet.</p>
 

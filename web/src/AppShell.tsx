@@ -20,7 +20,8 @@ export function AppShell() {
   const tab = current();
   const items = (demo: boolean) => TABS.map((t) => (
     <Fragment key={t.id}>
-    {demo && t.id === "market" && <span className="tabs-demo" aria-hidden>Demo</span>}
+    {demo && t.id === "guard" && <span className="tabs-for" aria-hidden>For lenders</span>}
+    {demo && t.id === "market" && <span className="tabs-demo" aria-hidden>Demo app</span>}
     <button aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => { location.hash = t.id; }}>
       {t.icon}
       <span>{t.label}</span>
@@ -32,7 +33,7 @@ export function AppShell() {
       <header className="top">
         <a className="brand" href="./" aria-label="Orbit7 home">
           <img src="./logo.svg" alt="" width={28} height={28} />
-          <span>Orbit7</span>
+          <span>Orbit7<small className="brand-half">{tab === "guard" || tab === "build" ? "For lenders" : "Demo app"}</small></span>
         </a>
         <nav className="tabs" aria-label="Sections">{items(true)}</nav>
         <div className="top-end"><span className="market-network"><span />Testnet<em>· no real money</em></span></div>

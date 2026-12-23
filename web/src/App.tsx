@@ -50,10 +50,10 @@ const tabOf = (h: string): Tab => {
   return TABS.some((t) => t.id === first) ? (first as Tab) : "guard";
 };
 /** A route that only reached its tab by that loose reading is rewritten to the tab's own, so the
- * address bar, the highlighted tab and the page agree. Guard's and Index's sub-routes are left to them. */
+ * address bar, the highlighted tab and the page agree. Guard's, Build's and Index's sub-routes are left to them. */
 function canonRoute() {
   const h = location.hash, t = tabOf(h);
-  if (h !== `#${t}` && !/^#(market|guard)\//.test(h)) history.replaceState(history.state, "", `#${t}`);
+  if (h !== `#${t}` && !/^#(market|guard)\//.test(h) && h !== "#build/loan") history.replaceState(history.state, "", `#${t}`);
 }
 
 export function App() {
@@ -351,12 +351,13 @@ export function App() {
       <header className="top">
         <a className="brand" href="./" aria-label="Orbit7 home">
           <img src="./logo.svg" alt="" width={28} height={28} />
-          <span>Orbit7</span>
+          <span>Orbit7<small className="brand-half">{tab === "guard" || tab === "build" ? "For lenders" : "Demo app"}</small></span>
         </a>
         <nav className="tabs" aria-label="Sections">
           {TABS.map((t) => (
             <Fragment key={t.id}>
-              {t.id === "market" && <span className="tabs-demo" aria-hidden>Demo</span>}
+              {t.id === "guard" && <span className="tabs-for" aria-hidden>For lenders</span>}
+              {t.id === "market" && <span className="tabs-demo" aria-hidden>Demo app</span>}
               <button aria-label={t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
                 {t.icon}
                 <span>{t.label}</span>

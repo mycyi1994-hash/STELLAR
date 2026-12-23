@@ -202,5 +202,30 @@ if (blend?.share?.pool) {
   const shares = Number(per.result) / 1e7;
   line(cfg.result.oracle === sh.navfeed && of.result === d.contracts.guard && counted && same, `Blend pool ${sh.pool} lends against a token counted in shares (${shares} a token, by ${sh.ratio}): ${p.result ? usd(p.result.price) : `no price now (guard #${v.result.reason}), so it lends nothing`}`);
 }
+if (blend?.strict?.pool && blend.stock?.offer) {
+  // What the Build tab's loan needs: test AAPL to buy from the test issuer's offer, and test USDC
+  // left to lend in the strict pool. 2 AAPL and 100 USDC a run (web/src/strictLoan.ts).
+  const { issuer, code, offer } = blend.stock;
+  const mine = await fetch(`https://horizon-testnet.stellar.org/accounts/${issuer}/offers?limit=200`).then((r) => (r.ok ? r.json() : null), () => null);
+  const left = mine?._embedded.records.find((o) => o.selling.asset_code === code && o.buying.asset_type === "native");
+  const usdc = (await (await client(d, blend.strict.pool)).get_reserve({ asset: blend.blend.USDC })).result;
+  const R12 = 1_000_000_000_000n;
+  const room = ((usdc.data.b_supply * usdc.data.b_rate * BigInt(usdc.config.max_util)) / 10_000_000n - usdc.data.d_supply * usdc.data.d_rate) / R12 / 1_000_000_000n;
+  if (!mine) console.log("  ?   the Build tab's loan: Horizon did not answer, so the issuer's offer was not read");
+  else line(Number(left?.amount ?? 0) >= 2 && Number(left.price) <= offer.xlmEach && room >= 1n, `the Build tab's loan: ${Number(left?.amount ?? 0)} test ${blend.stock.ticker} on offer at ${left ? Number(left.price) : "?"} XLM each, and test USDC for ${room} loans of 100`);
+}
+const byHash = json("registry-testnet.json")?.deployedByHash?.id;
+if (byHash && blend?.strict?.navfeed) {
+  // The NavFeed that docs/contracts.md deploys with one command from the published hash of 3.0.0:
+  // that code, over the strict guard, with the strict pool's feed's answer for the same token.
+  const local = read(new URL("../target/wasm32v1-none/release/orbit7_navfeed_3.wasm", import.meta.url));
+  const code = sha(await server.getContractWasmByContractId(byHash));
+  const one = await client(d, byHash);
+  const ask = (feed) => feed.lastprice({ asset: { tag: "Stellar", values: [blend.stock.token] } });
+  let a, b;
+  for (let i = 0; i < 3 && (i === 0 || a.result?.price !== b.result?.price); i++) [a, b] = await Promise.all([ask(one), ask(await client(d, blend.strict.navfeed))]);
+  const built = local ? sha(local) === code : !process.env.CI;
+  line(built && (await one.guard()).result === d.contracts.strictGuard && a.result?.price === b.result?.price, `NavFeed 3.0.0 deployed by its published hash ${byHash}  ${code.slice(0, 16)}: ${a.result ? usd(a.result.price) : "no price now"}, as the strict pool's feed`);
+}
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);

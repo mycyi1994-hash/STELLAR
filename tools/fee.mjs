@@ -1,4 +1,5 @@
-// What one transaction can pay, and what the network asks for storage.
+// What one transaction can pay, and what the network asks for storage. The app uses the same
+// rule: web/src/fee.ts is this file.
 //
 // A transaction's fee field is 32 bits of stroops: 429.4967295 XLM for the inclusion fee and the
 // resource fee together. The network prices new storage (rent) by how full its Soroban state is.
@@ -12,7 +13,8 @@ const INCLUSION = 10_000_000n;
 /**
  * The resource fee to offer for a simulated one: half as much again, and what is unused comes
  * back. When that margin no longer fits the fee field it shrinks to what does. A simulated fee
- * that does not fit by itself goes as it is, and the SDK refuses to build the transaction.
+ * past that room goes as it is, with no margin: in the last XLM under the limit it may still fit
+ * with the inclusion fee and be sent, and past the limit the SDK refuses to build the transaction.
  */
 export function offer(simulated) {
   const room = MAX_FEE - INCLUSION;

@@ -50,6 +50,8 @@ Pool [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI
 | Ask for another 20%: Blend refuses (`1205`, health factor) | — |
 | Repay 137.6 USDC | [link](https://stellar.expert/explorer/testnet/tx/e17ff609085937e6ddaa0d560ab141aa923cdc38af5881c479a4945e7fca82c3) |
 
+**Run it yourself.** [Build → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) does the same from your browser. An account made for the run buys 2 test AAPL from the test issuer's standing offer on the Stellar DEX (100 test XLM each, [the offer](https://stellar.expert/explorer/testnet/tx/1e4edb296568eb68ecadef6a70ab268e173ea4af9b03394010ced4e60222d6df), `npm run blend -- --offer`), posts them and asks for 100 test USDC, with Chainlink's newest reports in the same transaction. In regular hours Blend lends. Outside them the strict guard has no price, the simulation fails, nothing is sent for the loan, and the page shows the guard's reason. CI presses that button on every weekday in regular hours and on every push to `main`, and checks the account's position in the pool afterwards (`e2e-live`). Anyone can buy test AAPL from that offer and borrow this pool's test USDC: both are ours and worth nothing.
+
 The sMAG7 pool keeps NavFeed 1.0.0. Version 2.0.0 differs from it only in the `unit` a stock token is listed with, and the test AAPL token is a `Token` in both, so the two versions give the same prices for everything those pools list. A Blend pool's oracle is fixed when the pool is made, so neither reads 3.0.0. The two pools made since do: the XLM pool and the share pool, below ([NavFeed](contracts.md#navfeed)).
 
 This NavFeed is the one that lists what each token counts in ([NavFeed](contracts.md#navfeed)).

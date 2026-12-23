@@ -44,7 +44,12 @@ code { font-family: "JetBrains Mono", monospace; font-size: .92em; background: v
 .tabs button svg { width: 17px; height: 17px; }
 .tabs button:hover { color: var(--text); }
 .tabs button.on { background: var(--text); color: var(--bg); }
-.tabs-demo { align-self: center; margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--line); color: var(--muted); font-size: 12px; font-weight: 600; }
+/* Guard and Build are the product, for lenders; Index, Portfolio and Pool are a demo app built on it. */
+.tabs-for, .tabs-demo { align-self: center; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tabs-for { margin-right: 2px; }
+/* Phones have no room for those two words in the tab bar: they stand under the name. */
+.brand-half { display: none; }
+.tabs-demo { margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--line); }
 .tabbar { display: none; }
 .pill { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; font-weight: 700; white-space: nowrap; }
 .pill.open { color: var(--green-ink); border-color: var(--ok-line); }
@@ -273,6 +278,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 }
 
 @media (max-width: 1080px) and (min-width: 901px) {
+  .tabs-for { display: none; }
   .tabs button svg { display: none; }
   .tabs button { padding: 0 9px; }
 }
@@ -281,6 +287,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
   .app { padding: 0 16px 96px; }
   .top { padding: 10px 16px; margin: 0 -16px 8px; }
   .brand { margin-right: auto; }
+  .brand-half { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 600; line-height: 1.1; letter-spacing: 0; color: var(--muted); white-space: nowrap; }
   .tabs { display: none; }
   .proof { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .proof b { font-size: 12px; overflow-wrap: anywhere; }

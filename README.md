@@ -26,6 +26,7 @@ npm run moments
 | 30 s | Open the [app](https://mycyi1994-hash.github.io/STELLAR/) | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
 | 30 s | On the same page, **Fake a price** | The same report with one cent added: the nodes did not sign that |
 | 1 min | [Guard → Compare with Chainlink](https://mycyi1994-hash.github.io/STELLAR/#guard/proof) | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
+| 1 min | [Build → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) | A throwaway test account borrows from the Blend pool on the strict guard. In regular New York hours it gets the loan; outside them Blend refuses, with the guard's reason |
 | 2 min | [Practice](https://mycyi1994-hash.github.io/STELLAR/#demo) | Buy, borrow, repay and sell with pretend money. Nothing is sent, no wallet |
 | 1 min | `npm ci && npm run moments` | Nine real moments, each judged by the contract with the signatures of that day |
 | 2 min | `npm run demo`, while the market is open | A new testnet account buys and sells $100 of the demo index, with a link for every transaction |
@@ -84,6 +85,8 @@ Every key and every known limit: [SECURITY.md](SECURITY.md).
 ## Who it is for
 
 Builders who lend against tokenized stocks on Soroban, or price them. DTCC expects its tokenized assets on Stellar in the first half of 2027. [Market, and why the price stops at weekends](docs/market.md).
+
+The app has two halves, and its header says which is which. **Guard** and **Build** are for lenders and builders: the live answer, the contracts, and a loan on the strict guard's pool that you can run. **Index**, **Portfolio** and **Pool** are a demo app built on the guard, to show what a lender's own users would see; its loans are on the 24/5 pool.
 
 Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends against a stock token, and [sMAG7](docs/smag7.md), a synthetic index of seven stocks. sMAG7 is not shares and its liquidity providers are not hedged.
 
