@@ -75,7 +75,7 @@
 .fg-report b { font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .fg small { color: var(--muted); font-size: 13px; }
 .fg-tries { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.fg-tries button { min-height: 68px; padding: 10px 12px; text-align: left; align-content: center; border: 1px solid var(--line); border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.fg-tries button { min-height: 52px; padding: 10px 12px; text-align: center; align-content: center; border: 1px solid var(--line); border-radius: 14px; background: none; color: inherit; font: inherit; cursor: pointer; }
 .fg-tries button:hover { border-color: var(--muted); }
 .fg-tries button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .fg-tries b { font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

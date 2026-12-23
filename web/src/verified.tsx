@@ -40,8 +40,8 @@ export function Verified({ name, id }: { name: string; id: string }) {
   if (ok === null || !commit) return null;
   if (!ok) return <span className="vf no"><TriangleAlert size={13} aria-hidden /> Code differs from the source</span>;
   return (
-    <a className="vf ok" href={`${REPO}/blob/main/docs/evidence.md#the-live-contracts`} target="_blank" rel="noreferrer" title={`Stellar Registry's unverified/${name} leads to this contract, and it runs the code published there. CI builds that code from commit ${commit} and compares.`}>
-      <BadgeCheck size={14} aria-hidden /> Source verified · <span className="vf-c">{commit}</span>
+    <a className="vf ok" href={`${REPO}/blob/main/docs/evidence.md#the-live-contracts`} target="_blank" rel="noreferrer" aria-label={`Source verified · ${commit}`} title={`Stellar Registry's unverified/${name} leads to this contract, and it runs the code published there. CI builds that code from commit ${commit} and compares.`}>
+      <BadgeCheck size={16} aria-hidden />
     </a>
   );
 }

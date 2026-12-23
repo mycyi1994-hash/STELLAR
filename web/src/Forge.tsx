@@ -49,8 +49,8 @@ export default function Forge() {
       </div>
       <div className="fg-tries" role="group" aria-label="The price to send">
         {TRIES.map((t, i) => (
-          <button key={t.label} type="button" aria-pressed={k === i} onClick={() => void send(i)}>
-            <b>${t.price.toFixed(2)}</b><small>{t.label}</small>
+          <button key={t.label} type="button" aria-pressed={k === i} aria-label={`${t.label}: $${t.price.toFixed(2)}`} onClick={() => void send(i)}>
+            <b>${t.price.toFixed(2)}</b>
           </button>
         ))}
       </div>

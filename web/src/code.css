@@ -1,6 +1,6 @@
 /* Code blocks (Home, Build). */
-.code { margin: 0; min-width: 0; border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); overflow: hidden; }
-.code figcaption { display: flex; align-items: center; justify-content: flex-end; min-height: 44px; padding: 4px 8px 4px 18px; border-bottom: 1px solid var(--hair); color: var(--muted); font-size: 13px; font-weight: 600; }
+.code { position: relative; margin: 0; min-width: 0; border: 1px solid var(--hair); border-radius: 18px; background: var(--panel); overflow: hidden; }
+.code figcaption { position: absolute; top: 6px; right: 6px; display: flex; }
 .code pre { margin: 0; padding: 18px; overflow-x: auto; color: var(--text); font: 500 13.5px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 4; }
 .code pre code { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
 .code-note { color: var(--muted); }

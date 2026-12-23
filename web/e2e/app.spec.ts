@@ -174,7 +174,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".bd-id code").nth(1)).toHaveText(deploy.contracts.guard);
   // Each guard's name in Stellar Registry leads to it, and it runs the code published there.
   await expect(page.locator(".bd-id .vf.ok")).toHaveCount(2, { timeout: 30_000 });
-  await expect(page.locator(".bd-id .vf.ok").first()).toHaveText("Source verified · f7d79f0");
+  await expect(page.locator(".bd-id .vf.ok").first()).toHaveAttribute("aria-label", "Source verified · f7d79f0");
   await expect(page.locator(".bd-id code").nth(2)).toHaveText(/^npm install https:.*\.tgz$/);
   // The loan a visitor can run is on the strict pool, and says first whether Blend has a price.
   await expect(page.locator("#b-loan")).toHaveAttribute("data-price", /^(yes|no)$/, { timeout: 30_000 });
