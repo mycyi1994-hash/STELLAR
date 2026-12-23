@@ -27,7 +27,7 @@ function PoolHead({ status }: { status: Status | null }) {
     <header className="pl-head">
       <h1>Earn</h1>
       <EarnNav at="vault" />
-      {status ? <span className={`pl-status ${status.cls}`} role="status"><i aria-hidden />{status.text}</span> : <span className="pl-status pl-status-sk sk" aria-hidden />}
+      {status && status.cls !== "ok" && <span className={`pl-status ${status.cls}`} role="status"><i aria-hidden />{status.text}</span>}
     </header>
   );
 }
@@ -123,10 +123,6 @@ function PoolBody({ s, now, loading = false, stale = false }: { s: Snap | null; 
           aria-label={`Owed to holders ${ok ? exposure.toFixed(1) + "%" : "unknown"} of pool value. Withdrawals stop at ${CAP}%`}>
           {ok && <i style={{ width: `${Math.min(exposure, 100)}%`, background: tone }} />}
           <b className="pl-bar-cap" style={{ left: `${CAP}%` }} />
-        </div>
-        <div className="pl-bar-scale" aria-hidden>
-          <span>Owed {ok ? exposure.toFixed(1) + "%" : "—"} of pool value</span>
-          <span style={{ left: `${CAP}%` }}>Limit {CAP}%</span>
         </div>
       </section>
 

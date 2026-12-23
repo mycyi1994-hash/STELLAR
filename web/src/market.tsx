@@ -13,12 +13,6 @@ import { BASKETS, Product, basketFor, basketSeries } from "./products";
 /** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
  * the action, so phones keep a real chart; short phones a little less. */
 export const chartHeight = (narrow: boolean, short: boolean, tablet: boolean) => (!narrow ? 248 : tablet ? 240 : short ? 168 : 200);
-/** Where each source's name is explained, for its title tooltip (copy sheet). */
-const SOURCE_TIP: Record<string, string> = {
-  Coinbase: "Chainlink's feed of Coinbase's stock tokens",
-  Binance: "Binance's stock-token market",
-  Arbitrum: "Chainlink's US stock feed on Arbitrum",
-};
 
 /* ---------- a stock's detail is its own address (#market/AAPL), so Back closes it ---------- */
 const STOCK_HASH = /^#market\/([a-z0-9]{1,8})$/i;
@@ -108,7 +102,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
   const tablet = useNarrow("(min-width: 601px) and (max-width: 900px)");
   const comp = focus ? m.components.find((c) => c.symbol === focus) : undefined;
-  const src = comp ? m.sources?.[m.components.indexOf(comp)] : undefined;
   const live = comp ? Number(comp.price) / 1e8 : basket ? Number(pm?.nav.nav ?? 0n) / 1e8 : Number(m.nav.nav) / 1e8;
   const minute = now - (now % 60);
   const basketLine = useMemo(() => (basket ? basketValues(hist, pm) : undefined), [basket, hist, pm]);
@@ -125,18 +118,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   // A 1D that is not the current trading day names its day.
   const dayCaption = range === "1D" && hold ? `${hold === "closed" ? "Last session" : "Last saved"} · ${nyWeekday(recEnd)}` : undefined;
   useEffect(() => { if (recon !== null) noteRecon(recon); }, [recon]);
-  // The dashed line is one source, named the same at rest and on hover: the source the guard checks
-  // with now (Binance's recorded trades, or Arbitrum's recorded prices).
-  const checkName = src ? SOURCE[src.check] : "Arbitrum";
-  const overlay = useMemo(() => {
-    if (!comp || !hist) return undefined;
-    const series = checkName === "Binance" && hist.backups
-      ? hist.backups[comp.symbol]?.map((v) => v ?? NaN)
-      : hist.checks?.[comp.symbol];
-    if (!series) return undefined;
-    return rangePoints(hist, series, range, minute, Number(comp.check_price) / 1e8).filter((q) => Number.isFinite(q.v));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hist, comp?.symbol, range, minute, comp?.check_price, checkName]);
   // Only your own fills: other people's trades are noise on your asset page.
   const marks: Mark[] = useMemo(
     () => (comp || !me ? [] : (basket ? pm?.fills ?? [] : m.fills).filter((f) => f.user === me).map((f) => ({ t: Number(f.at), v: Number(f.nav) / 1e8, buy: f.buy, you: true }))),
@@ -164,10 +145,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   const diff = shown.v - first;
   const pct = first ? (diff / first) * 100 : 0;
   const up = pts[pts.length - 1].v - first >= 0;
-  const checkAt = hover && overlay ? overlay.reduce((a, b) => (Math.abs(b.t - hover.t) < Math.abs(a.t - hover.t) ? b : a)) : null;
-  const checkPrice = hover ? checkAt?.v : comp && Number(comp.check_price) / 1e8;
-  // Live values are named by the source the guard used for each; history is Coinbase and Arbitrum.
-  const priceName = hover || !src ? "Coinbase" : SOURCE[src.price];
   const ranges = (
     <div className="mk-ranges" role="tablist" aria-label="Price range">
       {(Object.keys(RANGES) as Range[]).map((r) => (
@@ -186,7 +163,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
         <div className="mk-id asset-detail">
           {back}
           <Badge sym={comp.symbol} size={44} />
-          <span><h1 className="mk-asset-name" tabIndex={-1}>{NAMES[comp.symbol]} · {comp.symbol}</h1><small>{(comp.weight_bps / 100).toFixed(1)}% of sMAG7</small></span>
+          <span><h1 className="mk-asset-name" tabIndex={-1}>{NAMES[comp.symbol]} · {comp.symbol}</h1></span>
         </div>
       ) : <IndexName />}
       <div className="market-readout">
@@ -202,7 +179,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
           label={(comp?.symbol ?? basket?.symbol ?? "sMAG7") + " price history"}
           pts={pts}
           marks={marks}
-          overlay={overlay}
           sessions={hist.sessions}
           view={range}
           launch={comp || basket ? undefined : hist.launch}
@@ -230,60 +206,37 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
       {pts.length > 1 && <TimeScale pts={pts} day={range === "1D"} sessions={hist?.sessions} hold={hold} />}
       <div className="mk-chart-foot">
         {ranges}
-        {comp && (
-          <div className="legend source-compare" aria-label="Two price sources">
-            <span title={SOURCE_TIP[priceName]}><i className={`sw ${up ? "up" : "down"}`} />{priceName} <b>{money(shown.v)}</b></span>
-            <span title={SOURCE_TIP[checkName]}><i className="sw dash" />{checkName} <b>{checkPrice ? money(checkPrice) : "—"}</b></span>
-          </div>
-        )}
       </div>
     </section>
   );
 }
 
-/** Account value on the Market tab: one total, then where it sits, and your return on sMAG7 when
- * every fill is known. Opens the Portfolio tab. Without a market read (loading, offline) it keeps
+/** Beside the ticket: the cash to trade with, the sMAG7 held and its return when every fill is
+ * known. The whole account is the Portfolio tab's, which this opens. Without a market read (loading, offline) it keeps
  * its place with dashes. */
 export function Position({ m, h, log, logDone = true, onOpen }: { m: Market | null; h: Holdings | null; log: ActivityLog | null; logDone?: boolean; onOpen: () => void }) {
   const nav = m?.nav.nav ?? 0n;
   const ok = !!(m && h);
   const value = ok ? (h!.shares * nav) / 100_000_000n : 0n;
   const pending = ok && h!.order ? (h!.order.buy ? h!.order.amount : (h!.order.amount * nav) / 100_000_000n) : 0n;
-  const total = ok ? h!.usd + value + pending + h!.lpValue : 0n;
   const ret = ok ? pnl(log, h!, nav) : null;
-  const count = 2 + (pending > 0n ? 1 : 0) + (ok && h!.lpValue > 0n ? 1 : 0) + (ret ? 1 : 0);
+  const count = 1 + (pending > 0n ? 1 : 0) + (ret ? 1 : 0);
   return (
-    <section className="mk-sec mk-position" aria-label="Account value" style={{ ["--n" as string]: count }}>
-      <button className="mk-sec-head link-head" onClick={onOpen} aria-label="Account value · Open portfolio">
-        <h2>Account value</h2>
+    <section className="mk-sec mk-position" aria-label="Cash" style={{ ["--n" as string]: count }}>
+      <button className="mk-sec-head link-head" onClick={onOpen} aria-label="Cash · Open portfolio">
+        <h2>Cash</h2>
         <ChevronRight size={20} />
       </button>
-      <b className="hold-total mk-total">{ok ? usd7(total) : "—"}</b>
+      <b className="hold-total mk-total">{ok ? usd7(h!.usd) : "—"}</b>
       <dl className="mk-stats" style={{ visibility: ok && logDone ? undefined : "hidden" }}>
         <div>
           <dt>sMAG7</dt>
           <dd>{ok ? usd7(value) : "—"}</dd>
         </div>
-        <div>
-          <dt>Cash</dt>
-          <dd>{ok ? usd7(h!.usd) : "—"}</dd>
-        </div>
         {pending > 0n && (
           <div>
             <dt>Open order</dt>
             <dd>{usd7(pending)}</dd>
-          </div>
-        )}
-        {ok && h!.lpValue > 0n && (
-          <div>
-            <dt>USDC vault</dt>
-            <dd>{usd7(h!.lpValue)}</dd>
-          </div>
-        )}
-        {ok && h!.bins && (h!.bins.x > 0n || h!.bins.y > 0n) && (
-          <div>
-            <dt>sMAG7 / USDC pool</dt>
-            <dd>{usd7((h!.bins.x * nav) / 100_000_000n + h!.bins.y)}</dd>
           </div>
         )}
         {ret && (
@@ -410,8 +363,6 @@ function stockRows(c: Component, now: number, confirmed: number, p?: Pick): [str
   const by = p ? SOURCE[p.price] : "Coinbase";
   const ok = p ? SOURCE[p.check] : "second source";
   return [
-    ["Weight", `${(c.weight_bps / 100).toFixed(1)}%`, "Share of the index"],
-    ["Per sMAG7", usd7(c.value / 10n, 2), "Value of this stock inside one sMAG7"],
     [`Price · ${by}`, `$${fmt(c.price, 8)}`, `${SOURCE_NAME[p?.price ?? 0]}: the price in use, signed by its nodes`],
     [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "The nearest other source"],
     ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait if this is over ${gapLimit() / 100}%`],

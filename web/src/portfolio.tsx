@@ -499,7 +499,7 @@ function Others({ rows }: { rows: ProductHolding[] }) {
     <div className="card under pf-others">
       <Head icon={<TrendingUp size={18} />} title="Stocks and baskets" />
       <ul className="bars">
-        {rows.map(({ p, shares, posted, value }) => (
+        {rows.map(({ p, value }) => (
           <li key={p.key}>
             <a className="bar-row" href={`#market/${p.key}`}>
               <Badge sym={p.key} size={36} />
@@ -508,7 +508,6 @@ function Others({ rows }: { rows: ProductHolding[] }) {
               </span>
               <span className="bar-num">
                 <b className="bar-val">{usd7(value)}</b>
-                <span className="bar-qty">{fmt(shares, 7, 4)}{posted > 0n && ` · ${fmt(posted, 7, 4)} on Blend`}</span>
               </span>
             </a>
           </li>
@@ -644,11 +643,9 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
                     <span className={`act-ico ${d.tone}`}>{d.icon}</span>
                     <span className="act-main">
                       <b>{d.title}</b>
-                      <small>{when}</small>
                     </span>
                     <span className="act-amt">
                       <b className={d.amount.startsWith("+") ? "up" : d.quiet ? "struck" : ""}>{d.amount}</b>
-                      {d.detail && <small>{d.detail}</small>}
                     </span>
                     <span className="act-go" aria-hidden><ExternalLink size={14} /></span>
                     {d.why && <small className="act-why">{d.why}</small>}

@@ -173,16 +173,19 @@ export function Borrow(p: {
           <dt>{topUp ? `All your ${sym}` : `${sym} locked`}</dt>
           <dd>{usd7(topUp ? allValue : postedValue)}</dd>
         </div>
+        <div>
+          <dt>Limit</dt>
+          <dd>{usd7(max)}</dd>
+        </div>
+        <div>
+          <dt>Interest</dt>
+          <dd>{apr == null ? "—" : aprText(apr)}</dd>
+        </div>
       </dl>
-      <p className="borrow-line borrow-rate"><Rate apr={apr} /></p>
       {max > 0n && (
         <div className={`borrow-meter ${used > 0.9 ? "hot" : ""}`}>
-          <span className="meter-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Borrow limit used">
+          <span className="meter-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${pct}% of the borrow limit used`}>
             <span style={{ width: `${Math.max(used > 0 ? 2 : 0, pct)}%` }} />
-          </span>
-          <span className="meter-foot">
-            <span>{pct}% of limit used</span>
-            <span>Limit {usd7(max)}</span>
           </span>
         </div>
       )}

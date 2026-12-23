@@ -54,7 +54,7 @@ export function BlendPool() {
       />
       <p className="sr-only" role="status">{!r && down ? "The pool could not be read." : ""}</p>
       <dl>{facts.map(([k, x]) => <div key={k}><dt>{k}</dt><dd>{v(x)}</dd></div>)}</dl>
-      <a className="text-link" href="#portfolio">Borrow with a test account <ArrowRight size={15} aria-hidden /></a>
+      <a className="text-link" href="#portfolio">Borrow <ArrowRight size={15} aria-hidden /></a>
     </section>
   );
 }

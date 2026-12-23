@@ -75,9 +75,9 @@ function Strict() {
     <div className="gm-part" aria-busy={!r && !down}>
       <div className="gm-top"><h3>Regular hours only</h3><Link id={C.strictGuard}>Contract</Link></div>
       <State v={r} down={down} shut={!regularHours(now)} />
-      {(r || !down) && (
+      {(r ? r.reason !== 0 : !down) && (
         <p className="gm-fig">
-          {!r ? <span className="sk sk-val" /> : r.reason === 0 ? `${STOCKS.length} stocks · largest gap ${(r.max_gap_bps / 100).toFixed(2)}%` : strictWhy(r.reason, now)}
+          {!r ? <span className="sk sk-val" /> : strictWhy(r.reason, now)}
         </p>
       )}
       {STRICT_POOL && (

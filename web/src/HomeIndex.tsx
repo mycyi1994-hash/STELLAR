@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Market, fmt, readMarket } from "./chain";
 import { History, loadHistory } from "./lib";
-import { Badge } from "./viz";
 
 const WEEK = 7 * 86400;
 const W = 520, H = 150;
@@ -33,17 +32,15 @@ export default function HomeIndex() {
     return { d, area: `${d} L${W},${H} L0,${H} Z`, end: pts[pts.length - 1], chg: (vals[vals.length - 1] / vals[0] - 1) * 100 };
   }, [h, m]);
 
-  const stocks = m?.components.map((c) => c.symbol) ?? Object.keys(h?.prices ?? {});
   return (
     <article className="hi" aria-label="The sMAG7 index now" aria-busy={!m}>
       <header>
         <img src="./smag7.svg" width={40} height={40} alt="" />
         <b>Magnificent 7</b>
-        <span className="hi-tag">sMAG7</span>
       </header>
       <div className="hi-read">
         <strong>{m ? `$${fmt(m.nav.nav, 8)}` : <span className="hi-wait" />}</strong>
-        {line && <span className={`hi-chg ${line.chg >= 0 ? "up" : "down"}`}>{line.chg >= 0 ? "+" : "−"}{Math.abs(line.chg).toFixed(2)}% <i>1W</i></span>}
+        {line && <span className={`hi-chg ${line.chg >= 0 ? "up" : "down"}`}>{line.chg >= 0 ? "+" : "−"}{Math.abs(line.chg).toFixed(2)}%</span>}
       </div>
       <svg className="hi-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="The index over the past week">
         <defs>
@@ -57,9 +54,6 @@ export default function HomeIndex() {
           <path d={line.d} className="hi-line" />
         </>}
       </svg>
-      <ul className="hi-stocks" aria-label="The seven stocks">
-        {stocks.map((s) => <li key={s}><Badge sym={s} size={34} /><span>{s}</span></li>)}
-      </ul>
       <a className="home-cta" href="#market">Buy sMAG7 <ArrowRight size={16} /></a>
     </article>
   );

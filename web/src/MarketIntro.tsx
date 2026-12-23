@@ -19,7 +19,7 @@ export function IndexName() {
     <div className="index-name">
       <img src="./smag7.svg" width="44" height="44" alt="" />
       <div>
-        <h1>Magnificent 7 <span>sMAG7</span></h1>
+        <h1>Magnificent 7 · sMAG7</h1>
       </div>
     </div>
   );

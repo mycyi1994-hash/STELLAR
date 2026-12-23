@@ -72,8 +72,6 @@
 .app[data-tab="portfolio"] .pf-others .bars li:nth-child(n+3) .bar-row { border-top: 1px solid var(--hair); }
 .app[data-tab="portfolio"] .pf-others .bars li .bar-row { border-top: 0; }
 .app[data-tab="portfolio"] .pf-others a.bar-row { color: inherit; text-decoration: none; }
-.app[data-tab="portfolio"] .pf-others .bar-num { display: grid; justify-items: end; }
-.app[data-tab="portfolio"] .pf-others .bar-qty { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .app[data-tab="portfolio"] .k-order { --c: var(--blue); }
 .app[data-tab="portfolio"] .k-loan { --c: var(--red); }
 .app[data-tab="portfolio"] .k-blendUsd { --c: var(--purple); }
@@ -167,7 +165,7 @@
   color: var(--purple); background: color-mix(in srgb, var(--purple) 12%, transparent); }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-title { flex: 1; margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow .tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-color: var(--line); background: var(--panel); font-size: 12px; font-weight: 700; }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-line { margin: -6px 0 0; color: var(--muted); font-size: 14px; font-weight: 500; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-line { margin: -6px 0 0; font-size: 15px; font-weight: 500; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums > div { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); min-width: 0; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums dt { color: var(--muted); font-size: 14px; font-weight: 500; }
@@ -176,7 +174,6 @@
 .app:is([data-tab="portfolio"], [data-tab="market"]) .meter-track { display: block; height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .meter-track span { display: block; height: 100%; border-radius: 999px; background: var(--purple); transition: width .6s; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-meter.hot .meter-track span { background: var(--red); }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .meter-foot { display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused svg { margin-top: 2px; color: var(--muted); }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused > div { display: grid; justify-items: start; gap: 3px; min-width: 0; font-size: 14px; }

@@ -46,9 +46,8 @@ export default function Home() {
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
-          <span className="hero-tag"><i />Live on Stellar testnet</span>
           <h1><span className="nowrap">The Magnificent 7,</span> <span className="nowrap"><u>in one token.</u></span></h1>
-          <p className="hero-sub">Buy seven US tech stocks as one token, borrow against it, or earn from every trade. Each price is checked on-chain, and even we can't fake it.</p>
+          <p className="hero-sub">Buy seven US tech stocks as one token, borrow against it, or earn from every trade.</p>
           <div className="hero-actions">
             <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
             <button className="home-ghost" onClick={() => go("security")}>How prices are checked</button>
@@ -153,9 +152,6 @@ function Checks() {
         <a className="home-ghost" href="#guard/proof">Check it yourself <ArrowRight size={14} /></a>
       </div>
       <div className="stage">
-        <div className="stage-top">
-          <span><img src="./logo.svg" alt="" width={20} height={20} /> Orbit7</span>
-        </div>
         <CheckArt step={step} limit={LIMIT} spread={SPREAD} />
       </div>
     </section>

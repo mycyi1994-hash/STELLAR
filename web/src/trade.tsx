@@ -10,7 +10,6 @@ import { useToken } from "./token";
 import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
 import { cancelLocked, isClosed, nyTime, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
-import { Fan } from "./viz";
 import { createLabel, devTools, useHandover } from "./handover";
 
 /* ---------- notifications ---------- */
@@ -316,8 +315,6 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
                 </button>
               ))}
             </div>
-            {/* one stock has nothing to fan out into */}
-            {m.components.length !== 1 && <Fan components={m.components} usd={buyErr || wait ? null : usdIn} fee={feeNow ?? 0n} />}
             <dl className="panel-kv trade-kv">
               {routeRow}
               <div><dt>Fee ({feePct}%)</dt><dd>{buyErr || feeNow == null ? "—" : usd7(feeNow)}</dd></div>

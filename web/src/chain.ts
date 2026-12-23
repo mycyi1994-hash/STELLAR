@@ -249,7 +249,7 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     // USDC (its Stellar Asset Contract): transfer | from | to | asset
     { type: "contract" as const, contractIds: [C.usd], topics: [[sym("transfer"), "*", me, "*"], [sym("transfer"), me, "*", "*"]] },
     // The sMAG7 / USDC pool: swapped | added | removed, each with the user as its second topic
-    { type: "contract" as const, contractIds: [BINPOOL], topics: [["*", me]] },
+    { type: "contract" as const, contractIds: BINPOOLS, topics: [["*", me]] },
   ];
   // The vaults of the baskets and single stocks: their orders and fills, in a request of their own
   // (a request takes five filters, a filter five contracts).
@@ -283,7 +283,7 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     const base = { id: e.id, at: Math.floor(Date.parse(e.ledgerClosedAt) / 1000), tx: e.txHash, ...(token ? { token } : {}) };
     // Of another vault, only the trades are shown: its pool is not one this app deposits into.
     if (token && !["order", "fill", "cancel", "refund"].includes(kind)) continue;
-    if (cid === BINPOOL) {
+    if (BINPOOLS.includes(cid)) {
       // One line for the swap or the liquidity; the token transfers under it are skipped below.
       const d = v as { buy?: boolean; amount_in?: bigint; out?: bigint; fee?: bigint; x?: bigint; y?: bigint };
       if (kind === "swapped") items.push({ ...base, kind: "swap", buy: !!d.buy, usd: BigInt(d.buy ? d.amount_in! : d.out!), shares: BigInt(d.buy ? d.out! : d.amount_in!) });
@@ -295,7 +295,7 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
       const from = String(topic[1]);
       const to = String(topic[2]);
       // A path payment also emits a self-transfer; it is not money in or out.
-      if (kind !== "transfer" || from === to || from === C.vault || to === C.vault || from === BINPOOL || to === BINPOOL || others.has(from) || others.has(to)) continue;
+      if (kind !== "transfer" || from === to || from === C.vault || to === C.vault || BINPOOLS.includes(from) || BINPOOLS.includes(to) || others.has(from) || others.has(to)) continue;
       const amount = BigInt((v as { amount?: bigint })?.amount ?? v);
       items.push(to === addr ? { ...base, kind: "cash_in", usd: amount, other: from } : { ...base, kind: "cash_out", usd: amount, other: to });
       continue;
@@ -323,7 +323,7 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
         // Moves to and from the vault are the sell orders themselves; only transfers between people count.
         const from = String(topic[1]);
         const to = String(topic[2]);
-        if (from === C.vault || to === C.vault || from === BINPOOL || to === BINPOOL) break;
+        if (from === C.vault || to === C.vault || BINPOOLS.includes(from) || BINPOOLS.includes(to)) break;
         const amount = BigInt((v as { amount: bigint }).amount ?? v);
         // Collateral posted on Blend and taken back.
         if (to === BLEND.pool) items.push({ ...base, kind: "post", shares: amount, other: to });
@@ -341,6 +341,8 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
 
 /** The sMAG7 / USDC pool (contracts/pool): liquidity in price bins, trades at once. */
 export const BINPOOL = binpool.pool;
+/** This pool and the builds it replaced: an account's swaps and liquidity there are still its history. */
+const BINPOOLS: string[] = [binpool.pool, ...((binpool as { previous?: { pool: string }[] }).previous ?? []).map((p) => p.pool)];
 export type PoolQuote = { out: bigint; fee: bigint; active: number; anchored: boolean };
 /** What the pool would give for `amountIn` (dollars for a buy, sMAG7 for a sell), or null when it
  * cannot fill it: not enough liquidity in reach, or too far from the guard's price. */

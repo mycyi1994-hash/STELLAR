@@ -121,29 +121,28 @@ export default function Replay({ start = 0 }: { start?: number }) {
           {playing ? <><RotateCcw size={15} /> Playing</> : <><Play size={15} fill="currentColor" /> Play</>}
         </button>
       </header>
-      <p className="rp-line">{story(all, e).line}</p>
       <Curves e={e} at={now} />
       <div className="rp-steps" role="group" aria-label="Moment" style={{ gridTemplateColumns: `repeat(${e.moments.length}, 1fr)` }}>
         {e.moments.map((x, k) => (
-          <button key={x.name} type="button" aria-pressed={k === i} onClick={() => pick(k)}><span>{NAMES[x.name]}</span><small>{clock(x.at)}</small></button>
+          <button key={x.name} type="button" aria-pressed={k === i} onClick={() => pick(k)}><span>{NAMES[x.name]}</span></button>
         ))}
       </div>
       <dl className="rp-prices">
-        <div><dt><i className="signed" />{SOURCE_NAME[0]}</dt><dd>${signedPrice(all, m).toFixed(2)}</dd></div>
+        <div><dt><i className="signed" />Chainlink</dt><dd>${signedPrice(all, m).toFixed(2)}</dd></div>
         <div><dt><i className="seen" />{SOURCE_NAME[1]}</dt><dd>${seenPrice(m).toFixed(2)}</dd></div>
       </dl>
       <div className={`rp-verdict ${v ? (s!.reason ? "no" : "yes") : "wait"}`} aria-live="polite">
         {v ? (s!.reason ? <CircleSlash size={22} /> : <ShieldCheck size={22} />) : <ShieldCheck size={22} />}
         <span>
           <b>{v ? v.word : down ? "Testnet unreachable" : "Asking the contract"}</b>
-          {v && <small>{v.why}</small>}
+          {v && <span className="rp-why">{v.why}</span>}
         </span>
         {!v && down && <button type="button" className="rp-retry" onClick={load}>Try again</button>}
       </div>
       <div className="rp-loan">
         <span className="rp-loan-t">{o.title}</span>
-        <div><small>Without the guard</small><b className={o.harm ? "bad" : ""}>{o.alone}</b></div>
-        <div><small>With the guard</small><b className={answered && o.harm ? "good" : ""}>{answered ? o.guarded : "…"}</b></div>
+        <div><span>Without the guard</span><b className={o.harm ? "bad" : ""}>{o.alone}</b></div>
+        <div><span>With the guard</span><b className={answered && o.harm ? "good" : ""}>{answered ? o.guarded : "…"}</b></div>
       </div>
     </article>
   );

@@ -13,7 +13,6 @@
 .rp-play { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; min-width: 96px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--cta); font-weight: 800; }
 .rp .rp-play { color: var(--cta-ink); }
 .rp-play:disabled { opacity: .7; cursor: default; }
-.rp-line { margin: -8px 0 0; color: var(--muted); line-height: 1.5; }
 .rp-chart { width: 100%; height: 150px; display: block; overflow: visible; }
 .rp-chart path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .rp-signed { stroke: var(--rp-signed); stroke-width: 2.5; }
@@ -24,7 +23,6 @@
 .rp-gap { stroke: var(--text); stroke-width: 3; }
 .rp-steps { display: grid; gap: 6px; }
 .rp-steps button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 6px; border: 1px solid var(--line); border-radius: 10px; background: none; font-weight: 600; font-size: 13px; white-space: nowrap; }
-.rp-steps small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .rp-steps button:hover { border-color: var(--muted); }
 .rp-steps button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .rp-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
@@ -38,7 +36,7 @@
 .rp-verdict { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--hair); }
 .rp-verdict span { display: grid; gap: 1px; }
 .rp-verdict b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
-.rp-verdict small { color: var(--muted); font-size: 13px; }
+.rp-verdict .rp-why { font-size: 15px; font-weight: 500; }
 .rp-verdict svg { flex: none; }
 .rp-verdict.no { background: var(--danger-bg); border-color: var(--danger-line); }
 .rp-verdict.no svg, .rp-verdict.no b { color: var(--danger-ink); }
@@ -50,7 +48,7 @@
 .rp-loan { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 10px; align-items: center; }
 .rp-loan-t { font-weight: 600; line-height: 1.35; }
 .rp-loan div { display: grid; gap: 1px; }
-.rp-loan small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.rp-loan div span { font-size: 14px; font-weight: 600; }
 .rp-loan b { font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
 .rp-loan b.bad { color: var(--danger-ink); }
 .rp-loan b.good { color: var(--green-ink); }

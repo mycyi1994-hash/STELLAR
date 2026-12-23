@@ -49,7 +49,7 @@ const lastSample = (h: History) => h.t0 + (h.n - 1) * h.step;
 
 /** What "confirmed" means, under the row that counts its age: the price's own age is "Signed at". */
 /** The heads of the two price columns in Prices now, by source. */
-const HEADS = ["Chainlink", "Binance", "Chainlink"];
+const HEADS = ["Coinbase", "Binance", "Arbitrum"];
 /** The column heads of Prices now. Before the sources are known, the two price columns are unnamed. */
 function PriceHeads({ price, check }: { price?: number; check?: number }) {
   return (
@@ -365,7 +365,6 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
             <span className="gd-k">{c.k}</span>
             <span className="gd-v">
               {c.v && <b>{c.v}</b>}
-              {c.of && <small> / {c.of}</small>}
             </span>
             {c.meter !== undefined && c.tone !== "off" && (
               <span className="gd-meter" aria-hidden>

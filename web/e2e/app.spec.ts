@@ -117,19 +117,16 @@ test("every tab renders from the contracts", async ({ page }) => {
   const stock = page.locator('section[aria-label="Inside sMAG7"] .stock').nth(2);
   await stock.click();
   await expect(stock).toHaveAttribute("aria-pressed", "true");
-  // The legend names the same two sources as Stats. Binance agrees off-hours; in regular hours it is
-  // Arbitrum, or Coinbase when Arbitrum's price is the one in the middle and so the one in use.
-  const agreed = page.locator("dt", { hasText: /^Agreed · (Binance|Arbitrum|Coinbase)$/ });
-  await expect(agreed).toBeVisible({ timeout: 30_000 });
-  const check = (await agreed.innerText()).replace("Agreed · ", "");
-  await expect(page.locator(`.legend[aria-label="Two price sources"]`)).toContainText(check, { timeout: 30_000 });
-
-  await expect(page.locator(".source-compare b")).toHaveCount(2);
+  // The stock's own stats name the two sources the guard compared. Binance agrees off-hours; in
+  // regular hours it is Arbitrum, or Coinbase when Arbitrum's price is the one in use.
+  await expect(page.locator("dt", { hasText: /^Agreed · (Binance|Arbitrum|Coinbase)$/ })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("dt", { hasText: /^Source gap$/ })).toBeVisible();
+  // Nothing in small print beside the figures: no sub-line under the name, no legend, no breakdown in the ticket.
+  await expect(page.locator(".mk :is(.mk-id small, .legend, .fan, .index-name span)")).toHaveCount(0);
   // A stock's page trades that stock's own token, from a vault of its own.
   await expect(page.locator(".ticket .trade-name")).toHaveText(/sNVDA/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Back to sMAG7" }).click();
-  await expect(page.locator(".source-compare")).toHaveCount(0);
+  await expect(page.locator("h1.mk-asset-name")).toHaveCount(0);
   await expect(page.locator(".ticket .trade-name")).toHaveText(/sMAG7/);
   // The baskets beside the index: each a row with its vault's price, and a page of its own.
   const baskets = page.locator('section[aria-label="Baskets"] .stock');
@@ -395,9 +392,9 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await expect(page.locator(".trade .cta")).toHaveText("Buy $25.00");
   await page.click(".trade .cta");
   if (!(await tooDear(page, page.locator(".toast", { hasText: "Bought" }), "a swap in the pool", 120_000))) {
+    // One more "Bought sMAG7" in the activity: the vault's fill, where there was one, and the pool's.
     await tab(page, "Portfolio");
-    await expect(page.locator(".acts li").first()).toContainText("in the pool", { timeout: 60_000 });
-    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7");
+    await expect(page.locator(".acts li .act-main b", { hasText: "Bought sMAG7" })).toHaveCount(n.tradable ? 2 : 1, { timeout: 60_000 });
   }
 
   // And provides liquidity to it: $20 over the twenty bins under the price, then all of it out.
@@ -438,7 +435,8 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     if (!(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
       await expect(page.locator(".mk-side .borrow dt").nth(1)).toHaveText("sNVDA locked", { timeout: 60_000 });
       await tab(page, "Portfolio");
-      await expect(page.locator(".pf-others .bar-qty")).toContainText("on Blend", { timeout: 60_000 });
+      await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
+      await expect(page.locator(".breakdown .k-loan")).toBeVisible({ timeout: 60_000 });
     }
   } else {
     await page.click(".order .cancel");
@@ -513,8 +511,9 @@ test("home page: the index live, a real incident refused, and the way into the a
   await expect(page.locator(".h-hero h1")).toContainText("in one token");
   // The card reads the vault: a price, the week's line and the seven stocks.
   await expect(page.locator(".hi strong")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 60_000 });
-  await expect(page.locator(".hi-stocks li")).toHaveCount(7);
   await expect(page.locator(".hi-line")).toBeVisible();
+  // The front page has no badge over its headline, no tags or captions in its card, no note under the replay.
+  await expect(page.locator(":is(.hero-tag, .hi-tag, .hi-stocks, .stage-top, .rp-line, .rp-steps small, .code figcaption:not(:empty) > :not(button))")).toHaveCount(0);
   // The wrong price of 20 October, asked of the contract on testnet.
   const replay = page.locator(".rp");
   await expect(replay.locator(".rp-verdict b")).toHaveText("Refused", { timeout: 60_000 });

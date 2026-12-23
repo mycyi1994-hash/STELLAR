@@ -59,8 +59,6 @@
 /* ---------- hero ---------- */
 .h-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: 56px; align-items: center; max-width: var(--wrap); margin: 0 auto; padding: 84px 0 96px; }
 .hero-copy { min-width: 0; }
-.hero-tag { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 11px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); font-size: 11.5px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
-.hero-tag i { width: 6px; height: 6px; border-radius: 50%; background: var(--brand); }
 .h-hero h1 { margin: 22px 0 0; font-size: var(--t-hero); font-weight: 800; letter-spacing: -.035em; line-height: 1.02; color: var(--text); }
 .h-hero h1 > span { display: block; }
 .h-hero h1 u { text-decoration: none; color: var(--brand); }
@@ -72,17 +70,13 @@
 .hi-loading { min-height: 470px; }
 .hi header { display: flex; align-items: center; gap: 12px; }
 .hi header b { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
-.hi-tag { padding: 3px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 12px; font-weight: 700; }
 .hi-read { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
 .hi-read strong { font-size: clamp(40px, 4vw, 56px); font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .hi-wait { display: inline-block; width: 190px; height: .8em; border-radius: 10px; background: var(--soft); }
 .hi-chg { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .hi-chg.up { color: var(--green-ink); } .hi-chg.down { color: var(--red); }
-.hi-chg i { margin-left: 4px; padding: 2px 6px; border-radius: 6px; background: var(--soft); color: var(--muted); font-style: normal; font-size: 11px; font-weight: 700; }
 .hi-chart { display: block; width: 100%; height: 150px; overflow: visible; }
 .hi-line { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.hi-stocks { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 14px 0 0; border-top: 1px solid var(--rule); }
-.hi-stocks li { display: grid; justify-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
 .hi .home-cta { width: 100%; }
 
 /* ---------- four facts under a hairline ---------- */
@@ -114,8 +108,6 @@
 
 .stage { position: relative; min-width: 0; padding: 28px 12px 16px; border: 1px solid var(--edge); border-radius: 28px; box-shadow: var(--panel-lift);
   background: radial-gradient(at 50% 35%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 70%), var(--panel); }
-.stage-top { display: flex; align-items: center; gap: 9px; padding: 0 20px; font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
-.stage-top span { display: inline-flex; align-items: center; gap: 9px; }
 .st-art { display: block; width: 100%; height: auto; }
 .st-ring { fill: none; stroke: var(--ring-art); stroke-width: 1; stroke-dasharray: 3 5; }
 .st-ring.faint { stroke-dasharray: none; opacity: .7; }

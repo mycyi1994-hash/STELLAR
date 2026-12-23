@@ -86,7 +86,8 @@ export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n
     ["pool", pool],
     ["bins", bins],
     ["order", order],
-  ] as [PartKey, bigint][]).filter(([, v]) => v > 0n);
+  // Under a cent is not a row: a repaid loan and an emptied bin leave slivers.
+  ] as [PartKey, bigint][]).filter(([, v]) => v >= 100_000n);
   const t = tenths(held.map(([, v]) => v));
   const parts: Part[] = held.map(([key, v], i) => ({ key, v, tenths: t[i] }));
   // Interest leaves a sliver of debt after a repay; under a cent is not a loan worth a row.
