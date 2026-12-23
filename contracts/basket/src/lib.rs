@@ -24,7 +24,8 @@
 //! Orders are the vaults' own: each waits for the next confirmed price and is filled by whoever
 //! calls that vault's `settle`, exactly as an order placed there directly.
 //!
-//! Errors start at 101 so that a vault's error (1 to 90) passing through is told apart.
+//! Errors start at 201: a vault's own errors (1 to 90) and its token's (101 to 104) pass through as
+//! they are, and are told apart from these.
 #![no_std]
 
 use soroban_sdk::{
@@ -49,21 +50,21 @@ const TTL_EXTEND: u32 = 500_000;
 #[repr(u32)]
 pub enum Error {
     /// The list of vaults is empty, too long, or names one twice.
-    InvalidConfig = 101,
+    InvalidConfig = 201,
     /// The name is empty or longer than `MAX_NAME`.
-    InvalidName = 102,
+    InvalidName = 202,
     /// Fewer than `MIN_PARTS` stocks, a share of zero, a stock named twice, or shares that do not
     /// add up to `WHOLE`.
-    InvalidParts = 103,
+    InvalidParts = 203,
     /// A stock whose vault is not on this deployment's list.
-    UnknownVault = 104,
+    UnknownVault = 204,
     /// The account has no mix.
-    NoMix = 105,
+    NoMix = 205,
     /// A buy of nothing, or a fraction to sell that is zero or more than the whole.
-    InvalidAmount = 106,
+    InvalidAmount = 206,
     /// Nothing of the mix could be sold: none of it is held, or every vault refused.
-    NothingToSell = 107,
-    Overflow = 108,
+    NothingToSell = 207,
+    Overflow = 208,
 }
 
 /// One stock of a mix: its vault (which is also its token) and its share of every dollar.

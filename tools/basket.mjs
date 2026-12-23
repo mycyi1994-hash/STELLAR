@@ -4,6 +4,8 @@
 //   node basket.mjs --of G...       that account's mix and what it holds of it
 //   node basket.mjs --deploy        build, upload and deploy over the seven single-stock vaults of
 //                                   deployments/products-testnet.json, as the CLI identity `orbit7-admin`
+//   node basket.mjs --deploy --replace "why"   the same, in place of the one deployed: that one is
+//                                   kept in the file under `previous` with the reason
 //   node basket.mjs --demo          a new testnet account sets a mix, buys $50 of it in one
 //                                   signature, waits for the fills, renames it and sells half
 //
@@ -40,8 +42,9 @@ export function divide(usd, shares) {
   return out;
 }
 
-async function deploy() {
-  if (record()?.basket) throw new Error(`already deployed: ${record().basket}`);
+async function deploy(why) {
+  const old = record();
+  if (old?.basket && !why) throw new Error(`already deployed: ${old.basket} (to put another in its place: --replace "why")`);
   const dirty = execFileSync("git", ["status", "--porcelain", "--", "contracts", "Cargo.toml", "Cargo.lock"], { cwd: root, encoding: "utf8" }).trim();
   if (dirty) throw new Error("commit the contracts first: the file records the commit the binary was built from");
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
@@ -49,7 +52,8 @@ async function deploy() {
   stellar(["contract", "build", "--locked", "--optimize=false", "--package", "orbit7-basket"]);
   const wasm = stellar(["contract", "upload", "--wasm", "target/wasm32v1-none/release/orbit7_basket.wasm", ...NET]);
   const basket = stellar(["contract", "deploy", "--wasm-hash", wasm, ...NET, "--", "--vaults", JSON.stringify(vaults.map((v) => v.vault))]);
-  save({ network: "testnet", commit, wasm, basket, vaults, deployedAt: new Date().toISOString() });
+  const { previous = [], ...was } = old ?? {};
+  save({ network: "testnet", commit, wasm, basket, vaults, deployedAt: new Date().toISOString(), ...(old?.basket ? { previous: [{ ...was, retired: why }, ...previous] } : {}) });
   console.log(`MyBasket ${basket}\n${FILE}`);
 }
 
@@ -135,7 +139,7 @@ async function read(of) {
 
 async function main() {
   const a = process.argv.slice(2);
-  if (a.includes("--deploy")) return deploy();
+  if (a.includes("--deploy")) return deploy(a.includes("--replace") ? a[a.indexOf("--replace") + 1] : null);
   if (a.includes("--demo")) return demo();
   return read(a.includes("--of") ? a[a.indexOf("--of") + 1] : null);
 }
