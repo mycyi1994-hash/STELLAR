@@ -57,10 +57,10 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-fuzz
-      - name: Fuzz the signature check, the guard's gap, the market calendar and the vault's books (90 s each)
+      - name: Fuzz the signature check, the guard's gap, the market calendar, the vault's books and the pool's (90 s each)
         working-directory: fuzz
         run: |
-          for t in report gap session vault; do
+          for t in report gap session vault pool; do
             cargo +nightly fuzz run --target x86_64-unknown-linux-gnu "$t" -- -max_total_time=90 -max_len=2048 -len_control=0
           done
       - uses: actions/upload-artifact@v4

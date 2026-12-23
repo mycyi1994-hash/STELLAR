@@ -2,7 +2,7 @@
 
 US stock prices for lenders and vaults on Stellar. The contract takes a price only with the signatures of Chainlink's own nodes, checks it against a second source, and gives none while the market is shut.
 
-The app on top of it is **sMAG7**: the Magnificent 7 in one token, to buy, to borrow against on Blend, and to provide liquidity for.
+The app on top of it is **sMAG7**: the Magnificent 7 in one token, to buy, to borrow against on Blend, and to provide liquidity for. Beside it, two smaller baskets and each of the seven stocks as a token of its own, bought, sold and borrowed against the same way.
 
 ![The replay: Chainlink's nodes signed Tesla at $367.63, Binance said $380.35, and the contract refuses the price](docs/replay.png)
 

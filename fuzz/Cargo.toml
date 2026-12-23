@@ -18,6 +18,7 @@ orbit7-clock = { path = "../contracts/clock" }
 orbit7-guard = { path = "../contracts/guard" }
 k256 = { version = "0.13", features = ["ecdsa"] }
 orbit7-session = { path = "../contracts/session" }
+orbit7-pool = { path = "../contracts/pool" }
 
 # Not part of the contracts' workspace.
 [workspace]
@@ -47,6 +48,13 @@ bench = false
 [[bin]]
 name = "report"
 path = "fuzz_targets/report.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pool"
+path = "fuzz_targets/pool.rs"
 test = false
 doc = false
 bench = false
