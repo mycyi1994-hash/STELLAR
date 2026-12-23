@@ -23,11 +23,11 @@ By `git blame` on 22 Dec 2026. The holiday table, the script that makes it, the 
 | `contracts/session/src/xnys.rs`, holidays 2026–2035 | 124 / 124 |
 | `scripts/xnys_calendar.py`, which generates them | 28 / 28 |
 | `contracts/sep41/src/lib.rs`, the token | 281 / 284 |
-| `contracts/index/src/lib.rs`, the vault | 438 / 1,637 |
-| `contracts/index/src/test.rs` | 144 / 2,223 |
+| `contracts/index/src/lib.rs`, the vault | 438 / 1,644 |
+| `contracts/index/src/test.rs` | 144 / 2,292 |
 | `tools/history.mjs`, which downloads Chainlink's past prices | 104 / 107 |
 | `tools/data/feed-history.json`, what it downloaded (data, not code) | all of it |
-| `web/src/App.tsx` and `web/src/chain.ts`, the app | 31 / 852 |
+| `web/src/App.tsx` and `web/src/chain.ts`, the app | 31 / 886 |
 
 Reproduce: `git blame --line-porcelain HEAD -- <file> | grep -c '^de11a0a'`.
 
