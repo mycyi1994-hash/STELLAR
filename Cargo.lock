@@ -1368,6 +1368,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit7-test-ratio"
+version = "0.1.0"
+dependencies = [
+ "orbit7-navfeed",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-test-types"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,18 @@
+[package]
+name = "orbit7-test-ratio"
+description = "A stand-in for a stock token's contract that reports how many shares one token stands for (SEP-56's convert_to_assets). Its admin changes the number, as a split would: for tests and for the testnet run, not for a real token"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+orbit7-navfeed = { path = "../../contracts/navfeed" }
