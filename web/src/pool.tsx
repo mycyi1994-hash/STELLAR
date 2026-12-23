@@ -154,7 +154,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
       </section>
       <aside className="side pl-side">{me && !h ? <div className={`card pl-panel pl-loading${hasLp() ? " has" : ""}`} role="status"><LoaderCircle className="spin-ico" size={20} /> Reading balances…</div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} /> : (
         <section className="card onboard pl-panel pl-start" aria-label="Provide liquidity">
-          <h2>Start with $1,000 test USDC.</h2>
+          <h2>Deposit USDC</h2>
           {start}
         </section>
       )}</aside>

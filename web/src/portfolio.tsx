@@ -2,33 +2,7 @@
 // the seven stocks underneath your sMAG7, borrowing on Blend, and every trade you made (read back
 // from contract events), one row per trade.
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import {
-  ArrowDown,
-  ArrowDownLeft,
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpRight,
-  Check,
-  CircleDollarSign,
-  CloudOff,
-  Copy,
-  ExternalLink,
-  FingerprintPattern,
-  History as HistoryIcon,
-  Hourglass,
-  Landmark,
-  Layers,
-  LoaderCircle,
-  Orbit as OrbitIcon,
-  Plus,
-  QrCode,
-  RefreshCw,
-  Send,
-  Undo2,
-  Wallet,
-  X,
-} from "lucide-react";
+import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
 import { ActivityLog, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
@@ -69,7 +43,7 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
   return (
     <section className="welcome-account">
       <div className="account-copy">
-        <h1>Your test portfolio</h1>
+        <h1>Your portfolio</h1>
         <div className="onboard">
           <div className="starter-funds">
             <CircleDollarSign size={27} />
@@ -77,7 +51,6 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
           </div>
           {children}
         </div>
-        <a href="#demo" className="text-link">Practice first <ArrowRight size={16} /></a>
       </div>
       <div className="account-art">
         <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
@@ -748,7 +721,7 @@ export function PortfolioSkeleton({ signedIn, bare = false, since = 0, slow = fa
       {signedIn ? body : (
         <section className="welcome-account pf-sk-welcome pf-loading">
           <div className="account-copy">
-            <h1>Your test portfolio</h1>
+            <h1>Your portfolio</h1>
             {note ? <p className="sk-note sk-row" role="status">{note}</p> : <span className="sk sk-row" />}
             <span className="sk sk-btn" />
           </div>

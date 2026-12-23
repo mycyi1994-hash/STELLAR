@@ -1,10 +1,10 @@
-// The app shell: three places in the menu (Guard, Build and the demo, whose three pages are Index,
-// Portfolio and Pool), the header, the bottom bar on phones, and the state every page shares. Prices come from Coinbase, Binance and Arbitrum, checked
+// The app shell: the menu (Trade, Portfolio, Earn, Prices), the header with the way in, the bottom bar
+// on phones, and the state every page shares. Developers is a page of its own, reached from the foot. Prices come from Coinbase, Binance and Arbitrum, checked
 // by the guard (history from web/public/history.json, the live point from the vault); balances,
 // orders, fills and your activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { CircleAlert, Code2, Check, ExternalLink, KeyRound, LayoutGrid, LoaderCircle, RefreshCw, Server, ShieldCheck } from "lucide-react";
+import { CircleAlert, Check, ExternalLink, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, Fill, Holdings, Market, NAMES, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
@@ -37,27 +37,19 @@ const Build = lazy(() => import("./Build").then((m) => ({ default: m.Build })));
 type Tab = "guard" | "build" | "market" | "portfolio" | "pool";
 /** The seven stocks from the stored history, for the waiting ticket's split (no weights: it shows dashes). */
 const archived = (h: History | null) => Object.keys(h?.prices ?? NAMES).map((symbol) => ({ symbol, weight_bps: 0 })) as unknown as Market["components"];
-const TABS: { id: Tab; label: string }[] = [
-  { id: "guard", label: "Guard" },
-  { id: "build", label: "Build" },
-  // The demo: an index on the guard, and an account to try it with.
-  { id: "market", label: "Index" },
-  { id: "portfolio", label: "Portfolio" },
-  { id: "pool", label: "Pool" },
-];
-/** The demo's three pages: one place in the menu, and a row of their own under the header. */
-const DEMO = TABS.slice(2);
-const inDemo = (t: Tab) => DEMO.some((d) => d.id === t);
-/** The menu: the guard, how to use it, and the demo built on it. */
+/** The menu: what a holder does, and the prices behind it. */
 const MENU: { id: Tab; label: string; icon: ReactNode }[] = [
-  { id: "guard", label: "Guard", icon: <ShieldCheck size={20} /> },
-  { id: "build", label: "Build", icon: <Code2 size={20} /> },
-  { id: "market", label: "Demo", icon: <LayoutGrid size={20} /> },
+  { id: "market", label: "Trade", icon: <TrendingUp size={20} /> },
+  { id: "portfolio", label: "Portfolio", icon: <Wallet size={20} /> },
+  { id: "pool", label: "Earn", icon: <Layers size={20} /> },
+  { id: "guard", label: "Prices", icon: <ShieldCheck size={20} /> },
 ];
-/** The tab a route names, read by its first part and in any case. Anything unknown opens Guard. */
+/** Every page: the menu's four, and Developers. */
+const TABS: Tab[] = [...MENU.map((t) => t.id), "build"];
+/** The page a route names, read by its first part and in any case. Anything unknown opens Trade. */
 const tabOf = (h: string): Tab => {
   const first = h.slice(1).toLowerCase().split("/")[0];
-  return TABS.some((t) => t.id === first) ? (first as Tab) : "guard";
+  return TABS.includes(first as Tab) ? (first as Tab) : "market";
 };
 /** A route that only reached its tab by that loose reading is rewritten to the tab's own, so the
  * address bar, the highlighted tab and the page agree. Guard's, Build's and Index's sub-routes are left to them. */
@@ -320,7 +312,7 @@ export function App() {
     return () => clearTimeout(t);
   }, [toast, toastHold]);
   useEffect(() => {
-    const name = TABS.find(t => t.id === tab)?.label;
+    const name = MENU.find((t) => t.id === tab)?.label ?? "Developers";
     const market = focus || (m ? `$${fmt(m.nav.nav, 8)} · sMAG7` : "Market");
     document.title = `${tab === "market" ? market : name} · Orbit7`;
   }, [m, tab, focus]);
@@ -356,16 +348,13 @@ export function App() {
   // No sign-up card while a saved account is still connecting.
   const onboard = m && g && me === null ? <Onboard onDone={started} toast={setToast} /> : null;
 
-  const menu = MENU.map((t) => {
-    const on = t.id === "market" ? inDemo(tab) : tab === t.id;
-    return (
-      <button key={t.id} aria-label={t.label} className={on ? "on" : ""} aria-current={on ? "page" : undefined} onClick={() => setTab(t.id)}>
-        {t.icon}
-        <span>{t.label}</span>
-        {t.id === "market" && h?.order && <i className="badge-dot" />}
-      </button>
-    );
-  });
+  const menu = MENU.map((t) => (
+    <button key={t.id} aria-label={t.id === "portfolio" && h?.order ? "Portfolio, open order" : t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+      {t.icon}
+      <span>{t.label}</span>
+      {t.id === "portfolio" && h?.order && <i className="badge-dot" />}
+    </button>
+  ));
 
   return (
     <div className="app" data-tab={tab}>
@@ -376,24 +365,12 @@ export function App() {
         </a>
         <nav className="tabs" aria-label="Sections">{menu}</nav>
         <div className="top-end">
-          {/* Signed out, an invisible copy of the account button keeps this cluster as wide as when
-              signed in, so the tabs do not move when the account appears (theme.css, header block). */}
-          {me === null && <span className="acct-ghost" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /><KeyRound size={15} /></span></span>}
           <ThemeToggle />
-          {me ? <AccountChip me={me} onForget={forget} /> : me === undefined && <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>}
+          {/* The way in: signed out, Connect opens Portfolio, where an account is made or a wallet connected. */}
+          {me ? <AccountChip me={me} onForget={forget} /> : me === undefined ? <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>
+            : tab !== "portfolio" && <button className="connect" onClick={() => setTab("portfolio")}>Connect</button>}
         </div>
       </header>
-
-      {inDemo(tab) && (
-        <nav className="subtabs" aria-label="Demo">
-          {DEMO.map((t) => (
-            <button key={t.id} aria-label={t.id === "portfolio" && h?.order ? "Portfolio, open order" : t.label} className={tab === t.id ? "on" : ""} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-              {t.label}
-              {t.id === "portfolio" && h?.order && <i className="badge-dot" />}
-            </button>
-          ))}
-        </nav>
-      )}
 
       {tab === "build" && <Boundary area="build"><Suspense fallback={<Skeleton page />}><Build /></Suspense></Boundary>}
       {tab === "market" && (
@@ -401,7 +378,7 @@ export function App() {
           <div className="mk-main">
             {m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now}/>
-              {notice && <GuardNotice notice={notice} practice={me === null} onOpen={() => setTab("guard")} />}
+              {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
               {me && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now}/>
             </> : <>
@@ -462,6 +439,7 @@ export function App() {
 
       <footer className="foot">
         <span>Testnet · unaudited</span>
+        <a href="#build">Developers</a>
         <a href={REPO} target="_blank" rel="noreferrer">
           GitHub <ExternalLink size={14} />
         </a>

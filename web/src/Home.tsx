@@ -1,17 +1,17 @@
-// The front page: a price nobody can fake, shown with prices that were wrong. The replay and the forge
-// ask the deployed contracts; nothing on this page is sample data.
+// The front page: what the product is, for the person who would use it. The index card reads the vault,
+// and the replay asks the deployed contracts; nothing on this page is sample data.
 import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight, Clock3, FileCode2, HandCoins, KeyRound, Landmark, Layers, Minus, Plus, ReceiptText, Scale, Signature, TestTubes } from "lucide-react";
+import { ArrowRight, HandCoins, Layers, Minus, Percent, Plus, ShieldCheck } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
 import { Boundary } from "./Boundary";
 import { Code } from "./Code";
 import { RUST } from "./snippets";
 import { ThemeToggle } from "./theme";
-import { BandArt, CheckArt, Orbits, SealArt, useInView } from "./homeArt";
+import { BandArt, CheckArt, Orbits, useInView } from "./homeArt";
 import "./home.css";
 
 const Replay = lazy(() => import("./Replay"));
-const Forge = lazy(() => import("./Forge"));
+const HomeIndex = lazy(() => import("./HomeIndex"));
 
 const REPO = "https://github.com/mycyi1994-hash/STELLAR";
 const LIMIT = `${DEPLOY.guard.max_gap_bps / 100}%`;
@@ -23,7 +23,8 @@ const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavio
 export default function Home() {
   // An account saved on this device, read from storage before the first paint (no network).
   const [back] = useState(savedAccount);
-  useEffect(() => { document.title = "Orbit7: signed stock prices for Stellar"; }, []);
+  useEffect(() => { document.title = "Orbit7: the Magnificent 7 in one token, on Stellar"; }, []);
+  const app = back ? "#portfolio" : "#market";
   return (
     <div className="home">
       <div className="home-bg" aria-hidden><Orbits /></div>
@@ -34,88 +35,66 @@ export default function Home() {
           <span>Orbit7</span>
         </a>
         <nav aria-label="Page">
-          <button onClick={() => go("how")}>How it works</button>
-          <a href="#build">Build</a>
+          <button onClick={() => go("security")}>Security</button>
+          <a href="#guard">Prices</a>
+          <a href="#build">Developers</a>
         </nav>
         <ThemeToggle />
-        <a className="home-cta sm" href={back ? "#portfolio" : "#guard"}>{back ? "Portfolio" : "Open app"} <ArrowRight size={14} /></a>
+        <a className="home-cta sm" href={app}>Launch App <ArrowRight size={14} /></a>
       </header>
 
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
-          <span className="hero-tag"><i />Stellar testnet</span>
-          <h1><span className="nowrap">Stock prices</span> <span className="nowrap"><u>even we can't fake.</u></span></h1>
-          <p className="hero-sub">A Stellar contract checks every Chainlink signature and a second source. If they disagree, there is no price.</p>
+          <span className="hero-tag"><i />Live on Stellar testnet</span>
+          <h1><span className="nowrap">The Magnificent 7,</span> <span className="nowrap"><u>in one token.</u></span></h1>
+          <p className="hero-sub">Buy seven US tech stocks as one token, borrow against it, or earn from every trade. Each price is checked on-chain, and even we can't fake it.</p>
           <div className="hero-actions">
-            <a className="home-cta" href="#build">Use it in your app <ArrowRight size={16} /></a>
-            <a className="home-ghost" href="#guard">See live prices</a>
+            <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
+            <button className="home-ghost" onClick={() => go("security")}>How prices are checked</button>
           </div>
         </div>
         <div className="hero-card-wrap">
-          <Boundary area="replay">
-            <Suspense fallback={<div className="rp rp-wait" aria-busy="true" />}><Replay /></Suspense>
+          <Boundary area="index">
+            <Suspense fallback={<div className="hi hi-loading" aria-busy="true" />}><HomeIndex /></Suspense>
           </Boundary>
         </div>
       </section>
 
-      <section className="h-facts" aria-label="The rules, in numbers">
-        <Fact icon={<Signature size={18} />}>4 of 10 signatures</Fact>
-        <Fact icon={<Scale size={18} />}>{LIMIT} largest gap</Fact>
-        <Fact icon={<Clock3 size={18} />}>24/5 market hours</Fact>
-        <Fact icon={<KeyRound size={18} />}>No admin key</Fact>
+      <section className="h-facts" aria-label="What you can do">
+        <Fact icon={<Layers size={18} />}>Seven stocks, one token</Fact>
+        <Fact icon={<HandCoins size={18} />}>Borrow against it</Fact>
+        <Fact icon={<Percent size={18} />}>Earn from every trade</Fact>
+        <Fact icon={<ShieldCheck size={18} />}>Prices checked on-chain</Fact>
       </section>
 
       <Checks />
 
-      <section className="home-sec forge-sec" id="forge">
+      <section className="home-sec replay-sec">
         <div>
-          <h2>Fake a price.</h2>
-          <p className="sec-p">Change what the nodes signed and send it to the live contract.</p>
+          <h2>A wrong price, refused.</h2>
+          <p className="sec-p">Real incidents, judged again by the live contract.</p>
         </div>
-        <Boundary area="forge">
-          <Suspense fallback={<div className="fg fg-wait" aria-busy="true" />}><Forge /></Suspense>
+        <Boundary area="replay">
+          <Suspense fallback={<div className="rp rp-wait" aria-busy="true" />}><Replay /></Suspense>
         </Boundary>
       </section>
 
       <section className="home-sec use-sec">
         <div>
-          <h2>One call.</h2>
-          <a className="home-ghost" href="#build">Build <ArrowRight size={14} /></a>
+          <h2>Building a lender? One call.</h2>
+          <a className="home-ghost" href="#build">Developers <ArrowRight size={14} /></a>
         </div>
         <Code code={RUST} lang="Rust" />
-      </section>
-
-      <section className="home-sec">
-        <h2>Three examples, all ours.</h2>
-        <div className="uses">
-          <Use href="#build/loan" icon={<HandCoins size={22} />} title="Blend pool" />
-          <Use href="#market" icon={<Layers size={22} />} title="sMAG7 index" />
-          <Use href={`${REPO}/tree/main/examples/lender`} icon={<Landmark size={22} />} title="Example lender" />
-        </div>
-      </section>
-
-      <section className="home-sec checks-sec" id="check">
-        <div className="checks-card">
-          <div className="checks-copy">
-            <h2>Check it yourself.</h2>
-          </div>
-          <div className="checks-art"><SealArt /></div>
-          <ul className="checks-list">
-            <Row icon={<ReceiptText size={18} />} title="Every price against its chain" href="#guard/proof" />
-            <Row icon={<FileCode2 size={18} />} title="Code matches the chain" href="#guard/code" />
-            <Row icon={<TestTubes size={18} />} title="What broke in tests" href="#guard/tests" />
-          </ul>
-        </div>
       </section>
 
       <Faq />
 
       <section className="home-final">
         <BandArt />
-        <h2>Put it in your contract.</h2>
+        <h2>Start with the Magnificent 7.</h2>
         <div className="hero-actions">
-          <a className="home-cta ink" href="#build">Use it in your app <ArrowRight size={16} /></a>
+          <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
         </div>
       </section>
       </main>
@@ -123,8 +102,9 @@ export default function Home() {
       <footer className="home-foot">
         <span><img src="./logo.svg" alt="" width={18} height={18} /> Orbit7 · testnet · unaudited</span>
         <nav aria-label="Links">
+          <a href="#guard">Prices</a>
+          <a href="#build">Developers</a>
           <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
-          <a href={`${REPO}/blob/main/docs/contracts.md`} target="_blank" rel="noreferrer">Contracts</a>
           <a href={`${REPO}/blob/main/SECURITY.md`} target="_blank" rel="noreferrer">Security</a>
         </nav>
       </footer>
@@ -157,7 +137,7 @@ function Checks() {
   }, [auto, seen, step]);
   const pick = (i: number) => { setAuto(false); setStep(i); };
   return (
-    <section className="home-sec how-sec" id="how" ref={ref}>
+    <section className="home-sec how-sec" id="security" ref={ref}>
       <div className="how-copy">
         <h2>Three checks, or no price.</h2>
         <ol className={`steps ${auto && seen ? "auto" : ""}`}>
@@ -170,6 +150,7 @@ function Checks() {
             </li>
           ))}
         </ol>
+        <a className="home-ghost" href="#guard/proof">Check it yourself <ArrowRight size={14} /></a>
       </div>
       <div className="stage">
         <div className="stage-top">
@@ -181,26 +162,12 @@ function Checks() {
   );
 }
 
-function Use({ icon, title, href }: { icon: ReactNode; title: string; href: string }) {
-  const ext = href.startsWith("http");
-  return (
-    <a className="use-card" href={href} {...(ext ? { target: "_blank", rel: "noreferrer" } : {})}>
-      <span className="use-ico">{icon}</span>
-      <h3>{title}</h3>
-      <i>{ext ? <ArrowUpRight size={18} /> : <ArrowRight size={18} />}</i>
-    </a>
-  );
-}
-
-function Row({ icon, title, href }: { icon: ReactNode; title: string; href: string }) {
-  return <li><a className="check-row" href={href}><span className="check-ico">{icon}</span><b>{title}</b><ArrowRight size={14} /></a></li>;
-}
-
 const FAQ: [string, string][] = [
+  ["Do I own the shares?", "No. sMAG7 is a synthetic token: a pool of USDC pays what the seven stocks gain or lose."],
   ["Can you change a price?", "Not on our own word. A price needs the signatures of Chainlink's nodes; our keys can only hold one back."],
-  ["What if the nodes sign a wrong price?", "It has happened: the replay above shows two. A second source must agree, or there is no price."],
-  ["What is the second source?", "In New York hours, Chainlink's second feed and Binance. Outside them, Binance alone."],
-  ["When is there no price?", "Weekends, holidays, halts, and whenever the sources disagree."],
+  ["When can I trade?", "Sunday 20:00 to Friday 20:00 New York, holidays aside. Outside those hours an order waits."],
+  ["What does it cost?", `${(DEPLOY.config.fee_bps / 100).toFixed(2)}% a trade. Network fees are paid for you.`],
+  ["Is it audited?", "No. It runs on Stellar testnet with test USDC, and the code is open."],
   ["Which stocks?", `${DEPLOY.config.components.join(", ")}.`],
 ];
 

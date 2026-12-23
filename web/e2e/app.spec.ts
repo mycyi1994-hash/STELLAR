@@ -90,12 +90,8 @@ async function navInfo() {
 const TRADE = process.env.E2E_TRADE !== "0";
 const TRADE_SKIP = "E2E_TRADE=0: no orders on the shared testnet vault";
 
-/** The menu has three places: Guard, Build and the demo, whose pages have a row of their own. */
-const tab = async (page: Page, name: string) => {
-  if (name === "Guard" || name === "Build") return page.click(`.tabs button:has-text("${name}")`);
-  if (!(await page.locator(".subtabs").count())) await page.click('.tabs button:has-text("Demo")');
-  await page.click(`.subtabs button:has-text("${name}")`);
-};
+/** The menu: Trade, Portfolio, Earn, Prices. */
+const tab = (page: Page, name: string) => page.click(`.tabs button:has-text("${name}")`);
 
 test("every tab renders from the contracts", async ({ page }) => {
   const errors = watchErrors(page);
@@ -117,7 +113,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.getByRole("button", { name: "Back to sMAG7" }).click();
   await expect(page.locator(".source-compare")).toHaveCount(0);
 
-  await tab(page, "Guard");
+  await tab(page, "Prices");
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
   await expect(page.locator(".gaps.prices .gap-row span").first()).toHaveText(/^\$\d/, { timeout: 30_000 });
   await expect(page.locator(".hero-word")).toBeVisible();
@@ -133,10 +129,17 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.locator("#g-proof").scrollIntoViewIfNeeded();
   await expect(page.locator("#g-proof [role=status]")).toContainText(/^(\d+)\/\1 match Chainlink/, { timeout: 60_000 });
   await expect(page.locator(".ev-list li")).toHaveCount(9);
+  // One cent more than what the nodes signed: the feed contract says so, not this page.
+  const forge = page.locator(".gd-forge .fg");
+  await forge.getByRole("button", { name: /As signed/ }).click();
+  await expect(forge.locator(".rp-verdict b")).toHaveText("Accepted", { timeout: 30_000 });
+  await forge.getByRole("button", { name: /One cent more/ }).click();
+  await expect(forge.locator(".rp-verdict")).toContainText("the nodes did not sign this price", { timeout: 30_000 });
   await page.click(".gd-back");
   await expect(page.locator(".gd-proofs")).toHaveCount(0);
 
-  await tab(page, "Build");
+  // Developers is a page of its own, reached from the foot of every page.
+  await page.click('footer.foot a:has-text("Developers")');
   await expect(page.locator(".code")).toHaveCount(3);
   // The strict guard first: what a lender with real money asks.
   await expect(page.locator(".bd-id code").first()).toHaveText(deploy.contracts.strictGuard);
@@ -150,7 +153,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator("#b-loan .bd-price")).toHaveText(/^(Price now · \$\d|No price now · Blend will refuse)/);
   await expect(page.locator("#b-loan a.text-link")).toHaveAttribute("href", new RegExp(blend.strict.pool + "$"));
 
-  await tab(page, "Pool");
+  await tab(page, "Earn");
   await expect(page.locator(".pl-bar[role=meter]")).toBeVisible();
 
   await tab(page, "Portfolio");
@@ -341,9 +344,9 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   expect(errors).toEqual([]);
 });
 
-// The menu is three places and nothing else: the name, Guard, Build, Demo, and the theme. The demo's
-// three pages have a row of their own. Nothing may stand outside the header at any desktop width.
-test("the menu has three places, and the header's contents stay inside it at every desktop width", async ({ page }) => {
+// The menu is what a holder does and the prices behind it; the way in is one button. Nothing may stand
+// outside the header at any desktop width.
+test("the menu is the product's, and the header's contents stay inside it at every desktop width", async ({ page }) => {
   const fits = () =>
     page.evaluate(() => {
       const top = document.querySelector("header.top");
@@ -354,19 +357,21 @@ test("the menu has three places, and the header's contents stay inside it at eve
     });
   for (const width of [901, 980, 1080, 1160, 1280, 1440]) {
     await page.setViewportSize({ width, height: 700 });
-    await page.goto("./#build");
-    await expect(page.locator(".tabs button")).toHaveText(["Guard", "Build", "Demo"]);
-    await expect(page.locator(".tabs button.on")).toHaveText("Build");
-    await expect(page.locator(".subtabs")).toHaveCount(0);
+    await page.goto("./#market");
+    await expect(page.locator(".tabs button")).toHaveText(["Trade", "Portfolio", "Earn", "Prices"]);
+    await expect(page.locator(".tabs button.on")).toHaveText("Trade");
+    await expect(page.locator("header.top .connect")).toBeVisible();
     await expect.poll(fits, `${width}px`).toEqual({ inside: true, page: true });
   }
-  await page.click('.tabs button:has-text("Demo")');
-  await expect(page.locator(".subtabs button")).toHaveText(["Index", "Portfolio", "Pool"]);
-  await expect(page.locator(".subtabs button.on")).toHaveText("Index");
-  await expect(page.locator(".tabs button.on")).toHaveText("Demo");
-  await page.click('.subtabs button:has-text("Pool")');
+  // Nothing in the app is called a demo, a test account or practice.
+  await expect(page.locator(".app")).not.toContainText(/\bdemo\b|test account|practice/i);
+  // Connect opens the page where an account is made or a wallet connected.
+  await page.click("header.top .connect");
+  await expect(page).toHaveURL(/#portfolio$/);
+  await expect(page.locator(".onboard .cta")).toHaveText("Continue with passkey");
+  await expect(page.locator(".alt-accounts button")).toHaveText(["Connect wallet"]);
+  await page.click('.tabs button:has-text("Earn")');
   await expect(page).toHaveURL(/#pool$/);
-  await expect(page.locator(".tabs button.on")).toHaveText("Demo");
 });
 
 test("the theme follows the system until the viewer picks one", async ({ page }) => {
@@ -386,7 +391,8 @@ test("the theme follows the system until the viewer picks one", async ({ page })
 test("a test key is created only after a confirmation", async ({ page }) => {
   let funded = false;
   await page.route("https://friendbot.stellar.org/**", (route) => { funded = true; return route.abort(); });
-  await page.goto("./#market");
+  // A key kept in the browser is a developer's tool: it shows only with ?dev in the address.
+  await page.goto("./?dev#market");
   const link = page.locator('.alt-accounts button:has-text("Test key")');
   await link.click({ timeout: 60_000 });
   const ask = page.getByRole("group", { name: "Create a test key?" });
@@ -397,10 +403,14 @@ test("a test key is created only after a confirmation", async ({ page }) => {
   expect(funded).toBe(false);
 });
 
-test("home page: a real incident is refused, a changed report too, and the way into the app", async ({ page }) => {
+test("home page: the index live, a real incident refused, and the way into the app", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./");
-  await expect(page.locator(".h-hero h1")).toContainText("even we can't fake");
+  await expect(page.locator(".h-hero h1")).toContainText("in one token");
+  // The card reads the vault: a price, the week's line and the seven stocks.
+  await expect(page.locator(".hi strong")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 60_000 });
+  await expect(page.locator(".hi-stocks li")).toHaveCount(7);
+  await expect(page.locator(".hi-line")).toBeVisible();
   // The wrong price of 20 October, asked of the contract on testnet.
   const replay = page.locator(".rp");
   await expect(replay.locator(".rp-verdict b")).toHaveText("Refused", { timeout: 60_000 });
@@ -409,17 +419,12 @@ test("home page: a real incident is refused, a changed report too, and the way i
   await expect(replay.locator(".rp-verdict.yes")).toBeVisible({ timeout: 30_000 });
   await replay.getByRole("button", { name: "Weekend" }).click();
   await expect(replay.locator(".rp-verdict.no")).toBeVisible({ timeout: 30_000 });
-  // One cent more than what the nodes signed.
-  const forge = page.locator(".fg");
-  await forge.getByRole("button", { name: /As signed/ }).click();
-  await expect(forge.locator(".rp-verdict b")).toHaveText("Accepted", { timeout: 30_000 });
-  await forge.getByRole("button", { name: /One cent more/ }).click();
-  await expect(forge.locator(".rp-verdict")).toContainText("the nodes did not sign this price", { timeout: 30_000 });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await page.click('.home-top button[aria-label="Dark theme"]');
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  await page.click('.h-hero a:has-text("See live prices")');
-  await expect(page.locator(".hero-word")).toBeVisible({ timeout: 60_000 });
+  await page.click('.h-hero a:has-text("Launch App")');
+  await expect(page.locator(".tabs button.on")).toHaveText("Trade");
+  await expect(page.locator(".stocks:not(.archive-stocks) .stock")).toHaveCount(7, { timeout: 60_000 });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(errors).toEqual([]);
 });

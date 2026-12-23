@@ -1,8 +1,8 @@
 // The Guard tab: whether a lending app gets prices now, and if not, why. The verdict and the checks
 // behind it, each stock's gap, the market calendar read from the MarketClock contract, the gap over
 // time with the closed hours shaded, the guard tested on-chain, and the evidence (Evidence.tsx).
-import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, FlaskConical, History as HistoryIcon, Hourglass, Minus, Moon, Pause, Scale, ShieldCheck, Undo2, X } from "lucide-react";
+import { ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, FileSignature, FlaskConical, History as HistoryIcon, Hourglass, Minus, Moon, Pause, Scale, ShieldCheck, Undo2, X } from "lucide-react";
 import { DEPLOY, Market, NAMES, fmt, readSessions, txUrl } from "./chain";
 import scenarios from "../../deployments/scenarios-testnet.json";
 import { Guard, History, RANGES, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, until, useNarrow } from "./lib";
@@ -13,6 +13,8 @@ import { GapChart, GapScale } from "./guardChart";
 import { BlendPool } from "./blend";
 import { MoreGuards, RelayerRecord } from "./moreGuards";
 import { Evidence } from "./Evidence";
+
+const Forge = lazy(() => import("./Forge"));
 import ERRORS from "./guardErrors";
 
 const MAX_AGE = DEPLOY.guard.max_age;
@@ -89,6 +91,7 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
   if (at) return (
     <div className="guard-tab gd-proofs" ref={ref}>
       <ProofHead />
+      <ForgeCard />
       <BlendPool />
       <MoreGuards />
       <GapHistory hist={hist} now={now} live={maxGap(m) === null ? null : maxGap(m)! / 100} />
@@ -106,6 +109,16 @@ export function GuardTab({ m, g, hist, now }: { m: Market; g: Guard; hist: Histo
         <Calendar hist={hist} now={now} />
       </div>
     </div>
+  );
+}
+
+/** Change what the nodes signed and send it to the live contract: it answers, not this page. */
+function ForgeCard() {
+  return (
+    <section className="card gd-forge" id="g-forge">
+      <Head icon={<FileSignature size={18} />} title="Fake a price" />
+      <Suspense fallback={<div className="fg fg-wait" aria-busy="true" />}><Forge /></Suspense>
+    </section>
   );
 }
 
@@ -167,6 +180,7 @@ export function GuardSkeleton({ hist = null, now: given }: { hist?: History | nu
       {at ? (
         <div className="guard-tab gd-proofs gd-loading" ref={ref}>
           <ProofHead />
+          <ForgeCard />
           <BlendPool />
           <MoreGuards />
           <GapHistory hist={null} now={now} live={null} />

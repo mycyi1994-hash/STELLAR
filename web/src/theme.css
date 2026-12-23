@@ -172,19 +172,10 @@ html { color-scheme: dark; }
 .chart .shade-bg { fill: color-mix(in srgb, var(--muted) 5%, transparent); }
 .chart .shade-ln { stroke: color-mix(in srgb, var(--muted) 24%, transparent); }
 
-/* ---------- header: the tabs stay put when the account button appears ----------
-   App.tsx groups the right side in .top-end. Signed out, .acct-ghost (an invisible copy of the
-   account button) holds the account's place at the start of that group, so the group is as wide as
-   when signed in and the centred tabs do not shift. Gaps and icons no longer depend on sign-in or tab. */
+/* ---------- header: the right side (theme, then Connect or the account) is one group ---------- */
 .app .top-end { display: flex; align-items: center; gap: inherit; min-width: 0; }
-.app .top-end .acct-ghost { display: inline-flex; visibility: hidden; pointer-events: none; }
 @media (min-width: 901px) {
   .app .top, .app .top:has(.acct) { gap: 10px; }
-
-}
-@media (max-width: 900px) {
-  /* phones: the tabs live in the bottom bar, so nothing needs reserving */
-  .app .top-end .acct-ghost { display: none; }
 }
 /* The logo and the Orbit7 wordmark show in every state. What gives way on a narrow screen is the
    theme switch, which keeps only the button that changes the theme. Same rules signed in and out. */

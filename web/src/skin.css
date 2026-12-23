@@ -15,7 +15,7 @@
     radial-gradient(60% 50% at 88% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
     radial-gradient(var(--grid) 1px, transparent 1.5px) 0 0 / 24px 24px; }
 
-/* ---------- the menu: three places ---------- */
+/* ---------- the menu ---------- */
 .app .top { border-bottom-color: var(--hair); }
 .app .brand { letter-spacing: -.03em; }
 :root .app .tabs { margin: 0 auto; padding: 0; gap: 28px; border: 0; background: none; box-shadow: none; }
@@ -26,12 +26,9 @@
 :root .app .tabs button.on, :root[data-theme="light"] .app .tabs button.on { color: var(--text); background: none; box-shadow: none; border: 0; }
 :root .app .tabs button.on::after { transform: scaleX(1); }
 .app .tabs button .badge-dot { position: static; margin-left: 6px; }
-/* the demo's three pages, in a well of their own */
-.app .subtabs { display: flex; width: max-content; max-width: 100%; margin: 0 auto 28px; padding: 4px; gap: 2px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--hair); }
-.app .subtabs button { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
-.app .subtabs button:hover { color: var(--text); background: none; }
-.app .subtabs button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f, 0 0 0 1px var(--hair); }
-.app .subtabs .badge-dot { position: static; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+/* the way in */
+.app .connect { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--cta); color: var(--cta-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 8px 24px -6px var(--cta-shadow); }
+.app .connect:hover { background: color-mix(in srgb, var(--cta) 90%, #000); }
 :root .app .tabbar button.on { color: var(--accent-ink); }
 
 /* ---------- panels ---------- */
@@ -70,6 +67,7 @@
 :root .app[data-tab="guard"] .gd-proofs .gd-head { display: flex; align-items: center; gap: 14px; }
 :root .app[data-tab="guard"] .gd-back { display: grid; place-content: center; width: 44px; height: 44px; flex: none; border-radius: 50%; color: var(--text); background: var(--panel); box-shadow: 0 0 0 1px var(--edge); }
 :root .app[data-tab="guard"] .gd-back:hover { box-shadow: 0 0 0 1px var(--text); }
+:root .app[data-tab="guard"] .gd-forge .fg { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 :root .app[data-tab="guard"] .ev-sum { margin: 0 0 12px; font-size: 15px; color: var(--text); }
 
 /* ---------- Build ---------- */
@@ -95,8 +93,6 @@
 :root .app .welcome-account .account-copy h1 { font-size: clamp(32px, 3.4vw, 46px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; }
 
 @media (max-width: 900px) {
-  .app .subtabs { margin-bottom: 18px; }
-  .app .subtabs button { padding: 0 16px; }
   :root .app[data-tab="guard"] .guard-tab .card.gd-hero { padding: 24px 20px; border-radius: 22px; }
   :root .app[data-tab="market"] .mk-hero { padding: 20px 20px 16px; border-radius: 22px; }
   :root .app[data-tab="pool"] .pl-card.pl-earn, :root .app[data-tab="portfolio"] .card.worth { padding: 24px 20px; border-radius: 22px; }

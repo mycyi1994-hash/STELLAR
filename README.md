@@ -2,7 +2,9 @@
 
 US stock prices for lenders and vaults on Stellar. The contract takes a price only with the signatures of Chainlink's own nodes, checks it against a second source, and gives none while the market is shut.
 
-![The replay on the front page: Chainlink's nodes signed Tesla at $367.63, Binance said $380.35, and the contract refuses the price](docs/replay.png)
+The app on top of it is **sMAG7**: the Magnificent 7 in one token, to buy, to borrow against on Blend, and to provide liquidity for.
+
+![The replay: Chainlink's nodes signed Tesla at $367.63, Binance said $380.35, and the contract refuses the price](docs/replay.png)
 
 - **SignedFeed** recovers the node signatures of a Chainlink report on Soroban: at least 4 of the feed's 10 nodes must have signed it. Anyone can post one. Nobody can make one up. When Chainlink replaces its nodes, the old ones' signatures prove the new list ([the one exception](SECURITY.md#who-can-do-what)).
 - **PriceGuard** gives the price only if the market is open and trading, the price is current, a second source is within 1%, none is over 2% away, and USDC is worth a dollar. Otherwise it gives the reason.
@@ -23,10 +25,10 @@ npm run moments
 
 | | Do this | What you see |
 | --- | --- | --- |
-| 30 s | Open the [app](https://mycyi1994-hash.github.io/STELLAR/) | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
-| 30 s | On the same page, **Fake a price** | The same report with one cent added: the nodes did not sign that |
-| 1 min | [Guard → Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/proof) | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
-| 1 min | [Build → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) | A throwaway test account asks the Blend pool on the strict guard for a loan. Outside regular New York hours Blend refuses, with the guard's reason; with a price it lends and the account pays back ([what has been seen](docs/blend.md#at-the-strict-guards-price)) |
+| 30 s | Open the [front page](https://mycyi1994-hash.github.io/STELLAR/), at **A wrong price, refused** | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
+| 30 s | [Prices → Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/proof), **Fake a price** | The same report with one cent added: the nodes did not sign that |
+| 1 min | On the same page, **Compare with Chainlink** | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
+| 1 min | [Developers → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) | A throwaway test account asks the Blend pool on the strict guard for a loan. Outside regular New York hours Blend refuses, with the guard's reason; with a price it lends and the account pays back ([what has been seen](docs/blend.md#at-the-strict-guards-price)) |
 | 2 min | [Practice](https://mycyi1994-hash.github.io/STELLAR/#demo) | Buy, borrow, repay and sell with pretend money. Nothing is sent, no wallet |
 | 1 min | `npm ci && npm run moments` | Nine real moments, each judged by the contract with the signatures of that day |
 | 2 min | `npm run demo`, while the market is open | A new testnet account buys and sells $100 of the demo index, with a link for every transaction |
@@ -86,7 +88,7 @@ Every key and every known limit: [SECURITY.md](SECURITY.md).
 
 Builders who lend against tokenized stocks on Soroban, or price them. DTCC expects its tokenized assets on Stellar in the first half of 2027. [Market, and why the price stops at weekends](docs/market.md).
 
-The app's menu has three places. **Guard** and **Build** are for lenders and builders: the live answer, the contracts, and a loan on the strict guard's pool that you can run. **Demo** is an app built on the guard, with three pages (Index, Portfolio and Pool), to show what a lender's own users would see; its loans are on the 24/5 pool.
+The app's menu is **Trade**, **Portfolio**, **Earn** and **Prices**: buy and sell sMAG7, see and borrow against what you hold, provide liquidity, and read what the guard answers now. **Developers**, at the foot of every page, has the contracts, the SDK and a loan on the strict guard's pool that you can run. The app's own loans are on the 24/5 pool. An account is a passkey or a Stellar wallet; on testnet it starts with 1,000 test USDC.
 
 Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends against a stock token, and [sMAG7](docs/smag7.md), a synthetic index of seven stocks. sMAG7 is not shares and its liquidity providers are not hedged.
 

@@ -63,7 +63,7 @@ export function Build() {
   return (
     <main className="view bd">
       <header className="gd-head">
-        <h1>Build</h1>
+        <h1>Developers</h1>
       </header>
 
       <section className="bd-step">

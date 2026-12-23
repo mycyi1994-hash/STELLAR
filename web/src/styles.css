@@ -288,7 +288,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
   .tabs { display: none; }
   .proof { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .proof b { font-size: 12px; overflow-wrap: anywhere; }
-  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--tabbar-bg); backdrop-filter: blur(12px); border-top: 1px solid var(--tabbar-line); }
+  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--tabbar-bg); backdrop-filter: blur(12px); border-top: 1px solid var(--tabbar-line); }
   .tabbar button { position: relative; display: grid; justify-items: center; gap: 3px; padding: 6px 0; border: 0; background: none; color: var(--muted); font-size: 11px; font-weight: 700; }
   .tabbar button.on { color: var(--yellow); }
   .tabbar .badge-dot { position: absolute; top: 4px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); animation: pulse-y 1.4s infinite; }

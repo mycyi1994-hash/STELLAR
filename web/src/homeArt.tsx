@@ -1,5 +1,5 @@
-// The front page's own drawings: the orbits behind the hero, the three checks on a dark stage, and
-// the two smaller marks. Line art only, drawn from the product's subject (nodes that sign, two
+// The front page's own drawings: the orbits behind the hero, the three checks on the stage, and the
+// lines of the last panel. Line art only, drawn from the product's subject (nodes that sign, two
 // sources that agree, a market's week). No sample prices: a drawing shows how a check works, and the
 // numbers on the page come from the contracts.
 import { useEffect, useRef, useState } from "react";
@@ -193,29 +193,6 @@ function Session() {
         <circle cx={x0 + 2 * (w + gap) + 30} cy={y - 46} r={5} />
       </g>
     </g>
-  );
-}
-
-/** Beside "Check it yourself": a seal on three rings. */
-export function SealArt() {
-  return (
-    <svg className="seal-art" viewBox="0 0 420 300" aria-hidden>
-      <defs>
-        <radialGradient id="seal-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="var(--art)" stopOpacity=".28" />
-          <stop offset="1" stopColor="var(--art)" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx={210} cy={150} r={150} fill="url(#seal-glow)" />
-      <circle cx={210} cy={150} r={132} className="art-ring dash" />
-      <circle cx={210} cy={150} r={98} className="art-ring" />
-      <circle cx={210} cy={150} r={64} className="art-ring dash" />
-      <path d="M210 96 l42 15 v36 c0 30 -18 50 -42 60 c-24 -10 -42 -30 -42 -60 v-36 z" className="art-shield" />
-      <path d="M192 151 l13 13 l25 -28" className="art-check" />
-      <circle cx={342} cy={150} r={5} className="art-dot" />
-      <circle cx={139} cy={82} r={4} className="art-dot" />
-      <circle cx={154} cy={236} r={4} className="art-dot" />
-    </svg>
   );
 }
 

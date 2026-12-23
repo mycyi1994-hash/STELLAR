@@ -15,7 +15,9 @@ export type Intent = { create: boolean; amount: number; at: number };
 export const passkeys = () =>
   typeof window !== "undefined" && !!window.PublicKeyCredential && window.isSecureContext &&
   !/^(?:\d+\.){3}\d+$/.test(window.location.hostname) && !window.location.hostname.includes(":");
-export const createLabel = () => (passkeys() ? "Create test account" : "Create local test account");
+export const createLabel = () => (passkeys() ? "Continue with passkey" : "Create account");
+/** Developer tools (an account whose key lives in this browser) show only with `?dev` in the address. */
+export const devTools = () => typeof location !== "undefined" && new URLSearchParams(location.search).has("dev");
 
 export function saveIntent(create: boolean, amount: number) {
   try {

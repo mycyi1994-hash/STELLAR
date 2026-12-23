@@ -9,7 +9,7 @@ import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
 import { cancelLocked, isClosed, nyTime, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
 import { Fan } from "./viz";
-import { createLabel, useHandover } from "./handover";
+import { createLabel, devTools, useHandover } from "./handover";
 
 /* ---------- notifications ---------- */
 export function askToNotify() {
@@ -80,9 +80,9 @@ export function Onboard({ onDone, toast }: { onDone: (a: Account) => void; toast
   ) : (
     <div className="alt-accounts">
       <button className="link" onClick={() => go("wallet")}>
-        <Wallet size={15} /> Wallet
+        <Wallet size={15} /> Connect wallet
       </button>
-      {passkeys && (
+      {passkeys && devTools() && (
         <button className="link" ref={keyLink} onClick={() => setAsking(true)} title="A testnet key kept in this browser">
           <KeyRound size={15} /> Test key
         </button>
