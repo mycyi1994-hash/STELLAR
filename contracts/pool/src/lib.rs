@@ -13,10 +13,17 @@
 //!   answers only while the price guard has a price). While the feed has a price: no trade executes
 //!   further than `band_bps` on the wrong side of it, and a trade on the profitable side of it pays
 //!   `capture_bps` of the difference to the bin's providers on top of the fee, so most of what an
-//!   arbitrageur would take after a gap stays with them. While the feed has none (the market is
-//!   closed, or its sources disagree) the pool still trades, at `closed_fee_bps`.
+//!   arbitrageur would take after a gap stays with them.
+//! - **The clock beside the feed.** A feed with no price is the ordinary state of a closed market,
+//!   and then the pool still trades, at `closed_fee_bps`. Whether the market is closed is asked of a
+//!   market clock, directly, in a call whose failure fails the trade. While the clock says the
+//!   market is open, no price is no trade (`NoPrice`): the guard refuses the prices, the feed
+//!   failed, or a caller wrapped the trade in so many contracts that the feed could not ask its own
+//!   sources (Soroban's call stack has a limit, and a feed that never fails answers "none" when it
+//!   is hit). None of those is a reason to trade as if nobody were looking. So the first trade
+//!   after a weekend meets the feed's new price, and the gap's share is taken.
 //!
-//! No admin, no pause, no upgrade. Unaudited.
+//! Both tokens have 7 decimals, as Stellar's assets do. No admin, no pause, no upgrade. Unaudited.
 #![no_std]
 
 #[cfg(test)]
@@ -36,6 +43,10 @@ const MILLION: i128 = 1_000_000;
 /// Bins are numbered from `-MAX_ID` to `MAX_ID`. With the widest step this is a price range of
 /// about 7x either way, which keeps every power inside an i128.
 pub const MAX_ID: i32 = 1_000;
+/// The decimals of both tokens: Stellar's assets', and Orbit7's.
+pub const DECIMALS: u32 = 7;
+/// A feed price above this (a trillion dollars a token, times `SCALE`) is not a price.
+pub const MAX_FEED_PRICE: i128 = 1_000_000_000_000 * SCALE;
 /// The widest bin: 0.20%.
 pub const MAX_STEP_BPS: u32 = 20;
 /// No fee takes more than half of what comes in.
@@ -80,6 +91,8 @@ pub enum Error {
     Overflow = 10,
     /// The position would spread over more than `MAX_POSITION` bins.
     TooManyBins = 11,
+    /// The market is open and the feed has no price to trade against.
+    NoPrice = 12,
 }
 
 #[contracttype]
@@ -91,6 +104,9 @@ pub struct Config {
     pub token_y: Address,
     /// A SEP-40 feed that prices `token_x` in dollars.
     pub feed: Address,
+    /// The market clock the feed's prices follow (`status().state` is 0 while the market is open):
+    /// while it is open, a feed with no price stops trading instead of making it cheaper.
+    pub clock: Address,
     /// The width of a bin, in basis points: 10 is 0.10%.
     pub bin_step_bps: u32,
     /// The price of bin 0, in dollars per token with 7 decimals.
@@ -227,6 +243,24 @@ pub trait Feed {
     fn decimals(env: Env) -> u32;
 }
 
+/// `MarketClock::status`, field for field.
+#[contracttype]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MarketStatus {
+    pub state: u32,
+    pub stretch_open: u64,
+    pub closes_at: u64,
+    pub next_open: u64,
+    pub regular_open: u64,
+    pub last_regular_open: u64,
+}
+
+/// The one question the pool asks its clock.
+#[contractclient(name = "ClockClient")]
+pub trait Clock {
+    fn status(env: Env) -> MarketStatus;
+}
+
 #[contractevent]
 pub struct Added {
     #[topic]
@@ -312,22 +346,15 @@ fn growth(env: &Env, step_bps: u32, n: u32) -> i128 {
     out
 }
 
-/// A dollar price with 7 decimals as the pool's own: smallest dollar units per smallest token unit,
-/// times `SCALE`.
-fn raw_price(env: &Env, price: i128, price_decimals: u32, u: &Units) -> i128 {
-    // price x 10^(18 - price_decimals) x 10^y / 10^x
-    let up = 18 + u.y;
-    let down = price_decimals + u.x;
-    if up >= down {
-        mul(env, price, pow10(env, up - down))
-    } else {
-        price / pow10(env, down - up)
-    }
+/// A dollar price with 7 decimals as the pool's own: dollar units per token unit, times `SCALE`.
+/// Both tokens have 7 decimals, so that is the price with eleven more.
+fn raw_price(env: &Env, price: i128) -> i128 {
+    mul(env, price, pow10(env, 18 - DECIMALS))
 }
 
 /// The price of bin `id`, times `SCALE`.
-fn price_of(env: &Env, cfg: &Config, u: &Units, id: i32) -> i128 {
-    let base = raw_price(env, cfg.base_price, 7, u);
+fn price_of(env: &Env, cfg: &Config, id: i32) -> i128 {
+    let base = raw_price(env, cfg.base_price);
     // The growth factor with twelve decimals, so that neither product leaves an i128.
     let g = growth(env, cfg.bin_step_bps, id.unsigned_abs()) / MILLION;
     let p = if id >= 0 {
@@ -462,14 +489,29 @@ fn save_position(env: &Env, user: &Address, p: &Map<i32, i128>) {
 
 /* ---------- the feed ---------- */
 
-/// The feed's price in the pool's unit, or None when it has none to give. A feed that fails is
-/// a feed with no price: the pool goes on at the closed fee.
+/// The feed's price in the pool's unit, or None when it has none to give: it answers none, it
+/// fails, or its number is not positive or too large to be a price.
 fn feed_price(env: &Env, cfg: &Config, u: &Units) -> Option<i128> {
     let feed = FeedClient::new(env, &cfg.feed);
     match feed.try_lastprice(&Asset::Stellar(cfg.token_x.clone())) {
-        Ok(Ok(Some(p))) if p.price > 0 => Some(raw_price(env, p.price, u.feed, u)),
+        Ok(Ok(Some(p))) if p.price > 0 => {
+            // price x 10^(18 - its decimals): both tokens have the same decimals.
+            let scale = 10i128.checked_pow(18u32.saturating_sub(u.feed))?;
+            p.price.checked_mul(scale).filter(|g| *g <= MAX_FEED_PRICE)
+        }
         _ => None,
     }
+}
+
+/// The price a trade is measured against: the feed's, or None while the market is closed. With no
+/// price while the clock says the market is open there is no trade. The clock is asked directly,
+/// so a call that cannot reach it fails the trade.
+fn anchor(env: &Env, cfg: &Config, u: &Units) -> Option<i128> {
+    let price = feed_price(env, cfg, u);
+    if price.is_none() && ClockClient::new(env, &cfg.clock).status().state == 0 {
+        fail(env, Error::NoPrice);
+    }
+    price
 }
 
 /// The fee, in parts per million of what comes in, for a trade executing at `price` in a bin.
@@ -505,7 +547,7 @@ fn trade(env: &Env, cfg: &Config, u: &Units, book: &mut Book, buy: bool, amount_
     if amount_in <= 0 {
         fail(env, Error::InvalidAmount);
     }
-    let feed = feed_price(env, cfg, u);
+    let feed = anchor(env, cfg, u);
     let mut id = active(env);
     let mut left = amount_in;
     let mut out = 0i128;
@@ -524,7 +566,7 @@ fn trade(env: &Env, cfg: &Config, u: &Units, book: &mut Book, buy: bool, amount_
             id += if buy { 1 } else { -1 };
             continue;
         }
-        let price = price_of(env, cfg, u, id);
+        let price = price_of(env, cfg, id);
         let rate = fee_ppm(env, cfg, feed, price, buy);
         // What must come in, before the fee, to take everything the bin can give.
         let full_net = if buy {
@@ -608,15 +650,19 @@ impl BinPool {
             y: token::Client::new(&env, &cfg.token_y).decimals(),
             feed: FeedClient::new(&env, &cfg.feed).decimals(),
         };
-        if u.x > 18 || u.y > 18 || u.feed > 18 {
+        // Stellar's assets have 7 decimals, and so do Orbit7's tokens: the arithmetic is checked
+        // for those and takes no others.
+        if u.x != DECIMALS || u.y != DECIMALS || u.feed > 18 {
             fail(&env, Error::InvalidConfig);
         }
+        // The clock must answer now: it is asked on every trade that finds no price.
+        ClockClient::new(&env, &cfg.clock).status();
         env.storage().instance().set(&Key::Config, &cfg);
         env.storage().instance().set(&Key::Units, &u);
         env.storage().instance().set(&Key::Active, &active);
         // Both ends of the range must be prices the pool can compute.
-        price_of(&env, &cfg, &u, MAX_ID);
-        price_of(&env, &cfg, &u, -MAX_ID);
+        price_of(&env, &cfg, MAX_ID);
+        price_of(&env, &cfg, -MAX_ID);
     }
 
     /// Provide liquidity. Each offer names a bin and the most of each token to put there; what the
@@ -630,7 +676,6 @@ impl BinPool {
             fail(&env, Error::InvalidAmount);
         }
         let cfg = config(&env);
-        let u = units(&env);
         let act = active(&env);
         let mut book = Book::new(&env);
         let mut pos = position(&env, &user);
@@ -645,7 +690,7 @@ impl BinPool {
                 if (o.id > act && o.y > 0) || (o.id < act && o.x > 0) {
                     fail(&env, Error::WrongSide);
                 }
-                let price = price_of(&env, &cfg, &u, o.id);
+                let price = price_of(&env, &cfg, o.id);
                 (o.x, o.y, add(&env, mul_div(&env, o.x, price, SCALE), o.y))
             } else {
                 // In the bin's own mix: the smaller of the two shares the offer would buy.
@@ -663,7 +708,7 @@ impl BinPool {
                     (Some(a), Some(b)) => a.min(b),
                     (Some(a), None) => a,
                     (None, Some(b)) => b,
-                    (None, None) => fail(&env, Error::TooSmall),
+                    (None, None) => 0,
                 };
                 (
                     mul_div_up(&env, minted, bin.x, bin.shares),
@@ -671,8 +716,10 @@ impl BinPool {
                     minted,
                 )
             };
+            // Less than one share of this bin: nothing of the offer is taken, and the other bins
+            // of the call are not held up by it.
             if minted <= 0 {
-                fail(&env, Error::TooSmall);
+                continue;
             }
             bin.x = add(&env, bin.x, dx);
             bin.y = add(&env, bin.y, dy);
@@ -684,6 +731,10 @@ impl BinPool {
         }
         if pos.len() > MAX_POSITION {
             fail(&env, Error::TooManyBins);
+        }
+        // No offer was a share of its bin.
+        if in_x == 0 && in_y == 0 {
+            fail(&env, Error::TooSmall);
         }
         let here = env.current_contract_address();
         if in_x > 0 {
@@ -828,7 +879,7 @@ impl BinPool {
         let t = totals(&env);
         Info {
             active: act,
-            price: price_of(&env, &cfg, &u, act),
+            price: price_of(&env, &cfg, act),
             feed_price: feed_price(&env, &cfg, &u).unwrap_or(0),
             x: t.x,
             y: t.y,
@@ -843,14 +894,13 @@ impl BinPool {
             fail(&env, Error::InvalidAmount);
         }
         let cfg = config(&env);
-        let u = units(&env);
         let mut book = Book::new(&env);
         let mut out = Vec::new(&env);
         for id in from..=to {
             let b = book.get(&env, id);
             out.push_back(BinView {
                 id,
-                price: price_of(&env, &cfg, &u, id),
+                price: price_of(&env, &cfg, id),
                 x: b.x,
                 y: b.y,
                 shares: b.shares,

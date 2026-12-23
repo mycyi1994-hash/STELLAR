@@ -36,6 +36,34 @@ impl MockFeed {
     }
 }
 
+/// A market clock that says what a test tells it to: closed (the default), open (0), or a failure.
+#[contract]
+pub struct MockClock;
+
+#[contractimpl]
+impl MockClock {
+    pub fn set(env: Env, state: u32) {
+        env.storage().instance().set(&0u32, &state);
+    }
+    pub fn status(env: Env) -> MarketStatus {
+        let state: u32 = env.storage().instance().get(&0u32).unwrap_or(CLOSED);
+        if state == BROKEN {
+            panic!("the clock fails");
+        }
+        MarketStatus {
+            state,
+            stretch_open: 0,
+            closes_at: 0,
+            next_open: 0,
+            regular_open: 0,
+            last_regular_open: 0,
+        }
+    }
+}
+const OPEN: u32 = 0;
+const CLOSED: u32 = 1;
+const BROKEN: u32 = 99;
+
 /// A token that only says how many decimals it has, for pools that are never traded.
 #[contract]
 pub struct Decimals;
@@ -54,6 +82,7 @@ struct T {
     env: Env,
     pool: BinPoolClient<'static>,
     feed: MockFeedClient<'static>,
+    clock: MockClockClient<'static>,
     x: token::Client<'static>,
     y: token::Client<'static>,
     cfg: Config,
@@ -63,6 +92,7 @@ fn config(env: &Env) -> (Config, MockFeedClient<'static>) {
     let admin = Address::generate(env);
     let feed = env.register(MockFeed, ());
     let cfg = Config {
+        clock: env.register(MockClock, ()),
         token_x: env
             .register_stellar_asset_contract_v2(admin.clone())
             .address(),
@@ -86,6 +116,7 @@ fn setup() -> T {
     T {
         x: token::Client::new(&env, &cfg.token_x),
         y: token::Client::new(&env, &cfg.token_y),
+        clock: MockClockClient::new(&env, &cfg.clock),
         env,
         pool,
         feed,
@@ -193,13 +224,20 @@ fn a_pool_needs_a_configuration_that_can_work() {
     bad(&|_| {}, MAX_ID + 1);
     // A price too large to carry to the top bin.
     bad(&|c| c.base_price = i128::MAX / 1_000, 0);
-    // Tokens or a feed with more decimals than the pool computes with.
-    let wide = env.register(Decimals, (19u32,));
-    bad(&|c| c.token_x = wide.clone(), 0);
-    bad(&|c| c.token_y = wide.clone(), 0);
+    // Tokens that do not have Stellar's 7 decimals, or a feed with more than the pool computes with.
+    for d in [0u32, 6, 8, 18] {
+        let other = env.register(Decimals, (d,));
+        bad(&|c| c.token_x = other.clone(), 0);
+        bad(&|c| c.token_y = other.clone(), 0);
+    }
     MockFeedClient::new(&env, &good.feed).set_decimals(&19);
     bad(&|_| {}, 0);
     MockFeedClient::new(&env, &good.feed).set_decimals(&8);
+    // A clock that does not answer, and an address that is no clock.
+    MockClockClient::new(&env, &good.clock).set(&BROKEN);
+    bad(&|_| {}, 0);
+    MockClockClient::new(&env, &good.clock).set(&CLOSED);
+    bad(&|c| c.clock = c.feed.clone(), 0);
     // The widest step and the largest fees that are allowed do make a pool.
     let mut edge = good.clone();
     edge.bin_step_bps = MAX_STEP_BPS;
@@ -208,23 +246,6 @@ fn a_pool_needs_a_configuration_that_can_work() {
     edge.capture_bps = 10_000;
     let pool = BinPoolClient::new(&env, &env.register(BinPool, (edge, -MAX_ID)));
     assert_eq!(pool.info().active, -MAX_ID);
-}
-
-#[test]
-fn tokens_with_other_decimals_are_priced_in_their_own_units() {
-    let env = Env::default();
-    let (mut cfg, _) = config(&env);
-    // A token with 12 decimals against a dollar with none: one dollar unit buys 10^10 token units.
-    cfg.token_x = env.register(Decimals, (12u32,));
-    cfg.token_y = env.register(Decimals, (0u32,));
-    let pool = BinPoolClient::new(&env, &env.register(BinPool, (cfg.clone(), 0i32)));
-    // $100 a token is 100 dollar units per 10^12 token units.
-    assert_eq!(pool.info().price, 100 * SCALE / 1_000_000_000_000);
-    // And a token with fewer decimals than its dollar the other way.
-    cfg.token_x = env.register(Decimals, (0u32,));
-    cfg.token_y = env.register(Decimals, (6u32,));
-    let pool = BinPoolClient::new(&env, &env.register(BinPool, (cfg, 0i32)));
-    assert_eq!(pool.info().price, 100 * SCALE * 1_000_000);
 }
 
 #[test]
@@ -549,6 +570,244 @@ impl Rng {
             .wrapping_add(1442695040888963407);
         (self.0 >> 33) % below
     }
+}
+
+/// A feed with no price is the closed market's ordinary state. While the market is open it is
+/// the guard refusing, the feed failing, or someone keeping the feed from asking: no trade.
+#[test]
+fn no_price_is_a_cheaper_trade_only_while_the_market_is_closed() {
+    let t = setup();
+    let lp = t.user(1_000 * D, 1_000_000 * D);
+    t.pool.add(&lp, &t.offers(&[(0, 10 * D, 1_000 * D)]));
+    let u = t.user(100 * D, 10_000 * D);
+    // Closed, no price: the pool trades, at the closed fee.
+    let q = t.pool.quote(&true, &(100 * D));
+    assert!(!q.anchored);
+    assert_eq!(q.fee, 100 * D * 30 / 10_000);
+    // Open, no price: nothing to trade against, either way.
+    t.clock.set(&OPEN);
+    assert_eq!(t.pool.try_quote(&true, &(100 * D)), err(Error::NoPrice));
+    assert_eq!(
+        t.pool.try_swap(&u, &true, &(100 * D), &0),
+        err(Error::NoPrice)
+    );
+    assert_eq!(t.pool.try_swap(&u, &false, &D, &0), err(Error::NoPrice));
+    // Open, and the feed fails: the same.
+    t.feed.set(&-1);
+    assert_eq!(
+        t.pool.try_swap(&u, &true, &(100 * D), &0),
+        err(Error::NoPrice)
+    );
+    // Open, with a price: the ordinary fee, measured against it.
+    t.feed.set(&feed_price(10_000));
+    let q = t.pool.swap(&u, &true, &(100 * D), &0);
+    assert!(q.anchored);
+    assert_eq!(q.fee, 100 * D * 10 / 10_000);
+    // A clock that cannot be asked fails the trade that needs it; with a price it is not asked.
+    t.clock.set(&BROKEN);
+    t.pool.swap(&u, &true, &(100 * D), &0);
+    t.feed.set(&0);
+    assert!(t.pool.try_swap(&u, &true, &(100 * D), &0).is_err());
+    // Providers come and go whatever the feed and the clock say.
+    t.pool.remove(&lp, &t.takes(&[(0, 1)]));
+    t.check();
+}
+
+/// A feed's number that is not positive, or too large to be a price, is no price. It is never an
+/// overflow, and the pool's own readings go on.
+#[test]
+fn a_number_that_cannot_be_a_price_is_no_price() {
+    let t = setup();
+    let lp = t.user(1_000 * D, 1_000_000 * D);
+    t.pool.add(&lp, &t.offers(&[(0, 10 * D, 1_000 * D)]));
+    for absurd in [
+        i128::MAX,
+        i128::MAX / 1_000,
+        2_000_000_000_000 * 100_000_000,
+    ] {
+        t.feed.set(&absurd);
+        assert_eq!(t.pool.info().feed_price, 0);
+        t.clock.set(&CLOSED);
+        assert!(!t.pool.quote(&true, &(100 * D)).anchored);
+        t.clock.set(&OPEN);
+        assert_eq!(t.pool.try_quote(&true, &(100 * D)), err(Error::NoPrice));
+    }
+    // The largest number that is one: a trillion dollars a token.
+    t.feed.set(&(1_000_000_000_000 * 100_000_000));
+    assert_eq!(t.pool.info().feed_price, MAX_FEED_PRICE);
+    // Buying at $100 with the feed that far above is all on the trader's side: the fee's cap.
+    assert_eq!(t.pool.quote(&true, &(100 * D)).fee, 100 * D / 2);
+}
+
+/// A contract that only passes a trade on: the next one in a chain, and the last one trades.
+#[contract]
+pub struct Hop;
+
+#[contractimpl]
+impl Hop {
+    pub fn __constructor(env: Env, next: Option<Address>) {
+        env.storage().instance().set(&0u32, &next);
+    }
+    pub fn go(env: Env, pool: Address, buy: bool, amount: i128) -> Quote {
+        let next: Option<Address> = env.storage().instance().get(&0u32).unwrap();
+        if let Some(next) = next {
+            return HopClient::new(&env, &next).go(&pool, &buy, &amount);
+        }
+        let me = env.current_contract_address();
+        BinPoolClient::new(&env, &pool).swap(&me, &buy, &amount, &0)
+    }
+}
+
+/// A feed that asks another contract for its price and, like NavFeed, answers "none" when that
+/// call fails.
+#[contract]
+pub struct DeepFeed;
+
+#[contractimpl]
+impl DeepFeed {
+    pub fn __constructor(env: Env, inner: Address) {
+        env.storage().instance().set(&0u32, &inner);
+    }
+    pub fn lastprice(env: Env, asset: Asset) -> Option<PriceData> {
+        let inner: Address = env.storage().instance().get(&0u32).unwrap();
+        match MockFeedClient::new(&env, &inner).try_lastprice(&asset) {
+            Ok(Ok(p)) => p,
+            _ => None,
+        }
+    }
+    pub fn decimals(_env: Env) -> u32 {
+        8
+    }
+}
+
+/// Soroban's call stack has a limit. A trade wrapped in enough contracts still reaches the pool
+/// and the feed, but the feed can no longer reach what it asks, and answers "none". That must not
+/// buy the cheap mode: with the market open it is no trade, and the same trade made directly pays
+/// the gap's share.
+#[test]
+fn a_trade_cannot_be_wrapped_until_the_feed_goes_blind() {
+    // A hundred contracts deep is a hundred host frames on the test's own stack: give it room.
+    std::thread::Builder::new()
+        .stack_size(1 << 30)
+        .spawn(deep_chains)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn deep_chains() {
+    let env = Env::default();
+    env.mock_all_auths_allowing_non_root_auth();
+    env.cost_estimate().budget().reset_unlimited();
+    let (mut cfg, inner) = config(&env);
+    cfg.feed = env.register(DeepFeed, (inner.address.clone(),));
+    let pool = BinPoolClient::new(&env, &env.register(BinPool, (cfg.clone(), 0i32)));
+    let clock = MockClockClient::new(&env, &cfg.clock);
+    let mint = |to: &Address, x: i128, y: i128| {
+        token::StellarAssetClient::new(&env, &cfg.token_x).mint(to, &x);
+        token::StellarAssetClient::new(&env, &cfg.token_y).mint(to, &y);
+    };
+    let lp = Address::generate(&env);
+    mint(&lp, 1_000 * D, 0);
+    let mut asks = Vec::new(&env);
+    for id in 1..=5 {
+        asks.push_back(Offer {
+            id,
+            x: 10 * D,
+            y: 0,
+        });
+    }
+    pool.add(&lp, &asks);
+    // Monday: the feed says $105, the pool still asks $100.
+    inner.set(&feed_price(10_500));
+    clock.set(&OPEN);
+    let direct = pool.quote(&true, &(500 * D));
+    assert!(direct.anchored && direct.fee > 15 * D);
+
+    // The same buy through chains of wrappers, each one deeper than the last.
+    let chain = |hops: u32| {
+        let last = env.register(Hop, (None::<Address>,));
+        mint(&last, 0, 500 * D);
+        let mut first = last.clone();
+        for _ in 1..hops {
+            first = env.register(Hop, (Some(first.clone()),));
+        }
+        HopClient::new(&env, &first).try_go(&pool.address, &true, &(500 * D))
+    };
+    let (mut seen, mut refused) = (0, 0);
+    for hops in [1u32, 40, 90, 94, 95, 96, 97, 98, 99, 100, 110] {
+        match chain(hops) {
+            // The feed saw its source: the trade paid the gap's share, like the direct one.
+            Ok(Ok(q)) => {
+                assert!(q.anchored && q.fee > 15 * D, "{hops} wrappers: {q:?}");
+                seen += 1;
+            }
+            // The feed could not ask its source, and the pool refused the trade by name.
+            Err(Ok(e)) if e == soroban_sdk::Error::from_contract_error(Error::NoPrice as u32) => {
+                refused += 1
+            }
+            // Too deep for the trade itself.
+            _ => {}
+        }
+    }
+    // The shallow chains traded against the feed's price, and some depth did blind the feed: there
+    // the trade was refused, never made at the closed fee.
+    assert!(seen > 0 && refused > 0, "{seen} traded, {refused} refused");
+    std::println!("deep chains: {seen} traded against the price, {refused} refused for no price");
+    // With the market closed the feed has no price anyway, and the pool says so itself.
+    clock.set(&CLOSED);
+    inner.set(&0);
+    assert!(!pool.quote(&true, &(500 * D)).anchored);
+}
+
+/// A bin whose one share has grown dear takes no small deposit. That offer is left out, and the
+/// rest of the call goes through.
+#[test]
+fn an_offer_too_small_for_its_bin_does_not_hold_up_the_others() {
+    let t = setup();
+    let first = t.user(100 * D, 100_000 * D);
+    // One unit of the token in bin 1 is one share; fees from trades then make that share dear.
+    t.pool.add(&first, &t.offers(&[(1, 1, 0)]));
+    assert_eq!(t.bin(1).shares, 100);
+    t.pool.remove(&first, &t.takes(&[(1, 99)]));
+    assert_eq!(t.bin(1).shares, 1);
+    // Whoever owns that share trades against it: buying all the bin's tokens while the feed is far
+    // above (half of what comes in is the fee, and stays), then selling into it with no feed.
+    let trader = t.user(100 * D, 100_000 * D);
+    let up = |a: i128, b: i128, c: i128| (a * b + c - 1) / c;
+    for _ in 0..14 {
+        t.feed.set(&feed_price(100_000));
+        let b = t.bin(1);
+        t.pool
+            .swap(&trader, &true, &(2 * up(b.x, b.price, SCALE)), &0);
+        t.feed.set(&0);
+        let b = t.bin(1);
+        let net = up(b.y, SCALE, b.price);
+        t.pool.swap(&trader, &false, &up(net, PPM, PPM - 3_000), &0);
+    }
+    let dear = t.bin(1);
+    assert_eq!((dear.shares, dear.y), (1, 0));
+    // One share was a hundredth of a cent of a cent; now it is over a cent.
+    assert!(dear.x * 100 > 100_000, "{dear:?}");
+    // Another provider lays out three bins. Half the dear bin's content is less than its one share.
+    let lp = t.user(100 * D, 100_000 * D);
+    let small = (1, dear.x / 2, 0);
+    let before = (t.x.balance(&lp), t.y.balance(&lp));
+    let (in_x, in_y) = t.pool.add(&lp, &t.offers(&[small, (2, D, 0), (3, D, 0)]));
+    // The two ordinary bins took theirs; the dear one took nothing, and nothing was moved for it.
+    assert_eq!((in_x, in_y), (2 * D, 0));
+    assert_eq!(
+        (t.x.balance(&lp), t.y.balance(&lp)),
+        (before.0 - 2 * D, before.1)
+    );
+    assert_eq!(t.pool.position(&lp).len(), 2);
+    assert_eq!(t.bin(1).shares, 1);
+    // Alone, the small offer is still refused: nothing of the call was a share of a bin.
+    assert_eq!(
+        t.pool.try_add(&lp, &t.offers(&[small])),
+        err(Error::TooSmall)
+    );
+    t.check();
 }
 
 #[test]

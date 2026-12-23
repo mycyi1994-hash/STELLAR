@@ -1,12 +1,14 @@
-//! BinPool under any sequence of deposits, withdrawals, trades either way and feed changes (a price,
-//! none, a failure). After every step: the books equal what the two tokens say the pool holds, every
+//! BinPool under any sequence of deposits, withdrawals, trades either way, feed changes (a price,
+//! none, a failure) and the market opening and closing. After every step: the books equal what the two tokens say the pool holds, every
 //! bin is on the side its place allows, and no call dies on anything but a contract error other
 //! than Overflow. A trade moves exactly what its answer says, or nothing. At the end everyone takes
 //! everything out, and what is left is dust from rounding, never a debt.
 #![no_main]
 use arbitrary::Arbitrary;
 use libfuzzer_sys::fuzz_target;
-use orbit7_pool::{Asset, BinPool, BinPoolClient, Config, Offer, PriceData, Take};
+use orbit7_pool::{
+    Asset, BinPool, BinPoolClient, Config, Error, MarketStatus, Offer, PriceData, Take,
+};
 use soroban_sdk::{
     contract, contractimpl, testutils::Address as _, token, vec, Address, Env, InvokeError, Vec,
 };
@@ -38,6 +40,28 @@ impl Feed {
     }
 }
 
+/// A market clock that is open or closed as the run says.
+#[contract]
+pub struct Clock;
+
+#[contractimpl]
+impl Clock {
+    pub fn set(env: Env, open: bool) {
+        env.storage().instance().set(&0u32, &open);
+    }
+    pub fn status(env: Env) -> MarketStatus {
+        let open: bool = env.storage().instance().get(&0u32).unwrap_or(false);
+        MarketStatus {
+            state: if open { 0 } else { 1 },
+            stretch_open: 0,
+            closes_at: 0,
+            next_open: 0,
+            regular_open: 0,
+            last_regular_open: 0,
+        }
+    }
+}
+
 #[derive(Arbitrary, Debug)]
 enum Step {
     /// Offer a bin near the active one the token, dollars, or both.
@@ -48,11 +72,24 @@ enum Step {
         y: u16,
     },
     /// Take part of one of the account's bins out.
-    Remove { who: u8, which: u8, pct: u8 },
-    Swap { who: u8, buy: bool, amount: u16 },
+    Remove {
+        who: u8,
+        which: u8,
+        pct: u8,
+    },
+    Swap {
+        who: u8,
+        buy: bool,
+        amount: u16,
+    },
     /// The feed's price in cents; 0 is no price.
-    Price { cents: u16 },
+    Price {
+        cents: u16,
+    },
     FeedFails,
+    Market {
+        open: bool,
+    },
 }
 
 /// A call may fail only with an error the contract raised on purpose, and never its Overflow (10).
@@ -81,7 +118,12 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
     let admin = Address::generate(&env);
     let feed_id = env.register(Feed, ());
     let feed = FeedClient::new(&env, &feed_id);
+    let clock_id = env.register(Clock, ());
+    let clock = ClockClient::new(&env, &clock_id);
+    // What the run last told the feed and the clock.
+    let (mut price, mut open) = (0i128, false);
     let cfg = Config {
+        clock: clock_id,
         token_x: env
             .register_stellar_asset_contract_v2(admin.clone())
             .address(),
@@ -141,7 +183,12 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
 
     for s in steps {
         match s {
-            Step::Add { who, away, x: ax, y: ay } => {
+            Step::Add {
+                who,
+                away,
+                x: ax,
+                y: ay,
+            } => {
                 let u = &users[who as usize % USERS];
                 let id = pool.info().active + (away % 24) as i32;
                 let offers = vec![
@@ -175,14 +222,41 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
                 match r {
                     Ok(Ok(q)) => {
                         assert!(q.out > 0 && q.fee > 0);
-                        let want = if buy { (q.out, -amount_in) } else { (-amount_in, q.out) };
+                        // A trade with no price to measure it against happens only while the market is closed.
+                        assert_eq!(q.anchored, price > 0);
+                        assert!(
+                            q.anchored || !open,
+                            "a trade with no price in an open market"
+                        );
+                        let want = if buy {
+                            (q.out, -amount_in)
+                        } else {
+                            (-amount_in, q.out)
+                        };
                         assert_eq!(moved, want, "a trade moved other than it said");
                     }
-                    _ => assert_eq!(moved, (0, 0), "a refused trade moved something"),
+                    Err(Ok(e)) => {
+                        assert_eq!(moved, (0, 0), "a refused trade moved something");
+                        let no_price =
+                            e == soroban_sdk::Error::from_contract_error(Error::NoPrice as u32);
+                        assert_eq!(no_price, price <= 0 && open, "{e:?}");
+                    }
+                    // ok_or_refused has stopped on anything else.
+                    Ok(Err(_)) | Err(Err(_)) => unreachable!(),
                 }
             }
-            Step::Price { cents } => feed.set(&(cents as i128 * 1_000_000)),
-            Step::FeedFails => feed.set(&-1),
+            Step::Price { cents } => {
+                price = cents as i128 * 1_000_000;
+                feed.set(&price);
+            }
+            Step::FeedFails => {
+                price = -1;
+                feed.set(&price);
+            }
+            Step::Market { open: now } => {
+                open = now;
+                clock.set(&open);
+            }
         }
         check();
     }
