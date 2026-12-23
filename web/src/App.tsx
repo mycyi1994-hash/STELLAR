@@ -21,6 +21,8 @@ import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
 import { basketFor, productFor } from "./products";
 import { ProductTrade, useBasketMarkets, useProductMarket } from "./productTrade";
+import { MY, useMyMix } from "./mine";
+import { MyBasket } from "./myBasket";
 import { Onboard, OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
 import { ThemeToggle } from "./theme";
@@ -356,6 +358,7 @@ export function App() {
   const basket = tab === "market" ? basketFor(focus) : null;
   const { pm, reload: reloadProduct } = useProductMarket(product);
   const basketMarkets = useBasketMarkets(tab === "market" && !focus);
+  const { mix: myMix } = useMyMix(me?.address);
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
   // No sign-up card while a saved account is still connecting.
   const onboard = m && g && me === null ? <Onboard onDone={started} toast={setToast} /> : null;
@@ -385,14 +388,19 @@ export function App() {
       </header>
 
       {tab === "build" && <Boundary area="build"><Suspense fallback={<Skeleton page />}><Build /></Suspense></Boundary>}
-      {tab === "market" && (
+      {tab === "market" && focus === MY && m && g && (
+        <main className="view mk">
+          <MyBasket m={m} hist={hist} range={range} setRange={setRange} now={now} me={me} cash={h?.usd} toast={setToast} start={onboard} setFocus={setFocus} onChange={refresh} />
+        </main>
+      )}
+      {tab === "market" && !(focus === MY && m && g) && (
         <main className="view mk" data-gate={sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "" : undefined}>
           <div className="mk-main">
             {m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now} basket={basket} pm={pm}/>
               {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
               {me && !product && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
-              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basket && pm ? { [basket.key]: pm } : basketMarkets}/>
+              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basket && pm ? { [basket.key]: pm } : basketMarkets} mine={me ? myMix : null}/>
             </> : <>
               <Archive history={hist} histFailed={histFailed} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}>
                 {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}

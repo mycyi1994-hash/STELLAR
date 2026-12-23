@@ -143,7 +143,9 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".ticket .trade-name")).toHaveText(/sMAG7/);
   // The baskets beside the index: each a row with its vault's price, and a page of its own.
   const baskets = page.locator('section[aria-label="Baskets"] .stock');
-  await expect(baskets).toHaveCount(2);
+  // Ours, and after them the way to one's own.
+  await expect(baskets).toHaveCount(3);
+  await expect(baskets.last()).toHaveText("Make your own");
   await expect(baskets.first().locator(".stock-px b")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 30_000 });
   await baskets.first().click();
   await expect(page).toHaveURL(/#market\/CLOUD3$/);
@@ -153,6 +155,22 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator('section[aria-label="Inside Cloud 3"] .stock')).toHaveCount(3);
   await expect(page.locator('section[aria-label="Inside Cloud 3"] .stock-w')).toHaveText([/^3\d\.\d\d%$/, /^3\d\.\d\d%$/, /^3\d\.\d\d%$/], { timeout: 30_000 });
   await expect(page.locator(".ticket .split > svg path")).toHaveCount(3);
+  // From a basket to one's own: its stocks in equal shares to begin with, and shares that keep
+  // adding up to the whole as one of them is moved. A visitor is asked to sign in to keep it.
+  await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click();
+  await expect(page).toHaveURL(/#market\/MY$/);
+  const mixed = page.locator(".mx-row output");
+  await expect(mixed).toHaveText(["0%", "34%", "0%", "33%", "0%", "0%", "33%"]);
+  await page.locator('.mx-row input[aria-label="NVDA share"]').focus();
+  for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
+  await expect(mixed.nth(2)).toHaveText("10%");
+  expect((await mixed.allTextContents()).reduce((a, s) => a + parseInt(s), 0)).toBe(100);
+  await expect(page.locator(".mix i")).toHaveCount(4);
+  await expect(page.locator(".mx-save .split li")).toHaveCount(4);
+  await expect(page.locator(".mk-price")).toHaveText(/^[+−]?\d+\.\d\d%$/, { timeout: 30_000 });
+  await expect(page.locator(".mx-save .onboard .cta")).toBeVisible();
+  await page.getByRole("button", { name: "Back to sMAG7" }).click();
+  await page.locator('section[aria-label="Baskets"] .stock[data-sym="CLOUD3"]').click();
   await page.getByRole("button", { name: "Back to sMAG7" }).click();
   await expect(page.locator('section[aria-label="Inside sMAG7"] .stock')).toHaveCount(7);
 
@@ -335,6 +353,8 @@ test("the strict pool's loan runs from Build: lent while the strict guard has a 
 // key here in the test; everything else (the kit, its wallet picker, the app) is the real thing.
 test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets USDC and trades", async ({ page }) => {
   test.skip(!TRADE, TRADE_SKIP);
+  // Several fills are waited for, each up to a few minutes on a slow testnet.
+  test.setTimeout(10 * 60_000);
   const errors = watchErrors(page);
   const kp = Keypair.random();
   await page.exposeFunction("__freighterSign", (xdr: string, passphrase: string) => {
@@ -457,6 +477,32 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await page.click(".order .cancel");
     await page.click(".order .cancel-yes");
     await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
+  }
+
+  // A basket of one's own, from Cloud 3: saved on chain under a name, then bought with one
+  // signature, an order on each of its three stocks' vaults. Filled while the market trades,
+  // cancelled together while it does not.
+  await page.goto("./#market/CLOUD3");
+  await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click({ timeout: 60_000 });
+  await page.locator(".mx-name input").fill("Three clouds");
+  await page.click(".mx-save .cta");
+  if (await tooDear(page, page.locator(".toast", { hasText: "Saved" }), "a basket of one's own", 120_000)) return;
+  await expect(page.locator("h1.mk-asset-name")).toHaveText("Three clouds", { timeout: 30_000 });
+  await expect(page.locator(".stocks.mine .stock-w")).toHaveText(["34.00%", "33.00%", "33.00%"]);
+  await page.click('.ticket .presets button:has-text("$25")');
+  await expect(page.locator(".ticket .split li b")).toHaveText(["$8.50", "$8.25", "$8.25"]);
+  await page.click(".ticket .cta");
+  if (await tooDear(page, page.locator(".toast", { hasText: "Ordered" }), "three orders", 120_000)) return;
+  await expect(page.locator(".mx-open")).toBeVisible({ timeout: 30_000 });
+  if (n.tradable) {
+    await expect(page.locator(".mx-open")).toHaveCount(0, { timeout: 240_000 });
+    await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
+    await page.getByRole("button", { name: "Back to sMAG7" }).click();
+    await expect(page.locator('section[aria-label="Baskets"] .stock').last()).toHaveText("Three clouds", { timeout: 30_000 });
+  } else {
+    await page.click(".ticket .cta");
+    await expect(page.locator(".toast")).toContainText("Cancelled", { timeout: 120_000 });
+    await expect(page.locator(".mx-open")).toHaveCount(0, { timeout: 60_000 });
   }
   expect(errors).toEqual([]);
 });

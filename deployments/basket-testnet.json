@@ -1,0 +1,229 @@
+{
+ "network": "testnet",
+ "commit": "3981c648c7974a54f191b99cd68be6a94ab55bfc",
+ "wasm": "d548112a616ace570f51d1c082b567a443edc103a2bd698b7b8119a1a25245b4",
+ "basket": "CBJSKXX3L4EN7BJZPDV3LOBP3NQPRGIYLLH3ZWWVZGRAOQKULA75HLD6",
+ "vaults": [
+  {
+   "symbol": "sAAPL",
+   "stock": "AAPL",
+   "vault": "CCLZNKYRQAKNECB4AK2POOLCEETEPFDJYCERR7YOKVWHHRIZZSSZOS5B"
+  },
+  {
+   "symbol": "sMSFT",
+   "stock": "MSFT",
+   "vault": "CAMLBHVEK2GK2AZEZEQZ7X6WODGFB4PLVZGTRPOMP5JQ75JAAF7ITBMP"
+  },
+  {
+   "symbol": "sNVDA",
+   "stock": "NVDA",
+   "vault": "CBBFWB7V3LMSUBUBQYNLBGJ2WU7VS6RYBBULXXYFCBCOGCEHLQGD3HID"
+  },
+  {
+   "symbol": "sAMZN",
+   "stock": "AMZN",
+   "vault": "CD55RWX4IQY7NG6BC3VMR2GIGDSGS2HXPZRGVDLD4RX3ADJRBA3E2JGH"
+  },
+  {
+   "symbol": "sMETA",
+   "stock": "META",
+   "vault": "CCGFMMCIFAHVLNNOVD4FTIVS3R7HHPUPBZE2UWPRHTQD3ZQYEBSYVY4G"
+  },
+  {
+   "symbol": "sTSLA",
+   "stock": "TSLA",
+   "vault": "CCMN5H4GHPD5FXYW4BMLYSIBJAPNGW4M3Z4QIEV4F2FRWU6KBH7YP7HI"
+  },
+  {
+   "symbol": "sGOOGL",
+   "stock": "GOOGL",
+   "vault": "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW"
+  }
+ ],
+ "deployedAt": "2026-12-23T18:28:01.444Z",
+ "previous": [
+  {
+   "network": "testnet",
+   "commit": "69512d2cd4190764f4c600791602f1857ea78c8c",
+   "wasm": "a67bf084743f4d8998533690e06b7363f81402f50628d3827146ec5e9c65edb3",
+   "basket": "CBQ77X3Z45LV6NI5446KBEZEAYGBEVEA6IWM34UKF3DFNXR6EYXSAMJP",
+   "vaults": [
+    {
+     "symbol": "sAAPL",
+     "stock": "AAPL",
+     "vault": "CCLZNKYRQAKNECB4AK2POOLCEETEPFDJYCERR7YOKVWHHRIZZSSZOS5B"
+    },
+    {
+     "symbol": "sMSFT",
+     "stock": "MSFT",
+     "vault": "CAMLBHVEK2GK2AZEZEQZ7X6WODGFB4PLVZGTRPOMP5JQ75JAAF7ITBMP"
+    },
+    {
+     "symbol": "sNVDA",
+     "stock": "NVDA",
+     "vault": "CBBFWB7V3LMSUBUBQYNLBGJ2WU7VS6RYBBULXXYFCBCOGCEHLQGD3HID"
+    },
+    {
+     "symbol": "sAMZN",
+     "stock": "AMZN",
+     "vault": "CD55RWX4IQY7NG6BC3VMR2GIGDSGS2HXPZRGVDLD4RX3ADJRBA3E2JGH"
+    },
+    {
+     "symbol": "sMETA",
+     "stock": "META",
+     "vault": "CCGFMMCIFAHVLNNOVD4FTIVS3R7HHPUPBZE2UWPRHTQD3ZQYEBSYVY4G"
+    },
+    {
+     "symbol": "sTSLA",
+     "stock": "TSLA",
+     "vault": "CCMN5H4GHPD5FXYW4BMLYSIBJAPNGW4M3Z4QIEV4F2FRWU6KBH7YP7HI"
+    },
+    {
+     "symbol": "sGOOGL",
+     "stock": "GOOGL",
+     "vault": "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW"
+    }
+   ],
+   "deployedAt": "2026-12-23T18:15:51.718Z",
+   "demo": {
+    "account": "GBDGR6TUDRXZGW6RDEAT6GANLW6S4476ZH5LPIGRQ4PV5HBH6BMNQFZ6",
+    "at": "2026-12-23T18:16:05.110Z",
+    "mix": [
+     {
+      "symbol": "sNVDA",
+      "bps": 4000
+     },
+     {
+      "symbol": "sMSFT",
+      "bps": 3500
+     },
+     {
+      "symbol": "sGOOGL",
+      "bps": 2500
+     }
+    ],
+    "set": "25d46d6740357ecd051ca2e15af7c905f289461ce9391225df11fcac625bfa9d",
+    "buy": {
+     "usd": "500000000",
+     "amounts": [
+      "200000000",
+      "175000000",
+      "125000000"
+     ],
+     "tx": "ccca8b54c426a260ef4c44470fa41744bd6a115359d5e228e79f3ebbe3235277",
+     "filledAfter": 89
+    },
+    "held": [
+     "1430960",
+     "381377",
+     "432172"
+    ],
+    "rename": "16080a118a0edcfb35e28ddc9612c1564a1d4d8962ba81dc8f76d66c5300d28d",
+    "sell": {
+     "bps": 5000,
+     "shares": [
+      "715480",
+      "190688",
+      "216086"
+     ],
+     "tx": "7f2c0477b7776a7b9821fd97a283c992405ec52c63ac445ad7f48b751cded4fd",
+     "filledAfter": 76
+    },
+    "left": [
+     "715480",
+     "190689",
+     "216086"
+    ],
+    "name": "My three"
+   },
+   "seven": {
+    "account": "GCYHX7EZH5XL4RS3SGYDQ3IRL7XRE2DBB5CMIXBKK3SWSCLHFOKOAEQC",
+    "at": "2026-12-23",
+    "buy": {
+     "usd": "700000000",
+     "amounts": [
+      "99960000",
+      "99960000",
+      "99960000",
+      "100030000",
+      "100030000",
+      "100030000",
+      "100030000"
+     ],
+     "tx": "c40b373d98b49d0c112d324451e2ee5446ef522c9f6bbf32089b8918c3e9c0d6",
+     "instructions": 10816158,
+     "reads": 5,
+     "writes": 22
+    },
+    "sell": {
+     "bps": 10000,
+     "shares": [
+      "291038",
+      "217842",
+      "717724",
+      "367133",
+      "136485",
+      "253550",
+      "345841"
+     ],
+     "tx": "93f52fb39353a13d5259296f0f52ef97cbf2d24b5737fd5f98af82fc28bdbe6d",
+     "instructions": 61914749,
+     "reads": 36,
+     "writes": 28
+    }
+   },
+   "retired": "its errors were numbered from 101, where the share token's own errors are"
+  }
+ ],
+ "demo": {
+  "account": "GAE6AH4MMGORGXIMPXF6F6IHKNSQJDECPX4IFL3GC6AWTMSFHFJWGBAD",
+  "at": "2026-12-23T18:28:20.226Z",
+  "mix": [
+   {
+    "symbol": "sNVDA",
+    "bps": 4000
+   },
+   {
+    "symbol": "sMSFT",
+    "bps": 3500
+   },
+   {
+    "symbol": "sGOOGL",
+    "bps": 2500
+   }
+  ],
+  "set": "38d86636b102fd1bc05a448a6d81fbbb93a72175ebf31fe9e239f7ccbd86350b",
+  "buy": {
+   "usd": "500000000",
+   "amounts": [
+    "200000000",
+    "175000000",
+    "125000000"
+   ],
+   "tx": "b892e47ed94ed2f445d4dc8d00b7fbaee1cfa29a5d3174f819e70547c95a1616",
+   "filledAfter": 57
+  },
+  "held": [
+   "1438755",
+   "381377",
+   "432172"
+  ],
+  "rename": "7e93a2f6aae587c1a2e49a816d83c84d5a47bd3aa0cf493067035fda37e99554",
+  "sell": {
+   "bps": 5000,
+   "shares": [
+    "719377",
+    "190688",
+    "216086"
+   ],
+   "tx": "7a9a071e8d0204899fcda4c40efbd06af2aa92a54b3b35aa28bfbd5e4e887ce4",
+   "filledAfter": 76
+  },
+  "left": [
+   "719378",
+   "190689",
+   "216086"
+  ],
+  "name": "My three"
+ }
+}

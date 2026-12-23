@@ -1,12 +1,13 @@
 // The Market tab, laid out like a brokerage's asset page: the price and its chart, your position,
 // what the index holds, and its key numbers. Tap a stock to chart both of its Chainlink prices.
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
 import { History, gapLimit, RANGES, Range, SOURCE, SOURCE_NAME, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 import { pnl } from "./portfolio";
-import { Badge, Chart, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
+import { Badge, Chart, Logos, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
+import { MY, type MyMix, startFrom } from "./mine";
 import { holdKind, nyWeekday, timeAxis } from "./chartTime";
 import { BASKETS, Product, basketFor, basketSeries } from "./products";
 
@@ -19,7 +20,7 @@ const STOCK_HASH = /^#market\/([a-z0-9]{1,8})$/i;
 /** The stock or the basket the address opens, or null (the index). */
 export function stockInHash(): string | null {
   const s = STOCK_HASH.exec(location.hash)?.[1].toUpperCase();
-  return s && (NAMES[s] || basketFor(s)) ? s : null;
+  return s && (NAMES[s] || basketFor(s) || s === MY) ? s : null;
 }
 
 /** A basket's recorded value: today's basket, at each time's prices of its stocks. */
@@ -49,7 +50,10 @@ export function openStock(sym: string | null, set: (s: string | null) => void) {
   const cur = stockInHash();
   if (sym) {
     if (!cur) listY = scrollY;
-    if (cur !== sym) history[cur ? "replaceState" : "pushState"]({ stock: true }, "", "#market/" + sym);
+    // From one detail to another the entry is replaced and stays whose it was: ours (Back closes
+    // it) or the one the visitor arrived on (Back would leave the app, so closing replaces it).
+    if (cur && cur !== sym) history.replaceState(history.state, "", "#market/" + sym);
+    else if (!cur) history.pushState({ stock: true }, "", "#market/" + sym);
     openSym = sym;
     set(sym);
     toDetail();
@@ -252,8 +256,10 @@ export function Position({ m, h, log, logDone = true, onOpen }: { m: Market | nu
 /* ---------- what the index holds ---------- */
 export function Stocks(p: { m: Market; hist: History | null; range: Range; focus: string | null; setFocus: (s: string | null) => void; now: number;
   /** The baskets' vaults as last read, by page key: their rows on the index's page. */
-  baskets?: Record<string, Market | undefined> }) {
-  const { m, hist, range, focus, setFocus, now, baskets = {} } = p;
+  baskets?: Record<string, Market | undefined>;
+  /** The account's own basket: undefined until read, null when it has none (or nobody is signed in). */
+  mine?: MyMix | null }) {
+  const { m, hist, range, focus, setFocus, now, baskets = {}, mine } = p;
   const open = basketFor(focus);
   // What the page's basket holds, and each stock's share of it as its vault reports it now: the
   // index's on its own page, a basket's on its page. A stock's page has no basket to be inside of.
@@ -302,12 +308,22 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
               </span>
             </button>
           ))}
+          {/* One's own: the account's basket by its name, or the way to make one. */}
+          <button data-sym={MY} className="stock basket mine" onClick={() => pick(MY)} aria-label={mine ? `${mine.name}, your basket` : "Make your own basket"}>
+            {mine ? <Logos syms={mine.parts.map((x) => x.p.key)} size={40} /> : <span className="logo add" style={{ width: 40, height: 40 }} aria-hidden><Plus size={20} /></span>}
+            <span className="stock-id">
+              <b>{mine ? mine.name : "Make your own"}</b>
+            </span>
+            <span />
+            <span className="stock-px"><ChevronRight size={20} /></span>
+          </button>
         </div>
       </section>
     )}
     <section className="mk-sec stocks-wrap" aria-label={open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside sMAG7"}>
       <div className="mk-sec-head">
         <h2>{open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside sMAG7"}</h2>
+        {held && <button className="mk-tool" onClick={() => { startFrom(held.map((c) => c.symbol)); pick(MY); }}><SlidersHorizontal size={16} /> Customize</button>}
       </div>
       {held && <Mix parts={held} />}
       <div className={"stocks" + (held ? " has-w" : "")}>

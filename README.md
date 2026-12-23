@@ -10,6 +10,7 @@ The app on top of it is **sMAG7**: the Magnificent 7 in one token, to buy, to bo
 - **PriceGuard** gives the price only if the market is open and trading, the price is current, a second source is within 1%, none is over 2% away, and USDC is worth a dollar. Otherwise it gives the reason.
 - **NavFeed** gives the same answer as a SEP-40 oracle, so a Blend pool stops lending when there is no price to lend at.
 - **More than sMAG7.** The vault names its own token, so each basket and each single stock is a vault of its own, and **FeedRouter** gives a lending pool one address over their feeds ([docs/products.md](docs/products.md)).
+- **MyBasket** keeps an account's own mix of the seven stocks and buys it with one signature: an order on each stock's vault, all placed or none ([docs/basket.md](docs/basket.md)).
 - **BinPool** is liquidity for sMAG7 in price bins. It reads NavFeed: no trade far from the guard's price, and most of a gap stays with the providers ([docs/pool.md](docs/pool.md)).
 
 [**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [Use it](https://mycyi1994-hash.github.io/STELLAR/#build) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
@@ -90,7 +91,7 @@ Every key and every known limit: [SECURITY.md](SECURITY.md).
 
 Builders who lend against tokenized stocks on Soroban, or price them. DTCC expects its tokenized assets on Stellar in the first half of 2027. [Market, and why the price stops at weekends](docs/market.md).
 
-The app's menu is **Trade**, **Portfolio**, **Earn** and **Prices**: buy and sell sMAG7, two baskets and each of the seven stocks as a token of its own, see and borrow against what you hold, earn (a USDC vault that takes the other side of every order, and an sMAG7 / USDC pool whose liquidity sits in price bins: [docs/pool.md](docs/pool.md)), and read what the guard answers now. **Developers**, at the foot of every page, has the contracts, the SDK and a loan on the strict guard's pool that you can run. The app's own loans are on the 24/5 pool. An account is a passkey or a Stellar wallet; on testnet it starts with 1,000 test USDC.
+The app's menu is **Trade**, **Portfolio**, **Earn** and **Prices**: buy and sell sMAG7, two baskets and each of the seven stocks as a token of its own, make a basket of your own from them in the shares you choose, see and borrow against what you hold, earn (a USDC vault that takes the other side of every order, and an sMAG7 / USDC pool whose liquidity sits in price bins: [docs/pool.md](docs/pool.md)), and read what the guard answers now. **Developers**, at the foot of every page, has the contracts, the SDK and a loan on the strict guard's pool that you can run. The app's own loans are on the 24/5 pool. An account is a passkey or a Stellar wallet; on testnet it starts with 1,000 test USDC.
 
 Our examples: the lender above, a [Blend v2 pool](docs/blend.md) that lends against a stock token, and [sMAG7](docs/smag7.md), a synthetic index of seven stocks. sMAG7 is not shares and its liquidity providers are not hedged.
 

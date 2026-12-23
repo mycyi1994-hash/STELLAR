@@ -273,5 +273,14 @@ if (more?.products?.length) {
       `Blend pool ${blend.products.pool} lends against the ${more.products.length} of them: its oracle is the router, status ${cfg.status}, ${list.length} reserves`);
   }
 }
+const mine = json("basket-testnet.json");
+if (mine?.basket && more?.products?.length) {
+  // MyBasket: the contract its commit builds, over exactly the vaults that follow one stock each.
+  const basket = await client(d, mine.basket);
+  const [bin, list] = [await runs(mine.basket, "orbit7_basket"), (await basket.vaults()).result];
+  const singles = more.products.filter((e) => e.components.length === 1).map((e) => e.vault);
+  line(bin.ok && JSON.stringify(list) === JSON.stringify(singles),
+    `MyBasket ${mine.basket}  ${bin.code.slice(0, 16)}: an account's own mix over the ${list.length} single-stock vaults`);
+}
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);

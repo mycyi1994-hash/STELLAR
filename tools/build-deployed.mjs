@@ -27,6 +27,8 @@ const LATER = [
   // router over their feeds (23 Dec 2026). Their NavFeeds are NavFeed 3.
   { commit: "3ef9591ddb4e884c2f05811b91a9e48eabbf131b", wasm: "orbit7_index", as: "orbit7_index_2" },
   { commit: "3ef9591ddb4e884c2f05811b91a9e48eabbf131b", wasm: "orbit7_router", as: "orbit7_router" },
+  // MyBasket: an account's own mix of the single-stock tokens (23 Dec 2026).
+  { commit: "3981c648c7974a54f191b99cd68be6a94ab55bfc", wasm: "orbit7_basket", as: "orbit7_basket" },
 ];
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));

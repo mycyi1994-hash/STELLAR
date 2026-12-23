@@ -381,6 +381,16 @@ const VAULT_ERRORS: Record<number, string> = {
   90: "That amount is too large to compute. Try less.",
   102: "Not enough balance.",
 };
+/** MyBasket's own errors (contracts/basket), numbered from 201 so that no vault's is one of them. */
+const BASKET_ERRORS: Record<number, string> = {
+  202: "Give the basket a name of up to 32 characters.",
+  203: "A basket takes two stocks or more, and shares that add up to 100%.",
+  204: "That stock is not on the list.",
+  205: "You have no basket yet.",
+  206: "Enter an amount.",
+  207: "Nothing to sell right now.",
+  208: "That amount is too large to compute. Try less.",
+};
 /** Blend pool errors (blend-contracts-v2 pool/src/errors.rs). */
 const BLEND_ERRORS: Record<number, string> = {
   1205: "That is more than your sMAG7 can back.",
@@ -413,6 +423,7 @@ export function explainError(e: unknown): string {
     // The sMAG7 / USDC pool numbers its own errors (contracts/pool).
     if (msg.includes(BINPOOL) && POOL_ERRORS[code]) return POOL_ERRORS[code];
     if (BLEND_ERRORS[code]) return BLEND_ERRORS[code];
+    if (BASKET_ERRORS[code]) return BASKET_ERRORS[code];
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }
   if (/NotAllowedError|AbortError|cancel/i.test(msg)) return "Cancelled.";
