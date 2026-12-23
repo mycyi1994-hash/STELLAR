@@ -3,7 +3,7 @@ extern crate std;
 
 use super::*;
 use soroban_sdk::{
-    testutils::{Address as _, Ledger},
+    testutils::{Address as _, Ledger, MockAuth, MockAuthInvoke},
     token::StellarAssetClient,
     InvokeError,
 };
@@ -12,6 +12,8 @@ const D: i128 = 10_000_000; // one dollar, one token
 const P: i128 = 100_000_000; // price scale
 const DAY: u64 = 86_400;
 const BUSY: u32 = 7_000;
+/// The ledger an allowance is asked to last until.
+const UNTIL: u32 = 500_000;
 
 /// A vault as far as a standing order sees it: one open order per account, paid for in the dollar
 /// token when it is placed; a price, a state and a pool that the test sets; and its own token,
@@ -174,7 +176,7 @@ impl World {
         let who = Address::generate(&self.env);
         self.mint.mint(&who, &(dollars * D));
         self.auto
-            .start(&who, &self.vault.address, &usd, &DAY, &runs, &0);
+            .start(&who, &self.vault.address, &usd, &DAY, &runs, &0, &UNTIL);
         who
     }
 
@@ -228,7 +230,7 @@ fn a_standing_order_is_an_amount_a_period_and_a_number_of_buys_within_the_limits
     let who = Address::generate(&w.env);
     let v = &w.vault.address;
     let start = |usd: i128, every: u64, runs: u32, max: i128| {
-        w.auto.try_start(&who, v, &usd, &every, &runs, &max)
+        w.auto.try_start(&who, v, &usd, &every, &runs, &max, &UNTIL)
     };
     assert_eq!(start(MIN_USD - 1, DAY, 10, 0), err(Error::InvalidPlan));
     assert_eq!(start(MAX_USD + 1, DAY, 10, 0), err(Error::InvalidPlan));
@@ -238,8 +240,15 @@ fn a_standing_order_is_an_amount_a_period_and_a_number_of_buys_within_the_limits
     assert_eq!(start(10 * D, DAY, MAX_RUNS + 1, 0), err(Error::InvalidPlan));
     assert_eq!(start(10 * D, DAY, 10, -1), err(Error::InvalidPlan));
     assert_eq!(
-        w.auto
-            .try_start(&who, &Address::generate(&w.env), &(10 * D), &DAY, &10, &0),
+        w.auto.try_start(
+            &who,
+            &Address::generate(&w.env),
+            &(10 * D),
+            &DAY,
+            &10,
+            &0,
+            &UNTIL
+        ),
         err(Error::UnknownVault)
     );
     assert_eq!(w.auto.plan(&who, v), None);
@@ -257,11 +266,51 @@ fn a_standing_order_is_an_amount_a_period_and_a_number_of_buys_within_the_limits
     // The same signature let this contract take exactly what the order may spend.
     assert_eq!(w.usd.allowance(&who, &w.auto.address), 100 * D);
     // An order on another vault adds to it; changing one sets it afresh.
-    w.auto.start(&who, &w.other.address, &(5 * D), &DAY, &4, &0);
+    w.auto
+        .start(&who, &w.other.address, &(5 * D), &DAY, &4, &0, &UNTIL);
     assert_eq!(w.usd.allowance(&who, &w.auto.address), 120 * D);
-    w.auto.start(&who, v, &(20 * D), &(7 * DAY), &2, &0);
+    w.auto.start(&who, v, &(20 * D), &(7 * DAY), &2, &0, &UNTIL);
     assert_eq!(w.usd.allowance(&who, &w.auto.address), 60 * D);
     assert_eq!(w.auto.plans(v).len(), 1);
+}
+
+#[test]
+fn one_signature_starts_the_order_and_sets_its_allowance_whenever_it_is_applied() {
+    let w = world();
+    let who = Address::generate(&w.env);
+    let v = w.vault.address.clone();
+    let start = |subs: &[MockAuthInvoke]| {
+        w.auto
+            .mock_auths(&[MockAuth {
+                address: &who,
+                invoke: &MockAuthInvoke {
+                    contract: &w.auto.address,
+                    fn_name: "start",
+                    args: (who.clone(), v.clone(), 10 * D, DAY, 4u32, 0i128, UNTIL)
+                        .into_val(&w.env),
+                    sub_invokes: subs,
+                },
+            }])
+            .try_start(&who, &v, &(10 * D), &DAY, &4, &0, &UNTIL)
+    };
+    // Signed for the order alone, with nothing said about the allowance: refused.
+    assert!(start(&[]).is_err());
+    assert_eq!(w.auto.plan(&who, &v), None);
+    // Signed for the order and the allowance it sets: four buys of $10, until the ledger named.
+    // What is signed does not depend on the ledger it is applied in.
+    let allowance = MockAuthInvoke {
+        contract: &w.usd.address,
+        fn_name: "approve",
+        args: (who.clone(), w.auto.address.clone(), 40 * D, UNTIL).into_val(&w.env),
+        sub_invokes: &[],
+    };
+    w.env
+        .ledger()
+        .set_sequence_number(w.env.ledger().sequence() + 1_000);
+    assert_eq!(start(&[allowance]), Ok(Ok(())));
+    w.env.mock_all_auths();
+    assert_eq!(w.usd.allowance(&who, &w.auto.address), 40 * D);
+    assert_eq!(w.plan(&who).left, 4);
 }
 
 #[test]
@@ -325,8 +374,15 @@ fn a_buy_waits_while_the_market_is_shut_the_pool_too_used_or_the_price_over_the_
     let any = w.saver(1_000, 10 * D, 3);
     let capped = Address::generate(&w.env);
     w.mint.mint(&capped, &(1_000 * D));
-    w.auto
-        .start(&capped, &w.vault.address, &(10 * D), &DAY, &3, &(99 * P));
+    w.auto.start(
+        &capped,
+        &w.vault.address,
+        &(10 * D),
+        &DAY,
+        &3,
+        &(99 * P),
+        &UNTIL,
+    );
     let v = &w.vault.address;
 
     // Shut, or no confirmed price: nothing is bought, nothing is taken, and the buys stay due.
@@ -407,11 +463,12 @@ fn a_stopped_order_buys_no_more_and_frees_its_allowance() {
     let w = world();
     let who = w.saver(1_000, 10 * D, 5);
     let v = &w.vault.address;
-    w.auto.start(&who, &w.other.address, &(5 * D), &DAY, &4, &0);
+    w.auto
+        .start(&who, &w.other.address, &(5 * D), &DAY, &4, &0, &UNTIL);
     assert_eq!(w.usd.allowance(&who, &w.auto.address), 70 * D);
     // A buy is made, and the order is stopped before the tokens are handed out.
     assert_eq!(w.auto.run(v), 1);
-    w.auto.stop(&who, v);
+    w.auto.stop(&who, v, &UNTIL);
     assert_eq!(w.auto.plans(v).len(), 0);
     assert_eq!(w.plan(&who).left, 0);
     // What is left to take is the other order's.
@@ -423,11 +480,11 @@ fn a_stopped_order_buys_no_more_and_frees_its_allowance() {
     w.later(DAY);
     assert_eq!(w.auto.run(v), 0);
     assert_eq!(
-        w.auto.try_stop(&Address::generate(&w.env), v),
+        w.auto.try_stop(&Address::generate(&w.env), v, &UNTIL),
         err(Error::NoPlan)
     );
     assert_eq!(
-        w.auto.try_stop(&who, &Address::generate(&w.env)),
+        w.auto.try_stop(&who, &Address::generate(&w.env), &UNTIL),
         err(Error::UnknownVault)
     );
 }
@@ -445,7 +502,7 @@ fn an_order_ends_after_its_last_buy() {
     w.later(DAY);
     assert_eq!((w.auto.ready(v), w.auto.run(v)), (0, 0));
     // Started again, what it did before stays on its record.
-    w.auto.start(&who, v, &(10 * D), &DAY, &2, &0);
+    w.auto.start(&who, v, &(10 * D), &DAY, &2, &0, &UNTIL);
     assert_eq!((w.plan(&who).runs, w.plan(&who).left), (1, 2));
 }
 
@@ -482,11 +539,11 @@ fn a_vault_takes_forty_standing_orders() {
     let v = &w.vault.address;
     for _ in 0..MAX_PLANS {
         let who = Address::generate(&w.env);
-        w.auto.start(&who, v, &(10 * D), &DAY, &1, &0);
+        w.auto.start(&who, v, &(10 * D), &DAY, &1, &0, &UNTIL);
     }
     let late = Address::generate(&w.env);
     assert_eq!(
-        w.auto.try_start(&late, v, &(10 * D), &DAY, &1, &0),
+        w.auto.try_start(&late, v, &(10 * D), &DAY, &1, &0, &UNTIL),
         err(Error::Full)
     );
     // Calls about a contract that is not one of the vaults are refused.

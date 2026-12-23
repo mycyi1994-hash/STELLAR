@@ -4,6 +4,8 @@
 //   node auto.mjs                 read: the deployment, and each vault's standing orders
 //   node auto.mjs --deploy        build, upload and deploy over sMAG7's vault and the baskets' vaults,
 //                                 as the CLI identity `orbit7-admin`
+//   node auto.mjs --deploy --replace "why"   the same, in place of the one deployed: that one is
+//                                 kept in the file under `previous` with the reason
 //   node auto.mjs --run           what anyone may do, and nobody has to sign for: hand out the buys
 //                                 that have filled, and make the buys that are due. Uses a new
 //                                 testnet account that Friendbot funds, so it needs no key.
@@ -17,7 +19,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { buyUsdc, client, deployment, explorer, friendbot, send } from "./stellar.mjs";
+import { buyUsdc, client, deployment, explorer, friendbot, send as submit, serverFor } from "./stellar.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -34,6 +36,23 @@ const stellar = (args) => execFileSync("stellar", args, { cwd: root, encoding: "
 const NET = ["--source", "orbit7-admin", "--network", "testnet"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const usd = (v) => `$${(Number(v) / 1e7).toFixed(2)}`;
+/** How long an allowance is asked to last, in ledgers: about four months, under what the network keeps an entry. */
+const ALLOW_LEDGERS = 2_000_000;
+
+/** Send a prepared call and return its hash, once the network has applied it; a call that failed there throws. */
+async function send(tx) {
+  const hash = await submit(tx);
+  const server = serverFor(deployment().rpcUrl);
+  for (let i = 0; i < 30; i++) {
+    const got = await server.getTransaction(hash);
+    if (got.status === "SUCCESS") return hash;
+    if (got.status === "FAILED") throw new Error(`the network applied ${hash} and it failed`);
+    await sleep(1000);
+  }
+  throw new Error(`${hash} was not applied in time`);
+}
+/** The ledger an allowance set now lasts until. */
+const until = async (d) => (await serverFor(d.rpcUrl).getLatestLedger()).sequence + ALLOW_LEDGERS;
 
 /** The vaults a standing order may name: sMAG7's, and every basket's. */
 export const baskets = (d, products) => [
@@ -41,8 +60,9 @@ export const baskets = (d, products) => [
   ...products.products.filter((p) => p.components.length > 1).map((p) => ({ symbol: p.symbol, vault: p.vault })),
 ];
 
-async function deploy() {
-  if (record()?.auto) throw new Error(`already deployed: ${record().auto}`);
+async function deploy(why) {
+  const old = record();
+  if (old?.auto && !why) throw new Error(`already deployed: ${old.auto} (to put another in its place: --replace "why")`);
   const dirty = execFileSync("git", ["status", "--porcelain", "--", "contracts", "Cargo.toml", "Cargo.lock"], { cwd: root, encoding: "utf8" }).trim();
   if (dirty) throw new Error("commit the contracts first: the file records the commit the binary was built from");
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
@@ -52,7 +72,8 @@ async function deploy() {
   const wasm = stellar(["contract", "upload", "--wasm", "target/wasm32v1-none/release/orbit7_auto.wasm", ...NET]);
   const auto = stellar(["contract", "deploy", "--wasm-hash", wasm, ...NET, "--",
     "--usd", d.contracts.usd, "--vaults", JSON.stringify(vaults.map((v) => v.vault)), "--busy_bps", String(BUSY_BPS)]);
-  save({ network: "testnet", commit, wasm, auto, usd: d.contracts.usd, busy_bps: BUSY_BPS, vaults, deployedAt: new Date().toISOString() });
+  const { previous = [], ...was } = old ?? {};
+  save({ network: "testnet", commit, wasm, auto, usd: d.contracts.usd, busy_bps: BUSY_BPS, vaults, deployedAt: new Date().toISOString(), ...(old?.auto ? { previous: [{ ...was, retired: why }, ...previous] } : {}) });
   console.log(`AutoBuy ${auto}\n${FILE}`);
 }
 
@@ -113,7 +134,7 @@ async function demo() {
   const note = (k, x) => { run[k] = x; r.demo = run; save(r); };
 
   // $10 every hour, three times, at any price: one signature, which also sets the allowance.
-  note("start", await send(await auto.start({ owner: me, vault: v.vault, usd: 10n * D, every: 3600n, runs: 3, max_nav: 0n })));
+  note("start", await send(await auto.start({ owner: me, vault: v.vault, usd: 10n * D, every: 3600n, runs: 3, max_nav: 0n, until: await until(d) })));
   const dollars = await client(d, r.usd);
   note("allowance", String((await dollars.allowance({ from: me, spender: r.auto })).result));
   console.log(`start   $10 of ${v.symbol} every hour, 3 times; allowance ${usd(run.allowance)}  ${explorer(run.start)}`);
@@ -133,7 +154,7 @@ async function demo() {
   note("after", { runs: plan.runs, left: plan.left, spent: String(plan.spent), bought: String(plan.bought), held: String(held), next: Number(plan.next) });
   console.log(`bought  ${(Number(plan.bought) / 1e7).toFixed(4)} ${v.symbol} for ${usd(plan.spent)}; ${plan.left} buys left, the next at ${new Date(Number(plan.next) * 1000).toISOString()}`);
 
-  note("stop", await send(await auto.stop({ owner: me, vault: v.vault })));
+  note("stop", await send(await auto.stop({ owner: me, vault: v.vault, until: await until(d) })));
   note("allowanceAfter", String((await dollars.allowance({ from: me, spender: r.auto })).result));
   console.log(`stop    allowance ${usd(run.allowanceAfter)}  ${explorer(run.stop)}\n${FILE}`);
 }
@@ -152,7 +173,7 @@ async function read() {
 
 async function main() {
   const a = process.argv.slice(2);
-  if (a.includes("--deploy")) return deploy();
+  if (a.includes("--deploy")) return deploy(a.includes("--replace") ? a[a.indexOf("--replace") + 1] : null);
   if (a.includes("--run")) return run();
   if (a.includes("--demo")) return demo();
   return read();

@@ -302,10 +302,10 @@ fn need(env: &Env, owner: &Address) -> i128 {
 }
 
 /// Set `owner`'s allowance to this contract to exactly what their standing orders may still take,
-/// for as long as the network keeps an allowance (starting an order again renews it). Asks for the
-/// owner's authorization.
-fn allow(env: &Env, owner: &Address) {
-    let until = env.ledger().sequence() + env.storage().max_ttl() - 1;
+/// until the ledger `until`. Asks for the owner's authorization. The ledger is the caller's to
+/// name, not worked out here: what the owner signs names this very call with its arguments, and a
+/// ledger read at signing would be another one by the time the transaction is applied.
+fn allow(env: &Env, owner: &Address, until: u32) {
     token::Client::new(env, &usd(env)).approve(
         owner,
         &env.current_contract_address(),
@@ -358,7 +358,10 @@ impl AutoBuy {
 
     /// Start, or change, `owner`'s standing order on `vault`: `usd` dollars every `every` seconds,
     /// `runs` times, never above `max_nav` (0 for any price). The first buy is due at once. The
-    /// same signature sets the allowance this contract takes the dollars by.
+    /// same signature sets the allowance this contract takes the dollars by, good until the ledger
+    /// `until` (the token refuses one further off than the network keeps an entry; starting the
+    /// order again renews it).
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         env: Env,
         owner: Address,
@@ -367,6 +370,7 @@ impl AutoBuy {
         every: u64,
         runs: u32,
         max_nav: i128,
+        until: u32,
     ) {
         owner.require_auth();
         listed(&env, &vault);
@@ -400,7 +404,7 @@ impl AutoBuy {
             missed: old.as_ref().map_or(0, |p| p.missed),
         };
         put_plan(&env, &owner, &vault, &plan);
-        allow(&env, &owner);
+        allow(&env, &owner, until);
         Started {
             owner,
             vault,
@@ -414,15 +418,15 @@ impl AutoBuy {
     }
 
     /// End `owner`'s standing order on `vault`. The allowance shrinks to what their other orders
-    /// need. A buy already made and not handed out yet is still theirs.
-    pub fn stop(env: Env, owner: Address, vault: Address) {
+    /// need, until the ledger `until`. A buy already made and not handed out yet is still theirs.
+    pub fn stop(env: Env, owner: Address, vault: Address, until: u32) {
         owner.require_auth();
         listed(&env, &vault);
         let mut plan = plan_of(&env, &owner, &vault).unwrap_or_else(|| fail(&env, Error::NoPlan));
         plan.left = 0;
         put_plan(&env, &owner, &vault, &plan);
         drop_owner(&env, &vault, &owner);
-        allow(&env, &owner);
+        allow(&env, &owner, until);
         Stopped { owner, vault }.publish(&env);
         bump(&env);
     }
