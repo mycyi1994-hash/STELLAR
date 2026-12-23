@@ -180,7 +180,7 @@
   "source": "https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json"
  },
  "adminFaucet": "served for an earlier pool",
- "helpers": 370,
+ "helpers": 407,
  "vault": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD",
  "navfeed": "CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD",
  "cometJoin": "e26a48ba70beffd46c284d94bf5f26145b5c2c196d61abeba2b05b11ac384496",
@@ -529,6 +529,228 @@
    "account": "GCBE4FMQWCBAEBBWXCBEATAVZSVVANDKW2MULRY7GO27IWEVTMFBZOA3",
    "received": "eeb56714fa203d459e8e015a89d7aa123fa9bb0a0b2d308c41e77a982d7b7738",
    "note": "the first run of --share --demo: it stopped at the refused loan, which the script did not yet recognise as Blend's refusal. Its 2 AAPLshare and its loan stay in the pool"
+  }
+ },
+ "products": {
+  "router": "CBPQH3O7M3G3Y4XZ5BDRJUDRFDTJ2CFUJULMJ3SMITDYZ2FSAIKBNDTT",
+  "cometJoin": "a0712c1f278762fd601b7567b452677aaaea2735c8b83b4b5dd0ffbfb24137ff",
+  "pool": "CBXTVWVZ7HYZDY7AQANWIIGFGGEBHPE5MRB33QZ3VPHYXXC5IMMARLDG",
+  "poolDeploy": "dc89361be6fad48a2d110935f5cb8f53bc9ccb863587d70a0fedea68879cc9ac",
+  "reserves": {
+   "CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP": {
+    "queue": "3436b2a73eff445f3265711e2ad55cdff738dc7d701e26be1c0db1620ce54690",
+    "set": "2294d33d887b9e494c2803f6b116f8be5908603e124d9a6adb42ea03e6841c60",
+    "index": 0,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ": {
+    "queue": "f94e7d12ea21acd6ed9b513a572ddc9628b2a845c42d1b79db12cd26f395b934",
+    "set": "b261d4e5fbfb61ce8b5b0e2c004e6e65d587982c825ecc23919b9cd0aa49f723",
+    "index": 1,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CCLZNKYRQAKNECB4AK2POOLCEETEPFDJYCERR7YOKVWHHRIZZSSZOS5B": {
+    "queue": "62c96676e92f887ad037260455182e61b9b3f08d8eca91c58befcec0887c2a91",
+    "set": "048ae9944bc3cd0a3777c01ff684fe7b025c2c9f3faa1e436fd725e8df2df66f",
+    "index": 2,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CAMLBHVEK2GK2AZEZEQZ7X6WODGFB4PLVZGTRPOMP5JQ75JAAF7ITBMP": {
+    "queue": "024b436919a7154aca5074cdf582d85d713f46b4c8d22045346b81b0472ffe73",
+    "set": "628312e6c1f235fafb3e158e2257a3fca1f44e67b62b8701c268a19800b04246",
+    "index": 3,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CBBFWB7V3LMSUBUBQYNLBGJ2WU7VS6RYBBULXXYFCBCOGCEHLQGD3HID": {
+    "queue": "567a06fc6d91dc2a66d238de340db11b731decb10fb640e49b10e2b1c8f31d36",
+    "set": "24e743cf8c519595c175afaf17a9f1dcfe8b44ce029492cddd0710cc2f2d881a",
+    "index": 4,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CD55RWX4IQY7NG6BC3VMR2GIGDSGS2HXPZRGVDLD4RX3ADJRBA3E2JGH": {
+    "queue": "f882160ed866bf5c0eccd414b49aebc30be0a1b6e3f43a429d6be09cd59d7270",
+    "set": "0a0b0fd37686756b14ab793856f976317e5b20cebe70bc9e58d11a980248f252",
+    "index": 5,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CCGFMMCIFAHVLNNOVD4FTIVS3R7HHPUPBZE2UWPRHTQD3ZQYEBSYVY4G": {
+    "queue": "721278ae98b1f77d4f84a705fb849fffd1100eab7656b303d8cd05f8ebebcad0",
+    "set": "3724af87fd67d54b149704109c61b9711bd194a8792d098aa18bde1f5749b071",
+    "index": 6,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CCMN5H4GHPD5FXYW4BMLYSIBJAPNGW4M3Z4QIEV4F2FRWU6KBH7YP7HI": {
+    "queue": "67212e9ccb76a871eba3d8c849f3d1a5939f85e966b19efeeb643545daf304e6",
+    "set": "d7c8727caa9714e77cef72e462a8bc40557ff95f055dd3e993608fdeaa3c3bbb",
+    "index": 7,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW": {
+    "queue": "3d5446e106f2163cc77bb3f75018a0509fac791e867d480400815c6dcb03ee9c",
+    "set": "239f3089c07f318ee7340f46e787a23d9bd0b7f62e1f91b026ce75cd5d8760aa",
+    "index": 8,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "1000000000000",
+    "enabled": true
+   },
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU": {
+    "queue": "3b19e54892edddef03633aaa4ddb383714cef18f29ece18dcf5a3b8d6041a5aa",
+    "set": "1913c493ba79e3c649dde0ff065590284ca4c68b2ee5c0d6bce5760ff715c65f",
+    "index": 9,
+    "decimals": 7,
+    "c_factor": 0,
+    "l_factor": 9500000,
+    "util": 8000000,
+    "max_util": 9500000,
+    "r_base": 5000,
+    "r_one": 400000,
+    "r_two": 2000000,
+    "r_three": 10000000,
+    "reactivity": 20,
+    "supply_cap": "100000000000000",
+    "enabled": true
+   }
+  },
+  "backstopDeposit": "f00422857b80955d047c4cd55f29997c4f8d8ae12ef7488b12d27a12e4aa8d04",
+  "backstop": {
+   "blnd": "1850467001000",
+   "usdc": "137880929000",
+   "threshold_pct": 161.66
+  },
+  "activate": "e598983821ac131f32c53aa3478307c022100520ec16ea67530dea189943b9c1",
+  "supply": "c16bfa8bedad1391d0dba0923354a75160489a7fe070f2c0d346d6639ca8a5b6",
+  "demo": {
+   "at": "2026-12-23T15:12:05.925Z",
+   "account": "GCGLHHJSSX2Q6V2HFAU3NHDJA4ERISHZA4JTRY4BA7MYKFGX4VAXORG5",
+   "token": "sAAPL",
+   "steps": [
+    {
+     "what": "order $200 of sAAPL from its vault",
+     "tx": "13765f750afe280c3ebd685edff1f6b6066a22f7a37e7c41b4beecf2eb563180"
+    },
+    {
+     "what": "post 0.58 sAAPL ($198.8 at the router's $341.28) and borrow 79.52 USDC",
+     "tx": "6df8fe75ec12a7bf2048eefcf98b0ce6346a70a9484b7f95d0cf2f81b5393a7b"
+    },
+    {
+     "what": "repay 39.76 USDC",
+     "tx": "0d9c4664498b5df614e0978449ffc882ae360f17f727c58c85d6d03c838b7861"
+    }
+   ],
+   "price": 341.28307,
+   "over_borrow_refused": "Error(Contract, #1205)",
+   "positions": {
+    "collateral": [
+     [
+      2,
+      "5825129"
+     ]
+    ],
+    "liabilities": [
+     [
+      9,
+      "397603583"
+     ]
+    ],
+    "supply": []
+   }
   }
  }
 }

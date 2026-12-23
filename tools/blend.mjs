@@ -21,6 +21,10 @@
 //                             number). --demo borrows against it, then has that contract count a
 //                             ten for one split before the guard has: NavFeed has no price, and
 //                             Blend lends nothing more, until the number is back.
+//   node blend.mjs --products [--demo]  a fifth pool, for the baskets' and single stocks' tokens
+//                             (deployments/products-testnet.json). Its oracle is the FeedRouter
+//                             over their NavFeeds. --demo: a new account buys one of them from its
+//                             vault, posts it and borrows USDC, and is refused a loan past the limit.
 //   node blend.mjs --offer    the test issuer offers test AAPL for test XLM on the Stellar DEX, so an
 //                             account made in a browser can get some without the issuer's key: the
 //                             app's Build tab runs a loan on the strict pool that way. Run it again
@@ -57,6 +61,7 @@ const NAVFEED = ["orbit7_navfeed_3", "orbit7_navfeed"].map((n) => `target/wasm32
 const OPEN = process.argv.includes("--open");
 const STRICT = process.argv.includes("--strict");
 const SHARE = process.argv.includes("--share");
+const PRODUCTS = process.argv.includes("--products");
 // The share pool's token, and the contract that says how many shares one of it stands for. The
 // feed believes a number from 0.9 to 1.2 in the guard's unit: room for years of dividends paid in
 // shares, and narrower than the smallest split, three for two.
@@ -95,7 +100,14 @@ if (SHARE && state.share?.guard && state.share.guard !== d.contracts.guard && !p
   const { guard, navfeed, pool, stock, ratio, previous = [] } = state.share;
   state.share = { previous: pool ? [...previous, { guard, navfeed, pool, ratio }] : previous, stock };
 }
-const st = SHARE ? (state.share ??= {}) : STRICT ? (state.strict ??= {}) : OPEN ? (state.open ??= {}) : state;
+// The baskets and single stocks beside sMAG7, and the router over their feeds.
+const more = PRODUCTS ? JSON.parse(readFileSync(new URL("../deployments/products-testnet.json", import.meta.url), "utf8")) : null;
+// The products' pool belongs to one router.
+if (PRODUCTS && state.products?.router && state.products.router !== more.router && !process.argv.includes("--demo")) {
+  const { router, pool, previous = [] } = state.products;
+  state.products = { previous: pool ? [...previous, { router, pool }] : previous };
+}
+const st = PRODUCTS ? (state.products ??= {}) : SHARE ? (state.share ??= {}) : STRICT ? (state.strict ??= {}) : OPEN ? (state.open ??= {}) : state;
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 1) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const big = (x) => BigInt(x);
@@ -230,7 +242,8 @@ async function setup() {
   const sign = (id) => client(d, id, admin.secret());
   state.admin = A;
   state.blend = BLEND;
-  if (SHARE) st.guard = d.contracts.guard;
+  if (PRODUCTS) st.router = more.router;
+  else if (SHARE) st.guard = d.contracts.guard;
   else if (STRICT) st.guard = d.contracts.strictGuard;
   else if (OPEN) st.guard = d.open.guard;
   else state.vault = d.contracts.vault;
@@ -265,7 +278,8 @@ async function setup() {
       ? ["--dollars", JSON.stringify([BLEND.USDC]), "--guard", d.open.guard, "--stocks", listed(XLM, "XLM")]
       : ["--vault", JSON.stringify(d.contracts.vault), "--dollars", JSON.stringify([BLEND.USDC, d.contracts.usd]),
           "--guard", d.contracts.guard, "--stocks", listed(state.stock.token, STOCK.ticker)];
-  st.navfeed ??= process.env.NAVFEED_ID || deploy(NAVFEED, feed);
+  // The products' pool asks the router, which asks each token's own NavFeed.
+  if (!PRODUCTS) st.navfeed ??= process.env.NAVFEED_ID || deploy(NAVFEED, feed);
   save();
 
   if (!st.backstopDeposit) await collect(admin);
@@ -288,11 +302,12 @@ async function setup() {
     const factory = await sign(BLEND.factory);
     const r = await send(factory, "deploy", {
       admin: A,
-      name: SHARE ? "Orbit7 share" : STRICT ? "Orbit7 strict" : OPEN ? "Orbit7 XLM" : "Orbit7 sMAG7",
+      name: PRODUCTS ? "Orbit7 Stocks" : SHARE ? "Orbit7 share" : STRICT ? "Orbit7 strict" : OPEN ? "Orbit7 XLM" : "Orbit7 sMAG7",
       salt: Buffer.from(Keypair.random().rawPublicKey()),
-      oracle: st.navfeed,
+      oracle: PRODUCTS ? st.router : st.navfeed,
       backstop_take_rate: 1_000_000, // 10% of interest to the backstop
-      max_positions: 4,
+      // Collateral in several of the tokens at once, and the loan.
+      max_positions: PRODUCTS ? 6 : 4,
       min_collateral: 0n,
     });
     st.pool = r.result;
@@ -307,7 +322,7 @@ async function setup() {
   const collateral = (index, c_factor, supply_cap) => ({ index, decimals: 7, c_factor, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap, enabled: true });
   const lent = { index: 1, decimals: 7, c_factor: 0, l_factor: 9_500_000, util: 8_000_000, max_util: 9_500_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000, reactivity: 20, supply_cap: 10_000_000n * S7, enabled: true };
   // XLM counts at 75% of its value: it has three oracles and a deep market, a stock token has not.
-  const reserves = SHARE ? [[st.stock.token, collateral(0, 5_000_000, 10_000n * S7)], [BLEND.USDC, lent]] : STRICT ? [[state.stock.token, collateral(0, 5_000_000, 10_000n * S7)], [BLEND.USDC, lent]] : OPEN ? [[XLM, collateral(0, 7_500_000, 10_000_000n * S7)], [BLEND.USDC, lent]] : [
+  const reserves = PRODUCTS ? [...more.products.map((e, i) => [e.vault, collateral(i, 5_000_000, 100_000n * S7)]), [BLEND.USDC, { ...lent, index: more.products.length }]] : SHARE ? [[st.stock.token, collateral(0, 5_000_000, 10_000n * S7)], [BLEND.USDC, lent]] : STRICT ? [[state.stock.token, collateral(0, 5_000_000, 10_000n * S7)], [BLEND.USDC, lent]] : OPEN ? [[XLM, collateral(0, 7_500_000, 10_000_000n * S7)], [BLEND.USDC, lent]] : [
     [d.contracts.vault, { index: 0, decimals: 7, c_factor: 5_000_000, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap: 1_000_000n * S7, enabled: true }],
     [BLEND.USDC, { index: 1, decimals: 7, c_factor: 0, l_factor: 9_500_000, util: 8_000_000, max_util: 9_500_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000, reactivity: 20, supply_cap: 10_000_000n * S7, enabled: true }],
     [state.stock.token, { index: 2, decimals: 7, c_factor: 5_000_000, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap: 10_000n * S7, enabled: true }],
@@ -706,6 +721,63 @@ async function offer() {
   console.log(`${now.amount} ${stock.code} on offer at ${OFFER.price} XLM each (offer ${now.id}): ${explorer(sent.hash)}`);
 }
 
+/** A new account buys one of the products from its vault, posts it and borrows USDC against it at
+ *  the router's price; a loan past the limit is refused; half is paid back. */
+async function demoProducts() {
+  if (!st.pool) throw new Error("run `node blend.mjs --products` first");
+  const pick = more.products.find((e) => e.symbol === "sAAPL");
+  const kp = Keypair.random();
+  const me = kp.publicKey();
+  await friendbot(me);
+  const out = { account: me, token: pick.symbol, steps: [] };
+  const step = (what, hash) => {
+    out.steps.push({ what, tx: hash });
+    console.log(`${what}: ${explorer(hash)}`);
+  };
+  await buyUsdc(d, kp, 300);
+  const t = new TransactionBuilder(await server.getAccount(me), { fee: "10000", networkPassphrase: d.passphrase })
+    .addOperation(Operation.changeTrust({ asset: await classicAsset(BLEND.USDC) }))
+    .setTimeout(60)
+    .build();
+  t.sign(kp);
+  await server.pollTransaction((await server.sendTransaction(t)).hash, { attempts: 30 });
+  const vault = await client(d, pick.vault, kp.secret());
+  step(`order $200 of ${pick.symbol} from its vault`, (await send(vault, "place_buy", { user: me, usd_in: 200n * S7 })).hash);
+  for (let i = 0; i < 45 && (await vault.order({ user: me })).result; i++) {
+    await sleep(4000);
+    if ((await vault.order_ready({ user: me })).result) await send(vault, "settle", { max: 10 }).catch(() => {});
+  }
+  const posted = await balance(pick.vault, me);
+  if (posted === 0n) throw new Error(`the ${pick.symbol} order did not fill: is the market open and the guard giving prices?`);
+  const router = await client(d, st.router);
+  const price = big((await router.lastprice({ asset: { tag: "Stellar", values: [pick.vault] } })).result?.price ?? 0);
+  if (price === 0n) throw new Error(`the router has no ${pick.symbol} price now`);
+  out.price = Number(price) / 1e8;
+  const value = (posted * price) / 100_000_000n; // dollars, 7 decimals
+  const borrow = (value * 40n) / 100n; // 40% of the value: under the 50% collateral factor
+  const pool = await client(d, st.pool, kp.secret());
+  const lent = await send(pool, "submit", {
+    from: me,
+    spender: me,
+    to: me,
+    requests: [
+      { request_type: 2, address: pick.vault, amount: posted },
+      { request_type: 4, address: BLEND.USDC, amount: borrow },
+    ],
+  });
+  step(`post ${usd(posted)} ${pick.symbol} ($${usd(value)} at the router's $${out.price.toFixed(2)}) and borrow ${usd(borrow)} USDC`, lent.hash);
+  const tooMuch = await pool.submit({ from: me, spender: me, to: me, requests: [{ request_type: 4, address: BLEND.USDC, amount: (value * 20n) / 100n }] });
+  out.over_borrow_refused = /Error\(Contract, #\d+\)/.exec(tooMuch.simulation?.error ?? "")?.[0];
+  if (!out.over_borrow_refused) throw new Error("Blend did not refuse a loan past the limit");
+  console.log(`borrowing another 20% of the value: ${out.over_borrow_refused}`);
+  const repay = await send(pool, "submit", { from: me, spender: me, to: me, requests: [{ request_type: 5, address: BLEND.USDC, amount: borrow / 2n }] });
+  step(`repay ${usd(borrow / 2n)} USDC`, repay.hash);
+  const positions = (await pool.get_positions({ address: me })).result;
+  out.positions = JSON.parse(JSON.stringify(positions, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+  st.demo = { at: new Date().toISOString(), ...out };
+  save();
+}
+
 if (process.argv.includes("--offer")) await offer();
 else if (!process.argv.includes("--demo")) await setup();
-else await (SHARE ? demoShare() : STRICT ? demoStrict() : OPEN ? demoOpen() : demo());
+else await (PRODUCTS ? demoProducts() : SHARE ? demoShare() : STRICT ? demoStrict() : OPEN ? demoOpen() : demo());

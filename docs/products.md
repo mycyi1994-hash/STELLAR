@@ -18,6 +18,21 @@ A lending pool has one oracle. `contracts/router` (FeedRouter) is that address: 
 
 The router on testnet lists the nine products, sMAG7 (by the feed its Blend pool reads) and the two testnet dollars: [`CBPQ…NDTT`](https://stellar.expert/explorer/testnet/contract/CBPQH3O7M3G3Y4XZ5BDRJUDRFDTJ2CFUJULMJ3SMITDYZ2FSAIKBNDTT).
 
+## Borrowing against them
+
+A Blend v2 pool, deployed through Blend's own factory and backstop, lends Blend's testnet USDC against the nine tokens: [`CBXT…RLDG`](https://stellar.expert/explorer/testnet/contract/CBXTVWVZ7HYZDY7AQANWIIGFGGEBHPE5MRB33QZ3VPHYXXC5IMMARLDG). Its oracle is the router, so each token is priced by its own vault's NavFeed, and there is no loan against a token while the guard refuses its prices. Each token counts at 50% of its value.
+
+One run by `node tools/blend.mjs --products --demo`, with an account the script made ([`GCGL…ORG5`](https://stellar.expert/explorer/testnet/account/GCGLHHJSSX2Q6V2HFAU3NHDJA4ERISHZA4JTRY4BA7MYKFGX4VAXORG5), 2026-12-23 15:12 UTC):
+
+| Step | |
+| --- | --- |
+| Order $200 of sAAPL from its vault | [link](https://stellar.expert/explorer/testnet/tx/13765f750afe280c3ebd685edff1f6b6066a22f7a37e7c41b4beecf2eb563180) |
+| Post 0.58 sAAPL ($198.8 at the router's $341.28) and borrow 79.52 USDC | [link](https://stellar.expert/explorer/testnet/tx/6df8fe75ec12a7bf2048eefcf98b0ce6346a70a9484b7f95d0cf2f81b5393a7b) |
+| Repay 39.76 USDC | [link](https://stellar.expert/explorer/testnet/tx/0d9c4664498b5df614e0978449ffc882ae360f17f727c58c85d6d03c838b7861) |
+| Ask for another 20% of the value: Blend refuses (`1205`, health factor) | — |
+
+The pool's USDC and its backstop are ours, from Blend's testnet faucet.
+
 ## In the app
 
 - **Trade.** The index's page lists the baskets above the seven stocks. A stock's page (`#market/AAPL`) and a basket's (`#market/CLOUD3`) carry the same ticket as sMAG7's, for that product's own token and vault: the order, its wait for the next confirmed price, the fill, the cancel.
