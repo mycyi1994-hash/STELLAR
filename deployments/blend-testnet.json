@@ -65,15 +65,22 @@
   "note": "issued by tools/blend.mjs for this test; not a real security and not backed by one"
  },
  "open": {
-  "guard": "CAFSLUXPAKRHTKBKJMWSDQZGLJFNVWJN6VRMCPK3DEBVOJIYUOABL4SK",
-  "navfeed": "CBMO6CMFNYDZBQYT5QNTLNGWVMNS3P6JJFSXXPJYZSC7DWEN5IQNMORW",
-  "cometJoin": "85a38dff4fa2baef8c0061104d204d12d4e6e1f6f65fce6ca419bbe27deee0dc",
-  "pool": "CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4",
-  "poolDeploy": "4cf02fbfc1b4ed90f5c2b1f8ecabfffa80064d6c06f337c7551c598cbb609edf",
+  "previous": [
+   {
+    "guard": "CAFSLUXPAKRHTKBKJMWSDQZGLJFNVWJN6VRMCPK3DEBVOJIYUOABL4SK",
+    "navfeed": "CBMO6CMFNYDZBQYT5QNTLNGWVMNS3P6JJFSXXPJYZSC7DWEN5IQNMORW",
+    "pool": "CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4"
+   }
+  ],
+  "guard": "CCGQKRHWRRWWTCLU3FHRNUBY7SP4HLQXY7AX7GGN6NMPOKBHPTSZTCM2",
+  "navfeed": "CCHHBHTEWMVKJHYC2I7WSXWVMWYZEI5RV34K2PDEMWPLNKZ2U7CPUG7K",
+  "cometJoin": "ff6729e3bac11cbdd164ff8b96a1660ba1b1792105fa20e5cd33d8957ab25ec9",
+  "pool": "CB5OXAJUORAYFNHVH5T6HLJSSX4TMUV4CH2SHRTKNMWSJR6Y6T26MBQ5",
+  "poolDeploy": "c60c4134900ea17267c0a86008a973e0a939297f128103828f35ff360a6c28a9",
   "reserves": {
    "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC": {
-    "queue": "65335766ea97bf0402aacd716e9d0171df89aa99bf2d7f4e93e69ff16b7ada5e",
-    "set": "252cbc49d154d348c5d222f36be9146172ca2743a41dcc1f1b9d40553bc5bf57",
+    "queue": "3dd393cc6e72c83e844bd23470687c9c7d07fadbce73a697a907e6f11c97dfc7",
+    "set": "3b9d5898a44545efaef92a7465dec1d68f5d6289bf7b6bc27ad1264b68b45732",
     "index": 0,
     "decimals": 7,
     "c_factor": 7500000,
@@ -89,8 +96,8 @@
     "enabled": true
    },
    "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU": {
-    "queue": "6d183c7eea152f0386d649d31be2ebdaeac6d5a5d3307916ddddca1ba1628d4d",
-    "set": "3739b18142a8650f593124718608e4e6d6c79327c3839672038e502ee326c1a0",
+    "queue": "f2bf04ec85c252065c0698ec88f922365b8958e17d4c82310f7734f6c4f83f07",
+    "set": "496fd0188937735d996638ef511de167c9a46248881be31577e9baa7dbee4aa7",
     "index": 1,
     "decimals": 7,
     "c_factor": 0,
@@ -106,29 +113,29 @@
     "enabled": true
    }
   },
-  "backstopDeposit": "3766969a7828ce283f5048d09d7d0f883495f4e5920b638f75b16cfcf8075f01",
+  "backstopDeposit": "4b87dd9801d8f37305c4c81e1efae3b27e663f527b4b1837da00116632093e5f",
   "backstop": {
    "blnd": "1850467001000",
    "usdc": "137880929000",
    "threshold_pct": 161.66
   },
-  "activate": "0778d240265c12a1c5fb293069e5eb2ff6ae9be7eecca90d44b5b7ac4f93fbf7",
-  "supply": "f572736dc2a79ff3314e8e1dcf1e313a6782f903c4cee3d6ffa921f96a47c6c5",
+  "activate": "4b8a0f22703cab8f390e3756f65c7ccf37566debfc51797640a097e2eb19b390",
+  "supply": "37324fd4bf285b5c21a5149981148a54691f2be4368229475201695953a7b5e4",
   "demo": {
-   "at": "2026-12-22T10:29:45.062Z",
-   "account": "GBTRIW2NSOR3CZZADI7CYSQVAU7ONQXPBNPNFYOIDR3IW77EPBEXVKJK",
+   "at": "2026-12-23T01:42:25.771Z",
+   "account": "GDRZ3L3MS3ELZU7BOCFYGD7WJRAMYFYYFEL3RTJQA2AJBUEKUKNE4DDC",
    "steps": [
     {
-     "what": "post 2,000 XLM ($221.98) and borrow 133.19 USDC",
-     "tx": "8cf873a32c1115a7c27f3b8f1405be932634d27727ec6f55d83bfec646254fe1"
+     "what": "post 2,000 XLM ($227.18) and borrow 136.31 USDC",
+     "tx": "81bf0a7bf50dabb4315b28be46527e8c4a2ce4b142c58d247f9e04c68c5c5c37"
     },
     {
-     "what": "repay 66.59 USDC",
-     "tx": "a598fb82937b130452062abf4e03d07aad0c364e4e6bf9084702221aff37574f"
+     "what": "repay 68.15 USDC",
+     "tx": "32d94b247706210159d504ddbc2c6b7f48f5982f23513d406ac4a92f57a0dbb6"
     }
    ],
    "price": {
-    "usd": 0.11099034,
+    "usd": 0.11359135,
     "from": "RedStone",
     "agreed_by": "Reflector"
    },
@@ -143,7 +150,7 @@
     "liabilities": [
      [
       1,
-      "665942041"
+      "681548101"
      ]
     ],
     "supply": []
@@ -161,7 +168,7 @@
   "source": "https://github.com/blend-capital/blend-utils/blob/main/testnet.contracts.json"
  },
  "adminFaucet": "served for an earlier pool",
- "helpers": 296,
+ "helpers": 370,
  "vault": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD",
  "navfeed": "CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD",
  "cometJoin": "e26a48ba70beffd46c284d94bf5f26145b5c2c196d61abeba2b05b11ac384496",
@@ -366,6 +373,140 @@
      [
       1,
       "1376023051"
+     ]
+    ],
+    "supply": []
+   }
+  }
+ },
+ "share": {
+  "guard": "CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG",
+  "stock": {
+   "code": "AAPLshare",
+   "ticker": "AAPL",
+   "issuer": "GBWR525625GEOGYGHNAVHUM6RSKRGRC7FC2N5FC7TIYKLGC5YARTNOCW",
+   "token": "CB4H7PUZ6NIPVL3QNIVOWJMREW6VGU2UIPWB4M3EE2LHBD44RMM5BAFE",
+   "deploy": "82e9e50b29994741fbf5df54583c396e2faafbc0991968f5e27636485fe69a53",
+   "note": "issued by tools/blend.mjs for this test; not a real security and not backed by one"
+  },
+  "ratio": "CAS6BI3E77V6YTOZAETG6MPA3GZNLRKNMLT24GFGKL7NKCXMRBNWL4PZ",
+  "navfeed": "CC3ZMWEZU3MZXKATWMC3K42L2MUK53CRI5TUMYAJHEF3WHVDHD5RKR3C",
+  "cometJoin": "e232ab4867c4d756ca9baf784800fa0ff0ee8c1279b40a164eae3417ef35600c",
+  "pool": "CBFKDYQEZFPBJGSKZAWWRR33E6NWE362DHVJWCALFRSMGLALWRZOQNQV",
+  "poolDeploy": "298ac32947b0d51dc610c641f9c2e6a01a0023f2a941a58adeb7638389a1494b",
+  "reserves": {
+   "CB4H7PUZ6NIPVL3QNIVOWJMREW6VGU2UIPWB4M3EE2LHBD44RMM5BAFE": {
+    "queue": "8ef783f2fae3592faa7c3db560ebb1bdb65c84ec4a12dd0faa41c941789f5d5d",
+    "set": "78c33a916122e6a7f5db0842499860b30b1f2f8234dd23b9883ba102cabfd78c",
+    "index": 0,
+    "decimals": 7,
+    "c_factor": 5000000,
+    "l_factor": 0,
+    "util": 5000000,
+    "max_util": 9000000,
+    "r_base": 1000,
+    "r_one": 0,
+    "r_two": 0,
+    "r_three": 0,
+    "reactivity": 0,
+    "supply_cap": "100000000000",
+    "enabled": true
+   },
+   "CAQCFVLOBK5GIULPNZRGATJJMIZL5BSP7X5YJVMGCPTUEPFM4AVSRCJU": {
+    "queue": "1143fc80207f219b80bb9b3d44258b341b80ee0f4fbbfc41a52949db0f8baab4",
+    "set": "c26c620004c591588df2f79e294f4c4bf6fae94c44cc40e189952ebec6c445d6",
+    "index": 1,
+    "decimals": 7,
+    "c_factor": 0,
+    "l_factor": 9500000,
+    "util": 8000000,
+    "max_util": 9500000,
+    "r_base": 5000,
+    "r_one": 400000,
+    "r_two": 2000000,
+    "r_three": 10000000,
+    "reactivity": 20,
+    "supply_cap": "100000000000000",
+    "enabled": true
+   }
+  },
+  "backstopDeposit": "202c14e316b9a77181a4d7d607717280125308ec82e6a869e6173362c06887e7",
+  "backstop": {
+   "blnd": "1850467001000",
+   "usdc": "137880929000",
+   "threshold_pct": 161.66
+  },
+  "activate": "1c027cdfdae79d1a7617bed75205c9d53c654323f5fcca31d99c7a3dbe9c8cdf",
+  "supply": "dfc708291925803d85c508d8ce02168da06382ccd955d0c5502bcc61aec3d723",
+  "demo": {
+   "at": "2026-12-23T01:59:04.450Z",
+   "account": "GBDALP2PHADHXAPD44TUP56OORNXHRXSBFTVSWVVX2MDBNGEM6EWJFF5",
+   "steps": [
+    {
+     "what": "receive 2 AAPLshare from the test issuer",
+     "tx": "7b10b6087a077cdf85ca3189fbe6f91e86d2a4490e25e2f6c85198dacf469cd9"
+    },
+    {
+     "what": "post 2 AAPLshare ($684.56) and borrow 273.83 USDC",
+     "tx": "ebf2ce624ed3d6156ec91c43c80f2c139357c3ca70fa5ae0bc7d6629281554dd"
+    },
+    {
+     "what": "the token's contract reports 1.02 shares a token (a dividend paid in shares)",
+     "tx": "8f4c9fdcc04763c88fee24628ea9c3607993e95f8e887dc424da0785c0637334"
+    },
+    {
+     "what": "the token's contract counts a ten for one split: 10.2 shares a token. The guard has not counted it",
+     "tx": "49a68272f2876a269390c4f0c820fe3790b39fcb36c0eccad04a484c862909a5"
+    },
+    {
+     "what": "repay 136.91 USDC while the token has no price",
+     "tx": "29ab1ca9f64cd67395e1e15d96255fadf47c0f3bed87dcc16a6849dc98fc8695"
+    },
+    {
+     "what": "the token's contract reports 1.02 shares a token again",
+     "tx": "d951e9602a9391f5a6a8ee9474baff38ace836ed697f9f43dfb9dc3a06bee82c"
+    },
+    {
+     "what": "borrow 34.23 USDC more, now that there is a price",
+     "tx": "4ddce4151d3dad82f14f8a8ff5dbeed7480747d8fbfe7924c63e374a02b08f2d"
+    }
+   ],
+   "start": {
+    "shares_per_token": 1,
+    "guard_reason": 0,
+    "guard_usd": 342.28168843,
+    "feed_usd": 342.28168843
+   },
+   "dividend": {
+    "shares_per_token": 1.02,
+    "guard_reason": 0,
+    "guard_usd": 342.28168843,
+    "feed_usd": 349.12732219
+   },
+   "one_sided": {
+    "shares_per_token": 10.2,
+    "guard_reason": 0,
+    "guard_usd": 342.28168843,
+    "feed_usd": null,
+    "borrow_refused": "Error(WasmVm, InvalidAction)"
+   },
+   "after": {
+    "shares_per_token": 1.02,
+    "guard_reason": 0,
+    "guard_usd": 342.28168843,
+    "feed_usd": 349.12732219
+   },
+   "positions": {
+    "collateral": [
+     [
+      0,
+      "20000000"
+     ]
+    ],
+    "liabilities": [
+     [
+      1,
+      "1711408433"
      ]
     ],
     "supply": []

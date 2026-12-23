@@ -23,7 +23,7 @@ export const TESTNET = {
     /** The same sources under the stricter rule: no unsigned word lets a price through. */
     strictGuard: "CCDR6JUO2R3GJDEVOVO2Z3JBM5WMCMPBCZGU7YTCR43C2TWPTHPUXK5L",
     /** The same code over Chainlink, RedStone and Reflector on Stellar, for OPEN_ASSETS. */
-    openGuard: "CAFSLUXPAKRHTKBKJMWSDQZGLJFNVWJN6VRMCPK3DEBVOJIYUOABL4SK",
+    openGuard: "CCGQKRHWRRWWTCLU3FHRNUBY7SP4HLQXY7AX7GGN6NMPOKBHPTSZTCM2",
     bundle: "CALLY6NDQTUJYCT5ZXFTYXQJSVFWRDPP7AX6JWVOO3OADMJD436WR5AL",
   },
 };

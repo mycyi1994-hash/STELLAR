@@ -4,8 +4,9 @@ extern crate std;
 use crate::test::mock::chainlink::{Proxy, ProxyClient};
 use crate::test::mock::redstone::{Adapter, AdapterClient};
 use crate::test::mock::sep40::{Oracle, OracleClient};
-use crate::test::{chainlink_feeds, data_id, env, redstone_feeds, sep40_feeds, source, sym, text};
-use crate::test::{NOW, P};
+use crate::test::{chainlink_feeds, data_id, env, redstone_feeds, sep40_feeds, sym, text};
+use crate::test::{source, source_until};
+use crate::test::{MAX_AGE, NOW, P};
 use crate::{RedStonePrice, Round, Sep40Price};
 use orbit7_always::AlwaysOpen;
 use orbit7_guard::{
@@ -15,6 +16,9 @@ use soroban_sdk::{vec, Env, Symbol, Vec, I256, U256};
 
 const HOUR: u64 = 3_600;
 const SIGNED_MAX_AGE: u64 = 26 * HOUR;
+/// RedStone's adapter on testnet: RedStone writes a still price again every six hours, where
+/// Chainlink does once a day (tools/oracles.mjs).
+const REDSTONE_MAX_AGE: u64 = 7 * HOUR;
 const WITNESS_MAX_AGE: u64 = HOUR;
 const MAX_STILL: u64 = 12 * HOUR;
 /// How old a price is unless a test says otherwise.
@@ -36,6 +40,11 @@ struct T {
 impl T {
     /// Three oracles that all say BTC is $44,750 and XLM is $0.11, a minute ago.
     fn new() -> T {
+        T::with(MAX_AGE)
+    }
+
+    /// The same, with RedStone's adapter giving no price older than `redstone_max_age`.
+    fn with(redstone_max_age: u64) -> T {
         let env = env();
         env.cost_estimate().budget().reset_unlimited();
         let chainlink = ProxyClient::new(&env, &env.register(Proxy, ()));
@@ -47,7 +56,13 @@ impl T {
         let cfg = GuardConfig {
             clock: env.register(AlwaysOpen, ()),
             primary: source(&env, &chainlink.address, chainlink_feeds(&env, &tickers)).address,
-            check: source(&env, &redstone.address, redstone_feeds(&env, &tickers)).address,
+            check: source_until(
+                &env,
+                &redstone.address,
+                redstone_feeds(&env, &tickers),
+                redstone_max_age,
+            )
+            .address,
             witness: Some(source(&env, &sep40.address, sep40_feeds(&env, &tickers)).address),
             witness_alone: true,
             max_gap_bps: 100,
@@ -297,6 +312,30 @@ fn a_signed_price_older_than_the_limit_does_not_vote() {
         assert_eq!(t.btc(), Ok(44_750));
         assert_eq!(t.pick().2, ALL & !(1 << old));
     }
+}
+
+/// One number in the guard covers both signed sources, and it is Chainlink's day. RedStone's own
+/// adapter is deployed with the limit that goes with RedStone, so a RedStone price past seven
+/// hours has no vote while Chainlink's of the same age still has one.
+#[test]
+fn each_signed_oracle_votes_for_as_long_as_its_own_adapter_allows() {
+    let t = T::with(REDSTONE_MAX_AGE);
+    // 2.5% above the other two: enough to stop the price if it votes.
+    t.say_one(CHECK, "BTC", 45_870 * P, REDSTONE_MAX_AGE);
+    assert_eq!(t.reason(), 9);
+    assert_eq!(t.pick().2, ALL);
+    // A second older, RedStone has no vote, and Chainlink and Reflector agree.
+    t.say_one(CHECK, "BTC", 45_870 * P, REDSTONE_MAX_AGE + 1);
+    assert_eq!(t.btc(), Ok(44_750));
+    assert_eq!(t.pick(), (PRIMARY, WITNESS, ALL & !(1 << CHECK)));
+    // Chainlink's price of that age still votes, and stops a price it is far from.
+    t.say_one(CHECK, "BTC", 44_750 * P, FRESH);
+    t.say_one(PRIMARY, "BTC", 45_870 * P, REDSTONE_MAX_AGE + 1);
+    assert_eq!(t.reason(), 9);
+    assert_eq!(t.pick().2, ALL);
+    t.say_one(PRIMARY, "BTC", 45_870 * P, SIGNED_MAX_AGE + 1);
+    assert_eq!(t.btc(), Ok(44_750));
+    assert_eq!(t.pick().2, ALL & !(1 << PRIMARY));
 }
 
 #[test]

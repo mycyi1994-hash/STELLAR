@@ -6,6 +6,9 @@
 //   node deploy.mjs [--admin <identity>] [--keep clock,primaryFeed,...]
 //                   [--primary G… --check G… --witness G…]
 //   node deploy.mjs --start [--lp <USDC>] [--wait-live <minutes>]
+//   node deploy.mjs --open    only the guard over Stellar's own oracles, again, from the code that is
+//                             on chain already: a new adapter where its age limit changed, then a
+//                             new guard over the three. The rest of the record stays as it is.
 //
 // The first run deploys and posts each stock's last two signed rounds. Then the record has to reach
 // the posters: commit and push it, and relayer.yml starts them on the new contracts. The second run
@@ -29,6 +32,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { BINANCE_NAME, FLOOR_USD } from "./binance.mjs";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { nodesOf } from "./nodes.mjs";
+import { AGES, CRYPTO, ORACLES, REFLECTOR, adapterArgs, openAges } from "./oracles.mjs";
 import { round, signedReport, toContract } from "../sdk/src/reports.mjs";
 import { buyUsdc, client, send } from "./stellar.mjs";
 
@@ -46,17 +50,6 @@ const net = { rpcUrl: "https://soroban-testnet.stellar.org", passphrase: "Test S
 // Circle's USDC on Stellar testnet and its Stellar Asset Contract.
 const USDC = { code: "USDC", issuer: "GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5" };
 const USDC_CONTRACT = "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA";
-// Reflector's oracle of external exchange rates on testnet, updated every 5 minutes.
-const REFLECTOR = "CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63";
-// The oracles that already live on Stellar testnet, and where each keeps the four prices they share.
-// Chainlink's ids are its data ids (docs.chain.link/data-feeds/stellar), padded to 32 bytes.
-const ORACLES = {
-  chainlink: { name: "Chainlink Data Feeds on Stellar", id: "CBUF6IADAWPWIDWRTHJNINKXHG2UTIQ6TU2F2HRAXWAI7OT3KJPKK6O4", kind: "Chainlink" },
-  redstone: { name: "RedStone on Stellar", id: "CBIHT4HVRIT5OMVLSXZ44J2ZAXYBDDGOSCN3LTN2DOC6SWHDS5IP6BK3", kind: "RedStone" },
-  reflector: { name: "Reflector, external exchanges (SEP-40)", id: REFLECTOR, kind: "Sep40" },
-};
-const CHAINLINK_IDS = { XLM: "017be2f55a000332", BTC: "01a0b4d920000332", ETH: "01d585327c000332", USDC: "01a80ff216000332" };
-const CRYPTO = Object.keys(CHAINLINK_IDS);
 // The public keys of the three secrets in GitHub Actions.
 const KEYS = {
   primary: arg("primary", "GAEEJR2KCZQXVJFU2XBA7GDR2ZAPEIUYE23VS6SOSS56D7USOWB5XR6U"),
@@ -176,22 +169,15 @@ async function deploy() {
   // Chainlink's price or RedStone's, if another of the three agrees. These markets never close.
   const open = {};
   const here = (name, wasm, args) => put(name, wasm, args, open, old.open ?? {});
-  const lookup = { Chainlink: (s) => CHAINLINK_IDS[s].padEnd(64, "0"), RedStone: (s) => s, Sep40: (s) => s };
   here("clock", "always");
-  // A day and two hours: Chainlink's feeds here are renewed at least once a day.
-  const OPEN_MAX_AGE = 93600;
-  for (const [name, o] of Object.entries(ORACLES)) {
-    const feeds = CRYPTO.map((asset) => ({ asset, lookup: { [o.kind]: lookup[o.kind](asset) } }));
-    // Past that age an adapter gives no price at all: an oracle that stopped must not hold the others back.
-    here(name, "oracle", { source: o.name, oracle: o.id, feeds, max_age: String(OPEN_MAX_AGE) });
-  }
-  const openRules = { ...rules, signed_max_age: OPEN_MAX_AGE, max_still: OPEN_MAX_AGE, dollar: "Unchecked", watchers: [] };
-  const openGuard = { clock: open.clock, primary: open.chainlink, check: open.redstone, witness: open.reflector, ...openRules };
+  // Each adapter with its own oracle's age limit (tools/oracles.mjs).
+  for (const name of Object.keys(ORACLES)) here(name, "oracle", adapterArgs(name));
+  const openGuard = openConfig(open, rules);
   here("guard", "guard", { cfg: openGuard });
 
   const record = {
     network: "testnet", ...net, deployedAt: new Date().toISOString(), eventsFrom, admin, keys: KEYS, usdc: USDC, contracts, replay, guard, strict, config,
-    open: { ...open, assets: CRYPTO, oracles: Object.fromEntries(Object.entries(ORACLES).map(([k, o]) => [k, o.id])), rules: openGuard },
+    open: { ...open, assets: CRYPTO, oracles: ORACLE_IDS, ages: AGES, rules: openGuard },
   };
   writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
 
@@ -210,6 +196,56 @@ async function deploy() {
     for (const i of [0, 1]) console.log(`${name}: posted ${reports.length} signed reports  ${await send(await feed.post({ reports: reports.map((r) => r[i]) }))}`);
   }
   console.log(`\nwrote ${file.pathname}. Commit and push it so the posters start, then: node deploy.mjs --start`);
+}
+
+const ORACLE_IDS = Object.fromEntries(Object.entries(ORACLES).map(([k, o]) => [k, o.id]));
+/** The rules of the guard over the adapters in `open`: the stock guard's, with these sources' ages,
+ *  no dollar check and nobody who may announce a split. */
+function openConfig(open, rules) {
+  return { clock: open.clock, primary: open.chainlink, check: open.redstone, witness: open.reflector, ...rules, ...openAges(), dollar: "Unchecked", watchers: [] };
+}
+
+/** Only the guard over Stellar's own oracles, from code that is on chain already. */
+async function openOnly() {
+  const old = JSON.parse(readFileSync(file, "utf8"));
+  const registry = JSON.parse(readFileSync(new URL("../deployments/registry-testnet.json", import.meta.url), "utf8"));
+  const hash = (name) => registry.wasms[name][0].hash;
+  const was = old.open;
+  // An adapter the record has with the same oracle and the same limit stays; so does the clock.
+  const before = (name) => was.ages?.[name] ?? was.rules.signed_max_age;
+  const open = { clock: was.clock };
+  for (const [name, o] of Object.entries(ORACLES)) {
+    if (was[name] && was.oracles[name] === o.id && before(name) === o.maxAge) {
+      open[name] = was[name];
+      console.log(`${name.padEnd(10)} ${open[name]}  (kept: ${o.maxAge / 3600} h)`);
+      continue;
+    }
+    const args = Object.entries(adapterArgs(name)).flatMap(([k, v]) => [`--${k}`, typeof v === "string" ? v : JSON.stringify(v)]);
+    open[name] = stellar(["contract", "deploy", "--wasm-hash", hash("orbit7-oracle-adapter"), "--source", ADMIN, ...NET, "--", ...args]);
+    console.log(`${name.padEnd(10)} ${open[name]}  (${before(name) / 3600} h before, ${o.maxAge / 3600} h now)`);
+  }
+  // The rules the present guard has, with the ages that go with these adapters.
+  const { clock: _c, primary: _p, check: _k, witness: _w, ...rules } = was.rules;
+  const cfg = openConfig(open, rules);
+  if (JSON.stringify(cfg) === JSON.stringify(was.rules)) return console.log("nothing changed: the guard stays");
+  open.guard = stellar(["contract", "deploy", "--wasm-hash", hash("orbit7-guard"), "--source", ADMIN, ...NET, "--", "--cfg", JSON.stringify(cfg)]);
+  console.log(`guard      ${open.guard}`);
+  const { previous = [], ...last } = was;
+  const record = {
+    ...old,
+    open: {
+      ...open,
+      assets: CRYPTO,
+      oracles: ORACLE_IDS,
+      ages: AGES,
+      rules: cfg,
+      deployedAt: new Date().toISOString(),
+      // What it replaced: still on chain, read by nothing of ours.
+      previous: [...previous, { guard: last.guard, chainlink: last.chainlink, redstone: last.redstone, reflector: last.reflector, ages: Object.fromEntries(Object.keys(ORACLES).map((k) => [k, before(k)])), until: new Date().toISOString() }],
+    },
+  };
+  writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+  console.log(`\nwrote ${file.pathname}. Then: node blend.mjs --open (a pool's oracle is fixed when the pool is made)`);
 }
 
 async function start() {
@@ -233,4 +269,4 @@ async function start() {
   console.log(`gave the vault ${LP} USDC  ${await send(await vault.lp_deposit({ user: admin, usd_in: want }))}`);
 }
 
-await (process.argv.includes("--start") ? start() : deploy());
+await (process.argv.includes("--start") ? start() : process.argv.includes("--open") ? openOnly() : deploy());

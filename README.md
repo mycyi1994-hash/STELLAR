@@ -52,7 +52,7 @@ There are two guards, the same code. With real money a lender should ask the str
 
 The same call prices XLM, BTC, ETH and USDC from the oracles Stellar already has (Chainlink's price or RedStone's, if another of the three agrees), with [no poster of ours](docs/contracts.md#the-guard-over-stellars-own-oracles).
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 178 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.1.tgz`.
+[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 178 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.2.tgz`.
 
 ## Does it work?
 

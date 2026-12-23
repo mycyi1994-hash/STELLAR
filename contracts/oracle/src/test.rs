@@ -214,10 +214,20 @@ pub(crate) fn sep40_feeds(env: &Env, tickers: &[&str]) -> Vec<Feed> {
 pub(crate) const MAX_AGE: u64 = 26 * 3_600;
 
 pub(crate) fn source(env: &Env, oracle: &Address, feeds: Vec<Feed>) -> OracleSourceClient<'static> {
+    source_until(env, oracle, feeds, MAX_AGE)
+}
+
+/// A source that gives no price older than `max_age`.
+pub(crate) fn source_until(
+    env: &Env,
+    oracle: &Address,
+    feeds: Vec<Feed>,
+    max_age: u64,
+) -> OracleSourceClient<'static> {
     let name = text(env, "An oracle");
     OracleSourceClient::new(
         env,
-        &env.register(OracleSource, (name, oracle.clone(), feeds, MAX_AGE)),
+        &env.register(OracleSource, (name, oracle.clone(), feeds, max_age)),
     )
 }
 

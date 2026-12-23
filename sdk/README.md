@@ -18,7 +18,7 @@ Stellar SDK (it needs `Buffer` and `global`; see `web/src/main.tsx`).
 It is not on npm yet. Install the file from the site, or make it with `npm pack ./sdk`:
 
 ```sh
-npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.1.tgz
+npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.2.tgz
 ```
 
 | Method | Gives |

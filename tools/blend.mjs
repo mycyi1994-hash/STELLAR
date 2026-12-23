@@ -15,6 +15,12 @@
 //   node blend.mjs --strict [--demo] a third pool, which lends against the test AAPL token only. Its
 //                             NavFeed asks the strict guard: two of Chainlink's signed prices, in
 //                             regular New York hours, and nothing unsigned can let a price through.
+//   node blend.mjs --share [--demo]  a fourth pool, for a test token that counts in today's shares:
+//                             a contract of its own reports the shares behind one token, as a
+//                             SEP-56 vault does (testing/ratio, a stand-in whose admin sets the
+//                             number). --demo borrows against it, then has that contract count a
+//                             ten for one split before the guard has: NavFeed has no price, and
+//                             Blend lends nothing more, until the number is back.
 //
 // What a Blend pool needs before it lends: a backstop of BLND:USDC LP tokens large enough that
 // blnd^4 * usdc >= 100k^5 (Blend's threshold). Blend's testnet faucet gives 5,000 BLND and 1,000
@@ -40,12 +46,19 @@ const S7 = 10_000_000n; // 7 decimals, Blend's scalar and both tokens'
 const LP_TARGET = 23_000n * S7; // about 185k BLND + 14k USDC underlying: over Blend's threshold
 const SUPPLY_USDC = 20_000n * S7;
 const STOCK = { code: "AAPLtest", ticker: "AAPL" };
-// The feed a new pool gets: NavFeed 2, which lists what each token counts in. After `npm run
-// build:deployed` that is orbit7_navfeed_2.wasm (orbit7_navfeed.wasm is then the first one, which
-// the sMAG7 and XLM pools read). In a checkout that was only built, it is orbit7_navfeed.wasm.
-const NAVFEED = ["orbit7_navfeed_2", "orbit7_navfeed"].map((n) => `target/wasm32v1-none/release/${n}.wasm`).find((f) => existsSync(new URL(`../${f}`, import.meta.url)));
+// The feed a new pool gets: NavFeed 3, the newest. After `npm run build:deployed` that is
+// orbit7_navfeed_3.wasm (orbit7_navfeed_2.wasm is the strict pool's, orbit7_navfeed.wasm the first
+// one, which the sMAG7 pool reads). In a checkout that was only built, it is orbit7_navfeed.wasm.
+const NAVFEED = ["orbit7_navfeed_3", "orbit7_navfeed"].map((n) => `target/wasm32v1-none/release/${n}.wasm`).find((f) => existsSync(new URL(`../${f}`, import.meta.url)));
 const OPEN = process.argv.includes("--open");
 const STRICT = process.argv.includes("--strict");
+const SHARE = process.argv.includes("--share");
+// The share pool's token, and the contract that says how many shares one of it stands for. The
+// feed believes a number from 0.9 to 1.2 in the guard's unit: room for years of dividends paid in
+// shares, and narrower than the smallest split, three for two.
+const SHARE_STOCK = { code: "AAPLshare", ticker: "AAPL" };
+const SHARE_LIMITS = { min: 9_000_000n, max: 12_000_000n };
+const RATIO = "target/wasm32v1-none/release/orbit7_test_ratio.wasm";
 const XLM = Asset.native().contractId(Networks.TESTNET);
 
 const d = deployment();
@@ -70,7 +83,12 @@ if (STRICT && state.strict?.guard && state.strict.guard !== d.contracts.strictGu
   const { guard, navfeed, pool, previous = [] } = state.strict;
   state.strict = { previous: pool ? [...previous, { guard, navfeed, pool }] : previous };
 }
-const st = STRICT ? (state.strict ??= {}) : OPEN ? (state.open ??= {}) : state;
+// The share pool, to the 24/5 guard.
+if (SHARE && state.share?.guard && state.share.guard !== d.contracts.guard && !process.argv.includes("--demo")) {
+  const { guard, navfeed, pool, stock, ratio, previous = [] } = state.share;
+  state.share = { previous: pool ? [...previous, { guard, navfeed, pool, ratio }] : previous, stock };
+}
+const st = SHARE ? (state.share ??= {}) : STRICT ? (state.strict ??= {}) : OPEN ? (state.open ??= {}) : state;
 const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 1) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const big = (x) => BigInt(x);
@@ -174,51 +192,73 @@ async function collect(admin) {
   }
 }
 
+/** A classic asset of the test issuer's, with its token contract: the stand-in for an issuer's stock token. */
+async function issue(stock) {
+  const issuer = localKey("stock-issuer.json");
+  await friendbot(issuer.publicKey()).catch(() => {});
+  const asset = new Asset(stock.code, issuer.publicKey());
+  const token = asset.contractId(d.passphrase);
+  const built = new TransactionBuilder(await server.getAccount(issuer.publicKey()), { fee: "10000", networkPassphrase: d.passphrase })
+    .addOperation(Operation.createStellarAssetContract({ asset }))
+    .setTimeout(60)
+    .build();
+  const tx = await server.prepareTransaction(built);
+  tx.sign(issuer);
+  const sent = await server.sendTransaction(tx);
+  const res = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (res.status !== "SUCCESS") throw new Error(`stock token contract ${res.status}`);
+  return { ...stock, issuer: issuer.publicKey(), token, deploy: sent.hash, note: "issued by tools/blend.mjs for this test; not a real security and not backed by one" };
+}
+
+const deploy = (wasm, args) =>
+  execFileSync("stellar", ["contract", "deploy", "--wasm", wasm, "--source", "orbit7-blend", "--network", "testnet", "--", ...args], {
+    cwd: new URL("..", import.meta.url).pathname,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  }).trim();
+
 async function setup() {
   const admin = cliKey("orbit7-blend");
   const A = admin.publicKey();
   const sign = (id) => client(d, id, admin.secret());
   state.admin = A;
   state.blend = BLEND;
-  if (STRICT) st.guard = d.contracts.strictGuard;
+  if (SHARE) st.guard = d.contracts.guard;
+  else if (STRICT) st.guard = d.contracts.strictGuard;
   else if (OPEN) st.guard = d.open.guard;
   else state.vault = d.contracts.vault;
   // The stand-in for an issuer's stock token: one test unit counts as one AAPL share.
-  if (!OPEN && !state.stock) {
-    const issuer = localKey("stock-issuer.json");
-    await friendbot(issuer.publicKey()).catch(() => {});
-    const asset = new Asset(STOCK.code, issuer.publicKey());
-    const token = asset.contractId(d.passphrase);
-    const built = new TransactionBuilder(await server.getAccount(issuer.publicKey()), { fee: "10000", networkPassphrase: d.passphrase })
-      .addOperation(Operation.createStellarAssetContract({ asset }))
-      .setTimeout(60)
-      .build();
-    const tx = await server.prepareTransaction(built);
-    tx.sign(issuer);
-    const sent = await server.sendTransaction(tx);
-    const res = await server.pollTransaction(sent.hash, { attempts: 30 });
-    if (res.status !== "SUCCESS") throw new Error(`stock token contract ${res.status}`);
-    state.stock = { ...STOCK, issuer: issuer.publicKey(), token, deploy: sent.hash, note: "issued by tools/blend.mjs for this test; not a real security and not backed by one" };
+  if (!OPEN && !SHARE && !state.stock) {
+    state.stock = await issue(STOCK);
+    save();
+  }
+  // The share pool's token, and the contract that reports the shares behind one: one, to begin with.
+  if (SHARE && !st.stock) {
+    st.stock = await issue(SHARE_STOCK);
+    save();
+  }
+  if (SHARE && !st.ratio) {
+    st.ratio = deploy(RATIO, ["--admin", A, "--per_token", String(S7)]);
     save();
   }
   // NavFeed prices this vault's sMAG7 and the test stock for Blend, and both testnet USDCs at $1.
   // For the XLM pool: no vault, XLM under the guard's ticker, and Blend's USDC at $1.
   // For the strict pool: no vault, the test stock under the strict guard, and Blend's USDC at $1.
   // Every token here keeps its count through a stock split (`unit: Token`).
+  // Except the share pool's: it counts in today's shares (`unit: Share`), by the number its
+  // contract reports, and the feed believes that number between the two limits only.
   const listed = (token, ticker) => JSON.stringify([{ token, ticker, shares: "One", unit: "Token" }]);
-  const feed = STRICT
+  const reported = (token, ticker, by) =>
+    JSON.stringify([{ token, ticker, shares: { Reported: { by, min: String(SHARE_LIMITS.min), max: String(SHARE_LIMITS.max) } }, unit: "Share" }]);
+  const feed = SHARE
+    ? ["--dollars", JSON.stringify([BLEND.USDC]), "--guard", d.contracts.guard, "--stocks", reported(st.stock?.token, SHARE_STOCK.ticker, st.ratio)]
+    : STRICT
     ? ["--dollars", JSON.stringify([BLEND.USDC]), "--guard", d.contracts.strictGuard, "--stocks", listed(state.stock.token, STOCK.ticker)]
     : OPEN
       ? ["--dollars", JSON.stringify([BLEND.USDC]), "--guard", d.open.guard, "--stocks", listed(XLM, "XLM")]
       : ["--vault", JSON.stringify(d.contracts.vault), "--dollars", JSON.stringify([BLEND.USDC, d.contracts.usd]),
           "--guard", d.contracts.guard, "--stocks", listed(state.stock.token, STOCK.ticker)];
-  st.navfeed ??=
-    process.env.NAVFEED_ID ||
-    execFileSync(
-      "stellar",
-      ["contract", "deploy", "--wasm", NAVFEED, "--source", "orbit7-blend", "--network", "testnet", "--", ...feed],
-      { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
-    ).trim();
+  st.navfeed ??= process.env.NAVFEED_ID || deploy(NAVFEED, feed);
   save();
 
   if (!st.backstopDeposit) await collect(admin);
@@ -241,7 +281,7 @@ async function setup() {
     const factory = await sign(BLEND.factory);
     const r = await send(factory, "deploy", {
       admin: A,
-      name: STRICT ? "Orbit7 strict" : OPEN ? "Orbit7 XLM" : "Orbit7 sMAG7",
+      name: SHARE ? "Orbit7 share" : STRICT ? "Orbit7 strict" : OPEN ? "Orbit7 XLM" : "Orbit7 sMAG7",
       salt: Buffer.from(Keypair.random().rawPublicKey()),
       oracle: st.navfeed,
       backstop_take_rate: 1_000_000, // 10% of interest to the backstop
@@ -260,7 +300,7 @@ async function setup() {
   const collateral = (index, c_factor, supply_cap) => ({ index, decimals: 7, c_factor, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap, enabled: true });
   const lent = { index: 1, decimals: 7, c_factor: 0, l_factor: 9_500_000, util: 8_000_000, max_util: 9_500_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000, reactivity: 20, supply_cap: 10_000_000n * S7, enabled: true };
   // XLM counts at 75% of its value: it has three oracles and a deep market, a stock token has not.
-  const reserves = STRICT ? [[state.stock.token, collateral(0, 5_000_000, 10_000n * S7)], [BLEND.USDC, lent]] : OPEN ? [[XLM, collateral(0, 7_500_000, 10_000_000n * S7)], [BLEND.USDC, lent]] : [
+  const reserves = SHARE ? [[st.stock.token, collateral(0, 5_000_000, 10_000n * S7)], [BLEND.USDC, lent]] : STRICT ? [[state.stock.token, collateral(0, 5_000_000, 10_000n * S7)], [BLEND.USDC, lent]] : OPEN ? [[XLM, collateral(0, 7_500_000, 10_000_000n * S7)], [BLEND.USDC, lent]] : [
     [d.contracts.vault, { index: 0, decimals: 7, c_factor: 5_000_000, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap: 1_000_000n * S7, enabled: true }],
     [BLEND.USDC, { index: 1, decimals: 7, c_factor: 0, l_factor: 9_500_000, util: 8_000_000, max_util: 9_500_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000, reactivity: 20, supply_cap: 10_000_000n * S7, enabled: true }],
     [state.stock.token, { index: 2, decimals: 7, c_factor: 5_000_000, l_factor: 0, util: 5_000_000, max_util: 9_000_000, r_base: 1_000, r_one: 0, r_two: 0, r_three: 0, reactivity: 0, supply_cap: 10_000n * S7, enabled: true }],
@@ -535,5 +575,103 @@ async function demoStrict() {
   save();
 }
 
+/** A new account borrows against the test token that counts in today's shares. Then the token's
+ *  contract counts a ten for one split that the guard has not counted: NavFeed has no price, Blend
+ *  lends nothing more against the token, and a repayment still goes through. The other order, and
+ *  the moment both have counted it, need the guard's ratio to change, which takes a week's notice:
+ *  those are in the contracts' tests (testing/ratio, contracts/navfeed). */
+async function demoShare() {
+  if (!st.pool) throw new Error("run `node blend.mjs --share` first");
+  const admin = cliKey("orbit7-blend");
+  const kp = Keypair.random();
+  const me = kp.publicKey();
+  await friendbot(me);
+  const out = { account: me, steps: [] };
+  const step = (what, hash) => {
+    out.steps.push({ what, tx: hash });
+    console.log(`${what}: ${explorer(hash)}`);
+  };
+  const stock = new Asset(st.stock.code, st.stock.issuer);
+  const t = new TransactionBuilder(await server.getAccount(me), { fee: "10000", networkPassphrase: d.passphrase })
+    .addOperation(Operation.changeTrust({ asset: await classicAsset(BLEND.USDC) }))
+    .addOperation(Operation.changeTrust({ asset: stock }))
+    .setTimeout(60)
+    .build();
+  t.sign(kp);
+  await server.pollTransaction((await server.sendTransaction(t)).hash, { attempts: 30 });
+  step(`receive 2 ${stock.code} from the test issuer`, await pay(localKey("stock-issuer.json"), me, [[stock, "2"]]));
+  const posted = 2n * S7;
+  const [guard, feed, ratio, pool] = await Promise.all([client(d, d.contracts.guard), client(d, st.navfeed), client(d, st.ratio, admin.secret()), client(d, st.pool, kp.secret())]);
+  const dollars = (x) => (x === null ? null : Number(x) / 1e8);
+  /** The guard's answer, the token's number and the feed's price. Three reads: a price posted in
+   *  between shows as a feed that is not the guard's price times the number, so read again then. */
+  const read = async () => {
+    for (let i = 0; ; i++) {
+      const [[v], p, per] = await Promise.all([
+        guard.verdict_and_sources({ assets: [SHARE_STOCK.ticker] }).then((r) => r.result),
+        feed.lastprice({ asset: { tag: "Stellar", values: [st.stock.token] } }).then((r) => r.result),
+        ratio.per_token().then((r) => big(r.result)),
+      ]);
+      const now = { reason: v.reason, guard: big(v.prices[0] ?? 0), feed: p ? big(p.price) : null, per };
+      const within = per >= SHARE_LIMITS.min && per <= SHARE_LIMITS.max;
+      const expected = now.reason === 0 && within ? (now.guard * per) / S7 : null;
+      if (now.feed === expected) return now;
+      if (i === 5) throw new Error(`NavFeed says ${now.feed} where the guard's ${now.guard} times ${per} gives ${expected}`);
+      await sleep(2000);
+    }
+  };
+  const noted = (r) => ({ shares_per_token: Number(r.per) / 1e7, guard_reason: r.reason, guard_usd: dollars(r.guard), feed_usd: dollars(r.feed) });
+  const set = async (per, what) => {
+    step(what, (await send(ratio, "set", { per_token: per })).hash);
+    const r = await read();
+    console.log(`  the guard: reason ${r.reason}, $${dollars(r.guard)} a share; NavFeed: ${r.feed === null ? "no price" : `$${dollars(r.feed)} a token`}`);
+    return r;
+  };
+  const borrowMore = (amount) => pool.submit({ from: me, spender: me, to: me, requests: [{ request_type: 4, address: BLEND.USDC, amount }] });
+  // Blend's own refusals have a number. Without a price for the collateral its pool stops short of
+  // one: the contract traps, which the network reports as a WasmVm error.
+  const refusal = (tx) => /Error\((Contract, #\d+|WasmVm, \w+)\)/.exec(tx.simulation?.error ?? "")?.[0];
+
+  // A run that stopped half way leaves the token's number where it was: start from one share a token.
+  if ((await read()).per !== S7) await send(ratio, "set", { per_token: S7 });
+  const before = await read();
+  if (before.feed === null) throw new Error(`NavFeed has no ${SHARE_STOCK.ticker} price now (the guard says ${before.reason}, the token reports ${before.per})`);
+  out.start = noted(before);
+  const value = (posted * before.feed) / 100_000_000n; // dollars, 7 decimals
+  const borrow = (value * 40n) / 100n; // 40% of the value: under the 50% collateral factor
+  const r = await sendWithPrices(kp, st.pool, "submit", {
+    from: me,
+    spender: me,
+    to: me,
+    requests: [
+      { request_type: 2, address: st.stock.token, amount: posted },
+      { request_type: 4, address: BLEND.USDC, amount: borrow },
+    ],
+  });
+  const carried = r.carried.length ? `, with Chainlink's newest signed price of ${r.carried.join(", ")} in the same transaction` : "";
+  step(`post 2 ${stock.code} ($${usd(value)}) and borrow ${usd(borrow)} USDC${carried}`, r.hash);
+
+  // A dividend paid in shares: each token stands for 2% more of them, and is worth 2% more.
+  out.dividend = noted(await set((S7 * 102n) / 100n, "the token's contract reports 1.02 shares a token (a dividend paid in shares)"));
+  // A ten for one split, on the token's side only. The guard still prices the stock.
+  const window = await set((S7 * 102n) / 10n, "the token's contract counts a ten for one split: 10.2 shares a token. The guard has not counted it");
+  if (window.feed !== null || window.reason !== 0) throw new Error("expected the guard to pass and NavFeed to have no price");
+  const more = await borrowMore(S7);
+  out.one_sided = { ...noted(window), borrow_refused: refusal(more) };
+  if (!out.one_sided.borrow_refused) console.log(String(more.simulation?.error ?? "the simulation passed").split("\n").slice(0, 6).join("\n"));
+  if (!out.one_sided.borrow_refused) throw new Error("Blend did not refuse a loan against a token without a price");
+  console.log(`  borrowing 1 USDC more: ${out.one_sided.borrow_refused}`);
+  const repay = await send(pool, "submit", { from: me, spender: me, to: me, requests: [{ request_type: 5, address: BLEND.USDC, amount: borrow / 2n }] });
+  step(`repay ${usd(borrow / 2n)} USDC while the token has no price`, repay.hash);
+  // The number is back. (The guard's own ratio cannot follow before a week's notice has passed.)
+  out.after = noted(await set((S7 * 102n) / 100n, "the token's contract reports 1.02 shares a token again"));
+  const again = await send(pool, "submit", { from: me, spender: me, to: me, requests: [{ request_type: 4, address: BLEND.USDC, amount: value / 20n }] });
+  step(`borrow ${usd(value / 20n)} USDC more, now that there is a price`, again.hash);
+  const positions = (await pool.get_positions({ address: me })).result;
+  out.positions = JSON.parse(JSON.stringify(positions, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+  st.demo = { at: new Date().toISOString(), ...out };
+  save();
+}
+
 if (!process.argv.includes("--demo")) await setup();
-else await (STRICT ? demoStrict() : OPEN ? demoOpen() : demo());
+else await (SHARE ? demoShare() : STRICT ? demoStrict() : OPEN ? demoOpen() : demo());

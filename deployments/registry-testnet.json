@@ -115,6 +115,15 @@
     "commit": "f7d79f0",
     "tx": "361c03b7660e9b0686856df96a51d2964610185751afcf6caa9af561ff490839"
    }
+  ],
+  "orbit7-test-ratio": [
+   {
+    "version": "1.0.0",
+    "hash": "2fa285740c40dc32e7c5f5fbbc7071b84bc6446d1a7286f3162250b8b015dd46",
+    "local": "orbit7_test_ratio",
+    "commit": "7fe1d39",
+    "tx": "5251af61dc609dcae8b189930c8d9dfd5a1054262b00f88ac9377a651f283c0d"
+   }
   ]
  },
  "contracts": {
@@ -227,6 +236,36 @@
    "id": "CCGG3HLH7VDVKJTL6B6LUIJXN3P2UGDTJ2BD2O5ACPCUAMCTJL7YOQAM",
    "wasm": "orbit7-replay-stage@1.0.0",
    "tx": "6cd4eb30f69c01d8066d5715935fba77c7529803dc2b5c1717f7c9b1b470b24d"
+  },
+  "orbit7-open-guard-2": {
+   "id": "CCGQKRHWRRWWTCLU3FHRNUBY7SP4HLQXY7AX7GGN6NMPOKBHPTSZTCM2",
+   "wasm": "orbit7-guard@1.0.0",
+   "tx": "5134028359d8def5ea8f453b66462f368ad0b82ffe4257332b1f34989c8c95a2"
+  },
+  "orbit7-nav-feed-xlm-2": {
+   "id": "CCHHBHTEWMVKJHYC2I7WSXWVMWYZEI5RV34K2PDEMWPLNKZ2U7CPUG7K",
+   "wasm": "orbit7-nav-feed@3.0.0",
+   "tx": "5db8bab11584289b04097219613b290a78f04a0d08400a94ae7b89fb07d0b7c6"
+  },
+  "orbit7-nav-feed-share": {
+   "id": "CC3ZMWEZU3MZXKATWMC3K42L2MUK53CRI5TUMYAJHEF3WHVDHD5RKR3C",
+   "wasm": "orbit7-nav-feed@3.0.0",
+   "tx": "e80f79fa17b0caff613f1b1526c991e749aeacfc9b376831c3e9c5c15f5f62f7"
+  },
+  "orbit7-share-ratio": {
+   "id": "CAS6BI3E77V6YTOZAETG6MPA3GZNLRKNMLT24GFGKL7NKCXMRBNWL4PZ",
+   "wasm": "orbit7-test-ratio@1.0.0",
+   "tx": "0dba79e65ec9d1ceade551eec7c43d7e46edaf4bb278e0d99b09739ed798d364"
+  },
+  "orbit7-oracle-redstone-2": {
+   "id": "CA5YFBJ5XQFJPIACZZGFUL43HX346S4MDVMLVL37E7G5G4HFHA67O76E",
+   "wasm": "orbit7-oracle-adapter@1.0.0",
+   "tx": "6af540d296ed66180dea1530e952fd964dbed816c931f1ff269afeec7d3b10e2"
+  },
+  "orbit7-oracle-reflector-2": {
+   "id": "CAORBTQRHXWFYSMHYK4H2J2DPHFK3UVVJNKJ3OWRIAI5QTB6MSLDMKXA",
+   "wasm": "orbit7-oracle-adapter@1.0.0",
+   "tx": "e04abc58b8a91ef42cc957ea8a3212d192b8b6d40802fff2ab07a80a0b62dd67"
   }
  },
  "author": "GCC3AKFZENEPU5S2M44H3WLAFL64UK7NA6PA2CCCSX3K7WWS4NOBDZIW",

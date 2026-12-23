@@ -19,6 +19,8 @@ const COMMIT = "f7d79f0f1e41d49c9c0c00193605f9d42718ce5a";
 const LATER = [
   { commit: "e8bd980ca71ec80d993474a87fa120d5c88e98a2", wasm: "orbit7_navfeed", as: "orbit7_navfeed_2" },
   { commit: "955f3a37042fa231e07565865874b12f278a22a2", wasm: "orbit7_navfeed", as: "orbit7_navfeed_3" },
+  // The stand-in that reports a test token's share ratio to the Share pool's NavFeed (23 Dec 2026).
+  { commit: "7fe1d39dd6491462f1565d5d6fd2d150feea9526", wasm: "orbit7_test_ratio", as: "orbit7_test_ratio" },
 ];
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));

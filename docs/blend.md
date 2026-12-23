@@ -50,19 +50,43 @@ Pool [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI
 | Ask for another 20%: Blend refuses (`1205`, health factor) | — |
 | Repay 137.6 USDC | [link](https://stellar.expert/explorer/testnet/tx/e17ff609085937e6ddaa0d560ab141aa923cdc38af5881c479a4945e7fca82c3) |
 
-The two earlier pools keep NavFeed 1.0.0. Version 2.0.0 differs from it only in the `unit` a stock token is listed with, and the test AAPL token is a `Token` in both, so the two versions give the same prices for everything those pools list. A Blend pool's oracle is fixed when the pool is made, so none of the three reads 3.0.0, which is in the Registry for a new pool ([NavFeed](contracts.md#navfeed)).
+The sMAG7 pool keeps NavFeed 1.0.0. Version 2.0.0 differs from it only in the `unit` a stock token is listed with, and the test AAPL token is a `Token` in both, so the two versions give the same prices for everything those pools list. A Blend pool's oracle is fixed when the pool is made, so neither reads 3.0.0. The two pools made since do: the XLM pool and the share pool, below ([NavFeed](contracts.md#navfeed)).
 
 This NavFeed is the one that lists what each token counts in ([NavFeed](contracts.md#navfeed)).
 
 ## Against XLM
 
-Another pool, [`CALT…TCH4`](https://stellar.expert/explorer/testnet/contract/CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4), lends Blend's testnet USDC against XLM, counted at 75%. Its NavFeed [`CBMO…MORW`](https://stellar.expert/explorer/testnet/contract/CBMO6CMFNYDZBQYT5QNTLNGWVMNS3P6JJFSXXPJYZSC7DWEN5IQNMORW) asks [the guard over Stellar's own oracles](contracts.md#the-guard-over-stellars-own-oracles): Chainlink's price or RedStone's, if another of the three agrees. No key of ours posts anything for it. `npm run blend -- --open --demo`, 2026-12-22 10:29 UTC, one account of ours, at $0.1110 (RedStone's price, Reflector agreed):
+Another pool, [`CB5O…MBQ5`](https://stellar.expert/explorer/testnet/contract/CB5OXAJUORAYFNHVH5T6HLJSSX4TMUV4CH2SHRTKNMWSJR6Y6T26MBQ5), lends Blend's testnet USDC against XLM, counted at 75%. Its NavFeed [`CCHH…UG7K`](https://stellar.expert/explorer/testnet/contract/CCHHBHTEWMVKJHYC2I7WSXWVMWYZEI5RV34K2PDEMWPLNKZ2U7CPUG7K) asks [the guard over Stellar's own oracles](contracts.md#the-guard-over-stellars-own-oracles): Chainlink's price or RedStone's, if another of the three agrees. No key of ours posts anything for it. `npm run blend -- --open --demo`, 2026-12-23 01:42 UTC, one account of ours, at $0.1136 (RedStone's price, Reflector agreed):
 
 | Step | |
 | --- | --- |
-| Post 2,000 XLM ($221.98) and borrow 133.19 USDC | [link](https://stellar.expert/explorer/testnet/tx/8cf873a32c1115a7c27f3b8f1405be932634d27727ec6f55d83bfec646254fe1) |
+| Post 2,000 XLM ($227.18) and borrow 136.31 USDC | [link](https://stellar.expert/explorer/testnet/tx/81bf0a7bf50dabb4315b28be46527e8c4a2ce4b142c58d247f9e04c68c5c5c37) |
 | Ask for another 20%: Blend refuses (`1205`, health factor) | — |
-| Repay 66.59 USDC | [link](https://stellar.expert/explorer/testnet/tx/a598fb82937b130452062abf4e03d07aad0c364e4e6bf9084702221aff37574f) |
+| Repay 68.15 USDC | [link](https://stellar.expert/explorer/testnet/tx/32d94b247706210159d504ddbc2c6b7f48f5982f23513d406ac4a92f57a0dbb6) |
+
+This pool is of 23 Dec 2026. It replaced pool [`CALT…TCH4`](https://stellar.expert/explorer/testnet/contract/CALTW7EQL2C273S5LBNXAP2MLZIEAIOFGSKBQ34UHXR37SQGY2NATCH4), whose guard let each oracle's price be 26 hours old; this guard gives RedStone 7 hours and Reflector 1 ([why](contracts.md#the-guard-over-stellars-own-oracles)). A Blend pool cannot change its oracle, so a new guard took a new pool.
+
+## A token that counts in shares
+
+Pool [`CBFK…QNQV`](https://stellar.expert/explorer/testnet/contract/CBFKDYQEZFPBJGSKZAWWRR33E6NWE362DHVJWCALFRSMGLALWRZOQNQV) lends against `AAPLshare`, a test token that counts in today's shares: a contract of its own, [`CAS6…L4PZ`](https://stellar.expert/explorer/testnet/contract/CAS6BI3E77V6YTOZAETG6MPA3GZNLRKNMLT24GFGKL7NKCXMRBNWL4PZ), reports the shares behind one token, as a SEP-56 vault does, and that number jumps at a stock split. Its NavFeed [`CC3Z…KR3C`](https://stellar.expert/explorer/testnet/contract/CC3ZMWEZU3MZXKATWMC3K42L2MUK53CRI5TUMYAJHEF3WHVDHD5RKR3C), version 3.0.0, lists the token as a `Share` and believes a number from 0.9 to 1.2. It asks the 24/5 guard, so the run could be recorded at any hour of the week.
+
+No such token is on testnet and a split cannot be ordered, so the reporting contract is a stand-in whose admin sets the number ([`testing/ratio`](../testing/ratio/src/lib.rs), 106 lines, in the Registry as `unverified/orbit7-test-ratio`). `npm run blend -- --share --demo`, 2026-12-23 01:59 UTC, one account of ours:
+
+| Step | |
+| --- | --- |
+| Receive 2 AAPLshare from the test issuer | [link](https://stellar.expert/explorer/testnet/tx/7b10b6087a077cdf85ca3189fbe6f91e86d2a4490e25e2f6c85198dacf469cd9) |
+| Post 2 AAPLshare ($684.56) and borrow 273.83 USDC, at $342.28 a token: one share, at the guard's price | [link](https://stellar.expert/explorer/testnet/tx/ebf2ce624ed3d6156ec91c43c80f2c139357c3ca70fa5ae0bc7d6629281554dd) |
+| The token's contract reports 1.02 shares a token (a dividend paid in shares) | [link](https://stellar.expert/explorer/testnet/tx/8f4c9fdcc04763c88fee24628ea9c3607993e95f8e887dc424da0785c0637334) |
+| … the guard passes AAPL at $342.28 a share; NavFeed: $349.13 a token, 2% more | — |
+| The token's contract counts a ten for one split: 10.2 shares a token. The guard has not counted it | [link](https://stellar.expert/explorer/testnet/tx/49a68272f2876a269390c4f0c820fe3790b39fcb36c0eccad04a484c862909a5) |
+| … the guard passes AAPL at $342.28 a share; NavFeed: no price | — |
+| … ask for 1 USDC more: refused. Blend's pool stops where it needs the price (`Error(WasmVm, InvalidAction)`) | — |
+| Repay 136.91 USDC while the token has no price | [link](https://stellar.expert/explorer/testnet/tx/29ab1ca9f64cd67395e1e15d96255fadf47c0f3bed87dcc16a6849dc98fc8695) |
+| The token's contract reports 1.02 shares a token again | [link](https://stellar.expert/explorer/testnet/tx/d951e9602a9391f5a6a8ee9474baff38ace836ed697f9f43dfb9dc3a06bee82c) |
+| … the guard passes AAPL at $342.28 a share; NavFeed: $349.13 a token | — |
+| Borrow 34.23 USDC more, now that there is a price | [link](https://stellar.expert/explorer/testnet/tx/4ddce4151d3dad82f14f8a8ff5dbeed7480747d8fbfe7924c63e374a02b08f2d) |
+
+So the token's contract had counted a ten for one split and the guard had not, and for that time there was no price: not ten times the right one. The other order, and the moment both have counted, need the guard's own ratio to change, which takes a week's notice by design; announced that day it could not be applied before this was handed in. Those two are in the tests, on the same NavFeed: [`testing/ratio`](../testing/ratio/src/test.rs), [`contracts/navfeed`](../contracts/navfeed/src/test.rs).
 
 ## What you trust
 

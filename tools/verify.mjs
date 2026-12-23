@@ -38,10 +38,10 @@ const same = (a, b) => JSON.stringify(a, (_, v) => (typeof v === "bigint" ? Numb
 
 console.log("code");
 const blend = json("blend-testnet.json");
-const WASM = { primaryFeed: "signed", checkFeed: "signed", vault: "index", replayGuard: "guard", strictGuard: "guard", openClock: "always", openGuard: "guard", openChainlink: "oracle", openRedstone: "oracle", openReflector: "oracle", openNavfeed: "navfeed", strictNavfeed: "navfeed_2" };
+const WASM = { primaryFeed: "signed", checkFeed: "signed", vault: "index", replayGuard: "guard", strictGuard: "guard", openClock: "always", openGuard: "guard", openChainlink: "oracle", openRedstone: "oracle", openReflector: "oracle", openNavfeed: "navfeed_3", strictNavfeed: "navfeed_2", shareNavfeed: "navfeed_3", shareRatio: "test_ratio" };
 const ORACLES = ["chainlink", "redstone", "reflector"];
 const named = (o, names) => Object.fromEntries(names.filter((k) => o?.[k]).map((k) => [`open${k[0].toUpperCase()}${k.slice(1)}`, o[k]]));
-const all = { ...d.contracts, ...d.replay, ...named(d.open, ["clock", ...ORACLES, "guard"]), ...(blend ? { navfeed: blend.navfeed, ...named(blend.open, ["navfeed"]), ...(blend.strict?.navfeed ? { strictNavfeed: blend.strict.navfeed } : {}) } : {}) };
+const all = { ...d.contracts, ...d.replay, ...named(d.open, ["clock", ...ORACLES, "guard"]), ...(blend ? { navfeed: blend.navfeed, ...named(blend.open, ["navfeed"]), ...(blend.strict?.navfeed ? { strictNavfeed: blend.strict.navfeed } : {}), ...(blend.share?.pool ? { shareNavfeed: blend.share.navfeed, shareRatio: blend.share.ratio } : {}) } : {}) };
 for (const [name, id] of Object.entries(all)) {
   if (name === "usd") continue; // Circle's
   const chain = sha(await server.getContractWasmByContractId(id));
@@ -136,8 +136,9 @@ if (d.open) {
   line(same(sorted(plain((await open.config()).result)), sorted(d.open.rules)), `${d.open.guard}: its sources and rules are the ones in deployments/testnet.json`);
   for (const k of ORACLES) {
     const source = await client(d, d.open[k]);
+    // Each adapter's own limit: what its oracle goes without a new price, and a margin (tools/oracles.mjs).
     const oldest = Number((await source.max_age()).result);
-    line((await source.oracle()).result === d.open.oracles[k] && oldest === Number(d.open.rules.signed_max_age), `${k.padEnd(10)}${d.open[k]} reads ${d.open.oracles[k]} (${(await source.source()).result}), no price older than ${oldest / 3600} h`);
+    line((await source.oracle()).result === d.open.oracles[k] && oldest === Number(d.open.ages?.[k] ?? d.open.rules.signed_max_age), `${k.padEnd(10)}${d.open[k]} reads ${d.open.oracles[k]} (${(await source.source()).result}), no price older than ${oldest / 3600} h`);
   }
   const [o, sources] = (await open.verdict_and_sources({ assets: d.open.assets })).result;
   const WHO = ["Chainlink", "Reflector", "RedStone", "none"];
@@ -175,6 +176,31 @@ if (blend?.strict?.pool) {
     same = want === null ? !p.result : !!p.result && p.result.price === want;
   }
   line(cfg.result.oracle === st.navfeed && guard.result === d.contracts.strictGuard && same, `Blend pool ${st.pool} reads the strict guard: ${blend.stock.ticker} ${p.result ? usd(p.result.price) : `no price now (#${v.result.reason}), so it lends nothing`}`);
+}
+if (blend?.share?.pool) {
+  // The share pool: its token counts in today's shares, which a contract of its own reports. The
+  // feed has a price exactly when the guard does and that number is within the feed's limits (in
+  // the guard's unit), and then it is the guard's price of a share times the number.
+  const sh = blend.share;
+  const feed = await client(d, sh.navfeed);
+  const [cfg, of, stocks] = await Promise.all([(await client(d, sh.pool)).get_config(), feed.guard(), feed.stocks()]);
+  const [listed] = stocks.result;
+  const limits = listed?.shares.values?.[0];
+  const counted = stocks.result.length === 1 && listed.token === sh.stock.token && listed.unit.tag === "Share" && listed.shares.tag === "Reported" && limits.by === sh.ratio && limits.max * 2n < limits.min * 3n;
+  let p, v, per, same;
+  for (let i = 0; i < 3 && !same; i++) {
+    [p, v, per] = await Promise.all([
+      feed.lastprice({ asset: { tag: "Stellar", values: [sh.stock.token] } }),
+      guard.verdict({ assets: [sh.stock.ticker] }),
+      (await client(d, sh.ratio)).per_token(),
+    ]);
+    const split = (await guard.scales({ asset: sh.stock.ticker })).result.check;
+    const unit = (BigInt(per.result) * BigInt(split.d)) / BigInt(split.n);
+    const want = v.result.reason === 0 && unit >= limits.min && unit <= limits.max ? (((BigInt(v.result.prices[0]) * BigInt(split.d)) / BigInt(split.n)) * BigInt(per.result)) / 10_000_000n : null;
+    same = want === null ? !p.result : !!p.result && p.result.price === want;
+  }
+  const shares = Number(per.result) / 1e7;
+  line(cfg.result.oracle === sh.navfeed && of.result === d.contracts.guard && counted && same, `Blend pool ${sh.pool} lends against a token counted in shares (${shares} a token, by ${sh.ratio}): ${p.result ? usd(p.result.price) : `no price now (guard #${v.result.reason}), so it lends nothing`}`);
 }
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);

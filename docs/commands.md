@@ -32,6 +32,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run blend -- --demo` | Borrows on the Blend pool. Needs the test AAPL issuer's key (ours) |
 | `npm run blend -- --open --demo` | Borrows against XLM on the second pool, priced by Stellar's own oracles |
 | `npm run blend -- --strict --demo` | Borrows against the test AAPL token on the third pool, priced by the strict guard: regular hours only |
+| `npm run blend -- --share --demo` | Borrows against a test token that counts in shares, then has its contract count a split the guard has not: no price, no further loan. Needs the issuer's key and the pool admin's (ours) |
 | `npm run registry -- --check` | Resolves every name in Stellar Registry and compares the code behind it with the build here. No key. Part of `npm run verify` |
 | `npm run e2e` | The app in Chromium, with real orders. `E2E_TRADE=0` for none |
 
@@ -44,7 +45,8 @@ npm run deploy                       # clock, feeds, both guards, vault, replay,
 npm run deploy -- --keep clock       # keep some of the current ones (a list, with commas)
 npm run deploy -- --start --lp 1000  # start the vault and give it dollars
 RELAYER_SECRET="$(stellar keys secret <name>)" RELAY_SOURCE=primary npm run relay -- --loop   # also: check, witness
-npm run blend                        # NavFeed and a Blend pool; with -- --open, the pool that lends against XLM
+npm run deploy -- --open             # only the guard over Stellar's own oracles: a new one, from the code already on chain
+npm run blend                        # NavFeed and a Blend pool; with -- --open, the pool that lends against XLM; --strict, --share
 ```
 
 The posters read public endpoints. Set `BASE_RPC_URL`, `ARBITRUM_RPC_URL`, `STELLAR_RPC_URL` or `BINANCE_API_URL` to use your own.

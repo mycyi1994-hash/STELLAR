@@ -26,6 +26,7 @@ const local = (name) => new URL(`../target/wasm32v1-none/release/${name}.wasm`, 
 const V1 = "f7d79f0";
 const V2 = "e8bd980";
 const V3 = "955f3a3";
+const V4 = "7fe1d39";
 /** Registry name -> versions, oldest first: the binary `npm run build:deployed` leaves, and the
  *  commit it builds it from. */
 const WASMS = {
@@ -44,7 +45,17 @@ const WASMS = {
   // The replay of past moments, and the stand-ins it shows a guard.
   "orbit7-replay": [["1.0.0", "orbit7_replay", V1]],
   "orbit7-replay-stage": [["1.0.0", "orbit7_stage", V1]],
+  // The stand-in for the contract of a token counted in today's shares: its admin sets the number.
+  // For trying a NavFeed that lists such a token; never for a real one.
+  "orbit7-test-ratio": [["1.0.0", "orbit7_test_ratio", V4]],
 };
+/** The guard over Stellar's own oracles was replaced a day after the first (each adapter got its
+ *  own age limit), and its pool with it. A Registry name is given once, so the first ones keep
+ *  theirs and the second have names of their own. */
+const open1 = d.open.previous?.[0] ?? d.open;
+const open2 = d.open.previous?.length ? d.open : {};
+const xlm1 = blend.open?.previous?.[0] ?? blend.open;
+const xlm2 = blend.open?.previous?.length ? blend.open : {};
 /** Registry name -> the contract, and the wasm it runs. */
 const CONTRACTS = {
   "orbit7-clock": [d.contracts.clock, "orbit7-clock@1.0.0"],
@@ -53,16 +64,22 @@ const CONTRACTS = {
   "orbit7-witness": [d.contracts.witness, "orbit7-witness@1.0.0"],
   "orbit7-guard": [d.contracts.guard, "orbit7-guard@1.0.0"],
   "orbit7-strict-guard": [d.contracts.strictGuard, "orbit7-guard@1.0.0"],
-  "orbit7-open-guard": [d.open.guard, "orbit7-guard@1.0.0"],
+  "orbit7-open-guard": [open1.guard, "orbit7-guard@1.0.0"],
+  "orbit7-open-guard-2": [open2.guard, "orbit7-guard@1.0.0"],
   "orbit7-vault": [d.contracts.vault, "orbit7-vault@1.0.0"],
   "orbit7-bundle": [d.contracts.bundle, "orbit7-bundle@1.0.0"],
   "orbit7-nav-feed": [blend.navfeed, "orbit7-nav-feed@1.0.0"],
-  "orbit7-nav-feed-xlm": [blend.open?.navfeed, "orbit7-nav-feed@1.0.0"],
+  "orbit7-nav-feed-xlm": [xlm1?.navfeed, "orbit7-nav-feed@1.0.0"],
+  "orbit7-nav-feed-xlm-2": [xlm2.navfeed, "orbit7-nav-feed@3.0.0"],
+  "orbit7-nav-feed-share": [blend.share?.pool && blend.share.navfeed, "orbit7-nav-feed@3.0.0"],
+  "orbit7-share-ratio": [blend.share?.pool && blend.share.ratio, "orbit7-test-ratio@1.0.0"],
   "orbit7-nav-feed-strict": [blend.strict?.navfeed, "orbit7-nav-feed@2.0.0"],
   "orbit7-open-clock": [d.open.clock, "orbit7-always-clock@1.0.0"],
   "orbit7-oracle-chainlink": [d.open.chainlink, "orbit7-oracle-adapter@1.0.0"],
-  "orbit7-oracle-redstone": [d.open.redstone, "orbit7-oracle-adapter@1.0.0"],
-  "orbit7-oracle-reflector": [d.open.reflector, "orbit7-oracle-adapter@1.0.0"],
+  "orbit7-oracle-redstone": [open1.redstone, "orbit7-oracle-adapter@1.0.0"],
+  "orbit7-oracle-reflector": [open1.reflector, "orbit7-oracle-adapter@1.0.0"],
+  "orbit7-oracle-redstone-2": [open2.redstone, "orbit7-oracle-adapter@1.0.0"],
+  "orbit7-oracle-reflector-2": [open2.reflector, "orbit7-oracle-adapter@1.0.0"],
   "orbit7-replay": [d.replay.replay, "orbit7-replay@1.0.0"],
   "orbit7-replay-guard": [d.replay.replayGuard, "orbit7-guard@1.0.0"],
   "orbit7-replay-clock": [d.replay.clockStage, "orbit7-replay-stage@1.0.0"],
