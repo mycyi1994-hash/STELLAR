@@ -1,0 +1,17 @@
+[package]
+name = "orbit7-basket"
+description = "MyBasket: an account's own mix of Orbit7's single-stock tokens. The mix is a list kept for its owner; a buy is one order on each stock's vault, placed together under one signature"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
