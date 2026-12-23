@@ -13,5 +13,6 @@ web/test-results/
 web/playwright-report/
 tools/.stress/
 tools/.blend/
+tools/.pool/
 .loop-tmp*
 .wrangler/

@@ -9,6 +9,7 @@ The app on top of it is **sMAG7**: the Magnificent 7 in one token, to buy, to bo
 - **SignedFeed** recovers the node signatures of a Chainlink report on Soroban: at least 4 of the feed's 10 nodes must have signed it. Anyone can post one. Nobody can make one up. When Chainlink replaces its nodes, the old ones' signatures prove the new list ([the one exception](SECURITY.md#who-can-do-what)).
 - **PriceGuard** gives the price only if the market is open and trading, the price is current, a second source is within 1%, none is over 2% away, and USDC is worth a dollar. Otherwise it gives the reason.
 - **NavFeed** gives the same answer as a SEP-40 oracle, so a Blend pool stops lending when there is no price to lend at.
+- **BinPool** is liquidity for sMAG7 in price bins. It reads NavFeed: no trade far from the guard's price, and most of a gap stays with the providers ([docs/pool.md](docs/pool.md)).
 
 [**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [Use it](https://mycyi1994-hash.github.io/STELLAR/#build) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
 

@@ -1,0 +1,17 @@
+[package]
+name = "orbit7-pool"
+description = "BinPool: liquidity for a token and its dollar in price bins, with a price feed beside it. A trade far from the feed's price is refused, and a share of any mispricing is kept for the bin's providers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

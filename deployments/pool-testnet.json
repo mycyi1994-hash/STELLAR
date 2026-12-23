@@ -1,0 +1,58 @@
+{
+ "network": "testnet",
+ "pool": "CCM5LC5UVFAAK34RIIOBNLKCUVAW4WGOD42WXOXQIFAIST3LFC73ZV2K",
+ "wasmHash": "59e6823170228c968364433fef3a6e4468d600214eec41ad9d72e6296f1b8ae2",
+ "deployedAt": "2026-12-23T13:36:20.772Z",
+ "startedAt": {
+  "price": 100.0219381,
+  "active": 0
+ },
+ "config": {
+  "token_x": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD",
+  "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+  "feed": "CAFHTZHRDVD5V77VYL65H4YUBOXMS7XLAZRPYFWO6RQWZIHJCSNK4WLD",
+  "bin_step_bps": 10,
+  "base_price": "1000000000",
+  "fee_bps": 10,
+  "closed_fee_bps": 30,
+  "band_bps": 200,
+  "capture_bps": 8000
+ },
+ "seeds": [
+  {
+   "account": "GBXJBAXVTEIHLNCLFFSPKROWV7BXN5WWANXYODUPQIPSAR3X5FGR7CM2",
+   "at": "2026-12-23T13:37:10.203Z",
+   "smag7": "44720594",
+   "usdc": "4950000000",
+   "boughtIndex": "a87f1f00b7bb266d28516508989d89236f8fd7d169f59d9232d2e738d325ef3c",
+   "added": "1e90e9d00ca95779f7e82caf2718df4a66f57c6ef2cc364ab2b80f20750d9c48"
+  },
+  {
+   "account": "GCO7JD6TZ5VEP3PZ56H5OVGMLD3WEJ4UU3NGYQWHKKOH2VDMXXVWUAI6",
+   "at": "2026-12-23T13:38:25.346Z",
+   "smag7": "44720594",
+   "usdc": "4950000000",
+   "boughtIndex": "e13111a11b506a55cc11b7a55b4ba8c1e6a3de9610be2d2f7af8975db4bccf98",
+   "added": "b71db1d295d1da5f09aa898040f7eaaf3bee7f47f6f1556afdb828bad6f0761c"
+  },
+  {
+   "account": "GDYUA4EVT256RFVIOCSMVCJ3BJ2ZWW7LZZVUPJ5JBL5VG2G7T5AI6HES",
+   "at": "2026-12-23T13:44:46.304Z",
+   "smag7": "44720594",
+   "usdc": "4950000000",
+   "boughtIndex": "5385d08114ffd887665d4356a5443437dda90fe590bd32dbc6b7d84c5209ac22",
+   "added": "63d8eba74468276ea6d2ece99c0169bef091a025ccf755caad6a82c63e01f3d8"
+  }
+ ],
+ "trades": [
+  {
+   "account": "GDRHEI4ZH4VOQ5WDFS2N5QXS67KUUHOXWR3CIUGCQHJDCNDUBJFSF5SD",
+   "at": "2026-12-23T13:45:20.867Z",
+   "paid": "500000000",
+   "got": "4990009",
+   "bought": "ce40aa73c893430921855bbf0a047c7525a5a476170b6b6e37454d1d9b5a1e7b",
+   "back": "498688690",
+   "sold": "a94c8ef5e740785cec6c5005a5e091edbdcd18cc32621b6b026f537e459d9da4"
+  }
+ ]
+}
