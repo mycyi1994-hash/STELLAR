@@ -3,7 +3,9 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { money, nyTime } from "./lib";
-import { type Hold, type Span, linePath, mergeMarks, nyClock, nyDay, timeAxis, timeScale, timeTicks, BREAK_PX, HOLD_CSS, holdPx } from "./chartTime";
+import { type Hold, type Span, linePath, mergeMarks, nyClock, nyDay, timeAxis, timeScale, timeTicks, HOLD_CSS, holdPx } from "./chartTime";
+import { LOGOS, LOGO_INK, MSFT_SQUARES } from "./logos";
+import { BASKETS } from "./products";
 
 export type Pt = { t: number; v: number };
 export type Mark = { t: number; v: number; buy: boolean; you: boolean };
@@ -20,49 +22,81 @@ export const BRAND: Record<string, string> = {
   GOOGL: "#4a8af4",
 };
 
-export function Badge({ sym, size = 36 }: { sym: string; size?: number }) {
+/** A stock's mark on a round tile. */
+export function Logo({ sym, size }: { sym: string; size: number }) {
+  const d = LOGOS[sym];
+  if (!d) return <span className="logo" style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden>{sym[0]}</span>;
   return (
-    <span className="badge" style={{ width: size, height: size, ["--b" as string]: BRAND[sym] ?? "#8a8f9c", fontSize: size * 0.42 }} aria-hidden>
-      {sym[0]}
+    <span className="logo" style={{ width: size, height: size }} aria-hidden>
+      <svg viewBox="0 0 24 24" width={size * (size < 24 ? 0.6 : 0.54)} height={size * (size < 24 ? 0.6 : 0.54)}>
+        {sym === "MSFT" ? MSFT_SQUARES.map(([x, y, c]) => <rect key={c} x={x} y={y} width={11.4} height={11.4} fill={c} />) : <path d={d} fill={LOGO_INK[sym] ?? "currentColor"} />}
+      </svg>
     </span>
   );
 }
 
-/** One order fanning out into the seven stocks: each line ends at the dollars that stock receives,
- *  the order less the fee times the vault's weight. `usd` and `fee` are 7-decimal USDC; null shows dashes. */
-export function Fan({ components, usd, fee }: { components: { symbol: string; weight_bps: number }[]; usd: bigint | null; fee: bigint }) {
-  const n = components.length;
-  const net = usd !== null && usd > fee ? usd - fee : null;
-  const xs = components.map((_, i) => (320 * (i + 0.5)) / n);
-  // Whole cents by largest remainder over the weights' actual sum, so the cells add up to the net.
-  const cents = net === null ? [] : (() => {
-    const total = net / 100_000n;
-    const tot = components.reduce((a, c) => a + BigInt(c.weight_bps), 0n) || 1n;
-    const raw = components.map((c) => total * BigInt(c.weight_bps));
-    const out = raw.map((x) => x / tot);
-    let left = total - out.reduce((a, b) => a + b, 0n);
-    const order = raw.map((x, i) => [x % tot, i] as const).sort((a, b) => (b[0] > a[0] ? 1 : b[0] < a[0] ? -1 : a[1] - b[1]));
-    for (const [, i] of order) { if (left <= 0n) break; out[i] += 1n; left -= 1n; }
-    return out;
-  })();
-  const cell = (i: number) => money(Number(cents[i]) / 100);
+/** A stock's mark; a basket's is the marks of the stocks in it, overlapping. */
+export function Badge({ sym, size = 36 }: { sym: string; size?: number }) {
+  const basket = BASKETS.find((b) => b.key === sym);
+  return basket ? <Logos syms={basket.components} size={size} /> : <Logo sym={sym} size={size} />;
+}
+
+/** Several stocks' marks in a row, each over the edge of the one before. */
+export function Logos({ syms, size = 36 }: { syms: string[]; size?: number }) {
+  const each = Math.max(20, Math.round(size * (syms.length > 4 ? 0.62 : 0.74)));
   return (
-    <div className="fan" aria-label={`Your order splits into ${n} stocks`}>
-      <div className="fan-head"><b>{n} stocks</b></div>
-      <svg viewBox="0 0 320 70" preserveAspectRatio="none" aria-hidden>
-        {components.map((c, i) => (
-          <path key={c.symbol} pathLength={1} d={`M160,2 C160,40 ${xs[i]},30 ${xs[i]},68`} style={{ ["--b" as string]: BRAND[c.symbol] ?? "#8a8f9c", animationDelay: `${i * 60}ms` }} />
-        ))}
-        <circle cx="160" cy="3" r="3" />
+    <span className="logo-stack" style={{ height: size, ["--o" as string]: `${-Math.round(each * 0.3)}px` }} aria-hidden>
+      {syms.map((c) => <Logo key={c} sym={c} size={each} />)}
+    </span>
+  );
+}
+
+/** The colour a stock is drawn in where several are told apart: BRAND, with a grey for Apple that shows on white. */
+export const tint = (sym: string) => (sym === "AAPL" ? "#8e8e93" : BRAND[sym] ?? "#8a8f9c");
+
+/** What a basket holds, as one bar: a piece per stock, as wide as its share. */
+export function Mix({ parts }: { parts: { symbol: string; weight_bps: number }[] }) {
+  return (
+    <div className="mix" role="img" aria-label={parts.map((c) => `${c.symbol} ${(c.weight_bps / 100).toFixed(2)}%`).join(", ")}>
+      {parts.map((c) => <i key={c.symbol} style={{ flexGrow: Math.max(1, c.weight_bps), background: tint(c.symbol) }} />)}
+    </div>
+  );
+}
+
+/** `total` cents over the weights, whole cents by largest remainder, so the parts add up to it. */
+export function centsBy(total: bigint, weights: number[]): bigint[] {
+  const tot = weights.reduce((a, w) => a + BigInt(w), 0n) || 1n;
+  const raw = weights.map((w) => total * BigInt(w));
+  const out = raw.map((x) => x / tot);
+  let left = total - out.reduce((a, b) => a + b, 0n);
+  const order = raw.map((x, i) => [x % tot, i] as const).sort((a, b) => (b[0] > a[0] ? 1 : b[0] < a[0] ? -1 : a[1] - b[1]));
+  for (const [, i] of order) { if (left <= 0n) break; out[i] += 1n; left -= 1n; }
+  return out;
+}
+
+/** One buy, drawn as it divides: a line to each stock, as thick as its share, ending at the
+ *  stock's mark and the dollars that follow it (`usd` in 7 decimals, after the fee). With no
+ *  amount yet, each stock's share of the basket stands there instead. */
+export function Split({ components, usd }: { components: { symbol: string; weight_bps: number }[]; usd: bigint | null }) {
+  const n = components.length;
+  const W = 320, H = 52;
+  const sum = components.reduce((a, c) => a + c.weight_bps, 0) || 1;
+  const cents = usd !== null && usd > 0n ? centsBy(usd / 100_000n, components.map((c) => c.weight_bps)) : null;
+  const text = (i: number) => (cents ? money(Number(cents[i]) / 100) : `${(components[i].weight_bps / 100).toFixed(n > 4 ? 1 : 2)}%`);
+  return (
+    <div className="split" role="img" aria-label={`This buy across ${n} stocks: ${components.map((c, i) => `${c.symbol} ${text(i)}`).join(", ")}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
+        {components.map((c, i) => {
+          const x = (W * (i + 0.5)) / n;
+          return <path key={c.symbol} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} stroke={tint(c.symbol)} strokeWidth={Math.max(1.5, (26 * c.weight_bps) / sum)} />;
+        })}
+        <circle cx={W / 2} cy={5} r={4.5} />
       </svg>
-      <ol style={{ gridTemplateColumns: `repeat(${n}, 1fr)` }}>
+      <ol className={n > 4 ? "many" : undefined} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} aria-hidden>
         {components.map((c, i) => (
-          <li key={c.symbol} style={{ ["--b" as string]: BRAND[c.symbol] ?? "#8a8f9c" }}>
-            {/* one block per stock, so a stock's name and amount stay together when phones stagger the row */}
-            <div className="fan-cell">
-              <b>{c.symbol}</b>
-              <span>{net === null ? "—" : cell(i)}</span>
-            </div>
+          <li key={c.symbol}>
+            <Logo sym={c.symbol} size={n > 4 ? 30 : 38} />
+            <b>{text(i)}</b>
           </li>
         ))}
       </ol>
@@ -104,26 +138,23 @@ export function axisLabel(v: number, step: number, unit: "USD" | "percent" = "US
 const fmtTime = (t: number, long: boolean) => nyTime(t, { date: long });
 
 /** Area chart with a touch/hover crosshair. `onHover` reports the point under the finger.
- *  `overlay` draws a second, dashed line on the same scale; `shade` greys out time spans;
+ *  `overlay` draws a second, dashed line on the same scale;
  *  `hline` draws a dashed level (a limit); `floor` keeps zero in view. With `sessions`, the x axis
- *  is trading time: closed hours take no width and the line breaks at each session break.
+ *  is trading time: closed hours take no width, and the line runs on from one session to the next.
  *  `view` names what is shown (a range): changing it swaps the line in place, without replaying
  *  the first draw. `onMarks` hears which fill colours ("b", "s") are drawn, after merging.
- *  With `hold`, the last point (the live price) sits at the right edge after a fixed-width tail:
- *  hatched and named "Closed" when the market was closed since the last record, "Not saved" when
- *  trading time went by since the history file was last built; a dashed line, not the price line, crosses it. Session breaks
- *  are hatched the same way. `caption` names what the chart shows (the trading day of a 1D). */
+ *  With `hold`, the last point (the live price) sits at the right edge after a fixed-width tail,
+ *  which a dashed line, not the price line, crosses. `caption` names what the chart shows (the
+ *  trading day of a 1D). */
 export function Chart(p: {
   pts: Pt[];
   marks?: Mark[];
-  launch?: number;
   height: number;
   up: boolean;
   long: boolean;
   onHover: (pt: Pt | null) => void;
   animKey: string;
   overlay?: Pt[];
-  shade?: [number, number][];
   hline?: number;
   color?: string;
   floor?: boolean;
@@ -136,7 +167,7 @@ export function Chart(p: {
   hold?: Hold | null;
   caption?: string;
 }) {
-  const { pts, marks = [], launch, height, up, long, onHover, animKey, overlay, shade, hline, floor, label = "Price chart", sessions, view, onMarks, hold, caption } = p;
+  const { pts, marks = [], height, up, long, onHover, animKey, overlay, hline, floor, label = "Price chart", sessions, view, onMarks, hold, caption } = p;
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hi, setHi] = useState<number | null>(null);
   // The first line draws in; after the view changes, a new line fades in fast instead (.swap).
@@ -169,16 +200,14 @@ export function Chart(p: {
     const rec = hold && pts.length > 2 ? pts.slice(0, -1) : pts;
     const tEnd = rec[rec.length - 1].t;
     const tail = rec === pts ? 0 : holdPx(w);
-    const sc = timeScale(t0, tEnd, sessions, w - tail);
+    const sc = timeScale(t0, tEnd, sessions, w - tail, 0);
+    const whole = () => 0;
     const x = (t: number) => (tail && t > tEnd ? w : sc.x(t));
     const y = (v: number) => pad + (1 - (v - lo) / (hiV - lo)) * (height - 2 * pad);
     const inView = (q: Pt[]) => q.filter((r) => r.t >= t0 && r.t <= t1);
-    const line = linePath(rec, x, y, sc.part);
+    const line = linePath(rec, x, y, whole);
     const last = rec[rec.length - 1];
     const holdLine = tail ? `M${x(last.t).toFixed(1)},${y(last.v).toFixed(1)}L${w},${y(pts[pts.length - 1].v).toFixed(1)}` : null;
-    // closed hours: each break between two sessions, and the tail when the market is closed
-    const shut: [number, number][] = sc.segs.slice(1).map(([a], i) => [sc.x(sc.segs[i][1]), sc.x(a)]);
-    if (tail && hold === "closed") shut.push([w - tail, w]);
     // one closed area per session run, so the fill breaks with the line
     const area = line.split("M").filter(Boolean).map((run) => {
       const first = run.split(/[L]/)[0];
@@ -187,7 +216,7 @@ export function Chart(p: {
     }).join("");
     const { ticks, step } = niceTicks(lo, hiV, height < 180 ? 4 : 5);
     const xs = pts.map((q) => x(q.t));
-    return { x, y, xs, line, area, t0, t1, ticks, step, over: overlay ? linePath(inView(overlay), x, y, sc.part) : null, holdLine, shut, tail };
+    return { x, y, xs, line, area, t0, t1, ticks, step, over: overlay ? linePath(inView(overlay), x, y, whole) : null, holdLine, tail };
   }, [pts, w, height, overlay, hline, floor, sessions, hold]);
   const drawnMarks = useMemo(() => (geo ? mergeMarks(marks.filter((m) => m.t >= geo.t0 && m.t <= geo.t1), geo.x, 8) : []), [geo, marks]);
   const markKinds = [...new Set(drawnMarks.map((m) => (m.buy ? "b" : "s")))].sort().join("");
@@ -252,10 +281,6 @@ export function Chart(p: {
               <stop offset="0" stopColor={color} stopOpacity=".28" />
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </linearGradient>
-            <pattern id={`h${id}`} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect className="shade-bg" width="6" height="6" />
-              <line className="shade-ln" x1="0" y1="0" x2="0" y2="6" strokeWidth="2" />
-            </pattern>
           </defs>
           {p.priceAxis && <g aria-hidden="true" className="market-axis">
             {geo.ticks.map((v, i) => (
@@ -265,24 +290,12 @@ export function Chart(p: {
               </g>
             ))}
           </g>}
-          {shade
-            ?.filter(([a, b]) => b > geo.t0 && a < geo.t1)
-            .map(([a, b], i) => {
-              const x0 = geo.x(Math.max(a, geo.t0));
-              return <rect key={i} className="shade" x={x0} y={0} width={Math.max(0, geo.x(Math.min(b, geo.t1)) - x0)} height={height} fill={`url(#h${id})`} />;
-            })}
-          {geo.shut.map(([a, b], i) => <rect key={"c" + i} className="shade closed" x={a} y={0} width={Math.max(0, b - a)} height={height} fill={`url(#h${id})`} />)}
           {hline !== undefined && (
             <g className="hline">
               <line x1={0} x2={w} y1={geo.y(hline)} y2={geo.y(hline)} />
               <text x={w - 4} y={geo.y(hline) - 6} textAnchor="end">
                 {hline}%
               </text>
-            </g>
-          )}
-          {launch !== undefined && launch > geo.t0 && launch < geo.t1 && (
-            <g className="launch">
-              <line x1={geo.x(launch)} x2={geo.x(launch)} y1={0} y2={height} />
             </g>
           )}
           <g key={`v${view}`} className={swapped.current ? "swap" : undefined}>
@@ -426,22 +439,17 @@ export { timeTicks };
 /** The time axis under a chart: the same ticks and the same trading-time mapping as Chart, so a
  *  label sits over the point it names. Positions are CSS, so they follow the chart's width. With
  *  `hold`, the ticks stop before the chart's tail and "Now" names the live point at the right edge. */
-export function TimeScale({ pts, launch, day, sessions, hold }: { pts: Pt[]; launch?: number; day: boolean; sessions?: Span[]; hold?: Hold | null }) {
+export function TimeScale({ pts, day, sessions, hold }: { pts: Pt[]; day: boolean; sessions?: Span[]; hold?: Hold | null }) {
   if (pts.length < 2) return <div className="small muted">No history in this range</div>;
   const tail = !!hold && pts.length > 2;
   const first = pts[0].t, last = pts[tail ? pts.length - 2 : pts.length - 1].t;
   const ax = timeAxis(first, last, sessions);
-  const left = (f: number, px: number) => {
-    const fixed = px ? ` + ${px.toFixed(2)}px` : "";
-    return tail ? `calc(${(f * 100).toFixed(3)}%${fixed} - ${f.toFixed(4)} * ${HOLD_CSS})` : px ? `calc(${(f * 100).toFixed(3)}%${fixed})` : `${(f * 100).toFixed(3)}%`;
-  };
+  const left = (f: number) => (tail ? `calc(${(f * 100).toFixed(3)}% - ${f.toFixed(4)} * ${HOLD_CSS})` : `${(f * 100).toFixed(3)}%`);
   return <div className="time-scale">
     <div className="ticks">{timeTicks(first, last, day, 5, sessions).map((t) => [t, ax.at(t)] as const)
       // on a trading-time axis a midnight just after the session opens sits on the edge: leave it out
-      .filter(([, { f }]) => !sessions?.length || (f > 0.05 && f < (tail ? 0.9 : 0.97))).map(([t, { f, k }]) => {
-      const px = (k - f * ax.breaks) * BREAK_PX;
-      return <span key={t} className={f < 0.08 ? "lead" : !tail && f > 0.92 ? "tail" : undefined} style={{ left: left(f, px) }}>{day ? nyClock(t) : nyDay(t)}</span>;
-    })}{tail && <span key="now" className="tail now" style={{ left: "100%" }}>Now</span>}</div>
-    {launch && first < launch && <small>Before launch · reconstructed from historical prices</small>}
+      .filter(([, { f }]) => !sessions?.length || (f > 0.05 && f < (tail ? 0.9 : 0.97))).map(([t, { f }]) => (
+      <span key={t} className={f < 0.08 ? "lead" : !tail && f > 0.92 ? "tail" : undefined} style={{ left: left(f) }}>{day ? nyClock(t) : nyDay(t)}</span>
+    ))}{tail && <span key="now" className="tail now" style={{ left: "100%" }}>Now</span>}</div>
   </div>;
 }

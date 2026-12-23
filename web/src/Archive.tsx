@@ -214,7 +214,6 @@ function ArchivedPrice({
       <Chart
         label={(symbol || "sMAG7") + " price history"}
         pts={pts}
-        launch={symbol ? undefined : h.launch}
         height={chartHeight(narrow, shortScreen && !tablet, tablet)}
         sessions={h.sessions}
         view={range}

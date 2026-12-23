@@ -169,3 +169,33 @@
   :root .app .welcome-account { padding: 22px; gap: 22px; border-radius: 22px; }
   :root .app[data-tab="build"] .bd-step { padding: 18px; }
 }
+
+/* ---- the companies' marks, what a basket holds, and how a buy divides ---- */
+.logo { display: inline-grid; place-items: center; flex: none; border-radius: 50%; background: #fff; color: #15171c; box-shadow: inset 0 0 0 1px var(--hair); font-weight: 700; }
+.logo svg { display: block; }
+.logo-stack, .mk-id span.logo-stack { display: inline-flex; align-items: center; flex: none; }
+.mk-id span.logo { display: inline-grid; line-height: 1; }
+.logo-stack .logo { box-shadow: 0 0 0 2px var(--panel), inset 0 0 0 1px var(--hair); }
+.logo-stack .logo + .logo { margin-left: var(--o); }
+.app .mix { display: flex; gap: 3px; height: 10px; margin: 4px 12px 6px; }
+.app .mix i { display: block; flex-basis: 0; min-width: 4px; border-radius: 3px; }
+.app .mix i:first-child { border-radius: 5px 3px 3px 5px; }
+.app .mix i:last-child { border-radius: 3px 5px 5px 3px; }
+.app[data-tab="market"] .mk .stocks.has-w .stock { grid-template-columns: 42px minmax(0, 1fr) 76px minmax(70px, 130px) minmax(108px, auto); }
+.app[data-tab="market"] .mk .stock-w { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.app[data-tab="market"] .mk .stock.basket { grid-template-columns: 96px minmax(0, 1fr) minmax(70px, 130px) minmax(108px, auto); }
+.app .split { margin: 16px 0 10px; }
+.app .split > svg { display: block; width: 100%; height: 52px; overflow: visible; }
+.app .split > svg path { fill: none; stroke-linecap: round; vector-effect: non-scaling-stroke; opacity: .9; }
+.app .split > svg circle { fill: var(--text); }
+.app .split ol { list-style: none; margin: 0; padding: 0; display: grid; }
+.app .split li { display: grid; justify-items: center; gap: 7px; min-width: 0; }
+.app .split li b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.01em; }
+.app .split ol.many li b { font-size: 11.5px; letter-spacing: -.02em; }
+@media (max-width: 600px) {
+  .app[data-tab="market"] .mk .stocks.has-w .stock { grid-template-columns: 40px minmax(0, 1fr) auto minmax(92px, auto); }
+  .app[data-tab="market"] .mk .stocks.has-w .stock .spark { display: none; }
+  .app[data-tab="market"] .mk .stock.basket { grid-template-columns: 88px minmax(0, 1fr) minmax(92px, auto); }
+  .app[data-tab="market"] .mk .stock.basket .spark { display: none; }
+  .app[data-tab="market"] .asset-detail .logo-stack { display: none; }
+}

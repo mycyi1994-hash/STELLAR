@@ -392,7 +392,7 @@ export function App() {
               <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now} basket={basket} pm={pm}/>
               {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
               {me && !product && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
-              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basketMarkets}/>
+              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basket && pm ? { [basket.key]: pm } : basketMarkets}/>
             </> : <>
               <Archive history={hist} histFailed={histFailed} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}>
                 {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}

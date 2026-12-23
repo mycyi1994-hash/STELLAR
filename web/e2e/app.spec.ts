@@ -112,17 +112,30 @@ const tab = (page: Page, name: string) => page.click(`.tabs button:has-text("${n
 test("every tab renders from the contracts", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./#market");
-  await expect(page.locator('section[aria-label="Inside sMAG7"] .stock')).toHaveCount(7, { timeout: 60_000 });
+  const inside = page.locator('section[aria-label="Inside sMAG7"]');
+  await expect(inside.locator(".stock")).toHaveCount(7, { timeout: 60_000 });
   await expect(page.locator(".onboard .cta")).toBeVisible();
-  const stock = page.locator('section[aria-label="Inside sMAG7"] .stock').nth(2);
+  // What is inside and by how much: a piece of the bar and a share for each stock, the vault's own
+  // figures, adding up to the whole; and each stock under its company's mark.
+  await expect(inside.locator(".mix i")).toHaveCount(7);
+  const shares = await inside.locator(".stock-w").allTextContents();
+  expect(shares.every((s) => /^\d+\.\d\d%$/.test(s)), shares.join(" ")).toBe(true);
+  expect(Math.abs(shares.reduce((a, s) => a + parseFloat(s), 0) - 100)).toBeLessThan(0.06);
+  await expect(inside.locator(".stock .logo svg")).toHaveCount(7);
+  // A buy, drawn as it divides: a line to each of the seven, and under each the dollars that follow it.
+  await expect(page.locator(".ticket .split > svg path")).toHaveCount(7);
+  await expect(page.locator(".ticket .split li b").first()).toHaveText(/^\$\d+\.\d\d$/);
+  // The chart is one line: no hatched bands, no rule across it.
+  await expect(page.locator(".mk-hero .chart :is(.shade, .launch)")).toHaveCount(0);
+  const stock = page.locator('.stocks-wrap .stock[data-sym="NVDA"]');
   await stock.click();
   await expect(stock).toHaveAttribute("aria-pressed", "true");
   // The stock's own stats name the two sources the guard compared. Binance agrees off-hours; in
   // regular hours it is Arbitrum, or Coinbase when Arbitrum's price is the one in use.
   await expect(page.locator("dt", { hasText: /^Agreed · (Binance|Arbitrum|Coinbase)$/ })).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("dt", { hasText: /^Source gap$/ })).toBeVisible();
-  // Nothing in small print beside the figures: no sub-line under the name, no legend, no breakdown in the ticket.
-  await expect(page.locator(".mk :is(.mk-id small, .legend, .fan, .index-name span)")).toHaveCount(0);
+  // Nothing in small print beside the figures: no sub-line under the name, no legend. One stock does not divide.
+  await expect(page.locator(".mk :is(.mk-id small, .legend, .fan, .index-name span, .split, .mix, .stock-w)")).toHaveCount(0);
   // A stock's page trades that stock's own token, from a vault of its own.
   await expect(page.locator(".ticket .trade-name")).toHaveText(/sNVDA/, { timeout: 30_000 });
   await page.getByRole("button", { name: "Back to sMAG7" }).click();
@@ -138,6 +151,8 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".ticket .trade-name")).toHaveText(/sCLOUD3/, { timeout: 30_000 });
   await expect(page.locator(".mk-price")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 30_000 });
   await expect(page.locator('section[aria-label="Inside Cloud 3"] .stock')).toHaveCount(3);
+  await expect(page.locator('section[aria-label="Inside Cloud 3"] .stock-w')).toHaveText([/^3\d\.\d\d%$/, /^3\d\.\d\d%$/, /^3\d\.\d\d%$/], { timeout: 30_000 });
+  await expect(page.locator(".ticket .split > svg path")).toHaveCount(3);
   await page.getByRole("button", { name: "Back to sMAG7" }).click();
   await expect(page.locator('section[aria-label="Inside sMAG7"] .stock')).toHaveCount(7);
 

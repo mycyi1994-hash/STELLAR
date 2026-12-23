@@ -6,7 +6,7 @@ import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd
 import { History, gapLimit, RANGES, Range, SOURCE, SOURCE_NAME, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 import { pnl } from "./portfolio";
-import { Badge, Chart, TimeScale, Mark, Pt, Spark } from "./viz";
+import { Badge, Chart, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
 import { holdKind, nyWeekday, timeAxis } from "./chartTime";
 import { BASKETS, Product, basketFor, basketSeries } from "./products";
 
@@ -181,7 +181,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
           marks={marks}
           sessions={hist.sessions}
           view={range}
-          launch={comp || basket ? undefined : hist.launch}
           height={chartHeight(narrow, shortScreen && !tablet, tablet)}
           priceAxis
           color={comp || basket ? undefined : "var(--yellow)"}
@@ -256,6 +255,11 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
   baskets?: Record<string, Market | undefined> }) {
   const { m, hist, range, focus, setFocus, now, baskets = {} } = p;
   const open = basketFor(focus);
+  // What the page's basket holds, and each stock's share of it as its vault reports it now: the
+  // index's on its own page, a basket's on its page. A stock's page has no basket to be inside of.
+  const held = open ? baskets[open.key]?.components : focus ? undefined : m.components;
+  const share = new Map((held ?? []).map((c) => [c.symbol, c.weight_bps]));
+  const inside = open ? open.symbol : "sMAG7";
   // A basket's page lists its own stocks; the index's and a stock's, all seven.
   const rows = m.components.filter((c) => !open || open.components.includes(c.symbol)).map((c) => {
     const live = Number(c.price) / 1e8;
@@ -286,7 +290,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
         </div>
         <div className="stocks">
           {others.map(({ b, bm, pts, chg, hold }) => (
-            <button key={b.key} data-sym={b.key} className="stock" onClick={() => pick(b.key)} aria-label={`${b.title}, ${b.symbol}${bm ? `, $${fmt(bm.nav.nav, 8)}` : ""}`}>
+            <button key={b.key} data-sym={b.key} className="stock basket" onClick={() => pick(b.key)} aria-label={`${b.title}, ${b.symbol}${bm ? `, $${fmt(bm.nav.nav, 8)}` : ""}`}>
               <Badge sym={b.key} size={40} />
               <span className="stock-id">
                 <b>{b.symbol}</b>
@@ -301,18 +305,20 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
         </div>
       </section>
     )}
-    <section className="mk-sec stocks-wrap" aria-label={open ? `Inside ${open.title}` : "Inside sMAG7"}>
+    <section className="mk-sec stocks-wrap" aria-label={open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside sMAG7"}>
       <div className="mk-sec-head">
-        <h2>{open ? `Inside ${open.title}` : "Stocks"}</h2>
+        <h2>{open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside sMAG7"}</h2>
       </div>
-      <div className="stocks" aria-label="The seven stocks">
+      {held && <Mix parts={held} />}
+      <div className={"stocks" + (held ? " has-w" : "")}>
         {rows.map(({ c, pts, chg, hold }) => (
           <button key={c.symbol} data-sym={c.symbol} className={`stock ${focus === c.symbol ? "on" : ""}`} onClick={() => pick(c.symbol)} aria-pressed={focus === c.symbol}
-            aria-label={`${NAMES[c.symbol]}, ${c.symbol}, $${fmt(c.price, 8)}, ${chg === null ? "" : `${pctText(chg)} ${period}, `}${(c.weight_bps / 100).toFixed(1)}% of sMAG7`}>
+            aria-label={`${NAMES[c.symbol]}, ${c.symbol}, $${fmt(c.price, 8)}${chg === null ? "" : `, ${pctText(chg)} ${period}`}${share.has(c.symbol) ? `, ${(share.get(c.symbol)! / 100).toFixed(2)}% of ${inside}` : ""}`}>
             <Badge sym={c.symbol} size={40} />
             <span className="stock-id">
               <b>{c.symbol}</b>
             </span>
+            {held && <b className="stock-w">{share.has(c.symbol) ? `${(share.get(c.symbol)! / 100).toFixed(2)}%` : ""}</b>}
             <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />
             <span className="stock-px">
               <b>${fmt(c.price, 8)}</b>
