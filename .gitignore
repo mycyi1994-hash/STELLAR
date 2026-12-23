@@ -18,3 +18,4 @@ tools/.products/
 .loop-tmp*
 .wrangler/
 tools/.basket/
+tools/.auto/

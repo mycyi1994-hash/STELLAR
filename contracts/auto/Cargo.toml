@@ -1,0 +1,17 @@
+[package]
+name = "orbit7-auto"
+description = "AutoBuy: a standing order to buy one of Orbit7's baskets, a fixed amount every so often. Due orders are bought together as one order on the vault and the tokens handed out by what each paid; a buy waits while the market is shut, the price is over the owner's ceiling or the vault's pool is too used"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
