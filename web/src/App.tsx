@@ -7,7 +7,7 @@ import { Boundary } from "./Boundary";
 import { CircleAlert, Check, ExternalLink, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
-import { ActivityLog, Fill, Holdings, Market, NAMES, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
+import { ActivityLog, DEPLOY, Fill, Holdings, Market, NAMES, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
 import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
@@ -20,6 +20,7 @@ import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
 import { EarnHub, MAIN_KEY, ProductVault } from "./earn";
+import { AutoBuy } from "./autoBuy";
 import { PRODUCTS } from "./products";
 import { basketFor, productFor } from "./products";
 import { ProductTrade, useBasketMarkets, useProductMarket } from "./productTrade";
@@ -418,7 +419,7 @@ export function App() {
           </div>
           <aside className={"mk-side" + (sideLock ? " locked" : "")} ref={sideRef} style={sideLock ? { ["--side-lock" as string]: `${sideLock}px` } : undefined}>
             {m && g && product ? <ProductTrade key={product.key} product={product} pm={pm} reload={reloadProduct} g={g} me={me} now={now} toast={setToast} draft={draft} setDraft={setDraft} start={onboard} onChange={refresh} /> :
-              m && g ? (me ? trade : me === undefined ? <WaitPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} wait="Connecting…" /> : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
+              m && g ? (me ? <>{trade}<AutoBuy me={me} vault={DEPLOY.contracts.vault} symbol="sMAG7" now={now} toast={setToast} onChange={refresh} /></> : me === undefined ? <WaitPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} wait="Connecting…" /> : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
               me !== null ? (
                 // signed in (or a saved account still connecting): the ticket keeps its place on the
                 // stored price, so nothing jumps when the market arrives and no second yellow button shows

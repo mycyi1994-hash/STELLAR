@@ -44,6 +44,9 @@ export type Account = {
   /** Fill ready orders now (anyone may); the fee account pays. Resolves to "" if none filled.
    * `vault`: another vault than sMAG7's (a basket's or a single stock's). */
   settle: (vault?: string) => Promise<string>;
+  /** A call anyone may make, built with the given clients: the fee account pays and the owner signs
+   * nothing. Returns the tx hash. */
+  poke: (build: (w: Writers) => Promise<Tx>) => Promise<string>;
   /** Ready to receive Blend's USDC: a key account needs a trustline; a passkey account does not. */
   blendReady: () => Promise<void>;
   /** Whether this account cannot receive the dollars of a sell: a G account without a USDC trustline. */
@@ -259,6 +262,7 @@ function keyAccount(kp: Keypair, w: LazyWriters): Account {
     refill: () => buyUsdc(kp),
     refillsLeft: () => refillsLeft(kp.publicKey()),
     settle: async (vault) => settle(await w(), vault),
+    poke: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
     blendReady: async () => trust(kp.publicKey(), [await blendUsdc()], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
     lacksUsdc: async () => (await untrusted(kp.publicKey(), [USDC])).length > 0,
     usdcReady: async () => trust(kp.publicKey(), [USDC], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
@@ -290,6 +294,7 @@ function passkeyAccount(address: string, kit: () => Promise<SmartAccountKit>, fe
     },
     refillsLeft: () => refillsLeft(fee.publicKey()),
     settle: async (vault) => settle(await w(), vault),
+    poke: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
     // a contract account holds any token without a trustline
     blendReady: async () => {},
     lacksUsdc: async () => false,
@@ -351,6 +356,7 @@ function walletAccount(address: string, sign: Signer, fee: Keypair, w: LazyWrite
     },
     refillsLeft: () => refillsLeft(fee.publicKey()),
     settle: async (vault) => settle(await w(), vault),
+    poke: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
     blendReady: async () => trust(address, [await blendUsdc()], sign),
     lacksUsdc: async () => (await untrusted(address, [USDC])).length > 0,
     usdcReady: async () => trust(address, [USDC], sign),

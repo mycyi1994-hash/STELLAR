@@ -15,6 +15,7 @@ import { isClosed, marketNotice } from "./marketStatus";
 import { Borrow, onBlend } from "./borrow";
 import { useBasketMarkets, useProductHoldings } from "./productTrade";
 import { useMyMix } from "./mine";
+import { AutoPlans } from "./autoBuy";
 import { BasketCard, type Debt, EarnCard, LoansCard, MineCard, StocksCard, useProductLimit } from "./pfCards";
 import { NEW_SHAPE, Part, Row, Shape, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
 
@@ -244,6 +245,7 @@ export function Portfolio(p: {
       <aside className="side">
         {order}
         {first && <FirstBuy onTrade={onTrade} />}
+        <AutoPlans owner={me.address} now={now} />
         {known ? <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} />
           : <div className={`card borrow pf-sk-borrow is-${h.shares > 0n ? "pre" : "ahead"}${!log && !logErr ? " wait-acts" : ""}`} aria-hidden><span className="sk sk-word" /><span className="sk" /><span className="sk" /></div>}
       </aside>

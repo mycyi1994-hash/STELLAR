@@ -391,6 +391,14 @@ const BASKET_ERRORS: Record<number, string> = {
   207: "Nothing to sell right now.",
   208: "That amount is too large to compute. Try less.",
 };
+/** AutoBuy's own errors (contracts/auto), numbered from 301. */
+const AUTO_ERRORS: Record<number, string> = {
+  302: "Auto-buy is for sMAG7 and our baskets.",
+  303: "Auto-buy takes $1 to $1,000 a time, from every hour to every thirty days.",
+  304: "There is no auto-buy to stop.",
+  305: "Auto-buy on this basket is full for now.",
+  306: "The last buys are still being handed out. Try again in a minute.",
+};
 /** Blend pool errors (blend-contracts-v2 pool/src/errors.rs). */
 const BLEND_ERRORS: Record<number, string> = {
   1205: "That is more than your sMAG7 can back.",
@@ -424,6 +432,7 @@ export function explainError(e: unknown): string {
     if (msg.includes(BINPOOL) && POOL_ERRORS[code]) return POOL_ERRORS[code];
     if (BLEND_ERRORS[code]) return BLEND_ERRORS[code];
     if (BASKET_ERRORS[code]) return BASKET_ERRORS[code];
+    if (AUTO_ERRORS[code]) return AUTO_ERRORS[code];
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }
   if (/NotAllowedError|AbortError|cancel/i.test(msg)) return "Cancelled.";

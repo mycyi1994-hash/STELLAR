@@ -1,0 +1,88 @@
+{
+ "network": "testnet",
+ "commit": "2b1cdbcecd108be029d153616eb5d2adc645c0e6",
+ "wasm": "8fbc3eff9ec373756ea8343f521b56e8c14d3235900ae6c06ce8e3ea1ce3dcb7",
+ "auto": "CA4S4TQ44A7EWKRYCOHUVKZWYG6ZQ2EKW2E54TKWG6QY3OSU23OUUYHN",
+ "usd": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+ "busy_bps": 7000,
+ "vaults": [
+  {
+   "symbol": "sMAG7",
+   "vault": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD"
+  },
+  {
+   "symbol": "sCLOUD3",
+   "vault": "CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP"
+  },
+  {
+   "symbol": "sAI4",
+   "vault": "CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ"
+  }
+ ],
+ "deployedAt": "2026-12-23T19:20:44.319Z",
+ "previous": [
+  {
+   "network": "testnet",
+   "commit": "d5e203fb64ba4d22ca665e901f5874fbcc2bd537",
+   "wasm": "604669b60494709a2e3066c30d713d6fed66581abe7c89424cf6f1063afc4904",
+   "auto": "CAV6QTXJMOC3ZGE476FSJAAFOMLBP23A7ZRPRY64RLK6HJQRXCDGNGYG",
+   "usd": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "busy_bps": 7000,
+   "vaults": [
+    {
+     "symbol": "sMAG7",
+     "vault": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD"
+    },
+    {
+     "symbol": "sCLOUD3",
+     "vault": "CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP"
+    },
+    {
+     "symbol": "sAI4",
+     "vault": "CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ"
+    }
+   ],
+   "deployedAt": "2026-12-23T19:13:25.836Z",
+   "demo": {
+    "account": "GBHZSSZF4BHTVX5QIN6746B5JP47EFX5JCLKLK3SOVMVF2JMY37MZCSK",
+    "at": "2026-12-23T19:13:40.193Z",
+    "vault": "sCLOUD3",
+    "start": "d9b13a36e98c1179903a2c26fdf22ea2301ca927bee1fd235f391e668d08b083",
+    "allowance": "0"
+   },
+   "retired": "start worked out the ledger its allowance lasts until, which the signature could not name"
+  }
+ ],
+ "demo": {
+  "account": "GA77DTSTOV7HP3IYQDCSDLNAPUQWDXB4WEQJO2XZJZ45MFJEZDO4MWRJ",
+  "at": "2026-12-23T19:20:55.146Z",
+  "vault": "sCLOUD3",
+  "start": "0525392b85e724e818966743c955f40f65ee724d94cb471d918caa39292439bb",
+  "allowance": "300000000",
+  "keeper": "GBJ4GCHGQPW2TLHHVM64EQEX3TBIYCHALQ2JGOVIUMGQSA5EPKJGMFEA",
+  "passes": [
+   {
+    "vault": "sCLOUD3",
+    "did": "run",
+    "buys": 1,
+    "tx": "6bd380179a5d260465723baf12cf56e12f6d8ada58b2e280527df7b835714ba1"
+   },
+   {
+    "vault": "sCLOUD3",
+    "did": "settle",
+    "shares": "1003806",
+    "tx": "8dc37d17034942227447630f11ba6b5f1d78229d28683281a6c57172c90ad8ad"
+   }
+  ],
+  "after": {
+   "runs": 1,
+   "left": 2,
+   "spent": "100000000",
+   "bought": "1003806",
+   "held": "1003806",
+   "next": 1798057273
+  },
+  "stop": "6460d13e73c8da3df7c7073acbfbbf233fd8fed66698563ef11f59aec7290f9a",
+  "allowanceAfter": "0"
+ }
+}

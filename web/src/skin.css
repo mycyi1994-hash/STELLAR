@@ -328,3 +328,30 @@
 .app .eh-pair > * + * { margin-left: -10px; box-shadow: 0 0 0 2px var(--panel), inset 0 0 0 1px var(--hair); }
 @media (prefers-reduced-motion: reduce) { .app .eh-tile { transition: none; } }
 @media (max-width: 600px) { .app .eh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .app .eh-tile { padding: 16px; } .app .eh-num { font-size: 22px; } }
+
+/* ---- auto-buy: a standing order on a basket ---- */
+.app .card.ab { display: grid; gap: 14px; padding: 22px 24px 24px; border-radius: 22px; background: var(--panel); border: 1px solid var(--hair); }
+.app .ab-head { display: flex; align-items: center; gap: 10px; }
+.app .ab-head h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
+.app .ab-ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); }
+.app .ab-on { margin-left: auto; padding: 4px 11px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.app .ab .presets.ab-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 0; }
+.app .ab .presets.ab-row button { min-height: 40px; border-radius: 12px; border: 1px solid var(--hair); background: var(--panel-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.app .ab .presets.ab-row button.on { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-ink); }
+.app .ab-max { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 600; }
+.app .ab-field { display: inline-flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px; border-radius: 12px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair); font-weight: 700; }
+.app .ab-field input { width: 96px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-align: right; outline: none; font-variant-numeric: tabular-nums; }
+.app .ab-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.app .ab-kv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.app .ab-kv > div { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--soft); }
+.app .ab-kv dt { font-size: 13px; font-weight: 600; color: var(--muted); }
+.app .ab-kv dd { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.app .ab-stop { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 999px; border: 1px solid var(--hair); background: var(--panel); color: var(--text); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.app .ab-stop:hover { border-color: var(--red); color: var(--red); }
+.app .ab-list ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.app .ab-list li + li { border-top: 1px solid var(--hair); }
+.app .ab-list a { display: flex; align-items: center; gap: 10px; padding: 12px 0; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.app .ab-list a > b { font-size: 16px; font-weight: 700; }
+.app .ab-list .ab-on { margin-left: 0; }
+.app .ab-list .ab-next { margin-left: auto; font-size: 15px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 900px) { .app[data-tab="portfolio"] .portfolio-grid .ab-list { order: 2; } }

@@ -154,6 +154,8 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".mk-price")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 30_000 });
   await expect(page.locator('section[aria-label="Inside Cloud 3"] .stock')).toHaveCount(3);
   await expect(page.locator('section[aria-label="Inside Cloud 3"] .stock-w')).toHaveText([/^3\d\.\d\d%$/, /^3\d\.\d\d%$/, /^3\d\.\d\d%$/], { timeout: 30_000 });
+  // Auto-buy is an account's: a visitor sees the ticket alone.
+  await expect(page.locator(".card.ab")).toHaveCount(0);
   await expect(page.locator(".ticket .split > svg path")).toHaveCount(3);
   // From a basket to one's own: its stocks in equal shares to begin with, and shares that keep
   // adding up to the whole as one of them is moved. A visitor is asked to sign in to keep it.
@@ -495,6 +497,25 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await page.click(".order .cancel-yes");
     await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
   }
+
+  // Auto-buy on a basket: one signature starts a standing order and sets the allowance it is paid
+  // by. The page then shows it on, and the Portfolio lists it; one more signature stops it.
+  await page.goto("./#market/AI4");
+  const auto = page.locator(".card.ab");
+  await auto.getByRole("button", { name: "$10", exact: true }).click({ timeout: 90_000 });
+  await auto.getByRole("button", { name: "Week", exact: true }).click();
+  await auto.getByRole("button", { name: "× 4", exact: true }).click();
+  await expect(auto.locator(".ab-go")).toHaveText("Start · $10 a week");
+  await auto.locator(".ab-go").click();
+  if (await tooDear(page, page.locator(".toast", { hasText: "Auto-buy on" }), "a standing order", 120_000)) return;
+  await expect(auto.locator(".ab-on")).toHaveText("$10 a week", { timeout: 60_000 });
+  await expect(auto.locator(".ab-kv dt")).toContainText(["Next", "Left", "Bought", "Spent"]);
+  await tab(page, "Portfolio");
+  await expect(page.locator(".ab-list li b").first()).toHaveText("sAI4", { timeout: 60_000 });
+  await page.goto("./#market/AI4");
+  await auto.locator(".ab-stop").click({ timeout: 90_000 });
+  await expect(page.locator(".toast")).toContainText("Auto-buy off", { timeout: 120_000 });
+  await expect(auto.locator(".ab-go")).toBeVisible({ timeout: 60_000 });
 
   // A basket of one's own, from Cloud 3: saved on chain under a name, then bought with one
   // signature, an order on each of its three stocks' vaults. Filled while the market trades,

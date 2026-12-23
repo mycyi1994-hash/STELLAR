@@ -84,13 +84,13 @@ async function deploy(why) {
 export async function pass(d, r, secret, log = () => {}) {
   const auto = await client(d, r.auto, secret);
   const did = [];
-  for (const v of r.vaults) {
+  const one = async (v) => {
     const vault = await client(d, v.vault, secret);
     if ((await auto.batch({ vault: v.vault })).result) {
       if ((await vault.order({ user: r.auto })).result) {
         // The buys' order is still open: when its price has arrived, anyone fills it.
         if ((await vault.order_ready({ user: r.auto })).result) await send(await vault.settle({ max: 10 })).catch((e) => log(`${v.symbol}: fill failed: ${String(e.message ?? e).split("\n")[0]}`));
-        if ((await vault.order({ user: r.auto })).result) { log(`${v.symbol}: the buys' order is waiting for its price`); continue; }
+        if ((await vault.order({ user: r.auto })).result) return log(`${v.symbol}: the buys' order is waiting for its price`);
       }
       const tx = await auto.settle({ vault: v.vault });
       const shares = tx.result;
@@ -98,12 +98,14 @@ export async function pass(d, r, secret, log = () => {}) {
       log(`${v.symbol}: handed out ${(Number(shares) / 1e7).toFixed(4)} ${v.symbol}  ${explorer(did.at(-1).tx)}`);
     }
     const ready = (await auto.ready({ vault: v.vault })).result;
-    if (!ready) { log(`${v.symbol}: nothing due`); continue; }
+    if (!ready) return log(`${v.symbol}: nothing due`);
     const tx = await auto.run({ vault: v.vault });
-    if (!tx.result) { log(`${v.symbol}: nothing could be paid for`); continue; }
+    if (!tx.result) return log(`${v.symbol}: nothing could be paid for`);
     did.push({ vault: v.symbol, did: "run", buys: Number(tx.result), tx: await send(tx) });
     log(`${v.symbol}: ${tx.result} buy(s) made together  ${explorer(did.at(-1).tx)}`);
-  }
+  };
+  // One vault's trouble does not hold up the others.
+  for (const v of r.vaults) await one(v).catch((e) => log(`${v.symbol}: ${String(e.message ?? e).split("\n")[0]}`));
   return did;
 }
 

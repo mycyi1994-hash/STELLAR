@@ -1,0 +1,38 @@
+# Makes the standing orders' pass (tools/auto.mjs --run): hands out the buys that have filled and
+# makes the buys that are due. Anyone may do this and nobody signs for it: the script uses a new
+# testnet account that Friendbot funds, so this workflow holds no key.
+name: auto
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/auto.yml
+      - tools/auto.mjs
+      - deployments/auto-testnet.json
+concurrency:
+  group: auto
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  pass:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts -w tools
+      - name: Pass
+        run: |
+          set +e
+          node tools/auto.mjs --run > auto.txt 2>&1
+          code=$?
+          cat auto.txt
+          { echo '```'; cat auto.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"

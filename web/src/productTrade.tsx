@@ -11,6 +11,7 @@ import { isClosed, marketNotice } from "./marketStatus";
 import { BASKETS, PRODUCTS, type Product, lendFor } from "./products";
 import { TokenProvider, tokenOf } from "./token";
 import { StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
+import { AutoBuy, autoVault } from "./autoBuy";
 
 /** The product's vault, read every ten seconds while its page is open. Null until the first read. */
 export function useProductMarket(p: Product | null): { pm: Market | null; reload: () => Promise<Market | null> } {
@@ -212,6 +213,8 @@ export function ProductTrade(p: {
       ) : mine ? (
         <>
           <Trade key={key} m={pm} g={g} me={mine} h={h} now={now} refresh={refresh} toast={toast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} />
+          {/* A standing order to buy this basket: ours only, where AutoBuy is deployed for it */}
+          {me && autoVault(product.vault) && <AutoBuy me={me} vault={product.vault} symbol={product.symbol} now={now} toast={toast} onChange={refresh} />}
           {/* Borrow against this token on Blend: the card appears once there is some to post, or a loan */}
           {me && h && lend && notice && <Borrow me={me} h={h} loan={loan} nav={pm.nav.nav} guard={{ code: isClosed(pm.nav) ? 4 : pm.nav.blocked_by, ...notice }}
             refresh={refresh} reload={reloadLoan} toast={toast} onDone={onChange} lend={lend} />}
