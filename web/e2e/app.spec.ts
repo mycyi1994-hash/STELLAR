@@ -25,6 +25,10 @@ function watchErrors(page: Page) {
     // A public Base or Arbitrum endpoint that turns a read away is expected: the next one is asked.
     // The browser reports one refused for its CORS headers against the page, and names it in the text.
     if (m.type() !== "error" || CHAIN_RPCS.some((u) => url.startsWith(u) || m.text().startsWith(`Access to fetch at '${u}'`))) return;
+    // The passkey kit asks its own indexer about the account it has just made, and the indexer has
+    // not seen a contract that is seconds old (404). The kit has the account from the chain and its
+    // own record of making it, and every step after it in the test runs on that account.
+    if (/^Failed to load resource/.test(m.text()) && / 404 /.test(m.text()) && url.startsWith("https://testnet.mercurydata.app/rest/smart-account-indexer/")) return;
     // A picture on someone else's site that does not load is theirs: the Wallets Kit's list shows
     // each wallet's logo from that wallet's own site.
     const picture = /^Failed to load resource/.test(m.text()) && /\.(png|svg|jpe?g|webp|ico)(\?|$)/.test(url);

@@ -264,6 +264,13 @@ if (more?.products?.length) {
     line(bin.ok && listed && (x.result?.price ?? null) === (y.result?.price ?? null),
       `FeedRouter ${more.router}  ${bin.code.slice(0, 16)}: ${routes.length} tokens, each asked of its own feed (${first.symbol}: ${x.result ? usd(x.result.price) : "no price now"})`);
   }
+  if (blend?.products?.pool) {
+    // The Blend pool that lends against them: its oracle is that router, and every product is a reserve.
+    const pool = await client(d, blend.products.pool);
+    const [cfg, list] = [(await pool.get_config()).result, (await pool.get_reserve_list()).result];
+    line(cfg.oracle === more.router && Number(cfg.status) === 0 && more.products.every((e) => list.includes(e.vault)) && list.includes(blend.blend.USDC),
+      `Blend pool ${blend.products.pool} lends against the ${more.products.length} of them: its oracle is the router, status ${cfg.status}, ${list.length} reserves`);
+  }
 }
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);
