@@ -17,6 +17,7 @@
     "scenarios": "node scenarios.mjs",
     "blend": "node blend.mjs",
     "deploy": "node deploy.mjs",
+    "timer": "node timer/run.mjs",
     "history": "node history.mjs",
     "economics": "node economics.mjs",
     "chart": "node chart.mjs",

@@ -14,3 +14,4 @@ web/playwright-report/
 tools/.stress/
 tools/.blend/
 .loop-tmp*
+.wrangler/

@@ -22,6 +22,7 @@ The rules judge "your repository as it stood at the deadline", 29 Dec 2026, 20:0
 | --- | --- | --- |
 | `relayer.yml` | Always: three jobs, one per source. Each runs for about 55 minutes, queues its successor and restarts another that went quiet | Without it there is no price |
 | `watchdog.yml` | Asked for every 15 minutes; GitHub may start it hours late | Restarts a silent job, and opens an issue if that does not help. Look for `relayer-alert` issues every day, 25 Dec and 1 Jan included |
+| [`tools/timer`](run-your-own.md#a-timer-outside-github), outside GitHub | Not deployed as of 23 Dec 2026: it needs a Cloudflare account and a GitHub token of the repository owner's. Tested in Cloudflare's runtime on our machine | The same restart on a clock that keeps time, for when all three jobs are gone |
 | `pages.yml` | Every hour | Refreshes the chart and the relayers' record. Once the tag exists it always builds the tagged code |
 | `ci.yml` | Weekdays at 15:17 UTC | Rebuilds and verifies the live contracts, replays the incidents, breaks a private copy, places a real test order. A green run is the proof that the submitted code works |
 | `ttl.yml` | Weekly | Extends the life of every live contract. Needs no key |

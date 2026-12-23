@@ -1,0 +1,17 @@
+# The second timer as a Cloudflare Worker (the free plan is enough). From this directory:
+#
+#   npx wrangler deploy                 # asks you to sign in to Cloudflare the first time
+#   npx wrangler secret put GH_TOKEN    # paste the GitHub token when it asks; it is never in a file
+#
+# GH_TOKEN: a fine-grained token for this repository with "Actions: Read and write" and nothing
+# else. Without it the Worker only reads and reports.
+name = "orbit7-timer"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[observability]
+enabled = true

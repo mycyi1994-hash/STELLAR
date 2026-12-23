@@ -19,6 +19,7 @@
     "watchdog": "npm run watchdog -w tools --",
     "rent": "npm run rent -w tools --",
     "blend": "npm run blend -w tools --",
+    "timer": "npm run timer -w tools --",
     "web": "npm run dev -w web --",
     "build": "npm run build -w web --",
     "release:sdk": "npm --prefix sdk run release:check",
