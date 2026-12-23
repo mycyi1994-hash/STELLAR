@@ -82,6 +82,17 @@ async function tooDear(page: Page, done: Locator, what: string, timeout: number)
   return true;
 }
 
+/** Choose where the ticket's order fills. The choice is offered once the quote is in and the pool
+ * can fill the order; without it the order goes to the vault, which is what "Index price" asks for. */
+async function fillAt(page: Page, where: "Instant" | "Index price") {
+  await expect(page.locator(".ticket .quote")).toHaveText(/^≈ \d/, { timeout: 30_000 });
+  const choice = page.locator(".ticket .route button", { hasText: where });
+  if (where === "Instant") await expect(choice).toBeVisible({ timeout: 30_000 });
+  else if (!(await choice.count())) return;
+  await choice.click();
+  await expect(choice).toHaveAttribute("aria-pressed", "true");
+}
+
 async function navInfo() {
   const vault = await contract.Client.from({ contractId: deploy.contracts.vault, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl });
   return ((await (vault as any).nav_info()).result) as { tradable: boolean; state: number; blocked_by: number };
@@ -197,7 +208,9 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
   const n = await navInfo();
   if (n.state === 0 && n.blocked_by === 5) throw new Error("The market is open but the prices are stale: is the relayer running?");
 
+  // An order to the vault, at the index's price (the pool's instant fill is the wallet test's).
   await page.click('.presets button:has-text("$25")');
+  await fillAt(page, "Index price");
   await page.click(".trade .cta");
   if (await tooDear(page, page.locator(".order"), "an order", 120_000)) {
     await expect(page.locator(".hold-total")).toHaveText("$1,000.00");
@@ -341,6 +354,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
 
   const n = await navInfo();
   await page.click('.presets button:has-text("$25")');
+  await fillAt(page, "Index price");
   await page.click(".trade .cta");
   if (await tooDear(page, page.locator(".order"), "an order", 120_000)) return;
   if (n.tradable) {
@@ -352,6 +366,18 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await page.click(".order .cancel");
     await page.click(".order .cancel-yes");
     await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
+  }
+
+  // The sMAG7 / USDC pool fills the same order at once, whatever the hour.
+  await tab(page, "Trade");
+  await page.click('.presets button:has-text("$25")');
+  await fillAt(page, "Instant");
+  await expect(page.locator(".trade .cta")).toHaveText("Buy $25.00");
+  await page.click(".trade .cta");
+  if (!(await tooDear(page, page.locator(".toast", { hasText: "Bought" }), "a swap in the pool", 120_000))) {
+    await tab(page, "Portfolio");
+    await expect(page.locator(".acts li").first()).toContainText("in the pool", { timeout: 60_000 });
+    await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7");
   }
   expect(errors).toEqual([]);
 });

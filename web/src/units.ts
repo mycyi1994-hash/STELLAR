@@ -50,7 +50,7 @@ export type Pick = { price: number; check: number; fresh: number };
 /** What the guard answers for the seven stocks together: 0, or the code that stops them. */
 export type Verdict = { reason: number; prices: bigint[]; checks: bigint[]; gaps: number[]; max_gap_bps: number; oldest_confirmed: bigint };
 export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null; sources?: Pick[]; verdict?: Verdict };
-export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; order: Order | null; ready: boolean; /** Refunded, but its dollars could not be delivered: `cancel` pays them out. */ parked: boolean };
+export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigint; /** What this account's liquidity in the sMAG7 / USDC pool holds now: sMAG7 and dollars. */ bins?: { x: bigint; y: bigint }; order: Order | null; ready: boolean; /** Refunded, but its dollars could not be delivered: `cancel` pays them out. */ parked: boolean };
 
 export const D7 = 10_000_000n;
 export const P8 = 100_000_000n;

@@ -86,6 +86,11 @@
 :root .app[data-tab="pool"] .pl-card.pl-earn { padding: 32px 34px; }
 :root .app[data-tab="pool"] .pl-earn .pl-price b { font-size: clamp(38px, 4vw, 56px); letter-spacing: -.04em; }
 
+/* ---------- Trade: where the order fills ---------- */
+.app .route { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--hair); }
+.app .route button { height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.app .route button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f, 0 0 0 1px var(--hair); }
+
 /* ---------- Earn: its two products, and the pool's bins ---------- */
 .app .earn-nav { display: inline-flex; padding: 4px; gap: 2px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--hair); }
 .app .earn-nav a { display: inline-flex; align-items: center; height: 36px; padding: 0 18px; border-radius: 999px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }

@@ -24,11 +24,13 @@ export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint, posted = 
   let got = 0n;
   let moved = false;
   for (const a of log.items) {
-    if (a.kind === "fill") {
+    // A fill in the vault and a swap in the pool are both sMAG7 for dollars.
+    if (a.kind === "fill" || a.kind === "swap") {
       if (a.buy) spent += a.usd!;
       else got += a.usd!;
     }
-    if (a.kind === "send" || a.kind === "receive") moved = true;
+    // sMAG7 put into the pool's bins comes back as a different amount, at no one price.
+    if (a.kind === "send" || a.kind === "receive" || ((a.kind === "bin_add" || a.kind === "bin_remove") && (a.shares ?? 0n) > 0n)) moved = true;
   }
   // sMAG7 that came or went without a price has no cost to measure against.
   if (moved || spent === 0n) return null;
@@ -222,12 +224,13 @@ function PageHead({ children }: { children?: ReactNode }) {
 /** The allocation under the balance: one bar, then a row per holding with its share, then the loan. */
 function Allocation({ parts, r, posted }: { parts: Part[]; r: ReturnType<typeof pnl>; posted: bigint }) {
   const held = parts.filter((x) => x.tenths !== null);
-  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "In pool", order: "Open order", loan: "Blend loan" };
+  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vault", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Blend loan" };
   const ICON: Record<Part["key"], ReactNode> = {
     smag7: <OrbitIcon size={16} />,
     usd: <CircleDollarSign size={16} />,
     blendUsd: <Landmark size={16} />,
     pool: <Layers size={16} />,
+    bins: <Layers size={16} />,
     order: <Hourglass size={16} />,
     loan: <Landmark size={16} />,
   };
@@ -543,6 +546,14 @@ function describe(row: Row): Line {
       return { icon: <CircleDollarSign size={18} />, tone: "y", title: "Cash added", amount: `+${usd7(a.usd!)}` };
     case "cash_out":
       return { icon: <CircleDollarSign size={18} />, tone: "n", title: "Cash sent", amount: `−${usd7(a.usd!)}`, detail: `to${NB}${addr(a.other!)}` };
+    case "swap":
+      return a.buy
+        ? { icon: <ArrowDown size={18} />, tone: "g", title: `Bought${NB}sMAG7`, amount: `+${sm(a.shares)}`, detail: `${usd7(a.usd!)} in${NB}the${NB}pool` }
+        : { icon: <ArrowUp size={18} />, tone: "r", title: `Sold${NB}sMAG7`, amount: `+${usd7(a.usd!)}`, detail: `${sm(a.shares)} in${NB}the${NB}pool` };
+    case "bin_add":
+      return { icon: <Layers size={18} />, tone: "p", title: "Liquidity added", amount: [a.shares ? sm(a.shares) : "", a.usd ? usd7(a.usd) : ""].filter(Boolean).join(" + ") };
+    case "bin_remove":
+      return { icon: <Layers size={18} />, tone: "p", title: "Liquidity removed", amount: [a.shares ? sm(a.shares) : "", a.usd ? usd7(a.usd) : ""].filter(Boolean).join(" + ") };
     case "lp_add":
       return { icon: <Layers size={18} />, tone: "p", title: "Pool deposit", amount: `−${usd7(a.usd!)}`, ...fee };
     case "lp_remove":

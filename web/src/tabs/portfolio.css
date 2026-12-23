@@ -66,6 +66,7 @@
 .app[data-tab="portfolio"] .k-smag7 { --c: var(--accent); }
 .app[data-tab="portfolio"] .k-usd { --c: color-mix(in srgb, var(--text) 62%, var(--panel)); }
 .app[data-tab="portfolio"] .k-pool { --c: var(--lp, #9aa1ad); }
+.app[data-tab="portfolio"] .k-bins { --c: var(--green); }
 .app[data-tab="portfolio"] .k-order { --c: var(--blue); }
 .app[data-tab="portfolio"] .k-loan { --c: var(--red); }
 .app[data-tab="portfolio"] .k-blendUsd { --c: var(--purple); }

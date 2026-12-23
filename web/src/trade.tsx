@@ -4,7 +4,8 @@ import { ReactNode, RefObject, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel, Hourglass, Info, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Play, Radio, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
-import { DEPLOY, Fill, Holdings, Market, type Order, explainError, fmt, parse7, quoteBuy, quoteSell, txUrl, usd7 } from "./chain";
+import { BINPOOL, DEPLOY, Fill, Holdings, Market, type Order, type PoolQuote, explainError, fmt, parse7, quoteBuy, quotePool, quoteSell, txUrl, usd7 } from "./chain";
+import { Route, bestRoute, minOut } from "./route";
 import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
 import { cancelLocked, isClosed, nyTime, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
@@ -114,7 +115,8 @@ type TicketProps = {
   h?: Holdings;
   me?: Account;
   busy?: string | null;
-  place?: (label: string, build: (w: acct.Writers) => Promise<unknown>) => void;
+  /** `ok`: what the toast says once it is done (default: an order was placed). */
+  place?: (label: string, build: (w: acct.Writers) => Promise<unknown>, ok?: string) => void;
   /** Add the USDC trustline this account lacks; resolves to whether it is there now. */
   addUsdc?: () => Promise<boolean>;
   start?: ReactNode;
@@ -191,6 +193,9 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [pct, setPct] = useState(100);
   const [quote, setQuote] = useState<bigint | null | undefined>();
+  // The pool's answer for the same order, and the route the trader chose (none: the better one).
+  const [pq, setPq] = useState<PoolQuote | null>(null);
+  const [pick, setPick] = useState<Route | null>(null);
   const shares = h?.shares ?? 0n;
   const sellShares = (shares * BigInt(pct)) / 100n;
   const usdIn = parse7(amt);
@@ -200,8 +205,13 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
     let live = true;
     setQuote(undefined);
     const t = setTimeout(async () => {
-      const q = side === "buy" ? (usdIn > 0n ? await quoteBuy(usdIn).catch(() => null) : null) : sellShares > 0n ? await quoteSell(sellShares).catch(() => null) : null;
-      if (live) setQuote(q);
+      const amount = side === "buy" ? usdIn : sellShares;
+      const [q, p] = amount > 0n
+        ? await Promise.all([(side === "buy" ? quoteBuy(usdIn) : quoteSell(sellShares)).catch(() => null), quotePool(side === "buy", amount)])
+        : [null, null];
+      if (!live) return;
+      setPq(p);
+      setQuote(q);
     }, 250);
     return () => {
       live = false;
@@ -211,16 +221,35 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
 
   const [noUsdc, setNoUsdc] = useNoUsdc(me, side === "sell" && !!addUsdc);
 
-  const held = known && !m.nav.live;
+  // The pool fills at once; the vault at the index's price, once the guard has one.
+  const route: Route = !pq ? "vault" : pick ?? bestRoute(!known || m.nav.live, quote, pq.out);
+  const instant = route === "pool" && !!pq;
+  const out = instant ? pq.out : quote;
+  const held = known && !m.nav.live && !instant;
   const max = BigInt(DEPLOY.config.max_trade);
-  const buyErr = notice?.state === "paused" ? "Buys paused" : amt === "" || amt === "." ? "Enter amount" : usdIn < MIN_BUY ? "Minimum $1" : h && usdIn > h.usd ? "Not enough cash" : usdIn > max ? "Max " + usd7(max, 0) : null;
+  const buyErr = notice?.state === "paused" && !instant ? "Buys paused" : amt === "" || amt === "." ? "Enter amount" : usdIn < MIN_BUY ? "Minimum $1" : h && usdIn > h.usd ? "Not enough cash" : usdIn > max && !instant ? "Max " + usd7(max, 0) : null;
   // A mistake (not just an empty field) is said in the error colour, with what would fix it.
   const buyWhy = buyErr === "Not enough cash" && h ? "Not enough cash · you have " + usd7(h.usd) : buyErr === "Minimum $1" ? "Minimum order $1" : buyErr;
   const buyBad = !!buyErr && buyErr !== "Enter amount";
   const sellErr = shares === 0n ? "No sMAG7" : sellShares > 0n && nav > 0n && (sellShares * nav) / 100_000_000n < MIN_BUY ? "Minimum $1" : null;
   const waitIco = held ? (isClosed(m.nav) ? <Moon size={18} /> : <Hourglass size={18} />) : null;
   const busyIco = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
-  const fee = (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n;
+  // Dollars: the vault's 0.30%, or what the pool's bins kept of this trade.
+  const vaultFee = side === "buy" ? (usdIn * BigInt(DEPLOY.config.fee_bps)) / 10000n : quote ? (quote * BigInt(DEPLOY.config.fee_bps)) / (10000n - BigInt(DEPLOY.config.fee_bps)) : null;
+  const poolFee = !pq ? null : side === "buy" ? pq.fee : sellShares > pq.fee ? (pq.out * pq.fee) / (sellShares - pq.fee) : 0n;
+  const feeNow = instant ? poolFee : vaultFee;
+  const feePct = instant && pq ? (Number((pq.fee * 100_000n) / (side === "buy" ? usdIn || 1n : sellShares || 1n)) / 1000).toFixed(2) : (DEPLOY.config.fee_bps / 100).toFixed(2);
+  const routeRow = pq && (
+    <div className="route-row">
+      <dt>Fill</dt>
+      <dd>
+        <span className="route" role="group" aria-label="Where the order fills">
+          <button type="button" aria-pressed={instant} className={instant ? "on" : ""} onClick={() => setPick("pool")}>Instant</button>
+          <button type="button" aria-pressed={!instant} className={!instant ? "on" : ""} onClick={() => setPick("vault")}>Index price</button>
+        </span>
+      </dd>
+    </div>
+  );
   const needUsdc = !!addUsdc && side === "sell" && noUsdc && !sellErr;
   const label = needUsdc ? ADD_USDC : side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " " + usd7(usdIn)) : (sellErr ?? (held ? "Queue sell" : "Sell"));
   const invalid = side === "buy" ? !!buyErr : !!sellErr || sellShares === 0n;
@@ -239,7 +268,9 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
     </button>
   ) : me && place ? (
     <button className="cta" disabled={!!busy || invalid}
-      onClick={() => side === "buy" ? place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn })) : place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
+      onClick={() => instant
+        ? place(side, async (w) => (await w.at(BINPOOL)).swap({ user: me.address, buy: side === "buy", amount_in: side === "buy" ? usdIn : sellShares, min_out: minOut(pq.out) }), side === "buy" ? "Bought" : "Sold")
+        : side === "buy" ? place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn })) : place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
       {busy ? <>{busyIco} Signing…</> : side === "buy" && buyErr ? buyErr : side === "sell" && sellErr ? sellErr : <>{waitIco}{label}</>}
     </button>
   ) : (
@@ -274,7 +305,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
             </label>
             <p className={"quote" + (buyBad ? " is-err" : "")} id="ticket-quote" role="status">
               {buyBad && <Info size={15} aria-hidden="true" />}
-              {buyWhy || (quote === undefined ? "Calculating…" : quote === null ? "Quote unavailable" : "≈ " + fmt(quote, 7, 4) + " sMAG7")}
+              {buyWhy || (out === undefined ? "Calculating…" : out === null ? "Quote unavailable" : "≈ " + fmt(out, 7, 4) + " sMAG7")}
             </p>
             <div className="presets">
               {BUY_PRESETS.map((v) => (
@@ -283,15 +314,16 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
                 </button>
               ))}
             </div>
-            <Fan components={m.components} usd={buyErr || wait ? null : usdIn} fee={fee} />
+            <Fan components={m.components} usd={buyErr || wait ? null : usdIn} fee={feeNow ?? 0n} />
             <dl className="panel-kv trade-kv">
-              <div><dt>Fee ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{buyErr ? "—" : usd7(fee)}</dd></div>
+              {routeRow}
+              <div><dt>Fee ({feePct}%)</dt><dd>{buyErr || feeNow == null ? "—" : usd7(feeNow)}</dd></div>
             </dl>
           </>
         ) : (
           <>
-            <p className="amount big static"><small>Est.</small>{sellShares > 0n ? (quote === undefined ? "…" : quote === null ? "—" : usd7(quote)) : "$0.00"}</p>
-            <p className="quote" role="status">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7{quote === null && " · Quote unavailable"}</> : "No shares to sell"}</p>
+            <p className="amount big static"><small>Est.</small>{sellShares > 0n ? (out === undefined ? "…" : out === null ? "—" : usd7(out)) : "$0.00"}</p>
+            <p className="quote" role="status">{sellShares > 0n ? <>{fmt(sellShares, 7, 4)} sMAG7{out === null && " · Quote unavailable"}</> : "No shares to sell"}</p>
             <div className="presets">
               {SELL_PRESETS.map((v) => (
                 <button key={v} aria-pressed={pct === v} className={pct === v ? "on" : ""} onClick={() => setPct(v)}>
@@ -301,7 +333,8 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
             </div>
             <dl className="panel-kv trade-kv">
               <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} sMAG7</dd></div>
-              <div><dt>Fee ({(DEPLOY.config.fee_bps / 100).toFixed(2)}%)</dt><dd>{sellShares > 0n && quote ? usd7((quote * BigInt(DEPLOY.config.fee_bps)) / (10000n - BigInt(DEPLOY.config.fee_bps))) : "—"}</dd></div>
+              {sellShares > 0n && routeRow}
+              <div><dt>Fee ({feePct}%)</dt><dd>{sellShares > 0n && feeNow != null ? usd7(feeNow) : "—"}</dd></div>
             </dl>
           </>
         )}
@@ -428,9 +461,9 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
 
   if (h.order) return <OrderCard m={m} g={g} me={me} h={h} now={now} busy={busy} act={act} />;
 
-  const place = (label: string, build: (w: acct.Writers) => Promise<unknown>) => {
-    askToNotify();
-    void act(label, build, "Order placed");
+  const place = (label: string, build: (w: acct.Writers) => Promise<unknown>, ok = "Order placed") => {
+    if (ok === "Order placed") askToNotify(); // a swap in the pool is done when it is signed
+    void act(label, build, ok);
   };
   const addUsdc = async () => {
     setBusy("usdc");

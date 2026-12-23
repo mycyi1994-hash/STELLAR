@@ -4,13 +4,13 @@
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { FingerprintPattern, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
 import deployed from "../../deployments/pool-testnet.json";
+import { BINPOOL } from "./chain";
 import type { Account } from "./account";
 import { Holdings, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chain";
 import { Offer, Shape, layout, weights } from "./bins";
 import { EarnNav } from "./EarnNav";
 import { Toast } from "./lib";
 
-export const BINPOOL = deployed.pool;
 const STEP = deployed.config.bin_step_bps / 10_000;
 const FEE = `${(deployed.config.fee_bps / 100).toFixed(2)}%`;
 /** Bins shown each side of the active one. */

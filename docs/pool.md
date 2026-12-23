@@ -15,6 +15,12 @@
   - While it has none (the market is closed, or the sources disagree) the pool still trades, at `closed_fee_bps`.
 - **Storage.** Bins are stored sixteen to an entry, and one provider's shares in every bin are one entry. A trade crosses at most 64 bins, and a position spreads over at most 256.
 
+## In the app
+
+- **Trade.** The ticket asks the vault and the pool for the same order. When the pool can fill it, the ticket offers the choice (Instant, or Index price) and starts on the pool whenever the vault cannot fill now or the pool gives at least as much (`web/src/route.ts`). A swap is refused if it would give half a percent less than quoted.
+- **Earn.** The pool's page draws every bin as a block and lays a deposit out over them: evenly over 2% each side, or in Pro by shape (spot, curve, bid-ask) and reach (`web/src/bins.ts`).
+- **Portfolio.** Liquidity in the bins is a row of the account's value, and swaps and liquidity moves are lines of its activity.
+
 ## What it does not do
 
 - It does not protect a provider from the price moving: a provider sells the token as it rises and buys it as it falls, like any pool. The share of a gap it keeps is 80%, not all of it.

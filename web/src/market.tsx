@@ -249,8 +249,14 @@ export function Position({ m, h, log, logDone = true, onOpen }: { m: Market | nu
         )}
         {ok && h!.lpValue > 0n && (
           <div>
-            <dt>In pool</dt>
+            <dt>USDC vault</dt>
             <dd>{usd7(h!.lpValue)}</dd>
+          </div>
+        )}
+        {ok && h!.bins && (h!.bins.x > 0n || h!.bins.y > 0n) && (
+          <div>
+            <dt>sMAG7 / USDC pool</dt>
+            <dd>{usd7((h!.bins.x * nav) / 100_000_000n + h!.bins.y)}</dd>
           </div>
         )}
         {ret && (

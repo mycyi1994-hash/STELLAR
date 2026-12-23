@@ -2,6 +2,7 @@
 import { Address, SorobanDataBuilder, Transaction, TransactionBuilder, contract, nativeToScVal, rpc, scValToNative, xdr } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json";
 import blend from "../../deployments/blend-testnet.json";
+import binpool from "../../deployments/pool-testnet.json";
 import specs from "./specs.json";
 import { patient } from "./retry";
 import { offer, tooDear } from "./fee";
@@ -78,7 +79,7 @@ async function readDollar(): Promise<Dollar | null> {
 
 export async function readHoldings(addr: string, vault = C.vault): Promise<Holdings> {
   const [v, u] = await Promise.all([reader(vault), reader(C.usd)]);
-  const [usd, shares, lp, lpValue, order] = await Promise.all([
+  const [usd, shares, lp, lpValue, order, bins] = await Promise.all([
     // An account with no USDC trustline has no dollars: the asset contract answers with its error 13.
     res<bigint>(u.balance({ id: addr })).catch((e) => {
       if (/Error\(Contract, #13\)/.test(String((e as Error)?.message ?? e))) return 0n;
@@ -88,12 +89,19 @@ export async function readHoldings(addr: string, vault = C.vault): Promise<Holdi
     res<bigint>(v.lp_balance({ who: addr })),
     res<bigint>(v.lp_value({ who: addr })),
     res<Order | undefined>(v.order({ user: addr })),
+    // Liquidity in the sMAG7 / USDC pool; a read that fails leaves it out rather than hold up the rest.
+    vault === C.vault ? binHoldings(addr).catch(() => undefined) : undefined,
   ]);
   // An order outside the queue is a refund whose dollars could not be delivered; `cancel` pays it out.
   const [ready, queue] = order
     ? await Promise.all([res<boolean>(v.order_ready({ user: addr })), res<string[]>(v.queue())])
     : [false, []];
-  return { usd, shares, lp, lpValue, order: order ?? null, ready, parked: !!order && !queue.includes(addr) };
+  return { usd, shares, lp, lpValue, bins, order: order ?? null, ready, parked: !!order && !queue.includes(addr) };
+}
+
+async function binHoldings(addr: string) {
+  const held = await res<{ x: bigint; y: bigint }[]>((await reader(binpool.pool)).position({ user: addr }));
+  return held.reduce((a, b) => ({ x: a.x + b.x, y: a.y + b.y }), { x: 0n, y: 0n });
 }
 
 /* ---------- resource margin ---------- */
@@ -200,7 +208,7 @@ export async function readSessions(from: number, to: number): Promise<[number, n
 /* ---------- your activity, from contract events ---------- */
 export type Activity = {
   id: string;
-  kind: "cash_in" | "cash_out" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive" | "post" | "unpost";
+  kind: "cash_in" | "cash_out" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive" | "post" | "unpost" | "swap" | "bin_add" | "bin_remove";
   at: number;
   tx: string;
   buy?: boolean;
@@ -235,6 +243,8 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     { type: "contract" as const, contractIds: [C.vault], topics: [[sym("transfer"), me, "*"], [sym("transfer"), "*", me]] },
     // USDC (its Stellar Asset Contract): transfer | from | to | asset
     { type: "contract" as const, contractIds: [C.usd], topics: [[sym("transfer"), "*", me, "*"], [sym("transfer"), me, "*", "*"]] },
+    // The sMAG7 / USDC pool: swapped | added | removed, each with the user as its second topic
+    { type: "contract" as const, contractIds: [BINPOOL], topics: [["*", me]] },
   ];
   const ranges: [number, number][] = [];
   for (let a = start; a <= latest; a += CHUNK) ranges.push([a, Math.min(a + CHUNK, latest + 1)]);
@@ -261,12 +271,19 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     const v = scValToNative(e.value);
     const cid = String((e.contractId as unknown as { contractId?: () => string })?.contractId?.() ?? e.contractId);
     const base = { id: e.id, at: Math.floor(Date.parse(e.ledgerClosedAt) / 1000), tx: e.txHash };
+    if (cid === BINPOOL) {
+      // One line for the swap or the liquidity; the token transfers under it are skipped below.
+      const d = v as { buy?: boolean; amount_in?: bigint; out?: bigint; fee?: bigint; x?: bigint; y?: bigint };
+      if (kind === "swapped") items.push({ ...base, kind: "swap", buy: !!d.buy, usd: BigInt(d.buy ? d.amount_in! : d.out!), shares: BigInt(d.buy ? d.out! : d.amount_in!) });
+      else if (kind === "added" || kind === "removed") items.push({ ...base, kind: kind === "added" ? "bin_add" : "bin_remove", shares: BigInt(d.x ?? 0n), usd: BigInt(d.y ?? 0n) });
+      continue;
+    }
     if (cid === C.usd) {
       // Dollars moved by an order, a fill or the pool show as those; the rest is USDC in or out.
       const from = String(topic[1]);
       const to = String(topic[2]);
       // A path payment also emits a self-transfer; it is not money in or out.
-      if (kind !== "transfer" || from === to || from === C.vault || to === C.vault) continue;
+      if (kind !== "transfer" || from === to || from === C.vault || to === C.vault || from === BINPOOL || to === BINPOOL) continue;
       const amount = BigInt((v as { amount?: bigint })?.amount ?? v);
       items.push(to === addr ? { ...base, kind: "cash_in", usd: amount, other: from } : { ...base, kind: "cash_out", usd: amount, other: to });
       continue;
@@ -294,7 +311,7 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
         // Moves to and from the vault are the sell orders themselves; only transfers between people count.
         const from = String(topic[1]);
         const to = String(topic[2]);
-        if (from === C.vault || to === C.vault) break;
+        if (from === C.vault || to === C.vault || from === BINPOOL || to === BINPOOL) break;
         const amount = BigInt((v as { amount: bigint }).amount ?? v);
         // Collateral posted on Blend and taken back.
         if (to === BLEND.pool) items.push({ ...base, kind: "post", shares: amount, other: to });
@@ -308,6 +325,20 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
   const complete = health.oldestLedger < EVENTS_FROM;
   const oldestAt = Number((health as { oldestLedgerCloseTime?: string }).oldestLedgerCloseTime ?? 0);
   return { items, complete, since: complete ? Math.floor(Date.parse(deploy.deployedAt) / 1000) : oldestAt };
+}
+
+/** The sMAG7 / USDC pool (contracts/pool): liquidity in price bins, trades at once. */
+export const BINPOOL = binpool.pool;
+export type PoolQuote = { out: bigint; fee: bigint; active: number; anchored: boolean };
+/** What the pool would give for `amountIn` (dollars for a buy, sMAG7 for a sell), or null when it
+ * cannot fill it: not enough liquidity in reach, or too far from the guard's price. */
+export async function quotePool(buy: boolean, amountIn: bigint): Promise<PoolQuote | null> {
+  try {
+    const q = (await (await reader(BINPOOL)).quote({ buy, amount_in: amountIn })).result as PoolQuote;
+    return q && q.out > 0n ? q : null;
+  } catch {
+    return null;
+  }
 }
 
 export const quoteBuy = async (usd: bigint) => res<bigint>((await reader(C.vault)).quote_buy({ usd_in: usd }));

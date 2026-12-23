@@ -44,6 +44,12 @@ test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan
   assert.deepEqual(buy.parts.map((p) => [p.key, p.tenths]), [["usd", 995], ["order", 5]]);
   const sell = worth({ ...h, usd: 0n, order: { buy: false, amount: D, placed_at: 0n } }, null, NAV);
   assert.equal(sell.total, 100n * D);
+  // Liquidity in the sMAG7 / USDC pool: its sMAG7 at the price and its dollars, as one row.
+  const lp = worth({ ...h, bins: { x: D, y: 50n * D } }, null, NAV);
+  assert.equal(lp.total, 750n * D + 150n * D);
+  assert.deepEqual(lp.parts.map((p) => p.key), ["usd", "bins"]);
+  assert.equal(lp.parts.find((p) => p.key === "bins").v, 150n * D);
+  assert.equal(worth({ ...h, bins: { x: 0n, y: 0n } }, null, NAV).parts.some((p) => p.key === "bins"), false);
   // A repay leaves a sliver of debt under a cent: no loan row.
   assert.equal(worth(h, { ...loan, debt: 99_999n }, NAV).parts.some((p) => p.key === "loan"), false);
 });
