@@ -3,6 +3,8 @@
 // each basket's and each stock's. The sMAG7 / USDC pool is liquidity in price bins. Each opens its page.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, CircleDollarSign } from "lucide-react";
+import { CASH, useLent } from "./lend";
+import { aprText } from "./portfolioModel";
 import type { Account } from "./account";
 import { BINPOOL, DEPLOY, Holdings, Market, Pool, explainError, readHoldings, reader, usd7 } from "./chain";
 import type { Toast } from "./lib";
@@ -81,6 +83,7 @@ function Tile({ href, icon, name, pool, mine, bins }: { href: string; icon: Reac
 export function EarnHub({ m, h, me }: { m: Market; h: Holdings | null; me: Account | null }) {
   const pools = useVaults(me?.address);
   const tvl = useBinPool();
+  const { lent } = useLent(me?.address);
   const rows: Row[] = [
     { key: MAIN_KEY, symbol: "sMAG7", icon: <img alt="" width={36} height={36} src="./smag7.svg" />, pool: m.pool, mine: h ? h.lpValue : null },
     ...PRODUCTS.map((p) => ({ key: p.key, symbol: p.symbol, icon: <Badge sym={p.key} size={36} />, pool: pools[p.key]?.pool ?? null, mine: pools[p.key]?.mine ?? null })),
@@ -89,6 +92,21 @@ export function EarnHub({ m, h, me }: { m: Market; h: Holdings | null; me: Accou
   return (
     <div className="eh">
       <header className="pl-head"><h1>Earn</h1></header>
+      {CASH && (
+        <section className="eh-sec" aria-label="Lend">
+          <h2>Lend</h2>
+          <div className="eh-grid">
+            <a className="eh-tile" href="#pool/lend" aria-label={`Lend USDC${lent ? `, earning ${aprText(lent.apr)} a year now` : ""}`}>
+              <span className="eh-top"><span className="logo" style={{ width: 36, height: 36 }}><CircleDollarSign size={21} /></span><b>USDC</b><ChevronRight size={18} /></span>
+              <b className="eh-num">{lent ? aprText(lent.apr) : <span className="sk sk-num" />}</b>
+              <span className="eh-bar" aria-hidden>
+                <i style={{ width: `${lent && lent.supplied > 0n ? Math.min(100, Number((lent.borrowed * 10_000n) / lent.supplied) / 100) : 0}%` }} />
+              </span>
+              {!!lent?.mine && lent.mine >= 100_000n && <span className="eh-mine">{usd7(lent.mine)}</span>}
+            </a>
+          </div>
+        </section>
+      )}
       <section className="eh-sec" aria-label="USDC vaults">
         <h2>USDC vaults</h2>
         <div className="eh-grid">

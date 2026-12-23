@@ -273,6 +273,15 @@ if (more?.products?.length) {
       `Blend pool ${blend.products.pool} lends against the ${more.products.length} of them: its oracle is the router, status ${cfg.status}, ${list.length} reserves`);
   }
 }
+if (blend?.cash?.pool && more?.products?.length) {
+  // The pool that lends the app's own dollar: its oracle is the router, it is on, and its reserves
+  // are sMAG7, every other token and that dollar.
+  const pool = await client(d, blend.cash.pool);
+  const [cfg, list] = [(await pool.get_config()).result, (await pool.get_reserve_list()).result];
+  const want = [d.contracts.vault, ...more.products.map((e) => e.vault), d.contracts.usd];
+  line(cfg.oracle === more.router && Number(cfg.status) === 0 && JSON.stringify(list) === JSON.stringify(want),
+    `Blend pool ${blend.cash.pool} lends the app's dollar against sMAG7 and the ${more.products.length} other tokens: its oracle is the router, status ${cfg.status}, ${list.length} reserves`);
+}
 const mine = json("basket-testnet.json");
 if (mine?.basket && more?.products?.length) {
   // MyBasket: the contract its commit builds, over exactly the vaults that follow one stock each.

@@ -67,6 +67,7 @@
 .app[data-tab="portfolio"] .k-usd { --c: color-mix(in srgb, var(--text) 62%, var(--panel)); }
 .app[data-tab="portfolio"] .k-pool { --c: var(--lp, #9aa1ad); }
 .app[data-tab="portfolio"] .k-bins { --c: var(--green); }
+.app[data-tab="portfolio"] .k-lent { --c: var(--violet, #7c5cff); }
 .app[data-tab="portfolio"] .k-products { --c: var(--blue); }
 .app[data-tab="portfolio"] .pf-others .bars li { list-style: none; }
 .app[data-tab="portfolio"] .pf-others .bars li:nth-child(n+3) .bar-row { border-top: 1px solid var(--hair); }

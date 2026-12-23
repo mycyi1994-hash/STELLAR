@@ -231,6 +231,15 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".pl-why li.down")).toHaveText("Loses when sCLOUD3 rises");
   await page.click(".pl-back");
   await expect(page).toHaveURL(/#pool$/);
+  // Lending: the app's dollar, supplied to the Blend pool that lends it against every token.
+  const lend = page.locator('section[aria-label="Lend"] .eh-tile');
+  await expect(lend.locator(".eh-num")).toHaveText(/^(under )?\d+\.\d+%$/, { timeout: 60_000 });
+  await lend.click();
+  await expect(page).toHaveURL(/#pool\/lend$/);
+  await expect(page.locator(".pl-head h1")).toHaveText("Lend USDC");
+  await expect(page.locator(".pl-stats dd").first()).toHaveText(/^\$[\d,]+\.\d\d$/, { timeout: 30_000 });
+  await expect(page.locator(".pl-start .cta")).toHaveText("Continue with passkey");
+  await page.click(".pl-back");
   await page.locator('section[aria-label="Liquidity pools"] .eh-tile').click();
   await expect(page).toHaveURL(/#pool\/liquidity$/);
   await expect(page.locator(".pl-price b")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 30_000 });
@@ -448,6 +457,23 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await expect(page.locator(".acts li .act-main b", { hasText: "Bought sMAG7" })).toHaveCount(n.tradable ? 2 : 1, { timeout: 60_000 });
   }
 
+  // Lends dollars: $50 supplied to the pool borrowers borrow from, counted in the account, and taken out again.
+  await tab(page, "Earn");
+  await page.locator('section[aria-label="Lend"] .eh-tile').click();
+  await page.click('.ld-panel .presets button:has-text("$50")');
+  await page.click(".ld-panel .cta");
+  if (await tooDear(page, page.locator(".toast", { hasText: "Supplied" }), "a supply to the lending pool", 120_000)) return;
+  await expect(page.locator(".ld-panel .pl-pos b")).toHaveText(/^\$(50\.00|49\.99)$/, { timeout: 60_000 });
+  await tab(page, "Portfolio");
+  await expect(page.locator(".breakdown .k-lent .bd-val")).toHaveText(/^\$(50\.00|49\.99)$/, { timeout: 60_000 });
+  await tab(page, "Earn");
+  await page.locator('section[aria-label="Lend"] .eh-tile').click();
+  await page.click('.ld-panel .seg button:has-text("Withdraw")');
+  await page.click('.ld-panel .presets button:has-text("All")');
+  await page.click(".ld-panel .cta");
+  await expect(page.locator(".toast")).toContainText("Withdrawn", { timeout: 120_000 });
+  await expect(page.locator(".ld-panel .pl-pos")).toHaveCount(0, { timeout: 60_000 });
+
   // And provides liquidity to it: $20 over the twenty bins under the price, then all of it out.
   await tab(page, "Earn");
   await page.locator('section[aria-label="Liquidity pools"] .eh-tile').click();
@@ -489,8 +515,9 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
       await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
       await expect(page.locator(".breakdown .k-loan")).toBeVisible({ timeout: 60_000 });
       // What is owed and what backs it, as Blend has them: the token posted, and the loan against its limit.
-      await expect(page.locator(".pfc-loans .pfc-coll b")).toHaveText(/^\d+\.\d{4} sNVDA$/, { timeout: 90_000 });
-      await expect(page.locator(".pfc-loans .pfc-limit")).toHaveText(/^\d+% of \$\d+\.\d\d$/);
+      const owed = page.locator(".pfc-loans li", { has: page.locator(".pfc-coll b", { hasText: /^\d+\.\d{4} sNVDA$/ }) });
+      await expect(owed).toHaveCount(1, { timeout: 90_000 });
+      await expect(owed.locator(".pfc-limit")).toHaveText(/^\d+% of \$\d+\.\d\d$/);
     }
   } else {
     await page.click(".order .cancel");

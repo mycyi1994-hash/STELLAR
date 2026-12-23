@@ -168,13 +168,22 @@ export function StocksCard({ rows }: { rows: ProductHolding[] }) {
 }
 
 /** What the account has put to work: its part of the USDC vault, and its liquidity in the pool. */
-export function EarnCard({ vault, vaults, bins, nav }: { vault: bigint; vaults: { p: Product; value: bigint }[]; bins?: { x: bigint; y: bigint }; nav: bigint }) {
+export function EarnCard({ vault, vaults, lent = 0n, bins, nav }: { vault: bigint; vaults: { p: Product; value: bigint }[]; lent?: bigint; bins?: { x: bigint; y: bigint }; nav: bigint }) {
   const x = bins ? (bins.x * nav) / 100_000_000n : 0n;
   const pool = bins ? x + bins.y : 0n;
   return (
     <section className="card pfc pfc-earn" aria-label="Earning">
       <h2 className="pfc-title">Earning</h2>
       <ul className="pfc-rows">
+        {lent >= 100_000n && (
+          <li>
+            <a href="#pool/lend">
+              <span className="pfc-ico k-lent"><Landmark size={17} /></span>
+              <b>USDC lent</b>
+              <b className="pfc-usd">{usd7(lent)}</b>
+            </a>
+          </li>
+        )}
         {vault >= 100_000n && (
           <li>
             <a href="#pool/vault/MAG7">

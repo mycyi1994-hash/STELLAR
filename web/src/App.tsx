@@ -21,6 +21,7 @@ import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
 import { EarnHub, MAIN_KEY, ProductVault } from "./earn";
 import { AutoBuy } from "./autoBuy";
+import { LendTab } from "./lend";
 import { PRODUCTS } from "./products";
 import { basketFor, productFor } from "./products";
 import { ProductTrade, useBasketMarkets, useProductMarket } from "./productTrade";
@@ -69,6 +70,7 @@ function canonRoute() {
 /** Earn's page for an address: the hub, the sMAG7 / USDC pool, or one token's vault ("vault:CLOUD3"). */
 function earnOf(hash: string): string {
   if (hash === "#pool/liquidity") return "liquidity";
+  if (hash === "#pool/lend") return "lend";
   const v = /^#pool\/vault\/([a-z0-9]{1,8})$/i.exec(hash)?.[1].toUpperCase();
   return v && (v === MAIN_KEY || PRODUCTS.some((p) => p.key === v)) ? `vault:${v}` : "hub";
 }
@@ -466,6 +468,7 @@ export function App() {
           {tab === "guard" && <GuardTab m={m} g={g} hist={hist} now={now} />}
           {tab === "pool" && (earn === "liquidity"
             ? <LiquidityTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
+            : earn === "lend" ? <LendTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
             : earn === `vault:${MAIN_KEY}` ? <PoolTab m={m} me={me ?? null} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard} />
             : earn.startsWith("vault:") ? <ProductVault key={earn} product={PRODUCTS.find((x) => x.key === earn.slice(6))!} me={me ?? null} now={now} toast={setToast} start={onboard} onChange={refresh} />
             : <EarnHub m={m} h={h} me={me ?? null} />)}

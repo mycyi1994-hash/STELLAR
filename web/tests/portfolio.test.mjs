@@ -75,6 +75,11 @@ test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan
   const vaults = worth({ ...h, lpValue: 10n * D }, null, NAV, 0n, 0n, 25n * D);
   assert.equal(vaults.parts.find((p) => p.key === "pool").v, 35n * D);
   assert.equal(vaults.total, worth({ ...h, lpValue: 10n * D }, null, NAV).total + 25n * D);
+  // Dollars supplied to the lending pool are a row of their own, and count.
+  const lent = worth(h, null, NAV, 0n, 0n, 0n, 60n * D);
+  assert.equal(lent.parts.find((p) => p.key === "lent").v, 60n * D);
+  assert.equal(lent.total, 750n * D + 60n * D);
+  assert.equal(worth(h, null, NAV).parts.some((p) => p.key === "lent"), false);
   // A repay leaves a sliver of debt under a cent: no loan row.
   assert.equal(worth(h, { ...loan, debt: 99_999n }, NAV).parts.some((p) => p.key === "loan"), false);
 });

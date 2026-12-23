@@ -21,25 +21,25 @@ const ask = (type: number, address: string, amount: bigint) => ({ request_type: 
  * loan uses, at most once a minute for the whole page. undefined while reading, null if unreadable. */
 const rates = new Map<string, { at: number; apr: number | null }>();
 const rateReads = new Map<string, Promise<void>>();
-function readRate(pool: string) {
+function readRate(pool: string, dollar: string) {
   const rate = rates.get(pool);
   if (rate && Date.now() - rate.at < 60_000) return Promise.resolve();
   if (!rateReads.has(pool)) rateReads.set(pool, reader(pool)
-    .then((c) => c.get_reserve({ asset: BLEND.usdc }))
+    .then((c) => c.get_reserve({ asset: dollar }))
     .then((x: { result: BlendReserve }) => void rates.set(pool, { at: Date.now(), apr: borrowApr(x.result) }))
     .catch(() => void rates.set(pool, { at: Date.now(), apr: rates.get(pool)?.apr ?? null }))
     .finally(() => void rateReads.delete(pool)));
   return rateReads.get(pool)!;
 }
-function useRate(pool: string) {
+function useRate(pool: string, dollar: string) {
   const [, bump] = useState(0);
   useEffect(() => {
     let live = true;
-    const go = () => readRate(pool).then(() => live && bump((x) => x + 1));
+    const go = () => readRate(pool, dollar).then(() => live && bump((x) => x + 1));
     void go();
     const t = setInterval(go, 60_000);
     return () => { live = false; clearInterval(t); };
-  }, [pool]);
+  }, [pool, dollar]);
   const rate = rates.get(pool);
   return rate ? rate.apr : undefined;
 }
@@ -73,7 +73,9 @@ export function Borrow(p: {
   const { me, h, loan, nav, guard, refresh, reload, toast, onDone, lend = MAIN_LEND } = p;
   const sym = lend.symbol;
   const [busy, setBusy] = useState<"borrow" | "repay" | null>(null);
-  const apr = useRate(lend.pool);
+  // The dollar this pool lends: Blend's own test USDC, or the app's, which is cash in the account.
+  const dollar = lend.usdc ?? BLEND.usdc;
+  const apr = useRate(lend.pool, dollar);
 
   if (!loan) return null;
   const posted = onBlend(loan, nav);
@@ -93,7 +95,7 @@ export function Borrow(p: {
     setBusy(kind);
     try {
       // A loan brings Chainlink's newest signed prices along in its own transaction.
-      const [prices] = kind === "borrow" ? await Promise.all([newerPrices(), me.blendReady()]) : [[]];
+      const [prices] = kind === "borrow" ? await Promise.all([newerPrices(), lend.usdc ? me.usdcReady() : me.blendReady()]) : [[]];
       const args = { from: me.address, spender: me.address, to: me.address, requests };
       const hash = await me.send(async (w) => withPrices(w, me.address, prices, lend.pool === BLEND.pool ? w.pool : await w.at(lend.pool), lend.pool, "submit", args));
       toast({ kind: "ok", text: done, href: txUrl(hash) });
@@ -109,14 +111,14 @@ export function Borrow(p: {
   const borrow = () => {
     const reqs = [];
     if (h.shares > 0n) reqs.push(ask(2, lend.token, h.shares));
-    if (borrowNow >= D7) reqs.push(ask(4, BLEND.usdc, borrowNow));
+    if (borrowNow >= D7) reqs.push(ask(4, dollar, borrowNow));
     return run("borrow", reqs, `Borrowed ${usd7(borrowNow > 0n ? borrowNow : 0n)}`);
   };
 
   const repay = () => {
     const { pay, take } = repayPlan(loan, price, live);
     const reqs = [];
-    if (pay > 0n) reqs.push(ask(5, BLEND.usdc, pay));
+    if (pay > 0n) reqs.push(ask(5, dollar, pay));
     if (take > 0n) reqs.push(ask(3, lend.token, take));
     return run("repay", reqs, "Repaid");
   };

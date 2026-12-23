@@ -68,7 +68,7 @@ async function onProductsPool(address: string): Promise<{ posted: Map<string, bi
   const owed = new Map((pos.liabilities as [number, bigint][]) ?? []).get(lends[0].usdcIndex) ?? 0n;
   const rate = async (asset: string) => (await pool.get_reserve({ asset })).result.data as { b_rate: bigint; d_rate: bigint };
   await Promise.all(lends.filter((l) => (collateral.get(l.index) ?? 0n) > 0n).map(async (l) => posted.set(l.token, (collateral.get(l.index)! * (await rate(l.token)).b_rate) / R12)));
-  const debt = owed > 0n ? (owed * (await rate(BLEND.usdc)).d_rate + R12 - 1n) / R12 : 0n;
+  const debt = owed > 0n ? (owed * (await rate(lends[0].usdc ?? BLEND.usdc)).d_rate + R12 - 1n) / R12 : 0n;
   return { posted, debt };
 }
 

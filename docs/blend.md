@@ -92,6 +92,17 @@ This is the script's second run. The first, at 01:53 UTC, stopped at the refused
 
 So the token's contract had counted a ten for one split and the guard had not, and for that time there was no price: not ten times the right one. The other order, and the moment both have counted, need the guard's own ratio to change, which takes a week's notice by design; announced that day it could not be applied before this was handed in. Those two are in the tests, on the same NavFeed: [`testing/ratio`](../testing/ratio/src/test.rs), [`contracts/navfeed`](../contracts/navfeed/src/test.rs).
 
+## Lending the app's own dollar
+
+The pools above lend Blend's own test USDC, which an account only has once it has borrowed. A sixth pool, **Orbit7 Cash** [`CDAI…W3DD`](https://stellar.expert/explorer/testnet/contract/CDAINWY77LNZ4DKXTOM4A6P3Q62DB4ZSPJWCZGGUYILIPQYEOZDCW3DD), lends the dollar the app trades in (Circle's testnet USDC) against sMAG7 and each of the nine other tokens, priced by the same router ([products.md](products.md)).
+
+- **To supply is to lend.** Earn → Lend USDC supplies that dollar to the pool and withdraws it, one asset in and the same asset out with interest. What a supplier earns is what borrowers pay, on the part that is lent out, less the 10% that goes to the pool's backstop. Withdrawals are open while the pool has dollars that are not lent out.
+- **A loan is cash.** A basket's or a stock's page borrows from this pool, so what is borrowed arrives as the same dollars the account buys with. sMAG7's own page still borrows on the first pool.
+- **The first $10,000 is ours:** supplied by two accounts made for it, [`GAZF…AKZV`](https://stellar.expert/explorer/testnet/account/GAZFPIVEOPEURCE5KKNAWDSD5G3PVXJ4UBJE2UJSWVL6P37FSQ2VAKZV) and [`GCTM…EBFD`](https://stellar.expert/explorer/testnet/account/GCTM372LEAEBPQZYN7TP6QIE4KYG2EAHS2DB6DA3CXVIHYWSKDC6EBFD) ([`1f16c4b4…`](https://stellar.expert/explorer/testnet/tx/1f16c4b424791002ecfc9587ea7bf3544c36de7cd53f9a58276b5c8b1e140df8), [`4f93e0b7…`](https://stellar.expert/explorer/testnet/tx/4f93e0b75517a723ebf171f11d59f01dfdc6915c736e2ce4a00105889cfa5c34)). They are lenders like any other.
+- **Reserves:** the ten tokens count at 50% of their value as collateral and cannot be borrowed; the dollar is the one thing lent, at 95%.
+
+`node tools/blend.mjs --cash` deployed it. `npm run verify` checks its oracle, its status and its reserves.
+
 ## What you trust
 
 The pools are ours, on Blend's code. Their admin can freeze them, and change their reserves after Blend's one-week wait. The admin cannot touch NavFeed. [How much margin a closure needs](market.md#how-much-margin-a-closure-needs) is the lender's decision; 50% is ours, for a test.

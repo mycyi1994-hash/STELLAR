@@ -355,3 +355,13 @@
 .app .ab-list .ab-on { margin-left: 0; }
 .app .ab-list .ab-next { margin-left: auto; font-size: 15px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 900px) { .app[data-tab="portfolio"] .portfolio-grid .ab-list { order: 2; } }
+
+/* ---- Earn: lend USDC ---- */
+.app .ld-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; padding: 0 16px; border-radius: 16px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair); }
+.app .ld-field span { font-size: 15px; font-weight: 700; }
+.app .ld-field input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 22px; font-weight: 800; text-align: right; outline: none; font-variant-numeric: tabular-nums; }
+.app .ld-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.app .ld-panel .presets { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 0; }
+.app .ld-panel .presets button { min-height: 40px; border-radius: 12px; border: 1px solid var(--hair); background: var(--panel-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+.app .ld-panel .presets button.on { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-ink); }
+.app .ld .pl-why a { color: inherit; }

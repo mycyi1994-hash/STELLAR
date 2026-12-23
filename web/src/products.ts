@@ -2,6 +2,7 @@
 // (deployments/products-testnet.json). Data and arithmetic only: no network here.
 import file from "../../deployments/products-testnet.json";
 import blend from "../../deployments/blend-testnet.json";
+import main from "../../deployments/testnet.json";
 import type { Lend } from "./units";
 
 export type Product = {
@@ -31,14 +32,23 @@ export const ROUTER: string = file.router;
 export const productFor = (focus: string | null | undefined): Product | null => (focus ? PRODUCTS.find((p) => p.key === focus) ?? null : null);
 export const basketFor = (focus: string | null | undefined): Product | null => (focus ? BASKETS.find((p) => p.key === focus) ?? null : null);
 
-/** The Blend pool that lends against the products, or null while there is none. */
-const POOL = (blend as { products?: { pool?: string; router?: string; reserves?: Record<string, { index: number; c_factor: number; l_factor: number }> } }).products;
-/** Where `p`'s token is lent against: the products' pool, which asks the router. */
+type LendPool = { pool?: string; router?: string; reserves?: Record<string, { index: number; c_factor: number; l_factor: number }> };
+/** The Blend pools that lend against the products: the one that lends the app's own dollar, and
+ * before it the one that lends Blend's test USDC. */
+const CASH = (blend as { cash?: LendPool }).cash;
+const POOL = (blend as { products?: LendPool }).products;
+const USD: string = main.contracts.usd;
+/** Where `p`'s token is lent against, by a pool that asks the router: the app's dollar where that
+ * pool is deployed (the loan is then cash in the account), else Blend's test USDC. */
 export function lendFor(p: Product): Lend | null {
-  const mine = POOL?.reserves?.[p.vault];
-  const usdc = POOL?.reserves?.[blend.blend.USDC];
-  if (!POOL?.pool || !POOL.router || !mine || !usdc) return null;
-  return { pool: POOL.pool, token: p.vault, symbol: p.symbol, feed: POOL.router, index: mine.index, usdcIndex: usdc.index, cFactor: mine.c_factor, lFactor: usdc.l_factor };
+  for (const [from, dollar] of [[CASH, USD], [POOL, blend.blend.USDC]] as const) {
+    const mine = from?.reserves?.[p.vault];
+    const usdc = from?.reserves?.[dollar];
+    if (!from?.pool || !from.router || !mine || !usdc) continue;
+    return { pool: from.pool, token: p.vault, symbol: p.symbol, feed: from.router, index: mine.index, usdcIndex: usdc.index, cFactor: mine.c_factor, lFactor: usdc.l_factor,
+      ...(dollar === USD ? { usdc: USD } : {}) };
+  }
+  return null;
 }
 
 export { basketSeries } from "./basket";

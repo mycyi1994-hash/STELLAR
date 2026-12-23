@@ -54,7 +54,9 @@ export type Holdings = { usd: bigint; shares: bigint; lp: bigint; lpValue: bigin
 
 /** Where a token is lent against: a Blend pool, the token's and the dollar's places among its
  * reserves, the feed the pool asks about the token, and Blend's two factors (7 decimals). */
-export type Lend = { pool: string; token: string; symbol: string; feed: string; index: number; usdcIndex: number; cFactor: number; lFactor: number };
+export type Lend = { pool: string; token: string; symbol: string; feed: string; index: number; usdcIndex: number; cFactor: number; lFactor: number;
+  /** The dollar the pool lends, when it is not Blend's own test USDC: the app's dollar, which a loan then pays out as cash. */
+  usdc?: string };
 
 export const D7 = 10_000_000n;
 export const P8 = 100_000_000n;

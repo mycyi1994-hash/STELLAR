@@ -169,12 +169,13 @@ export type Loan = {
 const pairs = (m: unknown): Map<number, bigint> => new Map((m as [number, bigint][]) ?? []);
 
 export async function readLoan(addr: string, lend: Lend = MAIN_LEND): Promise<Loan> {
-  const [pool, feed, usdc] = await Promise.all([reader(lend.pool), reader(lend.feed), reader(BLEND.usdc)]);
+  const dollar = lend.usdc ?? BLEND.usdc;
+  const [pool, feed, usdc] = await Promise.all([reader(lend.pool), reader(lend.feed), reader(dollar)]);
   type Reserve = { data: { b_rate: bigint; d_rate: bigint } };
   const [pos, rv, ru, pd, cash] = await Promise.all([
     res<{ collateral: unknown; liabilities: unknown }>(pool.get_positions({ address: addr })),
     res<Reserve>(pool.get_reserve({ asset: lend.token })),
-    res<Reserve>(pool.get_reserve({ asset: BLEND.usdc })),
+    res<Reserve>(pool.get_reserve({ asset: dollar })),
     res<{ price: bigint } | undefined>(feed.lastprice({ asset: { tag: "Stellar", values: [lend.token] } })),
     // A key account without a Blend USDC trustline cannot hold it: the token contract refuses the read.
     res<bigint>(usdc.balance({ id: addr })).catch(() => 0n),
