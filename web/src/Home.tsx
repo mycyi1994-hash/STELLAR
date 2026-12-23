@@ -1,7 +1,7 @@
 // The front page: a price nobody can fake, shown with prices that were wrong. The replay and the forge
 // ask the deployed contracts; nothing on this page is sample data.
 import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, FileCode2, HandCoins, Landmark, Layers, Minus, Plus, ReceiptText, TestTubes } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Clock3, FileCode2, HandCoins, KeyRound, Landmark, Layers, Minus, Plus, ReceiptText, Scale, Signature, TestTubes } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
 import { Boundary } from "./Boundary";
 import { Code } from "./Code";
@@ -60,10 +60,10 @@ export default function Home() {
       </section>
 
       <section className="h-facts" aria-label="The rules, in numbers">
-        <Fact n="4" unit="of 10">signatures</Fact>
-        <Fact n={LIMIT}>largest gap</Fact>
-        <Fact n="24/5">market hours</Fact>
-        <Fact n="0">admin keys</Fact>
+        <Fact icon={<Signature size={18} />}>4 of 10 signatures</Fact>
+        <Fact icon={<Scale size={18} />}>{LIMIT} largest gap</Fact>
+        <Fact icon={<Clock3 size={18} />}>24/5 market hours</Fact>
+        <Fact icon={<KeyRound size={18} />}>No admin key</Fact>
       </section>
 
       <Checks />
@@ -132,8 +132,8 @@ export default function Home() {
   );
 }
 
-function Fact({ n, unit, children }: { n: string; unit?: string; children: ReactNode }) {
-  return <div className="fact"><b>{n}{unit && <small>{unit}</small>}</b><span>{children}</span></div>;
+function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return <div className="fact"><span className="fact-ico">{icon}</span><b>{children}</b></div>;
 }
 
 const CHECKS: { title: string; body: ReactNode }[] = [
@@ -173,7 +173,7 @@ function Checks() {
       </div>
       <div className="stage">
         <div className="stage-top">
-          <span><img src="./logo.svg" alt="" width={20} height={20} /> Orbit7 guard</span>
+          <span><img src="./logo.svg" alt="" width={20} height={20} /> Orbit7</span>
         </div>
         <CheckArt step={step} limit={LIMIT} spread={SPREAD} />
       </div>

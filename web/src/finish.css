@@ -5,7 +5,7 @@
   --line: #292e37;
   --muted: #a2aabb;
   --green: #5ce1b2;
-  --yellow: #ffdf54;
+  --yellow: #ff8a3d;
   --red: #ff8291;
   --radius: 20px;
 }
@@ -41,7 +41,7 @@ body {
   padding-inline: 13px;
 }
 .tabs button.on {
-  background: #ffdc4915;
+  background: var(--accent-soft);
   color: var(--yellow);
 }
 .trial-top > * {
@@ -195,7 +195,7 @@ body {
 .trial-top strong {
   border-radius: 8px;
   color: var(--yellow);
-  background: #ffdf5412;
+  background: var(--accent-soft);
   padding: 7px 12px;
 }
 .trial h1 {

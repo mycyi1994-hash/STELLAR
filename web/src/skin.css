@@ -1,156 +1,105 @@
-/* The app in the front page's language: the same fine grid and glow behind every tab, the same two
-   rails, large titles, and the verdict of each page on a dark stage with the orbits drawn on it.
-   This file comes last and changes looks only: no rule here moves or hides content. */
+/* The app's look, last in the cascade. An off-white ground with a faint dotted grid; white panels with
+   one hairline ring and one soft shadow; wells a shade darker for what sits inside a panel; the accent
+   on the one action of a screen, as a pill with white text. The first panel of a page carries a soft
+   glow of the accent. Looks only: nothing here moves or hides content. */
 .app {
-  --s-bg: #0c0c11; --s-raise: #17171f; --s-line: #ffffff1c; --s-text: #f4f4f7; --s-muted: #9c9dae;
-  --glow-2: #ffd84d5c; --stage-shadow: #15171c38;
-  --orbits: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 320' fill='none' stroke='%23fdda24' stroke-opacity='.2' stroke-width='1.2'%3E%3Cg transform='translate(90 330) rotate(-16)'%3E%3Cellipse rx='150' ry='56'/%3E%3Cellipse rx='235' ry='88' stroke-dasharray='3 7'/%3E%3Cellipse rx='320' ry='120'/%3E%3Cellipse rx='405' ry='152' stroke-dasharray='3 7'/%3E%3Cellipse rx='490' ry='184'/%3E%3Cellipse rx='575' ry='216' stroke-dasharray='3 7'/%3E%3C/g%3E%3C/svg%3E");
-  --orbits-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 320' fill='none' stroke='%23fdda24' stroke-opacity='.2' stroke-width='1.2'%3E%3Cg transform='translate(580 -30) rotate(-16)'%3E%3Cellipse rx='150' ry='56'/%3E%3Cellipse rx='235' ry='88' stroke-dasharray='3 7'/%3E%3Cellipse rx='320' ry='120'/%3E%3Cellipse rx='405' ry='152' stroke-dasharray='3 7'/%3E%3Cellipse rx='490' ry='184'/%3E%3C/g%3E%3C/svg%3E");
+  --edge: #13141724; --ring-art: #13141714;
+  --lift: 0 20px 50px -30px #13141733;
+  --r-panel: 20px; --r-lead: 28px;
 }
-:root:not([data-theme="light"]) .app { --glow-2: #fdda241f; --stage-shadow: #00000099; --s-bg: #101017; }
+:root:not([data-theme="light"]) .app { --edge: #ffffff24; --ring-art: #ffffff1a; --lift: 0 20px 50px -30px #000000b3; }
 
-/* backdrop and rails, behind the page */
-.app::before { content: ""; position: fixed; inset: 0 0 auto 0; height: 640px; z-index: -1; pointer-events: none;
+/* ---------- the ground ---------- */
+.app::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(38% 70% at 82% 0%, var(--glow-2), transparent 72%),
-    linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 56px 56px,
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 56px 56px;
-  -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
-@media (min-width: 1320px) {
-  .app::after { content: ""; position: fixed; inset: 0 calc(50% - 626px); z-index: -1; pointer-events: none; border-inline: 1px solid var(--hair); }
-}
+    radial-gradient(60% 50% at 88% 0%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    radial-gradient(var(--grid) 1px, transparent 1.5px) 0 0 / 24px 24px; }
 
 /* ---------- the menu: three places ---------- */
 .app .top { border-bottom-color: var(--hair); }
-.app .tabs { margin: 0 auto; padding: 0; gap: 6px; border: 0; background: none; }
-.app .tabs button { height: 40px; padding: 0 18px; font-size: 15px; font-weight: 700; color: var(--muted); }
+.app .brand { letter-spacing: -.03em; }
+:root .app .tabs { margin: 0 auto; padding: 0; gap: 28px; border: 0; background: none; box-shadow: none; }
+:root .app .tabs button { position: relative; height: 40px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-size: 14px; font-weight: 600; }
 :root .app .tabs button svg { display: none; }
-.app .tabs button:hover { color: var(--text); }
-:root .app .tabs button.on, :root[data-theme="light"] .app .tabs button.on { color: var(--text); background: var(--soft); box-shadow: none; border: 0; }
+:root .app .tabs button:hover { color: var(--text); background: none; }
+:root .app .tabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform .2s; }
+:root .app .tabs button.on, :root[data-theme="light"] .app .tabs button.on { color: var(--text); background: none; box-shadow: none; border: 0; }
+:root .app .tabs button.on::after { transform: scaleX(1); }
 .app .tabs button .badge-dot { position: static; margin-left: 6px; }
-/* the demo's three pages, in a row of their own */
-.app .subtabs { display: flex; width: max-content; max-width: 100%; margin: 0 auto 28px; padding: 4px; gap: 2px; border-radius: 999px; background: var(--panel); box-shadow: 0 0 0 1px var(--hair), 0 10px 24px -14px #1d1a1040; }
-.app .subtabs button { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; font-weight: 700; }
-.app .subtabs button:hover { color: var(--text); }
-.app .subtabs button.on { background: var(--text); color: var(--panel); }
+/* the demo's three pages, in a well of their own */
+.app .subtabs { display: flex; width: max-content; max-width: 100%; margin: 0 auto 28px; padding: 4px; gap: 2px; border-radius: 999px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--hair); }
+.app .subtabs button { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 20px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+.app .subtabs button:hover { color: var(--text); background: none; }
+.app .subtabs button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f, 0 0 0 1px var(--hair); }
 .app .subtabs .badge-dot { position: static; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-@media (max-width: 900px) {
-  .app .subtabs { margin-bottom: 18px; }
-  .app .subtabs button { height: 36px; padding: 0 16px; }
-}
+:root .app .tabbar button.on { color: var(--accent-ink); }
 
-/* cards: one ring, one soft shadow */
-.app .card { border-color: var(--hair); border-radius: 24px; box-shadow: 0 1px 2px #1d1a100a, 0 18px 36px -22px #1d1a1038; }
-:root:not([data-theme="light"]) .app .card { box-shadow: 0 1px 0 #ffffff0a inset, 0 18px 36px -22px #000000a6; }
-
-/* page titles */
-.app[data-tab="guard"] .gd-head h1, :root .app[data-tab="build"] .gd-head h1 { font-size: clamp(34px, 4vw, 50px); letter-spacing: -.048em; line-height: 1.04; }
-.app[data-tab="guard"] .gd-head p, :root .app[data-tab="build"] .gd-head p { font-size: 18px; }
-
-/* ---------- Build: code on the stage, as on the front page ---------- */
-:root .app[data-tab="build"] .bd-step { border-radius: 24px; padding: 28px; box-shadow: 0 1px 2px #1d1a100a, 0 18px 36px -22px #1d1a1038; }
-:root .app[data-tab="build"] .bd-step .code { --panel: var(--s-bg); --text: var(--s-text); --muted: var(--s-muted); --hair: var(--s-line); --soft: #ffffff12; --line: #ffffff2e;
-  color: var(--s-text); background: var(--s-bg); border-color: var(--s-line); border-radius: 20px; box-shadow: 0 30px 70px -20px var(--stage-shadow), inset 0 1px 0 #ffffff14; }
-
-/* ---------- the stage: the dark theme's tokens inside one card, in both themes ---------- */
-.app[data-tab="guard"] .guard-tab .card.gd-hero,
+/* ---------- panels ---------- */
+:root .app .card,
+:root .app[data-tab="market"] :is(.mk-sec, .mk-status, .stocks-wrap),
+:root .app[data-tab="pool"] .pl-card,
+:root .app[data-tab="build"] .bd-step,
+:root .app[data-tab="build"] .bd-codes { border: 0; border-radius: var(--r-panel); background: var(--panel); box-shadow: var(--panel-shadow); }
+/* the page's first panel: larger corners, an edge, and the accent's glow */
+:root .app[data-tab="guard"] .guard-tab .card.gd-hero,
 :root .app[data-tab="market"] .mk-hero,
 :root .app[data-tab="pool"] .pl-card.pl-earn,
-:root .app .welcome-account .account-art,
-:root .app[data-tab="portfolio"] .card.worth {
-  --panel: var(--s-bg); --panel-2: #ffffff0d; --text: var(--s-text); --muted: var(--s-muted); --line: #ffffff2b; --hair: var(--s-line); --soft: #ffffff12;
-  --green: #4fe3a5; --green-ink: #4fe3a5; --red: #ff6b6b; --red-ink: #ff8a8a; --purple: #a996ff; --blue: #22b5f2; --yellow: #fdda24; --bg: #07070b;
-  --accent: #fdda24; --accent-ink: #fdda24; --accent-soft: #fdda2424; --cta: #fdda24; --cta-ink: #15171c; --cta-shadow: #fdda2433;
-  --line-strong: #ffffff40; --seg-bg: #ffffff0f; --seg-line: #ffffff14; --seg-on: #2a303a; --seg-on-shadow: none; --hover-tint: #ffffff0d;
-  --ok-line: #1c4a38; --wait-line: #4d431d; --danger-bg: #2a1214; --danger-ink: #ff6b6b; --danger-line: #5a2328; --glow: #fdda2414;
-  color: var(--s-text); }
+:root .app[data-tab="portfolio"] .card.worth,
+:root .app .welcome-account { border: 1px solid var(--edge); border-radius: var(--r-lead); box-shadow: var(--lift); color: var(--text);
+  background: radial-gradient(at 88% 8%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%), var(--panel); }
 
-/* ---------- Guard: the verdict on the stage ---------- */
-.app[data-tab="guard"] .gd-acts .gd-ghost { display: inline-flex; align-items: center; min-height: var(--cta-h); padding: 0 22px; border-radius: 14px; border: 1px solid #ffffff38; color: var(--s-text);
-  font-size: 16px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.app[data-tab="guard"] .gd-acts .gd-ghost:hover { border-color: #ffffff80; background: #ffffff0f; }
-.app[data-tab="guard"] .gd-proofs .gd-head { display: flex; align-items: center; gap: 14px; }
-.app[data-tab="guard"] .gd-back { display: grid; place-content: center; width: 44px; height: 44px; flex: none; border-radius: 50%; color: var(--text); background: var(--panel); box-shadow: 0 0 0 1px var(--hair); }
-.app[data-tab="guard"] .gd-back:hover { box-shadow: 0 0 0 1px var(--line-strong); }
-.app[data-tab="guard"] .ev-sum { margin: 0 0 12px; font-size: 15px; color: var(--text); }
-.app[data-tab="guard"] .guard-tab .card.gd-hero {
-  color: var(--s-text); border-color: var(--s-line); border-radius: 30px; padding: 40px 40px 40px 44px; min-height: 300px;
-  background:
-    var(--orbits) left -60px bottom -90px / 640px auto no-repeat,
-    radial-gradient(#ffffff17 1px, transparent 1.6px) 0 0 / 22px 22px,
-    radial-gradient(50% 95% at 0% 0%, color-mix(in srgb, var(--st) 24%, transparent), transparent 70%),
-    var(--s-bg);
-  box-shadow: 0 44px 100px var(--stage-shadow), inset 0 1px 0 #ffffff14; }
-.app[data-tab="guard"] .guard-tab .gd-hero .hero-word > b { font-size: clamp(34px, 3.6vw, 46px); color: var(--s-text); }
-.app[data-tab="guard"] .gd-hero .gd-mark { width: 60px; height: 60px; border-radius: 18px; }
-.app[data-tab="guard"] .gd-hero[data-state="ok"] .gd-mark { color: #0c0c11; box-shadow: 0 0 0 8px #4fe3a524, 0 0 34px #4fe3a566; }
-.app[data-tab="guard"] .guard-tab .gd-hero .guard-reason { font-size: 17px; margin: 20px 0 24px; }
-.app[data-tab="guard"] .gd-hero .gd-checks { background: #ffffff0b; border-color: var(--s-line); border-radius: 20px; padding: 8px 24px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+/* ---------- titles ---------- */
+:root .app :is(.gd-head, .pf-head, .pl-head) h1 { font-size: clamp(30px, 3.2vw, 44px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; }
 
-/* ---------- Index: the price and its chart on the stage ---------- */
-:root .app[data-tab="market"] .mk-hero {
-  border-color: var(--s-line); border-radius: 30px; padding: 30px 30px 22px;
-  background:
-    var(--orbits-tr) right top / 620px auto no-repeat,
-    radial-gradient(#ffffff14 1px, transparent 1.6px) 0 0 / 22px 22px,
-    radial-gradient(50% 60% at 100% 0%, #fdda2426, transparent 70%),
-    var(--s-bg);
-  box-shadow: 0 44px 100px var(--stage-shadow), inset 0 1px 0 #ffffff14; }
-:root .app[data-tab="market"] .mk-hero .mk-price { font-size: clamp(42px, 4.6vw, 64px); font-weight: 800; letter-spacing: -.045em; color: var(--s-text); }
-:root .app[data-tab="market"] .mk-hero .index-name h1 { font-size: 22px; color: var(--s-text); }
-:root .app[data-tab="market"] :is(.mk-sec, .mk-status) { border-radius: 24px; box-shadow: 0 1px 2px #1d1a100a, 0 18px 36px -22px #1d1a1038; }
-:root .app[data-tab="market"] .mk-side .card { border-radius: 28px; box-shadow: 0 1px 2px #1d1a100a, 0 30px 60px -28px #1d1a1052; }
+/* ---------- the one action: a pill ---------- */
+:root .app :is(.cta, .gd-cta, .pf-act.cta) { border-radius: 999px; background: var(--cta); color: var(--cta-ink); font-weight: 600; box-shadow: 0 8px 24px -6px var(--cta-shadow); }
+:root .app :is(.cta, .gd-cta, .pf-act.cta):hover:not(:disabled) { filter: none; background: color-mix(in srgb, var(--cta) 90%, #000); box-shadow: 0 10px 26px -6px var(--cta-shadow); }
+:root .app :is(.cta, .gd-cta):disabled { box-shadow: none; }
+:root .app :is(.pf-act, .borrow-go, .ghost, .gap-switch) { border-radius: 999px; }
 
-/* ---------- Pool: the unit price on the stage ---------- */
-:root .app[data-tab="pool"] .pl-head h1 { font-size: clamp(34px, 4vw, 50px); letter-spacing: -.048em; line-height: 1.04; }
-:root .app[data-tab="pool"] .pl-card { border-radius: 24px; }
-:root .app[data-tab="pool"] .pl-card.pl-earn {
-  border-color: var(--s-line); border-radius: 30px; padding: 34px 36px;
-  background:
-    var(--orbits-tr) right -230px top -70px / 560px auto no-repeat,
-    radial-gradient(#ffffff14 1px, transparent 1.6px) 0 0 / 22px 22px,
-    radial-gradient(50% 90% at 0% 0%, #fdda2421, transparent 70%),
-    var(--s-bg);
-  box-shadow: 0 44px 100px var(--stage-shadow), inset 0 1px 0 #ffffff14; }
-:root .app[data-tab="pool"] .pl-earn .pl-price b { font-size: clamp(40px, 4.4vw, 60px); letter-spacing: -.045em; color: var(--s-text); }
+/* ---------- Guard ---------- */
+:root .app[data-tab="guard"] .guard-tab .card.gd-hero { padding: 40px 40px 40px 44px; min-height: 280px;
+  background: radial-gradient(at 88% 8%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%), radial-gradient(40% 80% at 0% 0%, color-mix(in srgb, var(--st) 9%, transparent), transparent 70%), var(--panel); }
+:root .app[data-tab="guard"] .guard-tab .gd-hero .hero-word > b { font-size: clamp(32px, 3.4vw, 46px); letter-spacing: -.035em; }
+:root .app[data-tab="guard"] .gd-hero .gd-mark { width: 56px; height: 56px; border-radius: 16px; }
+:root .app[data-tab="guard"] .guard-tab .gd-hero .guard-reason { font-size: 17px; margin: 20px 0 26px; }
+:root .app[data-tab="guard"] .gd-hero .gd-checks { background: var(--panel-2); border: 0; box-shadow: inset 0 0 0 1px var(--hair); border-radius: 18px; padding: 8px 24px; }
+:root .app[data-tab="guard"] .gd-acts .gd-ghost { display: inline-flex; align-items: center; min-height: var(--cta-h); padding: 0 22px; border-radius: 999px; border: 1px solid var(--edge); background: var(--panel); color: var(--text);
+  font-size: 16px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+:root .app[data-tab="guard"] .gd-acts .gd-ghost:hover { border-color: var(--text); }
+:root .app[data-tab="guard"] .gd-proofs .gd-head { display: flex; align-items: center; gap: 14px; }
+:root .app[data-tab="guard"] .gd-back { display: grid; place-content: center; width: 44px; height: 44px; flex: none; border-radius: 50%; color: var(--text); background: var(--panel); box-shadow: 0 0 0 1px var(--edge); }
+:root .app[data-tab="guard"] .gd-back:hover { box-shadow: 0 0 0 1px var(--text); }
+:root .app[data-tab="guard"] .ev-sum { margin: 0 0 12px; font-size: 15px; color: var(--text); }
 
-/* ---------- Portfolio: the seven stocks round the token, on the stage ---------- */
-:root .app[data-tab="portfolio"] .pf-head h1 { font-size: clamp(34px, 4vw, 50px); letter-spacing: -.048em; line-height: 1.04; }
-:root .app[data-tab="portfolio"] .card.worth {
-  border-color: var(--s-line); border-radius: 30px; padding: 34px 36px;
-  background:
-    var(--orbits-tr) right -120px top -50px / 600px auto no-repeat,
-    radial-gradient(#ffffff14 1px, transparent 1.6px) 0 0 / 22px 22px,
-    radial-gradient(50% 90% at 0% 0%, #fdda2421, transparent 70%),
-    var(--s-bg);
-  box-shadow: 0 44px 100px var(--stage-shadow), inset 0 1px 0 #ffffff14; }
-:root .app[data-tab="portfolio"] .worth .worth-num b { font-size: clamp(44px, 4.6vw, 64px); letter-spacing: -.045em; color: var(--s-text); }
-:root .app .welcome-account { border-color: var(--hair); border-radius: 32px; max-width: 1120px; padding: 28px 28px 28px 52px; gap: 40px;
-  box-shadow: 0 1px 2px #1d1a100a, 0 30px 60px -28px #1d1a1052; }
-:root .app .welcome-account .account-copy h1 { font-size: clamp(34px, 3.6vw, 48px); letter-spacing: -.048em; line-height: 1.06; }
-:root .app .welcome-account .account-art { align-self: stretch; align-content: center; padding: 36px 24px; border: 1px solid var(--s-line); border-radius: 26px;
-  background:
-    radial-gradient(#ffffff14 1px, transparent 1.6px) 0 0 / 22px 22px,
-    radial-gradient(60% 60% at 50% 46%, #fdda2424, transparent 70%),
-    var(--s-bg);
-  box-shadow: 0 30px 70px -20px var(--stage-shadow), inset 0 1px 0 #ffffff14; }
-:root .app .account-art .ring { border-color: #ffffff38; }
-:root .app .account-art .ring.r2 { border-color: #ffffff1f; background: radial-gradient(circle, #fdda2426, transparent 70%); }
-:root .app .account-art .core { background: radial-gradient(circle at 50% 35%, #2a2a36, #14141b); border-color: #ffffff2b; box-shadow: 0 0 60px #fdda2438, 0 10px 30px #00000066; color: var(--s-text); }
-:root .app .account-art .moon { background: #1c1c26; box-shadow: 0 0 0 1px #ffffff1f, 0 8px 20px #00000059; }
-:root .app .account-art .moon:hover, :root .app .account-art .moon.on { background: #2b2b39; }
-:root .app .account-art .moon.bad { background: #3a1a1e; }
-:root .app .account-art .moon::after { opacity: .3; }
-:root .app .account-art .comet i { background: #fdda24; }
+/* ---------- Build ---------- */
+:root .app[data-tab="build"] .gd-head h1 { font-size: clamp(30px, 3.2vw, 44px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; }
+:root .app[data-tab="build"] .bd-step { padding: 28px; }
+:root .app[data-tab="build"] .bd-step .code { background: var(--panel-2); border: 0; box-shadow: inset 0 0 0 1px var(--hair); border-radius: 16px; }
+:root .app[data-tab="build"] .bd-id { background: var(--panel-2); border: 0; box-shadow: inset 0 0 0 1px var(--hair); border-radius: 12px; }
+
+/* ---------- Index ---------- */
+:root .app[data-tab="market"] .mk-hero { padding: 30px 30px 22px; }
+:root .app[data-tab="market"] .mk-hero .mk-price { font-size: clamp(40px, 4.2vw, 60px); font-weight: 800; letter-spacing: -.04em; }
+:root .app[data-tab="market"] .mk-hero .index-name h1 { font-size: 20px; font-weight: 700; }
+:root .app[data-tab="market"] .mk-side .card { border-radius: 24px; }
+
+/* ---------- Pool ---------- */
+:root .app[data-tab="pool"] .pl-card.pl-earn { padding: 32px 34px; }
+:root .app[data-tab="pool"] .pl-earn .pl-price b { font-size: clamp(38px, 4vw, 56px); letter-spacing: -.04em; }
+
+/* ---------- Portfolio ---------- */
+:root .app[data-tab="portfolio"] .card.worth { padding: 32px 34px; }
+:root .app[data-tab="portfolio"] .worth .worth-num b { font-size: clamp(42px, 4.4vw, 62px); letter-spacing: -.04em; }
+:root .app .welcome-account { max-width: 1120px; padding: 44px 44px 44px 52px; gap: 40px; }
+:root .app .welcome-account .account-copy h1 { font-size: clamp(32px, 3.4vw, 46px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; }
 
 @media (max-width: 900px) {
-  .app::before { height: 420px; }
-  :root .app[data-tab="market"] .mk-hero { padding: 20px 20px 16px; border-radius: 22px; background-size: 420px auto, 22px 22px, auto, auto; }
-  :root .app[data-tab="pool"] .pl-card.pl-earn { padding: 24px 20px; border-radius: 22px; background-size: 380px auto, 22px 22px, auto, auto; }
-  :root .app .welcome-account { padding: 20px; gap: 22px; border-radius: 24px; }
-  :root .app[data-tab="portfolio"] .card.worth { padding: 24px 20px; border-radius: 22px; background-size: 400px auto, 22px 22px, auto, auto; }
-  :root .app .welcome-account .account-art { padding: 24px 12px; border-radius: 20px; }
-  .app[data-tab="guard"] .guard-tab .card.gd-hero { padding: 24px 20px; border-radius: 22px; background-size: 420px auto, 22px 22px, auto, auto; }
-  .app[data-tab="guard"] .gd-head p, :root .app[data-tab="build"] .gd-head p { font-size: 15px; }
-  :root .app[data-tab="build"] .bd-step { padding: 18px; border-radius: 20px; }
+  .app .subtabs { margin-bottom: 18px; }
+  .app .subtabs button { padding: 0 16px; }
+  :root .app[data-tab="guard"] .guard-tab .card.gd-hero { padding: 24px 20px; border-radius: 22px; }
+  :root .app[data-tab="market"] .mk-hero { padding: 20px 20px 16px; border-radius: 22px; }
+  :root .app[data-tab="pool"] .pl-card.pl-earn, :root .app[data-tab="portfolio"] .card.worth { padding: 24px 20px; border-radius: 22px; }
+  :root .app .welcome-account { padding: 22px; gap: 22px; border-radius: 22px; }
+  :root .app[data-tab="build"] .bd-step { padding: 18px; }
 }

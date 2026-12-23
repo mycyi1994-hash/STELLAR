@@ -63,8 +63,8 @@
 .app[data-tab="market"] .mk-hero .chart.empty:not(.range) + .mk-chart-foot { display: none; }
 .app[data-tab="market"] .mk-hero .time-scale { margin: 0; font-size: 12px; }
 .app[data-tab="market"] .mk-hero .time-scale > div { margin-right: var(--mk-axis); }
-.app[data-tab="market"] .mk-hero .chart .now-dot { stroke: #ffdf5433; stroke-width: 9; paint-order: stroke; animation: none; }
-[data-theme="light"] .app[data-tab="market"] .mk-hero .chart .now-dot { stroke: #f2b70540; }
+.app[data-tab="market"] .mk-hero .chart .now-dot { stroke: var(--accent-soft); stroke-width: 9; paint-order: stroke; animation: none; }
+[data-theme="light"] .app[data-tab="market"] .mk-hero .chart .now-dot { stroke: var(--accent-soft); }
 .app[data-tab="market"] .mk-hero .cross-time { top: 8px; padding: 3px 8px; border-radius: 10px; background: var(--panel-2); color: var(--text); }
 .app[data-tab="market"] .mk-hero .chart.empty { height: 200px; border-radius: 14px; background: var(--soft); display: grid; place-items: center; }
 

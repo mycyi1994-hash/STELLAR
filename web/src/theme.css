@@ -9,43 +9,46 @@
 @media (max-width: 600px) { :root { --card-pad: 18px; --card-gap: 16px; --cta-h: 48px; } }
 
 :root {
+  --hair: #ffffff0f;
   --soft: #ffffff0a;
-  --accent: #ffdf54;
-  --accent-ink: #ffdf54;
-  --accent-soft: #ffdf541f;
-  --cta: #ffdf54;
-  --cta-ink: #0b0b10;
-  --cta-shadow: #ffdf5426;
-  --card-shadow: #00000066;
-  --glow: #ffdf5414;
+  --sunk: #0c0d0f;
+  --accent: #ff7a1a;
+  --accent-ink: #ff8a3d;
+  --accent-soft: #ff7a1a1f;
+  --cta: #e86100;
+  --cta-ink: #ffffff;
+  --cta-shadow: #ff7a1a59;
+  --card-shadow: #00000059;
+  --glow: #ff7a1a24;
   --grid: #ffffff07;
-  --orbit-line: #ffdf5424;
+  --orbit-line: #ff7a1a2e;
   --green-ink: var(--green);
   /* surfaces and lines that used to be dark literals in styles.css / finish.css */
-  --top-bg: #0a0c10f4;
-  --tabbar-bg: rgba(10, 10, 15, .96);
-  --tabbar-line: #1c1c26;
-  --line-strong: #3a3a4a;
+  --top-bg: #101114f2;
+  --tabbar-bg: rgba(16, 17, 20, .96);
+  --tabbar-line: #ffffff14;
+  --line-strong: #ffffff38;
   --ok-line: #1c4a38;
-  --wait-line: #4d431d;
+  --wait-line: #5a3a1d;
   --danger-bg: #2a1214;
   --danger-ink: var(--red);
   --danger-line: #5a2328;
   --pop-shadow: 0 20px 40px rgba(0, 0, 0, .5);
   --toast-shadow: 0 16px 40px rgba(0, 0, 0, .5);
-  --seg-bg: #090c1199;
-  --seg-line: #ffffff0d;
-  --seg-on: #2a303a;
+  --seg-bg: #0c0d0f;
+  --seg-line: #ffffff0f;
+  --seg-on: #23262c;
   --seg-on-shadow: none;
   --hover-tint: #ffffff0d;
+  /* a panel: one hairline ring and one soft shadow */
+  --panel-shadow: 0 0 0 1px var(--hair), 0 12px 32px #00000059, inset 0 1px 0 #ffffff08;
 }
 html { color-scheme: dark; }
 
 /* ---------- header: one bar for every tab (these rules used to live in market.css) ---------- */
 .app .top { margin-bottom: 32px; }
-.app .tabs button.on { color: var(--yellow); background: #ffdf5410; }
+.app .tabs button.on { color: var(--yellow); background: var(--accent-soft); }
 
-@media (min-width: 901px) and (max-width: 1080px) { .app .top:has(.acct) .tabs button svg { display: none; } }
 @media (max-width: 900px) {
   .app .top { margin-bottom: 19px; }
 
@@ -54,53 +57,55 @@ html { color-scheme: dark; }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f6f2;
+  --bg: #f9f8f6;
   --panel: #ffffff;
-  --panel-2: #f2f1ec;
-  --line: #e1dfd7;
-  --hair: #1d1a1012;
-  --text: #15171c;
-  --muted: #5d6471;
-  --yellow: #8a6500;
-  --green: #12a173;
-  --red: #d8394a;
+  --panel-2: #f7f6f4;
+  --sunk: #efeeeb;
+  --line: #13141724;
+  --hair: #13141712;
+  --text: #131417;
+  --muted: #5b5c66;
+  --yellow: #ad4700;
+  --green: #047857;
+  --red: #c81e1e;
   --purple: #5b44d8;
   --blue: #0a7fc0;
-  --soft: #1d1a100a;
-  --accent: #f2b705;
-  --accent-ink: #7d5c00;
-  --accent-soft: #ffd23d33;
-  --cta: #ffd43b;
-  --cta-ink: #15171c;
-  --cta-shadow: #e6a90040;
-  --card-shadow: #3a2d0a14;
-  --glow: #ffd84d3d;
-  --grid: #1d1a100b;
-  --orbit-line: #d1a52a45;
-  --green-ink: #08714f;
+  --soft: #1314170a;
+  --accent: #e86100;
+  --accent-ink: #ad4700;
+  --accent-soft: #e861001a;
+  --cta: #e86100;
+  --cta-ink: #ffffff;
+  --cta-shadow: #e8610073;
+  --card-shadow: #13141714;
+  --glow: #e8610038;
+  --grid: #1314170a;
+  --orbit-line: #e8610038;
+  --green-ink: #047857;
   --lp: #9aa1ad;
   --top-bg: color-mix(in srgb, var(--bg) 92%, transparent);
   --tabbar-bg: color-mix(in srgb, var(--panel) 96%, transparent);
-  --tabbar-line: var(--line);
-  --line-strong: #c9c5b8;
+  --tabbar-line: var(--hair);
+  --line-strong: #1314173d;
   --ok-line: #9fdcc6;
-  --wait-line: #e9cf7a;
-  --danger-bg: #ffecee;
-  --danger-ink: #b4232f;
-  --danger-line: #f3b8bf;
-  --pop-shadow: 0 16px 40px #2b230b1f;
-  --toast-shadow: 0 16px 40px #2b230b29;
-  --seg-bg: var(--panel-2);
-  --seg-line: var(--line);
+  --wait-line: #f1c9a3;
+  --danger-bg: #fdeeee;
+  --danger-ink: #b91c1c;
+  --danger-line: #f3b8b8;
+  --pop-shadow: 0 16px 40px #1314171f;
+  --toast-shadow: 0 16px 40px #13141729;
+  --seg-bg: var(--sunk);
+  --seg-line: transparent;
   --seg-on: var(--panel);
-  --seg-on-shadow: 0 1px 3px #0000001a;
-  --hover-tint: #1d1a100d;
+  --seg-on-shadow: 0 1px 3px #0000001f;
+  --hover-tint: #1314170d;
+  --panel-shadow: 0 0 0 1px var(--hair), 0 12px 32px #13141714;
 }
 
 /* ---------- light: surfaces that were hard-coded dark ---------- */
 [data-theme="light"] .panel { box-shadow: 0 1px 2px #2b230b0a, 0 12px 32px #2b230b0d; }
 
-/* the one yellow action: bright fill, dark text */
+/* the one action: the accent, white text */
 [data-theme="light"] .cta { background: var(--cta); color: var(--cta-ink); }
 [data-theme="light"] .cta:hover:not(:disabled) { box-shadow: 0 8px 24px var(--cta-shadow); }
 
@@ -109,9 +114,9 @@ html { color-scheme: dark; }
 [data-theme="light"] .mk-ranges button.on { background: var(--text); color: var(--panel); }
 [data-theme="light"] .panel .seg { background: var(--panel-2); }
 [data-theme="light"] .panel .seg button.on { background: var(--panel); box-shadow: 0 1px 3px #0000001f; }
-[data-theme="light"] .presets button.on, [data-theme="light"] .preview .presets button[aria-pressed=true] { color: var(--accent-ink); background: #ffd43b22; border-color: var(--accent); }
+[data-theme="light"] .presets button.on, [data-theme="light"] .preview .presets button[aria-pressed=true] { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent); }
 [data-theme="light"] .panel .presets button:hover { border-color: var(--line-strong); }
-[data-theme="light"] .countdown .track-c { stroke: #f1e5bb; }
+[data-theme="light"] .countdown .track-c { stroke: var(--accent-soft); }
 
 /* stock monograms: brand tint on white, letter in a darker brand shade */
 [data-theme="light"] .badge { background: color-mix(in srgb, var(--b, #8a8f9c) 15%, #ffffff) !important; color: color-mix(in srgb, var(--b, #5d6471) 58%, #000) !important;
@@ -129,12 +134,12 @@ html { color-scheme: dark; }
 
 /* the orbit */
 [data-theme="light"] .ring { border-color: #d9d4c4; }
-[data-theme="light"] .ring.r2 { border-color: #ebe7da; background: radial-gradient(circle, #ffd43b26, transparent 70%); }
-[data-theme="light"] .core { background: radial-gradient(circle at 50% 35%, #ffffff, #f4f1e8); border-color: var(--line); box-shadow: 0 0 60px #f2b70530, 0 10px 30px #2b230b14; }
+[data-theme="light"] .ring.r2 { border-color: #ebe7da; background: radial-gradient(circle, var(--accent-soft), transparent 70%); }
+[data-theme="light"] .core { background: radial-gradient(circle at 50% 35%, #ffffff, #f4f1e8); border-color: var(--line); box-shadow: 0 0 60px var(--glow), 0 10px 30px #13141714; }
 [data-theme="light"] .moon { background: var(--panel); box-shadow: 0 6px 18px #2b230b14; }
 [data-theme="light"] .moon::after { opacity: .2; }
 [data-theme="light"] .moon .tick { color: var(--text); }
-[data-theme="light"] .moon:hover, [data-theme="light"] .moon.on { background: #fff4c7; }
+[data-theme="light"] .moon:hover, [data-theme="light"] .moon.on { background: color-mix(in srgb, var(--accent) 12%, #fff); }
 [data-theme="light"] .moon.bad { background: #ffe8ea; }
 [data-theme="light"] .comet i { background: var(--accent); }
 
@@ -157,7 +162,7 @@ html { color-scheme: dark; }
 [data-theme="light"] .market-proof { background: radial-gradient(ellipse at right bottom, #fff0bd 0%, transparent 76%), var(--panel); }
 [data-theme="light"] .market-proof > svg { color: #d9a400; }
 [data-theme="light"] .market-proof:hover { border-color: var(--accent); }
-[data-theme="light"] .welcome-account { background: radial-gradient(ellipse at 74% 44%, #ffd43b26, transparent 55%), var(--panel); box-shadow: 0 20px 60px var(--card-shadow); }
+[data-theme="light"] .welcome-account { background: radial-gradient(ellipse at 74% 44%, var(--accent-soft), transparent 55%), var(--panel); box-shadow: 0 20px 60px var(--card-shadow); }
 [data-theme="light"] .grid .welcome { background: linear-gradient(150deg, #fff6d6, transparent 50%), var(--panel); }
 
 /* Grey text that was tuned for black */
@@ -176,9 +181,6 @@ html { color-scheme: dark; }
 @media (min-width: 901px) {
   .app .top, .app .top:has(.acct) { gap: 10px; }
 
-}
-@media (min-width: 1081px) {
-  .app .top:has(.acct) .tabs button svg { display: inline-block; }
 }
 @media (max-width: 900px) {
   /* phones: the tabs live in the bottom bar, so nothing needs reserving */

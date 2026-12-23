@@ -201,7 +201,7 @@
 .market-proof b svg { color: var(--yellow); }
 .market-proof > span span { font-size: 13px; line-height: 1.55; color: #bac0ce; }
 .market-proof > svg { width: 47%; height: auto; position: absolute; right: -11px; top: 50%; transform: translateY(-50%); color: #ffdc68; z-index: -1; }
-.market-proof:hover { border-color: #ffdf5470; }
+.market-proof:hover { border-color: var(--accent); }
 
 @media (max-width: 900px) {
   .market-check { order: 2; padding: 13px 15px; gap: 10px; }

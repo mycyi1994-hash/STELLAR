@@ -314,7 +314,7 @@ function walletKit(): Promise<Kit> {
         ...SwkAppDarkTheme,
         background: "#111118",
         "background-secondary": "#07070b",
-        primary: "#fdda24",
+        primary: "#e86100",
         "primary-foreground": "#07070b",
         border: "#262633",
         shadow: "0 20px 60px rgba(0, 0, 0, 0.6)",

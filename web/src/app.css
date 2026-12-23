@@ -20,7 +20,7 @@
 .act-ico { width: 38px; height: 38px; border-radius: 50%; display: grid; place-content: center; background: var(--panel-2); color: var(--muted); }
 .act-ico.g { color: var(--green); background: rgba(79,227,165,.1); }
 .act-ico.r { color: var(--red); background: rgba(255,107,107,.1); }
-.act-ico.y { color: var(--yellow); background: rgba(253,218,36,.1); }
+.act-ico.y { color: var(--yellow); background: var(--accent-soft); }
 .act-ico.p { color: var(--purple); background: rgba(139,107,255,.12); }
 .act-ico.o { color: #ff9900; background: rgba(255,153,0,.12); }
 .act-main, .act-amt { display: grid; min-width: 0; }
@@ -74,7 +74,7 @@
 .cal-bar { position: relative; width: 100%; height: 6px; border-radius: 4px; background: #262633; }
 .cal-bar i { position: absolute; top: 0; height: 100%; border-radius: 4px; background: var(--green); }
 .cal-day.early .cal-bar i { background: linear-gradient(90deg, var(--green) 80%, var(--yellow)); }
-.cal-bar em { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; border-radius: 2px; background: var(--yellow); box-shadow: 0 0 8px rgba(253,218,36,.8); }
+.cal-bar em { position: absolute; top: -4px; width: 2px; height: 14px; margin-left: -1px; border-radius: 2px; background: var(--yellow); box-shadow: 0 0 8px rgba(255,122,26,.8); }
 .gaps { display: grid; gap: 10px; }
 .gap-row { display: grid; grid-template-columns: 26px 52px minmax(0, 1fr) 54px; align-items: center; gap: 10px; }
 .gap-sym { font-size: 14px; }
