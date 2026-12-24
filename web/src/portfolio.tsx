@@ -18,7 +18,7 @@ import { useMyMix } from "./mine";
 import { AutoPlans } from "./autoBuy";
 import { useLent } from "./lend";
 import { BasketCard, type Debt, EarnCard, LoansCard, MineCard, StocksCard, useProductLimit } from "./pfCards";
-import { NEW_SHAPE, Part, Row, Shape, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
+import { NEW_SHAPE, Part, Row, Shape, bundle, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
 
 const P8 = 100_000_000n;
 /** Under a cent is not a position: a repaid loan and an emptied bin leave slivers. */
@@ -173,7 +173,7 @@ export function Portfolio(p: {
   const blend = !!loan && onBlend(loan, nav);
   const showList = !!w && (w.parts.length > 1 || !!r || blend);
   const borrowState: Shape["borrow"] = !h || !loan ? "none" : blend ? "loan" : h.shares > 0n ? "pre" : "ahead";
-  const feed = log ? trades(log.items, !!h?.order).slice(0, 8) : [];
+  const feed = log ? bundle(trades(log.items, !!h?.order)).slice(0, 8) : [];
   const rowsCount = feed.length;
   const daysCount = byDay(feed, (x) => x.a.at, now).length;
   const total = w?.total;
@@ -242,7 +242,7 @@ export function Portfolio(p: {
               </button>
             }
           />
-          <ActivityList log={log} err={logErr} now={now} open={!!h.order} acts={recall(me.address)?.acts} />
+          <ActivityList log={log} err={logErr} now={now} open={!!h.order} acts={recall(me.address)?.acts} basket={mix?.name} />
         </div>
       </section>
       <aside className="side">
@@ -530,8 +530,21 @@ const NB = "\u00a0";
 const sm = (v?: bigint, token = "sMAG7") => `${fmt(v ?? 0n, 7, 4)}${NB}${token}`;
 /** "GCWA…OEP6" that never breaks at the ellipsis. */
 const addr = (a: string) => short(a).replace("…", "\u2060…\u2060");
-function describe(row: Row): Line {
+function describe(row: Row, basket: string): Line {
   const a = row.a;
+  if (row.kind === "mix") {
+    // A basket of one's own: several stocks ordered together. Dollars in for a buy, dollars out for a sale.
+    const buy = !!row.rows[0].order?.buy;
+    const filled = row.rows.filter((r) => r.state === "filled");
+    const waiting = row.rows.some((r) => r.state === "queued" || r.state === "open");
+    const paid = row.rows.reduce((s, r) => s + (r.order?.usd ?? 0n), 0n);
+    const got = filled.reduce((s, r) => s + (r.a.usd ?? 0n), 0n);
+    if (waiting) return { icon: <Hourglass size={18} />, tone: "b", title: `${buy ? "Buying" : "Selling"}${NB}${basket}`, amount: buy ? usd7(paid) : `${filled.length} of ${row.rows.length}` };
+    if (!filled.length) return { icon: <X size={18} />, tone: "n", title: `${buy ? "Buy" : "Sale"} of ${basket} not made`, amount: buy ? usd7(paid) : "", quiet: true };
+    return buy
+      ? { icon: <ArrowDown size={18} />, tone: "g", title: `Bought${NB}${basket}`, amount: usd7(got) }
+      : { icon: <ArrowUp size={18} />, tone: "r", title: `Sold${NB}${basket}`, amount: `+${usd7(got)}` };
+  }
   if (row.kind === "trade") {
     const o = row.order ?? a;
     const tk = a.token ?? "sMAG7";
@@ -583,7 +596,9 @@ function describe(row: Row): Line {
   }
 }
 
-function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; err: boolean; now: number; open: boolean; acts?: [number, number] }) {
+function ActivityList({ log, err, now, open, acts, basket = "your basket" }: { log: ActivityLog | null; err: boolean; now: number; open: boolean; acts?: [number, number];
+  /** The name of the account's own basket, for the rows that bought or sold it. */
+  basket?: string }) {
   if (err && !log) return <p className="acts-empty muted small">Activity unavailable · Stellar testnet unreachable</p>;
   if (!log)
     return (
@@ -598,7 +613,7 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
         <span className="muted small">{log.complete ? "No activity yet." : "No activity in the available ledger history. Earlier transactions may be missing."}</span>
       </div>
     );
-  const rows = trades(log.items, open);
+  const rows = bundle(trades(log.items, open));
   const days = byDay(rows.slice(0, 40), (x) => x.a.at, now);
   const names = new Set<string>();
   return (
@@ -614,14 +629,16 @@ function ActivityList({ log, err, now, open, acts }: { log: ActivityLog | null; 
           <ul className="acts">
             {g.rows.map((row) => {
               const a = row.a;
-              const d = describe(row);
+              const d = describe(row, basket);
+              // A basket's row opens the one transaction that placed all its orders.
+              const tx = row.kind === "mix" ? row.rows[0].order!.tx : a.tx;
               const when = g.label === "Today" ? `${age(now - a.at)} ago` : nyClock(a.at);
               let name = `${d.title}, ${d.amount}${d.detail ? `, ${d.detail}` : ""}${d.why ? `, ${d.why}` : ""}, ${g.label === "Today" ? when : `${g.label} ${when}`}`;
               if (names.has(name)) name += `, ${a.tx.slice(0, 6)}`;
               names.add(name);
               return (
                 <li key={a.id} className={d.quiet ? "quiet" : undefined}>
-                  <a className="act-row" href={txUrl(a.tx)} target="_blank" rel="noreferrer" aria-label={`${name}. View transaction`}>
+                  <a className="act-row" href={txUrl(tx)} target="_blank" rel="noreferrer" aria-label={`${name}. View transaction`}>
                     <span className={`act-ico ${d.tone}`}>{d.icon}</span>
                     <span className="act-main">
                       <b>{d.title}</b>

@@ -238,16 +238,18 @@
 .app .mx-open .wait .logo { opacity: .4; animation: mx-wait 1.2s ease-in-out infinite alternate; }
 @keyframes mx-wait { to { opacity: .9; } }
 @media (prefers-reduced-motion: reduce) { .app .mx-open .wait .logo { animation: none; } }
-.app[data-tab="market"] .mk .stocks.has-w.mine .stock { grid-template-columns: 42px 64px 76px minmax(60px, 1fr) minmax(92px, auto); }
+.app[data-tab="market"] .mk .stocks.has-w.mine .stock, .app .mx-cols { grid-template-columns: 42px minmax(56px, 1fr) 84px 84px minmax(92px, auto); }
+.app .mx-cols { display: grid; align-items: center; gap: 16px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; }
+.app .mx-now { font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
 @media (max-width: 600px) {
   .app .mx-row { grid-template-columns: 40px 56px minmax(0, 1fr) 48px; gap: 12px; }
-  .app[data-tab="market"] .mk .stocks.has-w.mine .stock { grid-template-columns: 40px 56px auto minmax(40px, 1fr) minmax(84px, auto); }
+  .app[data-tab="market"] .mk .stocks.has-w.mine .stock, .app .mx-cols { grid-template-columns: 40px minmax(48px, 1fr) 64px 64px minmax(76px, auto); gap: 10px; }
 }
 
 /* ---- Portfolio: what is held, card by card ---- */
 .donut { position: relative; display: inline-grid; place-items: center; flex: none; }
-.donut svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.donut circle { fill: none; stroke-width: 12; }
+.donut > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.donut > svg circle { fill: none; stroke-width: 12; }
 .donut .donut-bg { stroke: var(--sunk); }
 .donut-mid { position: relative; display: grid; place-items: center; }
 .donut-n { font-size: 36px; font-weight: 800; letter-spacing: -.03em; }
@@ -270,7 +272,9 @@
 .app .pfc-list li { display: grid; grid-template-columns: 30px 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; font-variant-numeric: tabular-nums; }
 .app .pfc-list li > b { font-size: 15px; font-weight: 700; }
 .app .pfc-list li > span { font-size: 15px; font-weight: 500; }
-.app .pfc-list.mine li { grid-template-columns: 30px 52px 58px minmax(36px, 1fr) auto; gap: 12px; }
+.app .pfc-list.mine li { grid-template-columns: 30px minmax(48px, 1fr) 70px 70px minmax(76px, auto); gap: 12px; }
+.app .pfc-list.mine li.pfc-cols { padding: 0 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); text-align: right; }
+.app .pfc-list.mine li > span { text-align: right; }
 .app .pfc-usd { margin-left: auto; text-align: right; }
 .app .pfc-title { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .app .pfc-rows { list-style: none; margin: -6px 0; padding: 0; display: grid; }
@@ -315,10 +319,15 @@
 .app .eh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
 .app .eh-tile { position: relative; display: grid; gap: 14px; padding: 20px; border-radius: 22px; background: var(--panel); border: 1px solid var(--hair); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
 .app .eh-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
-.app .eh-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.app .eh-top b { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app .eh-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
 .app .eh-top > svg { flex: none; color: var(--muted); }
-.app .eh-num { font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.app .eh-name { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.app .eh-kv { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 0; }
+.app .eh-kv > div { display: grid; gap: 3px; min-width: 0; }
+.app .eh-kv dt { font-size: 13px; font-weight: 600; color: var(--muted); }
+.app .eh-kv dd { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app[data-tab="pool"] .eh .pl-head { order: 0; align-items: flex-start; }
+.app[data-tab="pool"] .eh .pl-head h1 { text-align: left; }
 .app .eh-bar { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--sunk); }
 .app .eh-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--green); }
 .app .eh-bar i.full { background: var(--red); }
@@ -327,7 +336,7 @@
 .app .eh-pair { display: inline-flex; flex: none; }
 .app .eh-pair > * + * { margin-left: -10px; box-shadow: 0 0 0 2px var(--panel), inset 0 0 0 1px var(--hair); }
 @media (prefers-reduced-motion: reduce) { .app .eh-tile { transition: none; } }
-@media (max-width: 600px) { .app .eh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .app .eh-tile { padding: 16px; } .app .eh-num { font-size: 22px; } }
+@media (max-width: 600px) { .app .eh-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; } .app .eh-tile { padding: 18px; } }
 
 /* ---- auto-buy: a standing order on a basket ---- */
 .app .card.ab { display: grid; gap: 14px; padding: 22px 24px 24px; border-radius: 22px; background: var(--panel); border: 1px solid var(--hair); }

@@ -6,20 +6,19 @@ import { ChevronRight, CircleDollarSign } from "lucide-react";
 import { CASH, useLent } from "./lend";
 import { aprText } from "./portfolioModel";
 import type { Account } from "./account";
-import { BINPOOL, DEPLOY, Holdings, Market, Pool, explainError, readHoldings, reader, usd7 } from "./chain";
+import { BINPOOL, Holdings, Market, Pool, explainError, readHoldings, reader, usd7 } from "./chain";
 import type { Toast } from "./lib";
 import { PoolTab } from "./pool";
 import { PRODUCTS, type Product } from "./products";
+import { sharePrice } from "./poolLimits";
 import { trading, useProductMarket } from "./productTrade";
 import { Badge } from "./viz";
 
-const CAP_BPS = DEPLOY.config.cap_bps;
 /** sMAG7's vault's page key, beside the products' own. */
 export const MAIN_KEY = "MAG7";
 const short = (v: bigint) => usd7(v, v >= 10_000_000_000n ? 0 : 2);
 
 type Row = { key: string; symbol: string; icon: ReactNode; pool: Pool | null; mine: bigint | null };
-type Bins = { tvl: bigint; mine: bigint | null };
 
 /** Every product vault's pool, and the account's part of each, read every thirty seconds. */
 function useVaults(address: string | undefined) {
@@ -61,24 +60,26 @@ function useBinPool(): bigint | null {
   return tvl;
 }
 
-function Tile({ href, icon, name, pool, mine, bins }: { href: string; icon: ReactNode; name: string; pool: Pool | null; mine: bigint | null; bins?: Bins }) {
-  const value = bins ? bins.tvl : pool ? pool.lp_equity : null;
-  const used = pool && pool.lp_equity > 0n ? Math.min(100, Number(pool.exposure_bps) / 100) : 0;
-  const yours = bins ? bins.mine : mine;
+/** One thing to earn on: its mark and name, two figures each under its own name, and what is one's own. */
+function Tile({ href, icon, name, figures, yours }: { href: string; icon: ReactNode; name: string; figures: [string, string | null][]; yours: bigint | null }) {
+  const mine = !!yours && yours >= 100_000n;
   return (
-    <a className="eh-tile" href={href} aria-label={`${name}${value !== null ? `, ${short(value)} in it` : ""}${yours ? `, ${usd7(yours)} yours` : ""}`}>
-      <span className="eh-top">{icon}<b>{name}</b><ChevronRight size={18} /></span>
-      <b className="eh-num">{value === null ? <span className="sk sk-num" /> : short(value)}</b>
-      {pool && (
-        <span className="eh-bar" aria-hidden>
-          <i style={{ width: `${used}%` }} className={used >= CAP_BPS / 100 ? "full" : undefined} />
-          <em style={{ left: `${CAP_BPS / 100}%` }} />
-        </span>
-      )}
-      {!!yours && yours >= 100_000n && <span className="eh-mine">{usd7(yours)}</span>}
+    <a className="eh-tile" href={href} aria-label={`${name}: ${figures.filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(", ")}${mine ? `, yours ${usd7(yours)}` : ""}`}>
+      <span className="eh-top">{icon}<ChevronRight size={18} /></span>
+      <b className="eh-name">{name}</b>
+      <dl className="eh-kv">
+        {figures.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v ?? <span className="sk sk-num" />}</dd></div>)}
+      </dl>
+      {mine && <span className="eh-mine">Yours {usd7(yours)}</span>}
     </a>
   );
 }
+
+/** A vault's two figures: what is in it, and what one unit of it is worth now (it started at $1). */
+const vaultFigures = (pool: Pool | null): [string, string | null][] => {
+  const unit = pool ? sharePrice(pool) : null;
+  return [["In the vault", pool ? short(pool.lp_equity) : null], ["Unit price", pool ? `$${(unit ?? 1).toFixed(4)}` : null]];
+};
 
 export function EarnHub({ m, h, me }: { m: Market; h: Holdings | null; me: Account | null }) {
   const pools = useVaults(me?.address);
@@ -89,6 +90,7 @@ export function EarnHub({ m, h, me }: { m: Market; h: Holdings | null; me: Accou
     ...PRODUCTS.map((p) => ({ key: p.key, symbol: p.symbol, icon: <Badge sym={p.key} size={36} />, pool: pools[p.key]?.pool ?? null, mine: pools[p.key]?.mine ?? null })),
   ];
   const binsMine = h?.bins ? (h.bins.x * m.nav.nav) / 100_000_000n + h.bins.y : null;
+  const dollar = <span className="logo" style={{ width: 36, height: 36 }}><CircleDollarSign size={21} /></span>;
   return (
     <div className="eh">
       <header className="pl-head"><h1>Earn</h1></header>
@@ -96,28 +98,22 @@ export function EarnHub({ m, h, me }: { m: Market; h: Holdings | null; me: Accou
         <section className="eh-sec" aria-label="Lend">
           <h2>Lend</h2>
           <div className="eh-grid">
-            <a className="eh-tile" href="#pool/lend" aria-label={`Lend USDC${lent ? `, earning ${aprText(lent.apr)} a year now` : ""}`}>
-              <span className="eh-top"><span className="logo" style={{ width: 36, height: 36 }}><CircleDollarSign size={21} /></span><b>USDC</b><ChevronRight size={18} /></span>
-              <b className="eh-num">{lent ? aprText(lent.apr) : <span className="sk sk-num" />}</b>
-              <span className="eh-bar" aria-hidden>
-                <i style={{ width: `${lent && lent.supplied > 0n ? Math.min(100, Number((lent.borrowed * 10_000n) / lent.supplied) / 100) : 0}%` }} />
-              </span>
-              {!!lent?.mine && lent.mine >= 100_000n && <span className="eh-mine">{usd7(lent.mine)}</span>}
-            </a>
+            <Tile href="#pool/lend" icon={dollar} name="USDC" yours={lent?.mine ?? null}
+              figures={[["Earning a year", lent ? aprText(lent.apr) : null], ["Supplied", lent ? short(lent.supplied) : null]]} />
           </div>
         </section>
       )}
       <section className="eh-sec" aria-label="USDC vaults">
         <h2>USDC vaults</h2>
         <div className="eh-grid">
-          {rows.map((r) => <Tile key={r.key} href={`#pool/vault/${r.key}`} icon={r.icon} name={r.symbol} pool={r.pool} mine={r.mine} />)}
+          {rows.map((r) => <Tile key={r.key} href={`#pool/vault/${r.key}`} icon={r.icon} name={r.symbol} figures={vaultFigures(r.pool)} yours={r.mine} />)}
         </div>
       </section>
       <section className="eh-sec" aria-label="Liquidity pools">
         <h2>Liquidity pools</h2>
         <div className="eh-grid">
-          <Tile href="#pool/liquidity" icon={<span className="eh-pair"><img alt="" width={36} height={36} src="./smag7.svg" /><span className="logo" style={{ width: 36, height: 36 }}><CircleDollarSign size={21} /></span></span>} name="sMAG7 / USDC" pool={null} mine={null}
-            bins={tvl === null ? undefined : { tvl, mine: binsMine }} />
+          <Tile href="#pool/liquidity" icon={<span className="eh-pair"><img alt="" width={36} height={36} src="./smag7.svg" />{dollar}</span>} name="sMAG7 / USDC" yours={binsMine}
+            figures={[["In the pool", tvl === null ? null : short(tvl)], ["Fee a swap", "0.10%"]]} />
         </div>
       </section>
     </div>

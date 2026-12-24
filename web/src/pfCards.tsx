@@ -124,6 +124,7 @@ export function MineCard({ me, mix, rows, toast }: { me: Account; mix: MyMix; ro
           <b className="donut-n">{mix.parts.length}</b>
         </Donut>
         <ul className="pfc-list mine" aria-label={`What ${mix.name} holds`}>
+          <li className="pfc-cols" aria-hidden><span /><span /><span>Target</span><span>Now</span><span>Held</span></li>
           {held.map(({ x, value }) => {
             const actual = worth > 0n ? Number((value * 10_000n) / worth) / 100 : null;
             return (
@@ -131,10 +132,7 @@ export function MineCard({ me, mix, rows, toast }: { me: Account; mix: MyMix; ro
                 <Logo sym={x.p.key} size={30} />
                 <b>{x.p.key}</b>
                 <span>{(x.bps / 100).toFixed(2)}%</span>
-                <span className="mx-track" aria-hidden>
-                  <i style={{ width: `${actual ?? x.bps / 100}%` }} />
-                  <em style={{ left: `${x.bps / 100}%` }} />
-                </span>
+                <span>{actual !== null ? `${actual.toFixed(2)}%` : "—"}</span>
                 <b className="pfc-usd">{usd7(value)}</b>
               </li>
             );

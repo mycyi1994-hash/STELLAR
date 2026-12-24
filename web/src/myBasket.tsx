@@ -209,19 +209,18 @@ export function MyBasket(p: {
             </div>
           ) : (
             <div className="stocks has-w mine">
+              {/* The share chosen for each stock, the share of what is held now, and what is held. */}
+              <div className="mx-cols" aria-hidden><span /><span /><span>Target</span><span>Now</span><span>Held</span></div>
               {(mix?.parts ?? []).map((x) => {
                 const h = held?.find((y) => y.p.vault === x.p.vault);
                 const actual = worth > 0n && h ? Number((h.value * 10_000n) / worth) / 100 : null;
                 return (
                   <button key={x.p.key} className="stock" data-sym={x.p.key} onClick={() => openStock(x.p.key, setFocus)}
-                    aria-label={`${x.p.title}, ${(x.bps / 100).toFixed(2)}% of ${title}${h ? `, ${usd7(h.value)} held` : ""}`}>
+                    aria-label={`${x.p.title}, target ${(x.bps / 100).toFixed(2)}% of ${title}${actual !== null ? `, now ${actual.toFixed(2)}%` : ""}${h ? `, ${usd7(h.value)} held` : ""}`}>
                     <Logo sym={x.p.key} size={40} />
                     <span className="stock-id"><b>{x.p.key}</b></span>
                     <b className="stock-w">{(x.bps / 100).toFixed(2)}%</b>
-                    <span className="mx-track" aria-hidden style={{ ["--b" as string]: tint(x.p.key) }}>
-                      <i style={{ width: `${actual ?? x.bps / 100}%` }} />
-                      <em style={{ left: `${x.bps / 100}%` }} />
-                    </span>
+                    <span className="mx-now">{actual !== null ? `${actual.toFixed(2)}%` : "—"}</span>
                     <span className="stock-px"><b>{h ? usd7(h.value) : "—"}</b></span>
                   </button>
                 );
@@ -291,7 +290,7 @@ function MixTicket({ me, mix, held, worth, cash, busy, act }: {
     <section className="card trade panel ticket" aria-label={`Trade ${mix.name}`}>
       <div className="trade-actions">
         <div className="trade-context">
-          <div className="trade-name"><Logos syms={parts.map((c) => c.symbol)} size={23} /> {mix.name}</div>
+          <div className="trade-name"><Logos syms={parts.map((c) => c.symbol)} size={30} /> {mix.name}</div>
           <small>{held ? usd7(worth) : "—"}</small>
         </div>
         <div className="seg" role="tablist" aria-label="Order side">

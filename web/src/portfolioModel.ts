@@ -118,9 +118,38 @@ export function repayPlan(loan: { debt: bigint; cash: bigint; collateral: bigint
 }
 
 /* ---------- activity: one row per trade ---------- */
+export type TradeRow = { kind: "trade"; state: "queued" | "open" | "filled" | "cancelled" | "refunded"; a: Activity; order: Activity | null };
 export type Row =
-  | { kind: "trade"; state: "queued" | "open" | "filled" | "cancelled" | "refunded"; a: Activity; order: Activity | null }
+  | TradeRow
+  /** Orders on several tokens placed in one transaction: a basket of one's own. `a` is the newest of what became of them. */
+  | { kind: "mix"; a: Activity; rows: TradeRow[] }
   | { kind: "event"; a: Activity };
+
+/**
+ * Trades whose orders were placed in one transaction, on two tokens or more, as one row: a basket
+ * of one's own is bought and sold that way, with one signature. The row stands where the newest of
+ * them stood, and keeps them all.
+ */
+export function bundle(rows: Row[]): Row[] {
+  const together = new Map<string, TradeRow[]>();
+  for (const r of rows) {
+    if (r.kind !== "trade" || !r.order) continue;
+    together.set(r.order.tx, [...(together.get(r.order.tx) ?? []), r]);
+  }
+  const out: Row[] = [];
+  const done = new Set<string>();
+  for (const r of rows) {
+    const tx = r.kind === "trade" && r.order ? r.order.tx : null;
+    const group = tx ? together.get(tx)! : null;
+    if (!tx || !group || group.length < 2 || new Set(group.map((g) => g.a.token)).size < 2) {
+      out.push(r);
+    } else if (!done.has(tx)) {
+      done.add(tx);
+      out.push({ kind: "mix", a: r.a, rows: group });
+    }
+  }
+  return out;
+}
 
 /**
  * The feed (newest first) with each order folded into what became of it: a fill, a cancel or a

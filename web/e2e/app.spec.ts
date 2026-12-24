@@ -221,8 +221,11 @@ test("every tab renders from the contracts", async ({ page }) => {
   // other tokens, each with what is in it, and the sMAG7 / USDC pool with its liquidity in bins.
   const vaults = page.locator('section[aria-label="USDC vaults"] .eh-tile');
   await expect(vaults).toHaveCount(10);
-  await expect(vaults.locator(".eh-top b")).toHaveText(["sMAG7", "sCLOUD3", "sAI4", "sAAPL", "sMSFT", "sNVDA", "sAMZN", "sMETA", "sTSLA", "sGOOGL"]);
-  await expect(vaults.locator(".eh-num")).toHaveText(Array(10).fill(/^\$[\d,]+(\.\d\d)?$/), { timeout: 60_000 });
+  await expect(vaults.locator(".eh-name")).toHaveText(["sMAG7", "sCLOUD3", "sAI4", "sAAPL", "sMSFT", "sNVDA", "sAMZN", "sMETA", "sTSLA", "sGOOGL"]);
+  // Each figure stands under its own name: what is in the vault, and what a unit of it is worth now.
+  await expect(vaults.first().locator(".eh-kv dt")).toHaveText(["In the vault", "Unit price"]);
+  await expect(vaults.locator(".eh-kv div:first-child dd")).toHaveText(Array(10).fill(/^\$[\d,]+(\.\d\d)?$/), { timeout: 60_000 });
+  await expect(vaults.locator(".eh-kv div:last-child dd")).toHaveText(Array(10).fill(/^\$\d\.\d{4}$/));
   // A token's vault has the page sMAG7's has: its own pool, and a deposit that asks for an account.
   await vaults.nth(1).click();
   await expect(page).toHaveURL(/#pool\/vault\/CLOUD3$/);
@@ -233,7 +236,8 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page).toHaveURL(/#pool$/);
   // Lending: the app's dollar, supplied to the Blend pool that lends it against every token.
   const lend = page.locator('section[aria-label="Lend"] .eh-tile');
-  await expect(lend.locator(".eh-num")).toHaveText(/^(under )?\d+\.\d+%$/, { timeout: 60_000 });
+  await expect(lend.locator(".eh-kv dt")).toHaveText(["Earning a year", "Supplied"]);
+  await expect(lend.locator(".eh-kv dd").first()).toHaveText(/^(under )?\d+\.\d+%$/, { timeout: 60_000 });
   await lend.click();
   await expect(page).toHaveURL(/#pool\/lend$/);
   await expect(page.locator(".pl-head h1")).toHaveText("Lend USDC");

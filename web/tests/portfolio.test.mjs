@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aprText, borrowApr, byDay, nyClock, nyDay, parseShape, pctOf, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
+import { aprText, borrowApr, bundle, byDay, nyClock, nyDay, parseShape, pctOf, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
 
 const D = 10_000_000n;
 const NAV = 10_000_000_000n; // $100.00, 8 decimals
@@ -184,4 +184,29 @@ test("a repay clears the debt whenever it lands, or clearly does not", () => {
   assert.ok(((collateral - half.take) * price) / 100_000_000n >= 2n * (debt - half.pay));
   // No debt, no cash: only the collateral comes home.
   assert.deepEqual(repayPlan({ debt: 0n, cash: 0n, collateral }, price, true), { pay: 0n, take: collateral });
+});
+
+test("orders placed together on several tokens read as one row: a basket of one's own", () => {
+  // Newest first. One transaction (t10) placed buys on three stocks; two have filled, one waits.
+  // Before it, a single buy of sMAG7 on its own.
+  const items = [
+    ev(13, "fill", { buy: true, usd: 10n * D, shares: D, token: "sNVDA" }),
+    ev(12, "fill", { buy: true, usd: 15n * D, shares: D, token: "sMSFT" }),
+    { ...ev(11, "order", { buy: true, usd: 25n * D, token: "sGOOGL" }), tx: "t10" },
+    { ...ev(10, "order", { buy: true, usd: 15n * D, token: "sMSFT" }), tx: "t10" },
+    { ...ev(9, "order", { buy: true, usd: 10n * D, token: "sNVDA" }), tx: "t10" },
+    ev(8, "fill", { buy: true, usd: 5n * D, shares: D }),
+    ev(7, "order", { buy: true, usd: 5n * D }),
+  ];
+  const rows = bundle(trades(items, true));
+  assert.deepEqual(rows.map((r) => r.kind), ["mix", "trade"]);
+  const mix = rows[0];
+  assert.equal(mix.rows.length, 3);
+  assert.deepEqual(mix.rows.map((r) => r.state).sort(), ["filled", "filled", "queued"]);
+  // It stands where the newest of them stood, and every order in it is the one transaction's.
+  assert.equal(mix.a.id, "013");
+  assert.ok(mix.rows.every((r) => r.order.tx === "t10"));
+  // One order alone, and two orders of the same token in one transaction, stay as they are.
+  assert.equal(bundle(trades([ev(2, "fill", { buy: true, usd: D, shares: D, token: "sAAPL" }), ev(1, "order", { buy: true, usd: D, token: "sAAPL" })], false)).length, 1);
+  assert.deepEqual(bundle([{ kind: "event", a: ev(1, "cash_in", { usd: D }) }]).map((r) => r.kind), ["event"]);
 });
