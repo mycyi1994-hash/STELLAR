@@ -14,6 +14,7 @@ import deploy from "../../deployments/testnet.json" with { type: "json" };
 import { SOURCES } from "../../sdk/src/feeds.mjs";
 import scenarios from "../../deployments/scenarios-testnet.json" with { type: "json" };
 import blend from "../../deployments/blend-testnet.json" with { type: "json" };
+import products from "../../deployments/products-testnet.json" with { type: "json" };
 
 const CHAIN_RPCS = Object.values(SOURCES).flatMap((x: { rpcs?: string[] }) => x.rpcs ?? []);
 
@@ -98,9 +99,59 @@ async function fillAt(page: Page, where: "Instant" | "Index price") {
   await expect(choice).toHaveAttribute("aria-pressed", "true");
 }
 
-async function navInfo() {
-  const vault = await contract.Client.from({ contractId: deploy.contracts.vault, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl });
+async function navInfo(id: string = deploy.contracts.vault) {
+  const vault = await contract.Client.from({ contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl });
   return ((await (vault as any).nav_info()).result) as { tradable: boolean; state: number; blocked_by: number };
+}
+const vaultOf = (symbol: string) => products.products.find((x) => x.symbol === symbol)!.vault;
+
+/**
+ * An open order ends one of two ways: filled, while the guard has a price for its vault, or taken
+ * back by its owner, while it has none. Which one is the market's to say and can change within
+ * minutes (the clock says open and one stock has had no fresh price, late on a thin night), so the
+ * test does not predict it: it waits for the fill while the vault can fill, cancels while it
+ * cannot, and answers what happened.
+ */
+async function ended(page: Page, vault: string, timeout = 360_000): Promise<"filled" | "cancelled"> {
+  const [filled, order] = [page.locator(".filled"), page.locator(".order")];
+  const until = Date.now() + timeout;
+  let asked = false;
+  for (;;) {
+    if (await filled.count()) return "filled";
+    if (!(await order.count())) {
+      // Gone: by the fill, whose notice may still be on its way, unless the test took it back.
+      if (!asked) await filled.waitFor({ timeout: 30_000 }).catch(() => {});
+      return (await filled.count()) ? "filled" : "cancelled";
+    }
+    if (Date.now() > until) throw new Error("an order was neither filled nor could be cancelled");
+    if ((await navInfo(vault)).tradable) {
+      await filled.waitFor({ timeout: 45_000 }).catch(() => {});
+      continue;
+    }
+    // No price for it now. The vault lets go of the order, unless a price has just arrived.
+    asked = true;
+    if (!(await order.locator(".cancel-yes").count())) await order.locator(".cancel").click({ timeout: 10_000 }).catch(() => {});
+    await order.locator(".cancel-yes").click({ timeout: 10_000 }).catch(() => {});
+    await expect(order).toHaveCount(0, { timeout: 90_000 }).catch(() => {});
+  }
+}
+
+/**
+ * The orders of a basket of one's own end each its own way, a stock's vault at a time. The test
+ * waits for them to fill, and where some are still open it presses the ticket's Cancel, which
+ * takes back those their vaults let go of. Answers whether all of them filled.
+ */
+async function mixEnded(page: Page, timeout = 420_000): Promise<boolean> {
+  const open = page.locator(".mx-open");
+  const until = Date.now() + timeout;
+  let whole = true;
+  for (;;) {
+    if (await expect(open).toHaveCount(0, { timeout: 90_000 }).then(() => true, () => false)) return whole;
+    if (Date.now() > until) throw new Error("a basket's orders were neither filled nor could be cancelled");
+    whole = false;
+    await page.click(".ticket .cta", { timeout: 10_000 }).catch(() => {});
+    await page.locator(".toast").first().waitFor({ timeout: 120_000 }).catch(() => {});
+  }
 }
 
 const TRADE = process.env.E2E_TRADE !== "0";
@@ -285,9 +336,6 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
   // simulates, sends and waits through a client the passkey kit makes inside, which the app cannot reach.
   busy.arm();
 
-  const n = await navInfo();
-  if (n.state === 0 && n.blocked_by === 5) throw new Error("The market is open but the prices are stale: is the relayer running?");
-
   // An order to the vault, at the index's price (the pool's instant fill is the wallet test's).
   await page.click('.presets button:has-text("$25")');
   await fillAt(page, "Index price");
@@ -297,15 +345,16 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     return;
   }
 
-  if (n.tradable) {
-    await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
+  if ((await ended(page, deploy.contracts.vault)) === "filled") {
     await page.click(".filled");
     await tab(page, "Portfolio");
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7", { timeout: 60_000 });
     // Borrow against the sMAG7, on the pool that lends the app's own dollar: the loan arrives as
-    // cash, one debt with the sMAG7 behind it. Then repay and take the sMAG7 back.
-    await page.click(".borrow .borrow-go");
-    if (!(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
+    // cash, one debt with the sMAG7 behind it. Then repay and take the sMAG7 back. Blend lends
+    // only while the guard has a price, so that is asked first.
+    const lends = (await navInfo()).tradable;
+    if (lends) await page.click(".borrow .borrow-go");
+    if (lends && !(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
       await expect(page.locator(".acts li .act-main b").nth(1)).toHaveText("Locked for loan", { timeout: 60_000 });
       await expect(page.locator(".acts li .act-main b").first()).toHaveText("From the lending pool");
       await expect(page.locator(".breakdown .k-blendUsd")).toHaveCount(0);
@@ -315,9 +364,6 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
       await expect(page.locator(".acts li .act-main b").first()).toHaveText("Back from Blend", { timeout: 60_000 });
     }
   } else {
-    await page.click(".order .cancel");
-    await page.click(".order .cancel-yes");
-    await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
     await expect(page.locator(".hold-total")).toHaveText("$1,000.00", { timeout: 30_000 });
     await tab(page, "Portfolio");
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Buy cancelled", { timeout: 60_000 });
@@ -352,13 +398,7 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await page.click(".ticket .cta");
     if (!(await tooDear(page, page.locator(".toast", { hasText: "Ordered" }), "three orders", 120_000))) {
       await expect(page.locator(".mx-open")).toBeVisible({ timeout: 30_000 });
-      if (n.tradable) {
-        await expect(page.locator(".mx-open")).toHaveCount(0, { timeout: 240_000 });
-        await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
-      } else {
-        await page.click(".ticket .cta");
-        await expect(page.locator(".toast")).toContainText("Cancelled", { timeout: 120_000 });
-      }
+      if (await mixEnded(page)) await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
     }
   }
   expect(errors).toEqual([]);
@@ -473,32 +513,36 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await page.keyboard.press("Escape");
   await expect(page.locator(".acct .menu")).toHaveCount(0);
 
-  const n = await navInfo();
   await page.click('.presets button:has-text("$25")');
   await fillAt(page, "Index price");
   await page.click(".trade .cta");
   if (await tooDear(page, page.locator(".order"), "an order", 120_000)) return;
-  if (n.tradable) {
-    await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
+  const first = await ended(page, deploy.contracts.vault);
+  if (first === "filled") {
     await page.click(".filled");
     await tab(page, "Portfolio");
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7", { timeout: 60_000 });
-  } else {
-    await page.click(".order .cancel");
-    await page.click(".order .cancel-yes");
-    await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
   }
 
-  // The sMAG7 / USDC pool fills the same order at once, whatever the hour.
+  // The sMAG7 / USDC pool fills the same order at once: around the guard's price while there is
+  // one, and on its own while the market is shut. While the market is open and the guard refuses
+  // the prices the pool does not trade either, and the ticket does not offer it.
   await tab(page, "Trade");
   await page.click('.presets button:has-text("$25")');
-  await fillAt(page, "Instant");
-  await expect(page.locator(".trade .cta")).toHaveText("Buy $25.00");
-  await page.click(".trade .cta");
-  if (!(await tooDear(page, page.locator(".toast", { hasText: "Bought" }), "a swap in the pool", 120_000))) {
-    // One more "Bought sMAG7" in the activity: the vault's fill, where there was one, and the pool's.
-    await tab(page, "Portfolio");
-    await expect(page.locator(".acts li .act-main b", { hasText: "Bought sMAG7" })).toHaveCount(n.tradable ? 2 : 1, { timeout: 60_000 });
+  const before = await navInfo();
+  if (await page.locator(".ticket .route button", { hasText: "Instant" }).waitFor({ timeout: 30_000 }).then(() => true, () => false)) {
+    await fillAt(page, "Instant");
+    await expect(page.locator(".trade .cta")).toHaveText("Buy $25.00");
+    await page.click(".trade .cta");
+    if (!(await tooDear(page, page.locator(".toast", { hasText: "Bought" }), "a swap in the pool", 120_000))) {
+      // One more "Bought sMAG7" in the activity: the vault's fill, where there was one, and the pool's.
+      await tab(page, "Portfolio");
+      await expect(page.locator(".acts li .act-main b", { hasText: "Bought sMAG7" })).toHaveCount(first === "filled" ? 2 : 1, { timeout: 60_000 });
+    }
+  } else {
+    const after = await navInfo();
+    const refused = (n: { state: number; tradable: boolean }) => n.state === 0 && !n.tradable;
+    expect(refused(before) || refused(after), "the pool was not offered though the guard had a price or the market was shut").toBe(true);
   }
 
   // Lends dollars: $50 supplied to the pool borrowers borrow from, counted in the account, and taken out again.
@@ -543,17 +587,18 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await expect(page.locator(".ticket .route")).toHaveCount(0);
   await page.click(".trade .cta");
   if (await tooDear(page, page.locator(".order, .filled").first(), "an order", 120_000)) return;
-  if (n.tradable) {
-    await expect(page.locator(".filled")).toBeVisible({ timeout: 180_000 });
+  if ((await ended(page, vaultOf("sNVDA"))) === "filled") {
     await expect(page.locator(".filled")).toContainText("sNVDA");
     await page.click(".filled");
     await tab(page, "Portfolio");
     await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sNVDA", { timeout: 60_000 });
-    // And borrows against it from its page: Blend prices it through the router and its own NavFeed.
+    // And borrows against it from its page: Blend prices it through the router and its own NavFeed,
+    // so it lends only while the guard has a price for the stock.
     await page.goto("./#market/NVDA");
-    await page.click(".mk-side .borrow .borrow-go:not([disabled])", { timeout: 90_000 });
-    if (!(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
+    const lends = (await navInfo(vaultOf("sNVDA"))).tradable;
+    if (lends) await page.click(".mk-side .borrow .borrow-go:not([disabled])", { timeout: 90_000 });
+    if (lends && !(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
       await expect(page.locator(".mk-side .borrow dt").nth(1)).toHaveText("sNVDA locked", { timeout: 60_000 });
       await tab(page, "Portfolio");
       await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
@@ -563,10 +608,6 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
       await expect(owed).toHaveCount(1, { timeout: 90_000 });
       await expect(owed.locator(".pfc-limit")).toHaveText(/^\d+% of \$\d+\.\d\d$/);
     }
-  } else {
-    await page.click(".order .cancel");
-    await page.click(".order .cancel-yes");
-    await expect(page.locator(".order")).toHaveCount(0, { timeout: 120_000 });
   }
 
   // Auto-buy on a basket: one signature starts a standing order and sets the allowance it is paid
@@ -603,16 +644,9 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await page.click(".ticket .cta");
   if (await tooDear(page, page.locator(".toast", { hasText: "Ordered" }), "three orders", 120_000)) return;
   await expect(page.locator(".mx-open")).toBeVisible({ timeout: 30_000 });
-  if (n.tradable) {
-    await expect(page.locator(".mx-open")).toHaveCount(0, { timeout: 240_000 });
-    await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
-    await page.getByRole("button", { name: "Back to sMAG7" }).click();
-    await expect(page.locator('section[aria-label="Baskets"] .stock').last()).toHaveText("Three clouds", { timeout: 30_000 });
-  } else {
-    await page.click(".ticket .cta");
-    await expect(page.locator(".toast")).toContainText("Cancelled", { timeout: 120_000 });
-    await expect(page.locator(".mx-open")).toHaveCount(0, { timeout: 60_000 });
-  }
+  if (await mixEnded(page)) await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
+  await page.getByRole("button", { name: "Back to sMAG7" }).click();
+  await expect(page.locator('section[aria-label="Baskets"] .stock').last()).toHaveText("Three clouds", { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 

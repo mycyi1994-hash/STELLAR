@@ -316,7 +316,10 @@ fuzz_target!(|steps: std::vec::Vec<Step>| {
                     }
                     (Ok(_), None) => panic!("a buy with no mix"),
                     _ => {
-                        if mixes[i].is_none() {
+                        // A buy of nothing is refused as that, before the mix is looked for.
+                        if amount <= 0 {
+                            assert_eq!(r, Err(Ok(refusal(Error::InvalidAmount))));
+                        } else if mixes[i].is_none() {
                             assert_eq!(r, Err(Ok(refusal(Error::NoMix))));
                         }
                         // All or nothing: a refused buy placed no order and took no dollar.
