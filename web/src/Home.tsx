@@ -1,7 +1,7 @@
 // The front page: what the product is, for the person who would use it. The index card reads the vault,
 // and the replay asks the deployed contracts; nothing on this page is sample data.
 import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
-import { ArrowRight, HandCoins, Layers, Minus, Percent, Plus, ShieldCheck } from "lucide-react";
+import { ArrowRight, HandCoins, Minus, Percent, Plus, Repeat, SlidersHorizontal } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
 import { Boundary } from "./Boundary";
 import { Code } from "./Code";
@@ -61,10 +61,10 @@ export default function Home() {
       </section>
 
       <section className="h-facts" aria-label="What you can do">
-        <Fact icon={<Layers size={18} />}>Seven stocks, one token</Fact>
-        <Fact icon={<HandCoins size={18} />}>Borrow against it</Fact>
-        <Fact icon={<Percent size={18} />}>Earn from every trade</Fact>
-        <Fact icon={<ShieldCheck size={18} />}>Prices checked on-chain</Fact>
+        <Fact href="#market/MY" icon={<SlidersHorizontal size={18} />}>A basket of your own</Fact>
+        <Fact href="#market" icon={<Repeat size={18} />}>Buy a little every week</Fact>
+        <Fact href="#portfolio" icon={<HandCoins size={18} />}>Borrow cash against it</Fact>
+        <Fact href="#pool" icon={<Percent size={18} />}>Lend USDC, or earn from trades</Fact>
       </section>
 
       <Checks />
@@ -111,8 +111,9 @@ export default function Home() {
   );
 }
 
-function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
-  return <div className="fact"><span className="fact-ico">{icon}</span><b>{children}</b></div>;
+/** One thing the product does, and the way into it. */
+function Fact({ icon, href, children }: { icon: ReactNode; href: string; children: ReactNode }) {
+  return <a className="fact" href={href}><span className="fact-ico">{icon}</span><b>{children}</b></a>;
 }
 
 const CHECKS: { title: string; body: ReactNode }[] = [
@@ -164,7 +165,9 @@ const FAQ: [string, string][] = [
   ["When can I trade?", "Sunday 20:00 to Friday 20:00 New York, holidays aside. Outside those hours an order waits, or the sMAG7 pool fills it at once."],
   ["What does it cost?", `${(DEPLOY.config.fee_bps / 100).toFixed(2)}% a trade. Network fees are paid for you.`],
   ["Is it audited?", "No. It runs on Stellar testnet with test USDC, and the code is open."],
-  ["Which stocks?", `${DEPLOY.config.components.join(", ")}. Each is also a token of its own, and there are two smaller baskets.`],
+  ["Which stocks?", `${DEPLOY.config.components.join(", ")}. Each is also a token of its own, there are two smaller baskets, and you can make a basket of your own from the seven.`],
+  ["Can I buy a little at a time?", "Yes. Auto-buy takes a fixed amount of a basket every day, week or month. You sign once; a buy waits while the market is shut or the price is over the ceiling you set."],
+  ["Where does a loan's cash come from?", "From people who lend USDC in Earn. What borrowers pay is what they earn."],
 ];
 
 function Faq() {

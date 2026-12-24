@@ -81,7 +81,8 @@
 
 /* ---------- four facts under a hairline ---------- */
 .h-facts { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; max-width: var(--wrap); margin: 0 auto; padding: 32px 0 0; border-top: 1px solid var(--rule); }
-.fact { display: grid; gap: 14px; justify-items: start; }
+.fact { display: grid; gap: 14px; justify-items: start; color: inherit; text-decoration: none; }
+.fact:hover b { color: var(--brand); }
 .fact-ico { display: grid; place-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); }
 .fact b { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
 
