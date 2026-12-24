@@ -78,18 +78,20 @@ export function centsBy(total: bigint, weights: number[]): bigint[] {
 /** One buy, drawn as it divides: a line to each stock, as thick as its share, ending at the
  *  stock's mark and the dollars that follow it (`usd` in 7 decimals, after the fee). With no
  *  amount yet, each stock's share of the basket stands there instead. */
-export function Split({ components, usd }: { components: { symbol: string; weight_bps: number }[]; usd: bigint | null }) {
+export function Split({ components, usd, wait = false }: { components: { symbol: string; weight_bps: number }[]; usd: bigint | null;
+  /** The shares are not read yet: the stocks and the lines to them, and a placeholder where each figure will be. */
+  wait?: boolean }) {
   const n = components.length;
   const W = 320, H = 52;
   const sum = components.reduce((a, c) => a + c.weight_bps, 0) || 1;
   const cents = usd !== null && usd > 0n ? centsBy(usd / 100_000n, components.map((c) => c.weight_bps)) : null;
   const text = (i: number) => (cents ? money(Number(cents[i]) / 100) : `${(components[i].weight_bps / 100).toFixed(n > 4 ? 1 : 2)}%`);
   return (
-    <div className="split" role="img" aria-label={`This buy across ${n} stocks: ${components.map((c, i) => `${c.symbol} ${text(i)}`).join(", ")}`}>
+    <div className="split" role="img" aria-busy={wait || undefined} aria-label={wait ? `This buy across ${n} stocks` : `This buy across ${n} stocks: ${components.map((c, i) => `${c.symbol} ${text(i)}`).join(", ")}`}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
         {components.map((c, i) => {
           const x = (W * (i + 0.5)) / n;
-          return <path key={c.symbol} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: tint(c.symbol) }} strokeWidth={Math.max(1.5, (26 * c.weight_bps) / sum)} />;
+          return <path key={c.symbol} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: tint(c.symbol) }} strokeWidth={wait ? 2 : Math.max(1.5, (26 * c.weight_bps) / sum)} />;
         })}
         <circle cx={W / 2} cy={5} r={4.5} />
       </svg>
@@ -97,7 +99,7 @@ export function Split({ components, usd }: { components: { symbol: string; weigh
         {components.map((c, i) => (
           <li key={c.symbol}>
             <Logo sym={c.symbol} size={n > 4 ? 30 : 38} />
-            <b>{text(i)}</b>
+            <b>{wait ? <span className="sk" /> : text(i)}</b>
           </li>
         ))}
       </ol>
@@ -332,7 +334,7 @@ export function Chart(p: {
  *  with `hold` the live price is joined by a dashed stub instead of a jump in the line. */
 export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30 }: { values?: number[]; pts?: Pt[]; sessions?: Span[]; hold?: Hold | null; up: boolean; w?: number; h?: number }) {
   const vals = pts ? pts.map((q) => q.v) : values ?? [];
-  if (vals.length < 2) return <span style={{ width: w }} />;
+  if (vals.length < 2) return <span className="spark" style={{ width: w, height: h }} />;
   let lo = Infinity;
   let hiV = -Infinity;
   for (const v of vals) {

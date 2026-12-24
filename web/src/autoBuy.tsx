@@ -176,6 +176,21 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
   );
 }
 
+/** Auto-buy's line before the account or the market is there: the same line, closed, nothing to press. */
+export function AutoBuyWait() {
+  return (
+    <section className="card ab fold-card" aria-label="Auto-buy" aria-busy="true">
+      <h2 className="fold-h">
+        <button type="button" className="fold" aria-expanded={false} disabled>
+          <span className="ab-ico"><Repeat size={17} /></span>
+          <span className="fold-name">Auto-buy</span>
+          <ChevronDown size={18} className="fold-chev" aria-hidden />
+        </button>
+      </h2>
+    </section>
+  );
+}
+
 export type PlanRow = { symbol: string; vault: string; auto: string; plan: Plan };
 
 /** Every standing order the account has on, read every thirty seconds. Undefined until the first read. */

@@ -221,11 +221,11 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
           <span className="gd-mark" aria-hidden>{cur ? <ShieldCheck size={30} /> : <Moon size={28} />}</span>
           <b>{cur ? "Checking prices" : "No price"}</b>
         </div>
-        <p className="guard-reason">{cur ? "The market is open." : closedDetail(next, now)}</p>
+        {!cur && <p className="guard-reason">{closedDetail(next, now)}</p>}
         <Acts />
       </div>
       <ul className="gd-checks" aria-label="Checking prices…">
-        <li className={`gd-check ${cur ? "ok" : "off bare"}`}>
+        <li className={`gd-check ${cur ? "ok" : "off"} bare`}>
           <span className="gd-dot" role="img" aria-label={cur ? "Pass" : "Closed"}>{TONE_ICON[cur ? "ok" : "off"]}</span>
           <span className="gd-k">US market</span>
           <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b></span>

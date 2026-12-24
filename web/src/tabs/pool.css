@@ -193,11 +193,11 @@
 .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel { min-height: 224.5px; align-content: start; }
 .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-sk-panel.in { min-height: calc(var(--pl-in-h) + var(--pl-has, 0px)); }
 /* the signed-in panel's measured heights; a position adds its value line and the "New position" row */
-.app[data-tab="pool"] .pl-side > .has { --pl-has: 126.5px; }
-.app[data-tab="pool"] { --pl-in-h: 440.5px; }
-@media (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 444.5px; } }
-@media (max-width: 600px) { .app[data-tab="pool"] { --pl-in-h: 424.5px; } }
-@media (max-width: 600px) and (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 432.5px; } }
+.app[data-tab="pool"] .pl-side > .has { --pl-has: 127px; }
+.app[data-tab="pool"] { --pl-in-h: 409px; }
+@media (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 413px; } }
+@media (max-width: 600px) { .app[data-tab="pool"] { --pl-in-h: 389px; } }
+@media (max-width: 600px) and (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 393px; } }
 .app[data-tab="pool"] .pl-sk .sk-big { width: 60%; height: 26px; border-radius: 12px; }
 .app[data-tab="pool"] .pl-sk .sk-btn { height: 52px; border-radius: 14px; }
 /* without the page skeleton, the app's spinner still holds the page's height so the footer stays put */

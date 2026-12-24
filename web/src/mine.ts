@@ -27,10 +27,27 @@ export async function readMix(owner: string): Promise<MyMix | null> {
 
 // One mix per account, kept for every page that shows it.
 let known: { owner: string; mix: MyMix | null } | null = null;
+// Whose mix has been read from the contract in this visit; a remembered one is shown meanwhile.
+let read: string | null = null;
 const heard = new Set<() => void>();
+// The mix as this device last saw it, so its page opens with its name and stocks in place (a
+// per-viewer hint: the contract's answer replaces it as soon as it is in).
+const HINT = "orbit7.mix";
+function remember(owner: string, mix: MyMix | null) {
+  try { localStorage.setItem(HINT, JSON.stringify({ owner, mix: mix && { name: mix.name, parts: mix.parts.map((x) => [x.p.vault, x.bps]) } })); } catch { /* storage off */ }
+}
+function recall(owner: string): { owner: string; mix: MyMix | null } | null {
+  try {
+    const j = JSON.parse(localStorage.getItem(HINT) ?? "null") as { owner: string; mix: { name: string; parts: [string, number][] } | null } | null;
+    if (!j || j.owner !== owner) return null;
+    return { owner, mix: j.mix && { name: String(j.mix.name), parts: j.mix.parts.flatMap(([vault, bps]) => { const p = SINGLES.find((s) => s.vault === vault); return p ? [{ p, bps: Number(bps) }] : []; }) } };
+  } catch { return null; }
+}
 /** The account's mix as just read, or as just saved. */
 export function noteMix(owner: string, mix: MyMix | null) {
   known = { owner, mix };
+  read = owner;
+  remember(owner, mix);
   heard.forEach((f) => f());
 }
 
@@ -50,7 +67,8 @@ export function useMyMix(owner: string | undefined): { mix: MyMix | null | undef
     heard.add(f);
     return () => { heard.delete(f); };
   }, []);
-  useEffect(() => { if (owner && known?.owner !== owner) void reload(); }, [owner, reload]);
+  useEffect(() => { if (owner && read !== owner) void reload(); }, [owner, reload]);
+  if (owner && known?.owner !== owner) known = recall(owner) ?? known;
   return { mix: owner && known?.owner === owner ? known.mix : undefined, reload };
 }
 

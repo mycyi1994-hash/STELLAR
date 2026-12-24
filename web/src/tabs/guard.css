@@ -258,7 +258,7 @@
 .app[data-tab="guard"] .gd-offline .guard-panels > .card.center.error { width: auto; max-width: none; justify-self: stretch; margin: 0; align-self: stretch; align-content: center; }
 /* loading: the verdict and the live gaps wait at their final heights; the rest is already real */
 .app[data-tab="guard"] .gd-loading .gd-sk { display: grid; gap: 16px; align-content: start; }
-.app[data-tab="guard"] .gd-sk-hero { min-height: 315px; }
+.app[data-tab="guard"] .gd-sk-hero { min-height: 349px; }
 .app[data-tab="guard"] .gd-loading .sk { display: block; height: 14px; border-radius: 999px; }
 .app[data-tab="guard"] .gd-loading .sk-label { width: 140px; }
 .app[data-tab="guard"] .gd-loading .sk-big { width: min(360px, 80%); height: 40px; border-radius: 12px; }
@@ -281,7 +281,7 @@
 
 @media (max-width: 980px) {
   .app[data-tab="guard"] .gd-hero { grid-template-columns: minmax(0, 1fr); gap: 26px; }
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 526px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 509px; }
 }
 @media (max-width: 900px) {
   .app[data-tab="guard"] .gd-hist-wait { height: 231px; }
@@ -306,7 +306,7 @@
 
   .app[data-tab="guard"] .gd-head h1 { font-size: 28px; }
   .app[data-tab="guard"] .gd-head p { font-size: 13px; }
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 486px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 471px; }
   .app[data-tab="guard"] .gd-hist-wait { height: 254px; }
   /* the gaps card: title, then the switch on its own line, both left-aligned */
   .app[data-tab="guard"] .gd-agree .head { flex-direction: column; align-items: flex-start; }
@@ -340,10 +340,10 @@
 }
 /* the plain verdict skeleton (only until the calendar archive is read) at the live hero's height */
 @media (max-width: 414px) {
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 509px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 527px; }
 }
 @media (max-width: 370px) {
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 543px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 536px; }
   .app[data-tab="guard"] .gd-hist-wait { height: 307px; }
 }
 /* phones: a check's name stays on one line and takes the room it needs; its value has the rest and
@@ -375,7 +375,7 @@
 .app[data-tab="guard"] .gd-agree.closed .gap-val { color: var(--muted); }
 /* 320px: the verdict's two actions stack; the plain skeleton keeps that height (after the 370 px rule) */
 @media (max-width: 340px) {
-  .app[data-tab="guard"] .gd-sk-hero { min-height: 610px; }
+  .app[data-tab="guard"] .gd-sk-hero { min-height: 558px; }
 }
 
 /* the refusal's code, as an app receives it */

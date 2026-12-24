@@ -54,7 +54,10 @@ for (const width of [320, 390, 768, 1280]) {
 test("without a network the app says so and keeps the last prices read-only", async ({ page }) => {
   await page.route(/^https:/, (r) => r.abort());
   await page.goto("./#market");
-  await expect(page.locator(".archive-note")).toContainText("Read-only");
+  // The first read is retried quietly for six seconds before the page says it cannot reach the testnet.
+  await expect(page.locator(".archive-note")).toContainText("Testnet unreachable", { timeout: 20_000 });
+  // The stored price is marked as stored, with its time.
+  await expect(page.locator(".mk-asof")).toContainText("offline");
   await page.locator(".stock").first().click();
   await expect(page.locator(".phead")).toContainText("AAPL");
   // The first screen gives no verdict it did not get from the contract.

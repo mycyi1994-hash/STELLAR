@@ -162,8 +162,8 @@
 .app[data-tab="market"] .mk-main > .archive-note button:hover { border-color: var(--accent); background: var(--accent-soft); }
 /* loading: bars in place of the price and change (same line heights, so nothing moves); offline: the
    stored price greyed, its time right under it */
-.app[data-tab="market"] .mk-archive .sk-bar { display: inline-block; width: 3.4em; height: 1em; border-radius: 12px; }
-.app[data-tab="market"] .mk-archive .mk-chg .sk-bar { width: 10em; height: 21px; border-radius: 8px; }
+.app[data-tab="market"] .mk-hero .sk-bar { display: inline-block; width: 3.4em; height: 1em; border-radius: 12px; }
+.app[data-tab="market"] .mk-hero .mk-chg .sk-bar { width: 10em; height: 21px; border-radius: 8px; }
 .app[data-tab="market"] .mk-price.stale { color: var(--muted); }
 .app[data-tab="market"] .mk-asof { justify-self: start; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 700; }
 .app[data-tab="market"] .mk .archive-stocks .stock { grid-template-columns: 42px minmax(0, 1.3fr) minmax(70px, 130px) minmax(108px, auto); }
@@ -292,8 +292,8 @@
 
   /* loading: bars in place of the price and change (same line heights, so nothing moves); offline: the
    stored price greyed, its time right under it */
-.app[data-tab="market"] .mk-archive .sk-bar { display: inline-block; width: 3.4em; height: 1em; border-radius: 12px; }
-.app[data-tab="market"] .mk-archive .mk-chg .sk-bar { width: 10em; height: 21px; border-radius: 8px; }
+.app[data-tab="market"] .mk-hero .sk-bar { display: inline-block; width: 3.4em; height: 1em; border-radius: 12px; }
+.app[data-tab="market"] .mk-hero .mk-chg .sk-bar { width: 10em; height: 21px; border-radius: 8px; }
 .app[data-tab="market"] .mk-price.stale { color: var(--muted); }
 .app[data-tab="market"] .mk-asof { justify-self: start; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 700; }
 .app[data-tab="market"] .mk .archive-stocks .stock { grid-template-columns: 40px minmax(0, 1fr) 64px minmax(92px, auto); }
@@ -313,8 +313,8 @@
   .app[data-tab="market"] .mk .stock { grid-template-columns: 40px minmax(0, 1fr) minmax(84px, auto); }
   /* loading: bars in place of the price and change (same line heights, so nothing moves); offline: the
    stored price greyed, its time right under it */
-.app[data-tab="market"] .mk-archive .sk-bar { display: inline-block; width: 3.4em; height: 1em; border-radius: 12px; }
-.app[data-tab="market"] .mk-archive .mk-chg .sk-bar { width: 10em; height: 21px; border-radius: 8px; }
+.app[data-tab="market"] .mk-hero .sk-bar { display: inline-block; width: 3.4em; height: 1em; border-radius: 12px; }
+.app[data-tab="market"] .mk-hero .mk-chg .sk-bar { width: 10em; height: 21px; border-radius: 8px; }
 .app[data-tab="market"] .mk-price.stale { color: var(--muted); }
 .app[data-tab="market"] .mk-asof { justify-self: start; margin-top: 4px; padding: 3px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 700; }
 .app[data-tab="market"] .mk .archive-stocks .stock { grid-template-columns: 40px minmax(0, 1fr) minmax(84px, auto); }
@@ -429,12 +429,15 @@
 
 /* Loading the first prices: the card stands at the price card's own height (live and read-only
    cards match; touch screens add 8 px of bigger range buttons), so nothing under it moves. */
-.app[data-tab="market"] .mk-hero-wait { --hw: 566px; min-height: calc(var(--hw) + var(--hw-touch, 0px)); }
+.app[data-tab="market"] .mk-hero-wait { --hw: 562px; min-height: calc(var(--hw) + var(--hw-touch, 0px)); }
 @media (pointer: coarse) { .app[data-tab="market"] .mk-hero-wait { --hw-touch: 8px; } }
-@media (max-width: 900px) { .app[data-tab="market"] .mk-hero-wait { --hw: 510px; } }
-@media (max-width: 600px) { .app[data-tab="market"] .mk-hero-wait { --hw: 470px; } }
-@media (max-width: 600px) and (max-height: 740px) { .app[data-tab="market"] .mk-hero-wait { --hw: 424px; } }
-@media (max-width: 355px) { .app[data-tab="market"] .mk-hero-wait { --hw: 442px; } }
+@media (max-width: 900px) { .app[data-tab="market"] .mk-hero-wait { --hw: 490px; } }
+/* a stock's or a basket's name row is its logo's height, 6px over the index's, below the desktop width */
+@media (max-width: 900px) { .app[data-tab="market"] .mk-hero-wait.detail { margin-bottom: 0; min-height: calc(var(--hw) + var(--hw-touch, 0px) + 6px); } }
+/* a phone's controls are already finger-sized: a touch pointer adds nothing there */
+@media (max-width: 600px) { .app[data-tab="market"] .mk-hero-wait { --hw: 458px; --hw-touch: 0px; } }
+@media (max-width: 600px) and (max-height: 740px) { .app[data-tab="market"] .mk-hero-wait { --hw: 426px; } }
+@media (max-width: 355px) { .app[data-tab="market"] .mk-hero-wait { --hw: 426px; } }
 /* Holdings that land after the gate opened keep the side head's height until the first tap. */
 .app[data-tab="market"] .mk-side.locked > :first-child { min-height: var(--side-lock); align-content: start; }
 /* The chart's room while the price history loads (PriceView): same box as the drawn chart. */

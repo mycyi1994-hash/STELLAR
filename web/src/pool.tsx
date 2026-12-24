@@ -4,7 +4,7 @@
 // last reading (marked with its time) or "—" while the network is down.
 import { isClosed, nyTime, reopening, until } from "./marketStatus";
 import { ReactNode, useEffect, useState } from "react";
-import { CalendarClock, Coins, FingerprintPattern, Hourglass, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { CalendarClock, Coins, FingerprintPattern, Hourglass, LoaderCircle, Minus, Plus, TrendingDown } from "lucide-react";
 import { saved, type Account } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
@@ -38,7 +38,7 @@ const asOf = (t: number, now: number) => "As of " + nyTime(t, { date: now - t >=
 /** Down to whole cents (USDC has 7 decimals). */
 const toCents = (x: bigint) => (x / 100_000n) * 100_000n;
 const HAS_LP = "orbit7.lp.has";
-const hasLp = () => { try { return localStorage.getItem(HAS_LP) === "1"; } catch { return false; } };
+const hasLp = (symbol = "sMAG7") => { try { return localStorage.getItem(`${HAS_LP}:${symbol}`) === "1"; } catch { return false; } };
 
 /** What the page shows about the pool: the chain's reading, or the last one saved. */
 type Snap = {
@@ -99,10 +99,9 @@ function PoolBody({ s, now, loading = false, stale = false, symbol = "sMAG7" }: 
         <div className="pl-price">
           <h2 className="pl-title" id="pl-h-price">Unit price</h2>
           <b>{v(pool ? money(price ?? 1, 4) : null, "sk-num")}</b>
-          <span className={`pl-chg${up}`}>{v(pool ? (chg === null ? "First deposit sets $1 a unit" : pctText(chg)) : "No reading on this device", "sk-line")}</span>
+          <span className={`pl-chg${up}`}>{v(pool ? (chg === null ? "\u00a0" : pctText(chg)) : "\u00a0", "sk-line")}</span>
         </div>
         <ul className="pl-why">
-          <li className="up"><TrendingUp size={16} aria-hidden />Earns {FEE} per trade</li>
           <li className="down"><TrendingDown size={16} aria-hidden />Loses when {symbol} rises</li>
         </ul>
       </section>
@@ -151,7 +150,7 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
         <PoolHead status={status} symbol={symbol} />
         <PoolBody s={s} now={now} symbol={symbol} />
       </section>
-      <aside className="side pl-side">{me && !h ? <div className={`card pl-panel pl-loading${hasLp() ? " has" : ""}`} role="status" aria-label="Reading balances"><span className="sk sk-big" /><span className="sk" /><span className="sk" /></div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} /> : (
+      <aside className="side pl-side">{me && !h ? <div className={`card pl-panel pl-loading${hasLp(symbol) ? " has" : ""}`} role="status" aria-label="Reading balances"><span className="sk sk-big" /><span className="sk" /><span className="sk" /></div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} symbol={symbol ?? "sMAG7"} /> : (
         <section className="card onboard pl-panel pl-start" aria-label="Provide liquidity">
           <h2>Deposit USDC</h2>
           {start}
@@ -189,7 +188,7 @@ export function VaultWait({ symbol }: { symbol: string }) {
         <PoolHead status={null} symbol={symbol} />
         <PoolBody s={null} now={Math.floor(Date.now() / 1000)} loading symbol={symbol} />
       </section>
-      <aside className="side pl-side"><div className="card pl-panel pl-sk-panel"><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
+      <aside className="side pl-side"><div className={`card pl-panel pl-sk-panel${saved() ? " in" : ""}${saved() && hasLp(symbol) ? " has" : ""}`}><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
     </div>
   );
 }
@@ -217,10 +216,10 @@ export function PoolSkeleton({ slow = false }: { slow?: boolean }) {
   );
 }
 
-function YourShare({ m, me, h, now, refresh, toast, onChange }: { m: Market; me: Account; h: Holdings; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void }) {
+function YourShare({ m, me, h, now, refresh, toast, onChange, symbol }: { m: Market; me: Account; h: Holdings; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void; symbol: string }) {
   const [amt, setAmt] = useState(String(BUY_DEFAULT));
   const [out, setOut] = useState(false);
-  useEffect(() => { try { if (h.lp > 0n) localStorage.setItem(HAS_LP, "1"); else localStorage.removeItem(HAS_LP); } catch { /* storage blocked */ } }, [h.lp]);
+  useEffect(() => { try { if (h.lp > 0n) localStorage.setItem(`${HAS_LP}:${symbol}`, "1"); else localStorage.removeItem(`${HAS_LP}:${symbol}`); } catch { /* storage blocked */ } }, [h.lp, symbol]);
   const [busy, setBusy] = useState<string | null>(null);
   const pool = m.pool;
   const v = parse7(amt);

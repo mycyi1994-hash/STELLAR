@@ -3,15 +3,15 @@
 // fills the account's own order when its price has arrived (anyone may), and shows the fill.
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Account } from "./account";
-import { Borrow } from "./borrow";
+import { Borrow, BorrowWait } from "./borrow";
 import { Fill, Holdings, type Lend, Loan, Market, explainError, readHoldings, readLoan, readMarket, reader } from "./chain";
 import { BLEND } from "./chain";
 import { Guard, Toast, gapLimit } from "./lib";
 import { isClosed, marketNotice } from "./marketStatus";
 import { BASKETS, PRODUCTS, type Product, lendFor } from "./products";
 import { TokenProvider, tokenOf } from "./token";
-import { StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
-import { AutoBuy, autoVault } from "./autoBuy";
+import { OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
+import { AutoBuy, AutoBuyWait, autoVault } from "./autoBuy";
 
 /** The product's vault, read every ten seconds while its page is open. Null until the first read. */
 export function useProductMarket(p: Product | null): { pm: Market | null; reload: () => Promise<Market | null> } {
@@ -137,7 +137,10 @@ export function ProductTrade(p: {
   product: Product;
   pm: Market | null;
   reload: () => Promise<Market | null>;
-  g: Guard;
+  /** Null until the index's market is read: the ticket waits as this product's own. */
+  g: Guard | null;
+  /** What the waiting ticket's button says (default: connecting). */
+  wait?: string;
   /** Signed in, signed out (null), or a saved account still connecting (undefined). */
   me: Account | null | undefined;
   now: number;
@@ -148,7 +151,7 @@ export function ProductTrade(p: {
   /** The account's dollars changed (an order took or returned them): the app reads its balances again. */
   onChange: () => void;
 }) {
-  const { product, pm, reload, g, me, now, toast, draft, setDraft, start, onChange } = p;
+  const { product, pm, reload, g, me, now, toast, draft, setDraft, start, onChange, wait = "Connecting…" } = p;
   const token = useMemo(() => tokenOf(product), [product]);
   const lend = useMemo(() => lendFor(product), [product]);
   const { loan, reload: reloadLoan } = useProductLoan(me?.address, lend);
@@ -207,20 +210,29 @@ export function ProductTrade(p: {
 
   return (
     <TokenProvider value={token}>
-      {!pm ? (
-        me === null ? <StartPanel nav={0n} components={[]} amt={draft} setAmt={setDraft} wait="Connecting…" start={start} />
-          : <WaitPanel nav={0n} components={[]} amt={draft} setAmt={setDraft} wait="Connecting…" />
+      {!pm || !g ? (
+        me === null ? <StartPanel nav={0n} components={[]} amt={draft} setAmt={setDraft} wait={wait} start={start ?? <OnboardWait wait={wait} />} />
+          : <>
+            <WaitPanel nav={0n} components={[]} amt={draft} setAmt={setDraft} wait={wait} />
+            {autoVault(product.vault) && <AutoBuyWait />}
+            {lend && <BorrowWait symbol={lend.symbol} />}
+          </>
       ) : mine ? (
         <>
           <Trade key={key} m={pm} g={g} me={mine} h={h} now={now} refresh={refresh} toast={toast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} />
           {/* A standing order to buy this basket: ours only, where AutoBuy is deployed for it */}
           {me && autoVault(product.vault) && <AutoBuy me={me} vault={product.vault} symbol={product.symbol} now={now} toast={toast} onChange={refresh} />}
           {/* Borrow against this token on Blend: the card appears once there is some to post, or a loan */}
+          {me && !h && lend && <BorrowWait symbol={lend.symbol} />}
           {me && h && lend && notice && <Borrow me={me} h={h} loan={loan} nav={pm.nav.nav} guard={{ code: isClosed(pm.nav) ? 4 : pm.nav.blocked_by, ...notice }}
             refresh={refresh} reload={reloadLoan} toast={toast} onDone={onChange} lend={lend} />}
         </>
       ) : me === undefined ? (
-        <WaitPanel nav={pm.nav.nav} components={pm.components} amt={draft} setAmt={setDraft} wait="Connecting…" />
+        <>
+          <WaitPanel nav={pm.nav.nav} components={pm.components} amt={draft} setAmt={setDraft} wait="Connecting…" />
+          {autoVault(product.vault) && <AutoBuyWait />}
+          {lend && <BorrowWait symbol={lend.symbol} />}
+        </>
       ) : (
         <StartPanel m={pm} notice={notice} amt={draft} setAmt={setDraft} start={start} />
       )}

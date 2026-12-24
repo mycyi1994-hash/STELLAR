@@ -1,12 +1,14 @@
 // The Market tab while the testnet cannot be read: the same price card and holdings list as the
 // live page, drawn from the last stored prices and marked read-only with their timestamp.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight, RefreshCw, Server, SlidersHorizontal } from "lucide-react";
 import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
 import { money, nyTime, pctText, RANGES, rangePoints, useNarrow, type History, type Range } from "./lib";
 import { NAMES } from "./chain";
 import { holdKind } from "./chartTime";
 import { IndexName, SkipToTrade } from "./MarketIntro";
+import { BASKETS, basketFor } from "./products";
+import { MY } from "./mine";
 import { chartHeight, openStock, stockInHash, useStockRoute } from "./market";
 
 // The app's one stale stamp: "As of Fri 19:45 New York".
@@ -36,8 +38,8 @@ export function Archive({
   const [source, set] = useState<History | null>(null);
   const [failed, fail] = useState(false);
   // The open stock follows the address (#market/AAPL), as on the live page.
-  const [symbol, choose] = useState(() => stockInHash() ?? "");
-  const pickStock = useCallback((s: string | null) => choose(s ?? ""), []);
+  const [symbol, choose] = useState(() => { const s = stockInHash(); return s && s !== MY ? s : ""; });
+  const pickStock = useCallback((s: string | null) => choose(s && s !== MY ? s : ""), []);
   useStockRoute(symbol || null, pickStock);
   useEffect(() => {
     if (history || !histFailed) return;
@@ -47,10 +49,14 @@ export function Archive({
       .catch(() => fail(true));
   }, [history, histFailed]);
   const h = history ?? source;
+  const basket = basketFor(symbol);
+  const narrow = useNarrow();
+  const shortScreen = useNarrow("(max-height: 740px), (max-width: 355px)");
+  const tablet = useNarrow("(min-width: 601px) and (max-width: 900px)");
   if (!h)
     return (
       <>
-      <section className="card center mk-hero-wait" aria-busy={!failed}>
+      <section className={"card center mk-hero-wait" + (symbol ? " detail" : "")} aria-busy={!failed}>
         {failed ? "History unavailable" : "Loading market…"}
         {failed && (
           <button className="chip" onClick={retry}>
@@ -63,7 +69,11 @@ export function Archive({
     );
   const end = h.t0 + h.step * (h.n - 1);
   const time = asOf(end);
-  const rows = Object.keys(h.prices).map((sym) => {
+  // The index's own page (no stock, no basket open): its list is "Inside sMAG7", with shares.
+  const inIndex = !symbol;
+  // The first read is on its way: what it will fill has its place. Unreachable: nothing waits.
+  const waiting = !error || slow;
+  const rows = Object.keys(h.prices).filter((sym) => !basket || basket.components.includes(sym)).map((sym) => {
     const pts = rangePoints(h, h.prices[sym], range, end);
     return { sym, pts, chg: pts.length > 1 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : 0 };
   });
@@ -71,14 +81,37 @@ export function Archive({
     <>
       {/* while the first read runs, the price is a placeholder bar, not a stored number; offline, the
           stored price is greyed with its time right under it */}
-      <ArchivedPrice key={symbol} {...{ h, end, symbol, range, setRange }} choose={pickStock} wait={!error || slow} stale={error && !slow ? time : undefined} />
+      {basket ? (
+        <section className="mk-hero mk-archive" aria-label="Price" aria-busy={waiting}>
+          <div className="phead">
+            <div className="mk-id asset-detail">
+              <button className="mk-back" onClick={() => openStock(null, pickStock)} aria-label="Back to sMAG7" title="Back to sMAG7"><ArrowLeft size={19} /></button>
+              <Badge sym={basket.key} size={44} />
+              <span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>
+            </div>
+            {waiting ? (
+              <div className="market-readout" aria-busy="true" aria-label="Loading price">
+                <div className="mk-price"><span className="sk-bar" /></div>
+                <div className="mk-chg"><span className="sk-bar" /></div>
+              </div>
+            ) : (
+              <div className="market-readout">
+                <div className="mk-price stale">—</div>
+                <div className="mk-chg" aria-hidden style={{ visibility: "hidden" }}>&nbsp;</div>
+              </div>
+            )}
+          </div>
+          <div className={"chart empty" + (waiting ? " wait" : "")} style={{ height: chartHeight(narrow, shortScreen && !tablet, tablet) }} />
+          <div className="time-scale" aria-hidden="true"><div className="ticks" /></div>
+          <div className="mk-chart-foot">{rangeTabs(range, setRange)}</div>
+        </section>
+      ) : <ArchivedPrice key={symbol} {...{ h, end, symbol, range, setRange }} choose={pickStock} wait={!error || slow} stale={error && !slow ? time : undefined} />}
       <div className="mk-status archive-note" role="status">
         <i className="mk-status-ico">
           <Server size={19} />
         </i>
         <span>
           <b>{slow ? "Testnet slow · still trying" : error ? "Testnet unreachable" : "Connecting to testnet"}</b>
-          <span>Read-only · {time}</span>
         </span>
         {error && !slow && (
           <button onClick={retry}>
@@ -87,11 +120,37 @@ export function Archive({
         )}
       </div>
       {children}
-      <section className="mk-sec stocks-wrap" aria-label="Inside sMAG7">
+      {!symbol && waiting && (
+        <section className="mk-sec stocks-wrap" aria-label="Baskets" aria-busy="true">
+          <div className="mk-sec-head">
+            <h2>Baskets</h2>
+          </div>
+          <div className="stocks">
+            {BASKETS.map((b) => (
+              <button key={b.key} data-sym={b.key} className="stock basket" onClick={() => openStock(b.key, pickStock)} aria-label={`${b.title}, ${b.symbol}`}>
+                <Badge sym={b.key} size={40} />
+                <span className="stock-id"><b>{b.symbol}</b></span>
+                <span className="spark" />
+                <span className="stock-px"><b><span className="sk" /></b><small aria-hidden>&nbsp;</small></span>
+              </button>
+            ))}
+            <button className="stock basket mine" disabled aria-hidden>
+              <span className="logo add" style={{ width: 40, height: 40 }}>&nbsp;</span>
+              <span className="stock-id"><b><span className="sk" /></b></span>
+              <span />
+              <span className="stock-px"><ChevronRight size={20} style={{ visibility: "hidden" }} /></span>
+            </button>
+          </div>
+        </section>
+      )}
+      <section className="mk-sec stocks-wrap" aria-label={basket ? `Inside ${basket.title}` : inIndex ? "Inside sMAG7" : "Stocks"}>
         <div className="mk-sec-head">
-          <h2>Inside sMAG7</h2>
+          <h2>{basket ? `Inside ${basket.title}` : inIndex ? "Inside sMAG7" : "Stocks"}</h2>
+          {/* the live list's Customize button, keeping its room */}
+          {(basket || inIndex) && waiting && <button className="mk-tool" disabled aria-hidden style={{ visibility: "hidden" }}><SlidersHorizontal size={16} /> Customize</button>}
         </div>
-        <div className="stocks archive-stocks" aria-label="The seven stocks">
+        {(basket || inIndex) && waiting && <div className="mix mix-wait" aria-hidden><span className="sk" /></div>}
+        <div className={"stocks archive-stocks" + ((basket || inIndex) && waiting ? " has-w" : "")} aria-label="The seven stocks">
           {rows.map(({ sym, pts, chg }) => (
             <button
               className={`stock ${symbol === sym ? "on" : ""}`}
@@ -107,10 +166,11 @@ export function Archive({
               <span className="stock-id">
                 <b>{sym}</b>
               </span>
+              {(basket || inIndex) && waiting && <b className="stock-w" />}
               <Spark values={pts.map((v) => v.v)} up={chg >= 0} h={28} />
               <span className="stock-px">
                 <b>{pts.length ? money(pts[pts.length - 1].v) : "—"}</b>
-                {pts.length > 1 && <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}
+                {pts.length > 1 ? <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small> : <small aria-hidden>&nbsp;</small>}
               </span>
             </button>
           ))}
@@ -165,7 +225,6 @@ function ArchivedPrice({
       <Badge sym={symbol} size={44} />
       <span>
         <h1 className="mk-asset-name" tabIndex={-1}>{NAMES[symbol]} · {symbol}</h1>
-        <small>In sMAG7</small>
       </span>
     </div>
   ) : (

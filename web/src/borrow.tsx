@@ -57,6 +57,30 @@ export const onBlend = (loan: Loan, nav: bigint) => loan.debt >= 100_000n || (lo
 /** One token posted for a loan: how much of it (none for a sum of several) and its worth in dollars (7 decimals). */
 export type Backing = { sym: string; icon?: ReactNode; amount?: bigint; value: bigint };
 
+const LOAN_HINT = "orbit7.loan";
+function noteLoan(symbol: string, on: boolean) {
+  try { if (on) localStorage.setItem(`${LOAN_HINT}:${symbol}`, "1"); else localStorage.removeItem(`${LOAN_HINT}:${symbol}`); } catch { /* storage off */ }
+}
+/** The line of a loan that was there on the last visit, while this visit reads it: closed, nothing to
+ * press. Nothing where there was no loan (a per-viewer hint only). */
+export function BorrowWait({ symbol }: { symbol: string }) {
+  let was = false;
+  try { was = localStorage.getItem(`${LOAN_HINT}:${symbol}`) === "1"; } catch { /* storage off */ }
+  if (!was) return null;
+  return (
+    <div className="card borrow fold-card" aria-busy="true">
+      <h2 className="fold-h">
+        <button type="button" className="fold" aria-expanded={false} disabled>
+          <span className="borrow-ico" aria-hidden><Landmark size={18} /></span>
+          <span className="fold-name">Borrow cash</span>
+          <b className="fold-num"><span className="sk" /></b>
+          <ChevronDown size={18} className="fold-chev" aria-hidden />
+        </button>
+      </h2>
+    </div>
+  );
+}
+
 export function Borrow(p: {
   me: Account;
   h: Holdings;
@@ -89,7 +113,10 @@ export function Borrow(p: {
   const dollar = lend.usdc ?? BLEND.usdc;
   const apr = useRate(lend.pool, dollar);
 
-  if (!loan) return null;
+  // What this card was, noted for the next visit: a loan's line keeps its place while it is read again.
+  const shape = !loan ? undefined : onBlend(loan, nav) ? "loan" : null;
+  useEffect(() => { if (shape !== undefined && !p.open) noteLoan(sym, shape === "loan"); }, [sym, shape, p.open]);
+  if (!loan) return p.open ? null : <BorrowWait symbol={sym} />;
   const posted = onBlend(loan, nav);
 
   const live = loan.price !== null;

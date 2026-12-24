@@ -100,7 +100,8 @@ async function unfold(card: Locator) {
 async function fillAt(page: Page, where: "Instant" | "Index price") {
   await expect(page.locator(".ticket .quote")).toHaveText(/^≈ \d/, { timeout: 30_000 });
   const choice = page.locator(".ticket .route button", { hasText: where });
-  if (where === "Instant") await expect(choice).toBeVisible({ timeout: 30_000 });
+  // The row is always there on sMAG7's ticket; Instant can be pressed once the pool has an answer.
+  if (where === "Instant") await expect(choice).toBeEnabled({ timeout: 30_000 });
   else if (!(await choice.count())) return;
   await choice.click();
   await expect(choice).toHaveAttribute("aria-pressed", "true");
@@ -543,7 +544,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await tab(page, "Trade");
   await page.click('.presets button:has-text("$25")');
   const before = await navInfo();
-  if (await page.locator(".ticket .route button", { hasText: "Instant" }).waitFor({ timeout: 30_000 }).then(() => true, () => false)) {
+  if (await page.locator(".ticket .route button:not([disabled])", { hasText: "Instant" }).waitFor({ timeout: 30_000 }).then(() => true, () => false)) {
     await fillAt(page, "Instant");
     await expect(page.locator(".trade .cta")).toHaveText("Buy $25.00");
     await page.click(".trade .cta");

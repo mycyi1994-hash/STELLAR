@@ -51,7 +51,8 @@ function useHeld(owner: string | undefined, mix: MyMix | null | undefined, settl
 }
 
 export function MyBasket(p: {
-  m: Market; hist: History | null; range: Range; setRange: (r: Range) => void; now: number;
+  /** Null while the market is first read: the page is there, its line and its figures wait. */
+  m: Market | null; hist: History | null; range: Range; setRange: (r: Range) => void; now: number;
   /** Signed in, signed out (null), or a saved account still connecting (undefined). */
   me: Account | null | undefined;
   /** The account's dollars (7 decimals), once read. */
@@ -129,18 +130,19 @@ export function MyBasket(p: {
   const remove = () => me && act("Deleted", (c) => c.clear({ owner: me.address }), () => { noteMix(me.address, null); setDraft(seed(all, all)); setName("My basket"); });
 
   // How this mix did: today's mix at each time's recorded prices, as the change since the range began.
-  const live = new Map(m.components.map((c) => [c.symbol, Number(c.price) / 1e8]));
+  const live = new Map((m?.components ?? []).map((c) => [c.symbol, Number(c.price) / 1e8]));
+  const priced = !!m;
   const inMix = bps ? all.flatMap((s, i) => (bps[i] > 0 ? [{ symbol: s, weight_bps: bps[i] }] : [])) : [];
   const lineKey = inMix.map((c) => `${c.symbol}${c.weight_bps}`).join();
   const minute = now - (now % 60);
   const pts = useMemo(() => {
-    if (!hist || !inMix.length) return [];
+    if (!hist || !inMix.length || !priced) return [];
     const line = basketSeries(hist.prices, inMix.map((c) => c.symbol), inMix.map((c) => c.weight_bps / 1e4), inMix.map((c) => live.get(c.symbol) ?? 0), 100);
     const raw = rangePoints(hist, line.length ? line : undefined, range, minute, 100).filter((q) => Number.isFinite(q.v));
     const first = raw[0]?.v;
     return first ? raw.map((q) => ({ t: q.t, v: (q.v / first - 1) * 100 })) : [];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hist, lineKey, range, minute]);
+  }, [hist, lineKey, range, minute, priced]);
   const hold = hist ? holdKind(pts, hist.sessions, hist.step) : null;
   const shown = hover ?? pts[pts.length - 1] ?? null;
   const height = chartHeight(narrow, shortScreen && !tablet, tablet);
@@ -245,7 +247,7 @@ export function MyBasket(p: {
                 </button>
               ) : me === undefined ? (
                 <button className="cta" disabled><LoaderCircle className="spin-ico" size={20} /> Connecting…</button>
-              ) : <div className="onboard">{start}</div>}
+              ) : <div className="onboard">{start ?? <button className="cta" disabled><LoaderCircle className="spin-ico" size={20} /> Connecting…</button>}</div>}
             </div>
             {mix && me && (
               <div className="mx-more">
@@ -321,7 +323,7 @@ function MixTicket({ me, mix, held, worth, cash, busy, act }: {
       )}
       <dl className="panel-kv trade-kv">
         <div><dt>Fee ({(Number(FEE_BPS) / 100).toFixed(2)}%)</dt><dd>{err ? "—" : usd7(fee)}</dd></div>
-        {side === "buy" && cash !== undefined && <div><dt>Cash</dt><dd className="hold-total">{usd7(cash)}</dd></div>}
+        {side === "buy" && me !== null && <div><dt>Cash</dt><dd className="hold-total">{cash !== undefined ? usd7(cash) : <span className="sk" />}</dd></div>}
       </dl>
       {open.length > 0 && (
         <div className="mx-open" role="status" aria-label={`${open.length} of ${mix.parts.length} orders waiting for their price`}>

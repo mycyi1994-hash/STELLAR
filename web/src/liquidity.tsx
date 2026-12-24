@@ -2,7 +2,7 @@
 // chart shows every bin as a block. Simple lays an amount out evenly over two percent each side of
 // the price; Pro chooses the range and the shape. Everything shown is read from the pool contract.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { FingerprintPattern, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { FingerprintPattern, LoaderCircle, Minus, Plus, TrendingDown } from "lucide-react";
 import deployed from "../../deployments/pool-testnet.json";
 import { BINPOOL } from "./chain";
 import type { Account } from "./account";
@@ -168,7 +168,6 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
             <b>{r ? `$${dollars(r.info.price).toFixed(2)}` : down ? "–" : <span className="sk sk-big" />}</b>
           </div>
           <ul className="pl-why">
-            <li className="up"><i aria-hidden><TrendingUp size={16} /></i><span>Earns <b>{FEE}</b> of every swap</span></li>
             <li className="down"><i aria-hidden><TrendingDown size={16} /></i><span>Sells as the price rises, buys as it falls</span></li>
           </ul>
         </section>

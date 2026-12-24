@@ -2,10 +2,10 @@
 // against sMAG7 and every other token, and earn what borrowers pay. One asset in, the same asset
 // out with interest; withdrawals are open while the pool has dollars that are not lent out.
 import { ReactNode, useCallback, useEffect, useState } from "react";
-import { Landmark, LoaderCircle, Minus, Plus } from "lucide-react";
+import { LoaderCircle, Minus, Plus } from "lucide-react";
 import blend from "../../deployments/blend-testnet.json";
 import type { Account } from "./account";
-import { DEPLOY, Holdings, contractUrl, explainError, parse7, reader, txUrl, usd7 } from "./chain";
+import { DEPLOY, Holdings, explainError, parse7, reader, txUrl, usd7 } from "./chain";
 import { EarnHead } from "./EarnNav";
 import type { Toast } from "./lib";
 import { type BlendReserve, aprText, borrowApr } from "./portfolioModel";
@@ -112,9 +112,6 @@ export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; 
             <h2 className="pl-title">Earning now</h2>
             <b>{lent ? aprText(lent.apr) : <span className="sk sk-big" />}</b>
           </div>
-          <ul className="pl-why">
-            <li className="up"><Landmark size={16} aria-hidden /><a href={contractUrl(CASH.pool)} target="_blank" rel="noreferrer">A Blend pool holds it</a></li>
-          </ul>
         </section>
         <dl className="pl-stats" aria-label="The pool's dollars">
           <div><dt>Supplied</dt><dd>{lent ? usd7(lent.supplied) : none}</dd></div>

@@ -15,12 +15,12 @@ import { REPO } from "./Evidence";
 import { GuardNotice } from "./MarketIntro";
 import { intentAmount, peekIntent } from "./handover";
 import { readBuyPreset } from "./buyPreset";
-import { PriceView, Stocks } from "./market";
+import { PriceView, Stocks, stockInHash } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
 import { EarnHub, MAIN_KEY, ProductVault } from "./earn";
-import { AutoBuy } from "./autoBuy";
+import { AutoBuy, AutoBuyWait } from "./autoBuy";
 import { LendTab } from "./lend";
 import { PRODUCTS } from "./products";
 import { basketFor, productFor } from "./products";
@@ -122,7 +122,9 @@ export function App() {
   const [hist, setHist] = useState<History | null>(null);
   const [histFailed, setHistFailed] = useState(false);
   const [range, setRange] = useState<Range>("1W");
-  const [focus, setFocus] = useState<string | null>(null);
+  // The stock or basket the address opens, from the first paint: its own ticket and its own name
+  // wait for the market, not the index's.
+  const [focus, setFocus] = useState<string | null>(stockInHash);
   const [toast, setToast] = useState<Toast>(null);
   // A pointer or focus on the toast holds it until it leaves (WCAG 2.2.1), then the full time runs again.
   const [toastHold, setToastHold] = useState(false);
@@ -348,6 +350,9 @@ export function App() {
   const g = m && !offline ? guard(m) : null;
   // Earn's pages other than sMAG7's own vault read what they show themselves. They do not wait for
   // sMAG7's market, so the page asked for is the page drawn, from the first paint.
+  // One's own basket opens as its own page while the market is first read; only a market that
+  // cannot be reached sends it to the stored page.
+  const myOpen = !!(m && g) || !mErr || mSlow;
   const earnOwn = tab === "pool" && earn !== `vault:${MAIN_KEY}`;
   const earnFirst = earnOwn && !m && (!mErr || mSlow);
   const forget = () => {
@@ -403,12 +408,12 @@ export function App() {
       </header>
 
       {tab === "build" && <Boundary area="build"><Suspense fallback={<Skeleton page />}><Build /></Suspense></Boundary>}
-      {tab === "market" && focus === MY && m && g && (
+      {tab === "market" && focus === MY && myOpen && (
         <main className="view mk">
-          <MyBasket m={m} hist={hist} range={range} setRange={setRange} now={now} me={me} cash={h?.usd} toast={setToast} start={onboard} setFocus={setFocus} onChange={refresh} />
+          <MyBasket m={m && g ? m : null} hist={hist} range={range} setRange={setRange} now={now} me={me} cash={h?.usd} toast={setToast} start={onboard} setFocus={setFocus} onChange={refresh} />
         </main>
       )}
-      {tab === "market" && !(focus === MY && m && g) && (
+      {tab === "market" && !(focus === MY && myOpen) && (
         <main className="view mk" data-gate={sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "" : undefined}>
           <div className="mk-main">
             {m && g ? <>
@@ -420,13 +425,17 @@ export function App() {
             </>}
           </div>
           <aside className={"mk-side" + (sideLock ? " locked" : "")} ref={sideRef} style={sideLock ? { ["--side-lock" as string]: `${sideLock}px` } : undefined}>
-            {m && g && product ? <ProductTrade key={product.key} product={product} pm={pm} reload={reloadProduct} g={g} me={me} now={now} toast={setToast} draft={draft} setDraft={setDraft} start={onboard} onChange={refresh} /> :
-              m && g ? (me ? <>{trade}<AutoBuy me={me} vault={DEPLOY.contracts.vault} symbol="sMAG7" now={now} toast={setToast} onChange={refresh} /></> : me === undefined ? <WaitPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} wait="Connecting…" /> : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
+            {product ? <ProductTrade key={product.key} product={product} pm={m && g ? pm : null} reload={reloadProduct} g={g} me={me} now={now} toast={setToast} draft={draft} setDraft={setDraft} start={onboard} onChange={refresh}
+                wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} /> :
+              m && g ? (me ? <>{trade}<AutoBuy me={me} vault={DEPLOY.contracts.vault} symbol="sMAG7" now={now} toast={setToast} onChange={refresh} /></> : me === undefined ? <><WaitPanel nav={m.nav.nav} components={m.components} amt={draft} setAmt={setDraft} wait="Connecting…" /><AutoBuyWait /></> : <StartPanel m={m} notice={notice} amt={draft} setAmt={setDraft} start={onboard} />) :
               me !== null ? (
                 // signed in (or a saved account still connecting): the ticket keeps its place on the
                 // stored price, so nothing jumps when the market arrives and no second yellow button shows
-                <WaitPanel nav={m ? m.nav.nav : BigInt(Math.round((hist?.nav.at(-1) ?? 0) * 1e8))} components={m?.components ?? archived(hist)}
-                  amt={draft} setAmt={setDraft} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />
+                <>
+                  <WaitPanel nav={m ? m.nav.nav : BigInt(Math.round((hist?.nav.at(-1) ?? 0) * 1e8))} components={m?.components ?? archived(hist)}
+                    amt={draft} setAmt={setDraft} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />
+                  <AutoBuyWait />
+                </>
               ) :
               <StartPanel nav={m ? m.nav.nav : BigInt(Math.round((hist?.nav.at(-1) ?? 0) * 1e8))} components={m?.components ?? archived(hist)} amt={draft} setAmt={setDraft}
                 wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"}

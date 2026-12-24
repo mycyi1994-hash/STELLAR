@@ -140,23 +140,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
       <ArrowLeft size={19} />
     </button>
   );
-  // A basket whose vault has not answered yet: its name, and the chart's room kept.
-  if (basket && (!pm || !pts.length)) return (
-    <section className="mk-hero" aria-label="Price" aria-busy="true">
-      <SkipToTrade />
-      <div className="mk-id asset-detail">{back}<Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
-      <div className="market-readout"><div className="mk-price">&nbsp;</div></div>
-      <div className="chart empty wait" style={{ height: chartHeight(narrow, shortScreen && !tablet, tablet) }} />
-      <div className="time-scale" aria-hidden="true"><div className="ticks" /></div>
-    </section>
-  );
-  // The change is always the selected range's own, first point to last, so it matches the line. A
-  // range that starts before the launch rests on rebuilt prices, and says "estimated".
-  const first = pts[0].v;
-  const shown = hover ?? pts[pts.length - 1];
-  const diff = shown.v - first;
-  const pct = first ? (diff / first) * 100 : 0;
-  const up = pts[pts.length - 1].v - first >= 0;
   const ranges = (
     <div className="mk-ranges" role="tablist" aria-label="Price range">
       {(Object.keys(RANGES) as Range[]).map((r) => (
@@ -166,6 +149,27 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
       ))}
     </div>
   );
+  // A basket whose vault has not answered yet: the page it will be, a placeholder for each figure.
+  if (basket && (!pm || !pts.length)) return (
+    <section className="mk-hero" aria-label="Price" aria-busy="true">
+      <SkipToTrade />
+      <div className="mk-id asset-detail">{back}<Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
+      <div className="market-readout" aria-busy="true" aria-label="Loading price">
+        <div className="mk-price"><span className="sk-bar" /></div>
+        <div className="mk-chg"><span className="sk-bar" /></div>
+      </div>
+      <div className="chart empty wait" style={{ height: chartHeight(narrow, shortScreen && !tablet, tablet) }} />
+      <div className="time-scale" aria-hidden="true"><div className="ticks" /></div>
+      <div className="mk-chart-foot">{ranges}</div>
+    </section>
+  );
+  // The change is always the selected range's own, first point to last, so it matches the line. A
+  // range that starts before the launch rests on rebuilt prices, and says "estimated".
+  const first = pts[0].v;
+  const shown = hover ?? pts[pts.length - 1];
+  const diff = shown.v - first;
+  const pct = first ? (diff / first) * 100 : 0;
+  const up = pts[pts.length - 1].v - first >= 0;
   return (
     <section className="mk-hero" aria-label="Price">
       <SkipToTrade />
@@ -271,8 +275,8 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
               </span>
               <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />
               <span className="stock-px">
-                <b>{bm ? `$${fmt(bm.nav.nav, 8)}` : "—"}</b>
-                {chg !== null && <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}
+                <b>{bm ? `$${fmt(bm.nav.nav, 8)}` : <span className="sk" />}</b>
+                {chg !== null ? <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small> : <small aria-hidden>&nbsp;</small>}
               </span>
             </button>
           ))}
@@ -291,10 +295,11 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     <section className="mk-sec stocks-wrap" aria-label={open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside sMAG7"}>
       <div className="mk-sec-head">
         <h2>{open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside sMAG7"}</h2>
-        {held && <button className="mk-tool" onClick={() => { startFrom(held.map((c) => c.symbol)); pick(MY); }}><SlidersHorizontal size={16} /> Customize</button>}
+        {held ? <button className="mk-tool" onClick={() => { startFrom(held.map((c) => c.symbol)); pick(MY); }}><SlidersHorizontal size={16} /> Customize</button>
+          : open && <button className="mk-tool" disabled aria-hidden style={{ visibility: "hidden" }}><SlidersHorizontal size={16} /> Customize</button>}
       </div>
-      {held && <Mix parts={held} />}
-      <div className={"stocks" + (held ? " has-w" : "")}>
+      {held ? <Mix parts={held} /> : open && <div className="mix mix-wait" aria-hidden><span className="sk" /></div>}
+      <div className={"stocks" + (held || open ? " has-w" : "")}>
         {rows.map(({ c, pts, chg, hold }) => (
           <button key={c.symbol} data-sym={c.symbol} className={`stock ${focus === c.symbol ? "on" : ""}`} onClick={() => pick(c.symbol)} aria-pressed={focus === c.symbol}
             aria-label={`${NAMES[c.symbol]}, ${c.symbol}, $${fmt(c.price, 8)}${chg === null ? "" : `, ${pctText(chg)} ${period}`}${share.has(c.symbol) ? `, ${(share.get(c.symbol)! / 100).toFixed(2)}% of ${inside}` : ""}`}>
@@ -302,11 +307,11 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
             <span className="stock-id">
               <b>{c.symbol}</b>
             </span>
-            {held && <b className="stock-w">{share.has(c.symbol) ? `${(share.get(c.symbol)! / 100).toFixed(2)}%` : ""}</b>}
+            {(held || open) && <b className="stock-w">{share.has(c.symbol) ? `${(share.get(c.symbol)! / 100).toFixed(2)}%` : ""}</b>}
             <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />
             <span className="stock-px">
               <b>${fmt(c.price, 8)}</b>
-              {chg !== null && <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}
+              {chg !== null ? <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small> : <small aria-hidden>&nbsp;</small>}
             </span>
           </button>
         ))}

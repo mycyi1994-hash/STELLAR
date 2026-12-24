@@ -125,6 +125,8 @@ type TicketProps = {
   lead?: ReactNode;
   /** False when only the price is known (no market state): the state line is left out, not guessed. */
   known?: boolean;
+  /** An account is there but not handed over yet (still connecting): the rows of a signed-in ticket keep their places. */
+  signed?: boolean;
   /** Signed in but not ready (no market read, or balances still loading): the ticket keeps its shape
    * and its button says why it waits ("Connecting…"). */
   wait?: string;
@@ -190,7 +192,7 @@ export function RefundCard({ amount, busy, disabled, collect }: { amount: bigint
 
 /** One trade panel for everyone: the same head, amount, presets, quote and split. Signed out, only the
  * button changes (account creation instead of Buy). */
-function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, start, lead, known = true, wait }: TicketProps) {
+function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, start, lead, known = true, wait, signed = false }: TicketProps) {
   const tk = useToken();
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [pct, setPct] = useState(100);
@@ -241,12 +243,14 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   const poolFee = !pq ? null : side === "buy" ? pq.fee : sellShares > pq.fee ? (pq.out * pq.fee) / (sellShares - pq.fee) : 0n;
   const feeNow = instant ? poolFee : vaultFee;
   const feePct = instant && pq ? (Number((pq.fee * 100_000n) / (side === "buy" ? usdIn || 1n : sellShares || 1n)) / 1000).toFixed(2) : (DEPLOY.config.fee_bps / 100).toFixed(2);
-  const routeRow = pq && (
+  // On the index's ticket the row is there from the first paint, so the button under it never
+  // moves. Instant cannot be chosen while the pool has no answer for this order.
+  const routeRow = tk.main && (
     <div className="route-row">
       <dt>Fill</dt>
       <dd>
         <span className="route" role="group" aria-label="Where the order fills">
-          <button type="button" aria-pressed={instant} className={instant ? "on" : ""} onClick={() => setPick("pool")}>Instant</button>
+          <button type="button" aria-pressed={instant} className={instant ? "on" : ""} disabled={!pq} onClick={() => setPick("pool")}>Instant</button>
           <button type="button" aria-pressed={!instant} className={!instant ? "on" : ""} onClick={() => setPick("vault")}>Index price</button>
         </span>
       </dd>
@@ -316,12 +320,14 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
                 </button>
               ))}
             </div>
-            {m.components.length > 1 && <Split components={m.components} usd={buyBad || usdIn <= 0n ? null : usdIn - (feeNow ?? 0n)} />}
+            {/* With the shares read, the dollars each stock gets; before that, the stocks and a place for each figure. */}
+            {m.components.length > 1 && m.components.some((c) => c.weight_bps > 0) ? <Split components={m.components} usd={buyBad || usdIn <= 0n ? null : usdIn - (feeNow ?? 0n)} />
+              : tk.parts.length > 1 ? <Split components={tk.parts.map((symbol) => ({ symbol, weight_bps: 1 }))} usd={null} wait /> : null}
             <dl className="panel-kv trade-kv">
               {routeRow}
               <div><dt>Fee ({feePct}%)</dt><dd>{buyErr || feeNow == null ? "—" : usd7(feeNow)}</dd></div>
               {/* The cash there is to buy with, as the sell side says what is held. */}
-              {h && <div><dt>Cash</dt><dd className="hold-total">{usd7(h.usd)}</dd></div>}
+              {(me || signed) && <div><dt>Cash</dt><dd className="hold-total">{h ? usd7(h.usd) : <span className="sk" />}</dd></div>}
             </dl>
           </>
         ) : (
@@ -337,7 +343,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
             </div>
             <dl className="panel-kv trade-kv">
               <div><dt>You hold</dt><dd>{fmt(shares, 7, 4)} {tk.symbol}</dd></div>
-              {sellShares > 0n && routeRow}
+              {routeRow}
               <div><dt>Fee ({feePct}%)</dt><dd>{sellShares > 0n && feeNow != null ? usd7(feeNow) : "—"}</dd></div>
             </dl>
           </>
@@ -496,7 +502,7 @@ export function WaitPanel(p: { nav: bigint; components: Market["components"]; am
   const tk = useToken();
   if (tk.main && hadOrder()) return <OrderWait wait={p.wait} />;
   const m = { nav: { nav: p.nav, live: true } as Market["nav"], components: p.components };
-  return <Ticket m={m} notice={null} amt={p.amt} setAmt={p.setAmt} known={false} wait={p.wait} />;
+  return <Ticket m={m} notice={null} amt={p.amt} setAmt={p.setAmt} known={false} wait={p.wait} signed />;
 }
 
 export function StartPanel(p: {
@@ -521,8 +527,9 @@ export function OnboardWait({ wait, offline = false }: { wait: string; offline?:
     return (
       <div className="onboard-inline">
         <a className="cta" href="#demo"><Play size={16} fill="currentColor" /> Try with $1,000</a>
-        <div className="alt-accounts"><span className="muted small">Simulation · No wallet needed</span></div>
-        <small className="onboard-note" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</small>
+        <div className="alt-accounts" aria-hidden="true" style={{ visibility: "hidden" }}>
+          <button className="link" tabIndex={-1} disabled><Wallet size={15} /> Wallet</button>
+        </div>
       </div>
     );
   return (
@@ -531,7 +538,6 @@ export function OnboardWait({ wait, offline = false }: { wait: string; offline?:
       <div className="alt-accounts" aria-hidden="true" style={{ visibility: "hidden" }}>
         <button className="link" tabIndex={-1} disabled><Wallet size={15} /> Wallet</button>
       </div>
-      <small className="onboard-note" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</small>
     </div>
   );
 }
