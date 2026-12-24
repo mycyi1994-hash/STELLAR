@@ -103,7 +103,7 @@ body {
 }
 .ranges button {
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 13px;
   padding: 7px 14px;
 }
 .ranges button.on {
@@ -224,7 +224,7 @@ body {
   padding-bottom: 20px;
 }
 .demo-totals span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
 }
 .demo-totals b {
@@ -289,7 +289,7 @@ body {
     height: 30px;
   }
   .market .muted.small {
-    font-size: 11px;
+    font-size: 13px;
   }
   .phead {
     grid-template-columns: 1fr;
@@ -302,7 +302,7 @@ body {
 .time-scale {
   font-weight: 600;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   margin-top: -9px;
 }
 .time-scale div {
@@ -325,7 +325,7 @@ body {
 .time-scale small {
   display: block;
   margin-top: 9px;
-  font-size: 11px;
+  font-size: 13px;
 }
 .grid .light {
   padding: 0 5px;
@@ -356,7 +356,7 @@ body {
     display: none;
   }
   .time-scale small {
-    font-size: 10px;
+    font-size: 13px;
   }
   .ranges button {
     padding: 9px 12px;

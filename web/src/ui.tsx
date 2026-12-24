@@ -1,6 +1,6 @@
 // Small shared pieces: account chip, sheet, progress track, countdown ring.
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { Check, Copy, ExternalLink, FingerprintPattern, Info, KeyRound, LoaderCircle, LogOut, RefreshCw, Wallet, X } from "lucide-react";
+import { Check, ChevronDown, Copy, ExternalLink, FingerprintPattern, Info, KeyRound, LoaderCircle, LogOut, RefreshCw, Wallet, X } from "lucide-react";
 import type { Account } from "./account";
 import { short } from "./lib";
 
@@ -113,12 +113,13 @@ export function AccountChip({ me, onForget }: { me: Account; onForget: () => voi
     }}>
       <button className="addr" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account">
         <Avatar addr={me.address} />
-        {me.kind === "passkey" ? <FingerprintPattern size={15} /> : me.kind === "wallet" ? <Wallet size={15} /> : <KeyRound size={15} />}
+        <span className="addr-text mono">{short(me.address)}</span>
+        <ChevronDown size={15} aria-hidden />
       </button>
       {open && (
         <div className="menu">
           <div className="menu-row mono">
-            <Avatar addr={me.address} size={20} /> {short(me.address)}
+            {me.kind === "passkey" ? <FingerprintPattern size={16} /> : me.kind === "wallet" ? <Wallet size={16} /> : <KeyRound size={16} />} {short(me.address)}
             <CopyButton text={me.address} label="Copy address" />
           </div>
           <a className="menu-row" href={explorerOf(me.address)} target="_blank" rel="noreferrer">

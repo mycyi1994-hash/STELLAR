@@ -31,7 +31,7 @@ Nobody has to be trusted to: the calls move dollars only by an allowance the own
 
 ## In the app
 
-sMAG7's page and each basket's have an **Auto-buy** card under the ticket: the amount, how often, how many times, and optionally the highest price to buy at. How many times follows how often (a day: 7, 30 or 90; a week: 4, 12 or 24; a month: 3 or 6), so no order outlasts its allowance. Once started it shows when the next buy is, how many are left, and what it has bought and spent so far, with a button to stop.
+sMAG7's page and each basket's have an **Auto-buy** line under the ticket, which opens when pressed: the amount, how often, how many times, and optionally the highest price to buy at. How many times follows how often (a day: 7, 30 or 90; a week: 4, 12 or 24; a month: 3 or 6), so no order outlasts its allowance. Once started it shows when the next buy is, how many are left, and what it has bought and spent so far, with a button to stop.
 
 ## Reviewed
 

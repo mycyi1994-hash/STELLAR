@@ -3,9 +3,9 @@
 // the prices, so Blend then lends nothing against sMAG7. The Portfolio page reads the position (with
 // the balances, so its total is right on first paint) and passes it in.
 import { ReactNode, useEffect, useState } from "react";
-import { ExternalLink, FingerprintPattern, Landmark, LoaderCircle, ShieldOff, Undo2 } from "lucide-react";
+import { ChevronDown, ExternalLink, FingerprintPattern, Landmark, LoaderCircle, ShieldOff, Undo2 } from "lucide-react";
 import type { Account } from "./account";
-import { BLEND, Holdings, type Lend, Loan, MAIN_LEND, contractUrl, explainError, reader, txUrl, usd7 } from "./chain";
+import { BLEND, Holdings, type Lend, Loan, MAIN_LEND, contractUrl, explainError, fmt, reader, txUrl, usd7 } from "./chain";
 import { BlendReserve, aprText, borrowApr, repayPlan } from "./portfolioModel";
 import ERRORS from "./guardErrors";
 import type { Toast } from "./lib";
@@ -54,6 +54,9 @@ function Rate({ apr }: { apr: number | null | undefined }): ReactNode {
  * leaves a sliver of each (interest accrues every second); that is not a loan to show. */
 export const onBlend = (loan: Loan, nav: bigint) => loan.debt >= 100_000n || (loan.collateral * (loan.price ?? nav)) / P8 >= 1_000_000n;
 
+/** One token posted for a loan: how much of it (none for a sum of several) and its worth in dollars (7 decimals). */
+export type Backing = { sym: string; icon?: ReactNode; amount?: bigint; value: bigint };
+
 export function Borrow(p: {
   me: Account;
   h: Holdings;
@@ -72,10 +75,16 @@ export function Borrow(p: {
   /** A pool that takes no new loans from the app: what is owed on it is repaid and what is posted
    *  taken back, nothing more. */
   closing?: boolean;
+  /** Everything posted on the pool, token by token, where the caller has read it: the loan is one
+   *  debt backed by all of it. Without it the card lists this token alone. */
+  backing?: Backing[];
+  /** Open from the start: the Portfolio, where the loan is looked after. Elsewhere it opens when asked. */
+  open?: boolean;
 }) {
   const { me, h, loan, nav, guard, refresh, reload, toast, onDone, lend = MAIN_LEND, closing = false } = p;
   const sym = lend.symbol;
   const [busy, setBusy] = useState<"borrow" | "repay" | null>(null);
+  const [open, setOpen] = useState(!!p.open);
   // The dollar this pool lends: Blend's own test USDC, or the app's, which is cash in the account.
   const dollar = lend.usdc ?? BLEND.usdc;
   const apr = useRate(lend.pool, dollar);
@@ -104,6 +113,7 @@ export function Borrow(p: {
       const args = { from: me.address, spender: me.address, to: me.address, requests };
       const hash = await me.send(async (w) => withPrices(w, me.address, prices, lend.pool === BLEND.pool ? w.pool : await w.at(lend.pool), lend.pool, "submit", args));
       toast({ kind: "ok", text: done, href: txUrl(hash) });
+      setOpen(true);
       await Promise.all([refresh(), reload()]);
       onDone();
     } catch (e) {
@@ -168,18 +178,31 @@ export function Borrow(p: {
     );
 
   const pct = Math.round(used * 100);
+  const behind: Backing[] = p.backing ?? [
+    ...(loan.collateral > 0n ? [{ sym, amount: loan.collateral, value: postedValue }] : []),
+    ...(loan.others > 0n ? [{ sym: "Other tokens", value: loan.others }] : []),
+  ];
   return (
-    <div className={`card borrow ${loan.debt >= 100_000n ? "has-debt" : ""}`}>
-      {head}
+    <div className={`card borrow fold-card ${loan.debt >= 100_000n ? "has-debt" : ""}${open ? " open" : ""}`}>
+      <h2 className="fold-h">
+        <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="borrow-ico" aria-hidden><Landmark size={18} /></span>
+          <span className="fold-name">Borrow cash</span>
+          <b className="fold-num">{usd7(loan.debt)}</b>
+          <ChevronDown size={18} className="fold-chev" aria-hidden />
+        </button>
+      </h2>
+      {open && <>
+      <ul className="borrow-back" aria-label="Posted for the loan">
+        {behind.map((x) => (
+          <li key={x.sym}>
+            {x.icon}
+            <b>{x.amount === undefined ? x.sym : `${fmt(x.amount, 7, 4)} ${x.sym}`}</b>
+            <span>{usd7(x.value)}</span>
+          </li>
+        ))}
+      </ul>
       <dl className="borrow-nums">
-        <div>
-          <dt>Owed</dt>
-          <dd>{usd7(loan.debt)}</dd>
-        </div>
-        <div>
-          <dt>{topUp ? `All your ${sym}` : `${sym} locked`}</dt>
-          <dd>{usd7(topUp ? mineValue : postedValue)}</dd>
-        </div>
         <div>
           <dt>Limit</dt>
           <dd>{usd7(max)}</dd>
@@ -203,6 +226,7 @@ export function Borrow(p: {
           {busy === "repay" ? <LoaderCircle className="spin-ico" size={18} /> : <><Undo2 size={18} /> {loan.debt >= 100_000n ? "Repay" : `Take ${sym} back`}</>}
         </button>
       </div>
+      </>}
     </div>
   );
 }

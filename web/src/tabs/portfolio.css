@@ -42,7 +42,7 @@
 
 /* ---------- balance ---------- */
 .app[data-tab="portfolio"] .portfolio-grid > .main > .worth { display: grid; gap: 22px;
-  background: radial-gradient(90% 120% at 100% 0%, var(--glow), transparent 60%), var(--panel); }
+  background: var(--panel); }
 .app[data-tab="portfolio"] .worth-num { display: grid; gap: 8px; justify-items: start; min-width: 0; }
 .app[data-tab="portfolio"] .worth-label { margin: 0; color: var(--muted); font-size: var(--t-label); font-weight: 600; line-height: inherit; letter-spacing: inherit; }
 .app[data-tab="portfolio"] .worth-num > b { font-size: 56px; font-weight: 800; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
@@ -104,7 +104,6 @@
 .app[data-tab="portfolio"] .pf-presets .pf-preset { border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: border-color .15s, background .15s; }
 .app[data-tab="portfolio"] .pf-presets .pf-preset:hover { border-color: var(--accent); background: var(--accent-soft); }
 /* the default amount is marked, not filled: the page keeps one yellow action (Buy, in the balance card) */
-.app[data-tab="portfolio"] .pf-presets .pf-preset.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
 
 /* ---------- holdings: the seven stocks inside your sMAG7 ---------- */
 .app[data-tab="portfolio"] .under-total { color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -124,7 +123,7 @@
 /* ---------- activity: one row per trade; the whole row opens the transaction ---------- */
 .app[data-tab="portfolio"] .acts-card .icon-btn { border-color: var(--line); background: var(--panel); }
 .app[data-tab="portfolio"] .act-day + .act-day { margin-top: 10px; }
-.app[data-tab="portfolio"] .act-day h3 { margin: 0; padding: 8px 0 4px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.app[data-tab="portfolio"] .act-day h3 { margin: 0; padding: 8px 0 4px; color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
 .app[data-tab="portfolio"] .acts { gap: 0; }
 .app[data-tab="portfolio"] .acts li { display: block; padding: 0; border-bottom: 1px solid var(--hair); }
 .app[data-tab="portfolio"] .acts li:last-child { border-bottom: 0; }
@@ -165,7 +164,7 @@
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); flex: none;
   color: var(--purple); background: color-mix(in srgb, var(--purple) 12%, transparent); }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-title { flex: 1; margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow .tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-color: var(--line); background: var(--panel); font-size: 12px; font-weight: 700; }
+.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow .tag { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-color: var(--line); background: var(--panel); font-size: 13px; font-weight: 700; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-line { margin: -6px 0 0; font-size: 15px; font-weight: 500; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums > div { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); min-width: 0; }
@@ -220,10 +219,7 @@
   box-shadow: var(--pop-shadow); max-height: calc(100dvh - 32px); overflow: auto; animation: pf-pop .18s ease-out; }
 .app[data-tab="portfolio"] .pf-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .app[data-tab="portfolio"] .pf-sheet-head h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-.app[data-tab="portfolio"] .pf-sheet .seg { margin: 0; padding: 4px; border-radius: 14px; background: var(--panel-2); }
 .app[data-tab="portfolio"] .pf-sheet .seg button { min-height: 36px; padding: 6px 9px; border-radius: 10px; font-size: 16px; font-weight: 700; color: var(--muted); }
-.app[data-tab="portfolio"] .pf-sheet .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f; }
-:root:not([data-theme="light"]) .app[data-tab="portfolio"] .pf-sheet .seg button.on { background: var(--seg-on, #2a303a); }
 .app[data-tab="portfolio"] .receive { display: flex; align-items: center; gap: 18px; padding: 0; }
 .app[data-tab="portfolio"] .receive.big { display: grid; justify-items: center; gap: 16px; text-align: center; }
 .app[data-tab="portfolio"] .receive.big .receive-id { justify-items: center; }
@@ -235,7 +231,7 @@
 .app[data-tab="portfolio"] .send .field, .app[data-tab="portfolio"] .send .amount { border-radius: 14px; margin: 0; }
 .app[data-tab="portfolio"] .send .field input { font-size: 14px; font-weight: 500; }
 .app[data-tab="portfolio"] .send .amount.sm { font-size: 20px; font-weight: 800; }
-.app[data-tab="portfolio"] .send .chip.in { font-size: 12px; font-weight: 700; }
+.app[data-tab="portfolio"] .send .chip.in { font-size: 13px; font-weight: 700; }
 .app[data-tab="portfolio"] .send .cta { min-height: 50px; border-radius: 14px; font-size: 16px; font-weight: 700; }
 @keyframes pf-pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
 @keyframes pf-up { from { transform: translateY(100%); } }
@@ -351,12 +347,12 @@
   /* actions: four round buttons with the label under them, like a banking app's home */
   .app[data-tab="portfolio"] .pf-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
   .app[data-tab="portfolio"] .pf-act, .app[data-tab="portfolio"] .pf-act.cta { display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 0; width: auto; padding: 0;
-    border: 0; border-radius: 14px; background: none; box-shadow: none; color: var(--text); font-size: 12px; font-weight: 700; white-space: nowrap; filter: none; }
+    border: 0; border-radius: 14px; background: none; box-shadow: none; color: var(--text); font-size: 13px; font-weight: 700; white-space: nowrap; filter: none; }
   .app[data-tab="portfolio"] .pf-act:hover:not(:disabled) { background: none; }
   .app[data-tab="portfolio"] .pf-act-ico { width: 44px; height: 44px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line); color: var(--text); }
   .app[data-tab="portfolio"] .pf-act.cta .pf-act-ico { background: var(--cta); border-color: transparent; color: var(--cta-ink); box-shadow: 0 6px 16px var(--cta-shadow); }
   .app[data-tab="portfolio"] .pf-act:hover:not(:disabled) .pf-act-ico { border-color: var(--accent); }
-  .app[data-tab="portfolio"] .pf-act-label { font-size: 12px; line-height: 16px; }
+  .app[data-tab="portfolio"] .pf-act-label { font-size: 13px; line-height: 16px; }
   .app[data-tab="portfolio"] .pf-wide { display: none; }
 
   .app[data-tab="portfolio"] .pf-loading .sk-act, .app[data-tab="portfolio"] .pf-loading .sk-act.lead { width: auto; background: none; }
@@ -416,10 +412,10 @@
 
 /* Signed-out welcome on the page's type scale: 12/14/16/20/28·34, weights 500/700/800. */
 .app[data-tab="portfolio"] .welcome-account .text-link { font-weight: 700; }
-.app[data-tab="portfolio"] .welcome-account .starter-funds span { font-size: 12px; }
+.app[data-tab="portfolio"] .welcome-account .starter-funds span { font-size: 13px; }
 .app[data-tab="portfolio"] .welcome-account .starter-funds b { font-size: 20px; }
 .app[data-tab="portfolio"] .welcome-account .onboard .cta { font-size: 16px; }
-.app[data-tab="portfolio"] .welcome-account .moon .tick { font-size: 12px; }
+.app[data-tab="portfolio"] .welcome-account .moon .tick { font-size: 13px; }
 
 /* the live order card's estimate is body text, and its time never splits */
 .app[data-tab="portfolio"] .order-est { font-size: 14px; font-weight: 500; text-wrap: balance; }

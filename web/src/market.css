@@ -39,7 +39,6 @@
 .mk-ranges { display: flex; gap: 4px; }
 .mk-ranges button { border: 0; background: none; padding: 7px 14px; border-radius: 999px; font-size: var(--fs-sub); font-weight: 700; color: var(--muted); }
 .mk-ranges button:hover { color: var(--text); }
-.mk-ranges button.on { background: var(--text); color: var(--bg); }
 .mk .legend { font-size: var(--fs-cap); font-weight: 600; }
 
 /* ---------- sections ---------- */
@@ -85,9 +84,6 @@
 /* ---------- trade panel (Market and Portfolio) ---------- */
 .card.panel { padding: 20px; border-radius: 20px; background: var(--panel); border: 1px solid var(--line); display: grid; gap: 0; }
 .panel-title { font-size: var(--fs-body); font-weight: 700; margin-bottom: 8px; }
-.panel .seg { margin-bottom: 4px; border-radius: 12px; background: #0a0c10; padding: 4px; }
-.panel .seg button { padding: 9px; border-radius: 9px; font-size: var(--fs-sub); color: var(--muted); }
-.panel .seg button.on { background: #262b35; color: var(--text); }
 .panel .amount.big { justify-content: center; gap: 2px; margin: 26px 0 4px; padding: 0; border: 0; background: none; font-size: 52px; font-weight: 700; letter-spacing: -0.035em; color: var(--text); }
 .panel .amount.big span { color: var(--text); }
 .panel .amount.big input { flex: 0 1 auto; min-width: 1ch; max-width: 100%; text-align: left; letter-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -97,7 +93,6 @@
 .panel .presets { gap: 8px; margin-bottom: 18px; }
 .panel .presets button { padding: 9px 0; border-radius: 999px; border: 1px solid var(--line); font-size: var(--fs-sub); font-weight: 700; background: none; color: var(--text); }
 .panel .presets button:hover { border-color: #3a404c; }
-.panel .presets button.on { border-color: var(--text); color: var(--text); background: #ffffff0a; }
 .panel-kv { margin: 0 0 16px; display: grid; gap: 0; }
 .panel-kv > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); font-size: var(--fs-sub); }
 .panel-kv dt { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 600; }
@@ -176,11 +171,11 @@
 
 .index-name { display: flex; align-items: center; gap: 15px; min-width: 0; }
 .index-name h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.035em; line-height: 1.23; }
-.index-name h1 span { color: #bec6d6; background: #ffffff0d; border: 1px solid #ffffff0c; padding: 3px 8px; border-radius: 7px; font-size: 12px; font-weight: 700; letter-spacing: .01em; }
+.index-name h1 span { color: #bec6d6; background: #ffffff0d; border: 1px solid #ffffff0c; padding: 3px 8px; border-radius: 7px; font-size: 13px; font-weight: 700; letter-spacing: .01em; }
 .index-name p { margin: 4px 0 0; line-height: 1.45; font-size: 14px; color: var(--muted); font-weight: 400; }
 
 .market-axis line { stroke: #ffffff19; stroke-dasharray: 3 5; }
-.market-axis text { font-size: 12px; font-weight: 400; fill: var(--muted); }
+.market-axis text { font-size: 13px; font-weight: 400; fill: var(--muted); }
 
 .market-check { --signal: #ffd371; display: flex; gap: 12px; align-items: center; text-align: left; padding: 16px 18px; color: var(--signal); border-radius: 15px; border: 1px solid color-mix(in srgb,var(--signal) 17%,transparent); background: color-mix(in srgb,var(--signal) 5%,transparent); }
 .market-check.open { --signal: var(--green); }
@@ -195,34 +190,24 @@
 .start-ticket .onboard p b { color: var(--text); }
 
 .app .order-explainer { margin: 12px 0 0; font-size: 14px; color: var(--muted); text-align: center; line-height: 1.5; }
-.market-proof { display: flex; align-items: center; position: relative; overflow: hidden; isolation: isolate; padding: 22px; color: var(--text); text-decoration: none; border-radius: 19px; background: radial-gradient(ellipse at right bottom,#322912 0%,transparent 76%),var(--panel); border: 1px solid var(--line); }
-.market-proof > span { display: grid; gap: 6px; max-width: 63%; }
-.market-proof b { display: flex; font-size: 16px; letter-spacing: -.02em; align-items: center; gap: 5px; }
-.market-proof b svg { color: var(--yellow); }
-.market-proof > span span { font-size: 13px; line-height: 1.55; color: #bac0ce; }
-.market-proof > svg { width: 47%; height: auto; position: absolute; right: -11px; top: 50%; transform: translateY(-50%); color: #ffdc68; z-index: -1; }
-.market-proof:hover { border-color: var(--accent); }
 
 @media (max-width: 900px) {
   .market-check { order: 2; padding: 13px 15px; gap: 10px; }
 
-  .market-proof > svg { width: 160px; }
 }
 @media (max-width: 540px) {
   .index-name { gap: 10px; }
   .index-name img { width: 42px; height: 42px; }
   .index-name h1 { font-size: 19px; gap: 7px; }
-  .index-name p { font-size: 12px; margin-top: 3px; }
-  .index-name h1 span { font-size: 12px; }
+  .index-name p { font-size: 13px; margin-top: 3px; }
+  .index-name h1 span { font-size: 13px; }
 
-  .market-axis text { font-size: 12px; }
+  .market-axis text { font-size: 13px; }
   .market-check strong { display: none; }
   .market-check > svg:last-child { margin-left: auto; }
   .market-check > span { font-size: 14px; }
-  .market-check > span span { font-size: 12px; }
+  .market-check > span span { font-size: 13px; }
   
-  .market-proof { padding: 17px; }
-  .market-proof > svg { width: 44%; }
   
 }
 
@@ -239,7 +224,6 @@
 .asset-detail span { gap: 5px; }
 .asset-detail b { font-size: 23px; }
 .asset-detail small { font-size: 14px; }
-.market-proof>svg { right: 0; }
 
 /* Portfolio */
 .welcome-account { display: grid; grid-template-columns: 1fr 1fr; align-items: center; margin: 42px auto; max-width: 1000px; gap: 44px; padding: 48px 54px; border-radius: 26px; background: radial-gradient(ellipse at 74% 44%,#ffce3710,transparent 55%),linear-gradient(120deg,#141820,#0d1015); border: 1px solid var(--line); }
@@ -262,7 +246,6 @@
 .pool-available { display: flex; justify-content: space-between; align-items: center; }
 .pool-available { font-size: 14px; color: var(--muted); }
 .pool-available b { color: var(--text); }
-.share .presets [aria-pressed=true] { color: var(--text); border-color: var(--text); background: #ffffff0b; }
 .pool-info .pool-available { margin: 0 0 5px; }
 .pool-info { font-size: 14px; line-height: 1.5; color: var(--muted); }
 
@@ -292,7 +275,7 @@
   .account-copy h1 { font-size: 28px; }
   .account-copy p { font-size: 14px; }
   .account-copy .onboard { padding: 14px 0; gap: 14px; }
-  .account-art small { font-size: 12px; }
+  .account-art small { font-size: 13px; }
   .guard-tab .hero-word > b { font-size: 28px; }
   .guard-reason { font-size: 14px; }
 }
@@ -350,7 +333,7 @@
   .app .share .presets button { min-height: 42px; }
   .app .guard-tab .src { min-height: 40px; }
   .app .guard-tab .ranges button { min-width: 40px; min-height: 40px; }
-  .app .tabbar button { font-size: 12px; }
+  .app .tabbar button { font-size: 13px; }
   .app .foot { font-size: 13px; line-height: 1.55; flex-wrap: wrap; gap: 0 12px; }
   .app .foot span { text-align: center; width: 100%; }
   .app .foot a { display: inline-flex; align-items: center; gap: 5px; min-width: 44px; min-height: 44px; }
@@ -359,7 +342,7 @@
   .app .start-ticket .onboard { gap: 7px; }
 }
 @media (max-width: 370px) {
-  .app .guard-tab .gaps.prices :is(.gap-sym,.gap-val), .app .guard-tab .gaps.prices .gap-row { font-size: 12px; }
+  .app .guard-tab .gaps.prices :is(.gap-sym,.gap-val), .app .guard-tab .gaps.prices .gap-row { font-size: 13px; }
 
   .app .panel.ticket .trade-name img { display: none; }
 }

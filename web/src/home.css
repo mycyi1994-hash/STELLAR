@@ -51,7 +51,7 @@
 .home-top::before { content: ""; position: absolute; inset: 0 -100vw; z-index: -1; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--rule); }
 .home-top .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-size: 21px; font-weight: 800; letter-spacing: -.03em; text-decoration: none; }
 .home-top nav { display: flex; align-items: center; gap: 28px; margin: 0 auto; }
-.home-top nav :is(a, button) { position: relative; padding: 6px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; text-decoration: none; cursor: pointer; }
+.home-top nav :is(a, button) { position: relative; padding: 6px 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 500; text-decoration: none; cursor: pointer; }
 .home-top nav :is(a, button)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--text); transform: scaleX(0); transform-origin: left; transition: transform .2s; }
 .home-top nav :is(a, button):hover { color: var(--text); background: none; }
 .home-top nav :is(a, button):hover::after { transform: scaleX(1); }
@@ -76,8 +76,13 @@
 .hi-chg { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .hi-chg.up { color: var(--green-ink); } .hi-chg.down { color: var(--red); }
 .hi-chart { display: block; width: 100%; height: 150px; overflow: visible; }
-.hi-line { fill: none; stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.hi .home-cta { width: 100%; }
+/* The line is green where the week is up and red where it is down, as every chart of the app is. */
+.hi-chart { color: var(--green); }
+.hi-chart.down { color: var(--red); }
+.hi-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* The first screen has one orange action; the card's own way in is in the text colour. */
+.hi .home-cta { width: 100%; background: var(--text); color: var(--bg); box-shadow: none; }
+.hi .home-cta:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
 
 /* ---------- four facts under a hairline ---------- */
 .h-facts { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; max-width: var(--wrap); margin: 0 auto; padding: 32px 0 0; border-top: 1px solid var(--rule); }

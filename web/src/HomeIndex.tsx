@@ -42,11 +42,11 @@ export default function HomeIndex() {
         <strong>{m ? `$${fmt(m.nav.nav, 8)}` : <span className="hi-wait" />}</strong>
         {line && <span className={`hi-chg ${line.chg >= 0 ? "up" : "down"}`}>{line.chg >= 0 ? "+" : "−"}{Math.abs(line.chg).toFixed(2)}%</span>}
       </div>
-      <svg className="hi-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="The index over the past week">
+      <svg className={`hi-chart ${line && line.chg < 0 ? "down" : "up"}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="The index over the past week">
         <defs>
           <linearGradient id="hi-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--brand)" stopOpacity=".22" />
-            <stop offset="1" stopColor="var(--brand)" stopOpacity="0" />
+            <stop offset="0" stopColor="currentColor" stopOpacity=".22" />
+            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
           </linearGradient>
         </defs>
         {line && <>

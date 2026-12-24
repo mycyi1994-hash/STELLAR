@@ -6,18 +6,18 @@ import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpRight, Check,
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
 import { ActivityLog, CASH_LEND, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
-import { Toast, age, nyTime, pctText, short } from "./lib";
+import { Toast, age, nyTime, pctText, short, type History } from "./lib";
 import { Avatar, Head } from "./ui";
 import { Badge, Logos, Qr } from "./viz";
 import { Orbit } from "./Orbit";
 import { LAUNCH, gapLimit } from "./lib";
 import { isClosed, marketNotice } from "./marketStatus";
-import { Borrow, onBlend } from "./borrow";
+import { type Backing, Borrow, onBlend } from "./borrow";
 import { useBasketMarkets, useProductHoldings } from "./productTrade";
 import { useMyMix } from "./mine";
 import { AutoPlans } from "./autoBuy";
 import { useLent } from "./lend";
-import { BasketCard, type Debt, EarnCard, LoansCard, MineCard, StocksCard, useProductLimit } from "./pfCards";
+import { BasketCard, EarnCard, MineCard, StocksCard } from "./pfCards";
 import { NEW_SHAPE, Part, Row, Shape, bundle, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
 
 const P8 = 100_000_000n;
@@ -156,6 +156,8 @@ export function Portfolio(p: {
   logErr: boolean;
   reloadLog: () => void;
   now: number;
+  /** The stocks' recorded prices, for how each one of a holding moved over the week. */
+  hist: History | null;
   refresh: () => Promise<unknown>;
   toast: (t: Toast) => void;
   /** The order in flight or the fill just made (the Market tab's order card), else null. */
@@ -188,7 +190,6 @@ export function Portfolio(p: {
   const baskets = useBasketMarkets(basketRows.length > 0);
   const stockRows = rows.filter((x) => x.p.components.length === 1 && !mix?.parts.some((y) => y.p.vault === x.p.vault));
   const postedRows = rows.filter((x) => x.posted > 0n);
-  const productLimit = useProductLimit(me.address, postedRows.map((x) => x.p));
   const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), cash.loan?.debt ?? others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n, cash.loan?.collateral ?? 0n) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
@@ -214,21 +215,15 @@ export function Portfolio(p: {
     });
   }, [me.address, total, shapeKey, h, loan, log, rowsCount, daysCount]);
 
-  // What is owed, pool by pool, with what backs it: Blend's own figures.
-  const debts: Debt[] = [];
-  if (loan && loan.debt >= DUST) {
-    debts.push({ key: "smag7", href: "#portfolio", owed: loan.debt, limit: loan.limit,
-      posted: [{ sym: "sMAG7", icon: <img alt="" width={24} height={24} src="./smag7.svg" />, amount: loan.collateral, value: (loan.collateral * (loan.price ?? nav)) / P8 }] });
-  }
-  const postedTokens = postedRows.map((x) => ({ sym: x.p.symbol, icon: <Badge sym={x.p.key} size={24} />, amount: x.posted, value: (x.value * x.posted) / x.shares }));
-  if (cash.loan && cash.loan.debt >= DUST) {
-    // One debt on the pool that lends the app's dollar, backed by everything posted there.
-    const c = cash.loan;
-    debts.push({ key: "cash", href: "#portfolio", owed: c.debt, limit: c.limit,
-      posted: [...(c.collateral > 0n ? [{ sym: "sMAG7", icon: <img alt="" width={24} height={24} src="./smag7.svg" />, amount: c.collateral, value: (c.collateral * (c.price ?? nav)) / P8 }] : []), ...postedTokens] });
-  } else if (!cash.loan && others && others.debt >= DUST && postedRows.length && productLimit !== null) {
-    debts.push({ key: "products", href: `#market/${postedRows[0].p.key}`, owed: others.debt, limit: productLimit, posted: postedTokens });
-  }
+  // Everything posted on the pool that lends the app's dollar, token by token: its one debt is backed by all of it.
+  const backing: Backing[] | undefined = cash.loan
+    ? [
+        ...(cash.loan.collateral > 0n ? [{ sym: "sMAG7", icon: <img alt="" width={24} height={24} src="./smag7.svg" />, amount: cash.loan.collateral, value: (cash.loan.collateral * (cash.loan.price ?? nav)) / P8 }] : []),
+        ...postedRows.map((x) => ({ sym: x.p.symbol, icon: <Badge sym={x.p.key} size={24} />, amount: x.posted, value: (x.value * x.posted) / x.shares })),
+      ]
+    : undefined;
+  // A stock's prices over the last week, oldest first: how each stock of a holding moved.
+  const week = (symbol: string) => (p.hist ? p.hist.prices[symbol]?.slice(-Math.round((7 * 86_400) / p.hist.step)) : undefined);
 
   if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} since={since} />;
 
@@ -246,19 +241,18 @@ export function Portfolio(p: {
         </div>
 
         {holds && (
-          <BasketCard symbol="sMAG7" href="#market" icon={<img alt="" width={34} height={34} src="./smag7.svg" />} mark={<img alt="" width={58} height={58} src="./smag7.svg" />}
+          <BasketCard symbol="sMAG7" href="#market" icon={<img alt="" width={34} height={34} src="./smag7.svg" />}
             shares={w.shares} value={(w.shares * nav) / P8} ret={r} posted={blend ? w.posted : 0n}
-            slices={m.components.map((c) => ({ symbol: c.symbol, usd: (w.shares * c.value) / P8, bps: c.weight_bps }))} />
+            slices={m.components.map((c) => ({ symbol: c.symbol, usd: (w.shares * c.value) / P8, bps: c.weight_bps, line: week(c.symbol) }))} />
         )}
         {basketRows.map((x) => (
-          <BasketCard key={x.p.key} symbol={x.p.symbol} href={`#market/${x.p.key}`} icon={<Badge sym={x.p.key} size={34} />} mark={<Logos syms={x.p.components} size={x.p.components.length > 3 ? 30 : 36} />}
+          <BasketCard key={x.p.key} symbol={x.p.symbol} href={`#market/${x.p.key}`} icon={<Badge sym={x.p.key} size={34} />}
             shares={x.shares} value={x.value} posted={x.posted}
-            slices={(baskets[x.p.key]?.components ?? []).map((c) => ({ symbol: c.symbol, usd: (x.shares * c.value) / P8, bps: c.weight_bps }))} />
+            slices={(baskets[x.p.key]?.components ?? []).map((c) => ({ symbol: c.symbol, usd: (x.shares * c.value) / P8, bps: c.weight_bps, line: week(c.symbol) }))} />
         ))}
         {mix && <MineCard me={me} mix={mix} rows={rows} toast={toast} />}
         {stockRows.length > 0 && <StocksCard rows={stockRows} />}
         {(h.lpValue >= DUST || !!others?.vaults.length || (lent?.mine ?? 0n) >= DUST || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} vaults={others?.vaults ?? []} lent={lent?.mine ?? 0n} bins={h.bins} nav={nav} />}
-        {debts.length > 0 && <LoansCard debts={debts} />}
 
         <div className="card acts-card">
           <Head
@@ -278,9 +272,9 @@ export function Portfolio(p: {
         {first && <FirstBuy onTrade={onTrade} />}
         <AutoPlans owner={me.address} now={now} />
         {known && cash.known ? (CASH_LEND && cash.loan ? <>
-            <Borrow me={me} h={h} loan={cash.loan} nav={nav} guard={guard} refresh={refresh} reload={cash.reload} toast={toast} onDone={reloadLog} lend={CASH_LEND} />
-            {old && <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} closing />}
-          </> : <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} />)
+            <Borrow me={me} h={h} loan={cash.loan} nav={nav} guard={guard} refresh={refresh} reload={cash.reload} toast={toast} onDone={reloadLog} lend={CASH_LEND} backing={backing} open />
+            {old && <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} closing open />}
+          </> : <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} open />)
           : <div className={`card borrow pf-sk-borrow is-${h.shares > 0n ? "pre" : "ahead"}${!log && !logErr ? " wait-acts" : ""}`} aria-hidden><span className="sk sk-word" /><span className="sk" /><span className="sk" /></div>}
       </aside>
     </div>
@@ -634,6 +628,7 @@ function describe(row: Row, basket: string): Line {
 function ActivityList({ log, err, now, open, acts, basket = "your basket" }: { log: ActivityLog | null; err: boolean; now: number; open: boolean; acts?: [number, number];
   /** The name of the account's own basket, for the rows that bought or sold it. */
   basket?: string }) {
+  const [all, setAll] = useState(false);
   if (err && !log) return <p className="acts-empty muted small">Activity unavailable · Stellar testnet unreachable</p>;
   if (!log)
     return (
@@ -649,11 +644,13 @@ function ActivityList({ log, err, now, open, acts, basket = "your basket" }: { l
       </div>
     );
   const rows = bundle(trades(log.items, open));
-  const days = byDay(rows.slice(0, 40), (x) => x.a.at, now);
+  // The newest few to begin with; the rest when asked for.
+  const shown = all ? 40 : 6;
+  const days = byDay(rows.slice(0, shown), (x) => x.a.at, now);
   const names = new Set<string>();
   return (
     <>
-      {(!log.complete || rows.length > 40 || err) && (
+      {(err || (all && (!log.complete || rows.length > 40))) && (
         <p className="acts-note muted small" role="status">
           {err ? "Refresh failed. Showing the last available activity." : rows.length > 40 ? "Showing the 40 most recent entries." : "Earlier transactions may be missing."}
         </p>
@@ -690,6 +687,7 @@ function ActivityList({ log, err, now, open, acts, basket = "your basket" }: { l
           </ul>
         </div>
       ))}
+      {!all && rows.length > shown && <button type="button" className="acts-more" onClick={() => setAll(true)}>All activity</button>}
     </>
   );
 }

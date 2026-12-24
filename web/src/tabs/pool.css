@@ -16,7 +16,7 @@
 .app[data-tab="pool"] .pl-head h1 { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 34px; line-height: 1.12; letter-spacing: -.04em; font-weight: 800; }
 .app[data-tab="pool"] .pl-head p { flex: 1 0 100%; order: 3; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
 .app[data-tab="pool"] .pl-status { flex: none; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
-  height: var(--chip-h); padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 17px; background: var(--soft); color: var(--muted); border: 1px solid var(--hair); }
+  height: var(--chip-h); padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 17px; background: var(--soft); color: var(--muted); border: 1px solid var(--hair); }
 .app[data-tab="pool"] .pl-status i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .app[data-tab="pool"] .pl-status.ok { color: var(--green-ink); background: color-mix(in srgb, var(--green) 12%, transparent); border-color: color-mix(in srgb, var(--green) 24%, transparent); }
 .app[data-tab="pool"] .pl-status.warn { color: var(--accent-ink); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
@@ -117,11 +117,8 @@
 .app[data-tab="pool"] .pl-pos-meta { margin-top: 4px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* deposit / withdraw switch */
-.app[data-tab="pool"] .pl-panel .seg { margin: 0; padding: 3px; border-radius: 14px; background: var(--panel-2); }
 .app[data-tab="pool"] .pl-panel .seg button { padding: 0 10px; min-height: 40px; border-radius: 10px; font-size: 15px; font-weight: 700; color: var(--muted); cursor: pointer; }
 /* the chosen side: a raised face and a 1 px edge in --muted (≥ 3:1 on the track in both themes) */
-.app[data-tab="pool"] .pl-panel .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 3px #0000001f, inset 0 0 0 1px var(--muted); }
-.app[data-tab="pool"] .pl-panel .seg button:not(.on):hover:enabled { color: var(--text); }
 
 /* amount field: label + balance, big number with the token, percent chips */
 .app[data-tab="pool"] .pl-field { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--panel-2); border: 1px solid transparent; transition: border-color .15s, box-shadow .15s; }
@@ -140,7 +137,6 @@
   font-size: 15px; font-weight: 700; cursor: pointer; }
 .app[data-tab="pool"] .pl-field .presets button:hover:enabled { border-color: var(--muted); }
 .app[data-tab="pool"] .pl-field .presets button:disabled { opacity: .5; cursor: default; }
-.app[data-tab="pool"] .pl-field .presets button[aria-pressed=true] { border-color: var(--accent-ink); background: var(--accent-soft); color: var(--accent-ink); }
 
 /* preview + note; an empty preview takes no room */
 .app[data-tab="pool"] .pl-panel .pool-info { display: grid; gap: 8px; font-size: 15px; color: var(--muted); }
@@ -159,7 +155,6 @@
 
 /* ---------- dark ---------- */
 /* the chosen side reads in dark too: a lighter face than the darker track, the same --muted edge */
-:root:not([data-theme="light"]) .app[data-tab="pool"] .pl-panel .seg button.on { background: var(--line-strong); box-shadow: inset 0 0 0 1px var(--muted); }
 :root:not([data-theme="light"]) .app[data-tab="pool"] .pl-bar { box-shadow: inset 0 0 0 1px var(--line); }
 
 /* ---------- offline: the same page, the last reading greyed (its time in the pill), Practice as the way forward ---------- */

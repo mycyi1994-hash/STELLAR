@@ -39,7 +39,6 @@ export default function Home() {
           <a href="#guard">Prices</a>
           <a href="#build">Developers</a>
         </nav>
-        <ThemeToggle />
         <a className="home-cta sm" href={app}>Launch App <ArrowRight size={14} /></a>
       </header>
 
@@ -106,6 +105,7 @@ export default function Home() {
           <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
           <a href={`${REPO}/blob/main/SECURITY.md`} target="_blank" rel="noreferrer">Security</a>
         </nav>
+        <ThemeToggle />
       </footer>
     </div>
   );

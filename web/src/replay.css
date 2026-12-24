@@ -26,7 +26,7 @@
 .rp-steps button:hover { border-color: var(--muted); }
 .rp-steps button[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
 .rp-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
-.rp-prices dt { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.rp-prices dt { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
 /* on a phone the signed source's full name takes the room it needs, so both prices stay on one line */
 @media (max-width: 640px) { .rp-prices { grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; } }
 .rp-prices dt i { width: 14px; height: 0; border-top: 3px solid var(--rp-signed); }
@@ -59,7 +59,7 @@
 @media (max-width: 520px) {
   .rp { padding: 16px 14px; gap: 12px; }
   .rp-chart { height: 126px; }
-  .rp-tabs button { font-size: 12.5px; }
+  .rp-tabs button { font-size: 13px; }
   .rp-steps button { flex-direction: column; gap: 0; padding: 4px; }
   .rp-loan { grid-template-columns: 1fr 1fr; }
   .rp-loan-t { grid-column: 1 / -1; }
@@ -82,4 +82,4 @@
 .fg-link { margin-left: auto; display: grid; place-content: center; width: 36px; height: 36px; border-radius: 10px; color: var(--muted); }
 .fg-link:hover { color: var(--text); background: var(--soft); }
 .rp-verdict .fg-link svg { color: inherit; animation: none; }
-@media (max-width: 520px) { .fg { padding: 16px 14px; } .fg-tries b { font-size: 15px; } .fg-tries button { padding: 8px 10px; } .fg-tries small { font-size: 12px; } }
+@media (max-width: 520px) { .fg { padding: 16px 14px; } .fg-tries b { font-size: 15px; } .fg-tries button { padding: 8px 10px; } .fg-tries small { font-size: 13px; } }

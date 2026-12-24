@@ -3,7 +3,7 @@
 // each buy's dollars by; after that nobody signs. A buy waits while the market is shut, the price
 // is over the ceiling set here, or the vault's pool is too used.
 import { useCallback, useEffect, useState } from "react";
-import { LoaderCircle, Repeat, Square } from "lucide-react";
+import { ChevronDown, LoaderCircle, Repeat, Square } from "lucide-react";
 import file from "../../deployments/auto-testnet.json";
 import type { Account } from "./account";
 import { explainError, fmt, parse7, reader, server, txUrl, usd7 } from "./chain";
@@ -65,6 +65,8 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
   const [times, setTimes] = useState(12);
   const [max, setMax] = useState("");
   const [busy, setBusy] = useState(false);
+  // Folded to its name (and what it buys, once on) until it is asked for: the page's one action is the ticket's.
+  const [open, setOpen] = useState(false);
   const active = !!plan && plan.left > 0;
 
   // Dollars kept for this account because they could not be delivered are sent to it, once.
@@ -128,9 +130,16 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
 
   if (plan === undefined) return null;
   return (
-    <section className="card ab" aria-label={`Auto-buy ${symbol}`}>
-      <div className="ab-head"><span className="ab-ico"><Repeat size={17} /></span><h2>Auto-buy</h2>{active && <b className="ab-on">{usd7(plan.usd, 0)} a {period(Number(plan.every))}</b>}</div>
-      {active ? (
+    <section className={"card ab fold-card" + (open ? " open" : "")} aria-label={`Auto-buy ${symbol}`}>
+      <h2 className="fold-h">
+        <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span className="ab-ico"><Repeat size={17} /></span>
+          <span className="fold-name">Auto-buy</span>
+          {active && <b className="ab-on">{usd7(plan.usd, 0)} a {period(Number(plan.every))}</b>}
+          <ChevronDown size={18} className="fold-chev" aria-hidden />
+        </button>
+      </h2>
+      {!open ? null : active ? (
         <>
           <dl className="ab-kv">
             <div><dt>Next</dt><dd>{until(Number(plan.next), now)}</dd></div>
@@ -157,7 +166,7 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
             <span>Only under</span>
             <span className="ab-field">$<input inputMode="decimal" placeholder="any price" value={max} disabled={busy} onChange={(e) => setMax(cleanAmount(e.target.value, max))} aria-label="Highest price to buy at" /></span>
           </label>
-          <button className="cta ab-go" disabled={busy} onClick={() => void start()}>
+          <button className="ab-go" disabled={busy} onClick={() => void start()}>
             {busy ? <><LoaderCircle className="spin-ico" size={20} /> Signing…</> : `Start · $${usd} a ${period(every)}`}
           </button>
         </>

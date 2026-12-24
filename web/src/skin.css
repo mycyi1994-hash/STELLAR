@@ -1,13 +1,15 @@
 /* The app's look, last in the cascade. An off-white ground with a faint dotted grid; white panels with
-   one hairline ring and one soft shadow; wells a shade darker for what sits inside a panel; the accent
-   on the one action of a screen, as a pill with white text. The first panel of a page carries a soft
-   glow of the accent. Looks only: nothing here moves or hides content. */
+   one hairline ring, flat, and the panel one acts in (a ticket) alone raised off the page; wells a
+   shade darker for what sits inside a panel; the accent on the one action of a screen, as a pill with
+   white text, and on nothing that is merely chosen. Looks only: nothing here moves or hides content. */
 .app {
   --edge: #13141724; --ring-art: #13141714;
   --lift: 0 20px 50px -30px #13141733;
-  --r-panel: 20px; --r-lead: 28px;
+  --r-panel: 20px; --r-lead: 20px;
+  --panel-shadow: 0 0 0 1px var(--hair);
+  --raise: 0 0 0 1px var(--hair), 0 18px 40px -18px #13141733;
 }
-:root:not([data-theme="light"]) .app { --edge: #ffffff24; --ring-art: #ffffff1a; --lift: 0 20px 50px -30px #000000b3; }
+:root:not([data-theme="light"]) .app { --edge: #ffffff24; --ring-art: #ffffff1a; --lift: 0 20px 50px -30px #000000b3; --raise: 0 0 0 1px var(--hair), 0 18px 40px -18px #000000cc; }
 
 /* ---------- the ground ---------- */
 .app::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
@@ -19,7 +21,7 @@
 .app .top { border-bottom-color: var(--hair); }
 .app .brand { letter-spacing: -.03em; }
 :root .app .tabs { margin: 0 auto; padding: 0; gap: 28px; border: 0; background: none; box-shadow: none; }
-:root .app .tabs button { position: relative; height: 40px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-size: 14px; font-weight: 600; }
+:root .app .tabs button { position: relative; height: 40px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--muted); font-size: 15px; font-weight: 600; }
 :root .app .tabs button svg { display: none; }
 :root .app .tabs button:hover { color: var(--text); background: none; }
 :root .app .tabs button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 4px; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform .2s; }
@@ -38,12 +40,6 @@
 :root .app[data-tab="build"] .bd-step,
 :root .app[data-tab="build"] .bd-codes { border: 0; border-radius: var(--r-panel); background: var(--panel); box-shadow: var(--panel-shadow); }
 /* the page's first panel: larger corners, an edge, and the accent's glow */
-:root .app[data-tab="guard"] .guard-tab .card.gd-hero,
-:root .app[data-tab="market"] .mk-hero,
-:root .app[data-tab="pool"] .pl-card.pl-earn,
-:root .app[data-tab="portfolio"] .card.worth,
-:root .app .welcome-account { border: 1px solid var(--edge); border-radius: var(--r-lead); box-shadow: var(--lift); color: var(--text);
-  background: radial-gradient(at 88% 8%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%), var(--panel); }
 
 /* ---------- titles ---------- */
 :root .app :is(.gd-head, .pf-head, .pl-head) h1 { font-size: clamp(30px, 3.2vw, 44px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; }
@@ -56,7 +52,7 @@
 
 /* ---------- Guard ---------- */
 :root .app[data-tab="guard"] .guard-tab .card.gd-hero { padding: 40px 40px 40px 44px; min-height: 280px;
-  background: radial-gradient(at 88% 8%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 62%), radial-gradient(40% 80% at 0% 0%, color-mix(in srgb, var(--st) 9%, transparent), transparent 70%), var(--panel); }
+  background: var(--panel); }
 :root .app[data-tab="guard"] .guard-tab .gd-hero .hero-word > b { font-size: clamp(32px, 3.4vw, 46px); letter-spacing: -.035em; }
 :root .app[data-tab="guard"] .gd-hero .gd-mark { width: 56px; height: 56px; border-radius: 16px; }
 :root .app[data-tab="guard"] .guard-tab .gd-hero .guard-reason { font-size: 17px; margin: 20px 0 26px; }
@@ -116,7 +112,6 @@
 .app .lq-grid .tick { fill: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .app .lq-reach { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .app .lq-reach button { height: 38px; border: 0; border-radius: 12px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--hair); color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.app .lq-reach button.on { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); }
 .app .lq-bar.y { fill: color-mix(in srgb, var(--text) 78%, transparent); }
 .app .lq-bar.x { fill: var(--accent); }
 .app .lq-bar.now { fill: color-mix(in srgb, var(--accent) 55%, var(--text)); }
@@ -133,21 +128,19 @@
 .app .lq-parts dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .app .lq-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .app .lq-panel > * { min-width: 0; }
-.app .lq-mode { display: flex; gap: 18px; }
-.app .lq-mode button { padding: 4px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.app .lq-mode button.on { color: var(--text); border-bottom-color: var(--accent); }
+.app .lq-mode { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 12px; background: var(--sunk); }
+.app .lq-mode button { min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.app .lq-mode button.on { background: var(--seg-on); color: var(--text); box-shadow: var(--seg-on-shadow); }
 .app .lq-field { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 12px 0 16px; border-radius: 14px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--hair); }
 .app .lq-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .app .lq-field span { flex: none; width: 58px; color: var(--muted); font-size: 14px; font-weight: 700; }
 .app .lq-field input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-.app .lq-field button { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.app .lq-field button { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .app .lq-field button:disabled { opacity: .4; cursor: default; }
 .app .lq-pro { display: grid; gap: 12px; }
 .app .lq-shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .app .lq-shapes button { display: grid; justify-items: center; gap: 6px; padding: 10px 4px 8px; border: 0; border-radius: 12px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--hair); color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.app .lq-shapes button.on { color: var(--text); box-shadow: inset 0 0 0 1.5px var(--accent); background: var(--accent-soft); }
 .app .lq-shapes svg { width: 60px; height: 24px; fill: currentColor; }
-.app .lq-shapes button.on svg { fill: var(--accent); }
 .app .lq-range { display: grid; grid-template-columns: 52px minmax(0, 1fr) 58px; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
 .app .lq-range span { color: var(--muted); }
 .app .lq-range b { text-align: right; font-variant-numeric: tabular-nums; }
@@ -191,12 +184,13 @@
 .app .split ol { list-style: none; margin: 0; padding: 0; display: grid; }
 .app .split li { display: grid; justify-items: center; gap: 7px; min-width: 0; }
 .app .split li b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.01em; }
-.app .split ol.many li b { font-size: 11.5px; letter-spacing: -.02em; }
+.app .split ol.many li b { font-size: 12px; letter-spacing: -.02em; }
 @media (max-width: 600px) {
   .app[data-tab="market"] .mk .stocks.has-w .stock { grid-template-columns: 40px minmax(0, 1fr) auto minmax(92px, auto); }
   .app[data-tab="market"] .mk .stocks.has-w .stock .spark { display: none; }
   .app[data-tab="market"] .mk .stock.basket { grid-template-columns: 88px minmax(0, 1fr) minmax(92px, auto); }
   .app[data-tab="market"] .mk .stock.basket .spark { display: none; }
+  .app[data-tab="market"] .mk .stock.basket.mine > span:empty { display: none; }
   .app[data-tab="market"] .asset-detail .logo-stack { display: none; }
 }
 
@@ -247,12 +241,6 @@
 }
 
 /* ---- Portfolio: what is held, card by card ---- */
-.donut { position: relative; display: inline-grid; place-items: center; flex: none; }
-.donut > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.donut > svg circle { fill: none; stroke-width: 12; }
-.donut .donut-bg { stroke: var(--sunk); }
-.donut-mid { position: relative; display: grid; place-items: center; }
-.donut-n { font-size: 36px; font-weight: 800; letter-spacing: -.03em; }
 .app .pfc { display: grid; gap: 20px; }
 .app .pfc-head { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
 .app .pfc-head > img { flex: none; }
@@ -266,10 +254,11 @@
 .app .pfc-go { display: inline-grid; flex: none; color: var(--muted); }
 .app .pfc-head:hover .pfc-go, .app a.pfc-go:hover { color: var(--accent-ink); }
 .app .pfc-tag { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.app .pfc-body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 32px; }
+.app .pfc-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .app .pfc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 32px; }
 .app .pfc-list.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.app .pfc-list li { display: grid; grid-template-columns: 30px 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; font-variant-numeric: tabular-nums; }
+.app .pfc-list li { display: grid; grid-template-columns: 30px 52px 58px minmax(40px, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; font-variant-numeric: tabular-nums; }
+.app .pfc-list li .spark { max-width: 96px; justify-self: center; }
 .app .pfc-list li > b { font-size: 15px; font-weight: 700; }
 .app .pfc-list li > span { font-size: 15px; font-weight: 500; }
 .app .pfc-list.mine li { grid-template-columns: 30px minmax(48px, 1fr) 70px 70px minmax(76px, auto); gap: 12px; }
@@ -287,29 +276,17 @@
 .app .pfc-two { display: inline-flex; gap: 2px; width: 64px; height: 8px; }
 .app .pfc-two i { display: block; min-width: 3px; border-radius: 4px; background: var(--accent); }
 .app .pfc-two i + i { background: color-mix(in srgb, var(--text) 70%, transparent); }
-.app .pfc-debts { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }
-.app .pfc-debts li + li { padding-top: 20px; border-top: 1px solid var(--hair); }
-.app .pfc-debts a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
-.app .pfc-posted { display: flex; flex-wrap: wrap; gap: 8px 18px; }
-.app .pfc-coll { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.app .pfc-coll b { font-size: 15px; font-weight: 700; }
-.app .pfc-coll span { font-size: 15px; font-weight: 500; }
-.app .pfc-owed b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; color: var(--red); }
-.app .pfc-meter { display: block; height: 10px; border-radius: 5px; background: var(--sunk); overflow: hidden; }
-.app .pfc-meter i { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
-.app .pfc-meter.hot i { background: var(--red); }
-.app .pfc-limit { font-size: 15px; font-weight: 500; text-align: right; white-space: nowrap; }
-.app .pfc-limit b { font-weight: 800; }
 .app .pfc-mine .mx-rename input { height: 36px; font-size: 16px; }
 @media (max-width: 700px) {
-  .app .pfc-body { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 18px; }
-  .app .pfc-list, .app .pfc-list.two { width: 100%; grid-template-columns: minmax(0, 1fr); }
+  .app .pfc-list, .app .pfc-list.two { grid-template-columns: minmax(0, 1fr); }
   .app .pfc-num { flex-direction: column; align-items: flex-end; gap: 4px; }
   .app .pfc-pair { display: none; }
   .app .pfc-head .pfc-tag { display: none; }
   /* The amount and the token's name stay whole beside its marks and its worth. */
   .app .pfc-head { gap: 8px; }
   .app .pfc-name { font-size: 16px; }
+  .app .pfc-list.mine li { grid-template-columns: 26px minmax(40px, 1fr) 58px 58px minmax(62px, auto); gap: 8px; }
+  .app .pfc-list.mine li > :is(b, span) { font-size: 14px; }
 }
 
 /* ---- Earn: everything one can earn on ---- */
@@ -319,34 +296,51 @@
 .app .eh .pl-head h1 { margin: 0; }
 .app .eh-sec { display: grid; gap: 14px; }
 .app .eh-sec h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-.app .eh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
-.app .eh-tile { position: relative; display: grid; gap: 14px; padding: 20px; border-radius: 22px; background: var(--panel); border: 1px solid var(--hair); color: inherit; text-decoration: none; transition: border-color .15s, transform .15s; }
-.app .eh-tile:hover { border-color: var(--accent); transform: translateY(-1px); }
-.app .eh-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
-.app .eh-top > svg { flex: none; color: var(--muted); }
-.app .eh-name { font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-.app .eh-kv { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 0; }
-.app .eh-kv > div { display: grid; gap: 3px; min-width: 0; }
-.app .eh-kv dt { font-size: 13px; font-weight: 600; color: var(--muted); }
-.app .eh-kv dd { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app .eh-list { display: grid; padding: 6px 22px; }
+.app .eh-row { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) 18px; align-items: center; gap: 16px; min-height: 64px; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
+.app .eh-row + .eh-row { border-top: 1px solid var(--hair); }
+.app .eh-cols { min-height: 40px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.app .eh-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.app .eh-name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+.app .eh-cell { text-align: right; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.app .eh-cols .eh-cell { font-size: 13px; }
+.app b.eh-yours { font-weight: 800; }
+.app .eh-row > svg { color: var(--muted); }
+.app a.eh-row:hover > svg { color: var(--text); }
 .app[data-tab="pool"] .eh .pl-head { order: 0; align-items: flex-start; }
 .app[data-tab="pool"] .eh .pl-head h1 { text-align: left; }
-.app .eh-bar { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--sunk); }
-.app .eh-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--green); }
-.app .eh-bar i.full { background: var(--red); }
-.app .eh-bar em { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
-.app .eh-mine { justify-self: start; padding: 4px 11px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .app .eh-pair { display: inline-flex; flex: none; }
 .app .eh-pair > * + * { margin-left: -10px; box-shadow: 0 0 0 2px var(--panel), inset 0 0 0 1px var(--hair); }
-@media (prefers-reduced-motion: reduce) { .app .eh-tile { transition: none; } }
-@media (max-width: 600px) { .app .eh-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; } .app .eh-tile { padding: 18px; } }
+/* A phone's line keeps the name, the first figure and what is one's own. */
+@media (max-width: 600px) {
+  .app .eh-list { padding: 4px 16px; }
+  .app .eh-row { grid-template-columns: minmax(0, 1fr) 72px 72px 16px; gap: 8px; }
+  .app .eh-row > .eh-cell:nth-of-type(3) { display: none; }
+  .app .eh-id { gap: 10px; }
+  .app .eh-id > :first-child { zoom: .78; }
+  .app .eh-name { font-size: 15px; white-space: normal; line-height: 1.2; }
+  .app .eh-cell { font-size: 15px; }
+}
 
 /* ---- auto-buy: a standing order on a basket ---- */
-.app .card.ab { display: grid; gap: 14px; padding: 22px 24px 24px; border-radius: 22px; background: var(--panel); border: 1px solid var(--hair); }
-.app .ab-head { display: flex; align-items: center; gap: 10px; }
-.app .ab-head h2 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
-.app .ab-ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); }
-.app .ab-on { margin-left: auto; padding: 4px 11px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.app .card.ab { display: grid; gap: 14px; }
+.app .ab-ico { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; background: var(--soft); color: var(--text); }
+.app .ab-on { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* A card folded to its name: the whole line opens it. */
+.app .fold-card { padding-block: 8px; }
+.app .fold-card.open { padding-bottom: var(--card-pad, 22px); }
+.app .fold-h { margin: 0; font: inherit; }
+.app .fold { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.app .fold-name { flex: 1; min-width: 0; font-size: 17px; font-weight: 700; letter-spacing: -.02em; }
+.app .fold-num { font-size: 17px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.app .fold-chev { flex: none; color: var(--muted); transition: transform .18s; }
+.app .fold[aria-expanded="true"] .fold-chev { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .app .fold-chev { transition: none; } }
+.app .borrow-back { list-style: none; margin: 0; padding: 0; display: grid; }
+.app .borrow-back li { display: flex; align-items: center; gap: 10px; min-height: 40px; font-variant-numeric: tabular-nums; }
+.app .borrow-back li + li { border-top: 1px solid var(--hair); }
+.app .borrow-back b { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.app .borrow-back li > span:last-child { margin-left: auto; font-size: 15px; font-weight: 600; }
 .app .ab .presets.ab-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 0; }
 .app .ab .presets.ab-row button { min-height: 40px; border-radius: 12px; border: 1px solid var(--hair); background: var(--panel-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 .app .ab .presets.ab-row button.on { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-ink); }
@@ -364,7 +358,7 @@
 .app .ab-list li + li { border-top: 1px solid var(--hair); }
 .app .ab-list a { display: flex; align-items: center; gap: 10px; padding: 12px 0; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
 .app .ab-list a > b { font-size: 16px; font-weight: 700; }
-.app .ab-list .ab-on { margin-left: 0; }
+.app .ab-list .ab-on { font-weight: 600; }
 .app .ab-list .ab-next { margin-left: auto; font-size: 15px; font-weight: 600; white-space: nowrap; }
 @media (max-width: 900px) { .app[data-tab="portfolio"] .portfolio-grid .ab-list { order: 2; } }
 
@@ -375,5 +369,34 @@
 .app .ld-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .app .ld-panel .presets { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 0; }
 .app .ld-panel .presets button { min-height: 40px; border-radius: 12px; border: 1px solid var(--hair); background: var(--panel-2); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
-.app .ld-panel .presets button.on { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-ink); }
 .app .ld .pl-why a { color: inherit; }
+
+/* ---- one action a screen, and orange for nothing else ---- */
+/* The panel one acts in is the one raised off the page. */
+:root .app :is(.ticket, .pl-panel) { box-shadow: var(--raise); }
+/* A chosen chip (an amount, a period, a count, a reach, a shape) is filled with the text colour. */
+:root .app[data-tab] :is(.presets button.on, .presets button[aria-pressed="true"], .pf-preset.on, .lq-reach button.on, .lq-shapes button.on) { background: var(--text); border-color: var(--text); color: var(--panel); }
+/* The other controls of one choice among a few look like the segmented control. */
+:root .app[data-tab] :is(.mk-ranges, .guard-tab .ranges, .route) { padding: 3px; gap: 2px; border: 0; border-radius: 12px; background: var(--sunk); box-shadow: none; }
+:root .app[data-tab] :is(.mk-ranges, .guard-tab .ranges, .route) button { border-radius: 9px; font-size: 14px; font-weight: 600; }
+:root .app[data-tab] .route button { height: 32px; }
+:root .app[data-tab] :is(.mk-ranges, .guard-tab .ranges, .route) button.on { background: var(--seg-on); color: var(--text); box-shadow: var(--seg-on-shadow); }
+/* What is not the screen's one action is a quiet button: starting a standing order, borrowing, stopping. */
+:root .app[data-tab] :is(.ab-go, .ab-stop, .borrow-go, .borrow-acts .ghost) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 18px;
+  border: 0; border-radius: 999px; background: var(--sunk); color: var(--text); box-shadow: none; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+:root .app[data-tab] :is(.ab-go, .ab-stop, .borrow-go, .borrow-acts .ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--text) 12%, var(--panel)); color: var(--text); }
+:root .app[data-tab] :is(.ab-go, .borrow-go):disabled { color: var(--muted); cursor: default; }
+.app .acts-more { justify-self: center; min-height: 44px; margin-top: 6px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--sunk); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+/* The account, by its address. On a phone, by its picture alone. */
+.app .top .acct .addr { gap: 8px; padding: 4px 12px 4px 4px; color: var(--text); }
+.app .addr-text { font-size: 14px; font-weight: 600; }
+.app .top .acct .addr > svg { color: var(--muted); }
+.app .foot .theme-toggle { margin-right: 6px; }
+@media (max-width: 600px) {
+  .app .top .acct .addr { padding: 0; }
+  .app .addr-text { display: none; }
+  .app .foot .theme-toggle { margin: 0 auto 4px; }
+  /* Everything pressed with a thumb is 44px high. */
+  :root .app[data-tab] :is(.presets button, .pf-preset, .seg button, .lq-mode button, .mk-ranges button, .route button) { min-height: 44px; }
+  :root .app[data-tab] .route button { height: 44px; }
+}

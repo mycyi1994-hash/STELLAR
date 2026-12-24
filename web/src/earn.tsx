@@ -60,26 +60,36 @@ function useBinPool(): bigint | null {
   return tvl;
 }
 
-/** One thing to earn on: its mark and name, two figures each under its own name, and what is one's own. */
-function Tile({ href, icon, name, figures, yours }: { href: string; icon: ReactNode; name: string; figures: [string, string | null][]; yours: bigint | null }) {
+/** One thing to earn on, as a line of its list: its mark and name, its two figures under the list's
+ *  column names, and what of it is one's own. */
+function Line({ href, icon, name, cols, cells, yours }: { href: string; icon: ReactNode; name: string; cols: [string, string]; cells: [string | null, string | null]; yours: bigint | null }) {
   const mine = !!yours && yours >= 100_000n;
   return (
-    <a className="eh-tile" href={href} aria-label={`${name}: ${figures.filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(", ")}${mine ? `, yours ${usd7(yours)}` : ""}`}>
-      <span className="eh-top">{icon}<ChevronRight size={18} /></span>
-      <b className="eh-name">{name}</b>
-      <dl className="eh-kv">
-        {figures.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v ?? <span className="sk sk-num" />}</dd></div>)}
-      </dl>
-      {mine && <span className="eh-mine">Yours {usd7(yours)}</span>}
+    <a className="eh-row" href={href} aria-label={`${name}: ${cols.map((k, n) => (cells[n] ? `${k} ${cells[n]}` : "")).filter(Boolean).join(", ")}${mine ? `, yours ${usd7(yours)}` : ""}`}>
+      <span className="eh-id">{icon}<b className="eh-name">{name}</b></span>
+      {cells.map((v, n) => <span key={cols[n]} className="eh-cell">{v ?? <span className="sk sk-num" />}</span>)}
+      <b className="eh-cell eh-yours">{mine ? usd7(yours) : ""}</b>
+      <ChevronRight size={18} aria-hidden />
     </a>
   );
 }
 
-/** A vault's two figures: what is in it, and what one unit of it is worth now (it started at $1). */
-const vaultFigures = (pool: Pool | null): [string, string | null][] => {
-  const unit = pool ? sharePrice(pool) : null;
-  return [["In the vault", pool ? short(pool.lp_equity) : null], ["Unit price", pool ? `$${(unit ?? 1).toFixed(4)}` : null]];
-};
+/** A list of things to earn on: its name, the names of its columns said once, then its lines. */
+function List({ title, cols, children }: { title: string; cols: [string, string]; children: ReactNode }) {
+  return (
+    <section className="eh-sec" aria-label={title}>
+      <h2>{title}</h2>
+      <div className="card eh-list">
+        <div className="eh-row eh-cols" aria-hidden><span />{cols.map((c) => <span key={c} className="eh-cell">{c}</span>)}<span className="eh-cell eh-yours">Yours</span><span /></div>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+const VAULT_COLS: [string, string] = ["In the vault", "Unit price"];
+const LEND_COLS: [string, string] = ["Earning a year", "Supplied"];
+const POOL_COLS: [string, string] = ["In the pool", "Fee a swap"];
 
 export function EarnHub({ m, h, me }: { m: Market; h: Holdings | null; me: Account | null }) {
   const pools = useVaults(me?.address);
@@ -95,27 +105,21 @@ export function EarnHub({ m, h, me }: { m: Market; h: Holdings | null; me: Accou
     <div className="eh">
       <header className="pl-head"><h1>Earn</h1></header>
       {CASH && (
-        <section className="eh-sec" aria-label="Lend">
-          <h2>Lend</h2>
-          <div className="eh-grid">
-            <Tile href="#pool/lend" icon={dollar} name="USDC" yours={lent?.mine ?? null}
-              figures={[["Earning a year", lent ? aprText(lent.apr) : null], ["Supplied", lent ? short(lent.supplied) : null]]} />
-          </div>
-        </section>
+        <List title="Lend" cols={LEND_COLS}>
+          <Line href="#pool/lend" icon={dollar} name="USDC" cols={LEND_COLS} yours={lent?.mine ?? null} cells={[lent ? aprText(lent.apr) : null, lent ? short(lent.supplied) : null]} />
+        </List>
       )}
-      <section className="eh-sec" aria-label="USDC vaults">
-        <h2>USDC vaults</h2>
-        <div className="eh-grid">
-          {rows.map((r) => <Tile key={r.key} href={`#pool/vault/${r.key}`} icon={r.icon} name={r.symbol} figures={vaultFigures(r.pool)} yours={r.mine} />)}
-        </div>
-      </section>
-      <section className="eh-sec" aria-label="Liquidity pools">
-        <h2>Liquidity pools</h2>
-        <div className="eh-grid">
-          <Tile href="#pool/liquidity" icon={<span className="eh-pair"><img alt="" width={36} height={36} src="./smag7.svg" />{dollar}</span>} name="sMAG7 / USDC" yours={binsMine}
-            figures={[["In the pool", tvl === null ? null : short(tvl)], ["Fee a swap", "0.10%"]]} />
-        </div>
-      </section>
+      <List title="USDC vaults" cols={VAULT_COLS}>
+        {rows.map((r) => (
+          // What is in the vault, and what one unit of it is worth now (it started at $1).
+          <Line key={r.key} href={`#pool/vault/${r.key}`} icon={r.icon} name={r.symbol} cols={VAULT_COLS} yours={r.mine}
+            cells={[r.pool ? short(r.pool.lp_equity) : null, r.pool ? `$${(sharePrice(r.pool) ?? 1).toFixed(4)}` : null]} />
+        ))}
+      </List>
+      <List title="Liquidity pools" cols={POOL_COLS}>
+        <Line href="#pool/liquidity" icon={<span className="eh-pair"><img alt="" width={36} height={36} src="./smag7.svg" />{dollar}</span>} name="sMAG7 / USDC" cols={POOL_COLS} yours={binsMine}
+          cells={[tvl === null ? null : short(tvl), "0.10%"]} />
+      </List>
     </div>
   );
 }

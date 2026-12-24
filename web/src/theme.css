@@ -37,7 +37,7 @@
   --toast-shadow: 0 16px 40px rgba(0, 0, 0, .5);
   --seg-bg: #0c0d0f;
   --seg-line: #ffffff0f;
-  --seg-on: #23262c;
+  --seg-on: #2c3038;
   --seg-on-shadow: none;
   --hover-tint: #ffffff0d;
   /* a panel: one hairline ring and one soft shadow */
@@ -111,10 +111,6 @@ html { color-scheme: dark; }
 
 [data-theme="light"] .tabs button.on, [data-theme="light"] .app .tabs button.on { background: var(--accent-soft); color: var(--accent-ink); }
 
-[data-theme="light"] .mk-ranges button.on { background: var(--text); color: var(--panel); }
-[data-theme="light"] .panel .seg { background: var(--panel-2); }
-[data-theme="light"] .panel .seg button.on { background: var(--panel); box-shadow: 0 1px 3px #0000001f; }
-[data-theme="light"] .presets button.on, [data-theme="light"] .preview .presets button[aria-pressed=true] { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent); }
 [data-theme="light"] .panel .presets button:hover { border-color: var(--line-strong); }
 [data-theme="light"] .countdown .track-c { stroke: var(--accent-soft); }
 
@@ -158,10 +154,7 @@ html { color-scheme: dark; }
 /* notices and cards with dark gradients */
 [data-theme="light"] .market-check { --signal: #8f6200; }
 [data-theme="light"] .market-check.closed { --signal: #5640d0; }
-[data-theme="light"] .market-check > span span, [data-theme="light"] .market-proof > span span, [data-theme="light"] .guard-reason { color: var(--muted); }
-[data-theme="light"] .market-proof { background: radial-gradient(ellipse at right bottom, #fff0bd 0%, transparent 76%), var(--panel); }
-[data-theme="light"] .market-proof > svg { color: #d9a400; }
-[data-theme="light"] .market-proof:hover { border-color: var(--accent); }
+[data-theme="light"] .market-check > span span, [data-theme="light"] .guard-reason { color: var(--muted); }
 [data-theme="light"] .welcome-account { background: radial-gradient(ellipse at 74% 44%, var(--accent-soft), transparent 55%), var(--panel); box-shadow: 0 20px 60px var(--card-shadow); }
 [data-theme="light"] .grid .welcome { background: linear-gradient(150deg, #fff6d6, transparent 50%), var(--panel); }
 

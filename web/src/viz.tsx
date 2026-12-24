@@ -51,8 +51,9 @@ export function Logos({ syms, size = 36 }: { syms: string[]; size?: number }) {
   );
 }
 
-/** The colour a stock is drawn in where several are told apart: BRAND, with a grey for Apple that shows on white. */
-export const tint = (sym: string) => (sym === "AAPL" ? "#8e8e93" : BRAND[sym] ?? "#8a8f9c");
+/** The colour a stock is drawn in where several are told apart: BRAND. Apple's mark is black or
+ *  white, so its piece takes the page's own text colour: a mid grey read as a piece left empty. */
+export const tint = (sym: string) => (sym === "AAPL" ? "var(--text)" : BRAND[sym] ?? "#8a8f9c");
 
 /** What a basket holds, as one bar: a piece per stock, as wide as its share. */
 export function Mix({ parts }: { parts: { symbol: string; weight_bps: number }[] }) {
@@ -88,7 +89,7 @@ export function Split({ components, usd }: { components: { symbol: string; weigh
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
         {components.map((c, i) => {
           const x = (W * (i + 0.5)) / n;
-          return <path key={c.symbol} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} stroke={tint(c.symbol)} strokeWidth={Math.max(1.5, (26 * c.weight_bps) / sum)} />;
+          return <path key={c.symbol} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: tint(c.symbol) }} strokeWidth={Math.max(1.5, (26 * c.weight_bps) / sum)} />;
         })}
         <circle cx={W / 2} cy={5} r={4.5} />
       </svg>

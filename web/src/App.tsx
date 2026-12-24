@@ -12,7 +12,7 @@ import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
 import { marketNotice } from "./marketStatus";
 import { REPO } from "./Evidence";
-import { GuardNotice, ProofLink } from "./MarketIntro";
+import { GuardNotice } from "./MarketIntro";
 import { intentAmount, peekIntent } from "./handover";
 import { readBuyPreset } from "./buyPreset";
 import { Position, PriceView, Stats, Stocks } from "./market";
@@ -392,7 +392,6 @@ export function App() {
         </a>
         <nav className="tabs" aria-label="Sections">{menu}</nav>
         <div className="top-end">
-          <ThemeToggle />
           {/* The way in: signed out, Connect opens Portfolio, where an account is made or a wallet connected. */}
           {me ? <AccountChip me={me} onForget={forget} /> : me === undefined ? <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>
             : tab !== "portfolio" && <button className="connect" onClick={() => setTab("portfolio")}>Connect</button>}
@@ -434,7 +433,6 @@ export function App() {
                 start={<OnboardWait offline={!!mErr && !mSlow} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />} />}
             <div className="mk-side-rest" style={{ visibility: sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "hidden" : undefined }}>
               <Stats m={m && g ? (basket ? pm : m) : null} focus={basket ? null : focus} now={now} symbol={basket?.symbol}/>
-              <ProofLink />
             </div>
           </aside>
         </main>
@@ -458,7 +456,7 @@ export function App() {
         <main key={tab} className="view">
           {tab === "portfolio" &&
             (me ? (
-              <Portfolio since={meSince.current} m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} refresh={refresh} toast={setToast}
+              <Portfolio since={meSince.current} m={m} me={me} h={h} log={log} logErr={logErr} reloadLog={loadLog} now={now} hist={hist} refresh={refresh} toast={setToast}
                 order={h?.order || done ? trade : null} onTrade={(v?: string) => { if (v) setDraft(v); setTab("market"); }} />
             ) : me === undefined ? (
               <PortfolioSkeleton signedIn bare since={meSince.current} />
@@ -476,6 +474,7 @@ export function App() {
       )}
 
       <footer className="foot">
+        <ThemeToggle />
         <span>Testnet · unaudited</span>
         <a href="#build">Developers</a>
         <a href={REPO} target="_blank" rel="noreferrer">

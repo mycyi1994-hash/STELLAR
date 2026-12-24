@@ -195,7 +195,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
           view={range}
           height={chartHeight(narrow, shortScreen && !tablet, tablet)}
           priceAxis
-          color={comp || basket ? undefined : "var(--yellow)"}
           up={up}
           long={range !== "1D"}
           onHover={setHover}

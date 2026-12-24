@@ -25,8 +25,8 @@ html { scroll-padding: 96px 0 24px; }
 .fan ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; text-align: center; }
 .fan li { display: grid; gap: 2px; min-width: 0; }
 .fan li { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; }
-.fan li b { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--b) 72%, #fff); letter-spacing: -.01em; white-space: nowrap; }
-.fan li span { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fan li b { font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--b) 72%, #fff); letter-spacing: -.01em; white-space: nowrap; }
+.fan li span { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* light: deep enough for 4.5:1 on the card for every brand colour (MSFT, NVDA and AMZN were under) */
 :root[data-theme="light"] .fan li b { color: color-mix(in srgb, var(--b) 60%, #000); }
 /* Seven columns are too narrow for "GOOGL" or "$142.86" in a phone-width card: every other stock

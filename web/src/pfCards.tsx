@@ -1,48 +1,25 @@
-// The Portfolio tab's cards for what the account holds: each of our baskets as a ring of the stocks
-// it follows, the basket of one's own with its shares against what is held, the single stocks, what
-// is supplied to earn, and what is borrowed against which tokens. Every figure is read from the
-// chain by the caller; these only draw them.
-import { ReactNode, useEffect, useState } from "react";
+// The Portfolio tab's cards for what the account holds: each of our baskets as the mix of stocks it
+// follows and how each of them moved, the basket of one's own with its shares against what is held,
+// the single stocks, and what is supplied to earn. Every figure is read from the chain by the
+// caller; these only draw them.
+import { ReactNode, useState } from "react";
 import { Check, ChevronRight, Landmark, Layers, LoaderCircle, Pencil, X } from "lucide-react";
 import type { Account } from "./account";
-import { Loan, explainError, fmt, readLoan, txUrl, usd7 } from "./chain";
+import { explainError, fmt, txUrl, usd7 } from "./chain";
 import { Toast, pctText } from "./lib";
 import { BASKET, MY, type MyMix, noteMix } from "./mine";
 import type { ProductHolding } from "./productTrade";
-import { type Product, lendFor } from "./products";
-import { Badge, Logo, Logos, tint } from "./viz";
+import type { Product } from "./products";
+import { Badge, Logo, Logos, Mix, Spark } from "./viz";
 
-/** A ring cut in pieces as large as their values, with room for a mark in the middle. */
-export function Donut({ parts, size = 148, children }: { parts: { key: string; v: number; color: string }[]; size?: number; children?: ReactNode }) {
-  const R = 41, C = 2 * Math.PI * R;
-  const live = parts.filter((p) => p.v > 0);
-  const total = live.reduce((a, p) => a + p.v, 0) || 1;
-  const gap = live.length > 1 ? 2.2 : 0;
-  let at = 0;
-  return (
-    <span className="donut" style={{ width: size, height: size }} aria-hidden>
-      <svg viewBox="0 0 100 100">
-        <circle className="donut-bg" cx={50} cy={50} r={R} />
-        {live.map((p) => {
-          const len = (p.v / total) * C;
-          const dash = Math.max(0.6, len - gap);
-          const el = <circle key={p.key} cx={50} cy={50} r={R} stroke={p.color} strokeDasharray={`${dash} ${C - dash}`} strokeDashoffset={-at} transform="rotate(-90 50 50)" />;
-          at += len;
-          return el;
-        })}
-      </svg>
-      <span className="donut-mid">{children}</span>
-    </span>
-  );
-}
+/** One stock of a holding: its dollars, its share of the holding in hundredths of a percent, and
+ *  its recent prices, oldest first, where the caller has them. */
+export type Slice = { symbol: string; usd: bigint; bps: number; line?: number[] };
 
-/** One stock of a holding: its dollars, and its share of the holding in hundredths of a percent. */
-export type Slice = { symbol: string; usd: bigint; bps: number };
-
-/** One of our baskets held: the tokens, their worth, and a ring of the stocks the worth follows. */
-export function BasketCard({ icon, mark, symbol, href, shares, value, slices, ret, posted }: {
-  /** The token's mark, small beside its name and large in the ring. */
-  icon: ReactNode; mark: ReactNode; symbol: string; href: string; shares: bigint; value: bigint; slices: Slice[];
+/** One of our baskets held: the tokens, their worth, the mix of stocks the worth follows as one
+ *  bar, and each stock with how it moved. */
+export function BasketCard({ icon, symbol, href, shares, value, slices, ret, posted }: {
+  icon: ReactNode; symbol: string; href: string; shares: bigint; value: bigint; slices: Slice[];
   ret?: { pl: bigint; pct: number } | null;
   /** Of `shares`, how many are posted on Blend. */
   posted?: bigint;
@@ -60,13 +37,14 @@ export function BasketCard({ icon, mark, symbol, href, shares, value, slices, re
         <ChevronRight size={18} className="pfc-go" />
       </a>
       <div className="pfc-body">
-        <Donut parts={slices.map((s) => ({ key: s.symbol, v: Number(s.usd), color: tint(s.symbol) }))}>{mark}</Donut>
+        <Mix parts={slices.map((s) => ({ symbol: s.symbol, weight_bps: s.bps }))} />
         <ul className={"pfc-list" + (slices.length > 4 ? " two" : "")} aria-label={`What ${symbol} follows`}>
           {slices.map((s) => (
-            <li key={s.symbol} style={{ ["--b" as string]: tint(s.symbol) }}>
+            <li key={s.symbol}>
               <Logo sym={s.symbol} size={30} />
               <b>{s.symbol}</b>
               <span>{(s.bps / 100).toFixed(2)}%</span>
+              {s.line && s.line.length > 1 ? <Spark values={s.line} up={s.line[s.line.length - 1] >= s.line[0]} w={64} h={24} /> : <span />}
               <b className="pfc-usd">{usd7(s.usd)}</b>
             </li>
           ))}
@@ -120,15 +98,13 @@ export function MineCard({ me, mix, rows, toast }: { me: Account; mix: MyMix; ro
       </div>
       <div className="pfc-body">
         {/* What is held, when there is some; before the first buy, the shares one chose. */}
-        <Donut parts={held.map(({ x, value }) => ({ key: x.p.key, v: worth > 0n ? Number(value) : x.bps, color: tint(x.p.key) }))}>
-          <b className="donut-n">{mix.parts.length}</b>
-        </Donut>
+        <Mix parts={held.map(({ x, value }) => ({ symbol: x.p.key, weight_bps: worth > 0n ? Number((value * 10_000n) / worth) : x.bps }))} />
         <ul className="pfc-list mine" aria-label={`What ${mix.name} holds`}>
           <li className="pfc-cols" aria-hidden><span /><span /><span>Target</span><span>Now</span><span>Held</span></li>
           {held.map(({ x, value }) => {
             const actual = worth > 0n ? Number((value * 10_000n) / worth) / 100 : null;
             return (
-              <li key={x.p.key} style={{ ["--b" as string]: tint(x.p.key) }}>
+              <li key={x.p.key}>
                 <Logo sym={x.p.key} size={30} />
                 <b>{x.p.key}</b>
                 <span>{(x.bps / 100).toFixed(2)}%</span>
@@ -213,60 +189,6 @@ export function EarnCard({ vault, vaults, lent = 0n, bins, nav }: { vault: bigin
             </a>
           </li>
         )}
-      </ul>
-    </section>
-  );
-}
-
-/** A loan's figures, read from Blend: what is posted and its worth, what is owed, and the most the
- * posted tokens allow. */
-export type Debt = { key: string; href: string; posted: { sym: string; icon: ReactNode; amount: bigint; value: bigint }[]; owed: bigint; limit: bigint };
-
-/** The most the products' pool lends against the tokens posted there: each token's own limit, summed. */
-export function useProductLimit(address: string, posted: Product[]): bigint | null {
-  const [got, setGot] = useState<{ key: string; limit: bigint } | null>(null);
-  const key = `${address}:${posted.map((p) => p.key).join()}`;
-  useEffect(() => {
-    if (!posted.length) return;
-    let live = true;
-    const load = async () => {
-      try {
-        const loans: Loan[] = await Promise.all(posted.flatMap((p) => { const l = lendFor(p); return l ? [readLoan(address, l)] : []; }));
-        if (live) setGot({ key, limit: loans.reduce((a, l) => a + l.limit, 0n) });
-      } catch (e) {
-        console.warn("loan limit read failed, keeping the last one:", explainError(e));
-      }
-    };
-    void load();
-    const t = setInterval(load, 30_000);
-    return () => { live = false; clearInterval(t); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return got && got.key === key ? got.limit : null;
-}
-
-export function LoansCard({ debts }: { debts: Debt[] }) {
-  return (
-    <section className="card pfc pfc-loans" aria-label="Borrowed">
-      <h2 className="pfc-title">Borrowed</h2>
-      <ul className="pfc-debts">
-        {debts.map((d) => {
-          const used = d.limit > 0n ? Math.min(100, Number((d.owed * 10_000n) / d.limit) / 100) : 100;
-          return (
-            <li key={d.key}>
-              <a href={d.href}>
-                <span className="pfc-posted">
-                  {d.posted.map((x) => <span key={x.sym} className="pfc-coll">{x.icon}<b>{fmt(x.amount, 7, 4)} {x.sym}</b><span>{usd7(x.value)}</span></span>)}
-                </span>
-                <span className="pfc-owed"><b>−{usd7(d.owed)}</b></span>
-                <span className={"pfc-meter" + (used > 85 ? " hot" : "")} role="img" aria-label={`${usd7(d.owed)} owed of ${usd7(d.limit)} that can be borrowed`}>
-                  <i style={{ width: `${used}%` }} />
-                </span>
-                <span className="pfc-limit"><b>{used.toFixed(0)}%</b> of {usd7(d.limit)}</span>
-              </a>
-            </li>
-          );
-        })}
       </ul>
     </section>
   );
