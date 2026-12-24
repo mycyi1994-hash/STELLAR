@@ -2,10 +2,10 @@
 // what the index holds, and its key numbers. Tap a stock to chart both of its Chainlink prices.
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
-import { ActivityLog, Component, DEPLOY, Holdings, Market, NAMES, Pick, fmt, usd7 } from "./chain";
-import { History, gapLimit, RANGES, Range, SOURCE, SOURCE_NAME, age, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
+import { Market, NAMES, fmt } from "./chain";
+import { History, RANGES, Range, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
-import { pnl } from "./portfolio";
+
 import { Badge, Chart, Logos, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
 import { MY, type MyMix, startFrom } from "./mine";
 import { holdKind, nyWeekday, timeAxis } from "./chartTime";
@@ -221,45 +221,6 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   );
 }
 
-/** Beside the ticket: the cash to trade with, the sMAG7 held and its return when every fill is
- * known. The whole account is the Portfolio tab's, which this opens. Without a market read (loading, offline) it keeps
- * its place with dashes. */
-export function Position({ m, h, log, logDone = true, onOpen }: { m: Market | null; h: Holdings | null; log: ActivityLog | null; logDone?: boolean; onOpen: () => void }) {
-  const nav = m?.nav.nav ?? 0n;
-  const ok = !!(m && h);
-  const value = ok ? (h!.shares * nav) / 100_000_000n : 0n;
-  const pending = ok && h!.order ? (h!.order.buy ? h!.order.amount : (h!.order.amount * nav) / 100_000_000n) : 0n;
-  const ret = ok ? pnl(log, h!, nav) : null;
-  const count = 1 + (pending > 0n ? 1 : 0) + (ret ? 1 : 0);
-  return (
-    <section className="mk-sec mk-position" aria-label="Cash" style={{ ["--n" as string]: count }}>
-      <button className="mk-sec-head link-head" onClick={onOpen} aria-label="Cash · Open portfolio">
-        <h2>Cash</h2>
-        <ChevronRight size={20} />
-      </button>
-      <b className="hold-total mk-total">{ok ? usd7(h!.usd) : "—"}</b>
-      <dl className="mk-stats" style={{ visibility: ok && logDone ? undefined : "hidden" }}>
-        <div>
-          <dt>sMAG7</dt>
-          <dd>{ok ? usd7(value) : "—"}</dd>
-        </div>
-        {pending > 0n && (
-          <div>
-            <dt>Open order</dt>
-            <dd>{usd7(pending)}</dd>
-          </div>
-        )}
-        {ret && (
-          <div>
-            <dt>Return</dt>
-            <dd className={ret.pl >= 0n ? "up" : "down"}>{(ret.pl < 0n ? "−" : "+") + usd7(ret.pl < 0n ? -ret.pl : ret.pl)} ({pctText(ret.pct)})</dd>
-          </div>
-        )}
-      </dl>
-    </section>
-  );
-}
-
 /* ---------- what the index holds ---------- */
 export function Stocks(p: { m: Market; hist: History | null; range: Range; focus: string | null; setFocus: (s: string | null) => void; now: number;
   /** The baskets' vaults as last read, by page key: their rows on the index's page. */
@@ -353,49 +314,4 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     </section>
     </>
   );
-}
-
-/** Key numbers, label over value, like a quote page's stats block. One stock's when one is open. */
-export function Stats({ m, focus, now, symbol = "sMAG7" }: { m: Market | null; focus: string | null; now: number;
-  /** The token whose vault `m` is, when it is not sMAG7's. */
-  symbol?: string }) {
-  const c = m && focus ? m.components.find((x) => x.symbol === focus) : undefined;
-  const cfg = DEPLOY.config;
-  const day = (t: bigint) => (t > 0n ? new Date(Number(t) * 1000).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric" }) : "—");
-  const rows: [string, string, string?][] = c
-    ? stockRows(c, now, Number(m!.nav.oldest_check), m!.sources?.[m!.components.indexOf(c)])
-    : [
-        ["Pool assets", m ? usd7(m.pool.assets) : "—", "All USDC in the pool that pays buyers and sellers"],
-        ["Owed to holders", m ? usd7(m.pool.liability) : "—"],
-        ["Supply", m ? `${fmt(m.pool.supply, 7, 4)} ${symbol}` : "—"],
-        ["Max order", usd7(BigInt(cfg.max_trade))],
-        ["Rebalanced", m ? day(m.pool.last_rebalance) : "—"],
-      ];
-  return (
-    <section className="mk-sec" aria-label="Stats">
-      <div className="mk-sec-head">
-        <h2>{c ? `${c.symbol} stats` : "Stats"}</h2>
-      </div>
-      <dl className="mk-stats">
-        {rows.map(([k, v, tip]) => (
-          <div key={k} title={tip}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-function stockRows(c: Component, now: number, confirmed: number, p?: Pick): [string, string, string?][] {
-  const by = p ? SOURCE[p.price] : "Coinbase";
-  const ok = p ? SOURCE[p.check] : "second source";
-  return [
-    [`Price · ${by}`, `$${fmt(c.price, 8)}`, `${SOURCE_NAME[p?.price ?? 0]}: the price in use, signed by its nodes`],
-    [`Agreed · ${ok}`, `$${fmt(c.check_price, 8)}`, "The nearest other source"],
-    ["Source gap", `${(c.gap_bps / 100).toFixed(2)}%`, `Orders wait if this is over ${gapLimit() / 100}%`],
-    [`${by} last moved`, `${age(now - Number(c.source_time))} ago`, "When the source itself last published a new price"],
-    ["Last confirmed", `${age(now - confirmed)} ago`, "When someone last confirmed it on Stellar. The guard checks this age"],
-  ];
 }

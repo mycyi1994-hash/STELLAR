@@ -188,10 +188,10 @@ test("every tab renders from the contracts", async ({ page }) => {
   const stock = page.locator('.stocks-wrap .stock[data-sym="NVDA"]');
   await stock.click();
   await expect(stock).toHaveAttribute("aria-pressed", "true");
-  // The stock's own stats name the two sources the guard compared. Binance agrees off-hours; in
-  // regular hours it is Arbitrum, or Coinbase when Arbitrum's price is the one in use.
-  await expect(page.locator("dt", { hasText: /^Agreed · (Binance|Arbitrum|Coinbase)$/ })).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator("dt", { hasText: /^Source gap$/ })).toBeVisible();
+  // A stock's page says in one line whether the guard has its price; the sources behind it are
+  // the Prices tab's, which that line opens. No block of figures repeats them here.
+  await expect(page.locator(".mk-status")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".mk-stats")).toHaveCount(0);
   // Nothing in small print beside the figures: no sub-line under the name, no legend. One stock does not divide.
   await expect(page.locator(".mk :is(.mk-id small, .legend, .fan, .index-name span, .split, .mix, .stock-w)")).toHaveCount(0);
   // A stock's page trades that stock's own token, from a vault of its own.
@@ -237,6 +237,9 @@ test("every tab renders from the contracts", async ({ page }) => {
   await tab(page, "Prices");
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
   await expect(page.locator(".gaps.prices .gap-row span").first()).toHaveText(/^\$\d/, { timeout: 30_000 });
+  // The table names the two sources the guard compared. Binance agrees off-hours; in regular hours
+  // it is Arbitrum, or Coinbase when Arbitrum's price is the one in use.
+  await expect(page.locator(".gap-labels span")).toHaveText(["Stock", /^(Coinbase|Arbitrum|Binance)$/, /^(Binance|Arbitrum|Coinbase)$/, "Gap"], { timeout: 30_000 });
   await expect(page.locator(".hero-word")).toBeVisible();
   await expect(page.locator(".cal-grid:not(.skel)")).toBeVisible({ timeout: 30_000 });
   // The page says nothing in small print: no captions, notes or legends beside the figures.

@@ -169,7 +169,7 @@
 .app[data-tab="guard"] .gaphist-top .legend { margin-left: auto; padding-bottom: 4px; }
 /* before the archive arrives: the chart's own height, so nothing below moves */
 .app[data-tab="guard"] .gd-hist-wait { display: grid; height: 271px; }
-.app[data-tab="guard"] .gd-hist-wait .sk { display: block; border-radius: 12px; background: var(--panel-2); }
+.app[data-tab="guard"] .gd-hist-wait .sk { display: block; border-radius: 12px; }
 /* the time axis under the gap chart */
 .app[data-tab="guard"] .gd-hist .time-scale { margin-top: 8px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .app[data-tab="guard"] .guard-tab .sw.y { background: none; height: 0; border-top: 2px solid var(--yellow); }
@@ -259,9 +259,7 @@
 /* loading: the verdict and the live gaps wait at their final heights; the rest is already real */
 .app[data-tab="guard"] .gd-loading .gd-sk { display: grid; gap: 16px; align-content: start; }
 .app[data-tab="guard"] .gd-sk-hero { min-height: 315px; }
-.app[data-tab="guard"] .gd-loading .sk { display: block; height: 14px; border-radius: 999px;
-  background: linear-gradient(90deg, var(--panel-2) 30%, color-mix(in srgb, var(--panel-2) 40%, var(--panel)) 50%, var(--panel-2) 70%) 0 0 / 300% 100%;
-  animation: gd-sk 1.6s ease-in-out infinite; }
+.app[data-tab="guard"] .gd-loading .sk { display: block; height: 14px; border-radius: 999px; }
 .app[data-tab="guard"] .gd-loading .sk-label { width: 140px; }
 .app[data-tab="guard"] .gd-loading .sk-big { width: min(360px, 80%); height: 40px; border-radius: 12px; }
 .app[data-tab="guard"] .gd-loading .sk-row { height: 34px; border-radius: 12px; }
@@ -273,7 +271,6 @@
 .app[data-tab="guard"] .gd-loading .gap-switch:disabled { cursor: default; opacity: .6; }
 /* a note's room in a waiting row: only where notes take their own line (narrow phones) */
 
-@keyframes gd-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
 /* without the page skeleton, the app's spinner still holds the page's height so the footer stays put */
 .app[data-tab="guard"] > .skeleton { min-height: max(640px, 100vh); }
 
@@ -360,7 +357,6 @@
 /* what follows a value ("/ 5 min", "market closes Thu 13:00") goes under it whole when it does not fit beside it */
 /* narrow phones: a check's note ("Closes in 5h 20m", "last check") always goes under its value */
 @media (prefers-reduced-motion: reduce) {
-  .app[data-tab="guard"] .gd-loading .sk { animation: none; }
    .app[data-tab="guard"] .guard-tab .cal-day { animation: none; }
 }
 

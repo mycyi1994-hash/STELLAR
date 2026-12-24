@@ -321,6 +321,7 @@ function MixTicket({ me, mix, held, worth, cash, busy, act }: {
       )}
       <dl className="panel-kv trade-kv">
         <div><dt>Fee ({(Number(FEE_BPS) / 100).toFixed(2)}%)</dt><dd>{err ? "—" : usd7(fee)}</dd></div>
+        {side === "buy" && cash !== undefined && <div><dt>Cash</dt><dd className="hold-total">{usd7(cash)}</dd></div>}
       </dl>
       {open.length > 0 && (
         <div className="mx-open" role="status" aria-label={`${open.length} of ${mix.parts.length} orders waiting for their price`}>

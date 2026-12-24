@@ -128,18 +128,19 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
   const stop = () => act("Auto-buy off", (c) => c.stop({ owner: me.address }));
   const pickEvery = (s: number) => { setEvery(s); if (!timesFor(s).includes(times)) setTimes(timesFor(s)[1] ?? timesFor(s)[0]); };
 
-  if (plan === undefined) return null;
+  // The line is there from the first paint; it opens once the standing order is read.
+  const shown = open && plan !== undefined;
   return (
-    <section className={"card ab fold-card" + (open ? " open" : "")} aria-label={`Auto-buy ${symbol}`}>
+    <section className={"card ab fold-card" + (shown ? " open" : "")} aria-label={`Auto-buy ${symbol}`}>
       <h2 className="fold-h">
-        <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <button type="button" className="fold" aria-expanded={shown} disabled={plan === undefined} onClick={() => setOpen(!open)}>
           <span className="ab-ico"><Repeat size={17} /></span>
           <span className="fold-name">Auto-buy</span>
           {active && <b className="ab-on">{usd7(plan.usd, 0)} a {period(Number(plan.every))}</b>}
           <ChevronDown size={18} className="fold-chev" aria-hidden />
         </button>
       </h2>
-      {!open ? null : active ? (
+      {!shown ? null : active ? (
         <>
           <dl className="ab-kv">
             <div><dt>Next</dt><dd>{until(Number(plan.next), now)}</dd></div>
@@ -175,25 +176,32 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
   );
 }
 
-/** Every standing order the account has on, for the Portfolio: which basket, how much how often,
- * when the next buy is and how many are left. Nothing when none is on. */
-export function AutoPlans({ owner, now }: { owner: string; now: number }) {
-  const [got, setGot] = useState<{ owner: string; rows: { symbol: string; vault: string; plan: Plan }[] } | null>(null);
+export type PlanRow = { symbol: string; vault: string; auto: string; plan: Plan };
+
+/** Every standing order the account has on, read every thirty seconds. Undefined until the first read. */
+export function useAutoPlans(owner: string): PlanRow[] | undefined {
+  const [got, setGot] = useState<{ owner: string; rows: PlanRow[] } | null>(null);
   useEffect(() => {
     let live = true;
     const load = async () => {
       try {
         const all = await Promise.all(AUTOS.map(async (v) => ({ ...v, plan: ((await (await reader(v.auto)).plan({ owner })).result ?? null) as Plan | null })));
-        if (live) setGot({ owner, rows: all.filter((x): x is { symbol: string; vault: string; auto: string; plan: Plan } => !!x.plan && x.plan.left > 0) });
+        if (live) setGot({ owner, rows: all.filter((x): x is PlanRow => !!x.plan && x.plan.left > 0) });
       } catch (e) {
         console.warn("standing orders read failed, keeping the last ones:", explainError(e));
+        if (live) setGot((was) => was ?? { owner, rows: [] });
       }
     };
     void load();
     const t = setInterval(load, 30_000);
     return () => { live = false; clearInterval(t); };
   }, [owner]);
-  const rows = got && got.owner === owner ? got.rows : [];
+  return got && got.owner === owner ? got.rows : undefined;
+}
+
+/** The standing orders that are on, for the Portfolio: which basket, how much how often, when the
+ * next buy is and how many are left. Nothing when none is on. */
+export function AutoPlans({ rows, now }: { rows: PlanRow[]; now: number }) {
   if (!rows.length) return null;
   return (
     <section className="card ab ab-list" aria-label="Auto-buys">

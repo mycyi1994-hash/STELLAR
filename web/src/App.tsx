@@ -15,7 +15,7 @@ import { REPO } from "./Evidence";
 import { GuardNotice } from "./MarketIntro";
 import { intentAmount, peekIntent } from "./handover";
 import { readBuyPreset } from "./buyPreset";
-import { Position, PriceView, Stats, Stocks } from "./market";
+import { PriceView, Stocks } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
@@ -410,12 +410,9 @@ export function App() {
             {m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now} basket={basket} pm={pm}/>
               {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
-              {me && !product && <Position m={m} h={h} log={log} logDone={log !== null || logErr} onOpen={() => setTab("portfolio")}/>}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basket && pm ? { [basket.key]: pm } : basketMarkets} mine={me ? myMix : null}/>
             </> : <>
-              <Archive history={hist} histFailed={histFailed} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow}>
-                {me !== null && <Position m={null} h={null} log={null} onOpen={() => setTab("portfolio")}/>}
-              </Archive>
+              <Archive history={hist} histFailed={histFailed} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow} />
             </>}
           </div>
           <aside className={"mk-side" + (sideLock ? " locked" : "")} ref={sideRef} style={sideLock ? { ["--side-lock" as string]: `${sideLock}px` } : undefined}>
@@ -431,9 +428,6 @@ export function App() {
                 wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"}
                 lead={mErr && !mSlow ? "Testnet unreachable · practice meanwhile" : undefined}
                 start={<OnboardWait offline={!!mErr && !mSlow} wait={mSlow ? "Testnet slow · still trying" : mErr ? "Testnet unreachable" : "Connecting…"} />} />}
-            <div className="mk-side-rest" style={{ visibility: sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "hidden" : undefined }}>
-              <Stats m={m && g ? (basket ? pm : m) : null} focus={basket ? null : focus} now={now} symbol={basket?.symbol}/>
-            </div>
           </aside>
         </main>
       )}

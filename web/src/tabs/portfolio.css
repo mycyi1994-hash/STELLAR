@@ -237,9 +237,7 @@
 @keyframes pf-up { from { transform: translateY(100%); } }
 
 /* ---------- reading balances: the page's own cards, in quiet placeholder bars ---------- */
-.app[data-tab="portfolio"] .pf-loading .sk { display: block; height: 14px; border-radius: 8px;
-  background: linear-gradient(90deg, var(--panel-2) 30%, color-mix(in srgb, var(--panel-2) 40%, var(--panel)) 50%, var(--panel-2) 70%) 0 0 / 300% 100%;
-  animation: pf-sk 1.6s ease-in-out infinite; }
+.app[data-tab="portfolio"] .pf-loading .sk { display: block; height: 14px; border-radius: 8px; }
 .app[data-tab="portfolio"] .pf-loading .sk-big { width: min(260px, 70%); height: 56px; border-radius: 14px; }
 .app[data-tab="portfolio"] .pf-loading .sk-word { display: inline-block; width: 72px; height: 14px; vertical-align: middle; }
 .app[data-tab="portfolio"] .pf-loading .sk-badge { width: 36px; height: 36px; border-radius: 50%; }
@@ -268,7 +266,6 @@
 .app[data-tab="portfolio"] .pf-sk-welcome .sk-btn { height: 56px; }
 /* without the page skeleton, the app's spinner still holds the page's height so the footer stays put */
 .app[data-tab="portfolio"] > .skeleton { min-height: max(640px, 100vh); }
-@keyframes pf-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* ---------- offline: the last balance read on this device, marked as such, and the way forward ---------- */
 .app[data-tab="portfolio"] .card.center.error {

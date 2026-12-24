@@ -247,9 +247,9 @@
 .app .pfc-name { font-size: 19px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app .pfc-num { margin-left: auto; display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app .pfc-num > b { font-size: 21px; font-weight: 800; letter-spacing: -.02em; }
-.app .pfc-ret { font-size: 13px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
-.app .pfc-ret.up { color: var(--green-ink); background: color-mix(in srgb, var(--green) 13%, transparent); }
-.app .pfc-ret.down { color: var(--red); background: color-mix(in srgb, var(--red) 11%, transparent); }
+.app .pfc-ret { font-size: 13px; font-weight: 700; }
+.app .pfc-ret.up { color: var(--green-ink); }
+.app .pfc-ret.down { color: var(--red); }
 [data-theme="light"] .app .pfc-ret.up { color: #08714f; }
 .app .pfc-go { display: inline-grid; flex: none; color: var(--muted); }
 .app .pfc-head:hover .pfc-go, .app a.pfc-go:hover { color: var(--accent-ink); }
@@ -277,6 +277,10 @@
 .app .pfc-two i { display: block; min-width: 3px; border-radius: 4px; background: var(--accent); }
 .app .pfc-two i + i { background: color-mix(in srgb, var(--text) 70%, transparent); }
 .app .pfc-mine .mx-rename input { height: 36px; font-size: 16px; }
+/* The head of one's own basket opens it wherever it is pressed; the pencil stays its own button. */
+.app .pfc-mine .pfc-head { position: relative; }
+.app .pfc-mine .pfc-go::after { content: ""; position: absolute; inset: -6px 0; }
+.app .pfc-mine .pfc-head .icon-btn { position: relative; z-index: 1; }
 @media (max-width: 700px) {
   .app .pfc-list, .app .pfc-list.two { grid-template-columns: minmax(0, 1fr); }
   .app .pfc-num { flex-direction: column; align-items: flex-end; gap: 4px; }
@@ -386,6 +390,17 @@
   border: 0; border-radius: 999px; background: var(--sunk); color: var(--text); box-shadow: none; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 :root .app[data-tab] :is(.ab-go, .ab-stop, .borrow-go, .borrow-acts .ghost):hover:not(:disabled) { background: color-mix(in srgb, var(--text) 12%, var(--panel)); color: var(--text); }
 :root .app[data-tab] :is(.ab-go, .borrow-go):disabled { color: var(--muted); cursor: default; }
+/* "Prices available" stands alone: its buttons keep the distance the reason's line gave them. */
+.app[data-tab="guard"] .guard-tab .hero-word + .gd-acts { margin-top: 26px; }
+/* A panel that waits for the account's balances. */
+.app .pl-loading .sk { width: 60%; height: 14px; }
+.app .pl-loading .sk-big { width: 45%; height: 28px; border-radius: 12px; }
+/* The activity while it is read: lines of the placeholder where its lines will be. */
+.app .acts-wait { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; }
+.app .act-sk { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 14px; min-height: 58px; }
+.app .act-sk .sk-dot { width: 36px; height: 36px; border-radius: 12px; }
+.app .act-sk .sk-word { width: min(180px, 60%); height: 14px; }
+.app .act-sk .sk-num { width: 64px; height: 14px; }
 .app .acts-more { justify-self: center; min-height: 44px; margin-top: 6px; padding: 0 18px; border: 0; border-radius: 999px; background: var(--sunk); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
 /* The account, by its address. On a phone, by its picture alone. */
 .app .top .acct .addr { gap: 8px; padding: 4px 12px 4px 4px; color: var(--text); }

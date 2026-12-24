@@ -1,7 +1,7 @@
 /* AppShell (main.tsx): the header and tab bar while a tab's code loads. */
 .app-shell .view { display: grid; gap: 14px; align-content: start; }
 .app-shell .shell-note { margin: 0; color: var(--muted); font-size: 14px; }
-.app-shell .shell-sk { display: block; height: 18px; border-radius: 12px; background: var(--panel-2); animation: shell-pulse 1.4s ease-in-out infinite; }
+.app-shell .shell-sk { display: block; height: 18px; border-radius: 12px; }
 .app-shell .shell-sk.big { height: 220px; border-radius: 20px; }
-@keyframes shell-pulse { 50% { opacity: 0.55; } }
+
 @media (prefers-reduced-motion: reduce) { .app-shell .shell-sk { animation: none; } }

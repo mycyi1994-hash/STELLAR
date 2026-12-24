@@ -144,7 +144,6 @@ html { color-scheme: dark; }
 [data-theme="light"] .chart .cross line { stroke: #a9a597; }
 [data-theme="light"] .chart .over { stroke: #8b8d98; }
 [data-theme="light"] .cal-bar { background: #e7e3d8; }
-[data-theme="light"] .cal-grid.skel { background: linear-gradient(90deg, var(--panel-2), #e9e6dc, var(--panel-2)); background-size: 200% 100%; }
 [data-theme="light"] .guard-panels .cal-day.open, [data-theme="light"] .guard-panels .cal-day.early { background: var(--panel-2); }
 
 [data-theme="light"] .stocks-wrap { border-top-color: var(--line); }

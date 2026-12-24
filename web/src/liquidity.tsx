@@ -192,7 +192,7 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
           <section className="pl-card lq-mine" aria-label="Your liquidity">
             <div className="lq-mine-top">
               <h2 className="pl-title">Your liquidity</h2>
-              <span className={`pl-status ${inRange ? "ok" : "warn"}`}><i aria-hidden />{inRange ? "In range" : "Out of range"}</span>
+              {!inRange && <span className="pl-status warn"><i aria-hidden />Out of range</span>}
             </div>
             <b>{usd7(mineWorth)}</b>
             <dl className="lq-parts">

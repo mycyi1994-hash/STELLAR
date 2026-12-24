@@ -186,9 +186,7 @@
 .app[data-tab="pool"] .pl-sk .sk-note { margin: 0; min-height: 20px; color: var(--muted); font-size: 13px; font-weight: 600; line-height: 20px; }
 
 /* loading: the page itself, shimmer in place of each number (sized in em, so every line keeps its height) */
-.app[data-tab="pool"] .pl-sk .sk { display: block; height: 14px; border-radius: 999px;
-  background: linear-gradient(90deg, var(--panel-2) 30%, color-mix(in srgb, var(--panel-2) 40%, var(--panel)) 50%, var(--panel-2) 70%) 0 0 / 300% 100%;
-  animation: pl-sk 1.6s ease-in-out infinite; }
+.app[data-tab="pool"] .pl-sk .sk { display: block; height: 14px; border-radius: 999px; }
 .app[data-tab="pool"] .pl-sk .sk-num, .app[data-tab="pool"] .pl-sk .sk-line { display: inline-block; vertical-align: -.08em; height: .8em; width: 4.6em; border-radius: 999px; }
 .app[data-tab="pool"] .pl-sk .sk-line { width: 6em; }
 .app[data-tab="pool"] .pl-sk .pl-status-sk { width: 104px; height: 27px; padding: 0; border: 0; }
@@ -202,8 +200,6 @@
 @media (max-width: 600px) and (pointer: coarse) { .app[data-tab="pool"] { --pl-in-h: 432.5px; } }
 .app[data-tab="pool"] .pl-sk .sk-big { width: 60%; height: 26px; border-radius: 12px; }
 .app[data-tab="pool"] .pl-sk .sk-btn { height: 52px; border-radius: 14px; }
-@keyframes pl-sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .app[data-tab="pool"] .pl-sk .sk { animation: none; } }
 /* without the page skeleton, the app's spinner still holds the page's height so the footer stays put */
 .app[data-tab="pool"] > .skeleton { min-height: max(640px, 100vh); }
 

@@ -292,7 +292,7 @@ function verdict(m: Market, now: number): { title: string; detail: string; tone:
   if (m.nav.state !== 0 || code === 4) return { title: "No price", detail: closedDetail(Number(m.nav.next_open ?? 0), now), tone: "off", code: 4 };
   switch (code) {
     case 0:
-      return { title: "Prices available", detail: `${m.components.length} stocks, each within ${limit} of a second source.`, tone: "ok", code };
+      return { title: "Prices available", detail: "", tone: "ok", code };
     case 5:
       return { title: "No price", detail: `A price was not confirmed in the last ${MAX_AGE / 60} minutes.`, tone: "warn", code };
     case 9:
@@ -355,7 +355,7 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
           <span className="gd-mark" aria-hidden>{big}</span>
           <b>{title}</b>
         </div>
-        <p className="guard-reason">{detail}{code !== 0 && <> <code className="gd-code">Error {code} · {ERRORS[code] ?? "Unknown"}</code></>}</p>
+        {(detail || code !== 0) && <p className="guard-reason">{detail}{code !== 0 && <> <code className="gd-code">Error {code} · {ERRORS[code] ?? "Unknown"}</code></>}</p>}
         <Acts />
       </div>
       <ul className="gd-checks" aria-label="Guard checks">

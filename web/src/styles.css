@@ -214,7 +214,6 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 /* ---------- holdings (Market tab) ---------- */
 .hold { display: flex; align-items: center; gap: 16px; width: 100%; text-align: left; transition: border-color .2s; }
 .hold:hover { border-color: var(--line-strong); }
-.hold-total { font-size: 28px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .donut7 { position: relative; flex: none; border-radius: 50%; animation: spinin .9s cubic-bezier(.2,.8,.2,1); }
 .donut7::after { content: ""; position: absolute; inset: 22%; border-radius: 50%; background: var(--panel); }
 .donut7.dim { opacity: .25; }

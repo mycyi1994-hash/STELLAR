@@ -320,6 +320,8 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
             <dl className="panel-kv trade-kv">
               {routeRow}
               <div><dt>Fee ({feePct}%)</dt><dd>{buyErr || feeNow == null ? "—" : usd7(feeNow)}</dd></div>
+              {/* The cash there is to buy with, as the sell side says what is held. */}
+              {h && <div><dt>Cash</dt><dd className="hold-total">{usd7(h.usd)}</dd></div>}
             </dl>
           </>
         ) : (

@@ -2,20 +2,20 @@
 // the seven stocks underneath your sMAG7, borrowing on Blend, and every trade you made (read back
 // from contract events), one row per trade.
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, TrendingUp, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
+import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, TrendingUp, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
 import { ActivityLog, CASH_LEND, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
-import { Toast, age, nyTime, pctText, short, type History } from "./lib";
+import { Toast, age, nyTime, short, type History } from "./lib";
 import { Avatar, Head } from "./ui";
-import { Badge, Logos, Qr } from "./viz";
+import { Badge, Qr } from "./viz";
 import { Orbit } from "./Orbit";
 import { LAUNCH, gapLimit } from "./lib";
 import { isClosed, marketNotice } from "./marketStatus";
 import { type Backing, Borrow, onBlend } from "./borrow";
 import { useBasketMarkets, useProductHoldings } from "./productTrade";
 import { useMyMix } from "./mine";
-import { AutoPlans } from "./autoBuy";
+import { AutoPlans, useAutoPlans } from "./autoBuy";
 import { useLent } from "./lend";
 import { BasketCard, EarnCard, MineCard, StocksCard } from "./pfCards";
 import { NEW_SHAPE, Part, Row, Shape, bundle, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
@@ -190,7 +190,19 @@ export function Portfolio(p: {
   const baskets = useBasketMarkets(basketRows.length > 0);
   const stockRows = rows.filter((x) => x.p.components.length === 1 && !mix?.parts.some((y) => y.p.vault === x.p.vault));
   const postedRows = rows.filter((x) => x.posted > 0n);
-  const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), cash.loan?.debt ?? others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n, cash.loan?.collateral ?? 0n) : null;
+  const plans = useAutoPlans(me.address);
+  // The page is painted once, when everything that shapes it has been read: the loans, the tokens of
+  // the other vaults, the baskets held, the basket of one's own, what is lent and the standing
+  // orders. A card that arrived after the others pushed them down under the reader's eyes. A read
+  // that has not answered in six seconds is not waited for: its cards come when it does.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    const t = setTimeout(() => setLate(true), 6_000);
+    return () => clearTimeout(t);
+  }, [me.address]);
+  const settled = late || (known && cash.known && others !== null && mix !== undefined && plans !== undefined && (!CASH_LEND || lent !== undefined) && basketRows.every((x) => baskets[x.p.key]));
+  const w = h && !waitBlend && settled ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), cash.loan?.debt ?? others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n, cash.loan?.collateral ?? 0n) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
   const first = !!h && !!w && !holds && !h.order && !order;
@@ -270,7 +282,7 @@ export function Portfolio(p: {
       <aside className="side">
         {order}
         {first && <FirstBuy onTrade={onTrade} />}
-        <AutoPlans owner={me.address} now={now} />
+        <AutoPlans rows={plans ?? []} now={now} />
         {known && cash.known ? (CASH_LEND && cash.loan ? <>
             <Borrow me={me} h={h} loan={cash.loan} nav={nav} guard={guard} refresh={refresh} reload={cash.reload} toast={toast} onDone={reloadLog} lend={CASH_LEND} backing={backing} open />
             {old && <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} closing open />}
@@ -632,9 +644,11 @@ function ActivityList({ log, err, now, open, acts, basket = "your basket" }: { l
   if (err && !log) return <p className="acts-empty muted small">Activity unavailable · Stellar testnet unreachable</p>;
   if (!log)
     return (
-      <div className="center-pad acts-wait" style={acts ? ({ ["--rows" as string]: acts[0], ["--days" as string]: acts[1] }) : undefined}>
-        <LoaderCircle className="spin-ico" size={20} aria-label="Reading activity" />
-      </div>
+      <ul className="acts acts-wait" aria-busy="true" aria-label="Reading activity" style={acts ? ({ ["--rows" as string]: acts[0], ["--days" as string]: acts[1] }) : undefined}>
+        {Array.from({ length: Math.max(2, Math.min(6, acts?.[0] ?? 3)) }, (_, i) => (
+          <li key={i} className="act-sk" aria-hidden><span className="sk sk-dot" /><span className="sk sk-word" /><span className="sk sk-num" /></li>
+        ))}
+      </ul>
     );
   if (log.items.length === 0)
     return (

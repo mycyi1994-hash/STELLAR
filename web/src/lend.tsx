@@ -111,7 +111,6 @@ export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; 
             <b>{lent ? aprText(lent.apr) : <span className="sk sk-big" />}</b>
           </div>
           <ul className="pl-why">
-            <li className="up"><Plus size={16} aria-hidden />Borrowers pay the interest</li>
             <li className="up"><Landmark size={16} aria-hidden /><a href={contractUrl(CASH.pool)} target="_blank" rel="noreferrer">A Blend pool holds it</a></li>
           </ul>
         </section>
@@ -120,15 +119,6 @@ export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; 
           <div><dt>Lent out</dt><dd>{lent ? usd7(lent.borrowed) : "–"}</dd></div>
           <div><dt>Free to withdraw</dt><dd>{lent ? usd7(free) : "–"}</dd></div>
         </dl>
-        <section className="pl-card pl-limit" aria-label="How much is lent out">
-          <div className="pl-limit-top">
-            <h2 className="pl-title">Lent out</h2>
-            <b>{lent ? `${used.toFixed(1)}%` : "–"}</b>
-          </div>
-          <div className="pl-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={+used.toFixed(1)} aria-label={`${used.toFixed(1)}% of the dollars supplied are lent out`}>
-            {lent && <i style={{ width: `${used}%`, background: used >= 95 ? "var(--red)" : "var(--green)" }} />}
-          </div>
-        </section>
       </section>
       <aside className="side pl-side">
         {me ? (
