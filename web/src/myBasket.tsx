@@ -281,6 +281,8 @@ function MixTicket({ me, mix, held, worth, cash, busy, act }: {
   const most = (MAX_ORDER * 10_000n) / BigInt(Math.max(...bps));
   const open = held?.filter((x) => x.order) ?? [];
   const selling = (worth * BigInt(pct)) / 100n;
+  // A sale names how many tokens of each stock, in the mix's order: that share of what is held.
+  const amounts = mix.parts.map((x) => ((held?.find((h) => h.p.vault === x.p.vault)?.shares ?? 0n) * BigInt(pct)) / 100n);
   const buyErr = usd === 0n ? "Enter amount" : usd < min ? `At least ${usd7(min)}` : usd > most ? `At most ${usd7(most)}` : cash !== undefined && usd > cash ? "Not enough USDC" : null;
   const sellErr = worth === 0n ? "Nothing to sell" : null;
   const err = side === "buy" ? buyErr : sellErr;
@@ -333,7 +335,7 @@ function MixTicket({ me, mix, held, worth, cash, busy, act }: {
             </button>
           ) : (
             <button className="cta" disabled={busy || !!err}
-              onClick={() => void (side === "buy" ? act("Ordered", (c) => c.buy({ owner: me.address, usd })) : act("Sale ordered", (c) => c.sell({ owner: me.address, bps: pct * 100 })))}>
+              onClick={() => void (side === "buy" ? act("Ordered", (c) => c.buy({ owner: me.address, usd })) : act("Sale ordered", (c) => c.sell({ owner: me.address, amounts })))}>
               {busy ? <><LoaderCircle className="spin-ico" size={20} /> Signing…</> : err ?? (side === "buy" ? `Buy ${usd7(usd)}` : pct === 100 ? "Sell all" : `Sell ${pct}%`)}
             </button>
           )

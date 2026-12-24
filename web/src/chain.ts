@@ -428,11 +428,9 @@ const BASKET_ERRORS: Record<number, string> = {
 };
 /** AutoBuy's own errors (contracts/auto), numbered from 301. */
 const AUTO_ERRORS: Record<number, string> = {
-  302: "Auto-buy is for sMAG7 and our baskets.",
-  303: "Auto-buy takes $1 to $1,000 a time, from every hour to every thirty days.",
-  304: "There is no auto-buy to stop.",
-  305: "Auto-buy on this basket is full for now.",
-  306: "The last buys are still being handed out. Try again in a minute.",
+  302: "Auto-buy takes $1 to $1,000 a time, every hour to every thirty days, for 24 weeks at most.",
+  303: "There is no auto-buy to stop.",
+  305: "The last buys are still being handed out. Try again in a minute.",
 };
 /** Blend pool errors (blend-contracts-v2 pool/src/errors.rs). */
 const BLEND_ERRORS: Record<number, string> = {
@@ -471,6 +469,8 @@ export function explainError(e: unknown): string {
     return VAULT_ERRORS[code] ?? `The contract refused (error #${code}).`;
   }
   if (/NotAllowedError|AbortError|cancel/i.test(msg)) return "Cancelled.";
+  // The network's own answer to a transaction it turned away, as it comes: never shown as it is.
+  if (/^AAAA[A-Za-z0-9+/]{8,}=*$/.test(msg.trim())) return "The network turned the transaction away. Try again.";
   // A dropped connection never shows the browser's own text.
   if (/Failed to fetch|NetworkError|Load failed|ERR_|timed? ?out|Network request failed|ECONN|socket/i.test(msg))
     return "Testnet unreachable.";

@@ -266,6 +266,7 @@ test("every tab renders from the contracts", async ({ page }) => {
 
 test("a new passkey account gets USDC, buys, borrows on Blend and repays, or cancels while it cannot fill", async ({ page, context }) => {
   test.skip(!TRADE, TRADE_SKIP);
+  test.setTimeout(10 * 60_000);
   const errors = watchErrors(page);
   const busy = await busyRpc(page);
   // A virtual authenticator stands in for Face ID / Touch ID.
@@ -325,6 +326,41 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
   console.log(`busy RPC: ${busy.turned.simulateTransaction} simulations and ${busy.turned.sendTransaction} sends were turned away once and asked again`);
   expect(busy.turned.simulateTransaction).toBeGreaterThan(0);
   expect(busy.turned.sendTransaction).toBeGreaterThan(0);
+
+  // The same account, still by passkey alone, signs the two calls that carry other calls inside
+  // them. A standing order: one signature for the order and the allowance it is paid by.
+  await page.goto("./#market/AI4");
+  const auto = page.locator(".card.ab");
+  await auto.getByRole("button", { name: "$10", exact: true }).click({ timeout: 90_000 });
+  await auto.getByRole("button", { name: "× 4", exact: true }).click();
+  await expect(auto.locator(".ab-go")).toHaveText("Start · $10 a week");
+  await auto.locator(".ab-go").click();
+  if (!(await tooDear(page, page.locator(".toast", { hasText: "Auto-buy on" }), "a standing order", 120_000))) {
+    await expect(auto.locator(".ab-on")).toHaveText("$10 a week", { timeout: 60_000 });
+    await auto.locator(".ab-stop").click({ timeout: 90_000 });
+    await expect(page.locator(".toast")).toContainText("Auto-buy off", { timeout: 120_000 });
+    await expect(auto.locator(".ab-go")).toBeVisible({ timeout: 60_000 });
+  }
+  // A basket of its own: one signature for the buy and the order on each of its three stocks' vaults.
+  await page.goto("./#market/CLOUD3");
+  await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click({ timeout: 60_000 });
+  await page.locator(".mx-name input").fill("By passkey");
+  await page.click(".mx-save .cta");
+  if (!(await tooDear(page, page.locator(".toast", { hasText: "Saved" }), "a basket of one's own", 120_000))) {
+    await expect(page.locator("h1.mk-asset-name")).toHaveText("By passkey", { timeout: 30_000 });
+    await page.click('.ticket .presets button:has-text("$25")');
+    await page.click(".ticket .cta");
+    if (!(await tooDear(page, page.locator(".toast", { hasText: "Ordered" }), "three orders", 120_000))) {
+      await expect(page.locator(".mx-open")).toBeVisible({ timeout: 30_000 });
+      if (n.tradable) {
+        await expect(page.locator(".mx-open")).toHaveCount(0, { timeout: 240_000 });
+        await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
+      } else {
+        await page.click(".ticket .cta");
+        await expect(page.locator(".toast")).toContainText("Cancelled", { timeout: 120_000 });
+      }
+    }
+  }
   expect(errors).toEqual([]);
 });
 

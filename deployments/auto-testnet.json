@@ -1,26 +1,84 @@
 {
  "network": "testnet",
- "commit": "2b1cdbcecd108be029d153616eb5d2adc645c0e6",
- "wasm": "8fbc3eff9ec373756ea8343f521b56e8c14d3235900ae6c06ce8e3ea1ce3dcb7",
- "auto": "CA4S4TQ44A7EWKRYCOHUVKZWYG6ZQ2EKW2E54TKWG6QY3OSU23OUUYHN",
+ "commit": "a90c371858b51652a8cbee871312b0a10218de8f",
+ "wasm": "943e008f4bf39e4f783084f6be9cdb1ada5ecc8189004dabd565342c9e081b1e",
  "usd": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
  "busy_bps": 7000,
  "vaults": [
   {
    "symbol": "sMAG7",
-   "vault": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD"
+   "vault": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD",
+   "auto": "CCZAWOXX5K5RXJJDPBUZLBLE5M6YDRPZCXTC4NHI4JCS3OIEIJDW3DGK"
   },
   {
    "symbol": "sCLOUD3",
-   "vault": "CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP"
+   "vault": "CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP",
+   "auto": "CBBHTW2FPXOWXLPAKXZ645A42KUHELXCNE5S4IPEPMMYTXSZJFZAWPAO"
   },
   {
    "symbol": "sAI4",
-   "vault": "CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ"
+   "vault": "CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ",
+   "auto": "CAVLS2437TYNO6JV7BLHQIOXEFKYFJSO3RK7MQ6U6CCIQYZMIPV4A5GO"
   }
  ],
- "deployedAt": "2026-12-23T19:20:44.319Z",
+ "deployedAt": "2026-12-24T04:07:09.738Z",
  "previous": [
+  {
+   "network": "testnet",
+   "commit": "2b1cdbcecd108be029d153616eb5d2adc645c0e6",
+   "wasm": "8fbc3eff9ec373756ea8343f521b56e8c14d3235900ae6c06ce8e3ea1ce3dcb7",
+   "auto": "CA4S4TQ44A7EWKRYCOHUVKZWYG6ZQ2EKW2E54TKWG6QY3OSU23OUUYHN",
+   "usd": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+   "busy_bps": 7000,
+   "vaults": [
+    {
+     "symbol": "sMAG7",
+     "vault": "CDPFONBO3VEU2LQ3HSPH66JV7HNMBFVSQWA7VULEJJL3PDFFQKJFGZBD"
+    },
+    {
+     "symbol": "sCLOUD3",
+     "vault": "CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP"
+    },
+    {
+     "symbol": "sAI4",
+     "vault": "CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ"
+    }
+   ],
+   "deployedAt": "2026-12-23T19:20:44.319Z",
+   "demo": {
+    "account": "GA77DTSTOV7HP3IYQDCSDLNAPUQWDXB4WEQJO2XZJZ45MFJEZDO4MWRJ",
+    "at": "2026-12-23T19:20:55.146Z",
+    "vault": "sCLOUD3",
+    "start": "0525392b85e724e818966743c955f40f65ee724d94cb471d918caa39292439bb",
+    "allowance": "300000000",
+    "keeper": "GBJ4GCHGQPW2TLHHVM64EQEX3TBIYCHALQ2JGOVIUMGQSA5EPKJGMFEA",
+    "passes": [
+     {
+      "vault": "sCLOUD3",
+      "did": "run",
+      "buys": 1,
+      "tx": "6bd380179a5d260465723baf12cf56e12f6d8ada58b2e280527df7b835714ba1"
+     },
+     {
+      "vault": "sCLOUD3",
+      "did": "settle",
+      "shares": "1003806",
+      "tx": "8dc37d17034942227447630f11ba6b5f1d78229d28683281a6c57172c90ad8ad"
+     }
+    ],
+    "after": {
+     "runs": 1,
+     "left": 2,
+     "spent": "100000000",
+     "bought": "1003806",
+     "held": "1003806",
+     "next": 1798057273
+    },
+    "stop": "6460d13e73c8da3df7c7073acbfbbf233fd8fed66698563ef11f59aec7290f9a",
+    "allowanceAfter": "0"
+   },
+   "retired": "An independent review: a token sent to it could make a returned order look filled and leave its dollars in the contract, and one account that could not be paid held up every refund. The new one serves one vault each and counts the dollars"
+  },
   {
    "network": "testnet",
    "commit": "d5e203fb64ba4d22ca665e901f5874fbcc2bd537",
@@ -54,35 +112,36 @@
   }
  ],
  "demo": {
-  "account": "GA77DTSTOV7HP3IYQDCSDLNAPUQWDXB4WEQJO2XZJZ45MFJEZDO4MWRJ",
-  "at": "2026-12-23T19:20:55.146Z",
+  "account": "GD3HMMGBLCONQCV4654YUNH2L7XXT7D4MNSKB4YBHCIPP4HFZY2DHCHI",
+  "at": "2026-12-24T04:07:50.373Z",
   "vault": "sCLOUD3",
-  "start": "0525392b85e724e818966743c955f40f65ee724d94cb471d918caa39292439bb",
+  "auto": "CBBHTW2FPXOWXLPAKXZ645A42KUHELXCNE5S4IPEPMMYTXSZJFZAWPAO",
+  "start": "b2dbf09281e7a6d520ac3cc71e0913d979ecee58ffcefa4afc61d6267924be0f",
   "allowance": "300000000",
-  "keeper": "GBJ4GCHGQPW2TLHHVM64EQEX3TBIYCHALQ2JGOVIUMGQSA5EPKJGMFEA",
+  "keeper": "GCUMIJQ3OIFLMNLJXGGPDD74PR72O4GT7AY23IBM67H5HF5O6RVIRSUO",
   "passes": [
    {
     "vault": "sCLOUD3",
     "did": "run",
     "buys": 1,
-    "tx": "6bd380179a5d260465723baf12cf56e12f6d8ada58b2e280527df7b835714ba1"
+    "tx": "c5199b91ea1a7ec43e840f5d9c0a962dd55a2accd10d973c435dc89fadd83af9"
    },
    {
     "vault": "sCLOUD3",
     "did": "settle",
-    "shares": "1003806",
-    "tx": "8dc37d17034942227447630f11ba6b5f1d78229d28683281a6c57172c90ad8ad"
+    "shares": "997392",
+    "tx": "efdb6bd4a0ed3313c8ca3e0e5a7626855cd0d73dde7888f7a217be52b0b93806"
    }
   ],
   "after": {
    "runs": 1,
    "left": 2,
    "spent": "100000000",
-   "bought": "1003806",
-   "held": "1003806",
-   "next": 1798057273
+   "bought": "997392",
+   "held": "997392",
+   "next": 1798088884
   },
-  "stop": "6460d13e73c8da3df7c7073acbfbbf233fd8fed66698563ef11f59aec7290f9a",
+  "stop": "329ac4b0d95b4c806566e11da9d322c2d3f9ee5b4d5fc35f3d1c89b53d586a1d",
   "allowanceAfter": "0"
  }
 }

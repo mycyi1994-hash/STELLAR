@@ -170,7 +170,8 @@ export function Portfolio(p: {
   // sMAG7 is borrowed against on the pool that lends the app's dollar. An account with a loan on the
   // first pool (which lent Blend's own test USDC) keeps that card until it is repaid.
   const cash = useCashLoan(me.address);
-  const old = !!loan && onBlend(loan, nav);
+  // What rounding left there after a repayment (under a cent owed, under a dollar posted) is no loan to show.
+  const old = !!loan && (loan.debt >= DUST || (loan.collateral * (loan.price ?? nav)) / P8 >= 10_000_000n);
   // The Blend read is slow (three clients, five simulations). Only an account this device last saw
   // with a loan waits for it, because there the loan changes the total; otherwise the balances paint
   // now and the Blend rows follow.

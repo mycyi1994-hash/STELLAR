@@ -292,13 +292,15 @@ if (mine?.basket && more?.products?.length) {
     `MyBasket ${mine.basket}  ${bin.code.slice(0, 16)}: an account's own mix over the ${list.length} single-stock vaults`);
 }
 const standing = json("auto-testnet.json");
-if (standing?.auto && more?.products?.length) {
-  // AutoBuy: the contract its commit builds, over sMAG7's vault and the baskets' vaults.
-  const auto = await client(d, standing.auto);
-  const [bin, list] = [await runs(standing.auto, "orbit7_auto"), (await auto.vaults()).result];
+if (standing?.vaults?.length && more?.products?.length) {
+  // AutoBuy: one for sMAG7's vault and one for each basket's, each the contract its commit builds
+  // and each buying on the vault it is listed for.
   const ours = [d.contracts.vault, ...more.products.filter((e) => e.components.length > 1).map((e) => e.vault)];
-  line(bin.ok && JSON.stringify(list) === JSON.stringify(ours),
-    `AutoBuy ${standing.auto}  ${bin.code.slice(0, 16)}: standing orders on sMAG7 and the ${ours.length - 1} baskets`);
+  line(JSON.stringify(standing.vaults.map((v) => v.vault)) === JSON.stringify(ours), `AutoBuy: one for sMAG7 and one for each of the ${ours.length - 1} baskets`);
+  for (const v of standing.vaults) {
+    const [bin, on] = [await runs(v.auto, "orbit7_auto"), (await (await client(d, v.auto)).vault()).result];
+    line(bin.ok && on === v.vault, `AutoBuy ${v.auto}  ${bin.code.slice(0, 16)}: standing orders on ${v.symbol}`);
+  }
 }
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);

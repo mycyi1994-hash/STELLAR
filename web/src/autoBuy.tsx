@@ -10,17 +10,20 @@ import { explainError, fmt, parse7, reader, server, txUrl, usd7 } from "./chain"
 import type { Toast } from "./lib";
 import { cleanAmount } from "./trade";
 
-/** AutoBuy's contract, and the vaults it buys on: sMAG7's and the baskets'. */
-export const AUTO: string = file.auto;
-export const autoVault = (vault: string) => file.vaults.some((v) => v.vault === vault);
-/** How long the allowance is asked to last, in ledgers: about four months, under what the network keeps an entry. */
-const ALLOW_LEDGERS = 2_000_000;
+/** The baskets with an AutoBuy of their own (sMAG7's vault and each basket's), and its contract. */
+const AUTOS: { symbol: string; vault: string; auto: string }[] = file.vaults;
+const autoOf = (vault: string) => AUTOS.find((v) => v.vault === vault)?.auto ?? "";
+export const autoVault = (vault: string) => !!autoOf(vault);
+/** How long the allowance is asked to last, in ledgers: about 173 days, under the 180 the network
+ *  keeps an entry and over the 24 weeks a standing order can run. */
+const ALLOW_LEDGERS = 3_000_000;
 
-export type Plan = { usd: bigint; every: bigint; next: bigint; max_nav: bigint; left: number; runs: number; spent: bigint; bought: bigint; missed: number };
+export type Plan = { usd: bigint; every: bigint; next: bigint; max_nav: bigint; left: number; runs: number; spent: bigint; bought: bigint; missed: number; slot: number };
 
 const AMOUNTS = [10, 25, 50, 100];
-const EVERY = [{ label: "Day", s: 86_400 }, { label: "Week", s: 7 * 86_400 }, { label: "Month", s: 30 * 86_400 }];
-const TIMES = [4, 12, 52];
+// How many times, by how often: no order runs longer than 24 weeks, the life of the allowance that pays for it.
+const EVERY = [{ label: "Day", s: 86_400, times: [7, 30, 90] }, { label: "Week", s: 7 * 86_400, times: [4, 12, 24] }, { label: "Month", s: 30 * 86_400, times: [3, 6] }];
+const timesFor = (s: number) => EVERY.find((e) => e.s === s)?.times ?? EVERY[1].times;
 const period = (s: number) => EVERY.find((e) => e.s === s)?.label.toLowerCase() ?? (s % 86_400 === 0 ? `${s / 86_400} days` : `${Math.round(s / 3600)} h`);
 /** "in 3 h", "in 2 d", or "Due" once the time has come. */
 function until(t: number, now: number) {
@@ -36,7 +39,7 @@ export function useAutoPlan(owner: string | undefined, vault: string) {
   const load = useCallback(async () => {
     if (!owner) return;
     try {
-      const plan = ((await (await reader(AUTO)).plan({ owner, vault })).result ?? null) as Plan | null;
+      const plan = ((await (await reader(autoOf(vault))).plan({ owner })).result ?? null) as Plan | null;
       setGot({ key: `${owner}:${vault}`, plan });
     } catch (e) {
       console.warn("standing order read failed, keeping the last one:", explainError(e));
@@ -55,6 +58,7 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
   /** The account's dollars or tokens changed. */
   onChange: () => void;
 }) {
+  const AUTO = autoOf(vault);
   const { plan, reload } = useAutoPlan(me.address, vault);
   const [usd, setUsd] = useState(25);
   const [every, setEvery] = useState(EVERY[1].s);
@@ -62,6 +66,18 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
   const [max, setMax] = useState("");
   const [busy, setBusy] = useState(false);
   const active = !!plan && plan.left > 0;
+
+  // Dollars kept for this account because they could not be delivered are sent to it, once.
+  useEffect(() => {
+    void (async () => {
+      try {
+        if (((await (await reader(AUTO)).owed({ owner: me.address })).result as bigint) > 0n) await me.poke(async (w) => (await w.at(AUTO)).claim({ owner: me.address }));
+      } catch (e) {
+        console.warn("kept dollars could not be claimed:", explainError(e));
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [AUTO, me.address]);
 
   // What anyone may do for the standing orders, done from here when it is this account's turn:
   // hand out a buy that has filled, and make the buy that is due. The fee account pays; nobody signs.
@@ -72,12 +88,13 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
     const pass = async () => {
       try {
         const auto = await reader(AUTO);
-        if ((await auto.batch({ vault })).result) {
+        if ((await auto.batch()).result) {
           const order = (await (await reader(vault)).order({ user: AUTO })).result;
           if (order) await me.settle(vault).catch(() => "");
-          else await me.poke(async (w) => (await w.at(AUTO)).settle({ vault }));
-        } else if (due && Number((await auto.ready({ vault })).result) > 0) {
-          await me.poke(async (w) => (await w.at(AUTO)).run({ vault }));
+          else await me.poke(async (w) => (await w.at(AUTO)).settle());
+          // Asked first without sending: the buy is made only if it would be (the market open, the price under the ceiling, the dollars there).
+        } else if (due && Number((await auto.run({ owners: [me.address] })).result) > 0) {
+          await me.poke(async (w) => (await w.at(AUTO)).run({ owners: [me.address] }));
         } else return;
         if (live) { await reload(); onChange(); }
       } catch (e) {
@@ -105,8 +122,9 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
     }
   };
   const ceiling = max ? parse7(max) * 10n : 0n; // dollars with 8 decimals
-  const start = () => act("Auto-buy on", (c, last) => c.start({ owner: me.address, vault, usd: BigInt(usd) * 10_000_000n, every: BigInt(every), runs: times, max_nav: ceiling, until: last }));
-  const stop = () => act("Auto-buy off", (c, last) => c.stop({ owner: me.address, vault, until: last }));
+  const start = () => act("Auto-buy on", (c, last) => c.start({ owner: me.address, usd: BigInt(usd) * 10_000_000n, every: BigInt(every), runs: times, max_nav: ceiling, until: last }));
+  const stop = () => act("Auto-buy off", (c) => c.stop({ owner: me.address }));
+  const pickEvery = (s: number) => { setEvery(s); if (!timesFor(s).includes(times)) setTimes(timesFor(s)[1] ?? timesFor(s)[0]); };
 
   if (plan === undefined) return null;
   return (
@@ -130,10 +148,10 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
             {AMOUNTS.map((v) => <button key={v} aria-pressed={usd === v} className={usd === v ? "on" : ""} disabled={busy} onClick={() => setUsd(v)}>${v}</button>)}
           </div>
           <div className="presets ab-row" role="group" aria-label="How often">
-            {EVERY.map((e) => <button key={e.s} aria-pressed={every === e.s} className={every === e.s ? "on" : ""} disabled={busy} onClick={() => setEvery(e.s)}>{e.label}</button>)}
+            {EVERY.map((e) => <button key={e.s} aria-pressed={every === e.s} className={every === e.s ? "on" : ""} disabled={busy} onClick={() => pickEvery(e.s)}>{e.label}</button>)}
           </div>
           <div className="presets ab-row" role="group" aria-label="How many times">
-            {TIMES.map((n) => <button key={n} aria-pressed={times === n} className={times === n ? "on" : ""} disabled={busy} onClick={() => setTimes(n)}>× {n}</button>)}
+            {timesFor(every).map((n) => <button key={n} aria-pressed={times === n} className={times === n ? "on" : ""} disabled={busy} onClick={() => setTimes(n)}>× {n}</button>)}
           </div>
           <label className="ab-max">
             <span>Only under</span>
@@ -156,9 +174,8 @@ export function AutoPlans({ owner, now }: { owner: string; now: number }) {
     let live = true;
     const load = async () => {
       try {
-        const auto = await reader(AUTO);
-        const all = await Promise.all(file.vaults.map(async (v) => ({ ...v, plan: ((await auto.plan({ owner, vault: v.vault })).result ?? null) as Plan | null })));
-        if (live) setGot({ owner, rows: all.filter((x): x is { symbol: string; vault: string; plan: Plan } => !!x.plan && x.plan.left > 0) });
+        const all = await Promise.all(AUTOS.map(async (v) => ({ ...v, plan: ((await (await reader(v.auto)).plan({ owner })).result ?? null) as Plan | null })));
+        if (live) setGot({ owner, rows: all.filter((x): x is { symbol: string; vault: string; auto: string; plan: Plan } => !!x.plan && x.plan.left > 0) });
       } catch (e) {
         console.warn("standing orders read failed, keeping the last ones:", explainError(e));
       }

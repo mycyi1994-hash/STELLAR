@@ -1,8 +1,8 @@
 {
  "network": "testnet",
- "commit": "3981c648c7974a54f191b99cd68be6a94ab55bfc",
- "wasm": "d548112a616ace570f51d1c082b567a443edc103a2bd698b7b8119a1a25245b4",
- "basket": "CBJSKXX3L4EN7BJZPDV3LOBP3NQPRGIYLLH3ZWWVZGRAOQKULA75HLD6",
+ "commit": "a90c371858b51652a8cbee871312b0a10218de8f",
+ "wasm": "e75f071c0fc70b7eb6181aca1787830c0168614f8457c87a6ccbec03900c52cc",
+ "basket": "CATI4HSQSNURY7YJ4V3XDVDMGP42KIAMHVSFJYKMYVKFSDECPXWB42LU",
  "vaults": [
   {
    "symbol": "sAAPL",
@@ -40,8 +40,104 @@
    "vault": "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW"
   }
  ],
- "deployedAt": "2026-12-23T18:28:01.444Z",
+ "deployedAt": "2026-12-24T04:07:26.856Z",
  "previous": [
+  {
+   "network": "testnet",
+   "commit": "3981c648c7974a54f191b99cd68be6a94ab55bfc",
+   "wasm": "d548112a616ace570f51d1c082b567a443edc103a2bd698b7b8119a1a25245b4",
+   "basket": "CBJSKXX3L4EN7BJZPDV3LOBP3NQPRGIYLLH3ZWWVZGRAOQKULA75HLD6",
+   "vaults": [
+    {
+     "symbol": "sAAPL",
+     "stock": "AAPL",
+     "vault": "CCLZNKYRQAKNECB4AK2POOLCEETEPFDJYCERR7YOKVWHHRIZZSSZOS5B"
+    },
+    {
+     "symbol": "sMSFT",
+     "stock": "MSFT",
+     "vault": "CAMLBHVEK2GK2AZEZEQZ7X6WODGFB4PLVZGTRPOMP5JQ75JAAF7ITBMP"
+    },
+    {
+     "symbol": "sNVDA",
+     "stock": "NVDA",
+     "vault": "CBBFWB7V3LMSUBUBQYNLBGJ2WU7VS6RYBBULXXYFCBCOGCEHLQGD3HID"
+    },
+    {
+     "symbol": "sAMZN",
+     "stock": "AMZN",
+     "vault": "CD55RWX4IQY7NG6BC3VMR2GIGDSGS2HXPZRGVDLD4RX3ADJRBA3E2JGH"
+    },
+    {
+     "symbol": "sMETA",
+     "stock": "META",
+     "vault": "CCGFMMCIFAHVLNNOVD4FTIVS3R7HHPUPBZE2UWPRHTQD3ZQYEBSYVY4G"
+    },
+    {
+     "symbol": "sTSLA",
+     "stock": "TSLA",
+     "vault": "CCMN5H4GHPD5FXYW4BMLYSIBJAPNGW4M3Z4QIEV4F2FRWU6KBH7YP7HI"
+    },
+    {
+     "symbol": "sGOOGL",
+     "stock": "GOOGL",
+     "vault": "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW"
+    }
+   ],
+   "deployedAt": "2026-12-23T18:28:01.444Z",
+   "demo": {
+    "account": "GAE6AH4MMGORGXIMPXF6F6IHKNSQJDECPX4IFL3GC6AWTMSFHFJWGBAD",
+    "at": "2026-12-23T18:28:20.226Z",
+    "mix": [
+     {
+      "symbol": "sNVDA",
+      "bps": 4000
+     },
+     {
+      "symbol": "sMSFT",
+      "bps": 3500
+     },
+     {
+      "symbol": "sGOOGL",
+      "bps": 2500
+     }
+    ],
+    "set": "38d86636b102fd1bc05a448a6d81fbbb93a72175ebf31fe9e239f7ccbd86350b",
+    "buy": {
+     "usd": "500000000",
+     "amounts": [
+      "200000000",
+      "175000000",
+      "125000000"
+     ],
+     "tx": "b892e47ed94ed2f445d4dc8d00b7fbaee1cfa29a5d3174f819e70547c95a1616",
+     "filledAfter": 57
+    },
+    "held": [
+     "1438755",
+     "381377",
+     "432172"
+    ],
+    "rename": "7e93a2f6aae587c1a2e49a816d83c84d5a47bd3aa0cf493067035fda37e99554",
+    "sell": {
+     "bps": 5000,
+     "shares": [
+      "719377",
+      "190688",
+      "216086"
+     ],
+     "tx": "7a9a071e8d0204899fcda4c40efbd06af2aa92a54b3b35aa28bfbd5e4e887ce4",
+     "filledAfter": 76
+    },
+    "left": [
+     "719378",
+     "190689",
+     "216086"
+    ],
+    "name": "My three"
+   },
+   "retired": "An independent review: a sale worked its amounts out from balances, so anything reaching the account before the transaction applied dropped that stock's order without an error. A sale now names its amounts, and cancel covers every vault on the list"
+  },
   {
    "network": "testnet",
    "commit": "69512d2cd4190764f4c600791602f1857ea78c8c",
@@ -176,8 +272,8 @@
   }
  ],
  "demo": {
-  "account": "GAE6AH4MMGORGXIMPXF6F6IHKNSQJDECPX4IFL3GC6AWTMSFHFJWGBAD",
-  "at": "2026-12-23T18:28:20.226Z",
+  "account": "GCJR4IOQ22XYS7T4ARVNSSLXFVRPIUUVK63UINPZDMPBQMEZ3GJ53OUF",
+  "at": "2026-12-24T04:08:50.398Z",
   "mix": [
    {
     "symbol": "sNVDA",
@@ -192,7 +288,7 @@
     "bps": 2500
    }
   ],
-  "set": "38d86636b102fd1bc05a448a6d81fbbb93a72175ebf31fe9e239f7ccbd86350b",
+  "set": "009e3ae13464bd6a96db110fa87c9a6308ae9c7cb1f6e2b8821b25190284e302",
   "buy": {
    "usd": "500000000",
    "amounts": [
@@ -200,29 +296,28 @@
     "175000000",
     "125000000"
    ],
-   "tx": "b892e47ed94ed2f445d4dc8d00b7fbaee1cfa29a5d3174f819e70547c95a1616",
+   "tx": "816535a7c52cfbddb8763ad9d16b7d7881ab8981bef9f336d38f787d461704f9",
    "filledAfter": 57
   },
   "held": [
-   "1438755",
-   "381377",
-   "432172"
+   "1421250",
+   "377548",
+   "429926"
   ],
-  "rename": "7e93a2f6aae587c1a2e49a816d83c84d5a47bd3aa0cf493067035fda37e99554",
+  "rename": "88af9f8dff05682bf252009b8c8ce07e37f1e9d4e1094c37e2454137a7548601",
   "sell": {
-   "bps": 5000,
    "shares": [
-    "719377",
-    "190688",
-    "216086"
+    "710625",
+    "188774",
+    "214963"
    ],
-   "tx": "7a9a071e8d0204899fcda4c40efbd06af2aa92a54b3b35aa28bfbd5e4e887ce4",
-   "filledAfter": 76
+   "tx": "08a1640a068aa29805f4b109618ea59f1ae8a00a653aaf3f50b3ea3922b02ebc",
+   "filledAfter": 44
   },
   "left": [
-   "719378",
-   "190689",
-   "216086"
+   "710625",
+   "188774",
+   "214963"
   ],
   "name": "My three"
  }

@@ -307,6 +307,9 @@
   .app .pfc-num { flex-direction: column; align-items: flex-end; gap: 4px; }
   .app .pfc-pair { display: none; }
   .app .pfc-head .pfc-tag { display: none; }
+  /* The amount and the token's name stay whole beside its marks and its worth. */
+  .app .pfc-head { gap: 8px; }
+  .app .pfc-name { font-size: 16px; }
 }
 
 /* ---- Earn: everything one can earn on ---- */

@@ -214,6 +214,19 @@ async function refillsLeft(fee: string): Promise<number | null> {
   }
 }
 
+/**
+ * One transaction at a time from a source account. Each is built on the account's sequence number
+ * as it is at that moment, so two built side by side claim the same number and the network refuses
+ * the second. The page sends on its own (a pass for a standing order, a fill) while the owner
+ * presses buttons, and for a passkey account both go out from the same fee account.
+ */
+const lines = new Map<string, Promise<unknown>>();
+function inTurn<T>(source: string, job: () => Promise<T>): Promise<T> {
+  const mine = (lines.get(source) ?? Promise.resolve()).then(job);
+  lines.set(source, mine.catch(() => undefined));
+  return mine;
+}
+
 async function settle(w: Writers, vault?: string): Promise<string> {
   const tx = await (vault ? await w.at(vault) : w.vault).settle({ max: 10 });
   if (!(Number(tx.result) > 0)) return ""; // nothing ready: the simulation filled nothing
@@ -258,14 +271,14 @@ function keyAccount(kp: Keypair, w: LazyWriters): Account {
   return {
     kind: "key",
     address: kp.publicKey(),
-    send: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
-    refill: () => buyUsdc(kp),
+    send: (build) => inTurn(kp.publicKey(), async () => hashOf(await padAssembled(await build(await w())).signAndSend())),
+    refill: () => inTurn(kp.publicKey(), () => buyUsdc(kp)),
     refillsLeft: () => refillsLeft(kp.publicKey()),
-    settle: async (vault) => settle(await w(), vault),
-    poke: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
-    blendReady: async () => trust(kp.publicKey(), [await blendUsdc()], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
+    settle: (vault) => inTurn(kp.publicKey(), async () => settle(await w(), vault)),
+    poke: (build) => inTurn(kp.publicKey(), async () => hashOf(await padAssembled(await build(await w())).signAndSend())),
+    blendReady: () => inTurn(kp.publicKey(), async () => trust(kp.publicKey(), [await blendUsdc()], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction)),
     lacksUsdc: async () => (await untrusted(kp.publicKey(), [USDC])).length > 0,
-    usdcReady: async () => trust(kp.publicKey(), [USDC], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction),
+    usdcReady: () => inTurn(kp.publicKey(), () => trust(kp.publicKey(), [USDC], contract.basicNodeSigner(kp, DEPLOY.passphrase).signTransaction)),
   };
 }
 
@@ -276,25 +289,29 @@ function passkeyAccount(address: string, kit: () => Promise<SmartAccountKit>, fe
     address,
     testXlm: async () => {
       if (DEPLOY.passphrase !== Networks.TESTNET) throw Error("Testnet passkey required");
-      const native = await (await w()).at(Asset.native().contractId(Networks.TESTNET));
-      const transfer = await native.transfer({ from: fee.publicKey(), to: address, amount: 150_000_000n });
-      return hashOf(await transfer.signAndSend());
+      return inTurn(fee.publicKey(), async () => {
+        const native = await (await w()).at(Asset.native().contractId(Networks.TESTNET));
+        const transfer = await native.transfer({ from: fee.publicKey(), to: address, amount: 150_000_000n });
+        return hashOf(await transfer.signAndSend());
+      });
     },
     send: async (build) => {
       const k = await kit();
-      const tx = await build(await w()); // simulated first: a refusal shows before any passkey prompt
-      const r = await k.signAndSubmit(tx, { forceMethod: "rpc" });
-      if (!r.success) throw new Error(r.error?.message ?? "The transaction failed.");
-      return r.hash;
+      return inTurn(fee.publicKey(), async () => {
+        const tx = await build(await w()); // simulated first: a refusal shows before any passkey prompt
+        const r = await k.signAndSubmit(tx, { forceMethod: "rpc" });
+        if (!r.success) throw new Error(r.error?.message ?? "The transaction failed.");
+        return r.hash;
+      });
     },
-    refill: async () => {
+    refill: () => inTurn(fee.publicKey(), async () => {
       await buyUsdc(fee);
       const amount = BigInt(REFILL) * 10_000_000n;
       return hashOf(await (await (await w()).usd.transfer({ from: fee.publicKey(), to: address, amount })).signAndSend());
-    },
+    }),
     refillsLeft: () => refillsLeft(fee.publicKey()),
-    settle: async (vault) => settle(await w(), vault),
-    poke: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
+    settle: (vault) => inTurn(fee.publicKey(), async () => settle(await w(), vault)),
+    poke: (build) => inTurn(fee.publicKey(), async () => hashOf(await padAssembled(await build(await w())).signAndSend())),
     // a contract account holds any token without a trustline
     blendReady: async () => {},
     lacksUsdc: async () => false,
@@ -348,15 +365,15 @@ function walletAccount(address: string, sign: Signer, fee: Keypair, w: LazyWrite
   return {
     kind: "wallet",
     address,
-    send: async (build) => hashOf(await padAssembled(await build(await own())).signAndSend()),
-    refill: async () => {
+    send: (build) => inTurn(address, async () => hashOf(await padAssembled(await build(await own())).signAndSend())),
+    refill: () => inTurn(fee.publicKey(), async () => {
       await buyUsdc(fee);
       const amount = BigInt(REFILL) * 10_000_000n;
       return hashOf(await (await (await w()).usd.transfer({ from: fee.publicKey(), to: address, amount })).signAndSend());
-    },
+    }),
     refillsLeft: () => refillsLeft(fee.publicKey()),
-    settle: async (vault) => settle(await w(), vault),
-    poke: async (build) => hashOf(await padAssembled(await build(await w())).signAndSend()),
+    settle: (vault) => inTurn(fee.publicKey(), async () => settle(await w(), vault)),
+    poke: (build) => inTurn(fee.publicKey(), async () => hashOf(await padAssembled(await build(await w())).signAndSend())),
     blendReady: async () => trust(address, [await blendUsdc()], sign),
     lacksUsdc: async () => (await untrusted(address, [USDC])).length > 0,
     usdcReady: async () => trust(address, [USDC], sign),
