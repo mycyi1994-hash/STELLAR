@@ -346,6 +346,10 @@ export function App() {
   // read is more than 45 s old (four missed polls), so a brief RPC hiccup does not swap the page.
   const offline = !m || now - m.now > 45;
   const g = m && !offline ? guard(m) : null;
+  // Earn's pages other than sMAG7's own vault read what they show themselves. They do not wait for
+  // sMAG7's market, so the page asked for is the page drawn, from the first paint.
+  const earnOwn = tab === "pool" && earn !== `vault:${MAIN_KEY}`;
+  const earnFirst = earnOwn && !m && (!mErr || mSlow);
   const forget = () => {
     meApplied.current = ++meRequest.current;
     meBusy.current = 0;
@@ -431,7 +435,16 @@ export function App() {
           </aside>
         </main>
       )}
-      {tab !== "build" && tab !== "market" && offline && (() => {
+      {earnOwn && ((m && g) || earnFirst) && (
+        <main key="pool" className="view">
+          {earn === "liquidity"
+            ? <LiquidityTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
+            : earn === "lend" ? <LendTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
+            : earn.startsWith("vault:") ? <ProductVault key={earn} product={PRODUCTS.find((x) => x.key === earn.slice(6))!} me={me ?? null} now={now} toast={setToast} start={onboard} onChange={refresh} />
+            : <EarnHub m={m} h={h} me={me ?? null} />}
+        </main>
+      )}
+      {tab !== "build" && tab !== "market" && offline && !earnFirst && (() => {
         // Loading, or a first read that is slow but still running: each page's own skeleton, so a slow
         // read never swaps layouts twice. Offline: what needs no network, with the notice in it.
         // (Tab skeletons take slow={mSlow}, and GuardSkeleton hist/now, once their pages accept them.)
@@ -446,7 +459,7 @@ export function App() {
         );
         return tab === "guard" ? <GuardOffline hist={hist} now={now}>{card}</GuardOffline> : tab === "pool" ? <PoolOffline slow={mSlow}>{card}</PoolOffline> : <PortfolioOffline me={me ?? null}>{card}</PortfolioOffline>;
       })()}
-      {tab !== "build" && tab !== "market" && m && g && (
+      {tab !== "build" && tab !== "market" && !earnOwn && m && g && (
         <main key={tab} className="view">
           {tab === "portfolio" &&
             (me ? (
@@ -458,12 +471,7 @@ export function App() {
               <PortfolioWelcome m={m}>{onboard}</PortfolioWelcome>
             ))}
           {tab === "guard" && <GuardTab m={m} g={g} hist={hist} now={now} />}
-          {tab === "pool" && (earn === "liquidity"
-            ? <LiquidityTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
-            : earn === "lend" ? <LendTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
-            : earn === `vault:${MAIN_KEY}` ? <PoolTab m={m} me={me ?? null} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard} />
-            : earn.startsWith("vault:") ? <ProductVault key={earn} product={PRODUCTS.find((x) => x.key === earn.slice(6))!} me={me ?? null} now={now} toast={setToast} start={onboard} onChange={refresh} />
-            : <EarnHub m={m} h={h} me={me ?? null} />)}
+          {tab === "pool" && <PoolTab m={m} me={me ?? null} h={h} now={now} refresh={refresh} toast={setToast} onChange={loadLog} start={onboard} />}
         </main>
       )}
 

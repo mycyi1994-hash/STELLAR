@@ -181,6 +181,19 @@ export function PoolOffline({ children, slow = false }: { children: ReactNode; s
   );
 }
 
+/** A product's vault before its first read: the page itself, a placeholder in place of every number. */
+export function VaultWait({ symbol }: { symbol: string }) {
+  return (
+    <div className="grid pl pl-sk" aria-busy="true">
+      <section className="main pl-main">
+        <PoolHead status={null} symbol={symbol} />
+        <PoolBody s={null} now={Math.floor(Date.now() / 1000)} loading symbol={symbol} />
+      </section>
+      <aside className="side pl-side"><div className="card pl-panel pl-sk-panel"><span className="sk sk-big" /><span className="sk" /><span className="sk sk-btn" /></div></aside>
+    </div>
+  );
+}
+
 /** Before the first read: the page itself with shimmer in place of every number, so nothing moves
  * when the numbers land. */
 export function PoolSkeleton({ slow = false }: { slow?: boolean }) {

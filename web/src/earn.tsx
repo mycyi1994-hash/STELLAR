@@ -8,7 +8,7 @@ import { aprText } from "./portfolioModel";
 import type { Account } from "./account";
 import { BINPOOL, Holdings, Market, Pool, explainError, readHoldings, reader, usd7 } from "./chain";
 import type { Toast } from "./lib";
-import { PoolTab } from "./pool";
+import { PoolTab, VaultWait } from "./pool";
 import { PRODUCTS, type Product } from "./products";
 import { sharePrice } from "./poolLimits";
 import { trading, useProductMarket } from "./productTrade";
@@ -91,15 +91,15 @@ const VAULT_COLS: [string, string] = ["In the vault", "Unit price"];
 const LEND_COLS: [string, string] = ["Earning a year", "Supplied"];
 const POOL_COLS: [string, string] = ["In the pool", "Fee a swap"];
 
-export function EarnHub({ m, h, me }: { m: Market; h: Holdings | null; me: Account | null }) {
+export function EarnHub({ m, h, me }: { /** sMAG7's market; null until its first read, its line waiting like the others. */ m: Market | null; h: Holdings | null; me: Account | null }) {
   const pools = useVaults(me?.address);
   const tvl = useBinPool();
   const { lent } = useLent(me?.address);
   const rows: Row[] = [
-    { key: MAIN_KEY, symbol: "sMAG7", icon: <img alt="" width={36} height={36} src="./smag7.svg" />, pool: m.pool, mine: h ? h.lpValue : null },
+    { key: MAIN_KEY, symbol: "sMAG7", icon: <img alt="" width={36} height={36} src="./smag7.svg" />, pool: m?.pool ?? null, mine: h ? h.lpValue : null },
     ...PRODUCTS.map((p) => ({ key: p.key, symbol: p.symbol, icon: <Badge sym={p.key} size={36} />, pool: pools[p.key]?.pool ?? null, mine: pools[p.key]?.mine ?? null })),
   ];
-  const binsMine = h?.bins ? (h.bins.x * m.nav.nav) / 100_000_000n + h.bins.y : null;
+  const binsMine = h?.bins && m ? (h.bins.x * m.nav.nav) / 100_000_000n + h.bins.y : null;
   const dollar = <span className="logo" style={{ width: 36, height: 36 }}><CircleDollarSign size={21} /></span>;
   return (
     <div className="eh">
@@ -145,6 +145,6 @@ export function ProductVault(p: { product: Product; me: Account | null; now: num
     return () => clearInterval(t);
   }, [load]);
   const refresh = useCallback(async () => { await Promise.all([load(), reload()]); onChange(); }, [load, reload, onChange]);
-  if (!pm) return <div className="grid pl" aria-busy="true"><section className="main pl-main"><header className="pl-head"><h1>{product.symbol} vault</h1></header></section></div>;
+  if (!pm) return <VaultWait symbol={product.symbol} />;
   return <PoolTab m={pm} me={mine} h={got && got.key === key ? got.h : null} now={now} refresh={refresh} toast={toast} onChange={onChange} start={start} symbol={product.symbol} />;
 }

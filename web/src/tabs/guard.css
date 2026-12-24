@@ -264,10 +264,10 @@
 .app[data-tab="guard"] .gd-loading .sk-big { width: min(360px, 80%); height: 40px; border-radius: 12px; }
 .app[data-tab="guard"] .gd-loading .sk-row { height: 34px; border-radius: 12px; }
 /* a check still waiting for the chain: a short bar in the value's place */
-.app[data-tab="guard"] .gd-loading .gd-v .sk.sk-val { display: inline-block; width: 64px; vertical-align: middle; background: var(--gd-track); animation: none; }
+.app[data-tab="guard"] .gd-loading .gd-v .sk.sk-val { display: inline-block; width: 64px; vertical-align: middle; --sk-tone: var(--gd-track); }
 /* what the wait is: says nothing for 2 s, then names the network, then says it is slow */
 
-.app[data-tab="guard"] .gd-loading .gap-val .sk.sk-val { display: inline-block; width: 40px; height: 12px; vertical-align: middle; background: var(--gd-track); animation: none; }
+.app[data-tab="guard"] .gd-loading .gap-val .sk.sk-val { display: inline-block; width: 40px; height: 12px; vertical-align: middle; --sk-tone: var(--gd-track); }
 .app[data-tab="guard"] .gd-loading .gap-switch:disabled { cursor: default; opacity: .6; }
 /* a note's room in a waiting row: only where notes take their own line (narrow phones) */
 
@@ -407,7 +407,7 @@
 .app[data-tab="guard"] .gd-blend dl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px 20px; margin: 18px 0 14px; }
 .app[data-tab="guard"] .gd-blend dt { font-size: 13px; font-weight: 600; color: var(--muted); }
 .app[data-tab="guard"] .gd-blend dd { margin: 4px 0 0; min-height: 26px; font-size: 18px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.app[data-tab="guard"] .gd-blend .sk-val { display: inline-block; width: 64px; height: 14px; border-radius: 999px; background: var(--gd-track); }
+.app[data-tab="guard"] .gd-blend .sk-val { display: inline-block; width: 64px; height: 14px; border-radius: 999px; --sk-tone: var(--gd-track); }
 @media (max-width: 900px) { .app[data-tab="guard"] .gd-blend dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .app[data-tab="guard"] .ev-table td small { margin-right: 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -441,7 +441,7 @@
 .app[data-tab="guard"] :is(.gm-table, .gr-table) tbody th { font-weight: 800; }
 .app[data-tab="guard"] .gm-table :is(th, td):nth-child(n + 3) { text-align: left; padding-left: 24px; }
 .app[data-tab="guard"] .gm-table td:nth-child(2) { font-weight: 800; }
-.app[data-tab="guard"] .gd-more .sk-val { display: inline-block; width: 56px; height: 12px; border-radius: 999px; vertical-align: middle; background: var(--gd-track); animation: none; }
+.app[data-tab="guard"] .gd-more .sk-val { display: inline-block; width: 56px; height: 12px; border-radius: 999px; vertical-align: middle; --sk-tone: var(--gd-track); }
 .app[data-tab="guard"] .gm-state .sk-val { width: 120px; height: 18px; }
 .app[data-tab="guard"] .gr-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px 64px; align-items: center; }
 .app[data-tab="guard"] .gr-head { display: flex; align-items: center; gap: 16px; margin: 0; }

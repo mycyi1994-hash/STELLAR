@@ -736,7 +736,7 @@ function Loading({ shape, acts, known = true, last = null, since = 0, slow = fal
         <div className="card worth">
           <div className="worth-num">
             {/* the total saved on this device stands in at once, muted, its time on the label's line */}
-            <span className={`worth-label${!last && note ? " sk-note" : ""}`}>{last ? <><RefreshCw size={13} className="spin-ico" aria-hidden /> As of {nyTime(last.at)}{NB}·{NB}reading</> : note ?? "Account value"}</span>
+            <span className={`worth-label${!last && note ? " sk-note" : ""}`}>{last ? <>As of {nyTime(last.at)}{NB}·{NB}reading</> : note ?? "Account value"}</span>
             {last ? <b className="pf-stale-num">{money(usd7(BigInt(last.total)))}</b> : sk("sk-big")}
           </div>
           <div className="pf-actions" aria-hidden>

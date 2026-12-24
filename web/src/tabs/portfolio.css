@@ -456,7 +456,7 @@
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-apr { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 /* P4 before the Blend read: the card's own height, so nothing below it moves when it lands */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-borrow { display: grid; align-content: start; gap: 14px; }
-.app[data-tab="portfolio"] .pf-sk-borrow .sk { display: block; height: 14px; border-radius: 8px; background: var(--panel-2); }
+.app[data-tab="portfolio"] .pf-sk-borrow .sk { display: block; height: 14px; border-radius: 8px; }
 .app[data-tab="portfolio"] .pf-sk-borrow .sk-word { width: 140px; height: 24px; }
 /* P8: the full address in the sheet, in groups of four, so it can be checked by eye */
 .app[data-tab="portfolio"] .receive.big .receive-id code { max-width: 300px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; line-height: 1.55; word-spacing: 2px; overflow-wrap: anywhere; text-align: center; }

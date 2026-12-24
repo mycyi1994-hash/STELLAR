@@ -147,6 +147,8 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
   };
 
   const spin = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
+  // Not read yet: the placeholder. Unreachable: a dash.
+  const none = down ? "–" : <span className="sk sk-num" />;
   const field = (label: string, value: string, set: (s: string) => void, max: bigint | undefined) => (
     <label className="lq-field">
       <span>{label}</span>
@@ -171,9 +173,9 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
           </ul>
         </section>
         <dl className="lq-stats">
-          <div><dt>sMAG7 in the pool</dt><dd>{r ? fmt(r.info.x, 7, 4) : "–"}</dd></div>
-          <div><dt>USDC in the pool</dt><dd>{r ? usd7(r.info.y) : "–"}</dd></div>
-          <div><dt>Guard price</dt><dd>{r ? (r.info.feed_price > 0n ? `$${dollars(r.info.feed_price).toFixed(2)}` : "None") : "–"}</dd></div>
+          <div><dt>sMAG7 in the pool</dt><dd>{r ? fmt(r.info.x, 7, 4) : none}</dd></div>
+          <div><dt>USDC in the pool</dt><dd>{r ? usd7(r.info.y) : none}</dd></div>
+          <div><dt>Guard price</dt><dd>{r ? (r.info.feed_price > 0n ? `$${dollars(r.info.feed_price).toFixed(2)}` : "None") : none}</dd></div>
         </dl>
         <section className="pl-card lq-chart" aria-label="Bins">
           {!r ? <div className="lq-wait" role="status">{down ? "Testnet unreachable" : ""}</div>

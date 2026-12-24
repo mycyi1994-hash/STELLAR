@@ -50,10 +50,6 @@
 
 
 /* key/value grid (stats, your position) */
-.mk-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; margin: 0; }
-.mk-stats > div { padding: 14px 0; border-top: 1px solid var(--hair); min-width: 0; }
-.mk-stats dt { font-size: var(--fs-sub); color: var(--muted); font-weight: 600; margin-bottom: 4px; }
-.mk-stats dd { margin: 0; font-size: var(--fs-body); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* holdings: weight bar, then rows */
 .mk .stocks { display: grid; gap: 0; }
@@ -112,7 +108,6 @@
   .mk-main > .mk-sec:last-child { order: 5; }
   .mk-price { font-size: 42px; }
   .mk-hero .chart { margin-inline: -20px; width: calc(100% + 40px); }
-  .mk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mk .stock { grid-template-columns: 40px minmax(0, 1fr) 56px 92px; gap: 12px; }
 
   .card.panel { padding: 18px; }

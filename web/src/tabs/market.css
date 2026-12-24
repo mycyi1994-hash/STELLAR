@@ -120,11 +120,6 @@
 /* ---------- your position ---------- */
 
 /* ---------- key/value grids ---------- */
-.app[data-tab="market"] .mk-stats { gap: 0 24px; }
-.app[data-tab="market"] .mk-stats > div { padding: 14px 0 0; border-top: 1px solid var(--hair); }
-.app[data-tab="market"] .mk-stats > div:nth-child(n + 4) { margin-top: 14px; }
-.app[data-tab="market"] .mk-stats dt { font-size: 13px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
-.app[data-tab="market"] .mk-stats dd { font-size: 16px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
 
 /* ---------- holdings ---------- */
 .app[data-tab="market"] .mk .stocks { display: grid; gap: 2px; }
@@ -256,8 +251,6 @@
 /* stats under the ticket (App.tsx renders <Stats> in the side column, so the right column is not
    an empty strip beside the stock list on wide screens) */
 .app[data-tab="market"] .mk-side > .mk-sec { padding: 22px var(--mk-pad) var(--mk-pad); }
-.app[data-tab="market"] .mk-side .mk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
-.app[data-tab="market"] .mk-side .mk-stats > div:nth-child(n + 3) { margin-top: 12px; }
 
 /* proof link: a small card that does not compete with the ticket */
 
@@ -311,9 +304,6 @@
   .app[data-tab="market"] .mk-side > .order { padding: var(--mk-pad); }
   .app[data-tab="market"] .order-amt { font-size: 28px; }
   .app[data-tab="market"] .filled-line { font-size: 28px; }
-  .app[data-tab="market"] .mk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
-  .app[data-tab="market"] .mk-stats > div:nth-child(n + 3) { margin-top: 12px; }
-  .app[data-tab="market"] .mk-stats dd { font-size: 16px; }
   .app[data-tab="market"] .mk-side > .card.panel { padding: var(--mk-pad); }
   .app[data-tab="market"] .panel.ticket .amount.big { margin: 18px 0 2px; font-size: 42px; }
   .app[data-tab="market"] .panel.ticket .quote { margin-bottom: 14px; }
@@ -385,8 +375,6 @@
 }
 
 /* ---------- account value on phones: label left, value right, one row each ---------- */
-@media (max-width: 600px) {
-}
 
 /* ---------- touch: every control on the page is at least 44 px ---------- */
 @media (pointer: coarse) {

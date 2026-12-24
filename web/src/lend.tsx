@@ -101,6 +101,8 @@ export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; 
     }
   };
   const shown = grouped(amt);
+  // Not read yet: the placeholder. Read and not there: a dash.
+  const none = lent === undefined ? <span className="sk sk-num" /> : "–";
   return (
     <div className="grid pl ld">
       <section className="main pl-main">
@@ -115,9 +117,9 @@ export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; 
           </ul>
         </section>
         <dl className="pl-stats" aria-label="The pool's dollars">
-          <div><dt>Supplied</dt><dd>{lent ? usd7(lent.supplied) : "–"}</dd></div>
-          <div><dt>Lent out</dt><dd>{lent ? usd7(lent.borrowed) : "–"}</dd></div>
-          <div><dt>Free to withdraw</dt><dd>{lent ? usd7(free) : "–"}</dd></div>
+          <div><dt>Supplied</dt><dd>{lent ? usd7(lent.supplied) : none}</dd></div>
+          <div><dt>Lent out</dt><dd>{lent ? usd7(lent.borrowed) : none}</dd></div>
+          <div><dt>Free to withdraw</dt><dd>{lent ? usd7(free) : none}</dd></div>
         </dl>
       </section>
       <aside className="side pl-side">

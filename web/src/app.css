@@ -63,8 +63,10 @@
 .cal-grid.skel { min-height: 160px; border-radius: 14px; }
 /* The one placeholder for what has not been read yet: a quiet bar with a slow sheen, the same
    wherever it stands. Each page gives its bars their places and sizes, and nothing else. */
-.sk, .sk-bar, .shell-sk, .cal-grid.skel { background: linear-gradient(90deg, var(--panel-2) 30%, color-mix(in srgb, var(--panel-2) 40%, var(--panel)) 50%, var(--panel-2) 70%) 0 0 / 300% 100%; animation: sk 1.6s ease-in-out infinite; }
+.sk, .sk-bar, .shell-sk, .cal-grid.skel { background: linear-gradient(90deg, var(--sk-tone) 30%, color-mix(in srgb, var(--sk-tone) 40%, var(--panel)) 50%, var(--sk-tone) 70%) 0 0 / 300% 100%; animation: sk 1.6s ease-in-out infinite; }
 .sk { display: inline-block; width: 4.6em; height: .8em; border-radius: 999px; vertical-align: -.08em; }
+/* Its tone is the surface's own grey; a surface that is already that grey names a darker one. */
+:root { --sk-tone: var(--panel-2); }
 @keyframes sk { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .sk, .sk-bar, .shell-sk, .cal-grid.skel { animation: none; } }
 .cal-wd { text-align: center; font-size: 13px; font-weight: 700; color: var(--muted); }
