@@ -65,8 +65,10 @@ export type Worth = {
  * locked, an open sell the sMAG7 it locked; the Blend loan is a negative row and is not part of the
  * percentages.
  */
-export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n, productDebt = 0n, otherVaults = 0n, lent = 0n): Worth {
-  const posted = loan?.collateral ?? 0n;
+export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n, productDebt = 0n, otherVaults = 0n, lent = 0n, postedMore = 0n): Worth {
+  // sMAG7 posted: on its first pool (`loan`), and on the pool that lends the app's dollar (`postedMore`,
+  // whose debt is `productDebt`: that pool has one debt for everything posted on it).
+  const posted = (loan?.collateral ?? 0n) + postedMore;
   const shares = h.shares + posted;
   const smag7 = (shares * nav) / P8;
   const usd = h.usd;

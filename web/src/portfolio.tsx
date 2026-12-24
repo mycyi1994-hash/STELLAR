@@ -5,7 +5,7 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, TrendingUp, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
-import { ActivityLog, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
+import { ActivityLog, CASH_LEND, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
 import { Toast, age, nyTime, pctText, short } from "./lib";
 import { Avatar, Head } from "./ui";
 import { Badge, Logos, Qr } from "./viz";
@@ -129,6 +129,24 @@ function useLoan(addr: string) {
   return { known: loans.has(addr), loan: loans.get(addr) ?? null, reload };
 }
 
+/** sMAG7 on the pool that lends the app's dollar, read every twenty seconds: `known` once a read
+ *  has answered (or there is no such pool), `loan` null when it could not be read. */
+function useCashLoan(addr: string) {
+  const [got, setGot] = useState<{ addr: string; loan: Loan | null } | null>(null);
+  const reload = useCallback(async () => {
+    if (!CASH_LEND) return;
+    const loan = await readLoan(addr, CASH_LEND).catch(() => null);
+    setGot((was) => ({ addr, loan: loan ?? (was?.addr === addr ? was.loan : null) }));
+  }, [addr]);
+  useEffect(() => {
+    void reload();
+    const t = setInterval(reload, 20_000);
+    return () => clearInterval(t);
+  }, [reload]);
+  const mine = got && got.addr === addr ? got : null;
+  return { known: !CASH_LEND || !!mine, loan: mine?.loan ?? null, reload };
+}
+
 export function Portfolio(p: {
   since?: number;
   m: Market;
@@ -149,6 +167,10 @@ export function Portfolio(p: {
   const { known, loan, reload } = useLoan(me.address);
   const nav = m.nav.nav;
   const guard = { code: isClosed(m.nav) ? 4 : m.nav.blocked_by, ...marketNotice(m, gapLimit()) };
+  // sMAG7 is borrowed against on the pool that lends the app's dollar. An account with a loan on the
+  // first pool (which lent Blend's own test USDC) keeps that card until it is repaid.
+  const cash = useCashLoan(me.address);
+  const old = !!loan && onBlend(loan, nav);
   // The Blend read is slow (three clients, five simulations). Only an account this device last saw
   // with a loan waits for it, because there the loan changes the total; otherwise the balances paint
   // now and the Blend rows follow.
@@ -166,11 +188,11 @@ export function Portfolio(p: {
   const stockRows = rows.filter((x) => x.p.components.length === 1 && !mix?.parts.some((y) => y.p.vault === x.p.vault));
   const postedRows = rows.filter((x) => x.posted > 0n);
   const productLimit = useProductLimit(me.address, postedRows.map((x) => x.p));
-  const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n) : null;
+  const w = h && !waitBlend ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), cash.loan?.debt ?? others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n, cash.loan?.collateral ?? 0n) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
   const first = !!h && !!w && !holds && !h.order && !order;
-  const blend = !!loan && onBlend(loan, nav);
+  const blend = old || (!!cash.loan && onBlend(cash.loan, nav));
   const showList = !!w && (w.parts.length > 1 || !!r || blend);
   const borrowState: Shape["borrow"] = !h || !loan ? "none" : blend ? "loan" : h.shares > 0n ? "pre" : "ahead";
   const feed = log ? bundle(trades(log.items, !!h?.order)).slice(0, 8) : [];
@@ -197,9 +219,14 @@ export function Portfolio(p: {
     debts.push({ key: "smag7", href: "#portfolio", owed: loan.debt, limit: loan.limit,
       posted: [{ sym: "sMAG7", icon: <img alt="" width={24} height={24} src="./smag7.svg" />, amount: loan.collateral, value: (loan.collateral * (loan.price ?? nav)) / P8 }] });
   }
-  if (others && others.debt >= DUST && postedRows.length && productLimit !== null) {
-    debts.push({ key: "products", href: `#market/${postedRows[0].p.key}`, owed: others.debt, limit: productLimit,
-      posted: postedRows.map((x) => ({ sym: x.p.symbol, icon: <Badge sym={x.p.key} size={24} />, amount: x.posted, value: (x.value * x.posted) / x.shares })) });
+  const postedTokens = postedRows.map((x) => ({ sym: x.p.symbol, icon: <Badge sym={x.p.key} size={24} />, amount: x.posted, value: (x.value * x.posted) / x.shares }));
+  if (cash.loan && cash.loan.debt >= DUST) {
+    // One debt on the pool that lends the app's dollar, backed by everything posted there.
+    const c = cash.loan;
+    debts.push({ key: "cash", href: "#portfolio", owed: c.debt, limit: c.limit,
+      posted: [...(c.collateral > 0n ? [{ sym: "sMAG7", icon: <img alt="" width={24} height={24} src="./smag7.svg" />, amount: c.collateral, value: (c.collateral * (c.price ?? nav)) / P8 }] : []), ...postedTokens] });
+  } else if (!cash.loan && others && others.debt >= DUST && postedRows.length && productLimit !== null) {
+    debts.push({ key: "products", href: `#market/${postedRows[0].p.key}`, owed: others.debt, limit: productLimit, posted: postedTokens });
   }
 
   if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} since={since} />;
@@ -249,7 +276,10 @@ export function Portfolio(p: {
         {order}
         {first && <FirstBuy onTrade={onTrade} />}
         <AutoPlans owner={me.address} now={now} />
-        {known ? <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} />
+        {known && cash.known ? (CASH_LEND && cash.loan ? <>
+            <Borrow me={me} h={h} loan={cash.loan} nav={nav} guard={guard} refresh={refresh} reload={cash.reload} toast={toast} onDone={reloadLog} lend={CASH_LEND} />
+            {old && <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} closing />}
+          </> : <Borrow me={me} h={h} loan={loan} nav={nav} guard={guard} refresh={refresh} reload={reload} toast={toast} onDone={reloadLog} />)
           : <div className={`card borrow pf-sk-borrow is-${h.shares > 0n ? "pre" : "ahead"}${!log && !logErr ? " wait-acts" : ""}`} aria-hidden><span className="sk sk-word" /><span className="sk" /><span className="sk" /></div>}
       </aside>
     </div>
@@ -571,6 +601,10 @@ function describe(row: Row, basket: string): Line {
       return { icon: <CircleDollarSign size={18} />, tone: "y", title: "Cash added", amount: `+${usd7(a.usd!)}` };
     case "cash_out":
       return { icon: <CircleDollarSign size={18} />, tone: "n", title: "Cash sent", amount: `−${usd7(a.usd!)}`, detail: `to${NB}${addr(a.other!)}` };
+    case "lend_in":
+      return { icon: <Landmark size={18} />, tone: "p", title: `From the lending${NB}pool`, amount: `+${usd7(a.usd!)}` };
+    case "lend_out":
+      return { icon: <Landmark size={18} />, tone: "p", title: `To the lending${NB}pool`, amount: `−${usd7(a.usd!)}` };
     case "swap":
       return a.buy
         ? { icon: <ArrowDown size={18} />, tone: "g", title: `Bought${NB}sMAG7`, amount: `+${sm(a.shares)}`, detail: `${usd7(a.usd!)} in${NB}the${NB}pool` }

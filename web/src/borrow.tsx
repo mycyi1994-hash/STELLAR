@@ -69,8 +69,11 @@ export function Borrow(p: {
   onDone: () => void;
   /** Another token than sMAG7, on the pool that lends against it. */
   lend?: Lend;
+  /** A pool that takes no new loans from the app: what is owed on it is repaid and what is posted
+   *  taken back, nothing more. */
+  closing?: boolean;
 }) {
-  const { me, h, loan, nav, guard, refresh, reload, toast, onDone, lend = MAIN_LEND } = p;
+  const { me, h, loan, nav, guard, refresh, reload, toast, onDone, lend = MAIN_LEND, closing = false } = p;
   const sym = lend.symbol;
   const [busy, setBusy] = useState<"borrow" | "repay" | null>(null);
   // The dollar this pool lends: Blend's own test USDC, or the app's, which is cash in the account.
@@ -83,12 +86,14 @@ export function Borrow(p: {
   const live = loan.price !== null;
   const price = loan.price ?? nav;
   const postedValue = (loan.collateral * price) / P8;
-  const allValue = ((loan.collateral + h.shares) * price) / P8;
+  // Everything that backs the loan: this token, posted and still in the wallet, and what else is posted on the pool.
+  const mineValue = ((loan.collateral + h.shares) * price) / P8;
+  const allValue = mineValue + loan.others;
   const borrowNow = (allValue * TARGET_BPS) / 10_000n - loan.debt;
-  const canBorrow = live && borrowNow >= D7;
+  const canBorrow = !closing && live && borrowNow >= D7;
   // The limit counts every sMAG7 you have, because the borrow button posts what is still in the wallet.
-  const max = (allValue * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
-  const topUp = posted && h.shares > 0n;
+  const max = (live ? loan.limit : 0n) + (((h.shares * price) / P8) * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
+  const topUp = !closing && posted && h.shares > 0n;
   const used = max > 0n ? Math.min(1, Number((loan.debt * 1000n) / max) / 1000) : 0;
 
   const run = async (kind: "borrow" | "repay", requests: ReturnType<typeof ask>[], done: string) => {
@@ -124,7 +129,7 @@ export function Borrow(p: {
   };
 
   const spin = (size: number) => (me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={size} /> : <LoaderCircle className="spin-ico" size={size} />);
-  const borrowBtn = (h.shares > 0n || canBorrow) && (
+  const borrowBtn = !closing && (h.shares > 0n || canBorrow) && (
     <button className="borrow-go" disabled={!!busy || !canBorrow} onClick={borrow} aria-label={canBorrow ? `Borrow ${usd7(borrowNow)} cash against your ${sym}` : `Borrow cash against your ${sym}`}>
       {busy === "borrow" ? spin(20) : <><Landmark size={18} /> {canBorrow ? (topUp ? `Post ${sym} & borrow ` : "Borrow ") + usd7(borrowNow) : "Borrow"}</>}
     </button>
@@ -149,8 +154,8 @@ export function Borrow(p: {
     </div>
   );
 
-  // Nothing to borrow against yet: no card.
-  if (!posted && h.shares === 0n) return null;
+  // Nothing to borrow against yet, or nothing left on a pool that is being closed: no card.
+  if (!posted && (closing || h.shares === 0n)) return null;
 
   // Before a loan: the rate and one button; the numbers come once there is something to watch.
   if (!posted)
@@ -173,7 +178,7 @@ export function Borrow(p: {
         </div>
         <div>
           <dt>{topUp ? `All your ${sym}` : `${sym} locked`}</dt>
-          <dd>{usd7(topUp ? allValue : postedValue)}</dd>
+          <dd>{usd7(topUp ? mineValue : postedValue)}</dd>
         </div>
         <div>
           <dt>Limit</dt>
@@ -195,7 +200,7 @@ export function Borrow(p: {
       <div className="borrow-acts">
         {borrowBtn}
         <button className="ghost" disabled={!!busy} onClick={repay} aria-label={`Repay and take back your ${sym}`}>
-          {busy === "repay" ? <LoaderCircle className="spin-ico" size={18} /> : <><Undo2 size={18} /> Repay</>}
+          {busy === "repay" ? <LoaderCircle className="spin-ico" size={18} /> : <><Undo2 size={18} /> {loan.debt >= 100_000n ? "Repay" : `Take ${sym} back`}</>}
         </button>
       </div>
     </div>

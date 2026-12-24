@@ -80,6 +80,11 @@ test("account value counts sMAG7 on Blend and Blend cash, and subtracts the loan
   assert.equal(lent.parts.find((p) => p.key === "lent").v, 60n * D);
   assert.equal(lent.total, 750n * D + 60n * D);
   assert.equal(worth(h, null, NAV).parts.some((p) => p.key === "lent"), false);
+  // sMAG7 posted on the pool that lends the app's dollar still counts as sMAG7, and that pool's one debt is owed once.
+  const moved = worth(h, null, NAV, 0n, 30n * D, 0n, 0n, D);
+  assert.equal(moved.shares, h.shares + D);
+  assert.equal(moved.posted, D);
+  assert.equal(moved.total, worth(h, null, NAV).total + (D * NAV) / 100_000_000n - 30n * D);
   // A repay leaves a sliver of debt under a cent: no loan row.
   assert.equal(worth(h, { ...loan, debt: 99_999n }, NAV).parts.some((p) => p.key === "loan"), false);
 });

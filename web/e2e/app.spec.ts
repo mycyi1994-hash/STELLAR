@@ -301,10 +301,14 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await page.click(".filled");
     await tab(page, "Portfolio");
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7", { timeout: 60_000 });
-    // Borrow Blend's USDC against the sMAG7, then repay and take the sMAG7 back.
+    // Borrow against the sMAG7, on the pool that lends the app's own dollar: the loan arrives as
+    // cash, one debt with the sMAG7 behind it. Then repay and take the sMAG7 back.
     await page.click(".borrow .borrow-go");
     if (!(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
-      await expect(page.locator(".acts li .act-main b").first()).toHaveText("Locked for loan", { timeout: 60_000 });
+      await expect(page.locator(".acts li .act-main b").nth(1)).toHaveText("Locked for loan", { timeout: 60_000 });
+      await expect(page.locator(".acts li .act-main b").first()).toHaveText("From the lending pool");
+      await expect(page.locator(".breakdown .k-blendUsd")).toHaveCount(0);
+      await expect(page.locator(".pfc-loans .pfc-coll b")).toHaveText(/^\d+\.\d{4} sMAG7$/, { timeout: 60_000 });
       await page.click('.borrow button:has-text("Repay")');
       await expect(page.locator(".toast")).toContainText("Repaid", { timeout: 120_000 });
       await expect(page.locator(".acts li .act-main b").first()).toHaveText("Back from Blend", { timeout: 60_000 });

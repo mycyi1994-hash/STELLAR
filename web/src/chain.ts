@@ -153,6 +153,16 @@ export const BLEND = {
 };
 /** sMAG7 on its own Blend pool. */
 export const MAIN_LEND: Lend = { pool: BLEND.pool, token: C.vault, symbol: "sMAG7", feed: BLEND.navfeed, index: 0, usdcIndex: 1, cFactor: BLEND.cFactor, lFactor: BLEND.lFactor };
+type LendPool = { pool?: string; router?: string; reserves?: Record<string, { index: number; c_factor: number; l_factor: number }> };
+const cashPool = (blend as { cash?: LendPool }).cash;
+/** sMAG7 on the pool that lends the app's own dollar: what is borrowed there is cash in the account.
+ *  Null while there is no such pool. */
+export const CASH_LEND: Lend | null = cashPool?.pool && cashPool.router && cashPool.reserves?.[C.vault] && cashPool.reserves[C.usd]
+  ? { pool: cashPool.pool, token: C.vault, symbol: "sMAG7", feed: cashPool.router, index: cashPool.reserves[C.vault].index, usdcIndex: cashPool.reserves[C.usd].index,
+      cFactor: cashPool.reserves[C.vault].c_factor, lFactor: cashPool.reserves[C.usd].l_factor, usdc: C.usd }
+  : null;
+/** The pools sMAG7 is posted to: a transfer to one is a posting, from one a return. */
+const LEND_POOLS: string[] = [BLEND.pool, ...(cashPool?.pool ? [cashPool.pool] : [])];
 const R12 = 1_000_000_000_000n;
 export type Loan = {
   /** sMAG7 posted as collateral. */
@@ -163,15 +173,19 @@ export type Loan = {
   cash: bigint;
   /** NavFeed's sMAG7 price (8 decimals), or null while PriceGuard refuses: then Blend lends nothing. */
   price: bigint | null;
-  /** The most that can be owed against the collateral now (Blend's own health limit). */
+  /** The most that can be owed now against everything the account has posted on this pool (Blend's
+   *  own health limit): this token and any other. */
   limit: bigint;
+  /** What else is posted on the same pool, in dollars (7 decimals) at the pool's prices: a pool has
+   *  one debt, backed by all of it. */
+  others: bigint;
 };
 const pairs = (m: unknown): Map<number, bigint> => new Map((m as [number, bigint][]) ?? []);
 
 export async function readLoan(addr: string, lend: Lend = MAIN_LEND): Promise<Loan> {
   const dollar = lend.usdc ?? BLEND.usdc;
   const [pool, feed, usdc] = await Promise.all([reader(lend.pool), reader(lend.feed), reader(dollar)]);
-  type Reserve = { data: { b_rate: bigint; d_rate: bigint } };
+  type Reserve = { config: { c_factor: number }; data: { b_rate: bigint; d_rate: bigint } };
   const [pos, rv, ru, pd, cash] = await Promise.all([
     res<{ collateral: unknown; liabilities: unknown }>(pool.get_positions({ address: addr })),
     res<Reserve>(pool.get_reserve({ asset: lend.token })),
@@ -184,8 +198,26 @@ export async function readLoan(addr: string, lend: Lend = MAIN_LEND): Promise<Lo
   const d = pairs(pos.liabilities).get(lend.usdcIndex) ?? 0n;
   const debt = (d * ru.data.d_rate + R12 - 1n) / R12;
   const price = pd?.price ?? null;
-  const limit = price === null ? 0n : (((collateral * price) / P8) * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
-  return { collateral, debt, cash, price, limit };
+  let limit = price === null ? 0n : (((collateral * price) / P8) * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
+  // Other tokens posted on the same pool back the same debt: each at the pool's own price and factor.
+  let others = 0n;
+  const rest = [...pairs(pos.collateral)].filter(([i, n]) => i !== lend.index && n > 0n);
+  if (rest.length) {
+    const list = await res<string[]>(pool.get_reserve_list());
+    await Promise.all(rest.map(async ([i, n]) => {
+      const asset = list[i];
+      if (!asset) return;
+      const [r, p] = await Promise.all([
+        res<Reserve>(pool.get_reserve({ asset })),
+        res<{ price: bigint } | undefined>(feed.lastprice({ asset: { tag: "Stellar", values: [asset] } })),
+      ]);
+      if (!p) return;
+      const value = (((n * r.data.b_rate) / R12) * p.price) / P8;
+      others += value;
+      limit += (value * BigInt(r.config.c_factor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
+    }));
+  }
+  return { collateral, debt, cash, price, limit, others };
 }
 
 /* ---------- the market calendar, from the MarketClock contract ---------- */
@@ -212,7 +244,7 @@ export async function readSessions(from: number, to: number): Promise<[number, n
 /* ---------- your activity, from contract events ---------- */
 export type Activity = {
   id: string;
-  kind: "cash_in" | "cash_out" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive" | "post" | "unpost" | "swap" | "bin_add" | "bin_remove";
+  kind: "cash_in" | "cash_out" | "lend_in" | "lend_out" | "order" | "fill" | "cancel" | "refund" | "lp_add" | "lp_remove" | "send" | "receive" | "post" | "unpost" | "swap" | "bin_add" | "bin_remove";
   at: number;
   tx: string;
   buy?: boolean;
@@ -298,7 +330,9 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
       // A path payment also emits a self-transfer; it is not money in or out.
       if (kind !== "transfer" || from === to || from === C.vault || to === C.vault || BINPOOLS.includes(from) || BINPOOLS.includes(to) || others.has(from) || others.has(to)) continue;
       const amount = BigInt((v as { amount?: bigint })?.amount ?? v);
-      items.push(to === addr ? { ...base, kind: "cash_in", usd: amount, other: from } : { ...base, kind: "cash_out", usd: amount, other: to });
+      // Dollars to and from the lending pool: supplied or repaid, and lent or withdrawn.
+      if (cashPool?.pool && (from === cashPool.pool || to === cashPool.pool)) items.push({ ...base, kind: to === addr ? "lend_in" : "lend_out", usd: amount, other: cashPool.pool });
+      else items.push(to === addr ? { ...base, kind: "cash_in", usd: amount, other: from } : { ...base, kind: "cash_out", usd: amount, other: to });
       continue;
     }
     switch (kind) {
@@ -327,8 +361,8 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
         if (from === C.vault || to === C.vault || BINPOOLS.includes(from) || BINPOOLS.includes(to)) break;
         const amount = BigInt((v as { amount: bigint }).amount ?? v);
         // Collateral posted on Blend and taken back.
-        if (to === BLEND.pool) items.push({ ...base, kind: "post", shares: amount, other: to });
-        else if (from === BLEND.pool) items.push({ ...base, kind: "unpost", shares: amount, other: from });
+        if (LEND_POOLS.includes(to)) items.push({ ...base, kind: "post", shares: amount, other: to });
+        else if (LEND_POOLS.includes(from)) items.push({ ...base, kind: "unpost", shares: amount, other: from });
         else items.push(from === addr ? { ...base, kind: "send", shares: amount, other: to } : { ...base, kind: "receive", shares: amount, other: from });
         break;
       }
