@@ -35,7 +35,15 @@ function basketValues(hist: History | null, pm: Market | null | undefined): numb
 let listY = 0;
 let openSym: string | null = null;
 function afterPaint(f: () => void) { requestAnimationFrame(() => requestAnimationFrame(f)); }
-function toDetail() { afterPaint(() => document.querySelector<HTMLElement>("main h1.mk-asset-name")?.focus({ preventScroll: true })); }
+function toDetail() {
+  afterPaint(() => {
+    // Not if the person is already in one of the page's controls: two frames can be a long time on
+    // a busy machine, and focus taken from a slider or a field loses what they type next.
+    const at = document.activeElement;
+    if (at && at !== document.body && at.isConnected && at.closest("main")) return;
+    document.querySelector<HTMLElement>("main h1.mk-asset-name")?.focus({ preventScroll: true });
+  });
+}
 function toList(sym: string | null) {
   const y = listY;
   listY = 0;
