@@ -2,26 +2,33 @@
 //!
 //! An account says once: this many dollars of this basket, this often, this many times. It signs
 //! that once, and the same signature lets this contract take those dollars from it, and no more,
-//! when each buy comes due (a token allowance). After that nobody signs: anyone may call `run`,
-//! and the buys that are due are made.
+//! when each buy comes due (a token allowance). After that nobody signs: anyone may call `run`
+//! with the accounts whose buys are due, and those buys are made.
 //!
-//! - **Bought together.** A vault takes one open order per account, so the buys due on a vault are
-//!   one order in this contract's name for their sum. When it has filled, `settle` hands the
-//!   tokens out by what each account paid. If the vault gave the dollars back instead (it does
-//!   when its pool cannot take the order), each account gets its dollars back and that turn is
-//!   counted as passed over.
-//! - **Three conditions, or the buy waits.** The market is open and the vault's price is
-//!   confirmed (`tradable`), so the order fills at a price that is known. The price is not over
-//!   the ceiling the owner set, if they set one. And the vault's pool is not too used: holders'
-//!   claims are under `busy_bps` of it, a margin below the vault's own limit. A buy that waits is
-//!   not skipped: it is made at the first `run` that finds the conditions met.
-//! - **A buy that cannot be paid is skipped.** If the account no longer has the dollars, or took
-//!   the allowance back, that turn is passed over and counted, and the next one comes a period
-//!   later.
-//! - **Only for the vaults listed at deployment,** Orbit7's own baskets. A mix of one's own is not
-//!   a vault and has no standing order.
-//! - **Nothing stays here.** Dollars are taken in the call that spends them; tokens arrive with
-//!   the fill and leave in `settle`. No admin, nothing to change afterwards.
+//! - **One vault a deployment.** Each basket has its own AutoBuy, so the dollars and tokens that
+//!   pass through one are that basket's alone, and what came back from the vault can be told by
+//!   counting them.
+//! - **Bought together.** A vault takes one open order per account, so the buys made in one `run`
+//!   are one order in this contract's name for their sum. When it has filled, `settle` hands the
+//!   tokens out by what each account paid.
+//! - **Told by the dollars.** If the vault gave the order's dollars back instead (it does when its
+//!   pool cannot take the order), each account gets its dollars back and that turn is counted as
+//!   passed over. Whether it did is read from this contract's dollars, not from its tokens: a
+//!   token sent here by anyone cannot make a returned order look filled.
+//! - **One account never holds up the others.** Dollars that cannot be delivered (an account that
+//!   dropped its trustline, or was frozen) are kept here under its name for `claim`.
+//! - **Conditions, or the buy waits.** The market is open with a confirmed price and not about to
+//!   close, so the order fills at a price that is known. The price is not over the ceiling the
+//!   owner set, if they set one. The vault's pool is not too used: holders' claims are under
+//!   `busy_bps` of it, a margin below the vault's own limit. And the dollars can be taken. A buy
+//!   that waits is not skipped: it is made by the first `run` that names it with the conditions met.
+//! - **An order that got stuck can be taken back.** If the vault has not filled the order an hour
+//!   after it was placed, anyone may `cancel` it where the vault allows: the dollars go back as
+//!   above.
+//! - **No list to fill up.** Standing orders are kept in numbered places that `owners` reads a
+//!   page at a time; there is no most. Whoever calls `run` chooses which due accounts to name, at
+//!   most `MAX_BATCH` a call, and anyone may name any.
+//! - **Nothing stays here** but dollars waiting for `claim`. No admin, nothing to change afterwards.
 //!
 //! Errors start at 301, clear of a vault's (1 to 90), its token's (101 to 104) and MyBasket's
 //! (201 to 208).
@@ -41,39 +48,49 @@ pub const MIN_EVERY: u64 = 3_600;
 pub const MAX_EVERY: u64 = 30 * 86_400;
 /// The most buys one standing order can ask for.
 pub const MAX_RUNS: u32 = 365;
-/// The most standing orders on one vault, and the most buys made together in one order: `run`
-/// reads every standing order on the vault and writes three entries for each buy it makes, and a
-/// transaction's footprint is bounded.
-pub const MAX_PLANS: u32 = 40;
+/// The longest a standing order runs, from its first buy to its last: 24 weeks. The allowance it
+/// is paid by lasts at most as long as the network keeps an entry (about 180 days), and an order
+/// that outlived it would have turns nobody could pay for.
+pub const MAX_SPAN: u64 = 168 * 86_400;
+/// The most buys made together in one order: each takes dollars from an account and writes its
+/// standing order, and a transaction's footprint is bounded.
 pub const MAX_BATCH: u32 = 10;
-/// The most vaults one deployment lists.
-pub const MAX_VAULTS: u32 = 8;
+/// The most accounts `owners` and `due` answer in one call.
+pub const MAX_PAGE: u32 = 50;
+/// No buy in the last minutes before the market closes: the order might not fill before it.
+pub const CLOSE_MARGIN: u64 = 600;
+/// How long an order must have waited on the vault before `cancel` takes it back.
+pub const STUCK_AFTER: u64 = 3_600;
 const WHOLE: i128 = 10_000;
 
-const TTL_THRESHOLD: u32 = 100_000;
-const TTL_EXTEND: u32 = 500_000;
+/// Sixty days of ledgers, renewed whenever an entry is used a day or more after the last time:
+/// longer than the longest period between two buys.
+const TTL_EXTEND: u32 = 1_036_800;
+const TTL_THRESHOLD: u32 = TTL_EXTEND - 17_280;
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Error {
-    /// No vaults, too many, one twice, or a `busy_bps` that is not a share of the whole.
+    /// A `busy_bps` that is not a share of the whole, or a deployment that was never set up.
     InvalidConfig = 301,
-    /// A vault that is not on this deployment's list.
-    UnknownVault = 302,
-    /// An amount, a period or a number of buys outside the limits, or a negative ceiling.
-    InvalidPlan = 303,
-    /// The account has no standing order on that vault.
-    NoPlan = 304,
-    /// The vault has `MAX_PLANS` standing orders already.
-    Full = 305,
+    /// An amount, a period or a number of buys outside the limits, a negative ceiling, or an
+    /// order that would run longer than `MAX_SPAN`.
+    InvalidPlan = 302,
+    /// The account has no standing order on.
+    NoPlan = 303,
+    /// More than `MAX_BATCH` accounts named in one `run`.
+    TooMany = 304,
     /// The buys made together last time have not been handed out yet: `settle` first.
-    BatchOpen = 306,
-    /// There is nothing to hand out on that vault.
-    NoBatch = 307,
-    /// The order is still waiting for its price on the vault.
-    NotFilled = 308,
-    Overflow = 309,
+    BatchOpen = 305,
+    /// There is nothing to hand out.
+    NoBatch = 306,
+    /// The order is still waiting for its price on the vault, or has not waited long enough to be
+    /// taken back.
+    NotFilled = 307,
+    Overflow = 308,
+    /// No dollars are kept here for that account.
+    NothingOwed = 309,
 }
 
 /// A standing order. `usd` every `every` seconds, `left` more times, the next one at `next`.
@@ -90,8 +107,10 @@ pub struct Plan {
     pub runs: u32,
     pub spent: i128,
     pub bought: i128,
-    /// Turns passed over because the dollars could not be taken.
+    /// Turns passed over because the vault gave the dollars back.
     pub missed: u32,
+    /// Its place in the list `owners` reads, while it has buys left.
+    pub slot: u32,
 }
 
 /// One account's part of the buys made together.
@@ -102,14 +121,16 @@ pub struct Part {
     pub usd: i128,
 }
 
-/// The buys made together on a vault and not handed out yet: who paid what, and the tokens this
-/// contract held before the order, so that what the fill added is known.
+/// The buys made together and not handed out yet: who paid what, and what this contract held
+/// besides them once the order was placed, so that what the vault sent since is known: `held`
+/// tokens, and `spare` dollars over those kept for `claim`.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Batch {
     pub parts: Vec<Part>,
     pub total: i128,
     pub held: i128,
+    pub spare: i128,
     pub at: u64,
 }
 
@@ -159,6 +180,7 @@ pub struct Pool {
 #[contractclient(name = "VaultClient")]
 pub trait Vault {
     fn place_buy(env: Env, user: Address, usd_in: i128);
+    fn cancel(env: Env, user: Address);
     fn order(env: Env, user: Address) -> Option<Order>;
     fn nav_info(env: Env) -> NavInfo;
     fn pool(env: Env) -> Pool;
@@ -167,19 +189,22 @@ pub trait Vault {
 #[contracttype]
 enum Key {
     Usd,
-    Vaults,
+    Vault,
     Busy,
-    Plan(Address, Address),
-    Plans(Address),
-    Batch(Address),
+    /// How many standing orders have buys left: the places `Slot(0)` to `Slot(Count - 1)`.
+    Count,
+    /// The dollars kept for `claim`, all accounts together.
+    OwedSum,
+    Plan(Address),
+    Slot(u32),
+    Batch,
+    Owed(Address),
 }
 
 #[contractevent]
 pub struct Started {
     #[topic]
     pub owner: Address,
-    #[topic]
-    pub vault: Address,
     pub usd: i128,
     pub every: u64,
     pub runs: u32,
@@ -190,28 +215,39 @@ pub struct Started {
 pub struct Stopped {
     #[topic]
     pub owner: Address,
-    #[topic]
-    pub vault: Address,
 }
 
 /// Buys made together: how many, and their sum.
 #[contractevent]
 pub struct Ran {
-    #[topic]
-    pub vault: Address,
     pub buys: u32,
     pub usd: i128,
 }
 
-/// One account's buy, done: the dollars it paid and the tokens it got (0 if the dollars came back).
+/// One account's buy, done: the dollars it paid and the tokens it got. `back`: the vault gave the
+/// dollars back and they were returned.
 #[contractevent]
 pub struct Bought {
     #[topic]
     pub owner: Address,
-    #[topic]
-    pub vault: Address,
     pub usd: i128,
     pub shares: i128,
+    pub back: bool,
+}
+
+/// Dollars that could not be delivered to `owner`, kept for `claim`.
+#[contractevent]
+pub struct Kept {
+    #[topic]
+    pub owner: Address,
+    pub usd: i128,
+}
+
+#[contractevent]
+pub struct Claimed {
+    #[topic]
+    pub owner: Address,
+    pub usd: i128,
 }
 
 fn fail(env: &Env, e: Error) -> ! {
@@ -225,10 +261,10 @@ fn usd(env: &Env) -> Address {
         .unwrap_or_else(|| fail(env, Error::InvalidConfig))
 }
 
-fn vaults(env: &Env) -> Vec<Address> {
+fn vault(env: &Env) -> Address {
     env.storage()
         .instance()
-        .get(&Key::Vaults)
+        .get(&Key::Vault)
         .unwrap_or_else(|| fail(env, Error::InvalidConfig))
 }
 
@@ -236,10 +272,12 @@ fn busy(env: &Env) -> i128 {
     env.storage().instance().get(&Key::Busy).unwrap_or(0)
 }
 
-fn listed(env: &Env, vault: &Address) {
-    if !vaults(env).contains(vault) {
-        fail(env, Error::UnknownVault);
-    }
+fn count(env: &Env) -> u32 {
+    env.storage().instance().get(&Key::Count).unwrap_or(0)
+}
+
+fn owed_sum(env: &Env) -> i128 {
+    env.storage().instance().get(&Key::OwedSum).unwrap_or(0)
 }
 
 fn bump(env: &Env) {
@@ -248,41 +286,55 @@ fn bump(env: &Env) {
         .extend_ttl(TTL_THRESHOLD, TTL_EXTEND);
 }
 
-fn plan_of(env: &Env, owner: &Address, vault: &Address) -> Option<Plan> {
+fn keep(env: &Env, key: &Key) {
     env.storage()
         .persistent()
-        .get(&Key::Plan(owner.clone(), vault.clone()))
+        .extend_ttl(key, TTL_THRESHOLD, TTL_EXTEND);
 }
 
-fn put_plan(env: &Env, owner: &Address, vault: &Address, plan: &Plan) {
-    let key = Key::Plan(owner.clone(), vault.clone());
+fn plan_of(env: &Env, owner: &Address) -> Option<Plan> {
+    env.storage().persistent().get(&Key::Plan(owner.clone()))
+}
+
+fn put_plan(env: &Env, owner: &Address, plan: &Plan) {
+    let key = Key::Plan(owner.clone());
     env.storage().persistent().set(&key, plan);
-    env.storage()
-        .persistent()
-        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
+    keep(env, &key);
 }
 
-fn owners(env: &Env, vault: &Address) -> Vec<Address> {
-    env.storage()
-        .persistent()
-        .get(&Key::Plans(vault.clone()))
-        .unwrap_or_else(|| Vec::new(env))
+fn owner_at(env: &Env, slot: u32) -> Option<Address> {
+    env.storage().persistent().get(&Key::Slot(slot))
 }
 
-fn put_owners(env: &Env, vault: &Address, list: &Vec<Address>) {
-    let key = Key::Plans(vault.clone());
-    env.storage().persistent().set(&key, list);
-    env.storage()
-        .persistent()
-        .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
+/// Give `owner` the next place in the list.
+fn enlist(env: &Env, owner: &Address) -> u32 {
+    let slot = count(env);
+    let key = Key::Slot(slot);
+    env.storage().persistent().set(&key, owner);
+    keep(env, &key);
+    env.storage().instance().set(&Key::Count, &(slot + 1));
+    slot
 }
 
-fn drop_owner(env: &Env, vault: &Address, owner: &Address) {
-    let mut list = owners(env, vault);
-    if let Some(i) = list.first_index_of(owner) {
-        list.remove(i);
-        put_owners(env, vault, &list);
+/// Free the place `slot`: the account in the last place moves into it, so the list has no gaps.
+fn delist(env: &Env, slot: u32) {
+    let n = count(env);
+    if n == 0 {
+        return;
     }
+    let last = n - 1;
+    if slot != last {
+        let mover = owner_at(env, last).unwrap_or_else(|| fail(env, Error::NoPlan));
+        let key = Key::Slot(slot);
+        env.storage().persistent().set(&key, &mover);
+        keep(env, &key);
+        if let Some(mut plan) = plan_of(env, &mover) {
+            plan.slot = slot;
+            put_plan(env, &mover, &plan);
+        }
+    }
+    env.storage().persistent().remove(&Key::Slot(last));
+    env.storage().instance().set(&Key::Count, &last);
 }
 
 fn mul(env: &Env, a: i128, b: i128) -> i128 {
@@ -290,38 +342,21 @@ fn mul(env: &Env, a: i128, b: i128) -> i128 {
         .unwrap_or_else(|| fail(env, Error::Overflow))
 }
 
-/// What `owner`'s standing orders may still take, over every vault: the allowance they need.
-fn need(env: &Env, owner: &Address) -> i128 {
-    let mut sum: i128 = 0;
-    for v in vaults(env).iter() {
-        if let Some(p) = plan_of(env, owner, &v) {
-            sum += mul(env, p.usd, i128::from(p.left));
-        }
-    }
-    sum
-}
-
-/// Set `owner`'s allowance to this contract to exactly what their standing orders may still take,
-/// until the ledger `until`. Asks for the owner's authorization. The ledger is the caller's to
-/// name, not worked out here: what the owner signs names this very call with its arguments, and a
-/// ledger read at signing would be another one by the time the transaction is applied.
-fn allow(env: &Env, owner: &Address, until: u32) {
-    token::Client::new(env, &usd(env)).approve(
-        owner,
-        &env.current_contract_address(),
-        &need(env, owner),
-        &until,
-    );
-}
-
-/// Whether the vault can be bought on now: open with a confirmed price, and its pool not too used.
-fn open_for(env: &Env, vault: &Address) -> Option<i128> {
-    let v = VaultClient::new(env, vault);
+/// Whether the vault can be bought on now: open with a confirmed price and not about to close,
+/// and its pool with holders' claims no higher than the share this deployment allows. A pool
+/// with nothing of its own left answers a share below zero, and is not bought on either.
+fn open_for(env: &Env) -> Option<i128> {
+    let v = VaultClient::new(env, &vault(env));
     let info = v.nav_info();
     if !info.tradable || info.nav <= 0 {
         return None;
     }
-    if v.pool().exposure_bps > busy(env) {
+    let now = env.ledger().timestamp();
+    if info.closes_at > now && info.closes_at - now < CLOSE_MARGIN {
+        return None;
+    }
+    let used = v.pool().exposure_bps;
+    if used < 0 || used > busy(env) {
         return None;
     }
     Some(info.nav)
@@ -332,40 +367,114 @@ fn due(plan: &Plan, now: u64, nav: i128) -> bool {
     plan.left > 0 && now >= plan.next && (plan.max_nav == 0 || nav <= plan.max_nav)
 }
 
+/// Pay `to` its dollars, or keep them under its name if the dollar contract refuses.
+fn pay(env: &Env, dollars: &token::Client, to: &Address, amount: i128) {
+    let me = env.current_contract_address();
+    if matches!(dollars.try_transfer(&me, to, &amount), Ok(Ok(()))) {
+        return;
+    }
+    let key = Key::Owed(to.clone());
+    let was: i128 = env.storage().persistent().get(&key).unwrap_or(0);
+    env.storage().persistent().set(&key, &(was + amount));
+    keep(env, &key);
+    env.storage()
+        .instance()
+        .set(&Key::OwedSum, &(owed_sum(env) + amount));
+    Kept {
+        owner: to.clone(),
+        usd: amount,
+    }
+    .publish(env);
+}
+
+/// Close the buys made together, once their order is off the vault: hand out the tokens the vault
+/// sent, by what each account paid (what rounding leaves goes to the first), and if the order's
+/// dollars came back, return each account's. Returns the tokens handed out.
+fn finish(env: &Env, batch: &Batch) -> i128 {
+    let me = env.current_contract_address();
+    let shares = token::Client::new(env, &vault(env));
+    let dollars = token::Client::new(env, &usd(env));
+    let got = (shares.balance(&me) - batch.held).max(0);
+    // What the vault sent back is what this contract holds over the dollars it kept for `claim`
+    // and those it had besides when the order was placed.
+    let back = dollars.balance(&me) - owed_sum(env) - batch.spare;
+    let returned = back >= batch.total;
+    if !returned && got == 0 {
+        // Neither the tokens nor the dollars are here: nothing to hand out yet.
+        fail(env, Error::NotFilled);
+    }
+    let mut given: i128 = 0;
+    let mut each: Vec<i128> = Vec::new(env);
+    for p in batch.parts.iter() {
+        let s = mul(env, got, p.usd) / batch.total;
+        given += s;
+        each.push_back(s);
+    }
+    each.set(0, each.get_unchecked(0) + (got - given));
+    for (p, s) in batch.parts.iter().zip(each.iter()) {
+        if s > 0 {
+            shares.transfer(&me, &p.owner, &s);
+        }
+        if returned {
+            pay(env, &dollars, &p.owner, p.usd);
+        }
+        if let Some(mut plan) = plan_of(env, &p.owner) {
+            plan.bought += s;
+            if returned {
+                plan.runs = plan.runs.saturating_sub(1);
+                plan.spent -= p.usd;
+                plan.missed += 1;
+            }
+            put_plan(env, &p.owner, &plan);
+        }
+        Bought {
+            owner: p.owner.clone(),
+            usd: p.usd,
+            shares: s,
+            back: returned,
+        }
+        .publish(env);
+    }
+    env.storage().persistent().remove(&Key::Batch);
+    bump(env);
+    got
+}
+
+fn open_batch(env: &Env) -> Batch {
+    env.storage()
+        .persistent()
+        .get(&Key::Batch)
+        .unwrap_or_else(|| fail(env, Error::NoBatch))
+}
+
 #[contract]
 pub struct AutoBuy;
 
 #[contractimpl]
 impl AutoBuy {
-    /// `usd`: the dollar the vaults take. `vaults`: the baskets a standing order may name.
-    /// `busy_bps`: no buy while holders' claims are over this share of a vault's pool.
-    pub fn __constructor(env: Env, usd: Address, vaults: Vec<Address>, busy_bps: u32) {
-        if vaults.is_empty() || vaults.len() > MAX_VAULTS || i128::from(busy_bps) > WHOLE {
+    /// `usd`: the dollar the vault takes. `vault`: the basket this deployment buys.
+    /// `busy_bps`: no buy while holders' claims are over this share of the vault's pool.
+    pub fn __constructor(env: Env, usd: Address, vault: Address, busy_bps: u32) {
+        if i128::from(busy_bps) > WHOLE || usd == vault {
             fail(&env, Error::InvalidConfig);
         }
-        for (i, v) in vaults.iter().enumerate() {
-            if vaults.iter().take(i).any(|w| w == v) {
-                fail(&env, Error::InvalidConfig);
-            }
-        }
         env.storage().instance().set(&Key::Usd, &usd);
-        env.storage().instance().set(&Key::Vaults, &vaults);
+        env.storage().instance().set(&Key::Vault, &vault);
         env.storage()
             .instance()
             .set(&Key::Busy, &i128::from(busy_bps));
         bump(&env);
     }
 
-    /// Start, or change, `owner`'s standing order on `vault`: `usd` dollars every `every` seconds,
-    /// `runs` times, never above `max_nav` (0 for any price). The first buy is due at once. The
-    /// same signature sets the allowance this contract takes the dollars by, good until the ledger
-    /// `until` (the token refuses one further off than the network keeps an entry; starting the
-    /// order again renews it).
-    #[allow(clippy::too_many_arguments)]
+    /// Start, or change, `owner`'s standing order: `usd` dollars every `every` seconds, `runs`
+    /// times, never above `max_nav` (0 for any price). The first buy is due at once. The same
+    /// signature sets the allowance this contract takes the dollars by, to exactly what the order
+    /// may spend, good until the ledger `until`. That ledger is the caller's to name, not worked
+    /// out here: what the owner signs names this very call with its arguments, and a ledger read
+    /// at signing would be another one by the time the transaction is applied.
     pub fn start(
         env: Env,
         owner: Address,
-        vault: Address,
         usd: i128,
         every: u64,
         runs: u32,
@@ -373,25 +482,21 @@ impl AutoBuy {
         until: u32,
     ) {
         owner.require_auth();
-        listed(&env, &vault);
         if !(MIN_USD..=MAX_USD).contains(&usd)
             || !(MIN_EVERY..=MAX_EVERY).contains(&every)
             || runs == 0
             || runs > MAX_RUNS
             || max_nav < 0
+            || every * u64::from(runs - 1) > MAX_SPAN
         {
             fail(&env, Error::InvalidPlan);
         }
-        let old = plan_of(&env, &owner, &vault);
-        let mut list = owners(&env, &vault);
-        if !list.contains(&owner) {
-            if list.len() >= MAX_PLANS {
-                fail(&env, Error::Full);
-            }
-            list.push_back(owner.clone());
-            put_owners(&env, &vault, &list);
-        }
-        // What an earlier order on this vault did stays on the record.
+        let old = plan_of(&env, &owner);
+        let slot = match &old {
+            Some(p) if p.left > 0 => p.slot,
+            _ => enlist(&env, &owner),
+        };
+        // What an earlier order did stays on the record.
         let plan = Plan {
             usd,
             every,
@@ -402,12 +507,17 @@ impl AutoBuy {
             spent: old.as_ref().map_or(0, |p| p.spent),
             bought: old.as_ref().map_or(0, |p| p.bought),
             missed: old.as_ref().map_or(0, |p| p.missed),
+            slot,
         };
-        put_plan(&env, &owner, &vault, &plan);
-        allow(&env, &owner, until);
+        put_plan(&env, &owner, &plan);
+        token::Client::new(&env, &self::usd(&env)).approve(
+            &owner,
+            &env.current_contract_address(),
+            &mul(&env, usd, i128::from(runs)),
+            &until,
+        );
         Started {
             owner,
-            vault,
             usd,
             every,
             runs,
@@ -417,73 +527,79 @@ impl AutoBuy {
         bump(&env);
     }
 
-    /// End `owner`'s standing order on `vault`. The allowance shrinks to what their other orders
-    /// need, until the ledger `until`. A buy already made and not handed out yet is still theirs.
-    pub fn stop(env: Env, owner: Address, vault: Address, until: u32) {
+    /// End `owner`'s standing order and take the allowance back. A buy already made and not
+    /// handed out yet is still theirs.
+    pub fn stop(env: Env, owner: Address) {
         owner.require_auth();
-        listed(&env, &vault);
-        let mut plan = plan_of(&env, &owner, &vault).unwrap_or_else(|| fail(&env, Error::NoPlan));
+        let mut plan = match plan_of(&env, &owner) {
+            Some(p) if p.left > 0 => p,
+            _ => fail(&env, Error::NoPlan),
+        };
+        delist(&env, plan.slot);
         plan.left = 0;
-        put_plan(&env, &owner, &vault, &plan);
-        drop_owner(&env, &vault, &owner);
-        allow(&env, &owner, until);
-        Stopped { owner, vault }.publish(&env);
+        put_plan(&env, &owner, &plan);
+        token::Client::new(&env, &usd(&env)).approve(
+            &owner,
+            &env.current_contract_address(),
+            &0,
+            &0,
+        );
+        Stopped { owner }.publish(&env);
         bump(&env);
     }
 
-    /// Make the buys that are due on `vault`, together, as one order on it. Anyone may call it.
-    /// Returns how many were made: none while the market is shut, the price is not confirmed, the
-    /// vault's pool is too used, or nothing is due at this price.
-    pub fn run(env: Env, vault: Address) -> u32 {
-        listed(&env, &vault);
-        if env.storage().persistent().has(&Key::Batch(vault.clone())) {
+    /// Make the buys of `owners` that are due, together, as one order on the vault. Anyone may
+    /// call it, naming any accounts: one whose buy is not due, is over its ceiling, does not fit
+    /// the order ($1,000 at most) or cannot be paid is left as it is, for a later call. Returns how
+    /// many buys were made: none while the market is shut or about to close, the price is not
+    /// confirmed, or the vault's pool is too used.
+    pub fn run(env: Env, owners: Vec<Address>) -> u32 {
+        if owners.len() > MAX_BATCH {
+            fail(&env, Error::TooMany);
+        }
+        if env.storage().persistent().has(&Key::Batch) {
             fail(&env, Error::BatchOpen);
         }
         bump(&env);
-        let Some(nav) = open_for(&env, &vault) else {
+        let Some(nav) = open_for(&env) else {
             return 0;
         };
         let me = env.current_contract_address();
+        let vault = vault(&env);
         let dollars = token::Client::new(&env, &usd(&env));
         let now = env.ledger().timestamp();
         let mut parts: Vec<Part> = Vec::new(&env);
         let mut total: i128 = 0;
-        let mut done: Vec<Address> = Vec::new(&env);
-        for owner in owners(&env, &vault).iter() {
-            if parts.len() >= MAX_BATCH {
-                break;
-            }
-            let Some(mut plan) = plan_of(&env, &owner, &vault) else {
+        for owner in owners.iter() {
+            // An account named twice is not due the second time: its next buy is a period away.
+            let Some(mut plan) = plan_of(&env, &owner) else {
                 continue;
             };
             if !due(&plan, now, nav) || total + plan.usd > MAX_USD {
                 continue;
             }
-            // The dollars are taken now, by the allowance. If they cannot be, the turn is passed over.
-            let paid = matches!(
+            // The dollars are taken now, by the allowance. If they cannot be, the buy waits.
+            if !matches!(
                 dollars.try_transfer_from(&me, &owner, &me, &plan.usd),
                 Ok(Ok(()))
-            );
+            ) {
+                continue;
+            }
             plan.next = now + plan.every;
             plan.left -= 1;
-            if paid {
-                plan.runs += 1;
-                plan.spent += plan.usd;
-                total += plan.usd;
-                parts.push_back(Part {
-                    owner: owner.clone(),
-                    usd: plan.usd,
-                });
-            } else {
-                plan.missed += 1;
-            }
+            plan.runs += 1;
+            plan.spent += plan.usd;
+            total += plan.usd;
+            parts.push_back(Part {
+                owner: owner.clone(),
+                usd: plan.usd,
+            });
+            put_plan(&env, &owner, &plan);
             if plan.left == 0 {
-                done.push_back(owner.clone());
+                delist(&env, plan.slot);
+            } else {
+                keep(&env, &Key::Slot(plan.slot));
             }
-            put_plan(&env, &owner, &vault, &plan);
-        }
-        for owner in done.iter() {
-            drop_owner(&env, &vault, &owner);
         }
         if parts.is_empty() {
             return 0;
@@ -504,21 +620,19 @@ impl AutoBuy {
             }),
         ]);
         VaultClient::new(&env, &vault).place_buy(&me, &total);
-        let key = Key::Batch(vault.clone());
+        let spare = dollars.balance(&me) - owed_sum(&env);
         env.storage().persistent().set(
-            &key,
+            &Key::Batch,
             &Batch {
                 parts: parts.clone(),
                 total,
                 held,
+                spare,
                 at: now,
             },
         );
-        env.storage()
-            .persistent()
-            .extend_ttl(&key, TTL_THRESHOLD, TTL_EXTEND);
+        keep(&env, &Key::Batch);
         Ran {
-            vault,
             buys: parts.len(),
             usd: total,
         }
@@ -526,107 +640,114 @@ impl AutoBuy {
         parts.len()
     }
 
-    /// Hand out what the last buys on `vault` got, once the vault has filled the order: the tokens,
-    /// by what each account paid (what rounding leaves goes to the first). If the vault gave the
+    /// Hand out what the last buys got, once the vault has closed their order: the tokens, by
+    /// what each account paid (what rounding leaves goes to the first). If the vault gave the
     /// dollars back instead, each account gets its dollars back and the turn counts as passed
     /// over. Anyone may call it. Returns the tokens handed out.
-    pub fn settle(env: Env, vault: Address) -> i128 {
-        listed(&env, &vault);
-        let key = Key::Batch(vault.clone());
-        let batch: Batch = env
+    pub fn settle(env: Env) -> i128 {
+        let batch = open_batch(&env);
+        if VaultClient::new(&env, &vault(&env))
+            .order(&env.current_contract_address())
+            .is_some()
+        {
+            fail(&env, Error::NotFilled);
+        }
+        finish(&env, &batch)
+    }
+
+    /// Take the last buys' order back from the vault when it has waited there `STUCK_AFTER`
+    /// seconds without a fill, and return the dollars as `settle` does. Anyone may call it. The
+    /// vault refuses while the order is about to fill, and that refusal passes through.
+    pub fn cancel(env: Env) -> i128 {
+        let batch = open_batch(&env);
+        if env.ledger().timestamp() < batch.at.saturating_add(STUCK_AFTER) {
+            fail(&env, Error::NotFilled);
+        }
+        VaultClient::new(&env, &vault(&env)).cancel(&env.current_contract_address());
+        finish(&env, &batch)
+    }
+
+    /// Send `owner` the dollars kept for it because they could not be delivered. Anyone may call
+    /// it; they go to `owner` only. Returns them.
+    pub fn claim(env: Env, owner: Address) -> i128 {
+        let key = Key::Owed(owner.clone());
+        let amount: i128 = env
             .storage()
             .persistent()
             .get(&key)
-            .unwrap_or_else(|| fail(&env, Error::NoBatch));
-        let me = env.current_contract_address();
-        if VaultClient::new(&env, &vault).order(&me).is_some() {
-            fail(&env, Error::NotFilled);
-        }
-        let shares = token::Client::new(&env, &vault);
-        let got = shares.balance(&me) - batch.held;
-        let mut given: i128 = 0;
-        let mut each: Vec<i128> = Vec::new(&env);
-        for p in batch.parts.iter() {
-            let s = mul(&env, got, p.usd) / batch.total;
-            given += s;
-            each.push_back(s);
-        }
-        if got > 0 {
-            each.set(0, each.get_unchecked(0) + (got - given));
-        }
-        let dollars = token::Client::new(&env, &usd(&env));
-        for (p, s) in batch.parts.iter().zip(each.iter()) {
-            let plan = plan_of(&env, &p.owner, &vault);
-            if got > 0 {
-                shares.transfer(&me, &p.owner, &s);
-                if let Some(mut plan) = plan {
-                    plan.bought += s;
-                    put_plan(&env, &p.owner, &vault, &plan);
-                }
-            } else {
-                // The vault refused the order at its price and returned the dollars.
-                dollars.transfer(&me, &p.owner, &p.usd);
-                if let Some(mut plan) = plan {
-                    plan.runs = plan.runs.saturating_sub(1);
-                    plan.spent -= p.usd;
-                    plan.missed += 1;
-                    put_plan(&env, &p.owner, &vault, &plan);
-                }
-            }
-            Bought {
-                owner: p.owner.clone(),
-                vault: vault.clone(),
-                usd: p.usd,
-                shares: if got > 0 { s } else { 0 },
-            }
-            .publish(&env);
-        }
+            .unwrap_or_else(|| fail(&env, Error::NothingOwed));
         env.storage().persistent().remove(&key);
+        env.storage()
+            .instance()
+            .set(&Key::OwedSum, &(owed_sum(&env) - amount));
+        token::Client::new(&env, &usd(&env)).transfer(
+            &env.current_contract_address(),
+            &owner,
+            &amount,
+        );
+        Claimed { owner, usd: amount }.publish(&env);
         bump(&env);
-        if got > 0 {
-            got
-        } else {
-            0
-        }
+        amount
     }
 
-    /// How many buys `run` would make on `vault` now.
-    pub fn ready(env: Env, vault: Address) -> u32 {
-        listed(&env, &vault);
-        if env.storage().persistent().has(&Key::Batch(vault.clone())) {
-            return 0;
+    /// The dollars kept for `owner`.
+    pub fn owed(env: Env, owner: Address) -> i128 {
+        env.storage()
+            .persistent()
+            .get(&Key::Owed(owner))
+            .unwrap_or(0)
+    }
+
+    /// `owner`'s standing order, with what it has done so far.
+    pub fn plan(env: Env, owner: Address) -> Option<Plan> {
+        plan_of(&env, &owner)
+    }
+
+    /// How many standing orders have buys left.
+    pub fn count(env: Env) -> u32 {
+        count(&env)
+    }
+
+    /// The accounts with a standing order that has buys left, `n` of them (`MAX_PAGE` at most)
+    /// from the place `from`.
+    pub fn owners(env: Env, from: u32, n: u32) -> Vec<Address> {
+        let end = from.saturating_add(n.min(MAX_PAGE)).min(count(&env));
+        let mut out = Vec::new(&env);
+        for slot in from..end {
+            if let Some(owner) = owner_at(&env, slot) {
+                out.push_back(owner);
+            }
         }
-        let Some(nav) = open_for(&env, &vault) else {
-            return 0;
+        out
+    }
+
+    /// Of those accounts, the ones whose buy is due now, at the vault's price. None while `run`
+    /// would make no buy at all.
+    pub fn due(env: Env, from: u32, n: u32) -> Vec<Address> {
+        let mut out = Vec::new(&env);
+        if env.storage().persistent().has(&Key::Batch) {
+            return out;
+        }
+        let Some(nav) = open_for(&env) else {
+            return out;
         };
         let now = env.ledger().timestamp();
-        let mut n = 0u32;
-        for owner in owners(&env, &vault).iter() {
-            if plan_of(&env, &owner, &vault).is_some_and(|p| due(&p, now, nav)) {
-                n += 1;
+        for owner in Self::owners(env.clone(), from, n).iter() {
+            if plan_of(&env, &owner).is_some_and(|p| due(&p, now, nav)) {
+                out.push_back(owner);
             }
         }
-        n.min(MAX_BATCH)
+        out
     }
 
-    /// `owner`'s standing order on `vault`, with what it has done so far.
-    pub fn plan(env: Env, owner: Address, vault: Address) -> Option<Plan> {
-        plan_of(&env, &owner, &vault)
+    /// The buys made together and not handed out yet.
+    pub fn batch(env: Env) -> Option<Batch> {
+        env.storage().persistent().get(&Key::Batch)
     }
 
-    /// The accounts with a standing order on `vault` that has buys left.
-    pub fn plans(env: Env, vault: Address) -> Vec<Address> {
-        owners(&env, &vault)
-    }
-
-    /// The buys made together on `vault` and not handed out yet.
-    pub fn batch(env: Env, vault: Address) -> Option<Batch> {
-        env.storage().persistent().get(&Key::Batch(vault))
-    }
-
-    /// The vaults a standing order may name.
-    pub fn vaults(env: Env) -> Vec<Address> {
-        vaults(&env)
+    /// The vault this deployment buys on.
+    pub fn vault(env: Env) -> Address {
+        vault(&env)
     }
 }
 

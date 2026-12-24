@@ -107,9 +107,11 @@ async function demo() {
   note("rename", await send(await basket.rename({ owner: me, name: "My three" })));
   console.log(`rename  ${explorer(run.rename)}`);
 
-  // Half of each, again in one signature.
-  const sell = await basket.sell({ owner: me, bps: 5000 });
-  note("sell", { bps: 5000, shares: sell.result.map(String), tx: await send(sell) });
+  // Half of each, again in one signature, which names each stock's amount.
+  const half = run.held.map((a) => BigInt(a) / 2n);
+  const sell = await basket.sell({ owner: me, amounts: half });
+  if (JSON.stringify(sell.result.map(String)) !== JSON.stringify(half.map(String))) throw new Error(`the contract would sell ${sell.result}, not ${half}`);
+  note("sell", { shares: sell.result.map(String), tx: await send(sell) });
   console.log(`sell    half: ${run.sell.shares.map((a, i) => `${(Number(a) / 1e7).toFixed(4)} ${mix[i].symbol}`).join(", ")}  ${explorer(run.sell.tx)}`);
   run.sell.filledAfter = await filled(d, mix, me, kp.secret());
   note("left", await held());

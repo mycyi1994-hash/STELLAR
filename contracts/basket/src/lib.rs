@@ -15,9 +15,10 @@
 //! - **A buy is all or nothing.** If one vault refuses its order (one is already open there, the
 //!   part is under its $1 minimum or over its limit, it is paused), the call fails with that
 //!   vault's own error and no order is placed anywhere.
-//! - **A sale takes what it can.** It sells the same fraction of each of the mix's tokens the
-//!   account holds. A stock it holds none of, and a vault that refuses, are left out and reported
-//!   as zero; the call fails only when nothing at all could be sold.
+//! - **A sale names its amounts.** The owner signs how many tokens of each stock to put up, so
+//!   what is sold is what was signed, whatever reached the account in between. A stock given as
+//!   zero, and a vault that refuses, are left out and reported as zero; the call fails only when
+//!   nothing at all could be sold.
 //! - **A fixed list of vaults,** given at deployment. A mix names only those, each at most once,
 //!   and its shares add up to the whole. No admin, nothing to change afterwards.
 //!
@@ -30,7 +31,7 @@
 
 use soroban_sdk::{
     contract, contractclient, contracterror, contractevent, contractimpl, contracttype,
-    panic_with_error, token, Address, Env, String, Vec,
+    panic_with_error, Address, Env, String, Vec,
 };
 
 /// A mix's shares are in hundredths of a percent and add up to this.
@@ -60,9 +61,10 @@ pub enum Error {
     UnknownVault = 204,
     /// The account has no mix.
     NoMix = 205,
-    /// A buy of nothing, or a fraction to sell that is zero or more than the whole.
+    /// A buy of nothing, or amounts to sell that are not one for each of the mix's stocks or have
+    /// one below zero.
     InvalidAmount = 206,
-    /// Nothing of the mix could be sold: none of it is held, or every vault refused.
+    /// Nothing of the mix could be sold: every amount was zero, or every vault refused.
     NothingToSell = 207,
     Overflow = 208,
 }
@@ -130,12 +132,11 @@ pub struct Bought {
     pub amounts: Vec<i128>,
 }
 
-/// A sale: the fraction asked, and the tokens of each stock put up for sale (zero where none).
+/// A sale: the tokens of each stock put up for sale, in the mix's order (zero where none).
 #[contractevent]
 pub struct Sold {
     #[topic]
     pub owner: Address,
-    pub bps: u32,
     pub shares: Vec<i128>,
 }
 
@@ -306,36 +307,36 @@ impl MyBasket {
         amounts
     }
 
-    /// Put `bps` of what `owner` holds of each of the mix's tokens up for sale (`WHOLE` is all of
-    /// it). Returns the tokens of each stock in the mix's order: zero for a stock they hold none
-    /// of, and for a vault that refused the order.
-    pub fn sell(env: Env, owner: Address, bps: u32) -> Vec<i128> {
+    /// Put `amounts` of the mix's tokens up for sale: one amount for each stock, in the mix's
+    /// order, zero to leave a stock out. The amounts are the caller's to name, not worked out here
+    /// from what the account holds: the owner signs each vault's order with its amount, and an
+    /// amount read from a balance at signing would be another one once anything reached the
+    /// account before the transaction is applied. Returns the tokens put up for each stock: zero
+    /// for one left out, and for a vault that refused the order.
+    pub fn sell(env: Env, owner: Address, amounts: Vec<i128>) -> Vec<i128> {
         owner.require_auth();
-        if bps == 0 || bps > WHOLE {
+        let mix = load(&env, &owner);
+        if amounts.len() != mix.parts.len() || amounts.iter().any(|a| a < 0) {
             fail(&env, Error::InvalidAmount);
         }
-        let mix = load(&env, &owner);
         let mut shares: Vec<i128> = Vec::new(&env);
         let mut placed = 0u32;
-        for p in mix.parts.iter() {
-            let held = token::Client::new(&env, &p.vault).balance(&owner);
-            let part = fraction(&env, held, bps);
-            let taken = part > 0
+        for (p, amount) in mix.parts.iter().zip(amounts.iter()) {
+            let taken = amount > 0
                 && matches!(
-                    VaultClient::new(&env, &p.vault).try_place_sell(&owner, &part),
+                    VaultClient::new(&env, &p.vault).try_place_sell(&owner, &amount),
                     Ok(Ok(()))
                 );
             if taken {
                 placed += 1;
             }
-            shares.push_back(if taken { part } else { 0 });
+            shares.push_back(if taken { amount } else { 0 });
         }
         if placed == 0 {
             fail(&env, Error::NothingToSell);
         }
         Sold {
             owner,
-            bps,
             shares: shares.clone(),
         }
         .publish(&env);
@@ -343,14 +344,16 @@ impl MyBasket {
         shares
     }
 
-    /// Cancel `owner`'s open orders on the mix's vaults, where the vault lets go of them (it does
-    /// not while the order is about to fill). Returns how many were cancelled.
+    /// Cancel `owner`'s open orders on this deployment's vaults, where the vault lets go of them
+    /// (it does not while the order is about to fill). Every vault on the list, not the mix's
+    /// alone: an order placed for a stock the mix has dropped since, or for a mix since forgotten,
+    /// is taken back too, and so is one the owner placed on such a vault directly. Returns how
+    /// many were cancelled.
     pub fn cancel(env: Env, owner: Address) -> u32 {
         owner.require_auth();
-        let mix = load(&env, &owner);
         let mut n = 0u32;
-        for p in mix.parts.iter() {
-            let vault = VaultClient::new(&env, &p.vault);
+        for v in vaults(&env).iter() {
+            let vault = VaultClient::new(&env, &v);
             if vault.order(&owner).is_some() && matches!(vault.try_cancel(&owner), Ok(Ok(()))) {
                 n += 1;
             }

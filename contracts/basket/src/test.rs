@@ -163,6 +163,10 @@ impl World {
         self.basket.set(&self.owner, &self.name("Mine"), &parts);
     }
 
+    fn amounts(&self, tokens: &[i128]) -> Vec<i128> {
+        Vec::from_iter(&self.env, tokens.iter().copied())
+    }
+
     fn orders(&self) -> std::vec::Vec<Option<i128>> {
         self.vaults
             .iter()
@@ -452,13 +456,15 @@ fn a_buy_needs_a_mix_and_an_amount() {
 }
 
 #[test]
-fn a_sale_is_the_same_fraction_of_each_stock_held() {
+fn a_sale_is_an_order_on_each_vault_for_the_amount_named() {
     let w = world(3);
     w.set(&[5000, 3000, 2000]);
     w.vaults[0].give(&w.owner, &40_000_000);
     w.vaults[1].give(&w.owner, &10_000_001);
-    // Nothing of the third.
-    let shares = w.basket.sell(&w.owner, &2500);
+    // Nothing of the third, and nothing asked of it.
+    let shares = w
+        .basket
+        .sell(&w.owner, &w.amounts(&[10_000_000, 2_500_000, 0]));
     assert_eq!(shares, vec![&w.env, 10_000_000, 2_500_000, 0]);
     assert_eq!(w.orders(), [Some(10_000_000), Some(2_500_000), None]);
     assert!(!w.vaults[0].order(&w.owner).unwrap().buy);
@@ -466,14 +472,59 @@ fn a_sale_is_the_same_fraction_of_each_stock_held() {
 }
 
 #[test]
-fn selling_the_whole_takes_every_token() {
+fn selling_everything_takes_every_token() {
     let w = world(2);
     w.set(&[5000, 5000]);
     w.vaults[0].give(&w.owner, &12_345_678);
     w.vaults[1].give(&w.owner, &1);
-    assert_eq!(w.basket.sell(&w.owner, &WHOLE), vec![&w.env, 12_345_678, 1]);
+    assert_eq!(
+        w.basket.sell(&w.owner, &w.amounts(&[12_345_678, 1])),
+        vec![&w.env, 12_345_678, 1]
+    );
     assert_eq!(w.vaults[0].balance(&w.owner), 0);
     assert_eq!(w.vaults[1].balance(&w.owner), 0);
+}
+
+#[test]
+fn what_is_sold_is_what_was_signed_whatever_reached_the_account_since() {
+    let w = world(2);
+    w.set(&[5000, 5000]);
+    w.vaults[0].give(&w.owner, &40_000_000);
+    w.vaults[1].give(&w.owner, &30_000_000);
+    // What the owner signs: the sale with its amounts, and each vault's order for its amount.
+    let all = w.amounts(&[40_000_000, 30_000_000]);
+    let legs = [
+        MockAuthInvoke {
+            contract: &w.vaults[0].address,
+            fn_name: "place_sell",
+            args: (&w.owner, 40_000_000i128).into_val(&w.env),
+            sub_invokes: &[],
+        },
+        MockAuthInvoke {
+            contract: &w.vaults[1].address,
+            fn_name: "place_sell",
+            args: (&w.owner, 30_000_000i128).into_val(&w.env),
+            sub_invokes: &[],
+        },
+    ];
+    // Before it is applied, somebody sends the owner one unit of the first token.
+    w.vaults[0].give(&w.owner, &40_000_001);
+    let sold = w
+        .basket
+        .mock_auths(&[MockAuth {
+            address: &w.owner,
+            invoke: &MockAuthInvoke {
+                contract: &w.basket.address,
+                fn_name: "sell",
+                args: (&w.owner, all.clone()).into_val(&w.env),
+                sub_invokes: &legs,
+            },
+        }])
+        .try_sell(&w.owner, &all);
+    // Both orders are placed, for the amounts signed; the unit that arrived stays in the account.
+    assert_eq!(sold, Ok(Ok(all)));
+    assert_eq!(w.orders(), [Some(40_000_000), Some(30_000_000)]);
+    assert_eq!(w.vaults[0].balance(&w.owner), 1);
 }
 
 #[test]
@@ -486,8 +537,9 @@ fn a_sale_leaves_out_a_vault_that_refuses_and_fails_only_if_nothing_sold() {
     // An order is open on the first; the second is paused.
     w.vaults[0].place_buy(&w.owner, &MIN_ORDER);
     w.vaults[1].pause(&true);
+    let half = w.amounts(&[10_000_000, 10_000_000, 10_000_000]);
     assert_eq!(
-        w.basket.sell(&w.owner, &5000),
+        w.basket.sell(&w.owner, &half),
         vec![&w.env, 0, 0, 10_000_000]
     );
     assert_eq!(w.vaults[0].balance(&w.owner), 20_000_000);
@@ -495,24 +547,38 @@ fn a_sale_leaves_out_a_vault_that_refuses_and_fails_only_if_nothing_sold() {
     assert_eq!(w.vaults[2].balance(&w.owner), 10_000_000);
     // Now every vault has a reason.
     assert_eq!(
-        w.basket.try_sell(&w.owner, &5000),
+        w.basket.try_sell(&w.owner, &half),
         err(Error::NothingToSell)
     );
-    // A fraction of nothing, and more than everything.
-    assert_eq!(w.basket.try_sell(&w.owner, &0), err(Error::InvalidAmount));
+    // Nothing asked of any stock.
     assert_eq!(
-        w.basket.try_sell(&w.owner, &(WHOLE + 1)),
+        w.basket.try_sell(&w.owner, &w.amounts(&[0, 0, 0])),
+        err(Error::NothingToSell)
+    );
+    // Not one amount for each stock of the mix, or one below zero.
+    assert_eq!(
+        w.basket.try_sell(&w.owner, &w.amounts(&[1, 1])),
         err(Error::InvalidAmount)
     );
-    // An account with a mix and none of its stocks.
-    let w2 = world(2);
-    w2.set(&[5000, 5000]);
     assert_eq!(
-        w2.basket.try_sell(&w2.owner, &WHOLE),
-        err(Error::NothingToSell)
+        w.basket.try_sell(&w.owner, &w.amounts(&[1, 1, 1, 1])),
+        err(Error::InvalidAmount)
     );
     assert_eq!(
-        w2.basket.try_sell(&Address::generate(&w2.env), &WHOLE),
+        w.basket.try_sell(&w.owner, &w.amounts(&[1, -1, 1])),
+        err(Error::InvalidAmount)
+    );
+    // More than the account holds: that vault refuses, as it would the owner directly.
+    let w2 = world(2);
+    w2.set(&[5000, 5000]);
+    w2.vaults[0].give(&w2.owner, &5);
+    assert_eq!(
+        w2.basket.sell(&w2.owner, &w2.amounts(&[5, 1])),
+        vec![&w2.env, 5, 0]
+    );
+    assert_eq!(
+        w2.basket
+            .try_sell(&Address::generate(&w2.env), &w2.amounts(&[1, 1])),
         err(Error::NoMix)
     );
 }
@@ -530,8 +596,14 @@ fn cancel_takes_back_the_open_orders_a_vault_lets_go_of() {
     w.vaults[1].lock(&false);
     assert_eq!(w.basket.cancel(&w.owner), 1);
     assert_eq!(w.orders(), [None, None, None]);
-    assert_eq!(
-        w.basket.try_cancel(&Address::generate(&w.env)),
-        err(Error::NoMix)
-    );
+    // An order on a stock the mix has dropped since, and after the mix is forgotten altogether.
+    w.basket.buy(&w.owner, &1_000_000_000);
+    w.set(&[5000, 5000]);
+    assert_eq!(w.basket.cancel(&w.owner), 3);
+    w.basket.buy(&w.owner, &1_000_000_000);
+    w.basket.clear(&w.owner);
+    assert_eq!(w.basket.cancel(&w.owner), 2);
+    assert_eq!(w.orders(), [None, None, None]);
+    // An account with nothing open anywhere.
+    assert_eq!(w.basket.cancel(&Address::generate(&w.env)), 0);
 }
