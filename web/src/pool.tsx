@@ -9,7 +9,8 @@ import { saved, type Account } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { EarnHead } from "./EarnNav";
-import { CAP_BPS, Toast, money, pctText } from "./lib";
+import { Face, TileMap } from "./tileMap";
+import { CAP_BPS, Toast, money, pctText, useNarrow } from "./lib";
 import { equation, exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
 
 const FEE_BPS = DEPLOY.config.fee_bps;
@@ -71,6 +72,7 @@ function loadSnap(): { t: number; s: Snap } | null {
  * (shimmer) when `loading`, otherwise unavailable ("—"). */
 function PoolBody({ s, now, loading = false, stale = false, symbol = "sMAG7" }: { s: Snap | null; now: number; loading?: boolean; stale?: boolean; symbol?: string }) {
   const v = (x: string | null, cls = "") => (loading ? <span className={`sk ${cls}`} /> : x ?? "—");
+  const narrow = useNarrow("(max-width: 600px)");
   const pool = s?.pool;
   const price = pool ? sharePrice(pool) : null;
   const chg = price === null ? null : (price - 1) * 100;
@@ -79,11 +81,6 @@ function PoolBody({ s, now, loading = false, stale = false, symbol = "sMAG7" }: 
   const ok = !!pool && pool.lp_equity > 0n;
   const exposure = ok ? Number(pool.exposure_bps) / 100 : 0;
   const tone = stale ? "var(--muted)" : exposure >= CAP ? "var(--red)" : exposure >= CAP * 0.75 ? "var(--yellow)" : "var(--green)";
-  const rows = [
-    { k: "Pool assets", v: eq ? usd7(eq.assets, eq.dp) : null },
-    { k: "Owed to holders", v: eq ? usd7(eq.liability, eq.dp) : null },
-    { k: "Pool value", v: eq ? usd7(eq.value, eq.dp) : null },
-  ];
   return (
     <>
       <section className="pl-card pl-earn" aria-labelledby="pl-h-price">
@@ -97,9 +94,20 @@ function PoolBody({ s, now, loading = false, stale = false, symbol = "sMAG7" }: 
         </ul>
       </section>
 
-      <dl className="pl-stats" aria-label="Pool assets minus owed to holders equals pool value">
-        {rows.map((r) => <div key={r.k}><dt>{r.k}</dt><dd>{v(r.v, "sk-num")}</dd></div>)}
-      </dl>
+      {/* The pool's assets are what depositors own and what holders of the token are owed: two tiles
+          of one whole. What is owed is hatched, as a debt is on the Portfolio. */}
+      <section className="pl-card pl-map" aria-label="Pool assets: pool value, and what is owed to holders">
+        <div className="pl-limit-top">
+          <h2 className="pl-title">Pool assets</h2>
+          <b>{v(eq ? usd7(eq.assets, eq.dp) : null, "sk-num")}</b>
+        </div>
+        {eq ? (
+          <TileMap fill narrow={narrow} height={narrow ? 148 : 96} min={0.24} className={stale ? "stale" : ""} label="Pool assets: pool value, and what is owed to holders" tiles={[
+            { key: "value", weight: Math.max(0, Number(eq.value)), className: "k-pool", label: `Pool value: ${usd7(eq.value, eq.dp)}`, face: <Face name="Pool value" value={usd7(eq.value, eq.dp)} /> },
+            { key: "owed", weight: Math.max(0, Number(eq.liability)), className: "owed", label: `Owed to holders: ${usd7(eq.liability, eq.dp)}`, face: <Face name="Owed to holders" value={usd7(eq.liability, eq.dp)} /> },
+          ]} />
+        ) : loading && <div className="tm tm-wait" style={{ height: narrow ? 148 : 96 }} aria-hidden><span className="sk" /></div>}
+      </section>
 
       <section className="pl-card pl-limit" aria-labelledby="pl-h-limit">
         <div className="pl-limit-top">

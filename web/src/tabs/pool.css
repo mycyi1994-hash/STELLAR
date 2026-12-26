@@ -43,15 +43,7 @@
 .app[data-tab="pool"] .pl-why .down svg { color: var(--danger-ink); background: color-mix(in srgb, var(--red) 12%, transparent); }
 
 /* ---------- balance sheet: assets − owed = value ---------- */
-.app[data-tab="pool"] .pl-stats { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 20px 0; border-block: 1px solid var(--line); }
-.app[data-tab="pool"] .pl-stats > div { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding-left: 40px; }
-.app[data-tab="pool"] .pl-stats > div:first-child { padding-left: 0; }
-.app[data-tab="pool"] .pl-stats > div + div::before { content: "−"; position: absolute; left: 0; bottom: 0; width: 40px; text-align: center; color: var(--muted); font-size: 28px; font-weight: 400; line-height: 1.3; }
-.app[data-tab="pool"] .pl-stats > div:last-child::before { content: "="; }
-.app[data-tab="pool"] .pl-stats dt { color: var(--muted); font-size: 13px; font-weight: 600; line-height: 1.35; }
-.app[data-tab="pool"] .pl-stats dd { margin: 6px 0 0; font-size: 28px; font-weight: 600; line-height: 1.3; letter-spacing: -.035em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* the result carries the weight, as in the narrow receipt */
-.app[data-tab="pool"] .pl-stats > div:last-child dd { font-weight: 800; }
 
 /* ---------- withdrawal limit: withdrawable now, owed ÷ pool value on a 0–100% bar, the 80% mark ---------- */
 .app[data-tab="pool"] .pl-limit { display: grid; gap: 12px; }
@@ -75,15 +67,6 @@
 }
 /* a narrow main column (two columns from 721 to ~1050 px): the equation as a receipt */
 @container plmain (max-width: 559px) {
-  .app[data-tab="pool"] .pl-stats { grid-template-columns: minmax(0, 1fr); padding: 6px 0; }
-  .app[data-tab="pool"] .pl-stats > div, .app[data-tab="pool"] .pl-stats > div:first-child { flex-direction: row; align-items: baseline; gap: 12px; padding: 8px 0 8px 24px; }
-  .app[data-tab="pool"] .pl-stats > div::before, .app[data-tab="pool"] .pl-stats > div + div::before { left: 0; bottom: auto; top: 8px; width: 16px; font-size: 19px; line-height: 1.3; }
-  .app[data-tab="pool"] .pl-stats > div:last-child { margin-top: 2px; border-top: 1px solid var(--hair); padding-top: 10px; }
-  .app[data-tab="pool"] .pl-stats > div:last-child::before { top: 10px; }
-  .app[data-tab="pool"] .pl-stats dt { flex: 1; min-width: 0; }
-  .app[data-tab="pool"] .pl-stats dd { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
-  .app[data-tab="pool"] .pl-stats > div:last-child dt { color: var(--text); font-weight: 600; }
-  .app[data-tab="pool"] .pl-stats > div:last-child dd { font-weight: 800; }
 }
 
 /* ---------- side panel ---------- */
@@ -148,7 +131,7 @@
 :root:not([data-theme="light"]) .app[data-tab="pool"] .pl-bar { box-shadow: inset 0 0 0 1px var(--line); }
 
 /* ---------- offline: the same page, the last reading greyed (its time in the pill), Practice as the way forward ---------- */
-.app[data-tab="pool"] .pl-stale .pl-stats dd, .app[data-tab="pool"] .pl-stale .pl-price b, .app[data-tab="pool"] .pl-stale .pl-chg,
+.app[data-tab="pool"] .pl-stale .pl-price b, .app[data-tab="pool"] .pl-stale .pl-chg,
 .app[data-tab="pool"] .pl-stale .pl-limit-top b, .app[data-tab="pool"] .pl-stale .pl-bar-scale span:first-child { color: var(--muted); }
 .app[data-tab="pool"] .card.center.error {
   display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 12px 10px;
@@ -209,7 +192,7 @@
   .app[data-tab="pool"] .view > .grid.pl > .main,
   .app[data-tab="pool"] .view > .grid.pl > .side { display: contents; }
   .app[data-tab="pool"] .pl-head { order: 1; }
-  .app[data-tab="pool"] .pl-earn, .app[data-tab="pool"] .pl-stats { order: 2; }
+  .app[data-tab="pool"] .pl-earn, .app[data-tab="pool"] .pl-map { order: 2; }
   .app[data-tab="pool"] .pl-panel { order: 3; }
   /* offline: the notice and its Retry come right under the title, before the greyed numbers */
   .app[data-tab="pool"] .pl-offline .card.center.error { order: 1; }
@@ -240,15 +223,6 @@
   .app[data-tab="pool"] .pl-card { padding: 18px; }
   .app[data-tab="pool"] .pl-price b { font-size: 28px; }
   /* the equation as a receipt: label left, figure right, the result under a rule */
-  .app[data-tab="pool"] .pl-stats { grid-template-columns: minmax(0, 1fr); padding: 6px 0; }
-  .app[data-tab="pool"] .pl-stats > div, .app[data-tab="pool"] .pl-stats > div:first-child { flex-direction: row; align-items: baseline; gap: 12px; padding: 8px 0 8px 21px; }
-  .app[data-tab="pool"] .pl-stats > div::before, .app[data-tab="pool"] .pl-stats > div + div::before { left: 0; bottom: auto; top: 8px; width: 16px; font-size: 19px; line-height: 1.3; }
-  .app[data-tab="pool"] .pl-stats > div:last-child { margin-top: 2px; border-top: 1px solid var(--hair); padding-top: 10px; }
-  .app[data-tab="pool"] .pl-stats > div:last-child::before { top: 10px; }
-  .app[data-tab="pool"] .pl-stats dt { flex: 1; min-width: 0; }
-  .app[data-tab="pool"] .pl-stats dd { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
-  .app[data-tab="pool"] .pl-stats > div:last-child dt { color: var(--text); font-weight: 600; }
-  .app[data-tab="pool"] .pl-stats > div:last-child dd { font-weight: 800; }
   .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-panel { padding: 18px; border-radius: 22px; }
   .app[data-tab="pool"] .pl-field .amount { font-size: 28px; }
   .app[data-tab="pool"] .pl-field .amount.long { font-size: 19px; }

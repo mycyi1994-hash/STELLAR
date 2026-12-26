@@ -7,7 +7,8 @@ import blend from "../../deployments/blend-testnet.json";
 import type { Account } from "./account";
 import { DEPLOY, Holdings, explainError, parse7, reader, txUrl, usd7 } from "./chain";
 import { EarnHead } from "./EarnNav";
-import type { Toast } from "./lib";
+import { type Toast, useNarrow } from "./lib";
+import { Face, TileMap } from "./tileMap";
 import { type BlendReserve, aprText, borrowApr } from "./portfolioModel";
 import { cleanAmount, grouped } from "./trade";
 
@@ -66,18 +67,22 @@ export function useLent(address: string | undefined) {
   return { lent: got && got.address === address ? got.lent : undefined, reload: load };
 }
 
+/** The height of a page's map of two parts: side by side, and one over the other on a phone. */
+const MAP_H = 96;
+const MAP_TALL = 148;
+
 export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; h: Holdings | null; refresh: () => Promise<unknown>; toast: (t: Toast) => void; start: ReactNode }) {
   const { lent, reload } = useLent(me?.address);
   const [out, setOut] = useState(false);
   const [amt, setAmt] = useState("100");
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
+  const narrow = useNarrow("(max-width: 600px)");
   if (!CASH) return null;
   const v = parse7(amt || "0");
   const mine = lent?.mine ?? 0n;
   const free = lent ? lent.supplied - lent.borrowed : 0n;
   const cash = h?.usd ?? 0n;
-  const used = lent && lent.supplied > 0n ? Math.min(100, Number((lent.borrowed * 10_000n) / lent.supplied) / 100) : 0;
   const taking = all ? mine : v;
   const error = out
     ? (mine === 0n ? "Nothing to withdraw" : taking === 0n ? "Enter amount" : taking > mine ? "More than you supplied" : taking > free ? "Lent out right now" : null)
@@ -113,11 +118,18 @@ export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; 
             <b>{lent ? aprText(lent.apr) : <span className="sk sk-big" />}</b>
           </div>
         </section>
-        <dl className="pl-stats" aria-label="The pool's dollars">
-          <div><dt>Supplied</dt><dd>{lent ? usd7(lent.supplied) : none}</dd></div>
-          <div><dt>Lent out</dt><dd>{lent ? usd7(lent.borrowed) : none}</dd></div>
-          <div><dt>Free to withdraw</dt><dd>{lent ? usd7(free) : none}</dd></div>
-        </dl>
+        <section className="pl-card pl-map" aria-label="The pool's dollars">
+          <div className="pl-limit-top">
+            <h2 className="pl-title">Supplied</h2>
+            <b>{lent ? usd7(lent.supplied) : none}</b>
+          </div>
+          {lent ? (
+            <TileMap fill narrow={narrow} height={narrow ? MAP_TALL : MAP_H} min={0.24} label="What is supplied: free to withdraw, and lent out" tiles={[
+              { key: "free", weight: Number(free), className: "k-free", label: `Free to withdraw: ${usd7(free)}`, face: <Face name="Free to withdraw" value={usd7(free)} /> },
+              { key: "out", weight: Number(lent.borrowed), className: "k-lent", label: `Lent out: ${usd7(lent.borrowed)}`, face: <Face name="Lent out" value={usd7(lent.borrowed)} /> },
+            ]} />
+          ) : lent === undefined && <div className="tm tm-wait" style={{ height: narrow ? MAP_TALL : MAP_H }} aria-hidden><span className="sk" /></div>}
+        </section>
       </section>
       <aside className="side pl-side">
         {me ? (

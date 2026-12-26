@@ -2,7 +2,8 @@
 // chart shows every bin as a block. Simple lays an amount out evenly over two percent each side of
 // the price; Pro chooses the range and the shape. Everything shown is read from the pool contract.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { FingerprintPattern, LoaderCircle, Minus, Plus, TrendingDown } from "lucide-react";
+import { CircleDollarSign, FingerprintPattern, LoaderCircle, Minus, Plus, TrendingDown } from "lucide-react";
+import { Face, TileMap } from "./tileMap";
 import deployed from "../../deployments/pool-testnet.json";
 import { BINPOOL } from "./chain";
 import type { Account } from "./account";
@@ -10,7 +11,7 @@ import { Holdings, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chai
 import { LEVELS, Offer, Shape, blocksFrom, fitBlocks, layoutBlocks } from "./bins";
 import { BlockGrid } from "./BlockGrid";
 import { EarnHead } from "./EarnNav";
-import { Toast } from "./lib";
+import { Toast, useNarrow } from "./lib";
 
 const STEP = deployed.config.bin_step_bps / 10_000;
 const FEE = `${(deployed.config.fee_bps / 100).toFixed(2)}%`;
@@ -149,6 +150,7 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
   const spin = me?.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
   // Not read yet: the placeholder. Unreachable: a dash.
   const none = down ? "–" : <span className="sk sk-num" />;
+  const narrow = useNarrow("(max-width: 600px)");
   const field = (label: string, value: string, set: (s: string) => void, max: bigint | undefined) => (
     <label className="lq-field">
       <span>{label}</span>
@@ -167,15 +169,26 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
             <h2 className="pl-title">sMAG7 / USDC</h2>
             <b>{r ? `$${dollars(r.info.price).toFixed(2)}` : down ? "–" : <span className="sk sk-big" />}</b>
           </div>
+          {/* The price the pool trades around, beside the price it is at. */}
+          <div className="pl-guard">
+            <h2 className="pl-title">Guard price</h2>
+            <b>{r ? (r.info.feed_price > 0n ? `$${dollars(r.info.feed_price).toFixed(2)}` : "None") : none}</b>
+          </div>
           <ul className="pl-why">
             <li className="down"><i aria-hidden><TrendingDown size={16} /></i><span>Sells as the price rises, buys as it falls</span></li>
           </ul>
         </section>
-        <dl className="lq-stats">
-          <div><dt>sMAG7 in the pool</dt><dd>{r ? fmt(r.info.x, 7, 4) : none}</dd></div>
-          <div><dt>USDC in the pool</dt><dd>{r ? usd7(r.info.y) : none}</dd></div>
-          <div><dt>Guard price</dt><dd>{r ? (r.info.feed_price > 0n ? `$${dollars(r.info.feed_price).toFixed(2)}` : "None") : none}</dd></div>
-        </dl>
+        {/* What the pool holds, a tile a side, as large as its dollars at the pool's own price. */}
+        <section className="pl-card pl-map lq-stats" aria-label="In the pool">
+          {r ? (
+            <TileMap fill narrow={narrow} height={narrow ? 148 : 96} min={0.24} label="In the pool: sMAG7 and USDC" tiles={[
+              { key: "x", weight: Number((r.info.x * r.info.price) / 10n ** 18n), className: "k-smag7", label: `sMAG7 in the pool: ${fmt(r.info.x, 7, 4)}`,
+                face: <Face icon={<img alt="" width={26} height={26} src="./smag7.svg" />} name="sMAG7" value={fmt(r.info.x, 7, 4)} /> },
+              { key: "y", weight: Number(r.info.y), className: "k-usd", label: `USDC in the pool: ${usd7(r.info.y)}`,
+                face: <Face icon={<CircleDollarSign size={22} />} name="USDC" value={usd7(r.info.y)} /> },
+            ]} />
+          ) : !down && <div className="tm tm-wait" style={{ height: narrow ? 148 : 96 }} aria-hidden><span className="sk" /></div>}
+        </section>
         <section className="pl-card lq-chart" aria-label="Bins">
           {!r ? <div className="lq-wait" role="status">{down ? "Testnet unreachable" : ""}</div>
             : drawing ? <BlockGrid levels={levels} price={dollars(r.info.price)} low={dollars(r.info.price) * (1 + STEP) ** -reach} high={dollars(r.info.price) * (1 + STEP) ** reach}
@@ -194,13 +207,17 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
             <div className="lq-mine-top">
               <h2 className="pl-title">Your liquidity</h2>
               {!inRange && <span className="pl-status warn"><i aria-hidden />Out of range</span>}
+              <dl className="lq-parts">
+                <div><dt>Bins</dt><dd>{held.length}</dd></div>
+              </dl>
             </div>
             <b>{usd7(mineWorth)}</b>
-            <dl className="lq-parts">
-              <div><dt>sMAG7</dt><dd>{fmt(mineX, 7, 4)}</dd></div>
-              <div><dt>USDC</dt><dd>{usd7(mineY)}</dd></div>
-              <div><dt>Bins</dt><dd>{held.length}</dd></div>
-            </dl>
+            <TileMap fill narrow={narrow} height={narrow ? 132 : 84} min={0.24} label="Your liquidity: sMAG7 and USDC" tiles={[
+              { key: "x", weight: Number(mineWorth > mineY ? mineWorth - mineY : 0n), className: "k-smag7", label: `sMAG7: ${fmt(mineX, 7, 4)}`,
+                face: <Face icon={<img alt="" width={26} height={26} src="./smag7.svg" />} name="sMAG7" value={fmt(mineX, 7, 4)} /> },
+              { key: "y", weight: Number(mineY), className: "k-usd", label: `USDC: ${usd7(mineY)}`,
+                face: <Face icon={<CircleDollarSign size={22} />} name="USDC" value={usd7(mineY)} /> },
+            ]} />
           </section>
         )}
       </section>

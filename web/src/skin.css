@@ -96,9 +96,6 @@
 :root .app[data-tab="pool"] .pl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
 :root .app[data-tab="pool"] .pl-head h1 { flex: none; margin-right: 6px; }
 :root .app[data-tab="pool"] .pl-head .pl-status { margin-left: auto; }
-.app .lq-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 20px 0; border-block: 1px solid var(--hair); }
-.app .lq-stats dt { color: var(--muted); font-size: 13px; font-weight: 600; }
-.app .lq-stats dd { margin: 6px 0 0; font-size: 26px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app .lq-chart { padding: 20px 20px 14px; }
 .app .lq-blocks { display: block; width: 100%; height: auto; }
 .app .lq-grid { display: block; width: 100%; height: auto; cursor: pointer; touch-action: pan-y; user-select: none; }
@@ -124,9 +121,6 @@
 .app .lq-mine { display: grid; gap: 10px; }
 .app .lq-mine-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .app .lq-mine > b { font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.app .lq-parts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
-.app .lq-parts dt { color: var(--muted); font-size: 13px; font-weight: 600; }
-.app .lq-parts dd { margin: 2px 0 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .app .lq-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .app .lq-panel > * { min-width: 0; }
 .app .lq-mode { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 12px; background: var(--sunk); }
@@ -155,8 +149,6 @@
 :root .app .welcome-account .account-copy h1 { font-size: clamp(32px, 3.4vw, 46px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; }
 
 @media (max-width: 900px) {
-  .app .lq-stats { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .app .lq-stats dd { font-size: 22px; }
   :root .app[data-tab="guard"] .guard-tab .card.gd-hero { padding: 24px 20px; border-radius: 22px; }
   :root .app[data-tab="market"] .mk-hero { padding: 20px 20px 16px; border-radius: 22px; }
   :root .app[data-tab="pool"] .pl-card.pl-earn, :root .app[data-tab="portfolio"] .card.worth { padding: 24px 20px; border-radius: 22px; }
@@ -282,30 +274,12 @@
 .app .eh .pl-head h1 { margin: 0; }
 .app .eh-sec { display: grid; gap: 14px; }
 .app .eh-sec h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
-.app .eh-list { display: grid; padding: 6px 22px; }
-.app .eh-row { display: grid; grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)) 18px; align-items: center; gap: 16px; min-height: 64px; color: inherit; text-decoration: none; font-variant-numeric: tabular-nums; }
-.app .eh-row + .eh-row { border-top: 1px solid var(--hair); }
-.app .eh-cols { min-height: 40px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.app .eh-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.app .eh-name { font-size: 16px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
-.app .eh-cell { text-align: right; font-size: 16px; font-weight: 600; white-space: nowrap; }
-.app .eh-cols .eh-cell { font-size: 13px; }
-.app b.eh-yours { font-weight: 800; }
-.app .eh-row > svg { color: var(--muted); }
-.app a.eh-row:hover > svg { color: var(--text); }
 .app[data-tab="pool"] .eh .pl-head { order: 0; align-items: flex-start; }
 .app[data-tab="pool"] .eh .pl-head h1 { text-align: left; }
 .app .eh-pair { display: inline-flex; flex: none; }
 .app .eh-pair > * + * { margin-left: -10px; box-shadow: 0 0 0 2px var(--panel), inset 0 0 0 1px var(--hair); }
 /* A phone's line keeps the name, the first figure and what is one's own. */
 @media (max-width: 600px) {
-  .app .eh-list { padding: 4px 16px; }
-  .app .eh-row { grid-template-columns: minmax(0, 1fr) 72px 72px 16px; gap: 8px; }
-  .app .eh-row > .eh-cell:nth-of-type(3) { display: none; }
-  .app .eh-id { gap: 10px; }
-  .app .eh-id > :first-child { zoom: .78; }
-  .app .eh-name { font-size: 15px; white-space: normal; line-height: 1.2; }
-  .app .eh-cell { font-size: 15px; }
 }
 
 /* ---- auto-buy: a standing order on a basket ---- */
@@ -480,4 +454,46 @@
   .app .tm-wait { height: 264px; }
   .app .tm-wait.two { height: 428px; }
   :root .app[data-tab] .tm.breakdown .tm-val { font-size: 18px; }
+}
+
+
+/* ---------- Earn, drawn: the first page as maps of tiles, and each page's figures as the two parts
+   of a whole. On a tile the dollars are what is in it; the percent is what it earns or has done. ---------- */
+.app .tm-tile.k-lent { --c: var(--violet, #7c5cff); }
+.app .tm-tile.k-bins { --c: var(--green); }
+.app .tm-tile.k-pool { --c: var(--blue); }
+.app .tm-tile.k-smag7 { --c: var(--accent); }
+.app .tm-tile.k-usd, .app .tm-tile.k-free { --c: color-mix(in srgb, var(--text) 62%, var(--panel)); }
+/* what is one's own, said on its tile */
+.app .tm-mine { flex: none; margin-left: 4px; padding: 3px 9px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app .tm-foot .tm-mine { margin-left: 0; }
+/* two amounts as one bar: the first in the tile's own colour, the second the rest of the whole */
+.app .tm-bar { display: flex; gap: 3px; width: 100%; height: 8px; }
+.app .tm-bar i { display: block; min-width: 6px; border-radius: 4px; background: color-mix(in srgb, var(--c, var(--text)) 78%, var(--text)); }
+.app .tm-bar i.rest { background: color-mix(in srgb, var(--text) 16%, transparent); }
+.app .tm.stale .tm-tile { opacity: .6; }
+/* the first page */
+.app .eh .tm-tile { --t: 13; }
+.app .eh .tm-val { font-size: 20px; }
+.app .eh .tm-ico { color: color-mix(in srgb, var(--c, var(--text)) 70%, var(--text)); }
+.app .eh-vaults { height: 324px; }
+.app .eh .tm-fig { justify-content: flex-start; gap: 12px; }
+/* a page's map of two parts, under the whole they are parts of */
+.app[data-tab="pool"] .pl-map { display: grid; gap: 14px; }
+.app[data-tab="pool"] .pl-map .tm-val { font-size: 20px; }
+.app[data-tab="pool"] .pl-guard b { display: block; margin-top: 4px; font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.app[data-tab="pool"] .pl-stale .pl-guard b { color: var(--muted); }
+/* how many bins one's liquidity is in, beside its name */
+.app .lq-parts { display: flex; margin: 0 0 0 auto; }
+.app .lq-parts > div { display: flex; align-items: baseline; gap: 6px; }
+.app .lq-parts dt { color: var(--muted); font-size: 13px; font-weight: 600; }
+.app .lq-parts dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* the pool's price and the guard's, in two equal halves that do not move when the figures arrive;
+   what the pool does to a deposit, under both */
+:root .app[data-tab="pool"] .lq .pl-earn { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px 24px; }
+:root .app[data-tab="pool"] .lq .pl-earn .pl-why { grid-column: 1 / -1; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
+@media (max-width: 600px) {
+  .app .eh-vaults { height: 536px; }
+  .app .eh .tm-val { font-size: 18px; }
+  .app[data-tab="pool"] .pl-guard b { font-size: 28px; }
 }

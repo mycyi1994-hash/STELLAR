@@ -40,19 +40,23 @@ export function Face({ icon, name, value, note, tone, line, foot }: {
 }
 
 /** `narrow`: a phone's width, where the map is taller than wide and its first split is a stack.
- * `rowH`: the height of a row of even tiles; `height`: the height of a map of unequal ones. */
-export function TileMap({ tiles, label, narrow = false, min = 0.08, height = 200, rowH = 104, className = "" }: {
-  tiles: Tile[]; label: string; narrow?: boolean; min?: number; height?: number; rowH?: number; className?: string }) {
+ * `rowH`: the height of a row of even tiles; `height`: the height of a map of unequal ones.
+ * `fill`: the map is `height` tall whatever its layout, so what stands in for it while it is read
+ * can be exactly as tall. */
+export function TileMap({ tiles, label, narrow = false, min = 0.08, height = 200, rowH = 104, fill = false, className = "" }: {
+  tiles: Tile[]; label: string; narrow?: boolean; min?: number; height?: number; rowH?: number; fill?: boolean; className?: string }) {
   const shown = tiles.filter((t) => t.weight > 0);
   if (!shown.length) return null;
-  const even = nearEqual(shown.map((t) => t.weight));
+  // Even rows for parts of near-equal size, and for a single one; a map of unequal tiles otherwise,
+  // which for two parts is the two side by side, or one over the other on a phone.
+  const even = shown.length === 1 || nearEqual(shown.map((t) => t.weight));
   const cols = narrow ? 2 : shown.length <= 4 ? shown.length : Math.ceil(shown.length / 2);
   const ws = floored(shown.map((t) => t.weight), min);
   const items = shown.map((t, i) => ({ item: t, w: ws[i] }));
-  const tree = even || shown.length < 3 ? tileRows(items, cols) : tileTree(items, narrow ? "col" : "row");
+  const tree = even ? tileRows(items, cols) : tileTree(items, narrow ? "col" : "row");
   if (!tree) return null;
   const rows = Math.ceil(shown.length / cols);
-  const h = even || shown.length < 3 ? rows * rowH + (rows - 1) * 4 : height;
+  const h = !fill && even ? rows * rowH + (rows - 1) * 4 : height;
   return (
     <div className={`tm ${className}`} role="group" aria-label={label} style={{ ["--tm-h" as string]: `${h}px` }}>
       <Branch n={tree} />

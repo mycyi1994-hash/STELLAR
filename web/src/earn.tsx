@@ -1,13 +1,15 @@
-// Earn's first page: everything one can earn on, each with what is in it and what is one's own.
+// Earn's first page: everything one can earn on, drawn as maps of tiles (tileMap.tsx). On a tile
+// the dollars are what is in it and the percent is what it earns or has done; a tile opens its page.
 // A USDC vault takes the other side of every order on its token, so there is one per token: sMAG7's,
-// each basket's and each stock's. The sMAG7 / USDC pool is liquidity in price bins. Each opens its page.
+// each basket's and each stock's. The sMAG7 / USDC pool is liquidity in price bins.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight, CircleDollarSign } from "lucide-react";
+import { CircleDollarSign } from "lucide-react";
 import { CASH, useLent } from "./lend";
 import { aprText } from "./portfolioModel";
 import type { Account } from "./account";
 import { BINPOOL, Holdings, Market, Pool, explainError, readHoldings, reader, usd7 } from "./chain";
-import type { Toast } from "./lib";
+import { Toast, pctText, useNarrow } from "./lib";
+import { Face, TileMap, type Tile } from "./tileMap";
 import { PoolTab, VaultWait } from "./pool";
 import { PRODUCTS, type Product } from "./products";
 import { sharePrice } from "./poolLimits";
@@ -45,13 +47,13 @@ function useVaults(address: string | undefined) {
   return got && got.address === address ? got.pools : {};
 }
 
-/** What the sMAG7 / USDC pool holds, in dollars at its own price. */
-function useBinPool(): bigint | null {
-  const [tvl, setTvl] = useState<bigint | null>(null);
+/** What the sMAG7 / USDC pool holds: its sMAG7 in dollars at the pool's own price, and its USDC. */
+function useBinPool(): { x: bigint; y: bigint } | null {
+  const [tvl, setTvl] = useState<{ x: bigint; y: bigint } | null>(null);
   useEffect(() => {
     let live = true;
     const load = () => reader(BINPOOL).then((c) => c.info()).then((r: { result: { x: bigint; y: bigint; price: bigint } }) => {
-      if (live) setTvl((r.result.x * r.result.price) / 10n ** 18n + r.result.y);
+      if (live) setTvl({ x: (r.result.x * r.result.price) / 10n ** 18n, y: r.result.y });
     }, () => {});
     void load();
     const t = setInterval(load, 30_000);
@@ -60,66 +62,78 @@ function useBinPool(): bigint | null {
   return tvl;
 }
 
-/** One thing to earn on, as a line of its list: its mark and name, its two figures under the list's
- *  column names, and what of it is one's own. */
-function Line({ href, icon, name, cols, cells, yours }: { href: string; icon: ReactNode; name: string; cols: [string, string]; cells: [string | null, string | null]; yours: bigint | null }) {
-  const mine = !!yours && yours >= 100_000n;
-  return (
-    <a className="eh-row" href={href} aria-label={`${name}: ${cols.map((k, n) => (cells[n] ? `${k} ${cells[n]}` : "")).filter(Boolean).join(", ")}${mine ? `, yours ${usd7(yours)}` : ""}`}>
-      <span className="eh-id">{icon}<b className="eh-name">{name}</b></span>
-      {cells.map((v, n) => <span key={cols[n]} className="eh-cell">{v ?? <span className="sk sk-num" />}</span>)}
-      <b className="eh-cell eh-yours">{mine ? usd7(yours) : ""}</b>
-      <ChevronRight size={18} aria-hidden />
-    </a>
-  );
-}
-
-/** A list of things to earn on: its name, the names of its columns said once, then its lines. */
-function List({ title, cols, children }: { title: string; cols: [string, string]; children: ReactNode }) {
+/** A section of the page: its name, then its map (or the room of one that is not read yet). */
+function Sec({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="eh-sec" aria-label={title}>
       <h2>{title}</h2>
-      <div className="card eh-list">
-        <div className="eh-row eh-cols" aria-hidden><span />{cols.map((c) => <span key={c} className="eh-cell">{c}</span>)}<span className="eh-cell eh-yours">Yours</span><span /></div>
-        {children}
-      </div>
+      {children}
     </section>
   );
 }
 
-const VAULT_COLS: [string, string] = ["In the vault", "Unit price"];
-const LEND_COLS: [string, string] = ["Earning a year", "Supplied"];
-const POOL_COLS: [string, string] = ["In the pool", "Fee a swap"];
+/** Two amounts as one bar, the first in the tile's own colour. */
+const Two = ({ a, b }: { a: bigint; b: bigint }) => (
+  <span className="tm-bar" aria-hidden><i style={{ flexGrow: Number(a) }} /><i className="rest" style={{ flexGrow: Number(b) }} /></span>
+);
 
-export function EarnHub({ m, h, me }: { /** sMAG7's market; null until its first read, its line waiting like the others. */ m: Market | null; h: Holdings | null; me: Account | null }) {
+export function EarnHub({ m, h, me }: { /** sMAG7's market; null until its first read, its tile waiting like the others. */ m: Market | null; h: Holdings | null; me: Account | null }) {
+  const narrow = useNarrow("(max-width: 600px)");
   const pools = useVaults(me?.address);
-  const tvl = useBinPool();
+  const pool = useBinPool();
   const { lent } = useLent(me?.address);
   const rows: Row[] = [
-    { key: MAIN_KEY, symbol: "sMAG7", icon: <img alt="" width={36} height={36} src="./smag7.svg" />, pool: m?.pool ?? null, mine: h ? h.lpValue : null },
-    ...PRODUCTS.map((p) => ({ key: p.key, symbol: p.symbol, icon: <Badge sym={p.key} size={36} />, pool: pools[p.key]?.pool ?? null, mine: pools[p.key]?.mine ?? null })),
+    { key: MAIN_KEY, symbol: "sMAG7", icon: <img alt="" width={28} height={28} src="./smag7.svg" />, pool: m?.pool ?? null, mine: h ? h.lpValue : null },
+    ...PRODUCTS.map((p) => ({ key: p.key, symbol: p.symbol, icon: <Badge sym={p.key} size={28} />, pool: pools[p.key]?.pool ?? null, mine: pools[p.key]?.mine ?? null })),
   ];
   const binsMine = h?.bins && m ? (h.bins.x * m.nav.nav) / 100_000_000n + h.bins.y : null;
-  const dollar = <span className="logo" style={{ width: 36, height: 36 }}><CircleDollarSign size={21} /></span>;
+  const wait = <span className="sk" />;
+  // What is one's own is said on its tile, and only there.
+  const yours = (v: bigint | null | undefined) => (!!v && v >= 100_000n ? <span className="tm-mine">Yours {usd7(v)}</span> : null);
+  const said = (v: bigint | null | undefined) => (!!v && v >= 100_000n ? `, yours ${usd7(v)}` : "");
+  const dollar = <span className="logo" style={{ width: 28, height: 28 }}><CircleDollarSign size={17} /></span>;
+
+  const lend: Tile = {
+    key: "lend", weight: 1, href: "#pool/lend", className: "eh-row k-lent",
+    label: `Lend USDC${lent ? `: ${short(lent.supplied)} supplied, earning ${aprText(lent.apr)} a year` : ""}${said(lent?.mine)}`,
+    face: <Face icon={dollar} name={<>USDC{yours(lent?.mine)}</>} value={lent ? short(lent.supplied) : wait} note={lent ? `${aprText(lent.apr)} a year` : undefined}
+      foot={lent ? <Two a={lent.borrowed} b={lent.supplied > lent.borrowed ? lent.supplied - lent.borrowed : 0n} /> : undefined} />,
+  };
+  // A vault's tile is as large as what is in it, and tinted by what a unit of it has done since it
+  // started at $1. They are drawn together, once every vault has answered, so no tile moves.
+  // A vault that has not answered in eight seconds is not waited for: the rest are drawn without it.
+  const [late, setLate] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setLate(true), 8_000); return () => clearTimeout(t); }, []);
+  const ready = rows.every((r) => r.pool) || (late && rows.some((r) => r.pool));
+  const vaults: Tile[] = rows.flatMap((r) => {
+    if (!r.pool) return [];
+    const pct = ((sharePrice(r.pool) ?? 1) - 1) * 100;
+    const flat = Math.abs(pct) < 0.005;
+    return [{
+      // On a phone the ten are even tiles, two abreast: a map of unequal ones leaves slivers too narrow to read.
+      key: r.key, weight: narrow ? 1 : Number(r.pool.lp_equity > 0n ? r.pool.lp_equity : 0n), href: `#pool/vault/${r.key}`, className: `eh-row${flat ? "" : pct > 0 ? " up" : " down"}`,
+      // A unit moves by hundredths of a percent. The tint grows from nothing with the move, so a
+      // hundredth is not painted as a loss, and half a percent is plain to see.
+      style: { ["--t" as string]: Math.round(6 + Math.min(22, Math.abs(pct) * 30)) },
+      label: `${r.symbol} vault: ${short(r.pool.lp_equity)} in it, a unit ${pctText(pct)} since $1${said(r.mine)}`,
+      face: <Face icon={r.icon} name={r.symbol} value={short(r.pool.lp_equity)} note={pctText(pct)} tone={flat ? undefined : pct > 0 ? "up" : "down"} foot={yours(r.mine) ?? undefined} />,
+    }];
+  });
+  const liquidity: Tile = {
+    key: "bins", weight: 1, href: "#pool/liquidity", className: "eh-row k-bins",
+    label: `sMAG7 / USDC pool${pool ? `: ${short(pool.x + pool.y)} in it` : ""}, 0.10% a swap${said(binsMine)}`,
+    face: <Face icon={<span className="eh-pair"><img alt="" width={28} height={28} src="./smag7.svg" />{dollar}</span>} name={<>sMAG7 / USDC{yours(binsMine)}</>}
+      value={pool ? short(pool.x + pool.y) : wait} note="0.10% a swap" foot={pool ? <Two a={pool.x} b={pool.y} /> : undefined} />,
+  };
   return (
     <div className="eh">
       <header className="pl-head"><h1>Earn</h1></header>
-      {CASH && (
-        <List title="Lend" cols={LEND_COLS}>
-          <Line href="#pool/lend" icon={dollar} name="USDC" cols={LEND_COLS} yours={lent?.mine ?? null} cells={[lent ? aprText(lent.apr) : null, lent ? short(lent.supplied) : null]} />
-        </List>
-      )}
-      <List title="USDC vaults" cols={VAULT_COLS}>
-        {rows.map((r) => (
-          // What is in the vault, and what one unit of it is worth now (it started at $1).
-          <Line key={r.key} href={`#pool/vault/${r.key}`} icon={r.icon} name={r.symbol} cols={VAULT_COLS} yours={r.mine}
-            cells={[r.pool ? short(r.pool.lp_equity) : null, r.pool ? `$${(sharePrice(r.pool) ?? 1).toFixed(4)}` : null]} />
-        ))}
-      </List>
-      <List title="Liquidity pools" cols={POOL_COLS}>
-        <Line href="#pool/liquidity" icon={<span className="eh-pair"><img alt="" width={36} height={36} src="./smag7.svg" />{dollar}</span>} name="sMAG7 / USDC" cols={POOL_COLS} yours={binsMine}
-          cells={[tvl === null ? null : short(tvl), "0.10%"]} />
-      </List>
+      {CASH && <Sec title="Lend"><TileMap tiles={[lend]} label="Lend" rowH={narrow ? 112 : 116} /></Sec>}
+      <Sec title="USDC vaults">
+        {ready ? <TileMap tiles={vaults} label="USDC vaults" narrow={narrow} fill={!narrow} min={0.06} height={324} rowH={104} />
+          : <div className="tm tm-wait eh-vaults" aria-busy="true" aria-label="Reading the vaults"><span className="sk" /></div>}
+      </Sec>
+      <Sec title="Liquidity pools"><TileMap tiles={[liquidity]} label="Liquidity pools" rowH={narrow ? 112 : 116} /></Sec>
     </div>
   );
 }
