@@ -70,27 +70,16 @@
 .app[data-tab="portfolio"] .k-lent { --c: var(--violet, #7c5cff); }
 .app[data-tab="portfolio"] .k-products { --c: var(--blue); }
 .app[data-tab="portfolio"] .pf-others .bars li { list-style: none; }
-.app[data-tab="portfolio"] .pf-others .bars li:nth-child(n+3) .bar-row { border-top: 1px solid var(--hair); }
-.app[data-tab="portfolio"] .pf-others .bars li .bar-row { border-top: 0; }
-.app[data-tab="portfolio"] .pf-others a.bar-row { color: inherit; text-decoration: none; }
 .app[data-tab="portfolio"] .k-order { --c: var(--blue); }
 .app[data-tab="portfolio"] .k-loan { --c: var(--red); }
 .app[data-tab="portfolio"] .k-blendUsd { --c: var(--purple); }
-.app[data-tab="portfolio"] .worth .stack { display: flex; gap: 3px; height: 10px; border-radius: 999px; overflow: hidden; background: var(--panel-2); }
-.app[data-tab="portfolio"] .worth .stack span { min-width: 6px; border-radius: 999px; background: var(--c); }
 .app[data-tab="portfolio"] .breakdown { list-style: none; margin: -6px 0 0; padding: 0; display: grid; }
-.app[data-tab="portfolio"] .breakdown li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; align-items: center; gap: 0 12px; padding: 11px 0; border-top: 1px solid var(--hair); }
-.app[data-tab="portfolio"] .breakdown li:first-child { border-top: 0; }
 .app[data-tab="portfolio"] .bd-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); color: var(--text);
   background: color-mix(in srgb, var(--c) 22%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
-.app[data-tab="portfolio"] .bd-label { min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* the sMAG7 row's second line (its return, what is on Blend) runs under the label, full width */
-.app[data-tab="portfolio"] .bd-sub { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: -4px; font-size: 14px; font-weight: 500; line-height: 1.4; color: var(--muted); }
-.app[data-tab="portfolio"] .bd-tag { white-space: nowrap; }
 .app[data-tab="portfolio"] .ret { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app[data-tab="portfolio"] .ret.up { color: var(--green-ink); }
 .app[data-tab="portfolio"] .ret.down { color: var(--red-ink); }
-.app[data-tab="portfolio"] .bd-pct { color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app[data-tab="portfolio"] .bd-val { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 96px; text-align: right; white-space: nowrap; }
 .app[data-tab="portfolio"] .bd-val.neg { color: var(--red-ink); }
 
@@ -106,19 +95,13 @@
 /* the default amount is marked, not filled: the page keeps one yellow action (Buy, in the balance card) */
 
 /* ---------- holdings: the seven stocks inside your sMAG7 ---------- */
-.app[data-tab="portfolio"] .under-total { color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.app[data-tab="portfolio"] .under-mix { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; margin: 2px 0 10px; background: var(--panel-2); }
-.app[data-tab="portfolio"] .under-mix span { min-width: 3px; }
 .app[data-tab="portfolio"] .under .bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
-.app[data-tab="portfolio"] .under .bar-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--hair); }
-.app[data-tab="portfolio"] .under .bar-row:nth-child(-n+2) { border-top: 0; }
 .app[data-tab="portfolio"] .bar-id { display: grid; min-width: 0; }
 .app[data-tab="portfolio"] .bar-id b { font-size: 16px; font-weight: 700; }
 .app[data-tab="portfolio"] .bar-id small { color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app[data-tab="portfolio"] .bar-num { display: grid; justify-items: end; }
 .app[data-tab="portfolio"] .bar-num b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app[data-tab="portfolio"] .bar-num small { color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.app[data-tab="portfolio"] .bar-row .badge { font-size: 16px !important; font-weight: 700; }
 
 /* ---------- activity: one row per trade; the whole row opens the transaction ---------- */
 .app[data-tab="portfolio"] .acts-card .icon-btn { border-color: var(--line); background: var(--panel); }
@@ -170,16 +153,9 @@
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums > div { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); min-width: 0; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums dt { color: var(--muted); font-size: 14px; font-weight: 500; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-nums dd { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-meter { display: grid; gap: 7px; }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .meter-track { display: block; height: 6px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .meter-track span { display: block; height: 100%; border-radius: 999px; background: var(--purple); transition: width .6s; }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-meter.hot .meter-track span { background: var(--red); }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--panel-2); }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused svg { margin-top: 2px; color: var(--muted); }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused > div { display: grid; justify-items: start; gap: 3px; min-width: 0; font-size: 14px; }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused b { font-size: 15px; }
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused span { color: var(--muted); }
-.app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-paused code { margin-top: 3px; padding: 2px 8px; border: 1px solid var(--hair); border-radius: 999px; background: var(--panel); font-size: 13px; }
 /* Borrow is a side action: the balance card keeps the page's one yellow button. The amount never
    wraps; when it is long, Repay drops to its own row. */
 .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-acts { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -247,9 +223,9 @@
 .app[data-tab="portfolio"] .pf-loading .sk-act { width: 128px; cursor: default; }
 .app[data-tab="portfolio"] .pf-loading .sk-act.lead { width: 108px; background: var(--panel-2); border-color: transparent; }
 .app[data-tab="portfolio"] .pf-loading .sk-act .pf-act-ico { width: 20px; height: 20px; border-radius: 50%; background: var(--panel-2); }
-.app[data-tab="portfolio"] .pf-loading .head-ico, .app[data-tab="portfolio"] .pf-loading .bd-ico { background: var(--panel-2); box-shadow: none; }
+.app[data-tab="portfolio"] .pf-loading .head-ico { background: var(--panel-2); box-shadow: none; }
 .app[data-tab="portfolio"] .pf-loading h2 { color: var(--muted); }
-.app[data-tab="portfolio"] .pf-loading .stack, .app[data-tab="portfolio"] .pf-loading .under-mix { background: var(--panel-2); }
+.app[data-tab="portfolio"] .pf-loading .stack { background: var(--panel-2); }
 /* the order card and the Borrow card come from other code; their placeholders hold the final heights */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-sk-order { min-height: 293px; }
 /* the Borrow card's measured heights: explainer, before a loan, with a loan (1440; phones below) */
@@ -356,12 +332,9 @@
   .app[data-tab="portfolio"] .pf-loading .sk-act .pf-act-ico { width: 44px; height: 44px; }
   .app[data-tab="portfolio"] .pf-loading .sk-act .sk-word { width: 44px; height: 12px; }
   .app[data-tab="portfolio"] .bd-val { min-width: 0; }
-  .app[data-tab="portfolio"] .bd-label { white-space: normal; overflow: visible; line-height: 1.25; }
   .app[data-tab="portfolio"] .order-amt { font-size: 28px; }
   .app[data-tab="portfolio"] .filled-line { font-size: 28px; }
   .app[data-tab="portfolio"] .under .bars { grid-template-columns: minmax(0, 1fr); }
-  .app[data-tab="portfolio"] .under .bar-row { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 10px 0; }
-  .app[data-tab="portfolio"] .under .bar-row:nth-child(2) { border-top: 1px solid var(--hair); }
   /* An amount of two things ("0.2 sMAG7 + $30.00") takes half the row at most and wraps there, so its title keeps its line. */
   .app[data-tab="portfolio"] .act-row { grid-template-columns: 36px minmax(0, 1fr) fit-content(52%) 14px; column-gap: 10px; }
   .app[data-tab="portfolio"] .act-amt b { white-space: normal; text-align: right; }
@@ -387,9 +360,6 @@
   .app[data-tab="portfolio"] .under .head { flex-wrap: wrap; }
   .app[data-tab="portfolio"] .under .head-right { flex-basis: 100%; margin: -8px 0 0 0; }
   .app:is([data-tab="portfolio"], [data-tab="market"]) .borrow-ico { display: none; }
-  .app[data-tab="portfolio"] .breakdown li { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px; }
-  .app[data-tab="portfolio"] .bd-ico { display: none; }
-  .app[data-tab="portfolio"] .bd-sub { grid-column: 1 / -1; }
 }
 
 /* touch: every control is at least 44px */
@@ -402,7 +372,7 @@
   .app[data-tab="portfolio"] .send .chip.in { height: 44px; min-width: 52px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app:is([data-tab="portfolio"], [data-tab="market"]) .meter-track span, .app:is([data-tab="portfolio"], [data-tab="market"]) .pf-act, .app:is([data-tab="portfolio"], [data-tab="market"]) .act-row { transition: none; }
+  .app:is([data-tab="portfolio"], [data-tab="market"]) .pf-act, .app:is([data-tab="portfolio"], [data-tab="market"]) .act-row { transition: none; }
   .app[data-tab="portfolio"] .pf-loading .sk, .app[data-tab="portfolio"] .pf-sheet-body { animation: none; }
 }
 :root:not([data-theme="light"]) .app[data-tab="portfolio"] .pf-sheet::backdrop { background: #000000a6; }
@@ -464,7 +434,6 @@
 /* P9: what the skeleton is doing, said in words after 2 s (same line box as what it replaces) */
 .app[data-tab="portfolio"] .pf-loading .sk-note { margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; line-height: 34px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .app[data-tab="portfolio"] .pf-loading .worth-label.sk-note { line-height: inherit; }
-:root[data-theme="light"] .app[data-tab="portfolio"] .under-mix span { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .1); }
 /* P8: the copy button says what it does; its result is read out by the status line beside it */
 .app[data-tab="portfolio"] .pf-copy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .app[data-tab="portfolio"] .pf-copy:hover { border-color: var(--accent); background: var(--accent-soft); }

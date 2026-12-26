@@ -66,22 +66,12 @@
 @media (prefers-reduced-motion: reduce) { .app[data-tab="pool"] .pl-bar i { transition: none; } }
 
 /* ---------- details: a few facts as one list ---------- */
-.app[data-tab="pool"] .pl-details { padding-block: 8px 18px; }
-.app[data-tab="pool"] .pl-details ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.app[data-tab="pool"] .pl-details li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px 0; border-bottom: 1px solid var(--hair); color: var(--muted); font-size: 15px; }
-.app[data-tab="pool"] .pl-details li > span:nth-child(2) { flex: 1; min-width: 0; }
-.app[data-tab="pool"] .pl-details li b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app[data-tab="pool"] .pl-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); flex: none; background: var(--accent-soft); color: var(--accent-ink); }
 
 /* a wide main column: reward beside risk, the facts three across */
 @container plmain (min-width: 560px) {
   .app[data-tab="pool"] .pl-earn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }
   .app[data-tab="pool"] .pl-why { padding: 4px 0 4px 32px; border-top: 0; border-left: 1px solid var(--hair); }
-  .app[data-tab="pool"] .pl-main .pl-details ul { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 24px; }
-  .app[data-tab="pool"] .pl-main .pl-details { padding-block: 20px; }
-  .app[data-tab="pool"] .pl-main .pl-details li { display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; padding: 0; border: 0; }
-  .app[data-tab="pool"] .pl-main .pl-details li .pl-ico { grid-row: 1 / 3; }
-  .app[data-tab="pool"] .pl-main .pl-details li > span:nth-child(2) { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 /* a narrow main column (two columns from 721 to ~1050 px): the equation as a receipt */
 @container plmain (max-width: 559px) {
@@ -159,7 +149,7 @@
 
 /* ---------- offline: the same page, the last reading greyed (its time in the pill), Practice as the way forward ---------- */
 .app[data-tab="pool"] .pl-stale .pl-stats dd, .app[data-tab="pool"] .pl-stale .pl-price b, .app[data-tab="pool"] .pl-stale .pl-chg,
-.app[data-tab="pool"] .pl-stale .pl-limit-top b, .app[data-tab="pool"] .pl-stale .pl-details li b, .app[data-tab="pool"] .pl-stale .pl-bar-scale span:first-child { color: var(--muted); }
+.app[data-tab="pool"] .pl-stale .pl-limit-top b, .app[data-tab="pool"] .pl-stale .pl-bar-scale span:first-child { color: var(--muted); }
 .app[data-tab="pool"] .card.center.error {
   display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 12px 10px;
   width: min(440px, calc(100% - 32px)); margin: 72px auto 40px; padding: 36px 28px 30px; text-align: center;
@@ -224,7 +214,6 @@
   /* offline: the notice and its Retry come right under the title, before the greyed numbers */
   .app[data-tab="pool"] .pl-offline .card.center.error { order: 1; }
   .app[data-tab="pool"] .pl-limit { order: 4; }
-  .app[data-tab="pool"] .pl-details { order: 5; }
   .app[data-tab="pool"] .lq-stats { order: 4; }
   .app[data-tab="pool"] .lq-chart { order: 5; }
   .app[data-tab="pool"] .lq-mine { order: 6; }
@@ -260,7 +249,6 @@
   .app[data-tab="pool"] .pl-stats dd { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.02em; }
   .app[data-tab="pool"] .pl-stats > div:last-child dt { color: var(--text); font-weight: 600; }
   .app[data-tab="pool"] .pl-stats > div:last-child dd { font-weight: 800; }
-  .app[data-tab="pool"] .pl-details { padding: 4px 18px 16px; }
   .app[data-tab="pool"] .view > .grid.pl > .side > .card.pl-panel { padding: 18px; border-radius: 22px; }
   .app[data-tab="pool"] .pl-field .amount { font-size: 28px; }
   .app[data-tab="pool"] .pl-field .amount.long { font-size: 19px; }
@@ -274,7 +262,6 @@
 /* 320px: the pill goes under the line it qualifies; long fact names wrap instead of being cut off */
 @media (max-width: 360px) {
   .app[data-tab="pool"] .pl-status { order: 4; }
-  .app[data-tab="pool"] .pl-details li > span:nth-child(2) { white-space: normal; }
 }
 /* up to 900px the status pill sits under the title, whatever it says ("Market closed" or "As of 17:23
    New York"), so the head is one height in every state and nothing moves when live data lands */

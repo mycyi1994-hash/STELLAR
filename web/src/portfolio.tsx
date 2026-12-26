@@ -6,7 +6,7 @@ import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, CircleDollarSig
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
 import { ActivityLog, CASH_LEND, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
-import { Toast, age, nyTime, short, type History } from "./lib";
+import { Toast, age, nyTime, short, useNarrow, type History } from "./lib";
 import { Avatar, Head } from "./ui";
 import { Badge, Qr } from "./viz";
 import { Orbit } from "./Orbit";
@@ -18,35 +18,12 @@ import { useMyMix } from "./mine";
 import { AutoPlans, useAutoPlans } from "./autoBuy";
 import { useLent } from "./lend";
 import { BasketCard, EarnCard, MineCard, StocksCard } from "./pfCards";
-import { NEW_SHAPE, Part, Row, Shape, bundle, byDay, nyClock, parseShape, pctOf, tenths, trades, worth } from "./portfolioModel";
+import { Face, TileMap, type Tile } from "./tileMap";
+import { NEW_SHAPE, Part, Row, Shape, bundle, byDay, nyClock, parseShape, pctOf, pnl, tenths, trades, worth } from "./portfolioModel";
 
 const P8 = 100_000_000n;
 /** Under a cent is not a position: a repaid loan and an emptied bin leave slivers. */
 const DUST = 100_000n;
-
-/** Profit and loss on sMAG7 from your fills, when every fill since launch is still on the RPC. */
-export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint, posted = 0n) {
-  if (!log || !log.complete) return null;
-  let spent = 0n;
-  let got = 0n;
-  let moved = false;
-  for (const a of log.items) {
-    // A fill in the vault and a swap in the pool are both sMAG7 for dollars.
-    if (a.kind === "fill" || a.kind === "swap") {
-      if (a.buy) spent += a.usd!;
-      else got += a.usd!;
-    }
-    // sMAG7 put into the pool's bins comes back as a different amount, at no one price.
-    if (a.kind === "send" || a.kind === "receive" || ((a.kind === "bin_add" || a.kind === "bin_remove") && (a.shares ?? 0n) > 0n)) moved = true;
-  }
-  // sMAG7 that came or went without a price has no cost to measure against.
-  if (moved || spent === 0n) return null;
-  const pendingSell = h.order && !h.order.buy ? h.order.amount : 0n;
-  // sMAG7 posted on Blend is still yours.
-  const value = ((h.shares + pendingSell + posted) * nav) / P8;
-  const pl = value + got - spent;
-  return { pl, pct: Number((pl * 1_000_000n) / spent) / 10_000, spent };
-}
 
 export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNode }) {
   return (
@@ -167,6 +144,8 @@ export function Portfolio(p: {
 }) {
   const { m, me, h, log, logErr, reloadLog, now, refresh, toast, order, onTrade, since = 0 } = p;
   const { known, loan, reload } = useLoan(me.address);
+  // A phone's width: the maps of tiles stand taller than wide, and split by stacking first.
+  const narrow = useNarrow("(max-width: 600px)");
   const nav = m.nav.nav;
   const guard = { code: isClosed(m.nav) ? 4 : m.nav.blocked_by, ...marketNotice(m, gapLimit()) };
   // sMAG7 is borrowed against on the pool that lends the app's dollar. An account with a loan on the
@@ -245,26 +224,26 @@ export function Portfolio(p: {
       <section className="main">
         <div className="card worth">
           <div className="worth-num">
-            <h2 className="worth-label">Account value{!m.nav.live && w.shares > 0n && <> · last confirmed price</>}</h2>
+            <h2 className="worth-label">Account value</h2>
             <b>{money(usd7(w.total))}</b>
           </div>
           <Actions me={me} h={h} trade label={holds || h.order ? "Trade" : "Buy"} onTrade={onTrade} refresh={refresh} toast={toast} onDone={reloadLog} />
-          {showList && <Allocation parts={w.parts} />}
+          {showList && <Allocation parts={w.parts} narrow={narrow} />}
         </div>
 
         {holds && (
           <BasketCard symbol="sMAG7" href="#market" icon={<img alt="" width={34} height={34} src="./smag7.svg" />}
-            shares={w.shares} value={(w.shares * nav) / P8} ret={r} posted={blend ? w.posted : 0n}
+            shares={w.shares} value={(w.shares * nav) / P8} ret={r} posted={blend ? w.posted : 0n} narrow={narrow}
             slices={m.components.map((c) => ({ symbol: c.symbol, usd: (w.shares * c.value) / P8, bps: c.weight_bps, line: week(c.symbol) }))} />
         )}
         {basketRows.map((x) => (
           <BasketCard key={x.p.key} symbol={x.p.symbol} href={`#market/${x.p.key}`} icon={<Badge sym={x.p.key} size={34} />}
-            shares={x.shares} value={x.value} posted={x.posted}
+            shares={x.shares} value={x.value} posted={x.posted} narrow={narrow}
             slices={(baskets[x.p.key]?.components ?? []).map((c) => ({ symbol: c.symbol, usd: (x.shares * c.value) / P8, bps: c.weight_bps, line: week(c.symbol) }))} />
         ))}
-        {mix && <MineCard me={me} mix={mix} rows={rows} toast={toast} />}
-        {stockRows.length > 0 && <StocksCard rows={stockRows} />}
-        {(h.lpValue >= DUST || !!others?.vaults.length || (lent?.mine ?? 0n) >= DUST || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} vaults={others?.vaults ?? []} lent={lent?.mine ?? 0n} bins={h.bins} nav={nav} />}
+        {mix && <MineCard me={me} mix={mix} rows={rows} toast={toast} week={week} narrow={narrow} />}
+        {stockRows.length > 0 && <StocksCard rows={stockRows} week={week} narrow={narrow} />}
+        {(h.lpValue >= DUST || !!others?.vaults.length || (lent?.mine ?? 0n) >= DUST || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} vaults={others?.vaults ?? []} lent={lent?.mine ?? 0n} bins={h.bins} nav={nav} narrow={narrow} />}
 
         <div className="card acts-card">
           <Head
@@ -303,42 +282,33 @@ function PageHead({ children }: { children?: ReactNode }) {
   );
 }
 
-/** The allocation under the balance: one bar, then a row per holding with its share, then the loan. */
-function Allocation({ parts }: { parts: Part[] }) {
-  const held = parts.filter((x) => x.tenths !== null);
-  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks and baskets", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vaults", lent: "USDC lent", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Blend loan" };
+/** What the account is made of, under its total: a map of tiles, each as large as its dollars.
+ * What is owed is a hatched tile: it is in the picture, and it is not something held. */
+function Allocation({ parts, narrow }: { parts: Part[]; narrow: boolean }) {
+  // A tile's name is one word, so the smallest tile can carry it; a screen reader gets the full one.
+  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks", usd: "Cash", blendUsd: "Borrowed", pool: "Vaults", lent: "Lent", bins: "Pool", order: "Order", loan: "Loan" };
+  const FULL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks and baskets", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vaults", lent: "USDC lent", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Loan" };
   const ICON: Record<Part["key"], ReactNode> = {
-    smag7: <img alt="" width={22} height={22} src="./smag7.svg" />,
-    products: <TrendingUp size={16} />,
-    usd: <CircleDollarSign size={16} />,
-    blendUsd: <Landmark size={16} />,
-    pool: <Layers size={16} />,
-    lent: <Landmark size={16} />,
-    bins: <Layers size={16} />,
-    order: <Hourglass size={16} />,
-    loan: <Landmark size={16} />,
+    smag7: <img alt="" width={26} height={26} src="./smag7.svg" />,
+    products: <TrendingUp size={18} />,
+    usd: <CircleDollarSign size={18} />,
+    blendUsd: <Landmark size={18} />,
+    pool: <Layers size={18} />,
+    lent: <Landmark size={18} />,
+    bins: <Layers size={18} />,
+    order: <Hourglass size={18} />,
+    loan: <Landmark size={18} />,
   };
-  return (
-    <>
-      {held.length > 1 && (
-        <div className="stack" role="img" aria-label={held.map((x) => `${LABEL[x.key]} ${pctOf(x.tenths!)}%`).join(", ")}>
-          {held.map((x) => (
-            <span key={x.key} className={`k-${x.key}`} style={{ flexGrow: Number(x.v) }} />
-          ))}
-        </div>
-      )}
-      <ul className="breakdown">
-        {parts.map((x) => (
-          <li key={x.key} className={`k-${x.key}`}>
-            <span className="bd-ico">{ICON[x.key]}</span>
-            <span className="bd-label">{LABEL[x.key]}</span>
-            <span className="bd-pct">{x.tenths === null ? "" : `${pctOf(x.tenths)}%`}</span>
-            <b className={`bd-val ${x.v < 0n ? "neg" : ""}`}>{x.v < 0n ? `−${usd7(-x.v)}` : usd7(x.v)}</b>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
+  const tiles: Tile[] = parts.map((x) => {
+    const owed = x.v < 0n;
+    const text = owed ? `−${usd7(-x.v)}` : usd7(x.v);
+    return {
+      key: x.key, weight: Number(owed ? -x.v : x.v), className: `k-${x.key}${owed ? " owed" : ""}`,
+      label: `${FULL[x.key]}: ${text}${x.tenths === null ? "" : `, ${pctOf(x.tenths)}%`}`,
+      face: <Face icon={ICON[x.key]} name={LABEL[x.key]} value={text} note={x.tenths === null ? undefined : `${pctOf(x.tenths)}%`} />,
+    };
+  });
+  return <TileMap className="breakdown" tiles={tiles} label="What the account holds" narrow={narrow} min={0.14} height={narrow ? 264 : 204} rowH={narrow ? 92 : 112} />;
 }
 
 /* ---------- actions on the account: buy or trade, add cash, send, receive ---------- */
@@ -746,26 +716,12 @@ function Loading({ shape, acts, known = true, last = null, since = 0, slow = fal
               </span>
             ))}
           </div>
-          {shape.rows > 0 && (
-            <>
-              {shape.rows > 1 && <div className="stack" />}
-              <ul className="breakdown">
-                {[...Array(shape.rows)].map((_, i) => (
-                  <li key={i}><span className="bd-ico" /><span className="bd-label">{sk("sk-word")}</span><span className="bd-pct" /><b className="bd-val">{sk("sk-word")}</b></li>
-                ))}
-              </ul>
-            </>
-          )}
+          {shape.rows > 0 && <div className="tm breakdown tm-wait" aria-hidden>{sk("")}</div>}
         </div>
         {shape.under && (
-          <div className="card under">
-            <div className="head"><span className="head-ico" /><h2>Inside your sMAG7</h2></div>
-            <div className="under-mix" />
-            <ul className="bars">
-              {[...Array(7)].map((_, i) => (
-                <li className="bar-row" key={i}><span className="sk sk-badge" /><span className="bar-id">{sk("sk-word")}</span><span className="bar-num">{sk("sk-word")}</span></li>
-              ))}
-            </ul>
+          <div className="card pfc" aria-hidden>
+            <div className="pfc-head">{sk("sk-badge")}<b className="pfc-name">{sk("sk-word")}</b><span className="pfc-num"><b>{sk("sk-word")}</b></span></div>
+            <div className="tm tm-wait two">{sk("")}</div>
           </div>
         )}
         <div className="card acts-card">

@@ -2,9 +2,9 @@
 // and risks, the pool's balance sheet, how much can leave before the limit, and the deposit panel.
 // The loading and offline pages are the same page: shimmer in place of numbers while reading, the
 // last reading (marked with its time) or "—" while the network is down.
-import { isClosed, nyTime, reopening, until } from "./marketStatus";
+import { isClosed, nyTime, reopening } from "./marketStatus";
 import { ReactNode, useEffect, useState } from "react";
-import { CalendarClock, Coins, FingerprintPattern, Hourglass, LoaderCircle, Minus, Plus, TrendingDown } from "lucide-react";
+import { FingerprintPattern, LoaderCircle, Minus, Plus, TrendingDown } from "lucide-react";
 import { saved, type Account } from "./account";
 import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
@@ -15,9 +15,6 @@ import { equation, exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } fro
 const FEE_BPS = DEPLOY.config.fee_bps;
 const FEE = `${(FEE_BPS / 100).toFixed(2)}%`;
 const CAP = CAP_BPS / 100;
-const INTERVAL = DEPLOY.config.rebalance_interval;
-/** Headline dollars: whole dollars from $1,000, cents below. */
-const head = (v: bigint) => usd7(v, v >= 10_000_000_000n ? 0 : 2);
 const cents = (v: bigint) => (v > 0n && v < 100_000n ? "<$0.01" : usd7(v));
 
 type Status = { cls: string; text: string };
@@ -82,12 +79,6 @@ function PoolBody({ s, now, loading = false, stale = false, symbol = "sMAG7" }: 
   const ok = !!pool && pool.lp_equity > 0n;
   const exposure = ok ? Number(pool.exposure_bps) / 100 : 0;
   const tone = stale ? "var(--muted)" : exposure >= CAP ? "var(--red)" : exposure >= CAP * 0.75 ? "var(--yellow)" : "var(--green)";
-  const next = pool ? Number(pool.last_rebalance) + INTERVAL : 0;
-  const details = [
-    ...(s?.fees === null ? [] : [{ icon: <Coins size={17} />, k: "Fees", v: s?.fees != null ? cents(s.fees) : null }]),
-    { icon: <Hourglass size={17} />, k: "Queued buys", v: pool ? (pool.open_orders ? head(pool.pending_usd) : "None") : null },
-    { icon: <CalendarClock size={17} />, k: `${INTERVAL / 86400}-day rebalance`, v: pool ? (next > now ? `in ${until(next, now)}` : "Due") : null },
-  ];
   const rows = [
     { k: "Pool assets", v: eq ? usd7(eq.assets, eq.dp) : null },
     { k: "Owed to holders", v: eq ? usd7(eq.liability, eq.dp) : null },
@@ -121,15 +112,6 @@ function PoolBody({ s, now, loading = false, stale = false, symbol = "sMAG7" }: 
           {ok && <i style={{ width: `${Math.min(exposure, 100)}%`, background: tone }} />}
           <b className="pl-bar-cap" style={{ left: `${CAP}%` }} />
         </div>
-      </section>
-
-      <section className="pl-card pl-details" aria-labelledby="pl-h-details">
-        <h2 className="pl-vh" id="pl-h-details">Details</h2>
-        <ul>
-          {details.map((d) => (
-            <li key={d.k}><span className="pl-ico">{d.icon}</span><span>{d.k}</span><b>{v(d.v, "sk-line")}</b></li>
-          ))}
-        </ul>
       </section>
     </>
   );

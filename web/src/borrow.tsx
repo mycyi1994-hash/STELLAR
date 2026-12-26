@@ -181,14 +181,10 @@ export function Borrow(p: {
     </div>
   );
   const paused = !live && (
-    <div className="borrow-paused" role="status">
+    <p className="borrow-paused" role="status">
       <ShieldOff size={18} aria-hidden />
-      <div>
-        <b>Borrowing paused</b>
-        <span>{guard.code ? `${guard.title}. ${guard.detail}` : `Blend has no ${sym} price now.`}</span>
-        {ERRORS[guard.code] && <code>Error {guard.code} · {ERRORS[guard.code]}</code>}
-      </div>
-    </div>
+      <span>{guard.code ? guard.detail || guard.title : `No ${sym} price now`}</span>
+    </p>
   );
 
   // Nothing to borrow against yet, or nothing left on a pool that is being closed: no card.
@@ -229,23 +225,28 @@ export function Borrow(p: {
           </li>
         ))}
       </ul>
-      <dl className="borrow-nums">
-        <div>
-          <dt>Limit</dt>
-          <dd>{usd7(max)}</dd>
+      {/* How much of the limit is borrowed, as a half ring; the limit and the rate beside it. With no
+          price now the limit is not known, and the ring says so by standing empty. */}
+      <div className="loan-fig">
+        <div className={`loan-gauge${used > 0.9 ? " hot" : ""}${live ? "" : " off"}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={live ? pct : undefined}
+          aria-label={live ? `${pct}% of the borrow limit used` : "The borrow limit is not known while there is no price"}>
+          <svg viewBox="0 0 200 110" aria-hidden>
+            <path className="lg-track" d="M18,100 A82,82 0 0 1 182,100" pathLength={100} />
+            {live && pct > 0 && <path className="lg-fill" d="M18,100 A82,82 0 0 1 182,100" pathLength={100} strokeDasharray={`${Math.max(2, pct)} 100`} />}
+          </svg>
+          <b className="lg-num">{live ? `${pct}%` : "—"}</b>
         </div>
-        <div>
-          <dt>Interest</dt>
-          <dd>{apr == null ? "—" : aprText(apr)}</dd>
-        </div>
-      </dl>
-      {max > 0n && (
-        <div className={`borrow-meter ${used > 0.9 ? "hot" : ""}`}>
-          <span className="meter-track" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${pct}% of the borrow limit used`}>
-            <span style={{ width: `${Math.max(used > 0 ? 2 : 0, pct)}%` }} />
-          </span>
-        </div>
-      )}
+        <dl className="borrow-nums">
+          <div>
+            <dt>Limit</dt>
+            <dd>{live ? usd7(max) : "—"}</dd>
+          </div>
+          <div>
+            <dt>Interest</dt>
+            <dd>{apr == null ? "—" : aprText(apr)}</dd>
+          </div>
+        </dl>
+      </div>
       {paused}
       <div className="borrow-acts">
         {borrowBtn}

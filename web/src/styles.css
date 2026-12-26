@@ -318,7 +318,6 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
   .stock { grid-template-columns: 38px minmax(0, 1fr) 60px 84px 24px; gap: 8px; padding: 9px 4px; }
   .stock-id small { display: none; }
   .legend { gap: 10px; }
-  .bar-row { grid-template-columns: 28px 50px minmax(0, 1fr) 76px; gap: 8px; }
 }
 
 /* Explanation behind an info icon, opened as a popover */

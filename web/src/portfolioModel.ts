@@ -1,7 +1,7 @@
 // The Portfolio tab's arithmetic, kept free of React and of network code so node tests can load it:
 // what the account is worth and how it splits, percentages that add up to exactly 100.0, and the
 // activity feed with each order and its outcome read as one trade.
-import type { Activity, Holdings, Loan } from "./chain";
+import type { Activity, ActivityLog, Holdings, Loan } from "./chain";
 
 const P8 = 100_000_000n;
 
@@ -41,6 +41,36 @@ export function tenths(values: bigint[]): number[] {
 
 /** "25.0" from 250 tenths. */
 export const pctOf = (t: number) => (t / 10).toFixed(1);
+
+/**
+ * What the sMAG7 held has made or lost against the dollars paid for it, and that as a percent of
+ * them. Null when it cannot be told: the log does not reach back to the first trade, nothing was
+ * bought, or sMAG7 came or went without a price (a transfer, or the pool's bins). Only sMAG7's own
+ * trades count: a buy of a basket or of a single stock is that token's cost, not this one's.
+ */
+export function pnl(log: ActivityLog | null, h: Holdings, nav: bigint, posted = 0n) {
+  if (!log || !log.complete) return null;
+  let spent = 0n;
+  let got = 0n;
+  let moved = false;
+  for (const a of log.items) {
+    if (a.token) continue;
+    // A fill in the vault and a swap in the pool are both sMAG7 for dollars.
+    if (a.kind === "fill" || a.kind === "swap") {
+      if (a.buy) spent += a.usd!;
+      else got += a.usd!;
+    }
+    // sMAG7 put into the pool's bins comes back as a different amount, at no one price.
+    if (a.kind === "send" || a.kind === "receive" || ((a.kind === "bin_add" || a.kind === "bin_remove") && (a.shares ?? 0n) > 0n)) moved = true;
+  }
+  // sMAG7 that came or went without a price has no cost to measure against.
+  if (moved || spent === 0n) return null;
+  const pendingSell = h.order && !h.order.buy ? h.order.amount : 0n;
+  // sMAG7 posted on Blend is still yours.
+  const value = ((h.shares + pendingSell + posted) * nav) / P8;
+  const pl = value + got - spent;
+  return { pl, pct: Number((pl * 1_000_000n) / spent) / 10_000, spent };
+}
 
 export type PartKey = "smag7" | "products" | "usd" | "blendUsd" | "pool" | "lent" | "bins" | "order" | "loan";
 export type Part = { key: PartKey; v: bigint; tenths: number | null };

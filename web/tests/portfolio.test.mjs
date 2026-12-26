@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aprText, borrowApr, bundle, byDay, nyClock, nyDay, parseShape, pctOf, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
+import { aprText, borrowApr, bundle, byDay, nyClock, nyDay, parseShape, pctOf, pnl, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
 
 const D = 10_000_000n;
 const NAV = 10_000_000_000n; // $100.00, 8 decimals
@@ -214,4 +214,24 @@ test("orders placed together on several tokens read as one row: a basket of one'
   // One order alone, and two orders of the same token in one transaction, stay as they are.
   assert.equal(bundle(trades([ev(2, "fill", { buy: true, usd: D, shares: D, token: "sAAPL" }), ev(1, "order", { buy: true, usd: D, token: "sAAPL" })], false)).length, 1);
   assert.deepEqual(bundle([{ kind: "event", a: ev(1, "cash_in", { usd: D }) }]).map((r) => r.kind), ["event"]);
+});
+
+test("sMAG7's return counts sMAG7's own trades, not another token's", () => {
+  const held = { usd: 875n * D, shares: 9_936_000n, lp: 0n, lpValue: 0n, order: null };
+  const fill = (usd, extra = {}) => ({ id: String(usd), kind: "fill", at: 1, tx: "t", buy: true, usd, ...extra });
+  // $100 of sMAG7 now worth $100.92, and $25 of a basket bought beside it.
+  const nav = 10_157_000_000n; // $101.57 a share
+  const both = { items: [fill(100n * D), fill(25n * D, { token: "sCLOUD3" })], complete: true, since: 0 };
+  const r = pnl(both, held, nav);
+  assert.equal(r.spent, 100n * D);
+  assert.ok(r.pl > 0n && r.pl < 2n * D, `a small gain, not the basket's $25 as a loss: ${r.pl}`);
+  assert.ok(r.pct > 0 && r.pct < 2);
+  // Only another token was bought: sMAG7 has no cost to measure against.
+  assert.equal(pnl({ items: [fill(25n * D, { token: "sCLOUD3" })], complete: true, since: 0 }, held, nav), null);
+  // Another token sent away does not make sMAG7's cost unknown; sMAG7 sent away does.
+  const sent = (extra = {}) => ({ id: "s", kind: "send", at: 2, tx: "t", shares: D, ...extra });
+  assert.ok(pnl({ items: [fill(100n * D), sent({ token: "sNVDA" })], complete: true, since: 0 }, held, nav));
+  assert.equal(pnl({ items: [fill(100n * D), sent()], complete: true, since: 0 }, held, nav), null);
+  // A log that does not reach the first trade says nothing.
+  assert.equal(pnl({ items: [fill(100n * D)], complete: false, since: 0 }, held, nav), null);
 });

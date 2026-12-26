@@ -1,29 +1,49 @@
-// The Portfolio tab's cards for what the account holds: each of our baskets as the mix of stocks it
-// follows and how each of them moved, the basket of one's own with its shares against what is held,
-// the single stocks, and what is supplied to earn. Every figure is read from the chain by the
-// caller; these only draw them.
+// The Portfolio tab's cards for what the account holds, each drawn as a map of tiles (tileMap.tsx):
+// one of our baskets by the stocks it follows, each tile tinted by how that stock moved this week;
+// the basket of one's own with the mix one chose over the mix one holds; the single stocks; and what
+// is supplied to earn. Every figure is read from the chain by the caller; these only draw them.
 import { ReactNode, useState } from "react";
 import { Check, ChevronRight, Landmark, Layers, LoaderCircle, Pencil, X } from "lucide-react";
+import { Face, TileMap, type Tile } from "./tileMap";
+import { heat, moved } from "./tiles";
 import type { Account } from "./account";
-import { explainError, fmt, txUrl, usd7 } from "./chain";
+import { NAMES, explainError, fmt, txUrl, usd7 } from "./chain";
 import { Toast, pctText } from "./lib";
 import { BASKET, MY, type MyMix, noteMix } from "./mine";
 import type { ProductHolding } from "./productTrade";
 import type { Product } from "./products";
-import { Badge, Logo, Logos, Mix, Spark } from "./viz";
+import { Badge, Logo, Logos, Mix, tint } from "./viz";
 
 /** One stock of a holding: its dollars, its share of the holding in hundredths of a percent, and
  *  its recent prices, oldest first, where the caller has them. */
 export type Slice = { symbol: string; usd: bigint; bps: number; line?: number[] };
 
-/** One of our baskets held: the tokens, their worth, the mix of stocks the worth follows as one
- *  bar, and each stock with how it moved. */
-export function BasketCard({ icon, symbol, href, shares, value, slices, ret, posted }: {
+/** A tile's tone for a week's move: green or red, stronger the further it went; none without prices. */
+const toned = (pct: number | null) => ({
+  className: pct === null ? "" : pct >= 0 ? "up" : "down",
+  style: { ["--t" as string]: heat(pct) },
+  note: pct === null ? undefined : pctText(pct),
+  tone: pct === null ? undefined : ((pct >= 0 ? "up" : "down") as "up" | "down"),
+});
+
+/** One of our baskets held: the tokens and their worth, then the stocks the worth follows as a map,
+ *  each stock a tile as large as its share, with its dollars and its week. */
+export function BasketCard({ icon, symbol, href, shares, value, slices, ret, posted, narrow }: {
   icon: ReactNode; symbol: string; href: string; shares: bigint; value: bigint; slices: Slice[];
   ret?: { pl: bigint; pct: number } | null;
   /** Of `shares`, how many are posted on Blend. */
   posted?: bigint;
+  narrow?: boolean;
 }) {
+  const tiles: Tile[] = slices.map((x) => {
+    const pct = moved(x.line);
+    const t = toned(pct);
+    return {
+      key: x.symbol, weight: x.bps, href: `#market/${x.symbol}`, className: t.className, style: t.style,
+      label: `${NAMES[x.symbol] ?? x.symbol}: ${usd7(x.usd)}, ${(x.bps / 100).toFixed(2)}% of ${symbol}${pct === null ? "" : `, ${pctText(pct)} this week`}`,
+      face: <Face icon={<Logo sym={x.symbol} size={28} />} name={x.symbol} value={usd7(x.usd)} note={t.note} tone={t.tone} line={x.line} />,
+    };
+  });
   return (
     <section className="card pfc" aria-label={symbol}>
       <a className="pfc-head" href={href}>
@@ -36,27 +56,14 @@ export function BasketCard({ icon, symbol, href, shares, value, slices, ret, pos
         </span>
         <ChevronRight size={18} className="pfc-go" />
       </a>
-      <div className="pfc-body">
-        <Mix parts={slices.map((s) => ({ symbol: s.symbol, weight_bps: s.bps }))} />
-        <ul className={"pfc-list" + (slices.length > 4 ? " two" : "")} aria-label={`What ${symbol} follows`}>
-          {slices.map((s) => (
-            <li key={s.symbol}>
-              <Logo sym={s.symbol} size={30} />
-              <b>{s.symbol}</b>
-              <span>{(s.bps / 100).toFixed(2)}%</span>
-              {s.line && s.line.length > 1 ? <Spark values={s.line} up={s.line[s.line.length - 1] >= s.line[0]} w={64} h={24} /> : <span />}
-              <b className="pfc-usd">{usd7(s.usd)}</b>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <TileMap tiles={tiles} label={`What ${symbol} follows`} narrow={narrow} />
     </section>
   );
 }
 
-/** The basket of one's own: its name (renamed here), its stocks by the share one chose, and what
- * is held of each against that share. */
-export function MineCard({ me, mix, rows, toast }: { me: Account; mix: MyMix; rows: ProductHolding[]; toast: (t: Toast) => void }) {
+/** The basket of one's own: its name (renamed here), the mix one chose drawn over the mix one
+ * holds, and each stock as a tile as large as what is held of it. */
+export function MineCard({ me, mix, rows, toast, week, narrow }: { me: Account; mix: MyMix; rows: ProductHolding[]; toast: (t: Toast) => void; week: (symbol: string) => number[] | undefined; narrow?: boolean }) {
   const [name, setName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const held = mix.parts.map((x) => ({ x, value: rows.find((r) => r.p.vault === x.p.vault)?.value ?? 0n }));
@@ -96,100 +103,67 @@ export function MineCard({ me, mix, rows, toast }: { me: Account; mix: MyMix; ro
           </>
         )}
       </div>
-      <div className="pfc-body">
-        {/* What is held, when there is some; before the first buy, the shares one chose. */}
-        <Mix parts={held.map(({ x, value }) => ({ symbol: x.p.key, weight_bps: worth > 0n ? Number((value * 10_000n) / worth) : x.bps }))} />
-        <ul className="pfc-list mine" aria-label={`What ${mix.name} holds`}>
-          <li className="pfc-cols" aria-hidden><span /><span /><span>Target</span><span>Now</span><span>Held</span></li>
-          {held.map(({ x, value }) => {
-            const actual = worth > 0n ? Number((value * 10_000n) / worth) / 100 : null;
-            return (
-              <li key={x.p.key}>
-                <Logo sym={x.p.key} size={30} />
-                <b>{x.p.key}</b>
-                <span>{(x.bps / 100).toFixed(2)}%</span>
-                <span>{actual !== null ? `${actual.toFixed(2)}%` : "—"}</span>
-                <b className="pfc-usd">{usd7(value)}</b>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      {/* The mix chosen over the mix held: the same stocks in the same order, so a stock that has
+          drifted is the segment that does not line up. Before the first buy there is one mix to draw. */}
+      {worth > 0n && (
+        <div className="pfc-bands" role="img" aria-label={`Chosen: ${held.map(({ x }) => `${x.p.key} ${(x.bps / 100).toFixed(2)}%`).join(", ")}. Held: ${held.map(({ x, value }) => `${x.p.key} ${(Number((value * 10_000n) / worth) / 100).toFixed(2)}%`).join(", ")}`}>
+          <span>Target</span><Mix parts={held.map(({ x }) => ({ symbol: x.p.key, weight_bps: x.bps }))} />
+          <span>Now</span><Mix parts={held.map(({ x, value }) => ({ symbol: x.p.key, weight_bps: Number((value * 10_000n) / worth) }))} />
+        </div>
+      )}
+      <TileMap label={`What ${mix.name} holds`} narrow={narrow} height={narrow ? 232 : 168}
+        tiles={held.map(({ x, value }) => {
+          const share = worth > 0n ? Number((value * 10_000n) / worth) : x.bps;
+          return {
+            key: x.p.key, weight: share, href: `#market/${x.p.key}`, style: { ["--c" as string]: tint(x.p.key), ["--t" as string]: 16 },
+            label: `${NAMES[x.p.key] ?? x.p.key}: ${usd7(value)}, ${(share / 100).toFixed(2)}% held, ${(x.bps / 100).toFixed(2)}% chosen`,
+            face: <Face icon={<Logo sym={x.p.key} size={28} />} name={x.p.key} value={usd7(value)} note={`${(share / 100).toFixed(1)}%`} line={week(x.p.key)} />,
+          };
+        })} />
     </section>
   );
 }
 
-/** The single stocks' and baskets' tokens that have no card of their own. */
-export function StocksCard({ rows }: { rows: ProductHolding[] }) {
+/** The single stocks' tokens that have no card of their own: a tile each, as large as its worth. */
+export function StocksCard({ rows, week, narrow }: { rows: ProductHolding[]; week: (symbol: string) => number[] | undefined; narrow?: boolean }) {
+  const tiles: Tile[] = rows.map(({ p, shares, posted, value }) => {
+    const line = week(p.components[0]);
+    const pct = moved(line);
+    const t = toned(pct);
+    return {
+      key: p.key, weight: Number(value), href: `#market/${p.key}`, className: t.className, style: t.style,
+      label: `${fmt(shares, 7, 4)} ${p.symbol}: ${usd7(value)}${posted > 0n ? `, ${fmt(posted, 7, 4)} posted for a loan` : ""}${pct === null ? "" : `, ${pctText(pct)} this week`}`,
+      face: <Face icon={<Badge sym={p.key} size={28} />} name={<>{p.symbol}{posted > 0n && <Landmark size={13} className="tm-lock" />}</>} value={usd7(value)} note={t.note} tone={t.tone} line={line} />,
+    };
+  });
   return (
     <section className="card pfc pf-others" aria-label="Stocks">
       <h2 className="pfc-title">Stocks</h2>
-      <ul className="pfc-rows">
-        {rows.map(({ p, shares, posted, value }) => (
-          <li key={p.key}>
-            <a href={`#market/${p.key}`}>
-              <Badge sym={p.key} size={34} />
-              <b className="bar-sym">{p.symbol}</b>
-              <span>{fmt(shares, 7, 4)}</span>
-              {posted > 0n && <span className="pfc-tag"><Landmark size={13} /> {fmt(posted, 7, 4)}</span>}
-              <b className="pfc-usd">{usd7(value)}</b>
-            </a>
-          </li>
-        ))}
-      </ul>
+      <TileMap tiles={tiles} label="Stocks held" narrow={narrow} min={0.16} height={narrow ? 200 : 132} />
     </section>
   );
 }
 
-/** What the account has put to work: its part of the USDC vault, and its liquidity in the pool. */
-export function EarnCard({ vault, vaults, lent = 0n, bins, nav }: { vault: bigint; vaults: { p: Product; value: bigint }[]; lent?: bigint; bins?: { x: bigint; y: bigint }; nav: bigint }) {
+/** What the account has put to work, a tile each: dollars lent, its part of each USDC vault, and
+ * its liquidity in the pool with the two sides it is made of. */
+export function EarnCard({ vault, vaults, lent = 0n, bins, nav, narrow }: { vault: bigint; vaults: { p: Product; value: bigint }[]; lent?: bigint; bins?: { x: bigint; y: bigint }; nav: bigint; narrow?: boolean }) {
   const x = bins ? (bins.x * nav) / 100_000_000n : 0n;
   const pool = bins ? x + bins.y : 0n;
+  const tiles: Tile[] = [
+    ...(lent >= 100_000n ? [{ key: "lent", weight: Number(lent), href: "#pool/lend", className: "k-lent", label: `USDC lent: ${usd7(lent)}`,
+      face: <Face icon={<Landmark size={18} />} name="Lent" value={usd7(lent)} /> }] : []),
+    ...(vault >= 100_000n ? [{ key: "vault", weight: Number(vault), href: "#pool/vault/MAG7", className: "k-pool", label: `sMAG7 vault: ${usd7(vault)}`,
+      face: <Face icon={<img alt="" width={26} height={26} src="./smag7.svg" />} name="sMAG7" value={usd7(vault)} /> }] : []),
+    ...vaults.filter((v) => v.value >= 100_000n).map((v) => ({ key: v.p.key, weight: Number(v.value), href: `#pool/vault/${v.p.key}`, className: "k-pool", label: `${v.p.symbol} vault: ${usd7(v.value)}`,
+      face: <Face icon={<Badge sym={v.p.key} size={26} />} name={v.p.symbol} value={usd7(v.value)} /> })),
+    ...(bins && pool >= 100_000n ? [{ key: "bins", weight: Number(pool), href: "#pool/liquidity", className: "k-bins", label: `sMAG7 / USDC pool: ${usd7(pool)}, ${fmt(bins.x, 7, 4)} sMAG7 and ${usd7(bins.y)}`,
+      face: <Face icon={<Layers size={18} />} name="sMAG7 / USDC" value={usd7(pool)}
+        foot={<span className="pfc-two" aria-hidden><i style={{ flexGrow: Number(x) }} /><i style={{ flexGrow: Number(bins.y) }} /></span>} /> }] : []),
+  ];
   return (
     <section className="card pfc pfc-earn" aria-label="Earning">
       <h2 className="pfc-title">Earning</h2>
-      <ul className="pfc-rows">
-        {lent >= 100_000n && (
-          <li>
-            <a href="#pool/lend">
-              <span className="pfc-ico k-lent"><Landmark size={17} /></span>
-              <b>USDC lent</b>
-              <b className="pfc-usd">{usd7(lent)}</b>
-            </a>
-          </li>
-        )}
-        {vault >= 100_000n && (
-          <li>
-            <a href="#pool/vault/MAG7">
-              <img alt="" width={34} height={34} src="./smag7.svg" />
-              <b>sMAG7 vault</b>
-              <b className="pfc-usd">{usd7(vault)}</b>
-            </a>
-          </li>
-        )}
-        {vaults.filter((v) => v.value >= 100_000n).map((v) => (
-          <li key={v.p.key}>
-            <a href={`#pool/vault/${v.p.key}`}>
-              <Badge sym={v.p.key} size={34} />
-              <b>{v.p.symbol} vault</b>
-              <b className="pfc-usd">{usd7(v.value)}</b>
-            </a>
-          </li>
-        ))}
-        {bins && pool >= 100_000n && (
-          <li>
-            <a href="#pool/liquidity">
-              <span className="pfc-ico k-bins"><Layers size={17} /></span>
-              <b>sMAG7 / USDC pool</b>
-              <span className="pfc-pair" role="img" aria-label={`${fmt(bins.x, 7, 4)} sMAG7 and ${usd7(bins.y)}`}>
-                <span className="pfc-two"><i style={{ flexGrow: Number(x) }} /><i style={{ flexGrow: Number(bins.y) }} /></span>
-                {fmt(bins.x, 7, 4)} sMAG7 + {usd7(bins.y)}
-              </span>
-              <b className="pfc-usd">{usd7(pool)}</b>
-            </a>
-          </li>
-        )}
-      </ul>
+      <TileMap tiles={tiles} label="What is earning" narrow={narrow} min={0.2} height={narrow ? 200 : 132} />
     </section>
   );
 }
