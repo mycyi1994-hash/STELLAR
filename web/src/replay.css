@@ -33,7 +33,7 @@
 .rp-prices dt i.seen { border-top: 2px dashed var(--muted); }
 .rp-prices dd { margin: 2px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 
-.rp-verdict { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--hair); }
+.rp-verdict { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 14px; border-radius: 14px; background: var(--soft); border: 1px solid var(--hair); }
 .rp-verdict span { display: grid; gap: 1px; }
 .rp-verdict b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
 .rp-verdict .rp-why { font-size: 15px; font-weight: 500; }

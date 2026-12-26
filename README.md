@@ -29,7 +29,7 @@ npm run moments
 
 | | Do this | What you see |
 | --- | --- | --- |
-| 30 s | Open the [front page](https://mycyi1994-hash.github.io/STELLAR/), at **A wrong price, refused** | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
+| 30 s | Open the [front page](https://mycyi1994-hash.github.io/STELLAR/), at **Real incidents** | 20 Oct 2026, 20:05 New York: Chainlink's nodes signed Tesla 3% too low. The contract checks their signatures, asks Binance's price, and refuses |
 | 30 s | [Prices → Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/proof), **Fake a price** | The same report with one cent added: the nodes did not sign that |
 | 1 min | On the same page, **Compare with Chainlink** | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
 | 1 min | [Developers → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) | A throwaway test account asks the Blend pool on the strict guard for a loan. Outside regular New York hours Blend refuses, with the guard's reason; with a price it lends and the account pays back ([what has been seen](docs/blend.md#at-the-strict-guards-price)) |

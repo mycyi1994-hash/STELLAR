@@ -741,6 +741,11 @@ test("home page: the index live, a real incident refused, and the way into the a
   await expect(page.locator(".hi-line")).toBeVisible();
   // The front page has no badge over its headline, no tags or captions in its card, no note under the replay.
   await expect(page.locator(":is(.hero-tag, .hi-tag, .hi-stocks, .stage-top, .rp-line, .rp-steps small, .code figcaption:not(:empty) > :not(button))")).toHaveCount(0);
+  // Its headings say what each part is, in plain words. The card is itself a way in and carries no
+  // button; the action is said once, in the first screen, and not again at the foot of the page.
+  await expect(page.locator(".home h2")).toHaveText(["How a price is checked", "Real incidents", "Use the guard in your contract", "Questions"]);
+  await expect(page.locator("a.hi")).toHaveAttribute("href", "#market");
+  await expect(page.locator(":is(.hi .home-cta, .home-final)")).toHaveCount(0);
   // The wrong price of 20 October, asked of the contract on testnet.
   const replay = page.locator(".rp");
   await expect(replay.locator(".rp-verdict b")).toHaveText("Refused", { timeout: 60_000 });

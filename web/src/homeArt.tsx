@@ -195,16 +195,3 @@ function Session() {
     </g>
   );
 }
-
-/** On the last band: orbits in ink on the brand colour. */
-export function BandArt() {
-  return (
-    <svg className="band-art" viewBox="0 0 520 300" preserveAspectRatio="xMaxYMid slice" aria-hidden>
-      {[120, 190, 260, 330, 400].map((rx, i) => (
-        <g key={rx} transform="translate(360,150) rotate(-18)">
-          <path d={ellipse(rx, rx * 0.4)} className={i % 2 ? "dash" : ""} />
-        </g>
-      ))}
-    </svg>
-  );
-}

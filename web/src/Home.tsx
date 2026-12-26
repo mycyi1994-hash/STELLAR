@@ -7,7 +7,7 @@ import { Boundary } from "./Boundary";
 import { Code } from "./Code";
 import { RUST } from "./snippets";
 import { ThemeToggle } from "./theme";
-import { BandArt, CheckArt, Orbits, useInView } from "./homeArt";
+import { CheckArt, Orbits, useInView } from "./homeArt";
 import "./home.css";
 
 const Replay = lazy(() => import("./Replay"));
@@ -45,7 +45,7 @@ export default function Home() {
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
-          <h1><span className="nowrap">The Magnificent 7,</span> <span className="nowrap"><u>in one token.</u></span></h1>
+          <h1><span className="nowrap">The Magnificent 7,</span> <span className="nowrap">in one token</span></h1>
           <p className="hero-sub">Buy seven US tech stocks as one token, borrow against it, or earn from every trade.</p>
           <div className="hero-actions">
             <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
@@ -70,8 +70,8 @@ export default function Home() {
 
       <section className="home-sec replay-sec">
         <div>
-          <h2>A wrong price, refused.</h2>
-          <p className="sec-p">Real incidents, judged again by the live contract.</p>
+          <h2>Real incidents</h2>
+          <p className="sec-p">Judged again by the live contract.</p>
         </div>
         <Boundary area="replay">
           <Suspense fallback={<div className="rp rp-wait" aria-busy="true" />}><Replay /></Suspense>
@@ -80,21 +80,13 @@ export default function Home() {
 
       <section className="home-sec use-sec">
         <div>
-          <h2>Building a lender? One call.</h2>
+          <h2>Use the guard in your contract</h2>
           <a className="home-ghost" href="#build">Developers <ArrowRight size={14} /></a>
         </div>
         <Code code={RUST} lang="Rust" />
       </section>
 
       <Faq />
-
-      <section className="home-final">
-        <BandArt />
-        <h2>Start with the Magnificent 7.</h2>
-        <div className="hero-actions">
-          <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
-        </div>
-      </section>
       </main>
 
       <footer className="home-foot">
@@ -139,7 +131,7 @@ function Checks() {
   return (
     <section className="home-sec how-sec" id="security" ref={ref}>
       <div className="how-copy">
-        <h2>Three checks, or no price.</h2>
+        <h2>How a price is checked</h2>
         <ol className={`steps ${auto && seen ? "auto" : ""}`}>
           {CHECKS.map((c, i) => (
             <li key={c.title} className={i === step ? "on" : i < step ? "done" : ""}>
@@ -175,7 +167,7 @@ function Faq() {
   return (
     <section className="home-sec faq-sec" id="faq">
       <div className="faq-copy">
-        <h2>Questions.</h2>
+        <h2>Questions</h2>
       </div>
       <div className="faq-list">
         {FAQ.map(([q, a], i) => (

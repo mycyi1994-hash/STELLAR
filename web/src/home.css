@@ -43,6 +43,9 @@
 .home-cta svg, .home-ghost svg { transition: transform .18s; }
 .home-cta:hover svg, .home-ghost:hover svg { transform: translateX(2px); }
 .home-cta.sm { min-height: 36px; padding: 0 14px; font-size: 13px; }
+/* Orange is the first screen's one action. The same way in, up in the bar, is in the text colour. */
+.home-top .home-cta { background: var(--text); color: var(--bg); box-shadow: none; }
+.home-top .home-cta:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
 .home-ghost { font-family: inherit; color: var(--text); background: color-mix(in srgb, var(--panel) 60%, transparent); border: 1px solid var(--edge); }
 .home-ghost:hover { border-color: var(--text); }
 
@@ -61,13 +64,13 @@
 .hero-copy { min-width: 0; }
 .h-hero h1 { margin: 22px 0 0; font-size: var(--t-hero); font-weight: 800; letter-spacing: -.035em; line-height: 1.02; color: var(--text); }
 .h-hero h1 > span { display: block; }
-.h-hero h1 u { text-decoration: none; color: var(--brand); }
 .hero-sub { max-width: 520px; margin: 26px 0 0; color: var(--muted); font-size: var(--t-l); line-height: 1.6; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .hero-card-wrap { position: relative; min-width: 0; }
 /* the index, live */
 .hi { display: grid; gap: 16px; min-width: 0; padding: 24px; border-radius: 20px; background: var(--panel); box-shadow: 0 0 0 1px var(--rule), var(--card-lift); }
-.hi-loading { min-height: 470px; }
+/* as tall as the card it stands for: the card's fixed parts, and its price at the size the width gives it */
+.hi-loading { min-height: calc(270px + clamp(40px, 4vw, 56px)); }
 .hi header { display: flex; align-items: center; gap: 12px; }
 .hi header b { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
 .hi-read { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
@@ -80,20 +83,21 @@
 .hi-chart { color: var(--green); }
 .hi-chart.down { color: var(--red); }
 .hi-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-/* The first screen has one orange action; the card's own way in is in the text colour. */
-.hi .home-cta { width: 100%; background: var(--text); color: var(--bg); box-shadow: none; }
-.hi .home-cta:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
+/* The card is a way in, all of it. */
+a.hi { color: inherit; text-decoration: none; transition: transform .18s ease, box-shadow .18s ease; }
+a.hi:hover { transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) { a.hi { transition: none; } a.hi:hover { transform: none; } }
 
 /* ---------- four facts under a hairline ---------- */
 .h-facts { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; max-width: var(--wrap); margin: 0 auto; padding: 32px 0 0; border-top: 1px solid var(--rule); }
 .fact { display: grid; gap: 14px; justify-items: start; color: inherit; text-decoration: none; }
-.fact:hover b { color: var(--brand); }
-.fact-ico { display: grid; place-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--brand-soft); color: var(--brand); }
+.fact:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.fact-ico { display: grid; place-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--rule); color: var(--text); }
 .fact b { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
 
 /* ---------- sections ---------- */
 .home-sec { position: relative; max-width: var(--wrap); margin: 0 auto; padding: 132px 0 0; }
-.home-sec h2, .home-final h2 { margin: 0; font-size: var(--t-h2); font-weight: 700; letter-spacing: -.035em; line-height: 1.12; text-wrap: balance; }
+.home-sec h2 { margin: 0; font-size: var(--t-h2); font-weight: 700; letter-spacing: -.035em; line-height: 1.12; text-wrap: balance; }
 .sec-p { max-width: 440px; margin: 16px 0 0; color: var(--muted); font-size: var(--t-l); line-height: 1.6; }
 .home-sec .home-ghost { margin-top: 26px; }
 
@@ -108,9 +112,9 @@
 .steps i { display: grid; place-content: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--edge); background: var(--panel); color: var(--muted); font-style: normal; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; transition: background .25s, color .25s, box-shadow .25s, border-color .25s; }
 .steps b { display: block; padding-top: 6px; font-size: 26px; font-weight: 600; letter-spacing: -.025em; line-height: 1.2; color: var(--muted); transition: color .25s; }
 .steps em { display: block; max-width: 400px; margin-top: 10px; font-style: normal; color: var(--muted); font-size: 16px; line-height: 1.55; }
-.steps li.on i { background: var(--brand); border-color: var(--brand); color: #fff; box-shadow: 0 0 0 6px var(--brand-soft); }
+.steps li.on i { background: var(--text); border-color: var(--text); color: var(--bg); box-shadow: 0 0 0 6px var(--rule); }
 .steps li.on b, .steps button:hover b { color: var(--text); }
-.steps li.done i { border-color: var(--brand); color: var(--brand); }
+.steps li.done i { border-color: var(--text); color: var(--text); }
 
 .stage { position: relative; min-width: 0; padding: 28px 12px 16px; border: 1px solid var(--edge); border-radius: 28px; box-shadow: var(--panel-lift);
   background: radial-gradient(at 50% 35%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 70%), var(--panel); }
@@ -163,14 +167,6 @@
 .faq-item.on i { background: var(--brand-soft); color: var(--brand); }
 .faq-item p { max-width: 640px; margin: -4px 0 0; padding: 0 0 24px; color: var(--muted); font-size: 15px; line-height: 1.65; }
 
-/* the last panel */
-.home-final { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 30px; flex-wrap: wrap; max-width: var(--wrap); margin: 132px auto 0; padding: 64px 52px; border: 1px solid var(--edge); border-radius: 28px; box-shadow: var(--panel-lift);
-  background: radial-gradient(at 85% 20%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 65%), var(--panel); }
-.home-final > :not(.band-art) { position: relative; }
-.home-final .hero-actions { margin-top: 0; }
-.band-art { position: absolute; inset: 0 0 0 auto; width: 60%; height: 100%; pointer-events: none; }
-.band-art path { fill: none; stroke: var(--brand); stroke-opacity: .3; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.band-art path.dash { stroke: var(--ring-art); stroke-opacity: 1; stroke-dasharray: 3 5; }
 
 /* foot */
 .home-foot { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap; max-width: var(--wrap); margin: 96px auto 0; padding: 28px 0 44px; border-top: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
@@ -181,18 +177,16 @@
 
 /* ---------- narrower ---------- */
 @media (max-width: 1240px) {
-  .home-top, .h-hero, .h-facts, .home-sec, .home-final, .home-foot { margin-inline: 28px; }
+  .home-top, .h-hero, .h-facts, .home-sec, .home-foot { margin-inline: 28px; }
 }
 @media (max-width: 980px) {
   .h-hero { grid-template-columns: minmax(0, 1fr); gap: 44px; padding: 56px 0 72px; }
   .how-sec, .replay-sec, .use-sec, .faq-sec { grid-template-columns: minmax(0, 1fr); gap: 36px; }
   .h-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 20px; }
   .home-sec { padding-top: 96px; }
-  .home-final { margin-top: 96px; }
-  .band-art { display: none; }
 }
 @media (max-width: 640px) {
-  .home-top, .h-hero, .h-facts, .home-sec, .home-final, .home-foot { margin-inline: 16px; }
+  .home-top, .h-hero, .h-facts, .home-sec, .home-foot { margin-inline: 16px; }
   .home-top { height: 60px; gap: 8px; }
   .home-bg svg { display: none; }
   .home-bg::before { top: -200px; right: -180px; width: 460px; height: 460px; }
@@ -205,7 +199,6 @@
   .steps b { font-size: 22px; }
   .stage { border-radius: 22px; padding: 20px 4px 8px; }
   .faq-list { padding: 2px 18px; border-radius: 20px; }
-  .home-final { margin-top: 76px; padding: 34px 22px; border-radius: 22px; }
   .home-foot { margin-top: 64px; }
   .use-sec .code pre { padding: 16px; }
 }

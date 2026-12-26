@@ -1,8 +1,8 @@
 // The front page's card: the index as it stands now. The price is read from the vault on testnet and
 // read again every half minute; the line is the last week of the stored history the app's own chart
-// uses. Nothing here is sample data: until the vault answers, the price is a placeholder bar.
+// uses. Nothing here is sample data: until the vault answers, the price is a placeholder bar. The
+// whole card opens Trade.
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight } from "lucide-react";
 import { Market, fmt, readMarket } from "./chain";
 import { History, loadHistory } from "./lib";
 
@@ -33,7 +33,7 @@ export default function HomeIndex() {
   }, [h, m]);
 
   return (
-    <article className="hi" aria-label="The sMAG7 index now" aria-busy={!m}>
+    <a className="hi" href="#market" aria-label={`The sMAG7 index now${m ? `: $${fmt(m.nav.nav, 8)}` : ""}. Open Trade`} aria-busy={!m}>
       <header>
         <img src="./smag7.svg" width={40} height={40} alt="" />
         <b>Magnificent 7</b>
@@ -54,7 +54,6 @@ export default function HomeIndex() {
           <path d={line.d} className="hi-line" />
         </>}
       </svg>
-      <a className="home-cta" href="#market">Buy sMAG7 <ArrowRight size={16} /></a>
-    </article>
+    </a>
   );
 }
