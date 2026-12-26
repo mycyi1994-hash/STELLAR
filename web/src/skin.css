@@ -96,51 +96,6 @@
 :root .app[data-tab="pool"] .pl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
 :root .app[data-tab="pool"] .pl-head h1 { flex: none; margin-right: 6px; }
 :root .app[data-tab="pool"] .pl-head .pl-status { margin-left: auto; }
-.app .lq-chart { padding: 20px 20px 14px; }
-.app .lq-blocks { display: block; width: 100%; height: auto; }
-.app .lq-grid { display: block; width: 100%; height: auto; cursor: pointer; touch-action: pan-y; user-select: none; }
-.app .lq-grid .off { fill: var(--sunk); }
-.app .lq-grid .usd .on { fill: color-mix(in srgb, var(--text) 78%, transparent); }
-.app .lq-grid .tok .on { fill: var(--accent); }
-.app .lq-grid .key { fill: transparent; outline: none; }
-.app .lq-grid .key:focus-visible { stroke: var(--accent); stroke-width: 1.5; }
-.app .lq-grid .now { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 3 4; }
-.app .lq-grid .pill rect { fill: var(--text); }
-.app .lq-grid .pill text { fill: var(--bg); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.app .lq-grid .tick { fill: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.app .lq-reach { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.app .lq-reach button { height: 38px; border: 0; border-radius: 12px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--hair); color: var(--muted); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
-.app .lq-bar.y { fill: color-mix(in srgb, var(--text) 78%, transparent); }
-.app .lq-bar.x { fill: var(--accent); }
-.app .lq-bar.now { fill: color-mix(in srgb, var(--accent) 55%, var(--text)); }
-.app .lq-own { fill: none; stroke: var(--panel); stroke-width: 2; stroke-dasharray: 3 3; }
-.app .lq-more { fill: color-mix(in srgb, var(--accent) 28%, transparent); stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
-.app .lq-feed { stroke: var(--green); stroke-width: 1.5; stroke-dasharray: 3 4; }
-.app .lq-axis { display: flex; justify-content: space-between; margin-top: 8px; color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.app .lq-wait { min-height: 220px; display: grid; place-content: center; color: var(--muted); }
-.app .lq-mine { display: grid; gap: 10px; }
-.app .lq-mine-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.app .lq-mine > b { font-size: 28px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.app .lq-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.app .lq-panel > * { min-width: 0; }
-.app .lq-mode { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border-radius: 12px; background: var(--sunk); }
-.app .lq-mode button { min-height: 34px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.app .lq-mode button.on { background: var(--seg-on); color: var(--text); box-shadow: var(--seg-on-shadow); }
-.app .lq-field { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 12px 0 16px; border-radius: 14px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--hair); }
-.app .lq-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.app .lq-field span { flex: none; width: 58px; color: var(--muted); font-size: 14px; font-weight: 700; }
-.app .lq-field input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
-.app .lq-field button { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.app .lq-field button:disabled { opacity: .4; cursor: default; }
-.app .lq-pro { display: grid; gap: 12px; }
-.app .lq-shapes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.app .lq-shapes button { display: grid; justify-items: center; gap: 6px; padding: 10px 4px 8px; border: 0; border-radius: 12px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--hair); color: var(--muted); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.app .lq-shapes svg { width: 60px; height: 24px; fill: currentColor; }
-.app .lq-range { display: grid; grid-template-columns: 52px minmax(0, 1fr) 58px; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; }
-.app .lq-range span { color: var(--muted); }
-.app .lq-range b { text-align: right; font-variant-numeric: tabular-nums; }
-.app .lq-range input { width: 100%; accent-color: var(--accent); }
-.app .lq-pct { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
 /* ---------- Portfolio ---------- */
 :root .app[data-tab="portfolio"] .card.worth { padding: 32px 34px; }
@@ -271,9 +226,6 @@
 .app .pl-back { display: inline-grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: 999px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--hair); color: var(--text); }
 .app .pl-back:hover { color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent); }
 .app .eh { display: grid; grid-template-columns: minmax(0, 1fr); gap: 30px; }
-.app .eh .pl-head h1 { margin: 0; }
-.app .eh-sec { display: grid; gap: 14px; }
-.app .eh-sec h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
 .app[data-tab="pool"] .eh .pl-head { order: 0; align-items: flex-start; }
 .app[data-tab="pool"] .eh .pl-head h1 { text-align: left; }
 .app .eh-pair { display: inline-flex; flex: none; }
@@ -368,7 +320,7 @@
   .app .addr-text { display: none; }
   .app .foot .theme-toggle { margin: 0 auto 4px; }
   /* Everything pressed with a thumb is 44px high. */
-  :root .app[data-tab] :is(.presets button, .pf-preset, .seg button, .lq-mode button, .mk-ranges button, .route button) { min-height: 44px; }
+  :root .app[data-tab] :is(.presets button, .pf-preset, .seg button, .mk-ranges button, .route button) { min-height: 44px; }
   :root .app[data-tab] .route button { height: 44px; }
 }
 
@@ -457,43 +409,116 @@
 }
 
 
-/* ---------- Earn, drawn: the first page as maps of tiles, and each page's figures as the two parts
-   of a whole. On a tile the dollars are what is in it; the percent is what it earns or has done. ---------- */
-.app .tm-tile.k-lent { --c: var(--violet, #7c5cff); }
-.app .tm-tile.k-bins { --c: var(--green); }
-.app .tm-tile.k-pool { --c: var(--blue); }
-.app .tm-tile.k-smag7 { --c: var(--accent); }
-.app .tm-tile.k-usd, .app .tm-tile.k-free { --c: color-mix(in srgb, var(--text) 62%, var(--panel)); }
-/* what is one's own, said on its tile */
-.app .tm-mine { flex: none; margin-left: 4px; padding: 3px 9px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.app .tm-foot .tm-mine { margin-left: 0; }
-/* two amounts as one bar: the first in the tile's own colour, the second the rest of the whole */
-.app .tm-bar { display: flex; gap: 3px; width: 100%; height: 8px; }
-.app .tm-bar i { display: block; min-width: 6px; border-radius: 4px; background: color-mix(in srgb, var(--c, var(--text)) 78%, var(--text)); }
-.app .tm-bar i.rest { background: color-mix(in srgb, var(--text) 16%, transparent); }
-.app .tm.stale .tm-tile { opacity: .6; }
-/* the first page */
-.app .eh .tm-tile { --t: 13; }
-.app .eh .tm-val { font-size: 20px; }
-.app .eh .tm-ico { color: color-mix(in srgb, var(--c, var(--text)) 70%, var(--text)); }
-.app .eh-vaults { height: 324px; }
-.app .eh .tm-fig { justify-content: flex-start; gap: 12px; }
-/* a page's map of two parts, under the whole they are parts of */
-.app[data-tab="pool"] .pl-map { display: grid; gap: 14px; }
-.app[data-tab="pool"] .pl-map .tm-val { font-size: 20px; }
-.app[data-tab="pool"] .pl-guard b { display: block; margin-top: 4px; font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.app[data-tab="pool"] .pl-stale .pl-guard b { color: var(--muted); }
-/* how many bins one's liquidity is in, beside its name */
-.app .lq-parts { display: flex; margin: 0 0 0 auto; }
-.app .lq-parts > div { display: flex; align-items: baseline; gap: 6px; }
-.app .lq-parts dt { color: var(--muted); font-size: 13px; font-weight: 600; }
-.app .lq-parts dd { margin: 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-/* the pool's price and the guard's, in two equal halves that do not move when the figures arrive;
-   what the pool does to a deposit, under both */
-:root .app[data-tab="pool"] .lq .pl-earn { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px 24px; }
-:root .app[data-tab="pool"] .lq .pl-earn .pl-why { grid-column: 1 / -1; padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--hair); }
-@media (max-width: 600px) {
-  .app .eh-vaults { height: 536px; }
-  .app .eh .tm-val { font-size: 18px; }
-  .app[data-tab="pool"] .pl-guard b { font-size: 28px; }
+/* ---------- Earn: three equal cards, then a page each ---------- */
+.app .ev { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.app .ev-card { display: flex; flex-direction: column; min-width: 0; padding: 14px 14px 18px; border: 1px solid var(--hair); border-radius: 26px; background: var(--panel); box-shadow: var(--panel-shadow); color: var(--text); text-decoration: none; transition: transform .18s ease, border-color .18s ease; }
+.app .ev-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--text) 30%, transparent); }
+.app .ev-card > :not(.ev-art) { margin-inline: 10px; }
+.app .ev-art { position: relative; display: grid; place-items: center; height: 190px; border-radius: 18px; background: var(--soft); }
+.app .ev-art svg:not(.logo svg) { width: 78%; height: 74%; }
+.app .ev-art g :is(path, ellipse) { fill: var(--panel); stroke: var(--text); stroke-width: 2; }
+.app .ev-art g.hot ellipse { fill: var(--accent); }
+.app .ev-art rect.ink { fill: var(--text); }
+.app .ev-art rect.hot { fill: var(--accent); }
+.app .ev-logos { position: relative; display: block; width: 200px; height: 140px; }
+.app .ev-logos > * { position: absolute; }
+.app .ev-logos img { left: 64px; top: 34px; }
+.app .ev-logos .logo:nth-child(2) { left: 6px; top: 18px; } .app .ev-logos .logo:nth-child(3) { left: 6px; top: 84px; }
+.app .ev-logos .logo:nth-child(4) { left: 156px; top: 18px; } .app .ev-logos .logo:nth-child(5) { left: 156px; top: 84px; }
+.app .ev-logos .logo:nth-child(6) { left: 81px; top: -12px; } .app .ev-logos .logo:nth-child(7) { left: 81px; top: 114px; }
+.app .ev-name { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; margin-top: 18px; }
+.app .ev-mine { padding: 5px 11px; white-space: nowrap; border-radius: 999px; background: var(--text); color: var(--panel); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.app .ev-card h2 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+.app .ev-goes { display: flex; align-items: center; gap: 9px; min-height: 28px; margin-top: 12px; font-size: 16px; }
+.app .ev-goes b { font-weight: 700; }
+.app .ev-earns { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-height: 44px; margin-block: 22px 18px; font-size: 16px; font-weight: 600; }
+.app .ev-earns b { font-size: 32px; font-weight: 800; letter-spacing: -.04em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.app .ev-go { display: grid; place-items: center; min-height: 52px; margin-top: auto; border-radius: 999px; background: var(--text); color: var(--panel); font-size: 16px; font-weight: 700; }
+
+/* the vaults, one a token */
+.app .pl-pick { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
+.app .pl-pick a { display: grid; grid-template-rows: 30px auto; place-items: center; align-content: center; gap: 7px; min-width: 0; height: 78px; border-radius: 16px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hair); color: var(--text); font-size: 13px; font-weight: 700; text-decoration: none; overflow: hidden; }
+.app .pl-pick a:hover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent); }
+.app .pl-pick a.on { box-shadow: inset 0 0 0 2px var(--text); }
+.app .pl-pick .logo-stack { zoom: .8; }
+/* what a deposit does: what it earns, how one has done, and which way it loses */
+.app .pl-deal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+:root .app[data-tab="pool"] .pl-deal b, .app .pl-limit > b { display: block; margin-top: 4px; font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+:root .app[data-tab="pool"] .pl-deal b.up { color: var(--green-ink); }
+:root .app[data-tab="pool"] .pl-deal b.down { color: var(--red); }
+:root .app[data-tab="pool"] .pl-deal .pl-why { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 12px 32px; margin-top: 20px; padding: 18px 0 0; border: 0; border-top: 1px solid var(--hair); font-weight: 600; }
+.app .pl-limit > b { font-size: 34px; }
+:root .app[data-tab="pool"] .pl-stale :is(.pl-price b, .pl-limit > b) { color: var(--muted); }
+
+/* the pool: the grid one stacks liquidity on, as wide as the page */
+.app .lq { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+:root .app[data-tab="pool"] .lq-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 22px 24px 24px; }
+.app .lq-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.app .lq-tools .seg { width: 210px; }
+.app .lq-shapes, .app .lq-reach { display: flex; gap: 8px; }
+.app .lq-reach { margin-left: auto; }
+.app :is(.lq-shapes, .lq-reach) button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--hair); color: var(--text); font: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.app .lq-shapes svg { width: 44px; height: 18px; fill: currentColor; }
+.app .lq-grid { display: block; width: 100%; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.app .lq-grid.still { cursor: default; }
+.app .lq-grid .off { fill: var(--sunk); }
+.app .lq-grid .usd .on { fill: color-mix(in srgb, var(--text) 86%, transparent); }
+.app .lq-grid .tok .on { fill: var(--accent); }
+.app .lq-grid .quiet .on { opacity: .28; }
+.app .lq-grid .off.pool { fill: color-mix(in srgb, var(--text) 24%, var(--panel)); }
+.app .lq-grid .key { fill: transparent; outline: none; }
+.app .lq-grid .key:focus-visible { stroke: var(--accent); stroke-width: 1.5; }
+.app .lq-grid .now { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 3 4; }
+.app .lq-grid .pill rect { fill: var(--text); }
+.app .lq-grid .pill text { fill: var(--bg); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app .lq-grid .tick { fill: var(--text); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.app .lq-wait { display: grid; place-items: center; font-weight: 600; }
+:root .app[data-tab] .lq-wait .sk { display: block; width: 100%; height: 100%; border-radius: 16px; }
+.app .lq-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.app .lq-row.out { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.app .lq-row .cta { width: 100%; min-height: 60px; margin: 0; }
+.app .lq-field { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 0 12px 0 16px; border-radius: 16px; background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--hair); }
+.app .lq-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--text); }
+.app .lq-field span { flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.app .lq-field span i { width: 12px; height: 12px; border-radius: 4px; background: var(--accent); }
+.app .lq-field.usd span i { background: color-mix(in srgb, var(--text) 86%, transparent); }
+.app .lq-field input { flex: 1; width: 100%; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.app .lq-field button { flex: none; height: 32px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--soft); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.app .lq-field button:disabled { opacity: .4; cursor: default; }
+.app .lq-pct { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.app .lq-pct button { min-height: 60px; }
+:root .app[data-tab="pool"] .lq .pl-start { justify-self: center; width: min(420px, 100%); min-height: 96px; padding: 0; }
+.app .lq-mine { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 20px; }
+.app .lq-mine h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.app .lq-mine > b { font-size: 26px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.app .lq-parts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 0 auto; }
+.app .lq-parts > div { display: flex; align-items: baseline; gap: 8px; font-size: 15px; }
+.app .lq-parts dt { font-weight: 500; }
+.app .lq-parts dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  /* a page's way back, its name and its state, in one line */
+  :root .app[data-tab="pool"] .pl-head:has(.pl-back) { order: 0; flex-direction: row; align-items: center; gap: 8px 12px; }
+  :root .app[data-tab="pool"] .pl-head:has(.pl-back) h1 { flex: 1 1 0; min-width: min-content; font-size: 24px; text-align: left; }
+  :root .app[data-tab="pool"] .pl-head .pl-back { flex: none; width: 42px; height: 42px; }
+  .app .ev { gap: 12px; }
+  .app .ev-earns b { font-size: 26px; }
 }
+@media (max-width: 720px) {
+  .app .ev { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .app .ev-art { height: 150px; }
+  .app .ev-logos { zoom: .85; }
+  .app .pl-pick { order: 1; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .app .pl-deal { order: 2; }
+  .app .lq-parts { margin-left: 0; }
+}
+@media (max-width: 600px) {
+  :root .app[data-tab="pool"] .lq-board { gap: 16px; padding: 16px; }
+  .app .lq-tools > * { width: 100%; }
+  .app .lq-tools .seg { width: 100%; }
+  .app .lq-tools button { flex: 1 1 0; padding-inline: 6px; }
+  .app .lq-shapes svg { width: 28px; height: 12px; }
+  .app .lq-row, .app .lq-row.out { grid-template-columns: minmax(0, 1fr); }
+ :root .app[data-tab="pool"] .pl-deal b { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { .app .ev-card { transition: none; } .app .ev-card:hover { transform: none; } }

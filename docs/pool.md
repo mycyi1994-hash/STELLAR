@@ -38,7 +38,7 @@ Elsewhere in Orbit7 no price is the stricter answer: the vault fills no order an
 ## In the app
 
 - **Trade.** The ticket asks the vault and the pool for the same order. When the pool can fill it, the ticket offers the choice (Instant, or Index price) and starts on the pool whenever the vault cannot fill now or the pool gives at least as much (`web/src/route.ts`). A swap is refused if it would give half a percent less than quoted.
-- **Earn.** The pool's page draws every bin as a block and lays a deposit out over them: evenly over 2% each side, or in Pro by shape (spot, curve, bid-ask) and reach, with single blocks turned on and off by a click or a drag on the chart (`web/src/bins.ts`).
+- **Earn.** The pool's page is the grid a deposit is stacked on, as wide as the page: a column of ten blocks for every bin, dollars under the price and sMAG7 over it, with what the pool holds there already as the darker of the empty blocks. Press a block to fill its column to it, drag to draw across the columns, or start from a shape (spot, curve, bid-ask) and a reach (1, 2 or 3% each side). A column's height is its bin's part of what goes to its side (`web/src/bins.ts`, `web/src/BlockGrid.tsx`). Taking out shows one's own liquidity on the same grid.
 - **Portfolio.** Liquidity in the bins is a row of the account's value, and swaps and liquidity moves are lines of its activity.
 
 ## On testnet
