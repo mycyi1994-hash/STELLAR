@@ -2,7 +2,7 @@
 // is the grid one stacks it on: a column of blocks a bin, over what the pool holds there already.
 // Three shapes and three ranges to start from. Everything shown is read from the pool contract.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { FingerprintPattern, LoaderCircle, Minus, Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, FingerprintPattern, LoaderCircle, Minus, Plus } from "lucide-react";
 import deployed from "../../deployments/pool-testnet.json";
 import { BINPOOL } from "./chain";
 import type { Account } from "./account";
@@ -10,11 +10,14 @@ import { Holdings, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chai
 import { LEVELS, Shape, blocksFrom, fitBlocks, layoutBlocks } from "./bins";
 import { BlockGrid } from "./BlockGrid";
 import { EarnHead } from "./EarnNav";
-import { Toast, useNarrow } from "./lib";
+import { Facts } from "./Facts";
+import { type Swap, readSwaps } from "./chain";
+import { Toast, age, useNarrow } from "./lib";
 
 const STEP = deployed.config.bin_step_bps / 10_000;
-/** What the pool keeps of a swap. */
+/** What the pool keeps of a swap: while the guard has a price, and while it has none. */
 export const POOL_FEE = `${(deployed.config.fee_bps / 100).toFixed(2)}%`;
+export const CLOSED_FEE = `${(deployed.config.closed_fee_bps / 100).toFixed(2)}%`;
 /** Bins read each side of the active one. */
 const VIEW = 30;
 /** The most bins one deposit or withdrawal names (the contract's limit is 64). */
@@ -54,6 +57,16 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
     const t = setInterval(load, 15_000);
     return () => clearInterval(t);
   }, [load]);
+
+  // The pool's trades over the last day; null until read, and when the read fails.
+  const [swaps, setSwaps] = useState<Swap[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const read = () => readSwaps().then((x) => { if (live) setSwaps(x); }, (e) => console.warn("swaps read failed:", explainError(e)));
+    void read();
+    const t = setInterval(read, 60_000);
+    return () => { live = false; clearInterval(t); };
+  }, []);
 
   const [out, setOut] = useState(false);
   // The deposit's shape as columns of blocks, `reach` bins a side; `shape` names the preset it still
@@ -141,11 +154,43 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
   );
 
   const tall = narrow ? 340 : 480;
+  const now = Math.floor(Date.now() / 1000);
+  const tvl = r ? (r.info.x * r.info.price) / SCALE + r.info.y : null;
+  const volume = swaps?.reduce((a, x) => a + x.usd, 0n) ?? null;
+  const fees = swaps?.reduce((a, x) => a + x.fee, 0n) ?? null;
+  const cents = (v: bigint) => (v > 0n && v < 100_000n ? "<$0.01" : usd7(v));
+  const price = r ? dollars(r.info.price) : 0;
+  const [low, high] = [price * (1 + STEP) ** -reach, price * (1 + STEP) ** reach];
+  const total = r ? (x * r.info.price) / SCALE + y : 0n;
+  // What one column is: its bin's price, what is in it, and what is or would be one's own.
+  const tip = (i: number) => {
+    if (!r) return null;
+    const id = i < reach ? r.info.active - (reach - i) : r.info.active + 1 + (i - reach);
+    const bin = r.bins.find((b) => b.id === id), own = r.mine.find((b) => b.id === id), add = offers.find((o) => o.id === id);
+    const at = bin?.price ?? r.info.price;
+    return (
+      <>
+        <b>${dollars(at).toFixed(2)}</b>
+        <dl>
+          <div><dt>In the pool</dt><dd>{cents(bin ? worth(bin, at) : 0n)}</dd></div>
+          {own && <div><dt>Yours</dt><dd>{cents(worth(own, at))}</dd></div>}
+          {add && <div><dt>You add</dt><dd>{cents(worth(add, at))}</dd></div>}
+        </dl>
+      </>
+    );
+  };
   return (
     <div className="lq">
       <EarnHead title="sMAG7 / USDC pool">
         {held.length > 0 && !inRange && <span className="pl-status warn"><i aria-hidden />Out of range</span>}
       </EarnHead>
+      <Facts label="The pool" of={[
+        { k: "In the pool", mark: "pool", v: tvl === null ? null : usd7(tvl, 0) },
+        { k: "Volume, 24h", v: volume === null ? null : usd7(volume, 0) },
+        { k: "Fees, 24h", v: fees === null ? null : usd7(fees) },
+        { k: "Fee yield, 24h", v: fees === null || !tvl ? null : `${((Number(fees) / Number(tvl)) * 100).toFixed(2)}%` },
+        { k: "Fee a swap", v: r ? (r.info.feed_price > 0n ? POOL_FEE : CLOSED_FEE) : null },
+      ]} />
       <section className="pl-card lq-board" aria-label={out ? "Remove liquidity" : "Add liquidity"}>
         <div className="lq-tools">
           {me && (
@@ -172,27 +217,37 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
           </div>
         </div>
         {!r ? <div className="lq-wait" style={{ height: tall }} role="status">{down ? "Testnet unreachable" : <span className="sk" />}</div>
-          : <BlockGrid levels={out ? own : levels} height={tall} pool={out ? undefined : pool} price={dollars(r.info.price)}
-              low={dollars(r.info.price) * (1 + STEP) ** -reach} high={dollars(r.info.price) * (1 + STEP) ** reach}
+          : <BlockGrid levels={out ? own : levels} height={tall} pool={out ? undefined : pool} price={price} low={low} high={high} tip={tip}
               quiet={out || x > 0n === y > 0n ? null : x > 0n ? "usd" : "tok"}
               onPaint={out ? undefined : (next) => { if (!busy) { setShape(null); setLevels(next); } }} />}
-        {!me ? <div className="onboard pl-start">{start}</div> : (
-          <div className={"lq-row" + (out ? " out" : "")}>
-            {out ? (
-              <div className="presets lq-pct">
-                {[25, 50, 100].map((p) => (
-                  <button key={p} disabled={busy || held.length === 0} aria-pressed={pct === p} className={pct === p ? "on" : ""} onClick={() => setPct(p)}>{p === 100 ? "All" : `${p}%`}</button>
-                ))}
-              </div>
-            ) : <>
-              {field("USDC", "usd", usd, setUsd, h?.usd)}
-              {field("sMAG7", "tok", tok, setTok, h?.shares)}
-            </>}
+        <div className={"lq-row" + (out ? " out" : "")}>
+          {out ? (
+            <div className="presets lq-pct">
+              {[25, 50, 100].map((p) => (
+                <button key={p} disabled={busy || held.length === 0} aria-pressed={pct === p} className={pct === p ? "on" : ""} onClick={() => setPct(p)}>{p === 100 ? "All" : `${p}%`}</button>
+              ))}
+            </div>
+          ) : <>
+            {field("USDC", "usd", usd, setUsd, h?.usd)}
+            {field("sMAG7", "tok", tok, setTok, h?.shares)}
+          </>}
+          {!me ? <div className="onboard pl-start">{start}</div> : (
             <button className="cta" disabled={busy || idle || !!error || !r} onClick={run} aria-label={error ?? (out ? "Remove liquidity" : "Add liquidity")}>
               {busy ? spin : error ?? (out ? <><Minus size={20} /> Remove</> : <><Plus size={20} /> Add liquidity</>)}
             </button>
-          </div>
-        )}
+          )}
+        </div>
+        <dl className="lq-sum">
+          {out ? <>
+            <div><dt>You get</dt><dd>{usd7((mineWorth * BigInt(pct)) / 100n)}</dd></div>
+            <div><dt>USDC</dt><dd>{usd7((mineY * BigInt(pct)) / 100n)}</dd></div>
+            <div><dt>sMAG7</dt><dd>{fmt((mineX * BigInt(pct)) / 100n, 7, 4)}</dd></div>
+          </> : <>
+            <div><dt>You add</dt><dd>{usd7(total)}</dd></div>
+            <div><dt>Range</dt><dd>{r ? `$${low.toFixed(2)} – $${high.toFixed(2)}` : "–"}</dd></div>
+            <div><dt>Bins</dt><dd>{levels.filter((v) => v > 0).length}</dd></div>
+          </>}
+        </dl>
       </section>
       {held.length > 0 && r && (
         <section className="pl-card lq-mine" aria-label="Your liquidity">
@@ -203,6 +258,26 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
             <div><dt>sMAG7</dt><dd>{fmt(mineX, 7, 4)}</dd></div>
             <div><dt>Bins</dt><dd>{held.length}</dd></div>
           </dl>
+        </section>
+      )}
+      {/* after the pool's own read, which says whether one's liquidity stands above it */}
+      {r && swaps && swaps.length > 0 && (
+        <section className="pl-card lq-swaps" aria-label="Swaps">
+          <h2>Swaps</h2>
+          <ul>
+            {swaps.slice(0, 8).map((x) => (
+              <li key={x.id}>
+                <a href={txUrl(x.tx)} target="_blank" rel="noreferrer">
+                  <i className={x.buy ? "buy" : "sell"} aria-hidden>{x.buy ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</i>
+                  <b>{x.buy ? "Buy" : "Sell"}</b>
+                  <span>{fmt(x.shares, 7, 4)} sMAG7</span>
+                  <span>{x.shares > 0n ? `$${(Number(x.usd) / Number(x.shares)).toFixed(2)}` : "–"}</span>
+                  <b>{usd7(x.usd)}</b>
+                  <span>{age(Math.max(0, now - x.at))} ago</span>
+                </a>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aprText, borrowApr, bundle, byDay, nyClock, nyDay, parseShape, pctOf, pnl, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
+import { aprText, borrowApr, rateAt, used, bundle, byDay, nyClock, nyDay, parseShape, pctOf, pnl, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
 
 const D = 10_000_000n;
 const NAV = 10_000_000_000n; // $100.00, 8 decimals
@@ -234,4 +234,19 @@ test("sMAG7's return counts sMAG7's own trades, not another token's", () => {
   assert.equal(pnl({ items: [fill(100n * D), sent()], complete: true, since: 0 }, held, nav), null);
   // A log that does not reach the first trade says nothing.
   assert.equal(pnl({ items: [fill(100n * D)], complete: false, since: 0 }, held, nav), null);
+});
+
+test("the rate at any use is the reserve's own curve, and the rate now is that curve at the use now", () => {
+  const config = { util: 8_000_000, r_base: 5_000, r_one: 400_000, r_two: 2_000_000, r_three: 10_000_000 };
+  const R12 = 1_000_000_000_000n;
+  const at = (debt) => ({ config, data: { b_rate: R12, d_rate: R12, b_supply: 1_000n, d_supply: debt, ir_mod: 10_000_000n } });
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-12, `${a} is not ${b}`);
+  near(rateAt(at(0n), 0), 0.0005);
+  near(rateAt(at(0n), 0.8), 0.0405);
+  near(rateAt(at(0n), 0.95), 0.2405);
+  near(rateAt(at(0n), 1), 1.2405);
+  assert.equal(used(at(400n)), 0.4);
+  assert.equal(borrowApr(at(400n)), rateAt(at(400n), 0.4));
+  assert.equal(used(at(2_000n)), 1);
+  assert.equal(used({ ...at(0n), data: { ...at(0n).data, b_supply: 0n } }), 0);
 });

@@ -1,51 +1,26 @@
-// Earn's first page: the three ways to earn, as three equal cards. A card says what goes in, what it
-// earns and what of it is one's own, and opens its page. The vaults, one a token, are one card: the
-// token is chosen on the vault's page.
+// Earn's first page: the two ways to earn, as two equal cards. A card says what goes in, what it earns
+// and what of it is one's own, and opens its page. The vaults that pay each token's holders are not
+// among them: a deposit there loses when the token rises, which nobody who came to buy it wants. One
+// made earlier is withdrawn from the Portfolio, on that vault's page (ProductVault, pool.tsx).
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { CircleDollarSign } from "lucide-react";
 import { LEVELS, blocksFrom } from "./bins";
 import { CASH, useLent } from "./lend";
-import { POOL_FEE } from "./liquidity";
+import { CLOSED_FEE, POOL_FEE } from "./liquidity";
 import { aprText } from "./portfolioModel";
 import type { Account } from "./account";
-import { DEPLOY, Holdings, Market, explainError, readHoldings, reader, usd7 } from "./chain";
+import { Holdings, Market, explainError, readHoldings, usd7 } from "./chain";
 import type { Toast } from "./lib";
 import { PoolTab, VaultWait } from "./pool";
-import { PRODUCTS, type Product } from "./products";
+import type { Product } from "./products";
 import { trading, useProductMarket } from "./productTrade";
-import { Logo } from "./viz";
 
 /** sMAG7's vault's page key, beside the products' own. */
 export const MAIN_KEY = "MAG7";
-const VAULT_FEE = `${(DEPLOY.config.fee_bps / 100).toFixed(2)}%`;
 /** Under a cent is not a deposit: an emptied one leaves slivers. */
 const DUST = 100_000n;
 
-/** The account's part of each product's vault, by page key, read every thirty seconds. */
-function useVaultParts(address: string | undefined): Record<string, bigint> {
-  const [got, setGot] = useState<{ address: string; mine: Record<string, bigint> } | null>(null);
-  useEffect(() => {
-    if (!address) return;
-    let live = true;
-    const load = async () => {
-      const all = await Promise.all(PRODUCTS.map(async (p) => {
-        try {
-          return [p.key, (await (await reader(p.vault)).lp_value({ who: address })).result as bigint] as const;
-        } catch (e) {
-          console.warn(`${p.symbol} vault read failed:`, explainError(e));
-          return null;
-        }
-      }));
-      if (live) setGot((was) => ({ address, mine: { ...(was?.address === address ? was.mine : {}), ...Object.fromEntries(all.filter((x) => !!x)) } }));
-    };
-    void load();
-    const t = setInterval(load, 30_000);
-    return () => { live = false; clearInterval(t); };
-  }, [address]);
-  return got && got.address === address ? got.mine : {};
-}
-
-/* ---------- the three drawings ---------- */
+/* ---------- the drawings ---------- */
 /** Dollars that grow: three stacks of coins, each taller than the last. */
 function LendArt() {
   return (
@@ -68,16 +43,6 @@ function LiquidityArt() {
     </svg>
   );
 }
-/** The tokens whose trades a vault takes the other side of. */
-function VaultArt() {
-  return (
-    <span className="ev-logos" aria-hidden>
-      <img alt="" src="./smag7.svg" width={72} height={72} />
-      {["NVDA", "AAPL", "TSLA", "MSFT", "GOOGL", "AMZN"].map((x) => <Logo key={x} sym={x} size={38} />)}
-    </span>
-  );
-}
-
 const Usdc = () => <span className="logo" style={{ width: 26, height: 26 }}><CircleDollarSign size={16} /></span>;
 
 /** One way to earn. All of the card is the way in; the button is where the eye looks for it. */
@@ -96,19 +61,13 @@ function Way({ href, art, name, goes, coin, earns, per, mine }: { href: string; 
 
 export function EarnHub({ m, h, me }: { /** sMAG7's market; null until its first read. */ m: Market | null; h: Holdings | null; me: Account | null }) {
   const { lent } = useLent(me?.address);
-  const parts = useVaultParts(me?.address);
   const bins = h?.bins && m ? (h.bins.x * m.nav.nav) / 100_000_000n + h.bins.y : null;
-  const main = h?.lpValue ?? 0n;
-  const vaults = Object.values(parts).reduce((a, b) => a + b, main);
-  // The card opens the vault one has a deposit in; with none, sMAG7's.
-  const at = main >= DUST ? MAIN_KEY : PRODUCTS.find((p) => (parts[p.key] ?? 0n) >= DUST)?.key ?? MAIN_KEY;
   return (
     <div className="eh">
       <header className="pl-head"><h1>Earn</h1></header>
       <div className="ev">
         {CASH && <Way href="#pool/lend" art={<LendArt />} name="Lend" goes="USDC" coin={<Usdc />} earns={lent ? aprText(lent.apr) : <span className="sk" />} per="a year" mine={lent?.mine} />}
-        <Way href="#pool/liquidity" art={<LiquidityArt />} name="Liquidity" goes="sMAG7 + USDC" coin={<span className="eh-pair"><img alt="" width={26} height={26} src="./smag7.svg" /><Usdc /></span>} earns={POOL_FEE} per="a swap" mine={bins} />
-        <Way href={`#pool/vault/${at}`} art={<VaultArt />} name="Vault" goes="USDC" coin={<Usdc />} earns={VAULT_FEE} per="a trade" mine={vaults} />
+        <Way href="#pool/liquidity" art={<LiquidityArt />} name="Liquidity" goes="sMAG7 + USDC" coin={<span className="eh-pair"><img alt="" width={26} height={26} src="./smag7.svg" /><Usdc /></span>} earns={m ? (m.nav.live ? POOL_FEE : CLOSED_FEE) : <span className="sk" />} per="a swap" mine={bins} />
       </div>
     </div>
   );

@@ -4,39 +4,24 @@
 // last reading (marked with its time) or "—" while the network is down.
 import { isClosed, nyTime, reopening } from "./marketStatus";
 import { ReactNode, useEffect, useState } from "react";
-import { FingerprintPattern, LoaderCircle, Minus, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { FingerprintPattern, LoaderCircle, Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { saved, type Account } from "./account";
-import { BUY_DEFAULT, BUY_PRESETS } from "./buyPreset";
 import { DEPLOY, Holdings, Market, Pool, explainError, fmt, parse7, txUrl, usd7 } from "./chain";
 import { EarnHead } from "./EarnNav";
 import { FreeCard } from "./FreeCard";
-import { PRODUCTS } from "./products";
-import { Badge } from "./viz";
 import { CAP_BPS, Toast, pctText } from "./lib";
-import { exitLimit, lpDeposit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
+import { exitLimit, lpWithdraw, sharePrice, tradeFees } from "./poolLimits";
 
 const FEE_BPS = DEPLOY.config.fee_bps;
-const FEE = `${(FEE_BPS / 100).toFixed(2)}%`;
 const cents = (v: bigint) => (v > 0n && v < 100_000n ? "<$0.01" : usd7(v));
 
 type Status = { cls: string; text: string };
-/** The page title, shared by the live, loading and offline pages, over the tokens one can choose
- * among: each has a vault of its own. The pill is a status, not a link. */
+/** The page title, shared by the live, loading and offline pages. The pill is a status, not a link. */
 function PoolHead({ status, symbol = "sMAG7" }: { status: Status | null; symbol?: string }) {
   return (
-    <>
-      <EarnHead title={`${symbol} vault`}>
-        {status && status.cls !== "ok" && <span className={`pl-status ${status.cls}`} role="status"><i aria-hidden />{status.text}</span>}
-      </EarnHead>
-      <nav className="pl-pick" aria-label="Vaults">
-        {[{ key: "MAG7", symbol: "sMAG7" }, ...PRODUCTS].map((x) => (
-          <a key={x.key} href={`#pool/vault/${x.key}`} className={x.symbol === symbol ? "on" : ""} aria-current={x.symbol === symbol ? "page" : undefined}>
-            {x.key === "MAG7" ? <img alt="" width={30} height={30} src="./smag7.svg" /> : <Badge sym={x.key} size={30} />}
-            <span>{x.symbol.slice(1)}</span>
-          </a>
-        ))}
-      </nav>
-    </>
+    <EarnHead title={`${symbol} vault`} back="Portfolio">
+      {status && status.cls !== "ok" && <span className={`pl-status ${status.cls}`} role="status"><i aria-hidden />{status.text}</span>}
+    </EarnHead>
   );
 }
 
@@ -80,8 +65,8 @@ function loadSnap(): { t: number; s: Snap } | null {
   }
 }
 
-/** The main column: what a deposit earns, how one has done, what it loses on, and how much of the
- * vault can be taken out now. `s` null: loading (a placeholder) when `loading`, otherwise "—". */
+/** The main column: how a deposit has done, which way it loses, and how much of the vault can be
+ * taken out now. `s` null: loading (a placeholder) when `loading`, otherwise "—". */
 function PoolBody({ s, loading = false, stale = false, symbol = "sMAG7" }: { s: Snap | null; loading?: boolean; stale?: boolean; symbol?: string }) {
   const v = (x: string | null) => (loading ? <span className="sk sk-num" /> : x ?? "—");
   const pool = s?.pool;
@@ -93,10 +78,6 @@ function PoolBody({ s, loading = false, stale = false, symbol = "sMAG7" }: { s: 
   return (
     <>
       <section className="pl-card pl-deal" aria-label="What a deposit does">
-        <div>
-          <h2 className="pl-title">Earns a trade</h2>
-          <b>{FEE}</b>
-        </div>
         <div className="pl-price">
           <h2 className="pl-title">Return so far</h2>
           <b className={tone}>{v(chg === null ? null : pctText(chg))}</b>
@@ -128,8 +109,8 @@ export function PoolTab(p: { m: Market; me: Account | null; h: Holdings | null; 
         <PoolBody s={s} symbol={symbol} />
       </section>
       <aside className="side pl-side">{me && !h ? <div className={`card pl-panel pl-loading${hasLp(symbol) ? " has" : ""}`} role="status" aria-label="Reading balances"><span className="sk sk-big" /><span className="sk" /><span className="sk" /></div> : me && h ? <YourShare m={m} me={me} h={h} now={now} refresh={refresh} toast={toast} onChange={onChange} symbol={symbol ?? "sMAG7"} /> : (
-        <section className="card onboard pl-panel pl-start" aria-label="Provide liquidity">
-          <h2>Deposit USDC</h2>
+        <section className="card onboard pl-panel pl-start" aria-label="Withdraw">
+          <h2>Withdraw USDC</h2>
           {start}
         </section>
       )}</aside>
@@ -193,9 +174,9 @@ export function PoolSkeleton({ slow = false }: { slow?: boolean }) {
   );
 }
 
+/** Taking one's dollars out of the vault. The app takes no new deposits (the contract still does). */
 function YourShare({ m, me, h, now, refresh, toast, onChange, symbol }: { m: Market; me: Account; h: Holdings; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; onChange: () => void; symbol: string }) {
-  const [amt, setAmt] = useState(String(BUY_DEFAULT));
-  const [out, setOut] = useState(false);
+  const [amt, setAmt] = useState("");
   useEffect(() => { try { if (h.lp > 0n) localStorage.setItem(`${HAS_LP}:${symbol}`, "1"); else localStorage.removeItem(`${HAS_LP}:${symbol}`); } catch { /* storage blocked */ } }, [h.lp, symbol]);
   const [busy, setBusy] = useState<string | null>(null);
   const pool = m.pool;
@@ -203,21 +184,18 @@ function YourShare({ m, me, h, now, refresh, toast, onChange, symbol }: { m: Mar
   const shown = grouped(amt);
   const lpShares = h.lpValue > 0n ? (h.lp * v) / h.lpValue : 0n;
   const limit = exitLimit(pool, h, CAP_BPS);
-  const available = out ? limit : h.usd;
-  const dep = lpDeposit(pool, h.lp, v, FEE_BPS);
   const wd = lpWithdraw(pool, h.lp, lpShares, FEE_BPS);
   // Why the button cannot run now, said on the button; the amount and its preview still work.
   // "Opens Sun 20:00 New York (in 22h 44m)": the app's one reopening format, all of it visible
   const opens = reopening(m.nav.next_open, now);
-  const block = out && h.lp === 0n ? "Nothing to withdraw" : !m.nav.live ? (isClosed(m.nav) ? (opens ? `Opens ${opens}` : "Market closed") : "Waiting for a price") :
-    !out && pool.paused ? "Deposits paused" :
+  const block = h.lp === 0n ? "Nothing to withdraw" : !m.nav.live ? (isClosed(m.nav) ? (opens ? `Opens ${opens}` : "Market closed") : "Waiting for a price") :
     pool.lp_supply > 0n && pool.lp_equity <= 0n ? "The pool has no value left" :
-    out && limit === 0n ? "Withdrawals would pass the limit" : null;
-  const none = out && h.lp === 0n;
+    limit === 0n ? "Withdrawals would pass the limit" : null;
+  const none = h.lp === 0n;
   // The same words and the same plain line as Market's ticket ("Not enough cash"); the button repeats it.
-  const error = none || v === 0n ? null : v > available ?
-    (!out ? "Not enough cash" : limit < h.lpValue ? "Over the withdrawal limit" : "More than you hold") :
-    out && lpShares === 0n ? "Too little" : null;
+  const error = none || v === 0n ? null : v > limit ?
+    (limit < h.lpValue ? "Over the withdrawal limit" : "More than you hold") :
+    lpShares === 0n ? "Too little" : null;
   const run = async (label: string, build: Parameters<Account["send"]>[0], ok: string) => {
     setBusy(label);
     try {
@@ -233,25 +211,18 @@ function YourShare({ m, me, h, now, refresh, toast, onChange, symbol }: { m: Mar
     }
   };
   const spin = me.kind === "passkey" ? <FingerprintPattern className="pulse-ico" size={22} /> : <LoaderCircle className="spin-ico" size={22} />;
-  const rows = v === 0n || error ? [] : out
-    ? [{ k: "You get", v: usd7(wd.usd) }, { k: "Yours after", v: usd7(wd.after) }, { k: "Fee", v: cents(wd.fee) }]
-    : [{ k: h.lp > 0n ? "Yours after" : "Yours", v: usd7(dep.after) }, { k: "Fee", v: cents(dep.fee) }];
+  const rows = v === 0n || error ? [] : [{ k: "You get", v: usd7(wd.usd) }, { k: "Yours after", v: usd7(wd.after) }, { k: "Fee", v: cents(wd.fee) }];
   const disabled = !!busy || !!block || !!error || v === 0n;
   return (
     <section className="card share pl-panel" aria-labelledby="pl-h-panel">
-      <h2 className="pl-vh" id="pl-h-panel">Deposit or withdraw</h2>
+      <h2 className="pl-vh" id="pl-h-panel">Withdraw</h2>
       {/* what is one's own in the vault, in dollars (none yet: no line) */}
       {h.lp > 0n && <section className="pl-pos" aria-label="In pool">
         <b>{usd7(h.lpValue)}</b>
       </section>}
-      <div className="seg" role="group" aria-label="Pool action">
-        {["Deposit", "Withdraw"].map((label, i) =>
-          <button key={label} disabled={!!busy} aria-pressed={out === !!i} className={out === !!i ? "on" : ""}
-            onClick={() => { if (out !== !!i) { setOut(!!i); setAmt(i ? "" : String(BUY_DEFAULT)); } }}>{label}</button>)}
-      </div>
       <div className="pl-field">
         <div className="pl-field-top">
-          {!out ? <span>Cash <b>{usd7(available)}</b></span> : h.lp > 0n && limit < h.lpValue && <span>Locked <b>{usd7(h.lpValue - toCents(limit))}</b></span>}
+          {h.lp > 0n && limit < h.lpValue && <span>Locked <b>{usd7(h.lpValue - toCents(limit))}</b></span>}
         </div>
         <label className={`amount${shown.length > 8 ? " long" : ""}`}>
           <span>$</span>
@@ -260,12 +231,10 @@ function YourShare({ m, me, h, now, refresh, toast, onChange, symbol }: { m: Mar
             onChange={(e) => { const s = e.target.value.replace(/[,\s$]/g, ""); if (/^\d{0,12}(\.\d{0,7})?$/.test(s)) setAmt(s); }} />
         </label>
         <div className="presets">
-          {!out ? BUY_PRESETS.map((d) => (
-            <button key={d} disabled={!!busy || BigInt(d) * 10_000_000n > h.usd} aria-pressed={amt === String(d)} onClick={() => setAmt(String(d))}>${d}</button>
-          )) : [25, 50, 100].map(pct => (
-            <button key={pct} disabled={!!busy || available === 0n}
-              aria-pressed={v > 0n && v === toCents(available * BigInt(pct) / 100n)}
-              onClick={() => setAmt(fmt(toCents(available * BigInt(pct) / 100n), 7, 2).replace(/,/g, ""))}>
+          {[25, 50, 100].map(pct => (
+            <button key={pct} disabled={!!busy || limit === 0n}
+              aria-pressed={v > 0n && v === toCents(limit * BigInt(pct) / 100n)}
+              onClick={() => setAmt(fmt(toCents(limit * BigInt(pct) / 100n), 7, 2).replace(/,/g, ""))}>
               {pct === 100 ? "Max" : pct + "%"}
             </button>
           ))}
@@ -273,18 +242,12 @@ function YourShare({ m, me, h, now, refresh, toast, onChange, symbol }: { m: Mar
       </div>
       <div id="pool-info" className={`pool-info${error ? " is-block" : ""}`} role="status">
         {error ? <p className="pl-err">{error}</p> : rows.map((r) => (
-          <div key={r.k} className="pool-available"><span>{r.k}</span><b>{r.v}</b></div>
+          <div key={r.k} className="pool-limit"><span>{r.k}</span><b>{r.v}</b></div>
         ))}
       </div>
-      {out ? (
-        <button className="cta" disabled={disabled} onClick={() => run("out", (w) => w.vault.lp_withdraw({ user: me.address, lp_shares: lpShares }), "Withdrawn")} aria-label={block ?? error ?? "Withdraw from pool"}>
-          {busy ? spin : block ?? error ?? <><Minus size={20} /> Withdraw</>}
-        </button>
-      ) : (
-        <button className="cta" disabled={disabled} onClick={() => run("add", (w) => w.vault.lp_deposit({ user: me.address, usd_in: v }), "Added")} aria-label={block ?? error ?? "Deposit into pool"}>
-          {busy ? spin : block ?? error ?? <><Plus size={20} /> Deposit</>}
-        </button>
-      )}
+      <button className="cta" disabled={disabled} onClick={() => run("out", (w) => w.vault.lp_withdraw({ user: me.address, lp_shares: lpShares }), "Withdrawn")} aria-label={block ?? error ?? "Withdraw"}>
+        {busy ? spin : block ?? error ?? <><Minus size={20} /> Withdraw</>}
+      </button>
     </section>
   );
 }

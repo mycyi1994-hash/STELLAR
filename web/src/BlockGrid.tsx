@@ -3,10 +3,10 @@
 // to take it off), drag across the columns to paint, drag under the grid to empty them, or use the
 // arrow keys on a column. A column's height is its bin's part of the deposit on its side. What is in
 // the pool already is the darker of the empty blocks, so one sees where the others are while drawing.
-import { KeyboardEvent, PointerEvent, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { KeyboardEvent, PointerEvent, ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { LEVELS } from "./bins";
 
-export function BlockGrid({ levels, price, low, high, height, pool, quiet, onPaint }: {
+export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, onPaint }: {
   /** Blocks per column, lowest price first: half the columns below the price, half above. */
   levels: number[];
   /** The active bin's price and the prices at the two ends, in dollars. */
@@ -17,6 +17,8 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, onPai
   pool?: number[];
   /** A side that takes nothing now: its blocks stand back. */
   quiet?: "usd" | "tok" | null;
+  /** What a column is, said over it while it is pointed at or focused. */
+  tip?: (column: number) => ReactNode;
   /** Without it the grid is a picture: nothing on it can be pressed. */
   onPaint?: (next: number[]) => void;
 }) {
@@ -37,6 +39,8 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, onPai
   // Where the stroke last was, so a fast drag fills the columns it passed over.
   const stroke = useRef<{ index: number; level: number } | null>(null);
   const count = levels.length, half = count / 2;
+  const [hover, setHover] = useState<number | null>(null);
+  const told = hover !== null && hover < count ? hover : null;
   const [at0, setFocus] = useState(half - 1);
   const focus = Math.min(at0, count - 1);
   const H = height, gap = 14, top = 38, bottom = H - 28, row = (bottom - top) / LEVELS;
@@ -88,11 +92,15 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, onPai
   const total = (from: number, to: number) => levels.slice(from, to).reduce((a, b) => a + b, 0);
   const draw = onPaint && {
     onPointerDown: (e: PointerEvent<SVGSVGElement>) => { if (e.button !== 0) return; stroke.current = null; e.currentTarget.setPointerCapture(e.pointerId); paint(e, true); },
-    onPointerMove: (e: PointerEvent<SVGSVGElement>) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) paint(e, false); },
     onPointerUp: end, onPointerCancel: end,
   };
+  // The price at a point of the foot, from 0 to 1: bins are even steps of a percent, so it is geometric.
+  const priceAt = (f: number) => low * (high / low) ** f;
   return (
-    <svg ref={svg} className={"lq-grid" + (onPaint ? "" : " still")} viewBox={`0 0 ${W} ${H}`} style={{ height: H }} role="group" aria-labelledby={`${id}-t`} {...draw}>
+    <div className="lq-stage">
+    {tip && told !== null && <div className="lq-tip" style={{ left: Math.max(96, Math.min(W - 96, left(told) + pitch / 2)) }}>{tip(told)}</div>}
+    <svg ref={svg} className={"lq-grid" + (onPaint ? "" : " still")} viewBox={`0 0 ${W} ${H}`} style={{ height: H }} role="group" aria-labelledby={`${id}-t`} {...draw}
+      onPointerMove={(e) => { setHover(at(e)?.index ?? null); if (onPaint && e.currentTarget.hasPointerCapture(e.pointerId)) paint(e, false); }} onPointerLeave={() => setHover(null)}>
       <title id={`${id}-t`}>{onPaint ? "Your shape, a column of blocks for every bin: press or drag to draw, or use the arrow keys on a column" : "Your liquidity, a column of blocks for every bin"}</title>
       {levels.map((level, i) => {
         const below = i < half;
@@ -110,7 +118,7 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, onPai
               tabIndex={i === focus ? 0 : -1} role="slider" aria-valuemin={0} aria-valuemax={LEVELS} aria-valuenow={level}
               aria-valuetext={`${level} of ${LEVELS} blocks${side > 0 ? `, ${Math.round((level / side) * 100)}% of the ${below ? "dollars" : "tokens"}` : ""}`}
               aria-label={`Bin ${below ? half - i : i - half + 1} ${below ? "below" : "above"} the price`}
-              onFocus={() => setFocus(i)} onKeyDown={(e) => key(e, i)} />}
+              onFocus={(e) => { setFocus(i); if (e.currentTarget.matches(":focus-visible")) setHover(i); }} onBlur={() => setHover(null)} onKeyDown={(e) => key(e, i)} />}
           </g>
         );
       })}
@@ -119,8 +127,8 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, onPai
         <rect x={priceX - 48} y={1} width={96} height={28} rx={14} />
         <text x={priceX} y={20.5} textAnchor="middle">${price.toFixed(2)}</text>
       </g>
-      <text className="tick" x={0} y={H - 6}>${low.toFixed(2)}</text>
-      <text className="tick" x={W} y={H - 6} textAnchor="end">${high.toFixed(2)}</text>
+      {(W < 520 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((f) => <text key={f} className="tick" x={f * W} y={H - 6} textAnchor={f === 0 ? "start" : f === 1 ? "end" : "middle"}>${priceAt(f).toFixed(2)}</text>)}
     </svg>
+    </div>
   );
 }

@@ -267,6 +267,36 @@ const EVENTS_FROM = (deploy as { eventsFrom?: number }).eventsFrom ?? 0;
 const CHUNK = 10_000;
 const sym = (s: string) => nativeToScVal(s, { type: "symbol" }).toXDR("base64");
 
+/** A swap in the sMAG7 / USDC pool: its dollars and sMAG7, and what the bins kept of it in dollars (7 decimals). */
+export type Swap = { id: string; at: number; tx: string; buy: boolean; usd: bigint; shares: bigint; fee: bigint };
+/** Every swap in the pool over the last day, newest first. */
+export async function readSwaps(seconds = 86_400): Promise<Swap[]> {
+  const { latestLedger, oldestLedger } = await server.getHealth();
+  const since = Math.floor(Date.now() / 1000) - seconds;
+  // A ledger closes about every five seconds; some to spare, and the time decides.
+  const start = Math.max(oldestLedger + 1, latestLedger - Math.ceil(seconds / 4.8));
+  const filters = [{ type: "contract" as const, contractIds: [BINPOOL], topics: [[sym("swapped"), "*"]] }];
+  const all: Swap[] = [];
+  const seen = new Set<string>();
+  for (let a = start; a <= latestLedger; a += CHUNK) {
+    let r = await server.getEvents({ startLedger: a, endLedger: Math.min(a + CHUNK, latestLedger + 1), filters, limit: 200 });
+    for (;;) {
+      for (const e of r.events) {
+        const at = Math.floor(Date.parse(e.ledgerClosedAt) / 1000);
+        if (seen.has(e.id) || at < since) continue;
+        seen.add(e.id);
+        const d = scValToNative(e.value) as { buy: boolean; amount_in: bigint; out: bigint; fee: bigint };
+        // The fee is taken from what came in; a sale's is sMAG7, worth what the rest of it was sold for.
+        const net = d.amount_in - d.fee;
+        all.push({ id: e.id, at, tx: e.txHash, buy: d.buy, usd: d.buy ? d.amount_in : d.out, shares: d.buy ? d.out : d.amount_in, fee: d.buy ? d.fee : net > 0n ? (d.fee * d.out) / net : 0n });
+      }
+      if (r.events.length < 200) break;
+      r = await server.getEvents({ cursor: r.cursor, filters, limit: 200 });
+    }
+  }
+  return all.sort((a, b) => b.at - a.at);
+}
+
 /**
  * Everything this address did with Orbit7 that the RPC still keeps (testnet keeps about 7 days),
  * newest first. `since` is when the searched ledgers begin.

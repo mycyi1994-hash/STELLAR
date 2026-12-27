@@ -294,11 +294,18 @@ export type BlendReserve = {
  * and repay, so it is a rate "now", not a promise.
  */
 export function borrowApr(r: BlendReserve): number {
-  const S7 = 1e7;
+  return rateAt(r, used(r));
+}
+/** The part of what is supplied that is borrowed, 0 to 1. */
+export function used(r: BlendReserve): number {
   const R12 = 1_000_000_000_000n;
   const debt = Number((r.data.d_supply * r.data.d_rate) / R12);
   const supply = Number((r.data.b_supply * r.data.b_rate) / R12);
-  const util = debt <= 0 ? 0 : supply <= debt ? 1 : debt / supply;
+  return debt <= 0 ? 0 : supply <= debt ? 1 : debt / supply;
+}
+/** What a borrower would pay a year with `util` of the pool borrowed, by the same curve. */
+export function rateAt(r: Pick<BlendReserve, "config"> & { data: Pick<BlendReserve["data"], "ir_mod"> }, util: number): number {
+  const S7 = 1e7;
   const c = r.config;
   const target = c.util / S7;
   const mod = Number(r.data.ir_mod) / S7;
