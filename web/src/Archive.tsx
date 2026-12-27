@@ -1,13 +1,13 @@
 // The Market tab while the testnet cannot be read: the same price card and holdings list as the
 // live page, drawn from the last stored prices and marked read-only with their timestamp.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight, RefreshCw, Server, SlidersHorizontal } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, RefreshCw, Server, SlidersHorizontal } from "lucide-react";
 import { Badge, Chart, TimeScale, Spark, type Pt } from "./viz";
 import { money, nyTime, pctText, RANGES, rangePoints, useNarrow, type History, type Range } from "./lib";
 import { NAMES } from "./chain";
 import { holdKind } from "./chartTime";
 import { IndexName, SkipToTrade } from "./MarketIntro";
-import { BASKETS, basketFor } from "./products";
+import { basketFor } from "./products";
 import { MY } from "./mine";
 import { chartHeight, openStock, stockInHash, useStockRoute } from "./market";
 
@@ -69,7 +69,7 @@ export function Archive({
     );
   const end = h.t0 + h.step * (h.n - 1);
   const time = asOf(end);
-  // The index's own page (no stock, no basket open): its list is "Inside sMAG7", with shares.
+  // The index's own page (no stock, no basket open): its list is "Inside Magnificent 7", with shares.
   const inIndex = !symbol;
   // The first read is on its way: what it will fill has its place. Unreachable: nothing waits.
   const waiting = !error || slow;
@@ -85,7 +85,6 @@ export function Archive({
         <section className="mk-hero mk-archive" aria-label="Price" aria-busy={waiting}>
           <div className="phead">
             <div className="mk-id asset-detail">
-              <button className="mk-back" onClick={() => openStock(null, pickStock)} aria-label="Back to sMAG7" title="Back to sMAG7"><ArrowLeft size={19} /></button>
               <Badge sym={basket.key} size={44} />
               <span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>
             </div>
@@ -120,32 +119,9 @@ export function Archive({
         )}
       </div>
       {children}
-      {!symbol && waiting && (
-        <section className="mk-sec stocks-wrap" aria-label="Baskets" aria-busy="true">
-          <div className="mk-sec-head">
-            <h2>Baskets</h2>
-          </div>
-          <div className="stocks">
-            {BASKETS.map((b) => (
-              <button key={b.key} data-sym={b.key} className="stock basket" onClick={() => openStock(b.key, pickStock)} aria-label={`${b.title}, ${b.symbol}`}>
-                <Badge sym={b.key} size={40} />
-                <span className="stock-id"><b>{b.symbol}</b></span>
-                <span className="spark" />
-                <span className="stock-px"><b><span className="sk" /></b><small aria-hidden>&nbsp;</small></span>
-              </button>
-            ))}
-            <button className="stock basket mine" disabled aria-hidden>
-              <span className="logo add" style={{ width: 40, height: 40 }}>&nbsp;</span>
-              <span className="stock-id"><b><span className="sk" /></b></span>
-              <span />
-              <span className="stock-px"><ChevronRight size={20} style={{ visibility: "hidden" }} /></span>
-            </button>
-          </div>
-        </section>
-      )}
-      <section className="mk-sec stocks-wrap" aria-label={basket ? `Inside ${basket.title}` : inIndex ? "Inside sMAG7" : "Stocks"}>
+      <section className="mk-sec stocks-wrap" aria-label={basket ? `Inside ${basket.title}` : inIndex ? "Inside Magnificent 7" : "Stocks"}>
         <div className="mk-sec-head">
-          <h2>{basket ? `Inside ${basket.title}` : inIndex ? "Inside sMAG7" : "Stocks"}</h2>
+          <h2>{basket ? `Inside ${basket.title}` : inIndex ? "Inside Magnificent 7" : "Stocks"}</h2>
           {/* the live list's Customize button, keeping its room */}
           {(basket || inIndex) && waiting && <button className="mk-tool" disabled aria-hidden style={{ visibility: "hidden" }}><SlidersHorizontal size={16} /> Customize</button>}
         </div>
@@ -219,7 +195,7 @@ function ArchivedPrice({
   const [hover, show] = useState<Pt | null>(null);
   const head = symbol ? (
     <div className="mk-id asset-detail">
-      <button className="mk-back" onClick={() => openStock(null, choose)} aria-label="Back to sMAG7" title="Back to sMAG7">
+      <button className="mk-back" onClick={() => openStock(null, choose)} aria-label="Back to baskets" title="Back to baskets">
         <ArrowLeft size={19} />
       </button>
       <Badge sym={symbol} size={44} />

@@ -3,7 +3,7 @@
 // much, an editor that keeps the shares adding up, and a ticket whose buy is one order on each
 // stock's vault under one signature. There is no token of the mix, so no pool to supply.
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, LoaderCircle, Pencil, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Check, LoaderCircle, Pencil, SlidersHorizontal, Trash2, X } from "lucide-react";
 import type { Account } from "./account";
 import { DEPLOY, Market, explainError, parse7, txUrl, usd7 } from "./chain";
 import { History, Range, RANGES, Toast, pctText, rangePoints, useNarrow } from "./lib";
@@ -149,17 +149,11 @@ export function MyBasket(p: {
   const worth = held?.reduce((a, x) => a + x.value, 0n) ?? 0n;
   const why = draft ? problem(draft) : null;
 
-  const back = (
-    <button className="mk-back" onClick={() => openStock(null, setFocus)} aria-label="Back to sMAG7" title="Back to sMAG7">
-      <ArrowLeft size={19} />
-    </button>
-  );
   return (
     <>
       <div className="mk-main">
         <section className="mk-hero" aria-label="Performance">
           <div className="mk-id asset-detail">
-            {back}
             {inMix.length > 0 && <Logos syms={inMix.map((c) => c.symbol)} size={44} />}
             {renaming !== null ? (
               <form className="mx-rename" onSubmit={(e) => { e.preventDefault(); void rename(); }}>

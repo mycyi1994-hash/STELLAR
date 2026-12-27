@@ -19,12 +19,15 @@ import { PriceView, Stocks, stockInHash } from "./market";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
-import { EarnHub, MAIN_KEY, ProductVault } from "./earn";
+import { EarnHub, ProductVault } from "./earn";
+import { BorrowTab } from "./borrowPage";
+import { MAIN_KEY, POOLS } from "./pools";
 import { AutoBuy, AutoBuyWait } from "./autoBuy";
 import { LendTab } from "./lend";
 import { PRODUCTS } from "./products";
 import { basketFor, productFor } from "./products";
 import { ProductTrade, useBasketMarkets, useProductMarket } from "./productTrade";
+import { BasketStrip } from "./basketStrip";
 import { MY, useMyMix } from "./mine";
 import { MyBasket } from "./myBasket";
 import { Onboard, OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
@@ -67,10 +70,12 @@ function canonRoute() {
   if (h !== `#${t}` && !/^#(market|guard)\//.test(h) && h !== "#build/loan" && earnOf(h) === "hub") history.replaceState(history.state, "", `#${t}`);
 }
 
-/** Earn's page for an address: the hub, the sMAG7 / USDC pool, or one token's vault ("vault:CLOUD3"). */
+/** Earn's page for an address: the hub, lending, borrowing, one token's pool ("liquidity:CLOUD3") or one token's vault ("vault:CLOUD3"). */
 function earnOf(hash: string): string {
-  if (hash === "#pool/liquidity") return "liquidity";
-  if (hash === "#pool/lend") return "lend";
+  if (hash === "#pool/lend" || hash === "#pool/borrow") return hash.slice(6);
+  if (hash === "#pool/liquidity") return `liquidity:${MAIN_KEY}`;
+  const l = /^#pool\/liquidity\/([a-z0-9]{1,8})$/i.exec(hash)?.[1].toUpperCase();
+  if (l && POOLS.some((p) => p.key === l)) return `liquidity:${l}`;
   const v = /^#pool\/vault\/([a-z0-9]{1,8})$/i.exec(hash)?.[1].toUpperCase();
   return v && (v === MAIN_KEY || PRODUCTS.some((p) => p.key === v)) ? `vault:${v}` : "hub";
 }
@@ -378,8 +383,9 @@ export function App() {
   const product = tab === "market" ? productFor(focus) : null;
   const basket = tab === "market" ? basketFor(focus) : null;
   const { pm, reload: reloadProduct } = useProductMarket(product);
-  const basketMarkets = useBasketMarkets(tab === "market" && !focus);
+  const basketMarkets = useBasketMarkets(tab === "market");
   const { mix: myMix } = useMyMix(me?.address);
+  const strip = <BasketStrip m={m} baskets={basket && pm ? { ...basketMarkets, [basket.key]: pm } : basketMarkets} mine={me ? myMix : null} hist={hist} range={range} now={now} focus={focus} setFocus={setFocus} offline={!m && !!mErr && !mSlow} />;
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
   // No sign-up card while a saved account is still connecting.
   const onboard = m && g && me === null ? <Onboard onDone={started} toast={setToast} /> : null;
@@ -410,16 +416,18 @@ export function App() {
       {tab === "build" && <Boundary area="build"><Suspense fallback={<Skeleton page />}><Build /></Suspense></Boundary>}
       {tab === "market" && focus === MY && myOpen && (
         <main className="view mk">
+          {strip}
           <MyBasket m={m && g ? m : null} hist={hist} range={range} setRange={setRange} now={now} me={me} cash={h?.usd} toast={setToast} start={onboard} setFocus={setFocus} onChange={refresh} />
         </main>
       )}
       {tab === "market" && !(focus === MY && myOpen) && (
         <main className="view mk" data-gate={sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "" : undefined}>
+          {strip}
           <div className="mk-main">
             {m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now} basket={basket} pm={pm}/>
               {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
-              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basket && pm ? { [basket.key]: pm } : basketMarkets} mine={me ? myMix : null}/>
+              <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basket && pm ? { [basket.key]: pm } : basketMarkets}/>
             </> : <>
               <Archive history={hist} histFailed={histFailed} range={range} setRange={setRange} retry={loadMarket} error={!!mErr || !!m} slow={mSlow} />
             </>}
@@ -446,11 +454,12 @@ export function App() {
       )}
       {earnOwn && ((m && g) || earnFirst) && (
         <main key="pool" className="view">
-          {earn === "liquidity"
-            ? <LiquidityTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
+          {earn.startsWith("liquidity:")
+            ? <LiquidityTab key={earn} at={POOLS.find((x) => x.key === earn.slice(10))!} m={m} hist={hist} now={now} log={log} me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
+            : earn === "borrow" ? <BorrowTab m={m} me={me ?? null} connecting={me === undefined} h={h} now={now} refresh={refresh} toast={setToast} start={onboard} />
             : earn === "lend" ? <LendTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
             : earn.startsWith("vault:") ? <ProductVault key={earn} product={PRODUCTS.find((x) => x.key === earn.slice(6))!} me={me ?? null} now={now} toast={setToast} start={onboard} onChange={refresh} />
-            : <EarnHub m={m} h={h} me={me ?? null} />}
+            : <EarnHub me={me ?? null} />}
         </main>
       )}
       {tab !== "build" && tab !== "market" && offline && !earnFirst && (() => {

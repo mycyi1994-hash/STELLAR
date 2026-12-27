@@ -4,7 +4,7 @@ import { ReactNode, RefObject, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, CircleDollarSign, CloudOff, FingerprintPattern, Fuel, Hourglass, Info, KeyRound, LoaderCircle, Moon, Orbit as OrbitIcon, Play, Radio, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account, Kind } from "./account";
-import { BINPOOL, DEPLOY, Fill, Holdings, Market, type Order, type PoolQuote, explainError, fmt, parse7, quoteBuy, quotePool, quoteSell, txUrl, usd7 } from "./chain";
+import { DEPLOY, Fill, Holdings, Market, type Order, type PoolQuote, explainError, fmt, parse7, quoteBuy, quotePool, quoteSell, txUrl, usd7 } from "./chain";
 import { Route, bestRoute, minOut } from "./route";
 import { useToken } from "./token";
 import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
@@ -211,7 +211,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
     const t = setTimeout(async () => {
       const amount = side === "buy" ? usdIn : sellShares;
       const [q, p] = amount > 0n
-        ? await Promise.all([(side === "buy" ? quoteBuy(usdIn, tk.vault) : quoteSell(sellShares, tk.vault)).catch(() => null), tk.main ? quotePool(side === "buy", amount) : null])
+        ? await Promise.all([(side === "buy" ? quoteBuy(usdIn, tk.vault) : quoteSell(sellShares, tk.vault)).catch(() => null), tk.pool ? quotePool(tk.pool, side === "buy", amount) : null])
         : [null, null];
       if (!live) return;
       setPq(p);
@@ -221,7 +221,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
       live = false;
       clearTimeout(t);
     };
-  }, [side, usdIn, sellShares, nav, tk.vault, tk.main]);
+  }, [side, usdIn, sellShares, nav, tk.vault, tk.pool]);
 
   const [noUsdc, setNoUsdc] = useNoUsdc(me, side === "sell" && !!addUsdc);
 
@@ -243,9 +243,9 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   const poolFee = !pq ? null : side === "buy" ? pq.fee : sellShares > pq.fee ? (pq.out * pq.fee) / (sellShares - pq.fee) : 0n;
   const feeNow = instant ? poolFee : vaultFee;
   const feePct = instant && pq ? (Number((pq.fee * 100_000n) / (side === "buy" ? usdIn || 1n : sellShares || 1n)) / 1000).toFixed(2) : (DEPLOY.config.fee_bps / 100).toFixed(2);
-  // On the index's ticket the row is there from the first paint, so the button under it never
+  // Where the token has a pool the row is there from the first paint, so the button under it never
   // moves. Instant cannot be chosen while the pool has no answer for this order.
-  const routeRow = tk.main && (
+  const routeRow = !!tk.pool && (
     <div className="route-row">
       <dt>Fill</dt>
       <dd>
@@ -275,7 +275,7 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   ) : me && place ? (
     <button className="cta" disabled={!!busy || invalid}
       onClick={() => instant
-        ? place(side, async (w) => (await w.at(BINPOOL)).swap({ user: me.address, buy: side === "buy", amount_in: side === "buy" ? usdIn : sellShares, min_out: minOut(pq.out) }), side === "buy" ? "Bought" : "Sold")
+        ? place(side, async (w) => (await w.at(tk.pool!)).swap({ user: me.address, buy: side === "buy", amount_in: side === "buy" ? usdIn : sellShares, min_out: minOut(pq.out) }), side === "buy" ? "Bought" : "Sold")
         : side === "buy" ? place("buy", (w) => w.vault.place_buy({ user: me.address, usd_in: usdIn })) : place("sell", (w) => w.vault.place_sell({ user: me.address, shares: sellShares }))}>
       {busy ? <>{busyIco} Signing…</> : side === "buy" && buyErr ? buyErr : side === "sell" && sellErr ? sellErr : <>{waitIco}{label}</>}
     </button>

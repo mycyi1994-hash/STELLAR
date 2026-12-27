@@ -32,6 +32,8 @@ export type Lent = {
   apr: number;
   /** The same at any other use of the pool, 0 to 1. */
   aprAt: (used: number) => number;
+  /** What a borrower pays a year now, and what the account owes the pool (null without an account). */
+  cost: number; owed: bigint | null;
   /** The account's supply with its interest, or null without an account. */
   mine: bigint | null;
 };
@@ -50,7 +52,8 @@ export async function readLent(address?: string): Promise<Lent | null> {
   const util = supplied > 0n ? Math.min(1, Number(borrowed) / Number(supplied)) : 0;
   const take = Number((cfg.result as { bstop_rate: number }).bstop_rate) / 1e7;
   const held = pos ? new Map((pos.result as { supply: [number, bigint][] }).supply ?? []).get(CASH.index) ?? 0n : null;
-  return { supplied, borrowed, apr: borrowApr(r) * util * (1 - take), aprAt: (u) => rateAt(r, u) * u * (1 - take), mine: held === null ? null : (held * r.data.b_rate) / R12 };
+  const debt = pos ? new Map((pos.result as { liabilities: [number, bigint][] }).liabilities ?? []).get(CASH.index) ?? 0n : null;
+  return { supplied, borrowed, cost: borrowApr(r), owed: debt === null ? null : (debt * r.data.d_rate + R12 - 1n) / R12, apr: borrowApr(r) * util * (1 - take), aprAt: (u) => rateAt(r, u) * u * (1 - take), mine: held === null ? null : (held * r.data.b_rate) / R12 };
 }
 
 /** The reserve and the account's part, read every twenty seconds. Undefined until read. */

@@ -3,6 +3,7 @@
 import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
 import { ArrowRight, HandCoins, Minus, Percent, Plus, Repeat, SlidersHorizontal } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
+import { BASKETS } from "./products";
 import { Boundary } from "./Boundary";
 import { Code } from "./Code";
 import { RUST } from "./snippets";
@@ -23,7 +24,7 @@ const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavio
 export default function Home() {
   // An account saved on this device, read from storage before the first paint (no network).
   const [back] = useState(savedAccount);
-  useEffect(() => { document.title = "Orbit7: the Magnificent 7 in one token, on Stellar"; }, []);
+  useEffect(() => { document.title = "Orbit7: US stock baskets in one token, on Stellar"; }, []);
   const app = back ? "#portfolio" : "#market";
   return (
     <div className="home">
@@ -45,8 +46,8 @@ export default function Home() {
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
-          <h1><span className="nowrap">The Magnificent 7,</span> <span className="nowrap">in one token</span></h1>
-          <p className="hero-sub">Buy seven US tech stocks as one token, borrow against it, or earn from every trade.</p>
+          <h1><span className="nowrap">US stock baskets,</span> <span className="nowrap">in one token</span></h1>
+          <p className="hero-sub">Buy ours or make your own. Borrow against it, or earn from every trade.</p>
           <div className="hero-actions">
             <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
             <button className="home-ghost" onClick={() => go("security")}>How prices are checked</button>
@@ -54,7 +55,7 @@ export default function Home() {
         </div>
         <div className="hero-card-wrap">
           <Boundary area="index">
-            <Suspense fallback={<div className="hi hi-loading" aria-busy="true" />}><HomeIndex /></Suspense>
+            <Suspense fallback={<div className="hi hi-loading" style={{ ["--hi-rows" as string]: BASKETS.length + 2 }} aria-busy="true" />}><HomeIndex /></Suspense>
           </Boundary>
         </div>
       </section>
@@ -62,7 +63,7 @@ export default function Home() {
       <section className="h-facts" aria-label="What you can do">
         <Fact href="#market/MY" icon={<SlidersHorizontal size={18} />}>A basket of your own</Fact>
         <Fact href="#market" icon={<Repeat size={18} />}>Buy a little every week</Fact>
-        <Fact href="#portfolio" icon={<HandCoins size={18} />}>Borrow cash against it</Fact>
+        <Fact href="#pool/borrow" icon={<HandCoins size={18} />}>Borrow cash against it</Fact>
         <Fact href="#pool" icon={<Percent size={18} />}>Lend USDC, or earn from trades</Fact>
       </section>
 

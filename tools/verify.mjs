@@ -245,6 +245,21 @@ if (binpool?.pool) {
     `BinPool ${binpool.pool}  ${bin.code.slice(0, 16)}: sMAG7 / USDC at $${(Number(info.price) / 1e18).toFixed(2)} in bin ${info.active}, ${(Number(info.x) / 1e7).toFixed(2)} sMAG7 and $${(Number(info.y) / 1e7).toFixed(0)} in it`);
 }
 const more = json("products-testnet.json");
+const pools = json("pools-testnet.json");
+if (pools?.pools?.length) {
+  // The pools beside it, one a product: the same binary, on that product's token, read against that
+  // product's own feed and the same clock.
+  const wrong = [];
+  let dollars = 0;
+  for (const e of pools.pools) {
+    const pool = await client(d, e.pool);
+    const p = more?.products?.find((x) => x.symbol === e.symbol);
+    const [bin, cfg, info] = await Promise.all([runs(e.pool, "orbit7_pool"), pool.config(), pool.info()]);
+    if (!bin.ok || !p || cfg.result.token_x !== p.vault || cfg.result.token_y !== d.contracts.usd || cfg.result.feed !== p.navfeed || cfg.result.clock !== d.contracts.clock) wrong.push(e.symbol);
+    dollars += (Number(info.result.x) * Number(info.result.price)) / 1e25 + Number(info.result.y) / 1e7;
+  }
+  line(!wrong.length, `${pools.pools.length} more pools (${pools.pools.map((e) => e.symbol).join(" ")}): each BinPool on that token, against that token's own feed, $${dollars.toFixed(0)} in them${wrong.length ? `; not ${wrong.join(" ")}` : ""}`);
+}
 if (more?.products?.length) {
   // The vaults beside sMAG7's: each the vault that names its own token, over the same guard, under
   // its own name, and priced for a lender by a NavFeed of its own. Then the router over those feeds.

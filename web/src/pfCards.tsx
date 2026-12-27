@@ -146,7 +146,7 @@ export function StocksCard({ rows, week, narrow }: { rows: ProductHolding[]; wee
 
 /** What the account has put to work, a tile each: dollars lent, its part of each USDC vault, and
  * its liquidity in the pool with the two sides it is made of. */
-export function EarnCard({ vault, vaults, lent = 0n, bins, nav, narrow }: { vault: bigint; vaults: { p: Product; value: bigint }[]; lent?: bigint; bins?: { x: bigint; y: bigint }; nav: bigint; narrow?: boolean }) {
+export function EarnCard({ vault, vaults, lent = 0n, bins, more = [], nav, narrow }: { /** Liquidity in the other tokens' pools. */ more?: { p: Product; x: bigint; y: bigint; value: bigint }[]; vault: bigint; vaults: { p: Product; value: bigint }[]; lent?: bigint; bins?: { x: bigint; y: bigint }; nav: bigint; narrow?: boolean }) {
   const x = bins ? (bins.x * nav) / 100_000_000n : 0n;
   const pool = bins ? x + bins.y : 0n;
   const tiles: Tile[] = [
@@ -156,9 +156,12 @@ export function EarnCard({ vault, vaults, lent = 0n, bins, nav, narrow }: { vaul
       face: <Face icon={<img alt="" width={26} height={26} src="./smag7.svg" />} name="sMAG7" value={usd7(vault)} /> }] : []),
     ...vaults.filter((v) => v.value >= 100_000n).map((v) => ({ key: v.p.key, weight: Number(v.value), href: `#pool/vault/${v.p.key}`, className: "k-pool", label: `${v.p.symbol} vault: ${usd7(v.value)}`,
       face: <Face icon={<Badge sym={v.p.key} size={26} />} name={v.p.symbol} value={usd7(v.value)} /> })),
-    ...(bins && pool >= 100_000n ? [{ key: "bins", weight: Number(pool), href: "#pool/liquidity", className: "k-bins", label: `sMAG7 / USDC pool: ${usd7(pool)}, ${fmt(bins.x, 7, 4)} sMAG7 and ${usd7(bins.y)}`,
+    ...(bins && pool >= 100_000n ? [{ key: "bins", weight: Number(pool), href: "#pool/liquidity/MAG7", className: "k-bins", label: `sMAG7 / USDC pool: ${usd7(pool)}, ${fmt(bins.x, 7, 4)} sMAG7 and ${usd7(bins.y)}`,
       face: <Face icon={<Layers size={18} />} name="sMAG7 / USDC" value={usd7(pool)}
         foot={<span className="pfc-two" aria-hidden><i style={{ flexGrow: Number(x) }} /><i style={{ flexGrow: Number(bins.y) }} /></span>} /> }] : []),
+    ...more.filter((v) => v.value >= 100_000n).map((v) => ({ key: `bins:${v.p.key}`, weight: Number(v.value), href: `#pool/liquidity/${v.p.key}`, className: "k-bins", label: `${v.p.symbol} / USDC pool: ${usd7(v.value)}, ${fmt(v.x, 7, 4)} ${v.p.symbol} and ${usd7(v.y)}`,
+      face: <Face icon={<Layers size={18} />} name={`${v.p.symbol} / USDC`} value={usd7(v.value)}
+        foot={<span className="pfc-two" aria-hidden><i style={{ flexGrow: Number(v.value - v.y) }} /><i style={{ flexGrow: Number(v.y) }} /></span>} /> })),
   ];
   return (
     <section className="card pfc pfc-earn" aria-label="Earning">

@@ -4,7 +4,7 @@
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Account } from "./account";
 import { Borrow, BorrowWait } from "./borrow";
-import { Fill, Holdings, type Lend, Loan, Market, explainError, readHoldings, readLoan, readMarket, reader } from "./chain";
+import { Fill, Holdings, type Lend, Loan, Market, binHoldings, explainError, readHoldings, readLoan, readMarket, reader } from "./chain";
 import { BLEND } from "./chain";
 import { Guard, Toast, gapLimit } from "./lib";
 import { isClosed, marketNotice } from "./marketStatus";
@@ -55,7 +55,8 @@ export function useBasketMarkets(on: boolean): Record<string, Market | undefined
 /** `posted`: of `shares`, how many are collateral on Blend. */
 export type ProductHolding = { p: Product; shares: bigint; posted: bigint; value: bigint };
 export type ProductHoldings = { rows: ProductHolding[]; /** Owed to the products' Blend pool. */ debt: bigint;
-  /** The account's deposits in the products' own USDC vaults, in dollars (7 decimals). */ vaults: { p: Product; value: bigint }[] };
+  /** The account's deposits in the products' own USDC vaults, in dollars (7 decimals). */ vaults: { p: Product; value: bigint }[];
+  /** Its liquidity in the products' pools: tokens and dollars, and their worth together. */ bins: { p: Product; x: bigint; y: bigint; value: bigint }[] };
 const R12 = 1_000_000_000_000n;
 /** What the account has on the products' Blend pool: tokens posted, by vault, and dollars owed. */
 async function onProductsPool(address: string): Promise<{ posted: Map<string, bigint>; debt: bigint }> {
@@ -85,18 +86,23 @@ export function useProductHoldings(address: string | undefined): ProductHoldings
         // A Blend read that fails leaves the posted tokens out rather than hold up the wallet's.
         const blend = await onProductsPool(address).catch(() => ({ posted: new Map<string, bigint>(), debt: 0n }));
         const vaults: { p: Product; value: bigint }[] = [];
+        const bins: ProductHoldings["bins"] = [];
         const rows = await Promise.all(PRODUCTS.map(async (p) => {
           const v = await reader(p.vault);
           const posted = blend.posted.get(p.vault) ?? 0n;
-          const [bal, lp] = await Promise.all([v.balance({ id: address }), v.lp_value({ who: address })]);
+          const [bal, lp, held] = await Promise.all([v.balance({ id: address }), v.lp_value({ who: address }), binHoldings(address, p.vault).catch(() => undefined)]);
           if ((lp.result as bigint) > 0n) vaults.push({ p, value: lp.result as bigint });
           const shares: bigint = bal.result + posted;
-          if (shares === 0n) return null;
+          const inPool = !!held && (held.x > 0n || held.y > 0n);
+          if (shares === 0n && !inPool) return null;
           const nav: bigint = (await v.nav_info()).result.nav;
+          if (inPool) bins.push({ p, ...held, value: (held.x * nav) / 100_000_000n + held.y });
+          if (shares === 0n) return null;
           return { p, shares, posted, value: (shares * nav) / 100_000_000n };
         }));
         vaults.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
-        if (live) setGot({ address, all: { rows: rows.filter((r): r is ProductHolding => !!r), debt: blend.debt, vaults } });
+        bins.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
+        if (live) setGot({ address, all: { rows: rows.filter((r): r is ProductHolding => !!r), debt: blend.debt, vaults, bins } });
       } catch (e) {
         console.warn("product balances read failed, keeping the last ones:", explainError(e));
       }

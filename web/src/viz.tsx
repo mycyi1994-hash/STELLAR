@@ -169,8 +169,10 @@ export function Chart(p: {
   onMarks?: (drawn: string) => void;
   hold?: Hold | null;
   caption?: string;
+  /** Two prices the space between which is shaded, as far as the chart shows it. */
+  band?: [number, number];
 }) {
-  const { pts, marks = [], height, up, long, onHover, animKey, overlay, hline, floor, label = "Price chart", sessions, view, onMarks, hold, caption } = p;
+  const { pts, marks = [], height, up, long, onHover, animKey, overlay, hline, floor, label = "Price chart", sessions, view, onMarks, hold, caption, band } = p;
   const [ref, w] = useWidth<HTMLDivElement>();
   const [hi, setHi] = useState<number | null>(null);
   // The first line draws in; after the view changes, a new line fades in fast instead (.swap).
@@ -293,6 +295,11 @@ export function Chart(p: {
               </g>
             ))}
           </g>}
+          {band && (() => {
+            const at = (v: number) => Math.max(0, Math.min(height, geo.y(v)));
+            const [a, b] = [at(band[1]), at(band[0])];
+            return b > a ? <rect className="band" x={0} width={w} y={a} height={b - a} /> : null;
+          })()}
           {hline !== undefined && (
             <g className="hline">
               <line x1={0} x2={w} y1={geo.y(hline)} y2={geo.y(hline)} />

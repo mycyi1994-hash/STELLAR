@@ -95,7 +95,7 @@ export type Worth = {
  * locked, an open sell the sMAG7 it locked; the Blend loan is a negative row and is not part of the
  * percentages.
  */
-export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n, productDebt = 0n, otherVaults = 0n, lent = 0n, postedMore = 0n): Worth {
+export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n, productDebt = 0n, otherVaults = 0n, lent = 0n, postedMore = 0n, otherBins = 0n): Worth {
   // sMAG7 posted: on its first pool (`loan`), and on the pool that lends the app's dollar (`postedMore`,
   // whose debt is `productDebt`: that pool has one debt for everything posted on it).
   const posted = (loan?.collateral ?? 0n) + postedMore;
@@ -105,8 +105,8 @@ export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n
   const blendUsd = loan?.cash ?? 0n;
   // What is deposited in the USDC vaults: sMAG7's, and the other tokens' own.
   const pool = h.lpValue + otherVaults;
-  // Liquidity in the sMAG7 / USDC pool: its sMAG7 at the index's price, and its dollars.
-  const bins = h.bins ? (h.bins.x * nav) / P8 + h.bins.y : 0n;
+  // Liquidity in the pools: in sMAG7's, its sMAG7 at the index's price and its dollars; and the other tokens' own.
+  const bins = (h.bins ? (h.bins.x * nav) / P8 + h.bins.y : 0n) + otherBins;
   const order = h.order ? (h.order.buy ? h.order.amount : (h.order.amount * nav) / P8) : 0n;
   // Owed on sMAG7's Blend pool, and on the pool that lends against the other tokens.
   const debt = (loan?.debt ?? 0n) + productDebt;

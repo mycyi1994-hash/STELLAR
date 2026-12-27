@@ -33,6 +33,9 @@ const SEED_USD = 5000;
 export const PRODUCTS = [
   { symbol: "sCLOUD3", name: "Orbit7 Cloud 3", title: "Cloud 3", components: ["MSFT", "AMZN", "GOOGL"] },
   { symbol: "sAI4", name: "Orbit7 AI 4", title: "AI 4", components: ["NVDA", "MSFT", "GOOGL", "META"] },
+  { symbol: "sBIG4", name: "Orbit7 Big 4", title: "Big 4", components: ["AAPL", "MSFT", "NVDA", "GOOGL"] },
+  { symbol: "sSHOP3", name: "Orbit7 Consumer 3", title: "Consumer 3", components: ["AAPL", "AMZN", "TSLA"] },
+  { symbol: "sADS3", name: "Orbit7 Ads 3", title: "Ads 3", components: ["GOOGL", "META", "AMZN"] },
   { symbol: "sAAPL", name: "Orbit7 Apple", title: "Apple", components: ["AAPL"] },
   { symbol: "sMSFT", name: "Orbit7 Microsoft", title: "Microsoft", components: ["MSFT"] },
   { symbol: "sNVDA", name: "Orbit7 Nvidia", title: "Nvidia", components: ["NVDA"] },
@@ -68,13 +71,14 @@ export function vaultConfig(d, admin, p, launch) {
 async function deploy() {
   const d = deployment();
   const blend = JSON.parse(readFileSync(join(root, "deployments/blend-testnet.json"), "utf8"));
-  const dirty = execFileSync("git", ["status", "--porcelain", "--", "contracts", "Cargo.toml", "Cargo.lock"], { cwd: root, encoding: "utf8" }).trim();
-  if (dirty) throw new Error("commit the contracts first: the file records the commit the binaries were built from");
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
   const r = record() ?? { network: "testnet", commit, guard: d.contracts.guard, wasm: {}, products: [] };
-  if (r.commit !== commit && r.products.length < PRODUCTS.length) throw new Error(`the file was begun at ${r.commit.slice(0, 7)}: check that commit out to finish it`);
   const admin = stellar(["keys", "address", "orbit7-admin"]);
+  // The binaries are uploaded once: a product added later runs the ones on record, built from the commit on record.
   for (const name of ["index", "navfeed", "router"]) {
+    if (r.wasm[name]) continue;
+    const dirty = execFileSync("git", ["status", "--porcelain", "--", "contracts", "Cargo.toml", "Cargo.lock"], { cwd: root, encoding: "utf8" }).trim();
+    if (dirty || r.commit !== commit) throw new Error(`the file records binaries built from ${r.commit.slice(0, 7)}: check that commit out, with nothing changed in contracts/`);
     stellar(["contract", "build", "--locked", "--optimize=false", "--package", `orbit7-${name}`]);
     r.wasm[name] ??= stellar(["contract", "upload", "--wasm", `target/wasm32v1-none/release/orbit7_${name}.wasm`, ...NET]);
   }

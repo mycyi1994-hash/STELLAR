@@ -1,59 +1,66 @@
-// The front page's card: the index as it stands now. The price is read from the vault on testnet and
-// read again every half minute; the line is the last week of the stored history the app's own chart
-// uses. Nothing here is sample data: until the vault answers, the price is a placeholder bar. The
-// whole card opens Trade.
+// The front page's card: the baskets as they stand now, all of one size, and the way to make one's
+// own. Each price is read from that basket's vault on testnet and read again every half minute; the
+// line is the last week of the stored history the app's own chart uses. Nothing here is sample data:
+// until a vault answers, its price is a placeholder bar.
 import { useEffect, useMemo, useState } from "react";
-import { Market, fmt, readMarket } from "./chain";
-import { History, loadHistory } from "./lib";
+import { ChevronRight, Plus } from "lucide-react";
+import { basketSeries } from "./basket";
+import { type Market, fmt, readMarket } from "./chain";
+import { type History, loadHistory } from "./lib";
+import { BASKETS } from "./products";
+import { C } from "./units";
+import { Badge } from "./viz";
 
 const WEEK = 7 * 86400;
-const W = 520, H = 150;
+const W = 96, H = 34;
+const ROWS = [{ key: "MAG7", title: "Magnificent 7", vault: C.vault as string, href: "#market" },
+  ...BASKETS.map((b) => ({ key: b.key, title: b.title, vault: b.vault, href: `#market/${b.key}` }))];
+
+/** The last week of a basket's recorded value, ending at its price now. */
+function week(h: History | null, m: Market | undefined, main: boolean) {
+  if (!h || !m) return null;
+  const now = Number(m.nav.nav) / 1e8;
+  const all = main ? h.nav : basketSeries(h.prices, m.components.map((c) => c.symbol), m.components.map((c) => c.weight_bps / 1e4), m.components.map((c) => Number(c.price) / 1e8), now);
+  const vals = [...all.slice(-Math.ceil(WEEK / h.step)).filter((v) => Number.isFinite(v)), now];
+  if (vals.length < 3) return null;
+  const lo = Math.min(...vals), span = Math.max(...vals) - lo || 1;
+  return {
+    d: vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * W).toFixed(1)},${(H - 3 - ((v - lo) / span) * (H - 6)).toFixed(1)}`).join(""),
+    chg: (now / vals[0] - 1) * 100,
+  };
+}
 
 export default function HomeIndex() {
-  const [m, setM] = useState<Market | null>(null);
+  const [all, setAll] = useState<Record<string, Market | undefined>>({});
   const [h, setH] = useState<History | null>(null);
   useEffect(() => {
     let on = true;
-    const read = () => readMarket().then((x) => { if (on) setM(x); }, () => {});
-    void read();
+    const read = () => ROWS.forEach((r) => readMarket(r.vault).then((m) => { if (on) setAll((was) => ({ ...was, [r.key]: m })); }, () => {}));
+    read();
     void loadHistory().then((x) => { if (on) setH(x); }, () => {});
     const t = setInterval(read, 30_000);
     return () => { on = false; clearInterval(t); };
   }, []);
-
-  // The last week of stored index values, ending at the live price once it is known.
-  const line = useMemo(() => {
-    if (!h || h.nav.length < 2) return null;
-    const vals = h.nav.slice(-Math.ceil(WEEK / h.step));
-    if (m) vals.push(Number(m.nav.nav) / 1e8);
-    const lo = Math.min(...vals), hi = Math.max(...vals), span = hi - lo || 1;
-    const pts = vals.map((v, i) => [(i / (vals.length - 1)) * W, H - 8 - ((v - lo) / span) * (H - 16)] as const);
-    const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-    return { d, area: `${d} L${W},${H} L0,${H} Z`, end: pts[pts.length - 1], chg: (vals[vals.length - 1] / vals[0] - 1) * 100 };
-  }, [h, m]);
-
+  const lines = useMemo(() => Object.fromEntries(ROWS.map((r) => [r.key, week(h, all[r.key], r.key === "MAG7")])), [h, all]);
   return (
-    <a className="hi" href="#market" aria-label={`The sMAG7 index now${m ? `: $${fmt(m.nav.nav, 8)}` : ""}. Open Trade`} aria-busy={!m}>
-      <header>
-        <img src="./smag7.svg" width={40} height={40} alt="" />
-        <b>Magnificent 7</b>
-      </header>
-      <div className="hi-read">
-        <strong>{m ? `$${fmt(m.nav.nav, 8)}` : <span className="hi-wait" />}</strong>
-        {line && <span className={`hi-chg ${line.chg >= 0 ? "up" : "down"}`}>{line.chg >= 0 ? "+" : "−"}{Math.abs(line.chg).toFixed(2)}%</span>}
-      </div>
-      <svg className={`hi-chart ${line && line.chg < 0 ? "down" : "up"}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="The index over the past week">
-        <defs>
-          <linearGradient id="hi-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="currentColor" stopOpacity=".22" />
-            <stop offset="1" stopColor="currentColor" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {line && <>
-          <path d={line.area} fill="url(#hi-fill)" />
-          <path d={line.d} className="hi-line" />
-        </>}
-      </svg>
-    </a>
+    <section className="hi" aria-label="Baskets">
+      {ROWS.map((r) => {
+        const m = all[r.key], line = lines[r.key];
+        return (
+          <a key={r.key} className="hi-row" href={r.href} aria-label={`${r.title}${m ? `: $${fmt(m.nav.nav, 8)}` : ""}`} aria-busy={!m}>
+            <span className="hi-ico">{r.key === "MAG7" ? <img src="./smag7.svg" width={40} height={40} alt="" /> : <Badge sym={r.key} size={34} />}</span>
+            <b>{r.title}</b>
+            <svg className={line && line.chg < 0 ? "down" : "up"} viewBox={`0 0 ${W} ${H}`} aria-hidden>{line && <path d={line.d} className="hi-line" />}</svg>
+            <span className="hi-px"><strong>{m ? `$${fmt(m.nav.nav, 8)}` : <span className="hi-wait" />}</strong>
+              <span className={`hi-chg ${line && line.chg < 0 ? "down" : "up"}`}>{line ? `${line.chg >= 0 ? "+" : "−"}${Math.abs(line.chg).toFixed(2)}%` : "\u00a0"}</span></span>
+          </a>
+        );
+      })}
+      <a className="hi-row own" href="#market/MY">
+        <span className="hi-ico"><span className="hi-plus" aria-hidden><Plus size={20} /></span></span>
+        <b>Make your own</b>
+        <ChevronRight size={20} aria-hidden />
+      </a>
+    </section>
   );
 }

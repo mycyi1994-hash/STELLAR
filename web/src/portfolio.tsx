@@ -181,7 +181,7 @@ export function Portfolio(p: {
     return () => clearTimeout(t);
   }, [me.address]);
   const settled = late || (known && cash.known && others !== null && mix !== undefined && plans !== undefined && (!CASH_LEND || lent !== undefined) && basketRows.every((x) => baskets[x.p.key]));
-  const w = h && !waitBlend && settled ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), cash.loan?.debt ?? others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n, cash.loan?.collateral ?? 0n) : null;
+  const w = h && !waitBlend && settled ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), cash.loan?.debt ?? others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n, cash.loan?.collateral ?? 0n, (others?.bins ?? []).reduce((a, v) => a + v.value, 0n)) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
   const first = !!h && !!w && !holds && !h.order && !order;
@@ -243,7 +243,7 @@ export function Portfolio(p: {
         ))}
         {mix && <MineCard me={me} mix={mix} rows={rows} toast={toast} week={week} narrow={narrow} />}
         {stockRows.length > 0 && <StocksCard rows={stockRows} week={week} narrow={narrow} />}
-        {(h.lpValue >= DUST || !!others?.vaults.length || (lent?.mine ?? 0n) >= DUST || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} vaults={others?.vaults ?? []} lent={lent?.mine ?? 0n} bins={h.bins} nav={nav} narrow={narrow} />}
+        {(h.lpValue >= DUST || !!others?.vaults.length || !!others?.bins.some((x) => x.value >= DUST) || (lent?.mine ?? 0n) >= DUST || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} vaults={others?.vaults ?? []} lent={lent?.mine ?? 0n} bins={h.bins} more={others?.bins ?? []} nav={nav} narrow={narrow} />}
 
         <div className="card acts-card">
           <Head
@@ -584,12 +584,12 @@ function describe(row: Row, basket: string): Line {
       return { icon: <Landmark size={18} />, tone: "p", title: `To the lending${NB}pool`, amount: `−${usd7(a.usd!)}` };
     case "swap":
       return a.buy
-        ? { icon: <ArrowDown size={18} />, tone: "g", title: `Bought${NB}sMAG7`, amount: `+${sm(a.shares)}`, detail: `${usd7(a.usd!)} in${NB}the${NB}pool` }
-        : { icon: <ArrowUp size={18} />, tone: "r", title: `Sold${NB}sMAG7`, amount: `+${usd7(a.usd!)}`, detail: `${sm(a.shares)} in${NB}the${NB}pool` };
+        ? { icon: <ArrowDown size={18} />, tone: "g", title: `Bought${NB}${a.token ?? "sMAG7"}`, amount: `+${sm(a.shares, a.token)}`, detail: `${usd7(a.usd!)} in${NB}the${NB}pool` }
+        : { icon: <ArrowUp size={18} />, tone: "r", title: `Sold${NB}${a.token ?? "sMAG7"}`, amount: `+${usd7(a.usd!)}`, detail: `${sm(a.shares, a.token)} in${NB}the${NB}pool` };
     case "bin_add":
-      return { icon: <Layers size={18} />, tone: "p", title: "Liquidity added", amount: [a.shares ? sm(a.shares) : "", a.usd ? usd7(a.usd) : ""].filter(Boolean).join(" + ") };
+      return { icon: <Layers size={18} />, tone: "p", title: "Liquidity added", amount: [a.shares ? sm(a.shares, a.token) : "", a.usd ? usd7(a.usd) : ""].filter(Boolean).join(" + ") };
     case "bin_remove":
-      return { icon: <Layers size={18} />, tone: "p", title: "Liquidity removed", amount: [a.shares ? sm(a.shares) : "", a.usd ? usd7(a.usd) : ""].filter(Boolean).join(" + ") };
+      return { icon: <Layers size={18} />, tone: "p", title: "Liquidity removed", amount: [a.shares ? sm(a.shares, a.token) : "", a.usd ? usd7(a.usd) : ""].filter(Boolean).join(" + ") };
     case "lp_add":
       return { icon: <Layers size={18} />, tone: "p", title: "Pool deposit", amount: `−${usd7(a.usd!)}`, ...fee };
     case "lp_remove":

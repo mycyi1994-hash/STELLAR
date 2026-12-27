@@ -1,15 +1,15 @@
 // The Market tab, laid out like a brokerage's asset page: the price and its chart, your position,
 // what the index holds, and its key numbers. Tap a stock to chart both of its Chainlink prices.
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowLeft, ArrowUpRight, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
+import { ArrowDownRight, ArrowLeft, ArrowUpRight, SlidersHorizontal } from "lucide-react";
 import { Market, NAMES, fmt } from "./chain";
 import { History, RANGES, Range, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 
-import { Badge, Chart, Logos, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
-import { MY, type MyMix, startFrom } from "./mine";
+import { Badge, Chart, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
+import { MY, startFrom } from "./mine";
 import { holdKind, nyWeekday, timeAxis } from "./chartTime";
-import { BASKETS, Product, basketFor, basketSeries } from "./products";
+import { Product, basketFor, basketSeries } from "./products";
 
 /** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
  * the action, so phones keep a real chart; short phones a little less. */
@@ -24,7 +24,7 @@ export function stockInHash(): string | null {
 }
 
 /** A basket's recorded value: today's basket, at each time's prices of its stocks. */
-function basketValues(hist: History | null, pm: Market | null | undefined): number[] | undefined {
+export function basketValues(hist: History | null, pm: Market | null | undefined): number[] | undefined {
   if (!hist || !pm) return undefined;
   const cs = pm.components;
   const v = basketSeries(hist.prices, cs.map((c) => c.symbol), cs.map((c) => c.weight_bps / 1e4), cs.map((c) => Number(c.price) / 1e8), Number(pm.nav.nav) / 1e8);
@@ -136,7 +136,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
     [m.fills, pm?.fills, basket, comp, me],
   );
   const back = (
-    <button className="mk-back" onClick={() => openStock(null, setFocus)} aria-label="Back to sMAG7" title="Back to sMAG7">
+    <button className="mk-back" onClick={() => openStock(null, setFocus)} aria-label="Back to baskets" title="Back to baskets">
       <ArrowLeft size={19} />
     </button>
   );
@@ -153,7 +153,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   if (basket && (!pm || !pts.length)) return (
     <section className="mk-hero" aria-label="Price" aria-busy="true">
       <SkipToTrade />
-      <div className="mk-id asset-detail">{back}<Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
+      <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
       <div className="market-readout" aria-busy="true" aria-label="Loading price">
         <div className="mk-price"><span className="sk-bar" /></div>
         <div className="mk-chg"><span className="sk-bar" /></div>
@@ -174,7 +174,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
     <section className="mk-hero" aria-label="Price">
       <SkipToTrade />
       {basket ? (
-        <div className="mk-id asset-detail">{back}<Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
+        <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
       ) : comp ? (
         <div className="mk-id asset-detail">
           {back}
@@ -227,11 +227,10 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
 
 /* ---------- what the index holds ---------- */
 export function Stocks(p: { m: Market; hist: History | null; range: Range; focus: string | null; setFocus: (s: string | null) => void; now: number;
-  /** The baskets' vaults as last read, by page key: their rows on the index's page. */
+  /** The baskets' vaults as last read, by page key: what a basket's page is inside of. */
   baskets?: Record<string, Market | undefined>;
-  /** The account's own basket: undefined until read, null when it has none (or nobody is signed in). */
-  mine?: MyMix | null }) {
-  const { m, hist, range, focus, setFocus, now, baskets = {}, mine } = p;
+  }) {
+  const { m, hist, range, focus, setFocus, now, baskets = {} } = p;
   const open = basketFor(focus);
   // What the page's basket holds, and each stock's share of it as its vault reports it now: the
   // index's on its own page, a basket's on its page. A stock's page has no basket to be inside of.
@@ -252,49 +251,11 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     openStock(focus === s ? null : s, setFocus);
     scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
-  const others = BASKETS.map((b) => {
-    const bm = baskets[b.key];
-    const live = bm ? Number(bm.nav.nav) / 1e8 : null;
-    const pts = live === null ? [] : rangePoints(hist, basketValues(hist, bm), range, now - (now % 60), live).filter((q) => Number.isFinite(q.v));
-    const chg = live !== null && pts.length > 1 ? ((live - pts[0].v) / pts[0].v) * 100 : null;
-    return { b, bm, pts, chg, hold: hist && pts.length ? holdKind(pts, hist.sessions, hist.step) : null };
-  });
   return (
     <>
-    {!focus && (
-      <section className="mk-sec stocks-wrap" aria-label="Baskets">
-        <div className="mk-sec-head">
-          <h2>Baskets</h2>
-        </div>
-        <div className="stocks">
-          {others.map(({ b, bm, pts, chg, hold }) => (
-            <button key={b.key} data-sym={b.key} className="stock basket" onClick={() => pick(b.key)} aria-label={`${b.title}, ${b.symbol}${bm ? `, $${fmt(bm.nav.nav, 8)}` : ""}`}>
-              <Badge sym={b.key} size={40} />
-              <span className="stock-id">
-                <b>{b.symbol}</b>
-              </span>
-              <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />
-              <span className="stock-px">
-                <b>{bm ? `$${fmt(bm.nav.nav, 8)}` : <span className="sk" />}</b>
-                {chg !== null ? <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small> : <small aria-hidden>&nbsp;</small>}
-              </span>
-            </button>
-          ))}
-          {/* One's own: the account's basket by its name, or the way to make one. */}
-          <button data-sym={MY} className="stock basket mine" onClick={() => pick(MY)} aria-label={mine ? `${mine.name}, your basket` : "Make your own basket"}>
-            {mine ? <Logos syms={mine.parts.map((x) => x.p.key)} size={40} /> : <span className="logo add" style={{ width: 40, height: 40 }} aria-hidden><Plus size={20} /></span>}
-            <span className="stock-id">
-              <b>{mine ? mine.name : "Make your own"}</b>
-            </span>
-            <span />
-            <span className="stock-px"><ChevronRight size={20} /></span>
-          </button>
-        </div>
-      </section>
-    )}
-    <section className="mk-sec stocks-wrap" aria-label={open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside sMAG7"}>
+    <section className="mk-sec stocks-wrap" aria-label={open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside Magnificent 7"}>
       <div className="mk-sec-head">
-        <h2>{open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside sMAG7"}</h2>
+        <h2>{open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside Magnificent 7"}</h2>
         {held ? <button className="mk-tool" onClick={() => { startFrom(held.map((c) => c.symbol)); pick(MY); }}><SlidersHorizontal size={16} /> Customize</button>
           : open && <button className="mk-tool" disabled aria-hidden style={{ visibility: "hidden" }}><SlidersHorizontal size={16} /> Customize</button>}
       </div>

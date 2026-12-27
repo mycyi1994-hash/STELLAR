@@ -1,0 +1,277 @@
+{
+ "network": "testnet",
+ "commit": "efcdbbfb50db8fdd949e8e70cdb859a534bf1edd",
+ "wasmHash": "6589bec2cd03720a0c2f1088f7b60f4c5cc02e52f00d000e908cf2529b61c87b",
+ "pools": [
+  {
+   "symbol": "sCLOUD3",
+   "pool": "CCP4BP2G7GYLXC2FB6VWQQMTBYCC2BFOKZSRFVLUZ6CTFHVX3TYGMYUK",
+   "deployedAt": "2026-12-27T14:58:11.879Z",
+   "startedAt": {
+    "price": 100.75722024,
+    "active": 7
+   },
+   "config": {
+    "token_x": "CDQYLSIKPT3346AHICHTELKR55VRNYSJUGMGAFPIG6LHIROIX5VKV7RP",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CBPISNXRAJ5P5DIMHUADNBMOY6ZZAFRULSPX2FDFQZCKTHWWPU5V6TRX",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "1000000000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GBVNQ3SYGAYRFDI4KHNQIIULSDWYATEG6ADSZ6PPOXB6JVU2OY6XH5WL",
+     "at": "2026-12-27T14:59:16.527Z",
+     "usdc": "4950000000",
+     "added": "5047dd48c509e5453d36bfd712fa1bdd08e258ecba0bf9072aa41b6e36d7181b",
+     "ordered": "01b42f30cbdbfa926704426ba5fcf8c52802731563461a8ca166db62ab7f0d3e"
+    }
+   ]
+  },
+  {
+   "symbol": "sAI4",
+   "pool": "CDYY3HOXCDSKV422KTC2PRQKKHWUT3FWVNTODIRTYZ23AO2USUWRVL2R",
+   "deployedAt": "2026-12-27T14:58:18.011Z",
+   "startedAt": {
+    "price": 101.76395772,
+    "active": 17
+   },
+   "config": {
+    "token_x": "CA6WFBF35ZRZSBEKUZITT64JRUOGR4MH4BTFOEXH2UMMBAEY4III2SDZ",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CC6I7EL45FV2N3TJ4CP3LK6ZGFEORCW5FPW3NZN7F7LGXQSRJQWF47ID",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "1000000000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GCM6XU2MCWW4E24IYQGDA4SLQYACU42NEYEF3GRVJ6UIY5UZAHQZTK3H",
+     "at": "2026-12-27T14:59:37.210Z",
+     "usdc": "4950000000",
+     "added": "2c4a19d9cc97fdb660afe5d8c73eed1ede21a064d8d35a50dc8371638945376a",
+     "ordered": "e76cf3e27797c4b2d4892adf29508be6b9ec6918fcc7cc015768ab2b0574e718"
+    }
+   ]
+  },
+  {
+   "symbol": "sAAPL",
+   "pool": "CB7QAX4DADFMVSNZBRB4T7STNDF2UWJD3CLMR4ZDVVNQAHVYIWUESGWE",
+   "deployedAt": "2026-12-27T14:58:21.529Z",
+   "startedAt": {
+    "price": 345.61010035,
+    "active": 9
+   },
+   "config": {
+    "token_x": "CCLZNKYRQAKNECB4AK2POOLCEETEPFDJYCERR7YOKVWHHRIZZSSZOS5B",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CDLXUALYPCFL6TK3CADVNNJ7WVYYIJ3PIMJS3BUGCU74O5Y3CRJNAXAD",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "3423100000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GD4HJJUGLJVNFNFAQKOQFDUP4OLL2P34MI4YPLL72UFWH56XPQOO22CL",
+     "at": "2026-12-27T14:59:56.670Z",
+     "usdc": "4950000000",
+     "added": "d44c6158a0f7e76e485549ee20dc96106f073154af23f3170e1e530963cb2e04",
+     "ordered": "bc1b573ae56fce1e8bbceb8430e0a8a26fb448d2f1f9876344fda60712eca725"
+    }
+   ]
+  },
+  {
+   "symbol": "sMSFT",
+   "pool": "CDBKWCJHOUPR7MH2AVIGYKQYX6I4GAPKZHCEFRZNWIUORJ56XBHSFN5S",
+   "deployedAt": "2026-12-27T14:58:27.625Z",
+   "startedAt": {
+    "price": 465.9393662,
+    "active": 12
+   },
+   "config": {
+    "token_x": "CAMLBHVEK2GK2AZEZEQZ7X6WODGFB4PLVZGTRPOMP5JQ75JAAF7ITBMP",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CAAW42WJRXV62JRUD6JYM4HGZ6OXNLZNFCST3WXR2CAIQIIP4ZJSHQ7T",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "4599800000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GAE6ZQXGXN6JUOELHU4PCU227JMYBWSEPWPYKWTNFLH6LCX365ZG6H7T",
+     "at": "2026-12-27T15:00:16.814Z",
+     "usdc": "4950000000",
+     "added": "4b12ec43d413c1771081075c5be575f45c1fc1668122e8cd0c811e1854307d72",
+     "ordered": "ceb855694ebd37e9d5c6e0ca6fbdb29ae1e453f734af10c280cfe1b3a0bb24c6"
+    }
+   ]
+  },
+  {
+   "symbol": "sNVDA",
+   "pool": "CB4XVB7ERV6Q6S63IDHUK3PM2BYYEAFSCJ5CJ4SLHRDKWBZTONGUUC4I",
+   "deployedAt": "2026-12-27T14:58:31.187Z",
+   "startedAt": {
+    "price": 141.25824709,
+    "active": 47
+   },
+   "config": {
+    "token_x": "CBBFWB7V3LMSUBUBQYNLBGJ2WU7VS6RYBBULXXYFCBCOGCEHLQGD3HID",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CC2MHGXSPGTADTLRYFQ6Z7NFFQA7OOVWG2MBY244JUZGDRKY7MCVTXRZ",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "1346800000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GD45IJUWUJ5CEBT54LZHVA24EX25HAS3Q3LPTNACI5NMY2UDCSQXQBMB",
+     "at": "2026-12-27T15:00:36.943Z",
+     "usdc": "4950000000",
+     "added": "f8c9a93d73ac3f0188ce19b7fb8fe37f750340bea7ceefd0bc10a15306907841",
+     "ordered": "1da503002d1d6ed48ec278c91181772538653859d32520cb11982ca0a445be12"
+    }
+   ]
+  },
+  {
+   "symbol": "sAMZN",
+   "pool": "CCTIF7664ZKSVFPQS2C7MKGNRSSZPJA72PHPU64PQU2U2IWTS2STLYC5",
+   "deployedAt": "2026-12-27T14:58:37.246Z",
+   "startedAt": {
+    "price": 274.15253499,
+    "active": 4
+   },
+   "config": {
+    "token_x": "CD55RWX4IQY7NG6BC3VMR2GIGDSGS2HXPZRGVDLD4RX3ADJRBA3E2JGH",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CBRQCXZC5OK2LSGFRMUQJSGGSMUMYKVZKDHB5BP5TXRQBPA67FNQTEPQ",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "2728900000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GCDYZ7YYA47IIZXGCZTQAWOVCXBHRXAJYQWDMRGBF4FRYKLUXMRNU7N3",
+     "at": "2026-12-27T15:00:57.105Z",
+     "usdc": "4950000000",
+     "added": "efeff198b277bfce7e9709cb6cd9d5f16927aba24020e4989c43298b116a451a",
+     "ordered": "ea1c988c068c8246c3f456001ad114b4ccff612059a8b305f6b7f7ee5bc221ed"
+    }
+   ]
+  },
+  {
+   "symbol": "sMETA",
+   "pool": "CBBWWCXTZT6QYJUTOYGY6IRTKQ7REY3D55OKADXBUSKIXCTQGPQX4TEO",
+   "deployedAt": "2026-12-27T14:58:43.323Z",
+   "startedAt": {
+    "price": 736.14868343,
+    "active": 3
+   },
+   "config": {
+    "token_x": "CCGFMMCIFAHVLNNOVD4FTIVS3R7HHPUPBZE2UWPRHTQD3ZQYEBSYVY4G",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CCESV7I2VXDPEOTIHUZSJLEAOF5HZFKC7QEBMVDLGBGGUJW7OX2L55BQ",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "7334900000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GDIQCQGEWO5EAVOVZYDK4ZES2PBPODHZLB6EXHJEGQNJ63V4VU2G5HTL",
+     "at": "2026-12-27T15:01:17.129Z",
+     "usdc": "4950000000",
+     "added": "87c13e035933f6d0bc8f26629d93e0526910c6691bce181861b32cbfcb9551f5",
+     "ordered": "550d80d508e9c88954f899e0e361b2dc0ff5c270b2dda7489fea4e3b1833a6a3"
+    }
+   ]
+  },
+  {
+   "symbol": "sTSLA",
+   "pool": "CBMWJSE6CCBMGIOEJLV7UAX32UKSFQQ7ISPPZ6DS7U5HNY3HN6UCIFYJ",
+   "deployedAt": "2026-12-27T14:58:46.864Z",
+   "startedAt": {
+    "price": 392.15818786,
+    "active": 2
+   },
+   "config": {
+    "token_x": "CCMN5H4GHPD5FXYW4BMLYSIBJAPNGW4M3Z4QIEV4F2FRWU6KBH7YP7HI",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CDKL5FGPU2AT456Q3PONC7TTFZWLXMDE5ILEUYA7SAVJ6RLQ6K7HOICD",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "3911100000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GCR4DUU2ARXMATI3EVPVQ2E37K67O3ZU6PQULLAXBMZNG3KDQP55P7M4",
+     "at": "2026-12-27T15:01:36.600Z",
+     "usdc": "4950000000",
+     "added": "c1eaa0a1ef89425b3bf20b07c90d64b5051b2d65c1c3e84cccc51c0362bb7d25",
+     "ordered": "71ec1d96f43e21417ba9a47e54e92d8801f082e5c556ce17507dca1d82bc10d2"
+    }
+   ]
+  },
+  {
+   "symbol": "sGOOGL",
+   "pool": "CC7WLWS2SQMGIQZ4QLHUTBZABXZFY3I63PIWZ3U66JBFWMVTTPNAKCU2",
+   "deployedAt": "2026-12-27T14:58:52.971Z",
+   "startedAt": {
+    "price": 292.96353721,
+    "active": 10
+   },
+   "config": {
+    "token_x": "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CBJKOL7QZBVV4EN7D47XY4WUJZW56SH6K6EQPUVE5CO2JNRWDINRKHZY",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "2899900000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GDHC4EKVPRCW4HDI4ZN3ZUY2PHTUABEJS3F37X5XYW3R52D4C4LL6LCI",
+     "at": "2026-12-27T15:01:57.084Z",
+     "usdc": "4950000000",
+     "added": "0ff893bce3a0bf762e326b4082ae94a6910bec8b8c9a70ea024a2f43d842a63e",
+     "ordered": "85f28e3a2f026ad057652136a42e69e47951d74b983c987cf81d4156fee56bb3"
+    }
+   ]
+  }
+ ]
+}

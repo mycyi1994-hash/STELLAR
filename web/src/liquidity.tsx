@@ -1,18 +1,21 @@
-// Earn → Liquidity: the sMAG7 / USDC pool (contracts/pool). Liquidity sits in price bins, and the page
+// Earn → Liquidity: one token's pool with USDC (contracts/pool). Liquidity sits in price bins, and the page
 // is the grid one stacks it on: a column of blocks a bin, over what the pool holds there already.
 // Three shapes and three ranges to start from. Everything shown is read from the pool contract.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, FingerprintPattern, LoaderCircle, Minus, Plus } from "lucide-react";
 import deployed from "../../deployments/pool-testnet.json";
-import { BINPOOL } from "./chain";
 import type { Account } from "./account";
-import { Holdings, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chain";
+import { Holdings, explainError, fmt, parse7, readHoldings, reader, txUrl, usd7 } from "./chain";
 import { LEVELS, Shape, blocksFrom, fitBlocks, layoutBlocks } from "./bins";
 import { BlockGrid } from "./BlockGrid";
 import { EarnHead } from "./EarnNav";
 import { Facts } from "./Facts";
-import { type Swap, readSwaps } from "./chain";
-import { Toast, age, useNarrow } from "./lib";
+import type { ActivityLog, Market } from "./chain";
+import { PoolPrice } from "./poolPrice";
+import { useSwaps } from "./poolReads";
+import { type BinPool, MAIN_KEY } from "./pools";
+import { useProductMarket } from "./productTrade";
+import { type History, Toast, age, useNarrow } from "./lib";
 
 const STEP = deployed.config.bin_step_bps / 10_000;
 /** What the pool keeps of a swap: while the guard has a price, and while it has none. */
@@ -33,8 +36,8 @@ const dollars = (price: bigint) => Number(price) / 1e18;
 /** A bin's worth in dollars (7 decimals), at its own price. */
 const worth = (b: { x: bigint; y: bigint }, price: bigint) => (b.x * price) / SCALE + b.y;
 
-async function readPool(user?: string): Promise<Read> {
-  const pool = await reader(BINPOOL);
+async function readPool(id: string, user?: string): Promise<Read> {
+  const pool = await reader(id);
   const info: Info = (await pool.info()).result;
   const [bins, mine] = await Promise.all([
     pool.bins({ from: Math.max(-1000, info.active - VIEW), to: Math.min(1000, info.active + VIEW) }).then((r: { result: Bin[] }) => r.result),
@@ -47,26 +50,43 @@ async function readPool(user?: string): Promise<Read> {
 const columns = (active: number, n: number, of: Map<number, number>) =>
   Array.from({ length: n * 2 }, (_, i) => of.get(i < n ? active - (n - i) : active + 1 + (i - n)) ?? 0);
 
-export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | null; h: Holdings | null; refresh: () => Promise<unknown>; toast: (t: Toast) => void; start: ReactNode }) {
+/** The account's holdings of the pool's token: sMAG7's are the app's own, another's are read here. */
+function useTokenHoldings(at: BinPool, address: string | undefined, main: Holdings | null) {
+  const [got, setGot] = useState<{ key: string; h: Holdings } | null>(null);
+  const key = `${address}:${at.token}`;
+  const load = useCallback(async () => {
+    if (!address || !at.product) return;
+    try {
+      setGot({ key: `${address}:${at.token}`, h: await readHoldings(address, at.token) });
+    } catch (e) {
+      console.warn("balance read failed, keeping the last one:", explainError(e));
+    }
+  }, [address, at]);
+  useEffect(() => {
+    void load();
+    const t = setInterval(load, 15_000);
+    return () => clearInterval(t);
+  }, [load]);
+  return { h: at.product ? (got && got.key === key ? got.h : null) : main, reload: load };
+}
+
+export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refresh, toast, start }: { at: BinPool; /** sMAG7's market. */ m: Market | null; hist: History | null; now: number; /** What the account did, for what its liquidity has made. */ log: ActivityLog | null; me: Account | null; h: Holdings | null; refresh: () => Promise<unknown>; toast: (t: Toast) => void; start: ReactNode }) {
   const [r, setR] = useState<Read | null>(null);
   const [down, setDown] = useState(false);
   const user = me?.address;
-  const load = useCallback(() => readPool(user).then((x) => { setR(x); setDown(false); }, () => setDown(true)), [user]);
+  const load = useCallback(() => readPool(at.pool, user).then((x) => { setR(x); setDown(false); }, () => setDown(true)), [at.pool, user]);
+  const { pm } = useProductMarket(at.product);
+  const m = at.product ? pm : index;
+  const { h, reload: reloadHeld } = useTokenHoldings(at, user, main);
   useEffect(() => {
     void load();
     const t = setInterval(load, 15_000);
     return () => clearInterval(t);
   }, [load]);
 
-  // The pool's trades over the last day; null until read, and when the read fails.
-  const [swaps, setSwaps] = useState<Swap[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    const read = () => readSwaps().then((x) => { if (live) setSwaps(x); }, (e) => console.warn("swaps read failed:", explainError(e)));
-    void read();
-    const t = setInterval(read, 60_000);
-    return () => { live = false; clearInterval(t); };
-  }, []);
+  // The pool's trades over the last day; null until read.
+  const day = useSwaps();
+  const swaps = useMemo(() => day?.filter((x) => x.pool === at.pool) ?? null, [day, at.pool]);
 
   const [out, setOut] = useState(false);
   // The deposit's shape as columns of blocks, `reach` bins a side; `shape` names the preset it still
@@ -110,7 +130,7 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
   }, [r, reach]);
 
   const error = out ? (held.length === 0 ? "Nothing to remove" : null)
-    : x === 0n && y === 0n ? null : h && x > h.shares ? "Not enough sMAG7" : h && y > h.usd ? "Not enough cash" : undrawn ? "Draw blocks first" : null;
+    : x === 0n && y === 0n ? null : h && x > h.shares ? `Not enough ${at.symbol}` : h && y > h.usd ? "Not enough cash" : undrawn ? "Draw blocks first" : null;
   const idle = out ? held.length === 0 : x === 0n && y === 0n;
 
   useEffect(() => { if (r && held.length === 0) setOut(false); }, [r, held.length]);
@@ -124,18 +144,18 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
         const takes = held.map((b) => ({ id: b.id, shares: (b.shares * BigInt(pct)) / 100n })).filter((t) => t.shares > 0n);
         for (let i = 0; i < takes.length; i += PER_CALL) {
           const part = takes.slice(i, i + PER_CALL);
-          hash = await me.send(async (w) => (await w.at(BINPOOL)).remove({ user: me.address, takes: part }));
+          hash = await me.send(async (w) => (await w.at(at.pool)).remove({ user: me.address, takes: part }));
         }
       } else {
         for (let i = 0; i < offers.length; i += PER_CALL) {
           const part = offers.slice(i, i + PER_CALL);
-          hash = await me.send(async (w) => (await w.at(BINPOOL)).add({ user: me.address, offers: part }));
+          hash = await me.send(async (w) => (await w.at(at.pool)).add({ user: me.address, offers: part }));
         }
       }
       toast({ kind: "ok", text: out ? "Removed" : "Added", href: txUrl(hash) });
       setTok("");
       setUsd("");
-      await Promise.all([load(), refresh()]);
+      await Promise.all([load(), reloadHeld(), refresh()]);
     } catch (e) {
       toast({ kind: "err", text: explainError(e) });
     } finally {
@@ -154,7 +174,6 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
   );
 
   const tall = narrow ? 340 : 480;
-  const now = Math.floor(Date.now() / 1000);
   const tvl = r ? (r.info.x * r.info.price) / SCALE + r.info.y : null;
   const volume = swaps?.reduce((a, x) => a + x.usd, 0n) ?? null;
   const fees = swaps?.reduce((a, x) => a + x.fee, 0n) ?? null;
@@ -162,6 +181,11 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
   const price = r ? dollars(r.info.price) : 0;
   const [low, high] = [price * (1 + STEP) ** -reach, price * (1 + STEP) ** reach];
   const total = r ? (x * r.info.price) / SCALE + y : 0n;
+  // What one's liquidity has made against having kept what was put in: what is there now, less that,
+  // both at the pool's price. Known while the network still keeps every deposit and withdrawal.
+  const moves = log?.complete ? log.items.filter((x) => x.pool === at.pool) : [];
+  const net = moves.reduce((a, x) => { const k = x.kind === "bin_add" ? 1n : -1n; return { x: a.x + k * (x.shares ?? 0n), y: a.y + k * (x.usd ?? 0n) }; }, { x: 0n, y: 0n });
+  const made = r && held.length > 0 && moves.some((x) => x.kind === "bin_add") ? ((mineX - net.x) * r.info.price) / SCALE + mineY - net.y : null;
   // What one column is: its bin's price, what is in it, and what is or would be one's own.
   const tip = (i: number) => {
     if (!r) return null;
@@ -181,8 +205,9 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
   };
   return (
     <div className="lq">
-      <EarnHead title="sMAG7 / USDC pool">
+      <EarnHead title={`${at.symbol} / USDC`}>
         {held.length > 0 && !inRange && <span className="pl-status warn"><i aria-hidden />Out of range</span>}
+        <a className="pl-go" href={at.key === MAIN_KEY ? "#market" : `#market/${at.key}`}>Trade {at.symbol}</a>
       </EarnHead>
       <Facts label="The pool" of={[
         { k: "In the pool", mark: "pool", v: tvl === null ? null : usd7(tvl, 0) },
@@ -191,6 +216,7 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
         { k: "Fee yield, 24h", v: fees === null || !tvl ? null : `${((Number(fees) / Number(tvl)) * 100).toFixed(2)}%` },
         { k: "Fee a swap", v: r ? (r.info.feed_price > 0n ? POOL_FEE : CLOSED_FEE) : null },
       ]} />
+      <PoolPrice symbol={at.symbol} main={!at.product} m={m} hist={hist} now={now} band={r ? [low, high] : null} />
       <section className="pl-card lq-board" aria-label={out ? "Remove liquidity" : "Add liquidity"}>
         <div className="lq-tools">
           {me && (
@@ -229,7 +255,7 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
             </div>
           ) : <>
             {field("USDC", "usd", usd, setUsd, h?.usd)}
-            {field("sMAG7", "tok", tok, setTok, h?.shares)}
+            {field(at.symbol, "tok", tok, setTok, h?.shares)}
           </>}
           {!me ? <div className="onboard pl-start">{start}</div> : (
             <button className="cta" disabled={busy || idle || !!error || !r} onClick={run} aria-label={error ?? (out ? "Remove liquidity" : "Add liquidity")}>
@@ -241,7 +267,7 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
           {out ? <>
             <div><dt>You get</dt><dd>{usd7((mineWorth * BigInt(pct)) / 100n)}</dd></div>
             <div><dt>USDC</dt><dd>{usd7((mineY * BigInt(pct)) / 100n)}</dd></div>
-            <div><dt>sMAG7</dt><dd>{fmt((mineX * BigInt(pct)) / 100n, 7, 4)}</dd></div>
+            <div><dt>{at.symbol}</dt><dd>{fmt((mineX * BigInt(pct)) / 100n, 7, 4)}</dd></div>
           </> : <>
             <div><dt>You add</dt><dd>{usd7(total)}</dd></div>
             <div><dt>Range</dt><dd>{r ? `$${low.toFixed(2)} – $${high.toFixed(2)}` : "–"}</dd></div>
@@ -255,8 +281,9 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
           <b>{usd7(mineWorth)}</b>
           <dl className="lq-parts">
             <div><dt>USDC</dt><dd>{usd7(mineY)}</dd></div>
-            <div><dt>sMAG7</dt><dd>{fmt(mineX, 7, 4)}</dd></div>
+            <div><dt>{at.symbol}</dt><dd>{fmt(mineX, 7, 4)}</dd></div>
             <div><dt>Bins</dt><dd>{held.length}</dd></div>
+            {made !== null && <div><dt>Against holding</dt><dd className={made < 0n ? "down" : "up"}>{made < 0n ? "−" : "+"}{cents(made < 0n ? -made : made)}</dd></div>}
           </dl>
         </section>
       )}
@@ -270,7 +297,7 @@ export function LiquidityTab({ me, h, refresh, toast, start }: { me: Account | n
                 <a href={txUrl(x.tx)} target="_blank" rel="noreferrer">
                   <i className={x.buy ? "buy" : "sell"} aria-hidden>{x.buy ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</i>
                   <b>{x.buy ? "Buy" : "Sell"}</b>
-                  <span>{fmt(x.shares, 7, 4)} sMAG7</span>
+                  <span>{fmt(x.shares, 7, 4)} {at.symbol}</span>
                   <span>{x.shares > 0n ? `$${(Number(x.usd) / Number(x.shares)).toFixed(2)}` : "–"}</span>
                   <b>{usd7(x.usd)}</b>
                   <span>{age(Math.max(0, now - x.at))} ago</span>
