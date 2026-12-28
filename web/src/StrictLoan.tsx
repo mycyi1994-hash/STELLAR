@@ -1,10 +1,10 @@
-// Build → "Try the loan": the strict pool's loan, run by an account made for it (loanRun.ts).
-// In regular hours Blend lends; outside them the strict guard has no price and Blend refuses.
+// Build → "Try the loan": a loan on Blend, run by an account made for it (loanRun.ts). In regular
+// hours the strict pool lends; outside them its guard has no price, it refuses, and the next pool is asked.
 import { ReactNode, useEffect, useState } from "react";
 import { ArrowUpRight, Check, LoaderCircle, Minus, Play } from "lucide-react";
 import { contractUrl, explainError, fmt } from "./chain";
 import ERRORS from "./guardErrors";
-import { LOAN, loanPrice, runLoan, type Progress } from "./loanRun";
+import { LOAN, POOLS, loanPrice, runLoan, type Progress } from "./loanRun";
 import { txUrl } from "./units";
 
 const accountUrl = (a: string) => `https://stellar.expert/explorer/testnet/account/${a}`;
@@ -40,17 +40,19 @@ export default function StrictLoan() {
     }
   };
 
-  const o = p.outcome;
+  const asked = p.asked ?? [];
+  // The next pool is on the list once the one before it has refused, or is known to be about to.
+  const pools = POOLS.slice(0, Math.max(asked.length + (asked.at(-1)?.kind === "refused" ? 1 : 0), price === null && !asked.length ? 2 : 1));
   const rows: [string, ReactNode][] = [
     ["A new test account", p.account && <Out href={accountUrl(p.account)}>{p.account.slice(0, 4)}…{p.account.slice(-4)}</Out>],
     [`Buys ${LOAN.posted} test ${LOAN.stock.ticker}`, p.bought && <Out href={txUrl(p.bought)}>Transaction</Out>],
-    [
-      `Borrows ${LOAN.borrowed} test USDC`,
-      o?.kind === "lent" ? <Out href={txUrl(o.hash)}>Lent</Out> : o && <span>Refused · no price{o.reason ? <> · <code>Error {o.reason} · {ERRORS[o.reason] ?? "Unknown"}</code></> : null}</span>,
-    ],
+    ...pools.map((x, i): [string, ReactNode] => {
+      const o = asked[i];
+      return [`Asks the ${x.name} for ${LOAN.borrowed} test USDC`,
+        o?.kind === "lent" ? <Out href={txUrl(o.hash)}>Lent</Out> : o && <span>Refused · no price{o.reason ? <> · <code>Error {o.reason} · {ERRORS[o.reason] ?? "Unknown"}</code></> : null}</span>];
+    }),
   ];
-  // Paying back follows a loan only: a refusal ends the run at the third line.
-  if (o?.kind !== "refused") rows.push(["Pays it back", p.repaid && <Out href={txUrl(p.repaid)}>Repaid</Out>]);
+  if (asked.length < POOLS.length || asked.at(-1)?.kind !== "refused") rows.push(["Pays it back", p.repaid && <Out href={txUrl(p.repaid)}>Repaid</Out>]);
   const doing = busy ? rows.findIndex(([, done]) => !done) : -1;
 
   return (
@@ -58,16 +60,16 @@ export default function StrictLoan() {
       <div>
         <h2>Try the loan</h2>
         <p className="bd-price" role="status">
-          {price === undefined ? (down ? "The pool's price could not be read." : <span className="sk sk-val" />) : price ? <>Price now · <b>${fmt(price, 8)}</b></> : <>No price now · <b>Blend will refuse</b></>}
+          {price === undefined ? (down ? "The pool's price could not be read." : <span className="sk sk-val" />) : price ? <>Price now · <b>${fmt(price, 8)}</b></> : <>No price now · <b>The strict pool will refuse</b></>}
         </p>
         <button className="cta" onClick={run} disabled={busy}>
           {busy ? <LoaderCircle className="spin-ico" size={18} /> : <Play size={15} fill="currentColor" />} Run on testnet
         </button>
-        <a className="text-link" href={contractUrl(LOAN.pool)} target="_blank" rel="noreferrer">The pool <ArrowUpRight size={15} aria-hidden /></a>
+        <a className="text-link" href={contractUrl(POOLS[0].pool)} target="_blank" rel="noreferrer">The pool <ArrowUpRight size={15} aria-hidden /></a>
       </div>
       <ol className="bd-steps" aria-live="polite">
         {rows.map(([label, done], i) => {
-          const refused = i === 2 && o?.kind === "refused";
+          const refused = i > 1 && asked[i - 2]?.kind === "refused";
           return (
             <li key={label} className={done ? (refused ? "off" : "ok") : i === doing ? "now" : ""}>
               <span className="bd-dot" aria-hidden>{done ? (refused ? <Minus size={13} strokeWidth={3} /> : <Check size={13} strokeWidth={3} />) : i === doing ? <LoaderCircle className="spin-ico" size={13} /> : i + 1}</span>
