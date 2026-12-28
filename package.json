@@ -31,6 +31,7 @@
     "economics": "npm run economics -w tools --",
     "chart": "npm run chart -w tools --",
     "closures": "node tools/closures.mjs",
+    "cost": "node tools/cost.mjs",
     "refusal": "node tools/refusal.mjs",
     "median": "node tools/median.mjs",
     "rotation": "node tools/rotation.mjs",
