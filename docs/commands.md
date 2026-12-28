@@ -60,3 +60,7 @@ npm run release:sdk -- -- --live     # and reads testnet from there
 ```
 
 The check ends with a tarball in `sdk/dist-release`; the site serves the same file. Nothing here publishes to npm.
+
+## Testnet's storage price
+
+Stellar prices new storage by how full the network's state is. Past the target that price has no ceiling, and a transaction's fee field ends at 429 XLM. On 22 Dec 2026 testnet was past its target: at 18:35 UTC one kB of new contract data cost 44 XLM for its first week, 443 times the price at the target, an order cost 124 XLM and a new loan on Blend 254. About 18:40 UTC the target went from 7 GB to 9 GB and the price fell back: the next order cost 0.13 XLM. The state stood at 7.24 GB and was growing 26 MB an hour, so it can happen again; `npm run rent` reads the price from the ledger now. Reading a price costs nothing and the relayers' posts cost what they always did, so the guard, the replay and every check above went on as before. If something that stores new data asks more than a transaction can pay, the app and `npm run demo` say "Testnet asks … XLM to store this" and send nothing, and Practice still shows the whole flow.

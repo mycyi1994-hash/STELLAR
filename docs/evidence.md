@@ -72,7 +72,7 @@ Another lends against XLM at the price Chainlink, RedStone and Reflector agree o
 
 ## The posters, from the chain's own history
 
-`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-22 14:32 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): prices were fresh enough for the guard in 100.00% of 296 open minutes; the longest wait for a confirmation of the Coinbase feed was 48 seconds. The app's Guard tab shows the same count, refreshed every hour.
+`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-22 14:32 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): prices were fresh enough for the guard in 100.00% of 296 open minutes; the longest wait for a confirmation of the Coinbase feed was 48 seconds. The app's Developers page shows the same count, refreshed every hour.
 
 ## The live contracts
 

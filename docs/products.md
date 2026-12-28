@@ -39,7 +39,7 @@ The pool's USDC and its backstop are ours, from Blend's testnet faucet.
 
 ## In the app
 
-- **Trade.** The baskets stand side by side at the top of the tab, all of one size: the Magnificent 7, ours beside it, and one's own. A basket's page lists the stocks inside it. A stock's page (`#market/AAPL`) and a basket's (`#market/CLOUD3`) carry the same ticket as sMAG7's, for that product's own token and vault: the order, its wait for the next confirmed price, the fill, the cancel. Each has a pool as well, which fills an order at once.
+- **Trade.** The baskets are one line at the top of the tab: one's own first, then the Magnificent 7 and ours, and all 73 tokens behind the last button. A basket's page lists the stocks inside it. A stock's page (`#market/AAPL`) and a basket's (`#market/CLOUD3`) carry the same ticket as sMAG7's, for that product's own token and vault: the order, its wait for the next confirmed price, the fill, the cancel. Each has a pool as well, which fills an order at once.
 - **A basket's chart** is today's basket at each time's recorded prices of its stocks (`web/src/basket.ts`).
 - **What is inside.** The index's page and a basket's show the basket as one bar, a piece per stock, and beside each stock its share of the basket to a hundredth of a percent, as the vault reports it now (`components()`'s `weight_bps`): equal at each rebalance, drifting with prices in between.
 - **How a buy divides.** The ticket draws the order as lines to the stocks, each as thick as its share, with the dollars that follow each stock under its mark: the amount after the fee, in whole cents that add up to it. The token is synthetic: nothing is bought stock by stock, the dollars are what follows each stock's price.
