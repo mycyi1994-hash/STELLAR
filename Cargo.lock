@@ -1289,6 +1289,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "orbit7-demo"
+version = "0.1.0"
+dependencies = [
+ "orbit7-index",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "orbit7-guard"
 version = "0.1.0"
 dependencies = [

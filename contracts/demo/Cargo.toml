@@ -1,0 +1,18 @@
+[package]
+name = "orbit7-demo"
+description = "DemoPrices: a market's last prices as one key copies them, for the testnet demo's tokens. Not a guard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
+orbit7-index = { path = "../index" }
