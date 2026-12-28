@@ -7,6 +7,7 @@ import { DEMO, PRODUCTS } from "./products";
 import specs from "./specs.json";
 import { patient, value } from "./retry";
 import { BID, offer, tooDear } from "./fee";
+import { CHUNK_BYTES, besideBins } from "./beside";
 
 export * from "./units";
 import { C, D7, P8, type Lend, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
@@ -119,10 +120,12 @@ export async function binHoldings(addr: string, token: string): Promise<{ x: big
 export function padData(d: xdr.SorobanTransactionData): xdr.SorobanTransactionData {
   const b = new SorobanDataBuilder(d);
   const x = b.build() as unknown as { resources: { instructions: number; diskReadBytes: number; writeBytes: number }; resourceFee: bigint };
+  const beside = besideBins(b.getReadWrite());
+  b.appendFootprint([], beside);
   b.setResources(
     Math.ceil(Number(x.resources.instructions) * 1.25),
     Math.ceil(Number(x.resources.diskReadBytes) * 1.2) + 1000,
-    Math.ceil(Number(x.resources.writeBytes) * 1.2) + 1000,
+    Math.ceil(Number(x.resources.writeBytes) * 1.2) + 1000 + CHUNK_BYTES * beside.length,
   );
   b.setResourceFee(String(offer(BigInt(x.resourceFee))));
   return b.build();
