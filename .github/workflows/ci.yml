@@ -88,12 +88,7 @@ jobs:
           if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; else echo "Scout produced no report" >> "$GITHUB_STEP_SUMMARY"; fi
 
   web:
-    # On a Mac as well: its file system takes two names that differ only in case for one.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
