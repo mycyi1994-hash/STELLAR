@@ -95,19 +95,15 @@
 .app .ev-swap > svg { animation: point 1.35s ease-in-out infinite var(--loop); }
 @keyframes point { 50% { transform: translateX(6px); } }
 
-/* ---------- bars and lines fill, tiles land ---------- */
+/* ---------- bars and lines fill ---------- */
 @keyframes fill-x { from { transform: scaleX(0); } }
-.app :is(.pls-size > i > i, .bk-bar i, .pl-bar i, .mix > i, .tm-bar i, .pfc-two i) { transform-origin: 0 50%; animation: fill-x .9s cubic-bezier(.2, .8, .2, 1) backwards .15s; }
+.app :is(.pls-size > i > i, .bk-bar i, .pl-bar i, .mix > i) { transform-origin: 0 50%; animation: fill-x .9s cubic-bezier(.2, .8, .2, 1) backwards .15s; }
 .app .mix > i:nth-child(2) { animation-delay: .2s; } .app .mix > i:nth-child(3) { animation-delay: .25s; } .app .mix > i:nth-child(4) { animation-delay: .3s; } .app .mix > i:nth-child(5) { animation-delay: .35s; } .app .mix > i:nth-child(6) { animation-delay: .4s; } .app .mix > i:nth-child(7) { animation-delay: .45s; }
 .app .pls-size > i > i, .app .bk-bar i { position: relative; overflow: hidden; }
 .app :is(.pls-size > i > i, .bk-bar i)::after, .app .cta:not(:disabled)::after, .home .h-hero .home-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, #ffffff70 50%, transparent 70%); transform: translateX(-100%); animation: gleam 4.6s ease-in-out infinite var(--loop); pointer-events: none; }
 .app .pls li:nth-child(even) .pls-size > i > i::after { animation-delay: .7s; }
 @keyframes gleam { 0%, 45% { transform: translateX(-100%); } 75%, 100% { transform: translateX(100%); } }
 .app .cta, .home .h-hero .home-cta { position: relative; overflow: hidden; }
-.app .tm-tile { animation: tile .5s cubic-bezier(.3, 1.2, .4, 1) backwards; transition: translate .2s, filter .2s; }
-.app .tm-c:nth-child(2) > .tm-tile { animation-delay: .09s; } .app .tm-c .tm-c > .tm-tile { animation-delay: .16s; } .app .tm-c .tm-c:nth-child(2) > .tm-tile { animation-delay: .23s; } .app .tm-c .tm-c .tm-c > .tm-tile { animation-delay: .3s; }
-.app a.tm-tile:hover { translate: 0 -2px; filter: saturate(1.25); }
-@keyframes tile { from { transform: scale(.9); opacity: 0; } }
 .app .loan-gauge .lg-fill { transition: stroke-dasharray .6s cubic-bezier(.2, .8, .2, 1); animation: ring-in 1s cubic-bezier(.2, .8, .2, 1); }
 @keyframes ring-in { from { stroke-dasharray: 0 100; } }
 .app .rc .line { stroke-dasharray: 1; animation: trace 1.4s cubic-bezier(.3, .6, .2, 1) backwards .2s; }
@@ -155,11 +151,6 @@
 @keyframes done { from { box-shadow: 0 0 0 0 var(--green); opacity: .8; } to { box-shadow: 0 0 0 26px var(--green); opacity: 0; } }
 
 /* ---------- the front page ---------- */
-.home .hi-row { animation: arrive .6s cubic-bezier(.2, .8, .2, 1) backwards; }
-.home .hi-row:nth-child(2) { animation-delay: .08s; } .home .hi-row:nth-child(3) { animation-delay: .16s; } .home .hi-row:nth-child(4) { animation-delay: .24s; } .home .hi-row:nth-child(5) { animation-delay: .32s; } .home .hi-row:nth-child(6) { animation-delay: .4s; } .home .hi-row:nth-child(7) { animation-delay: .48s; }
-.home .hi-line { stroke-dasharray: 1; animation: trace 1.5s cubic-bezier(.3, .6, .2, 1) backwards .3s; }
-.home .hi-row .logo { transition: margin .28s cubic-bezier(.3, 1.3, .4, 1); }
-.home .hi-row:hover .logo + .logo { margin-left: 1px; }
 .home .h-hero h1 > span, .home .hero-sub, .home .hero-actions { animation: arrive .8s cubic-bezier(.2, .8, .2, 1) backwards; }
 .home .h-hero h1 > span:nth-child(2) { animation-delay: .1s; } .home .hero-sub { animation-delay: .2s; } .home .hero-actions { animation-delay: .3s; }
 .home .fact-ico { transition: transform .35s cubic-bezier(.3, 1.5, .4, 1), background-color .2s, color .2s; }

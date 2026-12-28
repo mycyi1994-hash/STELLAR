@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { patient } from "../src/retry.ts";
+import { landed, patient } from "../src/retry.ts";
 
 const config = { url: "rpc" };
 const refused = { response: { status: 429 }, config };
@@ -50,4 +50,10 @@ test("any other failure is not asked again", async () => {
     throw other;
   }, now);
   await assert.rejects(failed(refused), (e) => e === other);
+});
+
+test("a transaction the ledger took in and failed is not called done", () => {
+  assert.throws(() => landed({ status: "FAILED" }), /did not go through/);
+  assert.equal(landed({ status: "SUCCESS" }), true);
+  assert.equal(landed(undefined), true);
 });

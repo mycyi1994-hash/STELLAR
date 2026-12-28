@@ -4,11 +4,8 @@
 import { type KeyboardEvent, type PointerEvent as Press, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Minus, Plus, X } from "lucide-react";
 import { Tank as Drawing } from "./tankDraw";
-import { deep, heights } from "./tankModel";
-import { BRAND, Logo } from "./viz";
-
-/** What a pick looks like as a liquid. Apple's mark has no colour of its own. */
-const fluid = (sym: string, dark: boolean) => (sym === "AAPL" ? (dark ? "#4a4f5b" : "#1e2025") : deep(BRAND[sym] ?? "#8a8f9c"));
+import { heights } from "./tankModel";
+import { Logo, fluid } from "./viz";
 
 export function Tank({ syms, pcts, nameOf, busy, cheer, demo, picked, setPicked, set, out, children }: {
   syms: string[]; pcts: number[]; nameOf: (s: string) => string; busy: boolean;
@@ -54,7 +51,7 @@ export function Tank({ syms, pcts, nameOf, busy, cheer, demo, picked, setPicked,
     d.wake();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [syms.join(), pcts.join(), w, room.h, dark]);
-  useLayoutEffect(() => { draw.current?.churn(busy); }, [busy]);
+  useLayoutEffect(() => { draw.current?.churn(busy ? 1 : 0); }, [busy]);
   useLayoutEffect(() => { if (cheer) draw.current?.push(190); }, [cheer]);
 
   const drag = (e: Press<HTMLElement>, i: number) => {

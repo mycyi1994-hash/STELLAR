@@ -1,0 +1,23 @@
+/* The tank to look at (glass.tsx): painted on the canvas; the names and the figures lie over it. */
+.gl { position: relative; width: 100%; height: 100%; min-width: 0; user-select: none; -webkit-user-select: none; }
+.gl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gl ul { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.gl li { display: contents; }
+.gl .gl-mark { position: absolute; left: calc(var(--mx) - var(--mark) / 2); top: calc(var(--mark) / -2); width: var(--mark); height: var(--mark); }
+.gl .gl-coin { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--b), 0 6px 16px -6px #0006; pointer-events: auto; animation: gl-in .42s cubic-bezier(.3, 1.5, .5, 1) backwards; }
+.gl :is(a, button).gl-coin { cursor: pointer; }
+.gl .gl-coin > * { display: grid; place-items: center; width: 100% !important; height: 100% !important; border-radius: 50%; }
+.gl .gl-coin .logo { box-shadow: none; } .gl .gl-coin .logo:not(.tick) { background: #fff; }
+.gl .gl-row { position: absolute; left: var(--x); top: calc(var(--h, 40px) / -2); display: flex; align-items: center; gap: 12px; width: var(--w); height: var(--h, 40px); min-height: 0; margin: 0; padding: 0 26px 0 9%; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; font: inherit; text-align: left; text-decoration: none; text-shadow: 0 1px 3px #0004; font-variant-numeric: tabular-nums; pointer-events: auto; will-change: transform; animation: gl-text .4s ease-out .5s backwards; }
+.gl :is(a, button).gl-row { cursor: pointer; transition: background .18s; }
+@media (hover: hover) { .gl :is(a, button).gl-row:hover { background: linear-gradient(90deg, #fff0, #ffffff24 20%, #ffffff24 80%, #fff0); } }
+.gl .gl-row:focus-visible { outline: 3px solid #fff; outline-offset: -5px; border-radius: 16px; }
+.gl .gl-name { display: flex; align-items: center; flex: 1; gap: 11px; min-width: 0; overflow: hidden; font-size: calc(var(--f) * .86); font-weight: 750; line-height: 1.3; letter-spacing: -.02em; white-space: nowrap; }
+.gl .gl-name > b { min-width: 0; overflow: hidden; font: inherit; text-overflow: ellipsis; }
+.gl .gl-end { flex: none; font-size: var(--f); font-weight: 800; letter-spacing: -.03em; }
+.gl .gl-demo { position: absolute; z-index: 2; transform: translate(-50%, -50%); padding: 3px 14px; border-radius: 999px; background: var(--panel); box-shadow: 0 0 0 1px var(--hair, var(--rule)), 0 4px 12px -4px #0005; color: var(--accent-ink, var(--accent)); font-size: 13px; font-style: normal; font-weight: 700; pointer-events: none; }
+@keyframes gl-in { from { opacity: 0; transform: translateX(-30px) scale(.3); } }
+@keyframes gl-text { from { opacity: 0; } }
+@media (max-width: 700px) { .gl .gl-row { gap: 8px; padding: 0 16px 0 9%; } }
+@media (prefers-reduced-motion: reduce) { .gl * { animation: none !important; transition: none !important; } }
+:root[data-still] .gl * { animation: none !important; transition: none !important; }

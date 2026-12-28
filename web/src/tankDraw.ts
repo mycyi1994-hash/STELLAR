@@ -4,7 +4,7 @@
 // the layers are the page's own elements, carried along here so that nothing is laid out twice.
 //
 // Still, for a viewer who asked for less motion: everything is put where it belongs at once and
-// painted once. Settled, it paints half as often; out of sight, not at all.
+// painted once. Settled, it paints half as often, unless it is kept moving; out of sight, not at all.
 import { moving } from "./motion";
 
 export type Layer = { sym: string; /** Its height in pixels. */ h: number; /** Where its mark stands. */ y: number; color: string };
@@ -35,17 +35,23 @@ export class Tank {
   private lean = 0;
   private leaning = 0;
   private stir = 0;
+  /** How far the light in the pipes has run. */
+  private run = 0;
   held = "";
   dark = false;
   private watch: MutationObserver;
+  private near = true;
+  private sight: IntersectionObserver;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.g = canvas.getContext("2d")!;
     // The theme and the pause button are both attributes of the page.
     this.watch = new MutationObserver(() => this.wake());
     this.watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-still"] });
+    this.sight = new IntersectionObserver((seen) => { this.near = seen[seen.length - 1].isIntersecting; if (this.near) this.wake(); });
+    this.sight.observe(canvas);
   }
-  end() { cancelAnimationFrame(this.raf); this.raf = 0; this.watch.disconnect(); }
+  end() { cancelAnimationFrame(this.raf); this.raf = 0; this.watch.disconnect(); this.sight.disconnect(); }
 
   resize(size: Size) {
     const was = this.size, dpr = Math.min(2, devicePixelRatio || 1);
@@ -87,8 +93,8 @@ export class Tank {
   }
   /** A push from one side: the whole body of it leans and comes back. */
   push(by: number) { if (!moving()) return; this.leaning += by; this.rough = Math.min(1.6, this.rough + Math.abs(by) / 60); this.wake(); }
-  /** Kept moving, while a signature is on its way. */
-  churn(on: boolean) { this.stir = on ? 0.75 : 0; this.wake(); }
+  /** Kept moving: by 1 while a signature is on its way, by less where it is only to look alive. */
+  churn(by: number) { this.stir = by * 0.75; this.wake(); }
 
   wake() {
     this.dark = document.documentElement.dataset.theme !== "light";
@@ -105,13 +111,14 @@ export class Tank {
 
   private tick = (now: number) => {
     if (!moving()) { this.snap(); this.paint(); return; }
-    this.raf = requestAnimationFrame(this.tick);
+    this.raf = this.near ? requestAnimationFrame(this.tick) : 0;
     const calm = this.rest > 1;
     if (calm && now - this.last < 30) return;
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (!this.size.th) return;
     this.t += dt;
+    this.run += dt * (78 + this.stir * 336);
     let busy = false;
     for (let left = dt; left > 0; left -= STEP) busy = this.move(Math.min(STEP, left)) || busy;
     this.rest = busy ? 0 : this.rest + dt;
@@ -136,7 +143,7 @@ export class Tank {
     this.all = this.all.filter((l) => !(l.gone && l.s < 0.4 && l.pipe <= 0));
     const pouring = this.all.some((l) => l.pouring && l.wait <= 0 && l.pipe >= 1);
     this.rough += ((pouring ? Math.max(this.rough, 0.7) : this.stir) - this.rough) * dt * (pouring || this.stir > this.rough ? 5 : 1.5);
-    if (this.stir) this.leaning += Math.sin(this.t * 2.6) * 150 * dt;
+    if (this.stir) this.leaning += Math.sin(this.t * 2.6) * 200 * this.stir * dt;
     this.leaning += (-this.lean * 30 - this.leaning * 2.6) * dt; this.lean += this.leaning * dt;
     for (const d of this.drops) { d.vy += 900 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; }
     this.drops = this.drops.filter((d) => d.life > 0);
@@ -181,7 +188,7 @@ export class Tank {
       g.strokeStyle = "rgba(255,255,255,.34)"; g.lineWidth = wide * 0.18; line(-wide * 0.24);
       if (l.pipe >= 1 && moving()) {
         g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = Math.max(1.4, Math.min(2.4, wide * 0.12)); g.setLineDash([26, 104]);
-        for (const [k, f] of [[0, -0.04], [1, 0.14]]) { g.lineDashOffset = -this.t * (l.pouring || this.stir ? 330 : 78) - k * 57 - l.my; line(wide * f); }
+        for (const [k, f] of [[0, -0.04], [1, 0.14]]) { g.lineDashOffset = -(l.pouring ? this.t * 330 : this.run) - k * 57 - l.my; line(wide * f); }
         g.setLineDash([]);
       }
       // The collar where it goes through the glass.

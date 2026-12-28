@@ -6,7 +6,7 @@
   --edge: #13141724; --rule: #13141712; --ring-art: #13141714;
   --panel-lift: 0 20px 50px -30px #13141730;
   --card-lift: 0 30px 60px -24px #1314172e, 0 0 80px -20px color-mix(in srgb, var(--brand) 22%, transparent);
-  --t-hero: clamp(38px, 4.45vw, 64px); --t-h2: clamp(30px, 3.2vw, 46px); --t-l: 17px; --t-m: 15px; --t-s: 13px;
+  --t-hero: clamp(38px, 4.05vw, 53px); --t-h2: clamp(30px, 3.2vw, 46px); --t-l: 17px; --t-m: 15px; --t-s: 13px;
   --wrap: 1164px;
   position: relative; min-height: 100vh; overflow-x: clip; color: var(--text); background: var(--bg);
 }
@@ -52,39 +52,30 @@
 .home-top nav :is(a, button):hover::after { transform: scaleX(1); }
 
 /* ---------- hero ---------- */
-.h-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); gap: 56px; align-items: center; max-width: var(--wrap); margin: 0 auto; padding: 84px 0 96px; }
+.h-hero { position: relative; display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 44px; align-items: center; max-width: var(--wrap); margin: 0 auto; padding: 36px 0 64px; }
 .hero-copy { min-width: 0; }
 .h-hero h1 { margin: 22px 0 0; font-size: var(--t-hero); font-weight: 800; letter-spacing: -.035em; line-height: 1.02; color: var(--text); }
 .h-hero h1 > span { display: block; }
 .hero-sub { max-width: 520px; margin: 26px 0 0; color: var(--muted); font-size: var(--t-l); line-height: 1.6; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
 .hero-card-wrap { position: relative; min-width: 0; }
-/* the index, live */
-.hi { display: grid; align-content: start; min-width: 0; padding: 10px 24px; border-radius: 24px; background: var(--panel); box-shadow: 0 0 0 1px var(--rule), var(--card-lift); }
-/* as tall as the card it stands for: a row for each basket, and one's own */
-.hi-loading { min-height: calc(20px + var(--hi-rows, 4) * 84px); }
-.hi-row { display: grid; grid-template-columns: 82px minmax(0, 1fr) 96px 88px; align-items: center; gap: 14px; min-height: 84px; color: inherit; text-decoration: none; }
-.hi-row + .hi-row { border-top: 1px solid var(--rule); }
-.hi-row b { font-size: 18px; font-weight: 700; letter-spacing: -.02em; }
-.hi-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
-.hi-row > svg.up, .hi-row > svg.down { display: block; width: 96px; height: 34px; overflow: visible; }
-.hi-row > svg.up { color: var(--green); } .hi-row > svg.down { color: var(--red); }
-.hi-row.own { grid-template-columns: 82px minmax(0, 1fr) 20px; }
-.hi-ico, .hi .logo-stack { display: flex; align-items: center; }
-.hi .logo { display: grid; flex: none; place-items: center; border-radius: 50%; background: var(--panel); box-shadow: 0 0 0 2px var(--panel), inset 0 0 0 1px var(--rule); }
-.hi .logo + .logo { margin-left: var(--o); }
-.hi-plus { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--soft); }
-.hi-px { display: grid; justify-items: end; gap: 3px; font-variant-numeric: tabular-nums; }
-.hi-px strong { font-size: 18px; font-weight: 800; letter-spacing: -.02em; }
-.hi-wait { display: inline-block; width: 72px; height: .8em; border-radius: 8px; background: var(--soft); }
-.hi-chg { font-size: 14px; font-weight: 700; }
-.hi-chg.up { color: var(--green-ink); } .hi-chg.down { color: var(--red); }
-.hi-line { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-@media (max-width: 480px) {
-  .hi { padding: 6px 16px; }
-  .hi-row { grid-template-columns: 76px minmax(0, 1fr) 80px; gap: 10px; }
-  .hi-row > svg.up, .hi-row > svg.down { display: none; }
-  .hi-row b { font-size: 16px; }
+/* the glass, and the baskets it is filled with in turn */
+.hi { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hi-glass { position: relative; height: clamp(440px, 100vh - 290px, 600px); }
+.hi-go { position: absolute; inset: 0 0 20px 0; border-radius: 40px; }
+.hi-loading { height: calc(clamp(440px, 100vh - 290px, 600px) + 58px); }
+.hi-pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-left: 164px; }
+.hi-pick button { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border: 0; border-radius: 23px; background: var(--panel); box-shadow: 0 0 0 1px var(--edge); color: var(--text); font: inherit; font-size: 15px; font-weight: 720; white-space: nowrap; cursor: pointer; transition: background .2s, color .2s; }
+.hi-pick button:hover { box-shadow: 0 0 0 1px var(--text); }
+.hi-pick button.on { background: var(--text); box-shadow: none; color: var(--bg); }
+.hi-pick span { min-width: 50px; font-variant-numeric: tabular-nums; text-align: right; }
+.hi-pick .up { color: #0b7a55; } .hi-pick .down { color: #c4272f; } .hi-pick .on .up { color: #5fd6a8; } .hi-pick .on .down { color: #ff8d93; }
+:root:not([data-theme="light"]) .home .hi-pick .up { color: #5fd6a8; } :root:not([data-theme="light"]) .home .hi-pick .down { color: #ff8d93; }
+:root:not([data-theme="light"]) .home .hi-pick .on .up { color: #0b7a55; } :root:not([data-theme="light"]) .home .hi-pick .on .down { color: #c4272f; }
+.home .logo { display: grid; flex: none; place-items: center; border-radius: 50%; background: #fff; color: #15171c; }
+@media (max-width: 600px) {
+  .hi-glass { height: 410px; } .hi-loading { height: 520px; }
+  .hi-pick { gap: 6px; padding: 0; } .hi-pick button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 1px; height: 54px; padding: 0 4px; border-radius: 18px; font-size: 14.5px; } .hi-pick span { min-height: 1.3em; font-size: 13.5px; text-align: center; }
 }
 
 /* ---------- four facts under a hairline ---------- */

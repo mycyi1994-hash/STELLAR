@@ -6,6 +6,7 @@ import { money, nyTime } from "./lib";
 import { type Hold, type Span, linePath, mergeMarks, nyClock, nyDay, timeAxis, timeScale, timeTicks, HOLD_CSS, holdPx } from "./chartTime";
 import { LOGOS, LOGO_INK, MSFT_SQUARES } from "./logos";
 import { anyBasket } from "./products";
+import { deep } from "./tankModel";
 
 export type Pt = { t: number; v: number };
 export type Mark = { t: number; v: number; buy: boolean; you: boolean };
@@ -71,6 +72,9 @@ export function Few({ syms, size }: { syms: string[]; size: number }) {
  *  white, so its piece takes the page's own text colour: a mid grey read as a piece left empty. */
 export const tint = (sym: string) => (sym === "AAPL" ? "var(--text)" : BRAND[sym] ?? "#8a8f9c");
 
+/** What a stock or a coin looks like as a liquid. Apple's mark has no colour of its own. */
+export const fluid = (sym: string, dark: boolean) => (sym === "AAPL" ? (dark ? "#4a4f5b" : "#1e2025") : deep(BRAND[sym] ?? "#8a8f9c"));
+
 /** What a basket holds, as one bar: a piece per stock, as wide as its share. */
 export function Mix({ parts }: { parts: { symbol: string; weight_bps: number }[] }) {
   return (
@@ -91,8 +95,8 @@ export function centsBy(total: bigint, weights: number[]): bigint[] {
   return out;
 }
 
-/** One buy, drawn as it divides: a line to each stock, as thick as its share, ending at the
- *  stock's mark and the dollars that follow it (`usd` in 7 decimals, after the fee). With no
+/** One buy, drawn as it divides: a pipe to each stock, as thick as its share, into a small glass of
+ *  its own that stands as full as its share of the largest, and the dollars that follow it (`usd` in 7 decimals, after the fee). With no
  *  amount yet, each stock's share of the basket stands there instead. */
 export function Split({ components, usd, wait = false }: { components: { symbol: string; weight_bps: number }[]; usd: bigint | null;
   /** The shares are not read yet: the stocks and the lines to them, and a placeholder where each figure will be. */
@@ -100,6 +104,7 @@ export function Split({ components, usd, wait = false }: { components: { symbol:
   const n = components.length;
   const W = 320, H = 52;
   const sum = components.reduce((a, c) => a + c.weight_bps, 0) || 1;
+  const most = Math.max(1, ...components.map((c) => c.weight_bps));
   const cents = usd !== null && usd > 0n ? centsBy(usd / 100_000n, components.map((c) => c.weight_bps)) : null;
   const text = (i: number) => (cents ? money(Number(cents[i]) / 100) : `${(components[i].weight_bps / 100).toFixed(n > 4 ? 1 : 2)}%`);
   // Eight stocks or more: the branches land on a bar of the shares, and the stocks stand under it.
@@ -109,19 +114,19 @@ export function Split({ components, usd, wait = false }: { components: { symbol:
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
         {components.map((c, i) => {
           const x = (W * (i + 0.5)) / n;
-          return <path key={c.symbol} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: tint(c.symbol) }} strokeWidth={wait ? 2 : Math.max(1.5, (26 * c.weight_bps) / sum)} />;
+          return <path key={c.symbol} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: tint(c.symbol) }} strokeWidth={wait ? 2 : Math.min(9, Math.max(3, (34 * c.weight_bps) / sum))} />;
         })}
         {/* what the buy looks like on its way: a light down each branch, landing on its stock */}
         {!wait && components.map((c, i) => {
           const x = (W * (i + 0.5)) / n;
-          return <path key={`ray ${c.symbol}`} className="ray" pathLength={1} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: `color-mix(in srgb, ${tint(c.symbol)} 25%, #fff)` }} strokeWidth={Math.max(1.5, (18 * c.weight_bps) / sum)} />;
+          return <path key={`ray ${c.symbol}`} className="ray" pathLength={1} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: `color-mix(in srgb, ${tint(c.symbol)} 25%, #fff)` }} strokeWidth={Math.min(3, Math.max(1.5, (10 * c.weight_bps) / sum))} />;
         })}
         <circle cx={W / 2} cy={5} r={4.5} />
       </svg>
       <ol className={n > 4 ? "many" : undefined} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} aria-hidden>
         {components.map((c, i) => (
           <li key={c.symbol} style={{ ["--c" as string]: tint(c.symbol) }}>
-            <Logo sym={c.symbol} size={n > 4 ? 30 : 38} />
+            <span className="cup"><i style={{ ["--fill" as string]: wait ? 0 : ((0.72 * c.weight_bps) / most).toFixed(3), animationDelay: `${-i * 0.7}s` }} /><Logo sym={c.symbol} size={n > 4 ? 26 : 32} /></span>
             <b>{wait ? <span className="sk" /> : text(i)}</b>
           </li>
         ))}

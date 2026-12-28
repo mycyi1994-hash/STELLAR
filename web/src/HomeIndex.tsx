@@ -1,75 +1,84 @@
-// The front page's card: the baskets as they stand now, all of one size, and the way to make one's
-// own. Each price is read from that basket's vault on testnet and read again every half minute; the
-// line is the last week of the stored history the app's own chart uses. Nothing here is sample data:
-// until a vault answers, its price is a placeholder bar.
+// The front page's picture: the glass, filled with one of the baskets, then with the next. What is in
+// it, and by how much, is read from that basket's vault on testnet; how it went this week, from the
+// app's own record or, for the coins, from Binance's candles. Nothing here is sample data: until a
+// vault answers its parts stand in equal shares, which is what the baskets are made at.
 import { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
 import { basketSeries } from "./basket";
-import { type Market, fmt, readMarket } from "./chain";
-import { type History, loadHistory, rangePoints } from "./lib";
-import { Tick } from "./motion";
+import { type Market, NAMES, readMarket } from "./chain";
+import { Glass } from "./glass";
+import { type History, loadHistory, pctText, rangePoints, useNarrow } from "./lib";
+import { useInView } from "./homeArt";
+import { moving } from "./motion";
 import { useMixLine } from "./mixLine";
-import { anyBasket, demoFor } from "./products";
+import { DEMO, anyBasket, demoFor, PRODUCTS } from "./products";
 import { C } from "./units";
-import { Few } from "./viz";
+import { Logo, centsBy, fluid } from "./viz";
 
-const W = 96, H = 34;
-const ROWS = [{ key: "MAG7", title: "Magnificent 7", vault: C.vault as string, href: "#market", parts: [] as string[] },
-  ...["COIN3", "MAG7BTC", "AI4", "CLOUD3", "BIG4"].flatMap((k) => anyBasket(k) ?? []).map((b) => ({ key: b.key, title: b.title, vault: b.vault, href: `#market/${b.key}`, parts: demoFor(b.key) ? b.components : [] }))];
-const path = (vals: number[]) => {
-  const lo = Math.min(...vals), span = Math.max(...vals) - lo || 1;
-  return vals.map((v, i) => `${i ? "L" : "M"}${((i / (vals.length - 1)) * W).toFixed(1)},${(H - 3 - ((v - lo) / span) * (H - 6)).toFixed(1)}`).join("");
-};
+type Set = { key: string; title: string; vault: string; href: string; syms: string[]; demo: boolean };
+const SETS: Set[] = [
+  { key: "MAG7", title: "Magnificent 7", vault: C.vault as string, href: "#market", syms: PRODUCTS.filter((p) => p.components.length === 1).map((p) => p.key), demo: false },
+  ...["COIN5", "AI4"].flatMap((k) => anyBasket(k) ?? []).map((b) => ({ key: b.key, title: b.title, vault: b.vault, href: `#market/${b.key}`, syms: b.components, demo: !!demoFor(b.key)?.demo })),
+];
+const nameOf = (s: string) => NAMES[s] ?? DEMO.find((p) => p.key === s)?.title ?? s;
+/** How long a basket stands before the next is poured, and how much the glass moves meanwhile. */
+const STAY = 5600, ALIVE = 0.65;
 
-/** The last week of a basket's recorded value, ending at its price now. */
-function week(h: History | null, m: Market | undefined, main: boolean) {
+/** How a basket of the guard's stocks went over the last week, in percent, ending at its price now. */
+function week(h: History | null, m: Market | undefined, main: boolean): number | null {
   if (!h || !m) return null;
   const now = Number(m.nav.nav) / 1e8;
   const all = main ? h.nav : basketSeries(h.prices, m.components.map((c) => c.symbol), m.components.map((c) => c.weight_bps / 1e4), m.components.map((c) => Number(c.price) / 1e8), now);
   const vals = rangePoints(h, all, "1W", Math.floor(Date.now() / 1000), now).map((q) => q.v).filter((v) => Number.isFinite(v));
-  if (vals.length < 3) return null;
-  return {
-    d: path(vals),
-    chg: (now / vals[0] - 1) * 100,
-  };
+  return vals.length < 3 ? null : (now / vals[0] - 1) * 100;
 }
 
 export default function HomeIndex() {
   const [all, setAll] = useState<Record<string, Market | undefined>>({});
   const [h, setH] = useState<History | null>(null);
+  const [at, setAt] = useState(0);
+  // It turns by itself while it is looked at; a pointer or the focus on it holds it, a pick ends it.
+  const [auto, setAuto] = useState(true), [held, setHeld] = useState(false);
+  const [box, seen] = useInView<HTMLElement>(0.3);
+  const narrow = useNarrow("(max-width: 600px)");
   useEffect(() => {
     let on = true;
-    const read = () => ROWS.forEach((r) => readMarket(r.vault).then((m) => { if (on) setAll((was) => ({ ...was, [r.key]: m })); }, () => {}));
+    const read = () => SETS.forEach((r) => readMarket(r.vault).then((m) => { if (on) setAll((was) => ({ ...was, [r.key]: m })); }, () => {}));
     read();
     void loadHistory().then((x) => { if (on) setH(x); }, () => {});
     const t = setInterval(read, 30_000);
     return () => { on = false; clearInterval(t); };
   }, []);
-  const lines = useMemo(() => Object.fromEntries(ROWS.map((r) => [r.key, week(h, all[r.key], r.key === "MAG7")])), [h, all]);
+  useEffect(() => {
+    if (!auto || held || !seen) return;
+    const t = setInterval(() => { if (moving()) setAt((i) => (i + 1) % SETS.length); }, STAY);
+    return () => clearInterval(t);
+  }, [auto, held, seen]);
+  const weeks = useMemo(() => Object.fromEntries(SETS.map((r) => [r.key, week(h, all[r.key], r.key === "MAG7")])), [h, all]);
+  const s = SETS[at];
+  const parts = all[s.key]?.components ?? s.syms.map((symbol) => ({ symbol, weight_bps: 1000 }));
+  // Whole percents that add up to a hundred.
+  const whole = centsBy(100n, parts.map((c) => c.weight_bps));
+  const dark = document.documentElement.dataset.theme !== "light";
   return (
-    <section className="hi" aria-label="Baskets">
-      {ROWS.map((r) => <Row key={r.key} r={r} m={all[r.key]} own={lines[r.key]} />)}
-      <a className="hi-row own" href="#market/PICK">
-        <span className="hi-ico"><span className="hi-plus" aria-hidden><Plus size={20} /></span></span>
-        <b>Make a basket</b>
-        <ChevronRight size={20} aria-hidden />
-      </a>
+    <section className="hi" aria-label="Baskets" ref={box} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+      <div className="hi-glass">
+        <Glass alive={ALIVE} demo={s.demo} label={`In ${s.title}`}
+          fit={narrow ? { x: 88, mark: 46, floor: 30, f: 22, air: 24 } : { x: 170, mark: 58, floor: 34, f: 32, air: 30 }}
+          layers={parts.map((c, i) => { const pct = `${whole[i]}%`; return { id: c.symbol, share: c.weight_bps, color: fluid(c.symbol, dark), mark: <Logo sym={c.symbol} size={58} />, name: <b>{nameOf(c.symbol)}</b>, end: <span className="gl-end">{pct}</span>, label: `${nameOf(c.symbol)} ${pct}` }; })} />
+        <a className="hi-go" href={s.href} aria-label={`Open ${s.title}`} />
+      </div>
+      <div className="hi-pick" role="group" aria-label="Which basket">
+        {SETS.map((r, i) => <Chip key={r.key} r={r} on={i === at} own={weeks[r.key]} pick={() => { setAuto(false); setAt(i); }} />)}
+      </div>
     </section>
   );
 }
 
 /** A basket with a coin in it has its week from Binance's candles; the others from the app's own record. */
-function Row({ r, m, own }: { r: (typeof ROWS)[number]; m?: Market; own: { d: string; chg: number } | null }) {
+function Chip({ r, on, own, pick }: { r: Set; on: boolean; own: number | null; pick: () => void }) {
   const [now] = useState(() => Math.floor(Date.now() / 1000));
-  const pts = useMixLine(r.parts.map((c) => ({ symbol: c, weight_bps: 10_000 / r.parts.length })), null, null, "1W", now).pts;
-  const line = r.parts.length ? (pts.length > 2 ? { d: path(pts.map((p) => p.v)), chg: pts[pts.length - 1].v } : null) : own;
-  return (
-    <a className="hi-row" href={r.href} aria-label={r.title}>
-      <span className="hi-ico">{r.key === "MAG7" ? <img src="./smag7.svg" width={40} height={40} alt="" /> : <Few syms={anyBasket(r.key)!.components} size={26} />}</span>
-      <b>{r.title}</b>
-      <svg className={line && line.chg < 0 ? "down" : "up"} viewBox={`0 0 ${W} ${H}`} aria-hidden>{line && <path d={line.d} pathLength={1} className="hi-line" />}</svg>
-      <span className="hi-px"><strong>{m ? <Tick v={Number(m.nav.nav / 1_000_000n)}>${fmt(m.nav.nav, 8)}</Tick> : <span className="hi-wait" />}</strong>
-        <span className={`hi-chg ${line && line.chg < 0 ? "down" : "up"}`}>{line ? `${line.chg >= 0 ? "+" : "−"}${Math.abs(line.chg).toFixed(2)}%` : "\u00a0"}</span></span>
-    </a>
-  );
+  const coins = !!demoFor(r.key);
+  const pts = useMixLine(coins ? r.syms.map((symbol) => ({ symbol, weight_bps: 10_000 / r.syms.length })) : [], null, null, "1W", now).pts;
+  const chg = coins ? (pts.length > 2 ? pts[pts.length - 1].v : null) : own;
+  return <button type="button" aria-pressed={on} className={on ? "on" : ""} onClick={pick}>{r.title}<span className={chg !== null && chg < 0 ? "down" : "up"}>{chg === null ? "" : pctText(chg)}</span></button>;
 }

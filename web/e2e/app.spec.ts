@@ -81,8 +81,11 @@ async function busyRpc(page: Page) {
 async function tooDear(page: Page, done: Locator, what: string, timeout: number): Promise<boolean> {
   const said = /Testnet asks (\d+) XLM/;
   const dear = page.locator(".toast.err", { hasText: said });
-  await expect(done.or(dear).first()).toBeVisible({ timeout });
-  if (!(await dear.isVisible())) return false;
+  // Whatever else the app says went wrong is the reason of this failure: said at once, not lost.
+  const wrong = page.locator(".toast.err");
+  await expect(done.or(wrong).first(), `${what}: nothing was said`).toBeVisible({ timeout });
+  if (!(await wrong.isVisible())) return false;
+  if (!(await dear.isVisible())) throw new Error(`${what}: the app said “${(await wrong.textContent())?.trim()}”`);
   const asked = Number(said.exec((await dear.textContent()) ?? "")?.[1]);
   expect(asked).toBeGreaterThan(429);
   const note = `testnet asks ${asked} XLM to store ${what}; one transaction can pay 429 at most, so the app did not send it`;
@@ -525,6 +528,15 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     await page.click(".filled");
     await tab(page, "Portfolio");
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sMAG7", { timeout: 60_000 });
+    // The account is one glass: its cash and its sMAG7, a layer each. The index opens into the seven
+    // stocks it follows, and the way back is beside the account's value.
+    const layer = page.locator(".pg .gl-row");
+    await expect(page.locator('.pg .gl-row[data-id="cash"] .gl-end')).toHaveText(/^\$\d{3}\.\d\d$/);
+    await page.locator('.pg .gl-row[data-id="MAG7"]').click();
+    await expect(layer).toHaveCount(7);
+    await expect(page.locator('.pg a.gl-row[data-id="MAG7/NVDA"]')).toHaveAttribute("href", "#market/NVDA");
+    await page.getByRole("button", { name: "Back from Magnificent 7" }).click();
+    await expect(layer).toHaveCount(2);
     // Borrow against the sMAG7, on the pool that lends the app's own dollar: the loan arrives as
     // cash, one debt with the sMAG7 behind it. Then repay and take the sMAG7 back. Blend lends
     // only while the guard has a price, so that is asked first.
@@ -533,7 +545,7 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
     if (lends && !(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
       await expect(page.locator(".acts li .act-main b").nth(1)).toHaveText("Locked for loan", { timeout: 60_000 });
       await expect(page.locator(".acts li .act-main b").first()).toHaveText("From the lending pool");
-      await expect(page.locator(".breakdown .k-blendUsd")).toHaveCount(0);
+      await expect(page.locator('.pg .gl-row[data-id="blend"]')).toHaveCount(0);
       await expect(page.locator(".side .borrow .borrow-back b")).toHaveText(/^\d+\.\d{4} sMAG7$/, { timeout: 60_000 });
       await page.click('.borrow button:has-text("Repay")');
       await expect(page.locator(".toast")).toContainText("Repaid", { timeout: 120_000 });
@@ -740,7 +752,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   if (await tooDear(page, page.locator(".toast", { hasText: "Lent" }), "a supply to the lending pool", 120_000)) return;
   await expect(page.locator(".ld-panel .pl-pos b")).toHaveText(/^\$(50\.00|49\.99)$/, { timeout: 60_000 });
   await tab(page, "Portfolio");
-  await expect(page.locator(".breakdown .k-lent .bd-val")).toHaveText(/^\$(50\.00|49\.99)$/, { timeout: 60_000 });
+  await expect(page.locator('.pg .gl-row[data-id="lent"] .gl-end')).toHaveText(/^\$(50\.00|49\.99)$/, { timeout: 60_000 });
   await tab(page, "Earn");
   await page.locator('.ev-go[href="#pool/lend"]').click();
   await page.click('.ld-panel .seg button:has-text("Withdraw")');
@@ -780,7 +792,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await expect(page.locator(".filled")).toContainText("sNVDA");
     await page.click(".filled");
     await tab(page, "Portfolio");
-    await expect(page.locator(".pf-others .tm-name")).toHaveText(["sNVDA"], { timeout: 60_000 });
+    await expect(page.locator('.pg .gl-row[data-id="NVDA"] .gl-name')).toHaveText("NVIDIA", { timeout: 60_000 });
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sNVDA", { timeout: 60_000 });
     // And borrows against it from its page: Blend prices it through the router and its own NavFeed,
     // so it lends only while the guard has a price for the stock.
@@ -790,8 +802,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     if (lends && !(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
       await expect(page.locator(".mk-side .borrow .borrow-back b")).toHaveText(/^\d+\.\d{4} sNVDA$/, { timeout: 60_000 });
       await tab(page, "Portfolio");
-      await expect(page.locator(".pf-others .tm-name")).toHaveText(["sNVDA"], { timeout: 60_000 });
-      await expect(page.locator(".breakdown .k-loan")).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator('.pg .gl-row[data-id="NVDA"] .gl-name')).toHaveText("NVIDIA", { timeout: 60_000 });
       // What is owed and what backs it, as Blend has them: the token posted, and the loan against its limit.
       const loan = page.locator(".side .borrow");
       await expect(loan.locator(".fold-num")).toHaveText(/^\$\d+\.\d\d$/, { timeout: 90_000 });
@@ -948,18 +959,23 @@ test("home page: the index live, a real incident refused, and the way into the a
   const errors = watchErrors(page);
   await page.goto("./");
   await expect(page.locator(".h-hero h1")).toContainText("in one token");
-  // The card reads the vault: a price, the week's line and the seven stocks.
-  await expect(page.locator(".hi strong").first()).toHaveText(/^\$\d+\.\d\d$/, { timeout: 60_000 });
-  await expect(page.locator(".hi-line").first()).toBeVisible();
+  // The glass is filled with the index first: the seven stocks, by the shares its vault reports.
+  const layers = page.locator(".hi .gl-row");
+  await expect(layers).toHaveCount(7, { timeout: 60_000 });
+  expect((await page.locator(".hi .gl-end").allTextContents()).reduce((a, x) => a + parseInt(x), 0)).toBe(100);
+  await expect(page.locator(".hi-go")).toHaveAttribute("href", "#market");
+  // Under it, the baskets it is filled with in turn, each with its week. Another is poured when it is pressed.
+  const picks = page.locator(".hi-pick button");
+  await expect(picks).toHaveText([/^Magnificent 7/, /^Coins 5/, /^AI 4/]);
+  await expect(picks.first().locator("span")).toHaveText(/^[+−]?\d+\.\d\d%$/, { timeout: 60_000 });
+  await picks.last().click();
+  await expect(layers).toHaveCount(4);
+  await expect(page.locator(".hi-go")).toHaveAttribute("href", "#market/AI4");
   // The front page has no badge over its headline, no tags or captions in its card, no note under the replay.
   await expect(page.locator(":is(.hero-tag, .hi-tag, .hi-stocks, .stage-top, .rp-line, .rp-steps small, .code figcaption:not(:empty) > :not(button))")).toHaveCount(0);
   // Its headings say what each part is, in plain words. The card is itself a way in and carries no
   // button; the action is said once, in the first screen, and not again at the foot of the page.
   await expect(page.locator(".home h2")).toHaveText(["How a price is checked", "Real incidents", "Use the guard in your contract", "Questions"]);
-  // The card holds the baskets, each a way to its own page, and the way to make one's own.
-  await expect(page.locator(".hi a").first()).toHaveAttribute("href", "#market");
-  await expect(page.locator('.hi a[href="#market/CLOUD3"] strong')).toHaveText(/^\$\d+\.\d\d$/, { timeout: 60_000 });
-  await expect(page.locator(".hi a").last()).toHaveText("Make a basket");
   await expect(page.locator(":is(.hi .home-cta, .home-final)")).toHaveCount(0);
   // The wrong price of 20 October, asked of the contract on testnet.
   const replay = page.locator(".rp");

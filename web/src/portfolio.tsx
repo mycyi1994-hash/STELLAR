@@ -2,11 +2,11 @@
 // the seven stocks underneath your sMAG7, borrowing on Blend, and every trade you made (read back
 // from contract events), one row per trade.
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, TrendingUp, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
+import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
 import { ActivityLog, CASH_LEND, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
-import { Toast, age, nyTime, short, useNarrow, type History } from "./lib";
+import { Toast, age, nyTime, short, rangePoints, useNarrow, type History } from "./lib";
 import { Avatar, Head } from "./ui";
 import { Tick } from "./motion";
 import { Badge, Qr } from "./viz";
@@ -15,13 +15,13 @@ import { LAUNCH, gapLimit } from "./lib";
 import { isClosed, marketNotice } from "./marketStatus";
 import { type Backing, Borrow, onBlend } from "./borrow";
 import { useBasketMarkets, useProductHoldings } from "./productTrade";
-import { useDemoMarkets } from "./demoReads";
+import { useDemoMarkets, useWeekMoves } from "./demoReads";
 import { useMyMix } from "./mine";
 import { AutoPlans, useAutoPlans } from "./autoBuy";
 import { useLent } from "./lend";
-import { BasketCard, EarnCard, MineCard, StocksCard } from "./pfCards";
-import { Face, TileMap, type Tile } from "./tileMap";
-import { NEW_SHAPE, Part, Row, Shape, bundle, byDay, nyClock, parseShape, pctOf, pnl, tenths, trades, worth } from "./portfolioModel";
+import { PfBack, PfGlass, positionsOf } from "./pfGlass";
+import { moved } from "./positions";
+import { NEW_SHAPE, Row, Shape, bundle, byDay, nyClock, parseShape, pnl, tenths, trades, worth } from "./portfolioModel";
 
 const P8 = 100_000_000n;
 /** Under a cent is not a position: a repaid loan and an emptied bin leave slivers. */
@@ -163,14 +163,13 @@ export function Portfolio(p: {
   const others = useProductHoldings(me.address);
   // Dollars supplied to the lending pool.
   const { lent } = useLent(me.address);
-  // Our baskets held are drawn by the stocks they follow, which their vaults say; one's own basket
-  // takes its stocks' tokens into its card, and the rest are the single stocks.
+  // Our baskets held open into the stocks they follow, which their vaults say; one's own basket takes
+  // its stocks' tokens into it, and the rest are the single stocks and coins.
   const { mix } = useMyMix(me.address);
   const rows = others?.rows ?? [];
   const basketRows = rows.filter((x) => x.p.components.length > 1);
   const demoBaskets = useDemoMarkets(basketRows.filter((x) => x.p.demo).map((x) => x.p.key));
   const baskets = useBasketMarkets(basketRows.length > 0);
-  const stockRows = rows.filter((x) => x.p.components.length === 1 && !mix?.parts.some((y) => y.p.vault === x.p.vault));
   const postedRows = rows.filter((x) => x.posted > 0n);
   const plans = useAutoPlans(me.address);
   // The page is painted once, when everything that shapes it has been read: the loans, the tokens of
@@ -189,13 +188,12 @@ export function Portfolio(p: {
   const holds = !!w && w.shares > 0n;
   const first = !!h && !!w && !holds && !h.order && !order;
   const blend = old || (!!cash.loan && onBlend(cash.loan, nav));
-  const showList = !!w && (w.parts.length > 1 || !!r || blend);
   const borrowState: Shape["borrow"] = !h || !loan ? "none" : blend ? "loan" : h.shares > 0n ? "pre" : "ahead";
   const feed = log ? bundle(trades(log.items, !!h?.order)).slice(0, 8) : [];
   const rowsCount = feed.length;
   const daysCount = byDay(feed, (x) => x.a.at, now).length;
   const total = w?.total;
-  const shapeKey = w && known ? JSON.stringify({ rows: showList ? w.parts.length : 0, under: holds, first, borrow: borrowState, order: !!order }) : "";
+  const shapeKey = w && known ? JSON.stringify({ rows: w.parts.length, under: holds, first, borrow: borrowState, order: !!order }) : "";
 
   // Each good read: remember the page's shape and the balance, for the next skeleton and for offline.
   useEffect(() => {
@@ -216,11 +214,23 @@ export function Portfolio(p: {
         ...postedRows.map((x) => ({ sym: x.p.symbol, icon: <Badge sym={x.p.key} size={24} />, amount: x.posted, value: (x.value * x.posted) / x.shares })),
       ]
     : undefined;
-  // A stock's prices over the last week, oldest first: how each stock of a holding moved.
-  const week = (symbol: string) => (p.hist ? p.hist.prices[symbol]?.slice(-Math.round((7 * 86_400) / p.hist.step)) : undefined);
+  // How each stock and coin went this week: the guard's seven from the app's own record, the rest from Binance.
+  const [path, go] = useState<string[]>([]);
+  const held = rows.flatMap((x) => x.p.components).filter((s) => !m.components.some((c) => c.symbol === s));
+  const copied = useWeekMoves([...new Set(held)].sort());
+  const recorded = m.components.flatMap((c) => {
+    const at = Number(c.price) / 1e8;
+    const v = p.hist && moved(rangePoints(p.hist, p.hist.prices[c.symbol], "1W", now - (now % 60), at).map((q) => q.v).filter((x) => Number.isFinite(x)));
+    return typeof v === "number" ? [[c.symbol, v]] : [];
+  });
 
   if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} since={since} />;
 
+  const all = positionsOf({
+    cash: h.usd, blendUsd: (known && loan?.cash) || 0n, order: h.order ? { buy: h.order.buy, usd: h.order.buy ? h.order.amount : (h.order.amount * nav) / P8 } : null,
+    seven: { usd: (w.shares * nav) / P8, m }, others, mix, markets: { ...baskets, ...demoBaskets },
+    lent: lent?.mine ?? 0n, vault: h.lpValue, bins: h.bins ? (h.bins.x * nav) / P8 + h.bins.y : 0n, moves: { ...copied, ...Object.fromEntries(recorded) },
+  }).filter((x) => x.usd >= DUST);
   return (
     <div className="grid portfolio-grid">
       <PageHead />
@@ -229,24 +239,11 @@ export function Portfolio(p: {
           <div className="worth-num">
             <h2 className="worth-label">Account value</h2>
             <b><Tick v={Number(w.total / 100_000n)}>{money(usd7(w.total))}</Tick></b>
+            <PfBack all={all} path={path} go={go} made={r?.pl} />
           </div>
           <Actions me={me} h={h} trade label={holds || h.order ? "Trade" : "Buy"} onTrade={onTrade} refresh={refresh} toast={toast} onDone={reloadLog} />
-          {showList && <Allocation parts={w.parts} narrow={narrow} />}
+          {all.length > 0 && <PfGlass all={all} narrow={narrow} path={path} go={go} />}
         </div>
-
-        {holds && (
-          <BasketCard symbol="sMAG7" href="#market" icon={<img alt="" width={34} height={34} src="./smag7.svg" />}
-            shares={w.shares} value={(w.shares * nav) / P8} ret={r} posted={blend ? w.posted : 0n} narrow={narrow}
-            slices={m.components.map((c) => ({ symbol: c.symbol, usd: (w.shares * c.value) / P8, bps: c.weight_bps, line: week(c.symbol) }))} />
-        )}
-        {basketRows.map((x) => (
-          <BasketCard key={x.p.key} symbol={x.p.symbol} href={`#market/${x.p.key}`} icon={<Badge sym={x.p.key} size={34} />}
-            shares={x.shares} value={x.value} posted={x.posted} narrow={narrow}
-            slices={((x.p.demo ? demoBaskets : baskets)[x.p.key]?.components ?? []).map((c) => ({ symbol: c.symbol, usd: (x.shares * c.value) / P8, bps: c.weight_bps, line: week(c.symbol) }))} />
-        ))}
-        {mix && <MineCard me={me} mix={mix} rows={rows} toast={toast} week={week} narrow={narrow} />}
-        {stockRows.length > 0 && <StocksCard rows={stockRows} week={week} narrow={narrow} />}
-        {(h.lpValue >= DUST || !!others?.vaults.length || !!others?.bins.some((x) => x.value >= DUST) || (lent?.mine ?? 0n) >= DUST || (h.bins && (h.bins.x * nav) / P8 + h.bins.y >= DUST)) && <EarnCard vault={h.lpValue} vaults={others?.vaults ?? []} lent={lent?.mine ?? 0n} bins={h.bins} more={others?.bins ?? []} nav={nav} narrow={narrow} />}
 
         <div className="card acts-card">
           <Head
@@ -283,35 +280,6 @@ function PageHead({ children }: { children?: ReactNode }) {
       {children}
     </header>
   );
-}
-
-/** What the account is made of, under its total: a map of tiles, each as large as its dollars.
- * What is owed is a hatched tile: it is in the picture, and it is not something held. */
-function Allocation({ parts, narrow }: { parts: Part[]; narrow: boolean }) {
-  // A tile's name is one word, so the smallest tile can carry it; a screen reader gets the full one.
-  const LABEL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks", usd: "Cash", blendUsd: "Borrowed", pool: "Vaults", lent: "Lent", bins: "Pool", order: "Order", loan: "Loan" };
-  const FULL: Record<Part["key"], string> = { smag7: "sMAG7", products: "Stocks and baskets", usd: "Cash", blendUsd: "Borrowed USDC (Blend)", pool: "USDC vaults", lent: "USDC lent", bins: "sMAG7 / USDC pool", order: "Open order", loan: "Loan" };
-  const ICON: Record<Part["key"], ReactNode> = {
-    smag7: <img alt="" width={26} height={26} src="./smag7.svg" />,
-    products: <TrendingUp size={18} />,
-    usd: <CircleDollarSign size={18} />,
-    blendUsd: <Landmark size={18} />,
-    pool: <Layers size={18} />,
-    lent: <Landmark size={18} />,
-    bins: <Layers size={18} />,
-    order: <Hourglass size={18} />,
-    loan: <Landmark size={18} />,
-  };
-  const tiles: Tile[] = parts.map((x) => {
-    const owed = x.v < 0n;
-    const text = owed ? `−${usd7(-x.v)}` : usd7(x.v);
-    return {
-      key: x.key, weight: Number(owed ? -x.v : x.v), className: `k-${x.key}${owed ? " owed" : ""}`,
-      label: `${FULL[x.key]}: ${text}${x.tenths === null ? "" : `, ${pctOf(x.tenths)}%`}`,
-      face: <Face icon={ICON[x.key]} name={LABEL[x.key]} value={text} note={x.tenths === null ? undefined : `${pctOf(x.tenths)}%`} />,
-    };
-  });
-  return <TileMap className="breakdown" tiles={tiles} label="What the account holds" narrow={narrow} min={0.14} height={narrow ? 264 : 204} rowH={narrow ? 92 : 112} />;
 }
 
 /* ---------- actions on the account: buy or trade, add cash, send, receive ---------- */
@@ -719,14 +687,8 @@ function Loading({ shape, acts, known = true, last = null, since = 0, slow = fal
               </span>
             ))}
           </div>
-          {shape.rows > 0 && <div className="tm breakdown tm-wait" aria-hidden>{sk("")}</div>}
+          {shape.rows > 0 && <div className="pg pg-wait" data-few={shape.rows < 3 ? "" : undefined} aria-hidden>{sk("")}</div>}
         </div>
-        {shape.under && (
-          <div className="card pfc" aria-hidden>
-            <div className="pfc-head">{sk("sk-badge")}<b className="pfc-name">{sk("sk-word")}</b><span className="pfc-num"><b>{sk("sk-word")}</b></span></div>
-            <div className="tm tm-wait two">{sk("")}</div>
-          </div>
-        )}
         <div className="card acts-card">
           <div className="head"><span className="head-ico" /><h2>Activity</h2></div>
           <div className="center-pad acts-wait" style={acts ? ({ ["--rows" as string]: acts[0], ["--days" as string]: acts[1] }) : undefined} />

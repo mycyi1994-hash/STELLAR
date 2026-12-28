@@ -63,25 +63,10 @@
 .app[data-tab="portfolio"] .pf-act.cta:hover:not(:disabled) { background: var(--cta); filter: brightness(1.03); box-shadow: 0 8px 24px var(--cta-shadow); }
 
 /* allocation: one rounded bar, then a row per holding, then the loan */
-.app[data-tab="portfolio"] .k-smag7 { --c: var(--accent); }
-.app[data-tab="portfolio"] .k-usd { --c: color-mix(in srgb, var(--text) 62%, var(--panel)); }
-.app[data-tab="portfolio"] .k-pool { --c: var(--lp, #9aa1ad); }
-.app[data-tab="portfolio"] .k-bins { --c: var(--green); }
-.app[data-tab="portfolio"] .k-lent { --c: var(--violet, #7c5cff); }
-.app[data-tab="portfolio"] .k-products { --c: var(--blue); }
-.app[data-tab="portfolio"] .pf-others .bars li { list-style: none; }
-.app[data-tab="portfolio"] .k-order { --c: var(--blue); }
-.app[data-tab="portfolio"] .k-loan { --c: var(--red); }
-.app[data-tab="portfolio"] .k-blendUsd { --c: var(--purple); }
-.app[data-tab="portfolio"] .breakdown { list-style: none; margin: -6px 0 0; padding: 0; display: grid; }
-.app[data-tab="portfolio"] .bd-ico { display: grid; place-content: center; width: var(--ico-chip); height: var(--ico-chip); border-radius: var(--ico-chip-r); color: var(--text);
-  background: color-mix(in srgb, var(--c) 22%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent); }
 /* the sMAG7 row's second line (its return, what is on Blend) runs under the label, full width */
 .app[data-tab="portfolio"] .ret { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .app[data-tab="portfolio"] .ret.up { color: var(--green-ink); }
 .app[data-tab="portfolio"] .ret.down { color: var(--red-ink); }
-.app[data-tab="portfolio"] .bd-val { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 96px; text-align: right; white-space: nowrap; }
-.app[data-tab="portfolio"] .bd-val.neg { color: var(--red-ink); }
 
 /* ---------- the first buy: four amounts, $100 (the default) is the yellow one ---------- */
 .app[data-tab="portfolio"] .portfolio-grid > .side > .pf-first { display: grid; gap: 14px; }
@@ -96,12 +81,6 @@
 
 /* ---------- holdings: the seven stocks inside your sMAG7 ---------- */
 .app[data-tab="portfolio"] .under .bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
-.app[data-tab="portfolio"] .bar-id { display: grid; min-width: 0; }
-.app[data-tab="portfolio"] .bar-id b { font-size: 16px; font-weight: 700; }
-.app[data-tab="portfolio"] .bar-id small { color: var(--muted); font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.app[data-tab="portfolio"] .bar-num { display: grid; justify-items: end; }
-.app[data-tab="portfolio"] .bar-num b { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.app[data-tab="portfolio"] .bar-num small { color: var(--muted); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* ---------- activity: one row per trade; the whole row opens the transaction ---------- */
 .app[data-tab="portfolio"] .acts-card .icon-btn { border-color: var(--line); background: var(--panel); }
@@ -295,8 +274,6 @@
   .app[data-tab="portfolio"] .portfolio-grid > .pf-head { order: 0; }
   .app[data-tab="portfolio"] .portfolio-grid .worth { order: 1; }
   .app[data-tab="portfolio"] .portfolio-grid :is(.order, .filled, .small-card, .pf-first, .borrow.has-debt) { order: 2; }
-  .app[data-tab="portfolio"] .portfolio-grid :is(.under, .pfc) { order: 3; }
-  .app[data-tab="portfolio"] .portfolio-grid :is(.pfc-earn, .pfc-loans) { order: 4; }
   .app[data-tab="portfolio"] .portfolio-grid .acts-card { order: 5; }
   .app[data-tab="portfolio"] .portfolio-grid .borrow:not(.has-debt) { order: 6; }
   .app[data-tab="portfolio"] .portfolio-grid .xfer { order: 7; }
@@ -331,7 +308,6 @@
   .app[data-tab="portfolio"] .pf-loading .sk-act, .app[data-tab="portfolio"] .pf-loading .sk-act.lead { width: auto; background: none; }
   .app[data-tab="portfolio"] .pf-loading .sk-act .pf-act-ico { width: 44px; height: 44px; }
   .app[data-tab="portfolio"] .pf-loading .sk-act .sk-word { width: 44px; height: 12px; }
-  .app[data-tab="portfolio"] .bd-val { min-width: 0; }
   .app[data-tab="portfolio"] .order-amt { font-size: 28px; }
   .app[data-tab="portfolio"] .filled-line { font-size: 28px; }
   .app[data-tab="portfolio"] .under .bars { grid-template-columns: minmax(0, 1fr); }

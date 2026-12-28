@@ -34,3 +34,11 @@ export function patient<T extends Answer>(again: (config: unknown) => Promise<T>
   };
   return [answered, failed] as const;
 }
+
+/** Whether a transaction did what it was sent for. The ledger can take one in and fail it (two sent
+ *  at once that touch the same entry, a resource the simulation asked too little of), and the client
+ *  hands that back like any other: said here, so that nothing is called done that was not. */
+export function landed(answer?: { status?: unknown }): true {
+  if (answer?.status === "FAILED") throw new Error("It did not go through. Try again.");
+  return true;
+}

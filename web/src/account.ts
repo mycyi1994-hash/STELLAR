@@ -14,7 +14,7 @@ import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, c
 import { BID } from "./fee";
 import type { SmartAccountKit } from "smart-account-kit";
 import { ACCOUNT_KEYS, BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
-import { patient } from "./retry";
+import { landed, patient } from "./retry";
 
 // Smart Account Kit testnet deployment (stellar-accounts v0.8.0 account, WebAuthn verifier),
 // from the kit's demo/.env.example.
@@ -140,7 +140,7 @@ function writersFor(publicKey: string, signTransaction: Signer): LazyWriters {
   });
 }
 
-export const hashOf = (sent: Tx): string => sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
+export const hashOf = (sent: Tx): string => landed(sent.getTransactionResponse) && (sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "");
 
 // The passkey kit is about a third of the app's code and only signs, so it loads after the first
 // paint: the sign-up card asks for it as soon as it shows (preloadKit), and makeKit waits for it.
