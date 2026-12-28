@@ -183,7 +183,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   expect(Math.abs(shares.reduce((a, s) => a + parseFloat(s), 0) - 100)).toBeLessThan(0.06);
   await expect(inside.locator(".stock .logo svg")).toHaveCount(7);
   // A buy, drawn as it divides: a line to each of the seven, and under each the dollars that follow it.
-  await expect(page.locator(".ticket .split > svg path")).toHaveCount(7);
+  await expect(page.locator(".ticket .split > svg path:not(.ray)")).toHaveCount(7);
   await expect(page.locator(".ticket .split li b").first()).toHaveText(/^\$\d+\.\d\d$/);
   // The chart is one line: no hatched bands, no rule across it.
   await expect(page.locator(".mk-hero .chart :is(.shade, .launch)")).toHaveCount(0);
@@ -221,7 +221,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator('section[aria-label="Inside Cloud 3"] .stock-w')).toHaveText([/^3\d\.\d\d%$/, /^3\d\.\d\d%$/, /^3\d\.\d\d%$/], { timeout: 30_000 });
   // Auto-buy is an account's: a visitor sees the ticket alone.
   await expect(page.locator(".card.ab")).toHaveCount(0);
-  await expect(page.locator(".ticket .split > svg path")).toHaveCount(3);
+  await expect(page.locator(".ticket .split > svg path:not(.ray)")).toHaveCount(3);
   // From a basket to one's own: its stocks in equal shares to begin with, and shares that keep
   // adding up to the whole as one of them is moved. A visitor is asked to sign in to keep it.
   await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click();
@@ -769,6 +769,29 @@ test("the theme follows the system until the viewer picks one", async ({ page })
   await expect(html).toHaveAttribute("data-theme", "light");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "light");
+});
+
+test("what moves can be paused, and is still where the system asks for less motion", async ({ page }) => {
+  await page.goto("./#market");
+  const light = page.locator(".of i").first();
+  const at = () => light.evaluate((el) => getComputedStyle(el).offsetDistance);
+  const was = await at();
+  await expect.poll(at).not.toBe(was);
+  // The chosen tab's mark goes to the tab that is chosen.
+  await tab(page, "Prices");
+  const mark = () => page.locator("header .tabs").evaluate((g) => { const on = g.querySelector<HTMLElement>(".on")!; return Math.abs(parseFloat(getComputedStyle(g).getPropertyValue("--mx")) - on.offsetLeft); });
+  await expect.poll(mark).toBeLessThan(1);
+  await page.click('footer button[aria-label="Pause motion"]');
+  const held = await at();
+  await page.waitForTimeout(400);
+  expect(await at()).toBe(held);
+  await page.reload();
+  await expect(page.locator('footer button[aria-label="Play motion"]')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await expect(page.locator(".foot")).toBeVisible();
+  await expect(page.locator(".motion-toggle")).toHaveCount(0);
+  await expect(page.locator(".of i").first()).toBeHidden();
 });
 
 test("a test key is created only after a confirmation", async ({ page }) => {

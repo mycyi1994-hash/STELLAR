@@ -8,6 +8,7 @@ import type { Account } from "./account";
 import { ActivityLog, CASH_LEND, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
 import { Toast, age, nyTime, short, useNarrow, type History } from "./lib";
 import { Avatar, Head } from "./ui";
+import { Tick } from "./motion";
 import { Badge, Qr } from "./viz";
 import { Orbit } from "./Orbit";
 import { LAUNCH, gapLimit } from "./lib";
@@ -225,7 +226,7 @@ export function Portfolio(p: {
         <div className="card worth">
           <div className="worth-num">
             <h2 className="worth-label">Account value</h2>
-            <b>{money(usd7(w.total))}</b>
+            <b><Tick v={Number(w.total / 100_000n)}>{money(usd7(w.total))}</Tick></b>
           </div>
           <Actions me={me} h={h} trade label={holds || h.order ? "Trade" : "Buy"} onTrade={onTrade} refresh={refresh} toast={toast} onDone={reloadLog} />
           {showList && <Allocation parts={w.parts} narrow={narrow} />}

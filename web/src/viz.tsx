@@ -93,11 +93,16 @@ export function Split({ components, usd, wait = false }: { components: { symbol:
           const x = (W * (i + 0.5)) / n;
           return <path key={c.symbol} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: tint(c.symbol) }} strokeWidth={wait ? 2 : Math.max(1.5, (26 * c.weight_bps) / sum)} />;
         })}
+        {/* what the buy looks like on its way: a light down each branch, landing on its stock */}
+        {!wait && components.map((c, i) => {
+          const x = (W * (i + 0.5)) / n;
+          return <path key={`ray ${c.symbol}`} className="ray" pathLength={1} d={`M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`} style={{ stroke: `color-mix(in srgb, ${tint(c.symbol)} 25%, #fff)` }} strokeWidth={Math.max(1.5, (18 * c.weight_bps) / sum)} />;
+        })}
         <circle cx={W / 2} cy={5} r={4.5} />
       </svg>
       <ol className={n > 4 ? "many" : undefined} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} aria-hidden>
         {components.map((c, i) => (
-          <li key={c.symbol}>
+          <li key={c.symbol} style={{ ["--c" as string]: tint(c.symbol) }}>
             <Logo sym={c.symbol} size={n > 4 ? 30 : 38} />
             <b>{wait ? <span className="sk" /> : text(i)}</b>
           </li>
@@ -323,6 +328,7 @@ export function Chart(p: {
               <circle cx={geo.x(h.t)} cy={geo.y(h.v)} r={5} fill={color} />
             </g>
           )}
+          {!h && <circle className="now-ring" cx={geo.x(pts[pts.length - 1].t)} cy={geo.y(pts[pts.length - 1].v)} r={4} stroke={color} />}
           {!h && <circle className="now-dot" cx={geo.x(pts[pts.length - 1].t)} cy={geo.y(pts[pts.length - 1].v)} r={4} fill={color} />}
         </svg>
       )}
@@ -359,7 +365,7 @@ export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30 }: { val
     out.push(`${w},${y(vals[vals.length - 1])}`);
     return (
       <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height={h} aria-hidden>
-        <polyline points={out.join(" ")} {...common} />
+        <polyline pathLength={1} points={out.join(" ")} {...common} />
       </svg>
     );
   }
@@ -375,8 +381,8 @@ export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30 }: { val
   return (
     <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height={h} aria-hidden>
       <line className="spark-base" x1={0} x2={w} y1={y(vals[0])} y2={y(vals[0])} vectorEffect="non-scaling-stroke" />
-      <polyline points={out.join(" ")} {...common} />
-      {tail > 0 && <polyline className="spark-hold" points={`${(w - tail).toFixed(1)},${y(end.v)} ${w},${y(live.v)}`} {...common} />}
+      <polyline pathLength={1} points={out.join(" ")} {...common} />
+      {tail > 0 && <polyline className="spark-hold" pathLength={1} points={`${(w - tail).toFixed(1)},${y(end.v)} ${w},${y(live.v)}`} {...common} />}
     </svg>
   );
 }

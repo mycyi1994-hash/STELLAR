@@ -1,6 +1,7 @@
 // The Guard tab: whether a lending app gets prices now, and if not, why. The verdict and the checks
 // behind it, each stock's gap, the market calendar read from the MarketClock contract, the gap over
 // time with the closed hours shaded, the guard tested on-chain, and the evidence (Evidence.tsx).
+import { Tick } from "./motion";
 import { ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, FileSignature, FlaskConical, History as HistoryIcon, Hourglass, Minus, Moon, Pause, Scale, ShieldCheck, Undo2, X } from "lucide-react";
 import { DEPLOY, Market, NAMES, fmt, readSessions, txUrl } from "./chain";
@@ -519,8 +520,8 @@ function GapNow({ m, now }: { m: Market; now: number }) {
           return (
             <div key={c.symbol} className="gap-row" aria-label={NAMES[c.symbol]} role="group">
               <b className="gap-sym">{c.symbol}</b>
-              <span>${fmt(c.price, 8, 2)}</span>
-              <span>${fmt(c.check_price, 8, 2)}</span>
+              <span><Tick v={Number(BigInt(c.price) / 1_000_000n)}>${fmt(c.price, 8, 2)}</Tick></span>
+              <span><Tick v={Number(BigInt(c.check_price) / 1_000_000n)}>${fmt(c.check_price, 8, 2)}</Tick></span>
               <b className={`gap-val ${tone}`}>{gapText(c.gap_bps)}</b>
             </div>
           );

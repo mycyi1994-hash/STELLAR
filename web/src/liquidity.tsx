@@ -96,6 +96,7 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
   const [reach, setReach] = useState(() => (narrow ? 10 : 20));
   const [levels, setLevels] = useState<number[]>(() => blocksFrom("spot", narrow ? 10 : 20));
   const [shape, setShape] = useState<Shape | null>("spot");
+  const [stamp, setStamp] = useState(0);
   const [tok, setTok] = useState("");
   const [usd, setUsd] = useState("");
   const [pct, setPct] = useState(100);
@@ -104,8 +105,8 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
   const x = parse7(tok), y = parse7(usd);
   const active = r?.info.active;
   const offers = useMemo(() => (active !== undefined && !out ? layoutBlocks(active, levels, x, y) : []), [active, out, levels, x, y]);
-  const pick = (next: Shape) => { setShape(next); setLevels(blocksFrom(next, reach)); };
-  const widen = (n: number) => { setReach(n); setLevels(shape ? blocksFrom(shape, n) : fitBlocks(levels, n)); };
+  const pick = (next: Shape) => { setStamp(stamp + 1); setShape(next); setLevels(blocksFrom(next, reach)); };
+  const widen = (n: number) => { setStamp(stamp + 1); setReach(n); setLevels(shape ? blocksFrom(shape, n) : fitBlocks(levels, n)); };
   // A side with an amount and no block to take it.
   const half = levels.length / 2;
   const undrawn = !out && ((x > 0n && levels.slice(half).every((v) => v === 0)) || (y > 0n && levels.slice(0, half).every((v) => v === 0)));
@@ -243,7 +244,7 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
           </div>
         </div>
         {!r ? <div className="lq-wait" style={{ height: tall }} role="status">{down ? "Testnet unreachable" : <span className="sk" />}</div>
-          : <BlockGrid levels={out ? own : levels} height={tall} pool={out ? undefined : pool} price={price} low={low} high={high} tip={tip}
+          : <BlockGrid levels={out ? own : levels} height={tall} pool={out ? undefined : pool} price={price} low={low} high={high} tip={tip} stamp={`${out ? "mine" : "add"} ${stamp}`}
               quiet={out || x > 0n === y > 0n ? null : x > 0n ? "usd" : "tok"}
               onPaint={out ? undefined : (next) => { if (!busy) { setShape(null); setLevels(next); } }} />}
         <div className={"lq-row" + (out ? " out" : "")}>

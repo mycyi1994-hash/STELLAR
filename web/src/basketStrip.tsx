@@ -9,6 +9,7 @@ import { basketValues, openStock } from "./market";
 import { MY, type MyMix } from "./mine";
 import { MAIN_KEY } from "./pools";
 import { BASKETS } from "./products";
+import { Tick } from "./motion";
 import { Badge, Logos } from "./viz";
 
 const move = (pts: { v: number }[]) => (pts.length > 1 && pts[0].v > 0 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null);
@@ -40,7 +41,7 @@ export function BasketStrip({ m, baskets, mine, hist, range, now, focus, setFocu
           aria-label={`${b.title}${b.at ? `, $${fmt(b.at.nav.nav, 8)}` : ""}`}>
           <span className="bk-ico">{b.icon}</span>
           <b>{b.title}</b>
-          <span className="bk-px"><span>{b.at ? `$${fmt(b.at.nav.nav, 8)}` : wait}</span>{chg(b.at ? over(b.main ? hist?.nav : basketValues(hist, b.at), Number(b.at.nav.nav) / 1e8) : null)}</span>
+          <span className="bk-px"><span>{b.at ? <Tick v={Number(b.at.nav.nav / 1_000_000n)}>${fmt(b.at.nav.nav, 8)}</Tick> : wait}</span>{chg(b.at ? over(b.main ? hist?.nav : basketValues(hist, b.at), Number(b.at.nav.nav) / 1e8) : null)}</span>
         </button>
       ))}
       <button data-sym={MY} className={"bk-card" + (focus === MY ? " on" : "")} aria-current={focus === MY ? "page" : undefined} onClick={() => pick(MY)} aria-label={mine ? `${mine.name}, your basket` : "Make your own basket"}>

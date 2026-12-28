@@ -1,6 +1,5 @@
-// The front page's own drawings: the orbits behind the hero, the three checks on the stage, and the
-// lines of the last panel. Line art only, drawn from the product's subject (nodes that sign, two
-// sources that agree, a market's week). No sample prices: a drawing shows how a check works, and the
+// The front page's own drawings: the three checks on the stage. Line art only, drawn from the
+// product's subject (nodes that sign, two sources that agree, a market's week). No sample prices: a drawing shows how a check works, and the
 // numbers on the page come from the contracts.
 import { useEffect, useRef, useState } from "react";
 
@@ -18,78 +17,6 @@ export function useInView<T extends Element>(threshold = 0) {
   return [ref, seen] as const;
 }
 
-const ellipse = (rx: number, ry: number) => `M ${-rx},0 a ${rx},${ry} 0 1,0 ${2 * rx},0 a ${rx},${ry} 0 1,0 ${-2 * rx},0`;
-
-/** The point of an ellipse at `deg` degrees of its parameter. */
-const on = (rx: number, ry: number, deg: number) => ({ cx: rx * Math.cos((deg * Math.PI) / 180), cy: ry * Math.sin((deg * Math.PI) / 180) });
-
-/** Behind the hero: seven orbits round the replay, one for each stock. Two dots travel each orbit
- *  once and rest (WCAG 2.2.2), and a smaller one stands still on it. */
-export function Orbits() {
-  const rings = Array.from({ length: 7 }, (_, i) => {
-    const rx = 330 + i * 92;
-    return { rx, ry: rx * 0.37, dur: 34 + i * 9, rest: 25 + i * 47 };
-  });
-  const [ref, seen] = useInView<SVGSVGElement>();
-  useEffect(() => {
-    const svg = ref.current;
-    if (!svg?.pauseAnimations) return;
-    if (seen) svg.unpauseAnimations(); else svg.pauseAnimations();
-  }, [seen, ref]);
-  // The hero is centred like the viewBox, so its copy ends near x = 40 at every desktop width: the
-  // lines fade to a trace behind the copy, and the dots fade out left of the card and below the hero.
-  return (
-    <svg ref={ref} viewBox="-900 -450 1800 900" preserveAspectRatio="xMidYMid slice">
-      <defs>
-        <linearGradient id="orb-fade" gradientUnits="userSpaceOnUse" x1="0" y1="-450" x2="0" y2="450">
-          <stop offset="0.6" stopColor="#fff" />
-          <stop offset="0.7" stopColor="#000" />
-        </linearGradient>
-        <linearGradient id="orb-side" gradientUnits="userSpaceOnUse" x1="40" y1="0" x2="110" y2="0">
-          <stop offset="0" stopColor="#000" />
-          <stop offset="1" stopColor="#fff" />
-        </linearGradient>
-        <linearGradient id="orb-copy" gradientUnits="userSpaceOnUse" x1="-80" y1="0" x2="120" y2="0">
-          <stop offset="0" stopColor="#2e2e2e" />
-          <stop offset="1" stopColor="#fff" />
-        </linearGradient>
-        <mask id="orb-mask" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
-          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-fade)" />
-        </mask>
-        <mask id="orb-mask-side" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
-          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-side)" />
-        </mask>
-        <mask id="orb-mask-copy" maskUnits="userSpaceOnUse" x="-2000" y="-450" width="4000" height="900">
-          <rect x="-2000" y="-450" width="4000" height="900" fill="url(#orb-copy)" />
-        </mask>
-      </defs>
-      <g mask="url(#orb-mask-copy)">
-        {rings.map((r, i) => (
-          <g key={i} transform="translate(390,-30) rotate(-16)">
-            <path id={`orb${i}`} d={ellipse(r.rx, r.ry)} pathLength={1} className={`orb-path ${i % 3 === 1 ? "dash" : ""}`} style={{ animationDelay: `${i * 0.12}s` }} />
-          </g>
-        ))}
-      </g>
-      <g mask="url(#orb-mask)"><g mask="url(#orb-mask-side)">
-        {rings.map((r, i) => (
-          <g key={i} transform="translate(390,-30) rotate(-16)">
-            <circle {...on(r.rx, r.ry, r.rest)} r={3} className="orb-rest" />
-            {/* the second dot rides the same ellipse turned half a turn, so the two rest apart */}
-            {[0, 180].map((turn) => (
-              <g key={turn} transform={`rotate(${turn})`}>
-                <circle r={4.5} className="orb-dot">
-                  <animateMotion dur={`${r.dur}s`} repeatCount="1" fill="freeze">
-                    <mpath href={`#orb${i}`} />
-                  </animateMotion>
-                </circle>
-              </g>
-            ))}
-          </g>
-        ))}
-      </g></g>
-    </svg>
-  );
-}
 
 /** The three checks, drawn. `step` picks the drawing; a new step draws itself in. */
 export function CheckArt({ step, limit, spread }: { step: number; limit: string; spread: string }) {

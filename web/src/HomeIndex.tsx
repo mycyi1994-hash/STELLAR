@@ -7,6 +7,7 @@ import { ChevronRight, Plus } from "lucide-react";
 import { basketSeries } from "./basket";
 import { type Market, fmt, readMarket } from "./chain";
 import { type History, loadHistory } from "./lib";
+import { Tick } from "./motion";
 import { BASKETS } from "./products";
 import { C } from "./units";
 import { Badge } from "./viz";
@@ -50,8 +51,8 @@ export default function HomeIndex() {
           <a key={r.key} className="hi-row" href={r.href} aria-label={`${r.title}${m ? `: $${fmt(m.nav.nav, 8)}` : ""}`} aria-busy={!m}>
             <span className="hi-ico">{r.key === "MAG7" ? <img src="./smag7.svg" width={40} height={40} alt="" /> : <Badge sym={r.key} size={34} />}</span>
             <b>{r.title}</b>
-            <svg className={line && line.chg < 0 ? "down" : "up"} viewBox={`0 0 ${W} ${H}`} aria-hidden>{line && <path d={line.d} className="hi-line" />}</svg>
-            <span className="hi-px"><strong>{m ? `$${fmt(m.nav.nav, 8)}` : <span className="hi-wait" />}</strong>
+            <svg className={line && line.chg < 0 ? "down" : "up"} viewBox={`0 0 ${W} ${H}`} aria-hidden>{line && <path d={line.d} pathLength={1} className="hi-line" />}</svg>
+            <span className="hi-px"><strong>{m ? <Tick v={Number(m.nav.nav / 1_000_000n)}>${fmt(m.nav.nav, 8)}</Tick> : <span className="hi-wait" />}</strong>
               <span className={`hi-chg ${line && line.chg < 0 ? "down" : "up"}`}>{line ? `${line.chg >= 0 ? "+" : "−"}${Math.abs(line.chg).toFixed(2)}%` : "\u00a0"}</span></span>
           </a>
         );

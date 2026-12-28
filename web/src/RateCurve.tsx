@@ -40,7 +40,7 @@ export function RateCurve({ rate, now }: { /** The yearly rate, a fraction, at a
         onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)} onKeyDown={key}>
         {Array.from({ length: Math.floor(most / step) + 1 }, (_, i) => i * step).map((r) => <g key={r}><line className="rule" x1={0} x2={right} y1={Y(r)} y2={Y(r)} /><text x={W} y={Y(r) + 4.5} textAnchor="end">{Math.round(r * 100)}%</text></g>)}
         <path className="under" d={`${line}L${X(END)},${bottom}L0,${bottom}Z`} />
-        <path className="line" d={line} />
+        <path className="line" pathLength={1} d={line} />
         {[0, 0.25, 0.5, 0.75].map((u) => <text key={u} x={X(u)} y={H - 8} textAnchor={u ? "middle" : "start"}>{u * 100}%{u === 0.5 ? " borrowed" : ""}</text>)}
         <line className="at" x1={x} x2={x} y1={34} y2={bottom} />
         <circle cx={x} cy={y} r={7} />

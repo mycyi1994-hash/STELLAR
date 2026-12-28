@@ -8,8 +8,10 @@ import { Boundary } from "./Boundary";
 import { Code } from "./Code";
 import { RUST } from "./snippets";
 import { ThemeToggle } from "./theme";
-import { CheckArt, Orbits, useInView } from "./homeArt";
+import { CheckArt, useInView } from "./homeArt";
+import { MotionToggle, OrbitField } from "./motion";
 import "./home.css";
+import "./motion.css";
 
 const Replay = lazy(() => import("./Replay"));
 const HomeIndex = lazy(() => import("./HomeIndex"));
@@ -28,7 +30,8 @@ export default function Home() {
   const app = back ? "#portfolio" : "#market";
   return (
     <div className="home">
-      <div className="home-bg" aria-hidden><Orbits /></div>
+      <div className="home-bg" aria-hidden />
+      <OrbitField logos />
       <div className="home-rails" aria-hidden />
       <header className="home-top">
         <a className="brand" href="./" aria-label="Orbit7 home">
@@ -98,7 +101,7 @@ export default function Home() {
           <a href={REPO} target="_blank" rel="noreferrer">GitHub</a>
           <a href={`${REPO}/blob/main/SECURITY.md`} target="_blank" rel="noreferrer">Security</a>
         </nav>
-        <ThemeToggle />
+        <span className="foot-set"><ThemeToggle /><MotionToggle /></span>
       </footer>
     </div>
   );
@@ -158,7 +161,7 @@ const FAQ: [string, string][] = [
   ["When can I trade?", "Sunday 20:00 to Friday 20:00 New York, holidays aside. Outside those hours an order waits, or the sMAG7 pool fills it at once."],
   ["What does it cost?", `${(DEPLOY.config.fee_bps / 100).toFixed(2)}% a trade. Network fees are paid for you.`],
   ["Is it audited?", "No. It runs on Stellar testnet with test USDC, and the code is open."],
-  ["Which stocks?", `${DEPLOY.config.components.join(", ")}. Each is also a token of its own, there are two smaller baskets, and you can make a basket of your own from the seven.`],
+  ["Which stocks?", `${DEPLOY.config.components.join(", ")}. Each is also a token of its own, there are smaller baskets, and you can make a basket of your own from the seven.`],
   ["Can I buy a little at a time?", "Yes. Auto-buy takes a fixed amount of a basket every day, week or month. You sign once; a buy waits while the market is shut or the price is over the ceiling you set."],
   ["Where does a loan's cash come from?", "From people who lend USDC in Earn. What borrowers pay is what they earn."],
 ];

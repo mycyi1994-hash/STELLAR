@@ -6,7 +6,9 @@
 import { KeyboardEvent, PointerEvent, ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { LEVELS } from "./bins";
 
-export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, onPaint }: {
+export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, stamp = "", onPaint }: {
+  /** Changes when a shape or a range was chosen: the blocks are stacked again, out from the price. */
+  stamp?: string;
   /** Blocks per column, lowest price first: half the columns below the price, half above. */
   levels: number[];
   /** The active bin's price and the prices at the two ends, in dollars. */
@@ -111,9 +113,9 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, 
         const share = Math.max(0, Math.min(1, pool?.[i] ?? 0));
         const taken = share > 0 ? Math.max(1, Math.round(share * LEVELS)) : 0;
         return (
-          <g key={i} className={name + (quiet === name ? " quiet" : "")}>
+          <g key={`${stamp} ${i}`} className={name + (quiet === name ? " quiet" : "")}>
             {Array.from({ length: LEVELS - level }, (_, k) => <rect key={k} className={level + k < taken ? "off pool" : "off"} {...block(level + k)} />)}
-            {Array.from({ length: level }, (_, k) => <rect key={k} className="on" {...block(k)} />)}
+            {Array.from({ length: level }, (_, k) => <rect key={k} className="on" style={{ ["--d" as string]: `${(Math.abs(i - half + 0.5) * 0.014 + k * 0.022).toFixed(3)}s` }} {...block(k)} />)}
             {onPaint && <rect ref={(el) => { keys.current[i] = el; }} className="key" x={left(i)} y={top} width={pitch} height={bottom - top}
               tabIndex={i === focus ? 0 : -1} role="slider" aria-valuemin={0} aria-valuemax={LEVELS} aria-valuenow={level}
               aria-valuetext={`${level} of ${LEVELS} blocks${side > 0 ? `, ${Math.round((level / side) * 100)}% of the ${below ? "dollars" : "tokens"}` : ""}`}
@@ -129,6 +131,7 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, 
       </g>
       {(W < 520 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((f) => <text key={f} className="tick" x={f * W} y={H - 6} textAnchor={f === 0 ? "start" : f === 1 ? "end" : "middle"}>${priceAt(f).toFixed(2)}</text>)}
     </svg>
+    <div className="lq-sheen" aria-hidden><i /><i /></div>
     </div>
   );
 }

@@ -32,6 +32,7 @@ import { MY, useMyMix } from "./mine";
 import { MyBasket } from "./myBasket";
 import { Onboard, OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
+import { MotionToggle, OrbitField, useSlidingMarks } from "./motion";
 import { ThemeToggle } from "./theme";
 
 import { Archive } from "./Archive";
@@ -43,6 +44,7 @@ import "./tabs/portfolio.css";
 import "./tabs/guard.css";
 import "./tabs/pool.css";
 import "./skin.css";
+import "./motion.css";
 
 const Build = lazy(() => import("./Build").then((m) => ({ default: m.Build })));
 
@@ -85,6 +87,7 @@ export function App() {
   // Earn's pages have routes of their own under the tab.
   const [earn, setEarn] = useState(() => earnOf(location.hash));
   useLayoutEffect(canonRoute, []);
+  useSlidingMarks();
   const [m, setM] = useState<Market | null>(null);
   const [mErr, setMErr] = useState<string | null>(null);
   // The 20 s notice while a read is still running: the testnet is slow, not gone.
@@ -400,6 +403,7 @@ export function App() {
 
   return (
     <div className="app" data-tab={tab}>
+      <OrbitField />
       <header className="top">
         <a className="brand" href="./" aria-label="Orbit7 home">
           <img src="./logo.svg" alt="" width={28} height={28} />
@@ -495,6 +499,7 @@ export function App() {
 
       <footer className="foot">
         <ThemeToggle />
+        <MotionToggle />
         <span>Testnet · unaudited</span>
         <a href="#build">Developers</a>
         <a href={REPO} target="_blank" rel="noreferrer">

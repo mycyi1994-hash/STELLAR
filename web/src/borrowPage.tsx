@@ -165,7 +165,7 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
             <h2>{connecting || (me && (held || !d)) ? "Against your tokens" : "Tokens you can borrow against"}</h2>
             <ul>
               {/* Whose tokens they are decides their order: until that is read, the rows are only placeholders. */}
-              {connecting || (me && !d) ? TAKEN.map((t) => <li key={`wait ${t.key}`} aria-hidden><div><span className="sk" /></div></li>) : (list ?? TAKEN.map((t) => ({ key: t.key, token: t.token, wallet: 0n, posted: 0n, price: 0n, cFactor: 0 }))).map((s) => {
+              {connecting || (me && !d) ? TAKEN.map((t) => <li key={`wait ${t.key}`} aria-hidden><div><span className="sk" /></div></li>) : (list ?? TAKEN.map((t) => ({ key: t.key, token: t.token, wallet: 0n, posted: 0n, price: 0n, cFactor: 0 }))).map((s, row) => {
                 const name = TAKEN.find((t) => t.key === s.key)!.symbol;
                 const has = s.wallet + s.posted;
                 const on = s.posted > 0n || (picked.has(s.key) && s.wallet > 0n);
@@ -179,7 +179,7 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
                   </>
                 );
                 return (
-                  <li key={s.key} className={me && held && has === 0n ? "none" : ""}>
+                  <li key={s.key} style={{ ["--row" as string]: row }} className={me && held && has === 0n ? "none" : ""}>
                     {me && held && s.wallet > 0n && s.posted === 0n && !back
                       ? <button type="button" aria-pressed={on} disabled={busy} onClick={() => toggle(s.key)} aria-label={`${name}, ${usd7(worthOf(s, has))}`}>{inside}</button>
                       : <div>{inside}</div>}

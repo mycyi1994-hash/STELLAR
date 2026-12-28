@@ -9,6 +9,7 @@ import { IndexName, SkipToTrade } from "./MarketIntro";
 import { Badge, Chart, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
 import { MY, startFrom } from "./mine";
 import { holdKind, nyWeekday, timeAxis } from "./chartTime";
+import { Tick } from "./motion";
 import { Product, basketFor, basketSeries } from "./products";
 
 /** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
@@ -183,7 +184,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
         </div>
       ) : <IndexName />}
       <div className="market-readout">
-        <div className="mk-price">{money(shown.v)}</div>
+        <div className="mk-price">{hover ? money(shown.v) : <Tick v={Math.round(shown.v * 100)} of={focus ?? "index"}>{money(shown.v)}</Tick>}</div>
         {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
           {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
           {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
@@ -271,7 +272,7 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
             {(held || open) && <b className="stock-w">{share.has(c.symbol) ? `${(share.get(c.symbol)! / 100).toFixed(2)}%` : ""}</b>}
             <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />
             <span className="stock-px">
-              <b>${fmt(c.price, 8)}</b>
+              <b><Tick v={Number(BigInt(c.price) / 1_000_000n)}>${fmt(c.price, 8)}</Tick></b>
               {chg !== null ? <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small> : <small aria-hidden>&nbsp;</small>}
             </span>
           </button>

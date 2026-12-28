@@ -13,6 +13,7 @@ import { PoolTab, VaultWait } from "./pool";
 import type { Product } from "./products";
 import { usePools, useSwaps } from "./poolReads";
 import { POOLS } from "./pools";
+import { Tick } from "./motion";
 import { Badge, Logo } from "./viz";
 import { trading, useProductMarket } from "./productTrade";
 
@@ -26,7 +27,7 @@ function LendArt() {
     <svg viewBox="0 0 240 110" aria-hidden>
       {[2, 4, 6].map((n, s) => Array.from({ length: n }, (_, i) => {
         const x = 52 + s * 68, y = 92 - i * 12;
-        return <g key={`${s}-${i}`} className={s === 2 && i === n - 1 ? "hot" : ""}><path d={`M${x - 26},${y}v8a26,8 0 0 0 52,0v-8`} /><ellipse cx={x} cy={y} rx={26} ry={8} /></g>;
+        return <g key={`${s}-${i}`} className={s === 2 && i === n - 1 ? "hot" : ""} style={{ ["--k" as string]: s * 2 + i + s * (s - 1) }}><path d={`M${x - 26},${y}v8a26,8 0 0 0 52,0v-8`} /><ellipse cx={x} cy={y} rx={26} ry={8} /></g>;
       }))}
     </svg>
   );
@@ -78,11 +79,11 @@ function Pools({ me }: { me: Account | null }) {
       <h2>Liquidity pools</h2>
       <div className="pls-head" aria-hidden><span>Pool</span><span>Liquidity</span><span>Volume, 24h</span><span>Fees, 24h</span>{own && <span>Yours</span>}</div>
       <ul>
-        {rows.map(({ p, at, volume, fees }) => (
-          <li key={p.key}>
+        {rows.map(({ p, at, volume, fees }, i) => (
+          <li key={p.key} style={{ ["--row" as string]: i }}>
             <a href={`#pool/liquidity/${p.key}`} aria-label={`${p.symbol} / USDC${ready && at ? `, ${usd7(at.size, 0)} of liquidity` : ""}`}>
               <span className="pls-name"><span className="pls-ico">{p.product ? <Badge sym={p.key} size={p.product.components.length > 1 ? 27 : 36} /> : <img alt="" width={36} height={36} src="./smag7.svg" />}</span><b>{p.symbol} / USDC</b></span>
-              <span className="pls-size"><b>{ready && at ? usd7(at.size, 0) : wait}</b><i aria-hidden><i style={{ width: ready && at ? `${Math.max(1, (Number(at.size) / Number(top)) * 100)}%` : 0 }} /></i></span>
+              <span className="pls-size"><b>{ready && at ? <Tick v={Math.round(Number(at.size) / 1e7)}>{usd7(at.size, 0)}</Tick> : wait}</b><i aria-hidden><i style={{ width: ready && at ? `${Math.max(1, (Number(at.size) / Number(top)) * 100)}%` : 0 }} /></i></span>
               <span className="pls-vol">{volume === null ? wait : usd7(volume, 0)}</span>
               <span className="pls-fee">{fees === null ? wait : usd7(fees)}</span>
               {own && <span className="pls-own">{(at?.mine ?? 0n) >= DUST ? usd7(at!.mine!) : "–"}</span>}
