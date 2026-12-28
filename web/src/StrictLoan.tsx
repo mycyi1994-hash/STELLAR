@@ -1,10 +1,10 @@
-// Build → "Try the loan": the strict pool's loan, run by an account made for it (strictLoan.ts).
+// Build → "Try the loan": the strict pool's loan, run by an account made for it (loanRun.ts).
 // In regular hours Blend lends; outside them the strict guard has no price and Blend refuses.
 import { ReactNode, useEffect, useState } from "react";
 import { ArrowUpRight, Check, LoaderCircle, Minus, Play } from "lucide-react";
 import { contractUrl, explainError, fmt } from "./chain";
 import ERRORS from "./guardErrors";
-import { LOAN, loanPrice, runLoan, type Progress } from "./strictLoan";
+import { LOAN, loanPrice, runLoan, type Progress } from "./loanRun";
 import { txUrl } from "./units";
 
 const accountUrl = (a: string) => `https://stellar.expert/explorer/testnet/account/${a}`;

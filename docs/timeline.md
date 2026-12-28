@@ -11,7 +11,7 @@ Submissions for Stellar Hacks: Full Orbit [opened on 14 December 2026](https://d
 | 14 to 21 Dec | The guard compared three prices that we posted ourselves. The project also had Studio, a set of side tools. The code as it was: [`592bed5`](https://github.com/mycyi1994-hash/STELLAR/tree/592bed5) |
 | 22 Dec | The prices became Chainlink's signed reports, Studio was taken out, and the contracts in use now were deployed |
 
-The hackathon's page gives the opening as a date. Sites that list the hackathon give 16:00 UTC as the hour. The first deployer's 17 transactions (15:05 to 15:14) and the first relayer [`GB67EW3Y…FXDG`](https://stellar.expert/explorer/testnet/account/GB67EW3YONVEMQXG27AJH76KME7FQVNLLKLEEHMFSOYWU6YTLTQFFXDG)'s first 47 (15:05 to 15:59) are from the hour before that. None of those contracts is in use now. Until 22 December this page counted from that hour, and so said the calendar and a first version "predate the window". That was a reading of the listing sites' hour, not of the hackathon's page, and it is corrected here.
+The rules give the opening as a date; the hackathon's timeline gives the hour, 16:00 UTC. The first deployer's 17 transactions (15:05 to 15:14) and the first relayer [`GB67EW3Y…FXDG`](https://stellar.expert/explorer/testnet/account/GB67EW3YONVEMQXG27AJH76KME7FQVNLLKLEEHMFSOYWU6YTLTQFFXDG)'s first 47 (15:05 to 15:59) are from the hour before that. None of those contracts is in use now. So the calendar and the first version of the vault, in the first commit at 16:33, were begun before that hour, on the same day. How much of that commit is left is below.
 
 ## How much of the first day is left
 

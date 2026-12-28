@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { advance, dollars, initial, unit, hold, LTV, LIMIT, nvda, sourceGap } from "../src/walkthrough.ts";
+import { advance, dollars, initial, unit, hold, LTV, LIMIT, nvda, sourceGap } from "../src/practiceRules.ts";
 
 const run = (s, types, amount = 200 * unit) => types.reduce((x, type) => advance(x, { type, amount }), s);
 const total = (s) => s.cash + s.position + s.escrow + s.escrowShares + s.fees - s.debt;

@@ -204,7 +204,7 @@ if (blend?.share?.pool) {
 }
 if (blend?.strict?.pool && blend.stock?.offer) {
   // What the Build tab's loan needs: test AAPL to buy from the test issuer's offer, and test USDC
-  // left to lend in the strict pool. 2 AAPL and 100 USDC a run (web/src/strictLoan.ts).
+  // left to lend in the strict pool. 2 AAPL and 100 USDC a run (web/src/loanRun.ts).
   const { issuer, code, offer } = blend.stock;
   const mine = await fetch(`https://horizon-testnet.stellar.org/accounts/${issuer}/offers?limit=200`).then((r) => (r.ok ? r.json() : null), () => null);
   const left = mine?._embedded.records.find((o) => o.selling.asset_code === code && o.buying.asset_type === "native");

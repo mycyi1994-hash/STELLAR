@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { gapLimit } from "./lib";
-import { advance, dollars, fee, hold, initial, LIMIT, loan, LTV, nvda, SOURCE_NAMES, sourceGap, unit, type Fault } from "./walkthrough";
+import { advance, dollars, fee, hold, initial, LIMIT, loan, LTV, nvda, SOURCE_NAMES, sourceGap, unit, type Fault } from "./practiceRules";
 import { markPracticed, saveIntent } from "./handover";
 import { ThemeToggle } from "./theme";
 import "./tabs/demo.css";
