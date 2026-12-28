@@ -20,6 +20,7 @@ import demo from "../../deployments/demo-testnet.json" with { type: "json" };
 import coins from "../../deployments/coins-testnet.json" with { type: "json" };
 import morePools from "../../deployments/pools-testnet.json" with { type: "json" };
 
+const HORIZON = "https://horizon-testnet.stellar.org/";
 const CHAIN_RPCS = Object.values(SOURCES).flatMap((x: { rpcs?: string[] }) => x.rpcs ?? []);
 
 function watchErrors(page: Page) {
@@ -34,6 +35,9 @@ function watchErrors(page: Page) {
     // not seen a contract that is seconds old (404). The kit has the account from the chain and its
     // own record of making it, and every step after it in the test runs on that account.
     if (/^Failed to load resource/.test(m.text()) && / 404 /.test(m.text()) && url.startsWith("https://testnet.mercurydata.app/rest/smart-account-indexer/")) return;
+    // Horizon is asked for one thing, how many refills the fee account can still pay for, and the
+    // app does without the answer.
+    if (/^Failed to load resource/.test(m.text()) && url.startsWith(HORIZON)) return;
     // A picture on someone else's site that does not load is theirs: the Wallets Kit's list shows
     // each wallet's logo from that wallet's own site.
     const picture = /^Failed to load resource/.test(m.text()) && /\.(png|svg|jpe?g|webp|ico)(\?|$)/.test(url);
@@ -705,6 +709,8 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   // Several fills are waited for, each up to a few minutes on a slow testnet.
   test.setTimeout(10 * 60_000);
   const errors = watchErrors(page);
+  // Horizon down for the whole of it, as testnet's was on 28 December: nothing here needs it.
+  await page.route((url) => url.href.startsWith(HORIZON), (route) => route.fulfill({ status: 500, contentType: "application/json", body: '{"status":500}' }));
   const kp = Keypair.random();
   await page.exposeFunction("__freighterSign", (xdr: string, passphrase: string) => {
     const tx = TransactionBuilder.fromXDR(xdr, passphrase);

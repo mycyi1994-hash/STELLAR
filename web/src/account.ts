@@ -10,7 +10,7 @@
 //
 // Dollars are Circle's testnet USDC. The fee account buys it on the Stellar DEX with its test XLM
 // (Friendbot gives 10,000, about twenty refills of $1,000) and hands it to the user.
-import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, contract, type xdr } from "@stellar/stellar-sdk";
+import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, contract, xdr } from "@stellar/stellar-sdk";
 import { BID } from "./fee";
 import type { SmartAccountKit } from "smart-account-kit";
 import { ACCOUNT_KEYS, BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
@@ -214,12 +214,12 @@ async function buyUsdc(fee: Keypair): Promise<string> {
 async function refillsLeft(fee: string): Promise<number | null> {
   try {
     const [acct, paths] = await Promise.all([
-      fetch(`${HORIZON}/accounts/${fee}`).then((r) => r.json()),
+      server.getAccountEntry(fee),
       fetch(
         `${HORIZON}/paths/strict-receive?source_assets=native&destination_asset_type=credit_alphanum4&destination_asset_code=${USDC.code}&destination_asset_issuer=${USDC.issuer}&destination_amount=${REFILL}`,
       ).then((r) => r.json()),
     ]);
-    const xlm = Number(acct.balances?.find((b: { asset_type: string }) => b.asset_type === "native")?.balance ?? 0);
+    const xlm = Number(acct.balance) / 1e7;
     const cost = Math.min(...(paths._embedded?.records ?? []).map((p: { source_amount: string }) => Number(p.source_amount)));
     return Number.isFinite(cost) && cost > 0 ? Math.max(0, Math.floor((xlm - 10) / (cost * 1.02))) : null;
   } catch {
@@ -256,13 +256,14 @@ export async function submitClassic(tx: Transaction, sign: Signer, what: string)
   return sent.hash;
 }
 
-/** The assets a G account has no trustline for. */
+/** The assets a G account has no trustline for, asked of the RPC like everything a transaction needs:
+ *  Horizon is a second server, and signing in with a wallet and borrowing stopped while it was down. */
 async function untrusted(address: string, assets: Asset[]): Promise<Asset[]> {
-  const r = await fetch(`${HORIZON}/accounts/${address}`);
-  if (!r.ok) throw new Error("Testnet unreachable.");
-  const acct = await r.json();
-  return assets.filter((a) =>
-    !(acct.balances ?? []).some((b: { asset_code?: string; asset_issuer?: string }) => b.asset_code === a.code && b.asset_issuer === a.issuer));
+  const accountId = Keypair.fromPublicKey(address).xdrAccountId();
+  const lines = assets.map((a) => xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset: a.toTrustLineXDRObject() })));
+  const { entries } = await server.getLedgerEntries(...lines);
+  const has = new Set(entries.map((e) => e.key.toXDR("base64")));
+  return assets.filter((_, i) => !has.has(lines[i].toXDR("base64")));
 }
 
 /** Add trustlines a G account lacks (one signature for all of them). */
