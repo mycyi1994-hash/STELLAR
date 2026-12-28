@@ -15,6 +15,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run demo -- --dry-run` | The market, the guard's answer, and what $100 would buy |
 | `npm run cost` | What one call to each guard costs now, by simulation |
 | `npm run pool-check -- --pool <id>` | Whether a Blend pool's oracle is fit for it. Before the pool is made: `-- --oracle <id> --token <collateral> --token <dollar>` ([for a lending app](lenders.md#a-blend-pool-in-two-steps)) |
+| `npm run stress` | Reads the [load test](stress.md)'s 500 accounts from the chain: how many transactions each has sent, and whether every token adds up |
 | `npm run test:js`, `cargo test` | Unit tests. CI also measures coverage, fuzzes and runs Scout |
 | `npm run rotation` | Fetches Chainlink's change of nodes of 18 June 2026 |
 | `npm run limits` | Replays the guard over every open minute since August. Takes a few minutes |

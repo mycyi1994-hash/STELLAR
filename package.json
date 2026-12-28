@@ -33,6 +33,7 @@
     "closures": "node tools/closures.mjs",
     "cost": "node tools/cost.mjs",
     "pool-check": "node tools/pool-check.mjs",
+    "stress": "node tools/stress.mjs",
     "refusal": "node tools/refusal.mjs",
     "median": "node tools/median.mjs",
     "rotation": "node tools/rotation.mjs",

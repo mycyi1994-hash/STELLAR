@@ -37,7 +37,7 @@ npm run pool-check -- --oracle <your NavFeed> --token <your AAPL token> --token 
 npm run pool-check -- --pool <a Blend pool that exists>
 ```
 
-It reads and sends nothing, and it works for any oracle Blend could be given, not only ours. It says whether every reserve has a price (Blend fails every loan and liquidation of an account that holds one without), whether somebody could change the oracle later, whether a token that counts in shares is listed as one, how far the stock may fall before bad debt, and what stops while the market is shut. It ends with "Ready to try on testnet" or with what has to be fixed.
+It reads and sends nothing, and it works for any oracle Blend could be given, not only ours. It says whether every reserve has a price (Blend fails every loan and liquidation of an account that holds one without), whether somebody could change the oracle later, whether a token that counts in shares is listed as one, how far the stock may fall before bad debt, and what stops while the market is shut. It ends with "Ready to try on testnet" or with what has to be fixed. On [Blend's own testnet pool](https://stellar.expert/explorer/testnet/contract/CCEBVDYM32YNYCVNRXQKDFFPISJJCV557CDZEIRBEE4NCV4KHPQ44HGF), for one, it points at `set_price`: that pool's oracle is a test one, with prices set by hand.
 
 A pool made this way is running: [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS). [Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) asks it for one from your browser.
 
