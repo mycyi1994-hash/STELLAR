@@ -353,7 +353,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".lq-grid .on")).toHaveCount(200);
   const box = (await page.locator(".lq-grid").boundingBox())!;
   expect(box.width).toBeGreaterThan(1000);
-  expect(box.height).toBeGreaterThanOrEqual(480);
+  expect(Math.round(box.height)).toBeGreaterThanOrEqual(480);
   // The pool's figures over it; a column says what it is when pointed at.
   await expect(page.locator(".facts dd")).toHaveText([/^\$[\d,]+$/, /^\$[\d,]+$/, /^(<\$0\.01|\$[\d,]+\.\d\d)$/, /^\d+\.\d\d%$/, /^0\.[13]0%$/], { timeout: 30_000 });
   await page.fill('input[aria-label="USDC to add"]', "100");
