@@ -863,7 +863,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   if (await tooDear(page, order.or(got).first(), "an order for a demo token", 120_000)) return;
   if (await expect(got).toBeVisible({ timeout: 180_000 }).then(() => true, () => false)) {
     await tab(page, "Portfolio");
-    await expect(page.locator(".pf-others", { hasText: "sAMD" })).toBeVisible({ timeout: 90_000 });
+    await expect(page.locator('.pg .gl-row[data-id="AMD"]')).toBeVisible({ timeout: 90_000 });
   } else {
     await order.locator(".order-btn.cancel").click();
     await expect(order).toHaveCount(0, { timeout: 120_000 });
