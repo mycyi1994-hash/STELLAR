@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_FEE, offer, rentFor, rentPerKb, tooDear } from "./fee.mjs";
+import { BID, MAX_FEE, offer, rentFor, rentPerKb, tooDear } from "./fee.mjs";
 
 const XLM = 10_000_000n;
 // Testnet's settings on 22 Dec 2026 (ledger 6388102).
@@ -34,4 +34,10 @@ test("a kilobyte kept the shortest time a contract entry is kept", () => {
   // 120,960 ledgers (7 days) at 4,387,858 stroops per kB, denominator 1215: 43.7 XLM, where 10,000 gives 0.1
   assert.equal(rentFor(1024n, 120_960n, 4_387_858n, 1215n), 436_835_641n);
   assert.equal(rentFor(1024n, 120_960n, 10_000n, 1215n), 995_556n);
+});
+
+test("our bid to be included is over the least there is and inside the room kept for it", () => {
+  assert.ok(Number(BID) > 100 && BigInt(BID) <= 10_000_000n);
+  // The largest resource fee offered with a margin still leaves room for it.
+  assert.ok(offer(MAX_FEE - 10_000_000n) + BigInt(BID) <= MAX_FEE);
 });

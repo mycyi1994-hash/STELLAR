@@ -7,6 +7,7 @@
 import { Asset, Keypair, Operation, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import blend from "../../deployments/blend-testnet.json";
 import { blendUsdc, hashOf, submitClassic, type Writers } from "./account";
+import { BID } from "./fee";
 import { C, DEPLOY, padAssembled, reader, server, type Verdict } from "./chain";
 import { newerPrices, withPrices } from "./signed";
 import { D7 } from "./units";
@@ -52,7 +53,7 @@ export async function runLoan(on: (p: Progress) => void): Promise<void> {
   on({ account: me });
 
   const stock = new Asset(LOAN.stock.code, LOAN.stock.issuer);
-  const buy = new TransactionBuilder(account, { fee: "10000", networkPassphrase: DEPLOY.passphrase })
+  const buy = new TransactionBuilder(account, { fee: BID, networkPassphrase: DEPLOY.passphrase })
     .addOperation(Operation.changeTrust({ asset: stock }))
     .addOperation(Operation.changeTrust({ asset: await blendUsdc() }))
     .addOperation(
@@ -71,7 +72,7 @@ export async function runLoan(on: (p: Progress) => void): Promise<void> {
   on({ account: me, bought });
 
   const at = (contractId: string) =>
-    contract.Client.from({ contractId, networkPassphrase: DEPLOY.passphrase, rpcUrl: DEPLOY.rpcUrl, server, publicKey: me, signTransaction });
+    contract.Client.from({ contractId, networkPassphrase: DEPLOY.passphrase, rpcUrl: DEPLOY.rpcUrl, server, publicKey: me, signTransaction, fee: BID } as contract.ClientOptions);
   const args = {
     from: me,
     spender: me,

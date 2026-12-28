@@ -6,7 +6,7 @@ import { OLD_POOLS, POOLS, poolOf } from "./pools";
 import { PRODUCTS } from "./products";
 import specs from "./specs.json";
 import { patient } from "./retry";
-import { offer, tooDear } from "./fee";
+import { BID, offer, tooDear } from "./fee";
 
 export * from "./units";
 import { C, D7, P8, type Lend, type Component, type Dollar, type Fill, type Holdings, type Market, type NavInfo, type Order, type Pick, type Pool, type Verdict } from "./units";
@@ -125,12 +125,12 @@ export function padData(d: xdr.SorobanTransactionData): xdr.SorobanTransactionDa
   return b.build();
 }
 
-/** The same transaction with a resource margin (unsigned envelope; signed auth entries are kept). */
+/** The same transaction with a resource margin and our bid to be included (unsigned envelope; signed auth entries are kept). */
 export function padTx(tx: Transaction): Transaction {
   const env = tx.toEnvelope() as unknown as { type: string; value: { tx: { ext: { type: string; value: xdr.SorobanTransactionData } } } };
   const ext = env.value?.tx?.ext;
   if (env.type !== "envelopeTypeTx" || ext?.type !== "sorobanData") return tx;
-  return TransactionBuilder.cloneFrom(tx, { sorobanData: padData(ext.value) }).build();
+  return TransactionBuilder.cloneFrom(tx, { fee: BID, sorobanData: padData(ext.value) }).build();
 }
 
 /** Give an assembled contract call a resource margin before it is signed and sent. */

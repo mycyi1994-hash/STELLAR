@@ -3,4 +3,4 @@
 // state is, and above its target that price has no ceiling. On testnet it passed the target on
 // 22 Dec 2026, and that evening a new loan on Blend asked for more than the field holds
 // (`npm run rent` reads the price now). The rule is the tools' own, so both send alike.
-export { MAX_FEE, offer, tooDear } from "../../tools/fee.mjs";
+export { BID, MAX_FEE, offer, tooDear } from "../../tools/fee.mjs";

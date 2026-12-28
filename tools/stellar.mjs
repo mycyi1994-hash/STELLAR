@@ -1,6 +1,6 @@
 // Stellar side of the relayer: the deployment record and typed contract clients.
 import { readFileSync } from "node:fs";
-import { offer } from "./fee.mjs";
+import { BID, offer } from "./fee.mjs";
 import { Asset, Keypair, Operation, SorobanDataBuilder, TransactionBuilder, contract, rpc } from "@stellar/stellar-sdk";
 
 const here = new URL("../deployments/testnet.json", import.meta.url);
@@ -62,6 +62,7 @@ export function serverFor(rpcUrl) {
 export function client(d, contractId, secret) {
   const opts = { contractId, networkPassphrase: d.passphrase, rpcUrl: d.rpcUrl, server: serverFor(d.rpcUrl) };
   if (secret) {
+    opts.fee = BID;
     const kp = Keypair.fromSecret(secret);
     opts.publicKey = kp.publicKey();
     opts.signTransaction = contract.basicNodeSigner(kp, d.passphrase).signTransaction;

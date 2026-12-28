@@ -10,7 +10,8 @@
 //
 // Dollars are Circle's testnet USDC. The fee account buys it on the Stellar DEX with its test XLM
 // (Friendbot gives 10,000, about twenty refills of $1,000) and hands it to the user.
-import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, contract } from "@stellar/stellar-sdk";
+import { Asset, Networks, Keypair, Operation, Transaction, TransactionBuilder, contract, type xdr } from "@stellar/stellar-sdk";
+import { BID } from "./fee";
 import type { SmartAccountKit } from "smart-account-kit";
 import { ACCOUNT_KEYS, BLEND, C, DEPLOY, padAssembled, padTx, reader, server } from "./chain";
 import { patient } from "./retry";
@@ -127,6 +128,7 @@ function writersFor(publicKey: string, signTransaction: Signer): LazyWriters {
     server,
     publicKey,
     signTransaction,
+    fee: BID,
   });
   return lazy(async () => {
     const [vault, usd, pool] = await Promise.all([
@@ -167,6 +169,15 @@ async function makeKit(fee: Keypair) {
   const k = kit as unknown as { signResimulateAndPrepare: (...a: unknown[]) => Promise<Parameters<typeof padTx>[0]> };
   const prepare = k.signResimulateAndPrepare.bind(kit);
   k.signResimulateAndPrepare = async (...args: unknown[]) => padTx(await prepare(...args));
+  // The transaction that creates the account is built by a client inside the kit, at the SDK's least
+  // bid: it is given ours just before it is signed and sent.
+  type Made = { built?: Parameters<typeof padTx>[0]; simulationData: { transactionData: xdr.SorobanTransactionData } };
+  const d = kit as unknown as { submitDeploymentTx: (tx: Made, ...rest: unknown[]) => Promise<unknown> };
+  const submit = d.submitDeploymentTx.bind(kit);
+  d.submitDeploymentTx = (tx, ...rest) => {
+    if (tx.built) tx.built = TransactionBuilder.cloneFrom(tx.built, { fee: BID, sorobanData: tx.simulationData.transactionData }).build();
+    return submit(tx, ...rest);
+  };
   return kit;
 }
 
@@ -176,7 +187,7 @@ const HORIZON = "https://horizon-testnet.stellar.org";
 
 /** Buy REFILL USDC with the fee account's XLM on the Stellar DEX (trustline included). */
 async function buyUsdc(fee: Keypair): Promise<string> {
-  const tx = new TransactionBuilder(await server.getAccount(fee.publicKey()), { fee: "10000", networkPassphrase: DEPLOY.passphrase })
+  const tx = new TransactionBuilder(await server.getAccount(fee.publicKey()), { fee: BID, networkPassphrase: DEPLOY.passphrase })
     .addOperation(Operation.changeTrust({ asset: USDC }))
     .addOperation(
       Operation.pathPaymentStrictReceive({
@@ -256,7 +267,7 @@ async function untrusted(address: string, assets: Asset[]): Promise<Asset[]> {
 async function trust(address: string, assets: Asset[], sign: Signer): Promise<void> {
   const missing = await untrusted(address, assets);
   if (!missing.length) return;
-  const b = new TransactionBuilder(await server.getAccount(address), { fee: "10000", networkPassphrase: DEPLOY.passphrase });
+  const b = new TransactionBuilder(await server.getAccount(address), { fee: BID, networkPassphrase: DEPLOY.passphrase });
   for (const a of missing) b.addOperation(Operation.changeTrust({ asset: a }));
   await submitClassic(b.setTimeout(120).build(), sign, "add the trustline");
 }
