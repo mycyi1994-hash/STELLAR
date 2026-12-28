@@ -130,25 +130,24 @@ export async function friendbot(address) {
 
 /**
  * Buy `dollars` of Circle's testnet USDC on the Stellar DEX with test XLM, for the account of `kp`
- * (adding the USDC trustline if needed). Pays at most 5% over what the DEX asks now. Returns the
- * transaction hash.
+ * (adding the USDC trustline if needed). Pays at most 5% over what the DEX asks now, or 2.5 XLM a
+ * dollar, the app's own limit, while Horizon does not say what it asks. Returns the transaction hash.
  */
 export async function buyUsdc(d, kp, dollars) {
   const server = serverFor(d.rpcUrl);
   const usdc = new Asset(d.usdc.code, d.usdc.issuer);
   const me = kp.publicKey();
-  const horizon = await (await fetch(`https://horizon-testnet.stellar.org/accounts/${me}`)).json();
   // An offer to pay more than the account holds is never included, and no error says so.
   const ask = `source_assets=native&destination_asset_type=credit_alphanum4&destination_asset_code=${d.usdc.code}&destination_asset_issuer=${d.usdc.issuer}&destination_amount=${dollars}`;
-  const paths = (await (await fetch(`https://horizon-testnet.stellar.org/paths/strict-receive?${ask}`)).json())._embedded?.records ?? [];
-  if (!paths.length) throw new Error(`nobody on the testnet DEX sells ${dollars} USDC now`);
-  const most = Math.min(...paths.map((x) => Number(x.source_amount))) * 1.05;
-  const has = Number((horizon.balances ?? []).find((b) => b.asset_type === "native")?.balance ?? 0);
+  const said = await fetch(`https://horizon-testnet.stellar.org/paths/strict-receive?${ask}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const paths = said?._embedded?.records;
+  if (paths && !paths.length) throw new Error(`nobody on the testnet DEX sells ${dollars} USDC now`);
+  const most = paths ? Math.min(...paths.map((x) => Number(x.source_amount))) * 1.05 : dollars * 2.5;
+  const has = Number((await server.getAccountEntry(me)).balance) / 1e7;
   if (has < most + 5) throw new Error(`${dollars} USDC cost up to ${Math.ceil(most)} test XLM and ${me} has ${Math.floor(has)}`);
-  const trusted = (horizon.balances ?? []).some((b) => b.asset_code === d.usdc.code && b.asset_issuer === d.usdc.issuer);
   // A max fee of 0.2 XLM: testnet fees surge (on 21 Dec a purchase at 0.001 XLM was never included).
   const b = new TransactionBuilder(await server.getAccount(me), { fee: "2000000", networkPassphrase: d.passphrase });
-  if (!trusted) b.addOperation(Operation.changeTrust({ asset: usdc }));
+  b.addOperation(Operation.changeTrust({ asset: usdc })); // changes nothing where it is there already
   b.addOperation(
     Operation.pathPaymentStrictReceive({
       sendAsset: Asset.native(),

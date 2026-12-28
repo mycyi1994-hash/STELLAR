@@ -20,7 +20,7 @@ import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { SYMBOLS } from "./feeds.mjs";
 import { ROLES, stored } from "./relay.mjs";
-import { client, deployment } from "./stellar.mjs";
+import { client, deployment, serverFor } from "./stellar.mjs";
 
 /** Seconds without a confirmation before a source counts as stopped (three closed-market heartbeats). */
 export const STALE_AFTER = 900;
@@ -78,11 +78,7 @@ async function read() {
   const guard = await client(d, d.contracts.guard);
   const state = Number((await retry(() => clock.status())).result.state);
   const reason = Number((await retry(() => guard.verdict({ assets: SYMBOLS }))).result.reason);
-  const balance = (who) =>
-    fetch(`https://horizon-testnet.stellar.org/accounts/${who}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((a) => Number(a?.balances?.find((b) => b.asset_type === "native")?.balance ?? NaN))
-      .then((n) => (Number.isFinite(n) ? n : null), () => null);
+  const balance = (who) => serverFor(d.rpcUrl).getAccountEntry(who).then((a) => Number(a.balance) / 1e7, () => null);
   const announced = [];
   for (const [role, { contract, source }] of Object.entries(ROLES)) {
     if (!source) continue;
