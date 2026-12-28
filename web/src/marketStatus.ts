@@ -79,5 +79,5 @@ export function marketNotice({ nav, pool, components }: Snapshot, limitBps: numb
   if (!nav.live || !nav.tradable || nav.blocked_by !== 0) {
     return { state: "held", title: "Orders on hold", detail: "Waiting for the price checks to pass." };
   }
-  return { state: "open", title: "Prices agree", detail: "Largest price gap " + gap + " · " + limit + " limit" };
+  return { state: "open", title: "Price checked", detail: "Largest price gap " + gap + " · " + limit + " limit" };
 }

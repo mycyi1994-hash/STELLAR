@@ -8,8 +8,8 @@ import { DEMO, PRODUCTS, type Product } from "./products";
 
 /** MyBasket's contract. */
 export const BASKET: string = file.basket;
-/** The one before it, whose mixes it does not have. */
-const BEFORE: string | undefined = file.previous?.[0]?.basket;
+/** The ones before it, whose mixes it does not have, the newest first. */
+const BEFORE: string[] = file.previous.slice(0, 2).map((x) => x.basket);
 /** The page of one's own mix: `#market/MY`. */
 export const MY = "MY";
 /** The stocks a mix is made of, in the contract's order: each a product that follows one stock. */
@@ -30,8 +30,11 @@ export async function readMix(owner: string, basket = BASKET): Promise<MyMix | n
   return { name: String(got.name), parts: got.parts.flatMap((x) => { const p = SINGLES.find((s) => s.vault === x.vault); return p ? [{ p, bps: Number(x.bps) }] : []; }) };
 }
 
-/** The mix `owner` had on the deployment before this one, to start from again; null if none. */
-export const readOldMix = async (owner: string): Promise<MyMix | null> => (BEFORE ? readMix(owner, BEFORE) : null);
+/** The mix `owner` had on a deployment before this one, to start from again; null if none. */
+export async function readOldMix(owner: string): Promise<MyMix | null> {
+  for (const b of BEFORE) { const mix = await readMix(owner, b); if (mix) return mix; }
+  return null;
+}
 
 // One mix per account, kept for every page that shows it.
 let known: { owner: string; mix: MyMix | null } | null = null;

@@ -66,3 +66,8 @@ export function put(sym: string, saved: MyMix | null | undefined) {
   if (!now && saved) draftOf(saved);
   if (!now?.syms.includes(sym)) toggle(sym);
 }
+
+/** What a first buy was to be, for the basket's own page when that buy was not sent. */
+let meant = "100";
+export const setMeant = (usd: string) => { meant = usd; };
+export const getMeant = () => meant;

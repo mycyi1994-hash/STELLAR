@@ -29,9 +29,10 @@ const LATER = [
   { commit: "3ef9591ddb4e884c2f05811b91a9e48eabbf131b", wasm: "orbit7_router", as: "orbit7_router" },
   // AutoBuy, standing orders to buy a basket every so often, as redeployed after its review (24 Dec 2026).
   { commit: "a90c371858b51652a8cbee871312b0a10218de8f", wasm: "orbit7_auto", as: "orbit7_auto" },
-  // MyBasket over thirty-seven vaults, a mix of twelve stocks at most (28 Dec 2026).
+  // MyBasket, a mix of twelve at most over a list of up to sixty-four vaults (28 Dec 2026): deployed
+  // again the same day, unchanged, with the coins' vaults on its list.
   { commit: "da3b85a2268646e47e5b9bfe35df618ac860f855", wasm: "orbit7_basket", as: "orbit7_basket_3" },
-  // DemoPrices: what the testnet demo's forty tokens are priced by (28 Dec 2026). Their vaults are
+  // DemoPrices: what the testnet demo's tokens are priced by, on both shelves (28 Dec 2026). Their vaults are
   // the vault that names its own token, above.
   { commit: "e67dbe516df47fef5cef798059ffcbcf1353d2bd", wasm: "orbit7_demo", as: "orbit7_demo" },
 ];

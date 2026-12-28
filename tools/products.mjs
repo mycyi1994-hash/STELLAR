@@ -38,7 +38,7 @@ export const PRODUCTS = [
   { symbol: "sADS3", name: "Orbit7 Ads 3", title: "Ads 3", components: ["GOOGL", "META", "AMZN"] },
   { symbol: "sAAPL", name: "Orbit7 Apple", title: "Apple", components: ["AAPL"] },
   { symbol: "sMSFT", name: "Orbit7 Microsoft", title: "Microsoft", components: ["MSFT"] },
-  { symbol: "sNVDA", name: "Orbit7 Nvidia", title: "Nvidia", components: ["NVDA"] },
+  { symbol: "sNVDA", name: "Orbit7 Nvidia", title: "NVIDIA", components: ["NVDA"] },
   { symbol: "sAMZN", name: "Orbit7 Amazon", title: "Amazon", components: ["AMZN"] },
   { symbol: "sMETA", name: "Orbit7 Meta", title: "Meta", components: ["META"] },
   { symbol: "sTSLA", name: "Orbit7 Tesla", title: "Tesla", components: ["TSLA"] },

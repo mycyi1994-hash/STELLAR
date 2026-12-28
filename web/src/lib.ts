@@ -40,6 +40,8 @@ export function age(s: number) {
   return `${Math.floor(s / 86400)}d`;
 }
 export const money = (v: number, d = 2) => (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+/** A price: under a dollar it has four places, where two would hide what it did. */
+export const priceText = (v: number) => money(v, v > 0 && v < 1 ? 4 : 2);
 /** Signed percent; a value that rounds to zero prints unsigned ("0.00%"). */
 export const pctText = (v: number, d = 2) => {
   const t = Math.abs(v).toFixed(d);

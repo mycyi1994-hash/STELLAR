@@ -4,11 +4,12 @@
 import { Tick } from "./motion";
 import { ReactNode, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Ban, CalendarDays, Check, ChevronDown, FileSignature, FlaskConical, History as HistoryIcon, Hourglass, Minus, Moon, Pause, Scale, ShieldCheck, Undo2, X } from "lucide-react";
-import { DEPLOY, Market, NAMES, fmt, readSessions, txUrl } from "./chain";
+import { DEPLOY, Market, NAMES, type Pick, type Verdict, fmt, readSessions, reader, txUrl } from "./chain";
+import { OPEN_GUARD, demoFor } from "./products";
 import scenarios from "../../deployments/scenarios-testnet.json";
-import { Guard, History, RANGES, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, until, useNarrow } from "./lib";
+import { Guard, History, RANGES, gapLimit, Range, gapSeries, inSession, loadHistory, nyMidnight, nyParts, nyTime, priceText, until, useNarrow } from "./lib";
 import { Head } from "./ui";
-import { Pt } from "./viz";
+import { Logo, Pt } from "./viz";
 import { sessionPart } from "./chartTime";
 import { GapChart, GapScale } from "./guardChart";
 import { BlendPool } from "./blend";
@@ -228,10 +229,10 @@ function SkHero({ hist: given, now }: { hist: History | null; now: number }) {
       <ul className="gd-checks" aria-label="Checking prices…">
         <li className={`gd-check ${cur ? "ok" : "off"} bare`}>
           <span className="gd-dot" role="img" aria-label={cur ? "Pass" : "Closed"}>{TONE_ICON[cur ? "ok" : "off"]}</span>
-          <span className="gd-k">US market</span>
+          <span className="gd-k">Stock market</span>
           <span className="gd-v"><b>{cur ? sessionPart(now) : "Closed"}</b></span>
         </li>
-        {["Largest gap", "Last confirmed"].map((k) => (
+        {["Biggest difference", "Last checked"].map((k) => (
           <li key={k} className={"gd-check off" + (cur ? "" : " bare")}>
             <span className="gd-dot" role="img" aria-label="Checking">{TONE_ICON.off}</span>
             <span className="gd-k">{k}</span>
@@ -261,7 +262,7 @@ function SkGaps({ note }: { note: string }) {
       <div className="gaps prices">
         {Object.keys(NAMES).map((sym) => (
           <div key={sym} className="gap-row">
-            <b className="gap-sym">{sym}</b>
+            <b className="gap-sym"><Logo sym={sym} size={24} /> {NAMES[sym]}</b>
             {[0, 1, 2].map((k) => <span key={k} className="gap-val"><span className="sk sk-val" /></span>)}
           </div>
         ))}
@@ -318,8 +319,8 @@ function gapDetail(m: Market, limit: string) {
 function Acts() {
   return (
     <div className="gd-acts">
-      <a className="gd-cta" href="#build">Use it in your contract</a>
-      <a className="gd-ghost" href="#guard/proof">Check it yourself</a>
+      <a className="gd-cta" href="#guard/proof">Check it yourself</a>
+      <a className="gd-ghost" href="#build">For developers</a>
     </div>
   );
 }
@@ -337,17 +338,17 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
   // Every fact is in the row's own text (touch has no tooltips).
   const checks: Row[] = [
     g.open
-      ? { k: "US market", v: sessionPart(now), tone: "ok" }
-      : { k: "US market", v: "Closed", tone: "off", dot: "Closed" },
+      ? { k: "Stock market", v: sessionPart(now), tone: "ok" }
+      : { k: "Stock market", v: "Closed", tone: "off", dot: "Closed" },
     g.open
-      ? { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: g.gap, meter: gap / limit }
-      : { k: "Largest gap", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: "off" },
+      ? { k: "Biggest difference", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: g.gap, meter: gap / limit }
+      : { k: "Biggest difference", v: maxGap(m) === null ? "–" : gapText(gap), of: `${limit / 100}%`, tone: "off" },
     g.open
-      ? { k: "Last confirmed", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, tone: g.fresh, meter: fresh / MAX_AGE }
-      : { k: "Last confirmed", v: ageIn(fresh), tone: "off" },
+      ? { k: "Last checked", v: ageIn(fresh), of: `${MAX_AGE / 60}\u00a0min`, tone: g.fresh, meter: fresh / MAX_AGE }
+      : { k: "Last checked", v: ageIn(fresh), tone: "off" },
   ];
   if (d) checks.push({ k: "USDC", v: `$${(Number(d.price) / 1e8).toFixed(4)}`, of: `$1\u00a0±\u00a0${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT });
-  if (code === 24) checks[0] = { k: "US market", v: "No trades", tone: "bad" };
+  if (code === 24) checks[0] = { k: "Stock market", v: "No trades", tone: "bad" };
   const big = state === "ok" ? <ShieldCheck size={30} /> : state === "off" ? <Moon size={28} /> : <Hourglass size={28} />;
   return (
     <section className={`card hero gd-hero ${g.tone}`} data-state={state} aria-label="Price guard status">
@@ -455,7 +456,7 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
   const nowF = (now - todayStart) / 86400;
   return (
     <div className="card cal">
-      <Head icon={<CalendarDays size={18} />} title="Market hours" />
+      <Head icon={<CalendarDays size={18} />} title="Stock market hours" />
       {!sessions ? (
         <div className="cal-grid skel" />
       ) : (
@@ -510,22 +511,59 @@ function GapNow({ m, now }: { m: Market; now: number }) {
     const [price, check] = top[0].split("-").map(Number);
     return { price, check };
   }, [src]);
+  const [coins, setCoins] = useState(false);
+  const kinds = (
+    <div className="seg gd-kinds" role="tablist" aria-label="Kind">
+      {["Stocks", "Coins"].map((k, i) => <button key={k} role="tab" aria-selected={coins === !!i} className={coins === !!i ? "on" : ""} onClick={() => setCoins(!!i)}>{k}</button>)}
+    </div>
+  );
+  if (coins) return <CoinsNow>{kinds}</CoinsNow>;
   return (
     <div className={"card gd-agree" + (closed ? " closed" : "")}>
-      <Head icon={<Scale size={18} />} title={closed ? "Last prices" : "Prices now"} />
+      <div className="gd-now"><Head icon={<Scale size={18} />} title={closed ? "Last prices" : "Prices now"} />{kinds}</div>
       <PriceHeads price={shared?.price} check={shared?.check} />
       <div className="gaps prices">
         {m.components.map((c) => {
           const tone = c.gap_bps > limit ? "bad" : c.gap_bps > limit / 2 ? "warm" : "ok";
           return (
             <div key={c.symbol} className="gap-row" aria-label={NAMES[c.symbol]} role="group">
-              <b className="gap-sym">{c.symbol}</b>
+              <b className="gap-sym"><Logo sym={c.symbol} size={24} /> {NAMES[c.symbol]}</b>
               <span><Tick v={Number(BigInt(c.price) / 1_000_000n)}>${fmt(c.price, 8, 2)}</Tick></span>
               <span><Tick v={Number(BigInt(c.check_price) / 1_000_000n)}>${fmt(c.check_price, 8, 2)}</Tick></span>
               <b className={`gap-val ${tone}`}>{gapText(c.gap_bps)}</b>
             </div>
           );
         })}
+      </div>
+    </div>
+  );
+}
+
+const COIN_SOURCE = ["Chainlink", "Reflector", "RedStone", "–"];
+/** The coins, priced the same way by the guard over the oracles Stellar already has. They never close. */
+function CoinsNow({ children }: { children: ReactNode }) {
+  const [got, setGot] = useState<[Verdict, Pick[]] | null>(null);
+  useEffect(() => {
+    let on = true;
+    const load = () => void reader(OPEN_GUARD.contract).then((g) => g.verdict_and_sources({ assets: OPEN_GUARD.assets })).then((x) => { if (on) setGot(x.result); }, () => {});
+    load();
+    const t = setInterval(load, 20_000);
+    return () => { on = false; clearInterval(t); };
+  }, []);
+  const usd = (v: bigint) => priceText(Number(v) / 1e8);
+  return (
+    <div className="card gd-agree">
+      <div className="gd-now"><Head icon={<Scale size={18} />} title="Prices now" />{children}</div>
+      <div className="gap-labels"><span>Coin</span><span>{(got && COIN_SOURCE[got[1][0].price]) || "Price"}</span><span>{(got && COIN_SOURCE[got[1][0].check]) || "Check"}</span><span>Gap</span></div>
+      <div className="gaps prices">
+        {OPEN_GUARD.assets.map((s, i) => (
+          <div key={s} className="gap-row" role="group" aria-label={demoFor(s)?.title}>
+            <b className="gap-sym"><Logo sym={s} size={24} /> {demoFor(s)?.title}</b>
+            <span>{got ? usd(got[0].prices[i]) : <span className="sk sk-val" />}</span>
+            <span>{got ? usd(got[0].checks[i]) : <span className="sk sk-val" />}</span>
+            <b className="gap-val ok">{got ? gapText(got[0].gaps[i]) : <span className="sk sk-val" />}</b>
+          </div>
+        ))}
       </div>
     </div>
   );

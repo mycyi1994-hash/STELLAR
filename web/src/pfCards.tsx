@@ -2,6 +2,7 @@
 // one of our baskets by the stocks it follows, each tile tinted by how that stock moved this week;
 // the basket of one's own with the mix one chose over the mix one holds; the single stocks; and what
 // is supplied to earn. Every figure is read from the chain by the caller; these only draw them.
+import { isCoin } from "./products";
 import { ReactNode, useState } from "react";
 import { Check, ChevronRight, Landmark, Layers, LoaderCircle, Pencil, X } from "lucide-react";
 import { Face, TileMap, type Tile } from "./tileMap";
@@ -126,6 +127,8 @@ export function MineCard({ me, mix, rows, toast, week, narrow }: { me: Account; 
 
 /** The single stocks' tokens that have no card of their own: a tile each, as large as its worth. */
 export function StocksCard({ rows, week, narrow }: { rows: ProductHolding[]; week: (symbol: string) => number[] | undefined; narrow?: boolean }) {
+  const coins = rows.filter((r) => isCoin(r.p.key)).length;
+  const title = !coins ? "Stocks" : coins === rows.length ? "Coins" : "Stocks and coins";
   const tiles: Tile[] = rows.map(({ p, shares, posted, value }) => {
     const line = week(p.components[0]);
     const pct = moved(line);
@@ -137,8 +140,8 @@ export function StocksCard({ rows, week, narrow }: { rows: ProductHolding[]; wee
     };
   });
   return (
-    <section className="card pfc pf-others" aria-label="Stocks">
-      <h2 className="pfc-title">Stocks</h2>
+    <section className="card pfc pf-others" aria-label={title}>
+      <h2 className="pfc-title">{title}</h2>
       <TileMap tiles={tiles} label="Stocks held" narrow={narrow} min={0.16} height={narrow ? 200 : 132} />
     </section>
   );

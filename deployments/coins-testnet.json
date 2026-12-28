@@ -1,0 +1,423 @@
+{
+ "network": "testnet",
+ "commit": "e67dbe516df47fef5cef798059ffcbcf1353d2bd",
+ "wasm": "fd5562da387f33fe48c573357d87d60d6482bc9bf0cd7d82be3118268637343d",
+ "index_wasm": "ddeffccc16a0113eefa3ced2eda297c0373faa802d3f22256e41f13fe07272ae",
+ "prices": "CCJJZLDFZCGYFMQLOPQWZ3WYNTXJXK4BVDWZ53OGK2J3MEKHSGRLLATC",
+ "source": "Binance spot, <SYM>USDT for a coin and <SYM>BUSDT for a stock, last price, copied by our key",
+ "max_age": 900,
+ "posters": [
+  "GC36OAMELRN4IEWHWCVBTWZLMV7JVVICVOPIVA36GRLPJKP3XTBFITRO",
+  "GASH6ZNQY7J2YOZRJFJIP7O67H6PRAS5MR33KCTZDSVQY4JNUCHNZPB7"
+ ],
+ "assets": [
+  "BTC",
+  "ETH",
+  "XLM",
+  "SOL",
+  "BNB",
+  "XRP",
+  "DOGE",
+  "ADA",
+  "LINK",
+  "AVAX",
+  "SUI",
+  "LTC",
+  "AAPL",
+  "MSFT",
+  "NVDA",
+  "AMZN",
+  "META",
+  "TSLA",
+  "GOOGL",
+  "AMD",
+  "AVGO",
+  "TSM",
+  "ASML",
+  "QCOM",
+  "INTC",
+  "MU",
+  "ARM",
+  "MRVL",
+  "SMCI",
+  "NFLX",
+  "PLTR",
+  "CRWD",
+  "ORCL",
+  "ADBE",
+  "CRM",
+  "IBM",
+  "RDDT",
+  "COIN",
+  "HOOD",
+  "MSTR",
+  "CRCL",
+  "PYPL",
+  "JPM",
+  "LLY",
+  "MRNA",
+  "COST",
+  "BABA",
+  "SPY",
+  "QQQ"
+ ],
+ "tokens": [
+  {
+   "symbol": "sCOIN3",
+   "title": "Coins 3",
+   "components": [
+    "BTC",
+    "ETH",
+    "XLM"
+   ],
+   "guard": "CCGQKRHWRRWWTCLU3FHRNUBY7SP4HLQXY7AX7GGN6NMPOKBHPTSZTCM2",
+   "launch_nav": "10000000000",
+   "vault": "CC64RLXYHPIXI6TADKB4Y2BKJXXAOLXRIKA4TCGI7WU2VFB5FIWAS6U6",
+   "started": "2026-12-28T11:02:08.790Z",
+   "seed": {
+    "account": "GDPWDL6Z2BWB4D5N26CE7YUCRC4RGYFFJDZMFONRDBXZVK4Z5VCBPZZH",
+    "usdc": "15000000000",
+    "deposit": "a50bb3a8135d68d9cd7b1f5ed2ef9855be86ea8a829f18301c849f7e65496af8",
+    "at": "2026-12-28T11:02:17.177Z"
+   }
+  },
+  {
+   "symbol": "sCOIN5",
+   "title": "Coins 5",
+   "components": [
+    "BTC",
+    "ETH",
+    "SOL",
+    "BNB",
+    "XRP"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CBEYSCX7PKAGWSGUAQB62X57HBD7OWJMFGV64NTGKOBEXWPF6AALEYWP",
+   "started": "2026-12-28T11:01:56.550Z",
+   "seed": {
+    "account": "GAYXET5PKXAZJ5HRYKSFU7BACNBJQAQ4DUHJ5LPYXKDZDWSSC4TSVD7C",
+    "usdc": "15000000000",
+    "deposit": "770130b02c3acd48182570fcc4fdabe89ed0e08d56917d1445c98f7ecd11e3cf",
+    "at": "2026-12-28T11:02:16.936Z"
+   }
+  },
+  {
+   "symbol": "sCHAIN5",
+   "title": "Chains 5",
+   "components": [
+    "ETH",
+    "SOL",
+    "ADA",
+    "AVAX",
+    "SUI"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CDX2NNKIDXIDKN2EOSEXKGQIYA7I75ZUZSTJ6Z4S5ELL2EMJXQQCTSVN",
+   "started": "2026-12-28T11:01:53.028Z",
+   "seed": {
+    "account": "GD3ULOBHOI4YLQ3VXEDK4LFBHZZVKI7FKDSKCYEG6ZQJRDIATPTREYOL",
+    "usdc": "15000000000",
+    "deposit": "eaa7b37b97ce176b408df91277efd60590ba72172ebf866f2955bf717b59f4a6",
+    "at": "2026-12-28T11:02:16.834Z"
+   }
+  },
+  {
+   "symbol": "sPAY3",
+   "title": "Payments 3",
+   "components": [
+    "XLM",
+    "XRP",
+    "LTC"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CBNUTHPQYIILIVO64LX33ZOZJROOXISDAXOIHQ6BCEWUB4XNHWXG4SQE",
+   "started": "2026-12-28T11:02:02.607Z",
+   "seed": {
+    "account": "GAMSQBCBLYPIX3KRUY45TTK4QWBA546UEFSGLEFMZDEOZ6J7OCTICNU6",
+    "usdc": "15000000000",
+    "deposit": "45852a478fece19d9377122d4bf9f98e59164c6d3289b241841c79e310c8550c",
+    "at": "2026-12-28T11:02:16.880Z"
+   }
+  },
+  {
+   "symbol": "sMAG7BTC",
+   "title": "Mag 7 + Bitcoin",
+   "components": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "AMZN",
+    "META",
+    "TSLA",
+    "GOOGL",
+    "BTC"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CC6YU6MAXZZHG2NS4RGHPYKG3RBTCB2A3APRUZJVYXCXWONTB4S4ZDDB",
+   "started": "2026-12-28T11:02:36.571Z",
+   "seed": {
+    "account": "GANW47O7S6IPLDA5VDCR7TQG4ZCM64ROXNZAWRMNTKU23WCFZLKLVHDC",
+    "usdc": "15000000000",
+    "deposit": "77966604cc1ca70a7f205e079cd90e757330691269792585c25f8c3b90485791",
+    "at": "2026-12-28T11:02:56.607Z"
+   }
+  },
+  {
+   "symbol": "sHALF6",
+   "title": "Half and half 6",
+   "components": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "BTC",
+    "ETH",
+    "SOL"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CBWM7X3KDWIT3T3PWGXTGTBXTWJTODRVBCAU2IFLZMJTS2NFCUNKB3AV",
+   "started": "2026-12-28T11:02:48.528Z",
+   "seed": {
+    "account": "GALAMHFDVGGGTLVVNIPGI2FXZDTJR3TN2Q72KGI6LDG4TCNAARKPET37",
+    "usdc": "15000000000",
+    "deposit": "6fbb8f237f855728490c904580dfd16c252d4e915c359951ef99ba4c7701dfc8",
+    "at": "2026-12-28T11:02:56.708Z"
+   }
+  },
+  {
+   "symbol": "sCRYPTO6",
+   "title": "Crypto world 6",
+   "components": [
+    "BTC",
+    "ETH",
+    "COIN",
+    "HOOD",
+    "MSTR",
+    "CRCL"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CCTU5S7B6HDUWVEBKJESAY6CHEOB7LCV3UQCLKTEBW743EV4U4WRSQ4G",
+   "started": "2026-12-28T11:02:42.558Z",
+   "seed": {
+    "account": "GAY7SURFQEXUP5FRRW2LWQLELS5WYNYQ3ZX2B7FY3WBRAFR7EWSMVP6U",
+    "usdc": "15000000000",
+    "deposit": "3aa384a0d8ead67cc63600debe4ab8cd8117a2bd5d70042abc015c25fc405580",
+    "at": "2026-12-28T11:02:56.629Z"
+   }
+  },
+  {
+   "symbol": "sAICOIN4",
+   "title": "AI + coins 4",
+   "components": [
+    "NVDA",
+    "TSM",
+    "BTC",
+    "ETH"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CA55HSR4PDQVHZLFUHVSEXVGEXD5CWUYG76FMUUPGKAJ6IDZGIQNUOXF",
+   "started": "2026-12-28T11:02:33.022Z",
+   "seed": {
+    "account": "GBLVRCF64BO5F6BPCVPJYHSDPVHDA676L2KZTCOHLWPTGGUREVESE4HG",
+    "usdc": "15000000000",
+    "deposit": "c113d507340123a36c990741b61b992227a43a0f3ee215d16aa6682e5a376971",
+    "at": "2026-12-28T11:02:57.533Z"
+   }
+  },
+  {
+   "symbol": "sBTC",
+   "title": "Bitcoin",
+   "components": [
+    "BTC"
+   ],
+   "guard": "CCGQKRHWRRWWTCLU3FHRNUBY7SP4HLQXY7AX7GGN6NMPOKBHPTSZTCM2",
+   "launch_nav": "4823484000000",
+   "vault": "CC6Q6YLI4SRCJAXUKZBW3NFR2RHB2SUCLFNKGP3KAINNDSVUOFXP6HAR",
+   "started": "2026-12-28T11:05:33.974Z",
+   "seed": {
+    "account": "GCMCSYDRKYQR22QAZZYY5BYW4F3BYXXZUFT3MROWOHF4V5FWY323JA63",
+    "usdc": "15000000000",
+    "deposit": "45417913f2a10dab75a4efc3744ec3a23f77c8a7c49f7760b796c3477d9dfdf7",
+    "at": "2026-12-28T11:05:42.318Z"
+   }
+  },
+  {
+   "symbol": "sETH",
+   "title": "Ethereum",
+   "components": [
+    "ETH"
+   ],
+   "guard": "CCGQKRHWRRWWTCLU3FHRNUBY7SP4HLQXY7AX7GGN6NMPOKBHPTSZTCM2",
+   "launch_nav": "153430000000",
+   "vault": "CDFHDMUBUFQLAPFCSIV3NNYHJI342WQXTV3VRK7UOS6GVALNGY2DW45T",
+   "started": "2026-12-28T11:03:26.930Z",
+   "seed": {
+    "account": "GAXTABMNJRWZ2PVGTI74IY4FAHMYAY7LWJDRSXC64PXP65BFA5OBZRVG",
+    "usdc": "15000000000",
+    "deposit": "fbc32f5fbec50627fbb0f220ca082c864c0adbb98785721a38d8f60e8ae133cb",
+    "at": "2026-12-28T11:03:43.335Z"
+   }
+  },
+  {
+   "symbol": "sXLM",
+   "title": "Stellar",
+   "components": [
+    "XLM"
+   ],
+   "guard": "CCGQKRHWRRWWTCLU3FHRNUBY7SP4HLQXY7AX7GGN6NMPOKBHPTSZTCM2",
+   "launch_nav": "11010000",
+   "vault": "CCFY7OR5XU6RPS7PKTZYMTIVKUR2NI4W3PTJLF6ZSCQ2LWK66DNH2T5Z",
+   "started": "2026-12-28T11:03:17.157Z",
+   "seed": {
+    "account": "GCK4YH2F6TFKOTSQEJXA2UZRMIJ3BXZJDMYNQB4SZAS6QMSIPWELZ26X",
+    "usdc": "15000000000",
+    "deposit": "40f36c0313777adaab7479ca64a0b303ccf2a72bb57e0a487bbbbde9cfcf2b89",
+    "at": "2026-12-28T11:03:43.327Z"
+   }
+  },
+  {
+   "symbol": "sSOL",
+   "title": "Solana",
+   "components": [
+    "SOL"
+   ],
+   "launch_nav": "5859000000",
+   "vault": "CCW6Z6M6XA3FJEV5WHVCDQV6R5CKN6POFJ4XLEQZOBB2ULTIT6MWZVBP",
+   "started": "2026-12-28T11:03:13.484Z",
+   "seed": {
+    "account": "GC6C4POMXQP7AHQUDKWABL2J2R6JGPDRSXSF4C642JRGHYY3QNMNVK6P",
+    "usdc": "15000000000",
+    "deposit": "5248c83bf9548dd147896b7851b051c50f79544095aeac9c91fb318c34d50edc",
+    "at": "2026-12-28T11:03:43.221Z"
+   }
+  },
+  {
+   "symbol": "sBNB",
+   "title": "BNB",
+   "components": [
+    "BNB"
+   ],
+   "launch_nav": "45540000000",
+   "vault": "CCFJPGWPMGQHZFCYX4OZEMCMDIIZX3GH7MGPMN6TSRWRZKNJRUGFZ47H",
+   "started": "2026-12-28T11:03:43.212Z",
+   "seed": {
+    "account": "GBIQVVF3TEJZZPVQCZZK6NNRLQL5MR4F5SZ5YL27HVSE5YDXZR37MBPJ",
+    "usdc": "15000000000",
+    "deposit": "42cac62419ee49130bd1f901fe49ef8541dc26c6780d06635eda0a8017584522",
+    "at": "2026-12-28T11:03:58.637Z"
+   }
+  },
+  {
+   "symbol": "sXRP",
+   "title": "XRP",
+   "components": [
+    "XRP"
+   ],
+   "launch_nav": "76790000",
+   "vault": "CBVDSTMS6UPFAKMADSGILDHIHH62TE4RR4XRHY6SIKU2ZKNFOTWR7F7T",
+   "started": "2026-12-28T11:03:58.533Z",
+   "seed": {
+    "account": "GC5W6WT3DLW224TDFVRE4SBOTJ3LAPUPPB2MJX33LU3Y36OYGMN45P3H",
+    "usdc": "15000000000",
+    "deposit": "394e1b8d787cf485413fdf03ecde4ad66cfd000812a34e15d79952e106188a88",
+    "at": "2026-12-28T11:04:17.101Z"
+   }
+  },
+  {
+   "symbol": "sDOGE",
+   "title": "Dogecoin",
+   "components": [
+    "DOGE"
+   ],
+   "launch_nav": "4700000",
+   "vault": "CBOTRJGM3KC55LJSGZJBRAU2SMQBMFUI7XZKLKQRV5FHG4UOY6T5DRFO",
+   "started": "2026-12-28T11:04:08.032Z",
+   "seed": {
+    "account": "GA3NSK2ZP7QXPQGLJIISCJYHJLFWLYL4AIE37VPZ2GPEF4YMDF3TNQES",
+    "usdc": "15000000000",
+    "deposit": "c2eef60415f7384930e3e91b49eea824d825226651c19fb5d7f29cf69430a0f8",
+    "at": "2026-12-28T11:04:17.194Z"
+   }
+  },
+  {
+   "symbol": "sADA",
+   "title": "Cardano",
+   "components": [
+    "ADA"
+   ],
+   "launch_nav": "12280000",
+   "vault": "CDNT55WVUR5W3UIJI2GLAFOIAG63T64M2DPCKXTQXEEJPKCCA2FISMPR",
+   "started": "2026-12-28T11:04:02.037Z",
+   "seed": {
+    "account": "GADTZSGXT2ZLAV65KSDKCMP7GC6KACGEUQVJ7FEIPRYGS2PTHGYWBOMQ",
+    "usdc": "15000000000",
+    "deposit": "f8dc6f25cb966264c42d429f74630652421db547a49272d6ce48a2fa7d0e8836",
+    "at": "2026-12-28T11:04:17.313Z"
+   }
+  },
+  {
+   "symbol": "sLINK",
+   "title": "Chainlink",
+   "components": [
+    "LINK"
+   ],
+   "launch_nav": "745000000",
+   "vault": "CBCIUCNOZL7A5YG5W6PUFFILSMUEE7CUC64CIKNY2674HK7LLJOU7NC7",
+   "started": "2026-12-28T11:04:21.803Z",
+   "seed": {
+    "account": "GDDXRAS6KJLIU6NF5XEDJ6QSBRWHT57B5NGOATW5LPQYEUGCV37OXJ2E",
+    "usdc": "15000000000",
+    "deposit": "962923f486a9a54bdddf3b9b7e454b34c4e8e7b6bfb85ff37769587e8337650f",
+    "at": "2026-12-28T11:04:33.124Z"
+   }
+  },
+  {
+   "symbol": "sAVAX",
+   "title": "Avalanche",
+   "components": [
+    "AVAX"
+   ],
+   "launch_nav": "557000000",
+   "vault": "CDKYV6TZZ53Q52VUENLLUWCRVKSICMP5MDGFDSGFR62UTH3262C42VVL",
+   "started": "2026-12-28T11:04:33.063Z",
+   "seed": {
+    "account": "GDAPY4HESTONYLN77H2TKSHIX5TFM4OY4WSWB2XFYKS7JAUQDGVXBLIB",
+    "usdc": "15000000000",
+    "deposit": "7229b902a83c8a35fae7961074d6d25a0678a4175ac66765138bf698c71c60ac",
+    "at": "2026-12-28T11:04:52.682Z"
+   }
+  },
+  {
+   "symbol": "sSUI",
+   "title": "Sui",
+   "components": [
+    "SUI"
+   ],
+   "launch_nav": "54650000",
+   "vault": "CBPK4VRUS52NNWFATULIF36LVD6UC6T7I6LFPYMBABKL4UYAWMSM6TJJ",
+   "started": "2026-12-28T11:04:36.559Z",
+   "seed": {
+    "account": "GCBXUYZHDHKC66O6HGHAZSUK5JT5YAYNI3ZFO3DYZYTDJIVL7GMBJLXO",
+    "usdc": "15000000000",
+    "deposit": "21e3e2614bd25367e72d114159eeecbe512a25ac113180952bf6b4668fd9d8f3",
+    "at": "2026-12-28T11:04:52.677Z"
+   }
+  },
+  {
+   "symbol": "sLTC",
+   "title": "Litecoin",
+   "components": [
+    "LTC"
+   ],
+   "launch_nav": "4032000000",
+   "vault": "CBMXZVZ2B4ADJVMX6CGLOML2KKWOOC6OLMABBJAI6UCUF44YPQ5LEO3G",
+   "started": "2026-12-28T11:04:42.515Z",
+   "seed": {
+    "account": "GBWHCTPZMT674C3ZS32AYHPZGH7DEXXZEFOL46AABB6IM6M4K6CPKXID",
+    "usdc": "15000000000",
+    "deposit": "82fdc5b1c1c91773aa5bd8e6b2df86fe5b06ef9c4b918509b17f919bd4f4697b",
+    "at": "2026-12-28T11:04:51.732Z"
+   }
+  }
+ ],
+ "deployedAt": "2026-12-28T11:01:33.025Z"
+}

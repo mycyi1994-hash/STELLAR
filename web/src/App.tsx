@@ -17,6 +17,7 @@ import { intentAmount, peekIntent } from "./handover";
 import { readBuyPreset } from "./buyPreset";
 import { ALL, PICK, PriceView, Stocks, stockInHash } from "./market";
 import { AllTokens, DemoMain } from "./demo";
+import { Builder } from "./builder";
 import { same, setDraft as setBasketDraft, useDraft } from "./draft";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
@@ -25,7 +26,7 @@ import { EarnHub, ProductVault } from "./earn";
 import { MAIN_KEY, POOLS } from "./pools";
 import { AutoBuy, AutoBuyWait } from "./autoBuy";
 import { LoansTab } from "./loans";
-import { PRODUCTS } from "./products";
+import { PRODUCTS, demoFor } from "./products";
 import { basketFor, productFor } from "./products";
 import { ProductTrade, useBasketMarkets, useProductMarket } from "./productTrade";
 import { BasketStrip } from "./basketStrip";
@@ -385,8 +386,8 @@ export function App() {
   const notice = m && g ? marketNotice(m, gapLimit()) : null;
   // A stock's or a basket's page trades that product's own token, from its own vault.
   const product = tab === "market" ? productFor(focus) : null;
-  // One of the testnet demo's, whose price is not the guard's.
-  const demo = product?.demo ? product : null;
+  // One of the other shelves: a demo stock, a coin, or a basket of them. It has a page of its own kind.
+  const demo = product && demoFor(product.key);
   const basket = tab === "market" ? basketFor(focus) : null;
   const { pm, reload: reloadProduct } = useProductMarket(product);
   const basketMarkets = useBasketMarkets(tab === "market");
@@ -394,10 +395,10 @@ export function App() {
   // Looking into the saved basket's editor and leaving it as it was makes nothing to finish.
   const making = useDraft();
   useEffect(() => {
-    if (tab === "market" && (focus === MY || focus === PICK)) return;
+    if (tab === "market" && focus === PICK) return;
     if (making?.base === "edit" && myMix && same(making, myMix)) setBasketDraft(null);
   }, [tab, focus, making, myMix]);
-  const strip = <BasketStrip m={m} baskets={basket && pm ? { ...basketMarkets, [basket.key]: pm } : basketMarkets} mine={me ? myMix : null} hist={hist} range={range} now={now} focus={focus} setFocus={setFocus} offline={!m && !!mErr && !mSlow} />;
+  const strip = <BasketStrip m={m} baskets={basket && pm ? { ...basketMarkets, [basket.key]: pm } : basketMarkets} mine={me ? myMix : null} hist={hist} range={range} now={now} focus={focus} setFocus={setFocus} />;
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
   // No sign-up card while a saved account is still connecting.
   const onboard = m && g && me === null ? <Onboard onDone={started} toast={setToast} /> : null;
@@ -420,9 +421,9 @@ export function App() {
         </a>
         <nav className="tabs" aria-label="Sections">{menu}</nav>
         <div className="top-end">
-          {/* The way in: signed out, Connect opens Portfolio, where an account is made or a wallet connected. */}
+          {/* The way in: signed out, Sign in opens Portfolio, where an account is made or a wallet connected. */}
           {me ? <AccountChip me={me} onForget={forget} /> : me === undefined ? <span className="acct acct-wait" aria-hidden="true"><span className="addr"><span className="avatar" style={{ width: 30, height: 30 }} /></span></span>
-            : tab !== "portfolio" && <button className="connect" onClick={() => setTab("portfolio")}>Connect</button>}
+            : tab !== "portfolio" && <button className="connect" onClick={() => setTab("portfolio")}>Sign in</button>}
         </div>
       </header>
 
@@ -430,12 +431,17 @@ export function App() {
       {tab === "market" && focus === MY && myOpen && (
         <main className="view mk">
           {strip}
-          <MyBasket m={m && g ? m : null} hist={hist} range={range} setRange={setRange} now={now} me={me} cash={h?.usd} toast={setToast} start={onboard} setFocus={setFocus} onChange={refresh} />
+          <MyBasket m={m && g ? m : null} hist={hist} range={range} setRange={setRange} now={now} me={me} cash={h?.usd} toast={setToast} setFocus={setFocus} onChange={refresh} />
         </main>
       )}
-      {tab === "market" && (focus === ALL || focus === PICK) && myOpen && (
+      {tab === "market" && focus === PICK && myOpen && (
         <main className="view mk">
-          <AllTokens key={focus} pick={focus === PICK} mix={me ? myMix : me} m={m && g ? m : null} baskets={basketMarkets} hist={hist} now={now} setFocus={setFocus} />
+          <Builder m={m && g ? m : null} hist={hist} now={now} me={me} cash={h?.usd} toast={setToast} start={onboard} setFocus={setFocus} onChange={refresh} />
+        </main>
+      )}
+      {tab === "market" && focus === ALL && myOpen && (
+        <main className="view mk">
+          <AllTokens mix={me ? myMix : me} m={m && g ? m : null} baskets={basketMarkets} hist={hist} now={now} setFocus={setFocus} />
         </main>
       )}
       {tab === "market" && !((focus === MY || focus === ALL || focus === PICK) && myOpen) && (

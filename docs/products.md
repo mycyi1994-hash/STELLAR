@@ -57,10 +57,20 @@ Forty more tokens, thirty stocks (sAMD to sQQQ) and ten baskets (sTECH10, sAI8, 
 - **The price is our word.** `contracts/demo` (DemoPrices, [`CBU5…6MAJ`](https://stellar.expert/explorer/testnet/contract/CBU5Y22727PWEAKLHHNZN7KXY5ZUMCOYWTNR6RDOGSBS7P7X3RDD6MAJ)) keeps the last price each stock's token traded at on Binance, as one of two keys of ours copies it. There is no signature and no second source. It gives no price that nobody has confirmed for 15 minutes. Anyone can compare one with `GET /api/v3/ticker/24hr?symbol=<SYM>BUSDT` on data-api.binance.vision.
 - **The rest is real testnet.** Each token is the same vault as the others, with its own queue, fee and limits, and $1,500 of testnet USDC of ours in its pool. An order fills at the next price posted at least 20 seconds after it. The market the price is copied from never closes, so these fill on weekends too.
 - **Kept apart.** Nothing lends against them, they have no swap pool, no AutoBuy and no NavFeed, and no contract of the guard's reads DemoPrices.
-- **Said where it matters.** A demo token has "Demo" beside its name in the list and on its page, and its page says what its price is.
-- **In the app.** Trade → All 53 tokens (`#market/ALL`) has every token on one page, with a search over names, tickers and what a basket holds. A demo page's chart is Binance's own candles, read by the browser.
+- **Said where it matters.** A demo token has "Demo" beside its name in every list, and on its page "Demo · Binance price, unchecked".
+- **In the app.** Trade → All 73 (`#market/ALL`) has every token by kind, with a search over names, tickers and what a basket holds. A demo page's chart is Binance's own candles, read by the browser.
 
 `node tools/demo-stocks.mjs` reads them all, `--deploy` made them, and the relayer that copies Binance for the guard (`tools/relay.mjs --source=witness`) posts their prices and fills their orders. The list with every address and the accounts that filled the pools is `deployments/demo-testnet.json`.
+
+## Coins, and baskets that mix them with stocks
+
+Twelve coins are tokens too, each a vault like the others, with eight baskets: four of coins (Coins 3, Coins 5, Chains 5, Payments 3) and four of coins and stocks together (Mag 7 + Bitcoin, Half and half 6, Crypto world 6, AI + coins 4).
+
+- **Bitcoin, Ethereum and Stellar are guarded, with no poster of ours.** sBTC, sETH, sXLM and Coins 3 are priced by the [guard over the oracles Stellar already has](contracts.md): it takes Chainlink's, RedStone's or Reflector's price only while another of the three agrees within 1%. That market never closes, so neither do these.
+- **The rest are a demo**, like the thirty stocks above and for the same reason: Solana, BNB, XRP, Dogecoin, Cardano, Chainlink, Avalanche, Sui, Litecoin and every basket with one of them or with a stock in it. One vault asks one guard, and none of ours prices both a stock and a coin, so a mix of both reads our copy of Binance ([`CCJJ…LATC`](https://stellar.expert/explorer/testnet/contract/CCJJZLDFZCGYFMQLOPQWZ3WYNTXJXK4BVDWZ53OGK2J3MEKHSGRLLATC)).
+- **A basket of one's own needs no such compromise.** It is an order on each one's own vault, so sNVDA is priced by the stocks' guard and sBTC by the coins' in the same purchase ([basket.md](basket.md)).
+
+Every address is in `deployments/coins-testnet.json`; `node tools/demo-stocks.mjs` reads them and `npm run verify` checks each against its guard.
 
 ## On testnet
 

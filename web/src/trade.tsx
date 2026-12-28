@@ -247,17 +247,19 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   // moves. Instant cannot be chosen while the pool has no answer for this order.
   const routeRow = !!tk.pool && (
     <div className="route-row">
-      <dt>Fill</dt>
+      <dt>When</dt>
       <dd>
         <span className="route" role="group" aria-label="Where the order fills">
-          <button type="button" aria-pressed={instant} className={instant ? "on" : ""} disabled={!pq} onClick={() => setPick("pool")}>Instant</button>
-          <button type="button" aria-pressed={!instant} className={!instant ? "on" : ""} onClick={() => setPick("vault")}>Index price</button>
+          <button type="button" aria-pressed={instant} className={instant ? "on" : ""} disabled={!pq} onClick={() => setPick("pool")}>Now</button>
+          <button type="button" aria-pressed={!instant} className={!instant ? "on" : ""} onClick={() => setPick("vault")}>At the next price</button>
         </span>
       </dd>
     </div>
   );
+  // A stock's order placed while its market is shut waits for the opening; a coin has none to wait for.
+  const later = held ? (m.nav.state !== 0 ? " at the open" : " when priced") : "";
   const needUsdc = !!addUsdc && side === "sell" && noUsdc && !sellErr;
-  const label = needUsdc ? ADD_USDC : side === "buy" ? (buyErr ?? (held ? "Queue buy" : "Buy") + " " + usd7(usdIn)) : (sellErr ?? (held ? "Queue sell" : "Sell"));
+  const label = needUsdc ? ADD_USDC : side === "buy" ? (buyErr ?? "Buy " + usd7(usdIn) + later) : (sellErr ?? "Sell" + later);
   const invalid = side === "buy" ? !!buyErr : !!sellErr || sellShares === 0n;
   const action = useRef<HTMLDivElement>(null);
   // Arriving from Practice: the practised amount is already set (App's draft); bring this card into view.

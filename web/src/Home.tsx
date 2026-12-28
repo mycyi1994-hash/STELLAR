@@ -3,7 +3,7 @@
 import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
 import { ArrowRight, HandCoins, Minus, Percent, Plus, Repeat, SlidersHorizontal } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
-import { BASKETS } from "./products";
+import { OFFERED } from "./products";
 import { Boundary } from "./Boundary";
 import { Code } from "./Code";
 import { RUST } from "./snippets";
@@ -26,7 +26,7 @@ const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavio
 export default function Home() {
   // An account saved on this device, read from storage before the first paint (no network).
   const [back] = useState(savedAccount);
-  useEffect(() => { document.title = "Orbit7: US stock baskets in one token, on Stellar"; }, []);
+  useEffect(() => { document.title = "Orbit7: stocks and crypto in one token, on Stellar"; }, []);
   const app = back ? "#portfolio" : "#market";
   return (
     <div className="home">
@@ -49,7 +49,7 @@ export default function Home() {
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
-          <h1><span className="nowrap">US stock baskets,</span> <span className="nowrap">in one token</span></h1>
+          <h1><span className="nowrap">Stocks and crypto,</span> <span className="nowrap">in one token</span></h1>
           <p className="hero-sub">Buy ours or make your own. Borrow against it, or earn from every trade.</p>
           <div className="hero-actions">
             <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
@@ -58,13 +58,13 @@ export default function Home() {
         </div>
         <div className="hero-card-wrap">
           <Boundary area="index">
-            <Suspense fallback={<div className="hi hi-loading" style={{ ["--hi-rows" as string]: BASKETS.length + 2 }} aria-busy="true" />}><HomeIndex /></Suspense>
+            <Suspense fallback={<div className="hi hi-loading" style={{ ["--hi-rows" as string]: 7 }} aria-busy="true" />}><HomeIndex /></Suspense>
           </Boundary>
         </div>
       </section>
 
       <section className="h-facts" aria-label="What you can do">
-        <Fact href="#market/MY" icon={<SlidersHorizontal size={18} />}>A basket of your own</Fact>
+        <Fact href="#market/PICK" icon={<SlidersHorizontal size={18} />}>A basket of your own</Fact>
         <Fact href="#market" icon={<Repeat size={18} />}>Buy a little every week</Fact>
         <Fact href="#pool/borrow" icon={<HandCoins size={18} />}>Borrow cash against it</Fact>
         <Fact href="#pool" icon={<Percent size={18} />}>Lend USDC, or earn from trades</Fact>
@@ -75,7 +75,6 @@ export default function Home() {
       <section className="home-sec replay-sec">
         <div>
           <h2>Real incidents</h2>
-          <p className="sec-p">Judged again by the live contract.</p>
         </div>
         <Boundary area="replay">
           <Suspense fallback={<div className="rp rp-wait" aria-busy="true" />}><Replay /></Suspense>
@@ -115,7 +114,7 @@ function Fact({ icon, href, children }: { icon: ReactNode; href: string; childre
 const CHECKS: { title: string; body: ReactNode }[] = [
   { title: "Signed", body: <>4 of 10 Chainlink nodes signed it.</> },
   { title: "Agreed", body: <>A second source is within {LIMIT}.</> },
-  { title: "In session", body: <>The US market is open.</> },
+  { title: "Market open", body: <>The US market is trading.</> },
 ];
 const STEP_MS = 5200;
 
@@ -158,10 +157,10 @@ function Checks() {
 const FAQ: [string, string][] = [
   ["Do I own the shares?", "No. sMAG7 is a synthetic token: a pool of USDC pays what the seven stocks gain or lose."],
   ["Can you change a price?", "Not on our own word. A price needs the signatures of Chainlink's nodes; our keys can only hold one back."],
-  ["When can I trade?", "Sunday 20:00 to Friday 20:00 New York, holidays aside. Outside those hours an order waits, or the sMAG7 pool fills it at once."],
+  ["When can I trade?", "Coins at any time. Stocks from Sunday 20:00 to Friday 20:00 New York, holidays aside; outside those hours an order waits, or the sMAG7 pool fills it at once."],
   ["What does it cost?", `${(DEPLOY.config.fee_bps / 100).toFixed(2)}% a trade. Network fees are paid for you.`],
   ["Is it audited?", "No. It runs on Stellar testnet with test USDC, and the code is open."],
-  ["Which stocks?", `${DEPLOY.config.components.join(", ")}. Each is also a token of its own, there are smaller baskets, and you can make a basket of your own from the seven.`],
+  ["What can a basket hold?", `Up to twelve of ${OFFERED.length} stocks and coins, in the shares you choose. The Magnificent 7, Bitcoin, Ethereum and Stellar are checked against two sources; the ones marked Demo follow Binance's price and are not checked.`],
   ["Can I buy a little at a time?", "Yes. Auto-buy takes a fixed amount of a basket every day, week or month. You sign once; a buy waits while the market is shut or the price is over the ceiling you set."],
   ["Where does a loan's cash come from?", "From people who lend USDC in Earn. What borrowers pay is what they earn."],
 ];

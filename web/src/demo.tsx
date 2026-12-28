@@ -1,29 +1,25 @@
-// The testnet demo's side of Trade: every token there is on one page (#market/ALL), and the page of a
-// token whose price our key copies from Binance rather than the guard's. Such a page says so, once,
-// above its chart. Its ticket is the one every token has (productTrade.tsx): it is the same vault.
+// The other shelves' side of Trade: every token there is on one page (#market/ALL), and the page of a
+// demo stock, a coin, or a basket of them. One whose price our key copies from Binance says so beside
+// its name. Its ticket is the one every token has (productTrade.tsx): it is the same vault.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, FlaskConical, Pencil, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Pencil, Plus, Search, SlidersHorizontal } from "lucide-react";
 import { type Market, NAMES, fmt } from "./chain";
 import { basketSeries } from "./basket";
-import { useDay, useDemoHistory, useDemoNavs, useDemoPrices } from "./demoReads";
+import { useDay, useDemoHistory, useDemoPrices, useNav } from "./demoReads";
 import { Facts } from "./Facts";
-import { type History, type Range, pctText, rangePoints } from "./lib";
-import { draftFrom, draftOf, setDraft, toggle, useDraft } from "./draft";
+import { type History, type Range, priceText, pctText, rangePoints, useNarrow } from "./lib";
+import { draftFrom, useDraft } from "./draft";
 import { ALL, PICK, PriceView, basketValues, openStock, useStockRoute } from "./market";
 import { Tick } from "./motion";
-import { MY, type MyMix } from "./mine";
-import { MOST } from "./mix";
+import type { MyMix } from "./mine";
 import { MAIN_KEY } from "./pools";
-import { BASKETS, DEMO, DEMO_ASSETS, type Product, demoFor } from "./products";
-import { Badge, Logo, Mix, type Pt, Spark } from "./viz";
+import { BASKETS, DEMO, OFFERED, type Product, demoFor, isCoin, kindOf } from "./products";
+import { Badge, Few, Logo, Mix, type Pt, Spark } from "./viz";
 
 const change = (pts: Pt[]) => (pts.length > 1 && pts[0].v > 0 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null);
+/** A large figure in three or four digits: 1.0B, 58.3K. */
+const brief = (v: number) => (v >= 1e4 ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v) : Math.round(v).toLocaleString("en-US"));
 const top = () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-
-/** What a demo token is, where it is traded. */
-function DemoNote() {
-  return <p className="demo-note" role="note"><FlaskConical size={18} aria-hidden /><b>Stellar testnet demo</b> Our key copies this price from Binance. The guard does not check it.</p>;
-}
 
 export function DemoMain({ product, pm, m, range, setRange, setFocus, me, now }: {
   product: Product; pm: Market | null; m: Market; range: Range; setRange: (r: Range) => void; setFocus: (s: string | null) => void; me?: string; now: number;
@@ -33,26 +29,19 @@ export function DemoMain({ product, pm, m, range, setRange, setFocus, me, now }:
   const single = product.components.length === 1;
   const day = useDay(single ? product.key : null);
   const minute = now - (now % 60);
-  const go = (key: string) => { openStock(key, setFocus); top(); };
-  const within = single ? DEMO.filter((p) => p.components.length > 1 && p.components.includes(product.key)) : [];
+  const go = (key: string | null) => { openStock(key, setFocus); top(); };
   return (
     <>
-      <DemoNote />
       <PriceView key={product.key} m={m} hist={hist} histFailed={failed} range={range} setRange={setRange} focus={product.key} setFocus={setFocus} me={me} now={now} basket={product} pm={pm} />
       {single ? <>
         <Facts label="The last day on Binance" of={[
-          { k: "High, 24h", v: day && `$${day.high.toFixed(2)}` }, { k: "Low, 24h", v: day && `$${day.low.toFixed(2)}` },
-          { k: "Volume, 24h", v: day && `$${Math.round(day.volume).toLocaleString("en-US")}` }, { k: "Trades, 24h", v: day && day.trades.toLocaleString("en-US") },
+          { k: "High, 24h", v: day && priceText(day.high) }, { k: "Low, 24h", v: day && priceText(day.low) },
+          { k: "Volume, 24h", v: day && `$${brief(day.volume)}` }, { k: "Trades, 24h", v: day && brief(day.trades) },
         ]} />
-        {within.length > 0 && (
-          <section className="mk-sec stocks-wrap" aria-label={`Baskets with ${product.title}`}>
-            <div className="mk-sec-head"><h2>Baskets with {product.title}</h2></div>
-            <div className="at-grid">{within.map((p) => <button key={p.key} className="at-card" onClick={() => go(p.key)}><Badge sym={p.key} size={34} /><b>{p.title}</b><Mix parts={p.components.map((c) => ({ symbol: c, weight_bps: 10_000 / p.components.length }))} /></button>)}</div>
-          </section>
-        )}
+        <BasketsWith symbol={product.key} title={product.title} go={go} />
       </> : (
         <section className="mk-sec stocks-wrap" aria-label={`Inside ${product.title}`}>
-          <div className="mk-sec-head"><h2>Inside {product.title}</h2><button className="mk-tool" onClick={() => { draftFrom(product.components); go(MY); }}><SlidersHorizontal size={16} /> Customize</button></div>
+          <div className="mk-sec-head"><h2>Inside {product.title}</h2><button className="mk-tool" onClick={() => { draftFrom(product.components); go(PICK); }}><SlidersHorizontal size={16} /> Customize</button></div>
           {pm ? <Mix parts={pm.components} /> : <div className="mix mix-wait" aria-hidden><span className="sk" /></div>}
           <div className="stocks has-w">
             {product.components.map((s) => {
@@ -64,7 +53,7 @@ export function DemoMain({ product, pm, m, range, setRange, setFocus, me, now }:
               return (
                 <button key={s} data-sym={s} className="stock" onClick={() => go(s)} aria-label={`${name}, ${s}${c ? `, $${fmt(c.price, 8)}, ${(c.weight_bps / 100).toFixed(2)}% of ${product.symbol}` : ""}`}>
                   <Badge sym={s} size={40} />
-                  <span className="stock-id"><b>{s}</b></span>
+                  <span className="stock-id"><b>{name}</b></span>
                   <b className="stock-w">{c ? `${(c.weight_bps / 100).toFixed(2)}%` : ""}</b>
                   <Spark pts={pts} sessions={[]} hold={null} up={(chg ?? 0) >= 0} h={28} />
                   <span className="stock-px"><b>{c ? <Tick v={Number(BigInt(c.price) / 1_000_000n)}>${fmt(c.price, 8)}</Tick> : <span className="sk" />}</b>
@@ -79,99 +68,112 @@ export function DemoMain({ product, pm, m, range, setRange, setFocus, me, now }:
   );
 }
 
-type Row = { key: string; symbol: string; title: string; demo: boolean; basket: boolean; price: number | null; pts: Pt[]; words: string };
-/** Every token on one page, the guard's first: a card each, with its week. */
-export function AllTokens({ pick = false, mix, m, baskets, hist, now, setFocus }: {
-  /** Choosing the stocks of a basket of one's own: a card is put in or taken out, not opened. */
-  pick?: boolean;
-  /** The account's saved basket: null when it has none, or nobody is signed in; undefined until read. */
-  mix: MyMix | null | undefined; m: Market | null; baskets: Record<string, Market | undefined>; hist: History | null; now: number; setFocus: (s: string | null) => void }) {
-  useStockRoute(pick ? PICK : ALL, setFocus);
-  const draft = useDraft();
-  const chosen = pick ? draft?.syms ?? [] : [];
-  const full = chosen.length >= MOST;
-  // Changing the saved basket starts from what is in it.
-  useEffect(() => { if (pick && !draft && mix) draftOf(mix); }, [pick, draft, mix]);
-  const go = (key: string | null) => { openStock(key, setFocus); top(); };
-  const [kind, setKind] = useState<"all" | "baskets" | "stocks">("all");
-  const [find, setFind] = useState("");
-  const prices = useDemoPrices();
-  const navs = useDemoNavs();
-  const { hist: week } = useDemoHistory(DEMO_ASSETS, "1W");
-  const minute = now - (now % 60);
-  const rows = useMemo((): Row[] => {
-    const line = (h: History | null, values: number[] | undefined, live: number | null) => (h && values && live ? rangePoints(h, values, "1W", minute, live).filter((q) => Number.isFinite(q.v)) : []);
-    const nav = (x: Market | null | undefined) => (x ? Number(x.nav.nav) / 1e8 : null);
-    const names = (syms: string[]) => syms.map((s) => `${s} ${demoFor(s)?.title ?? NAMES[s] ?? ""}`).join(" ");
-    const of = (key: string | number) => (prices?.[key] ? Number(prices[key]) / 1e8 : null);
-    const demo = DEMO.map((p): Row => {
-      const basket = p.components.length > 1;
-      // A basket's week is drawn from its parts; its price is its vault's.
-      const parts = p.components.map(of);
-      const equal = basket && week && parts.every((x): x is number => x !== null) ? basketSeries(week.prices, p.components, p.components.map(() => 1 / p.components.length), parts as number[], 100) : undefined;
-      return { key: p.key, symbol: p.symbol, title: p.title, demo: true, basket, price: basket ? navs[p.key] ?? null : of(p.key), pts: basket ? line(week, equal, 100) : line(week, week?.prices[p.key], of(p.key)), words: names(p.components) };
-    });
-    return [
-      { key: "", symbol: "sMAG7", title: "Magnificent 7", demo: false, basket: true, price: nav(m), pts: line(hist, hist?.nav, nav(m)), words: names(Object.keys(NAMES)) },
-      ...BASKETS.map((b): Row => ({ key: b.key, symbol: b.symbol, title: b.title, demo: false, basket: true, price: nav(baskets[b.key]), pts: line(hist, basketValues(hist, baskets[b.key]), nav(baskets[b.key])), words: names(b.components) })),
-      ...demo.filter((r) => r.basket),
-      ...Object.keys(NAMES).map((s): Row => {
-        const at = m?.components.find((c) => c.symbol === s);
-        const px = at ? Number(at.price) / 1e8 : null;
-        return { key: s, symbol: `s${s}`, title: NAMES[s], demo: false, basket: false, price: px, pts: line(hist, hist?.prices[s], px), words: s };
-      }),
-      ...demo.filter((r) => !r.basket),
-    ];
-  }, [m, baskets, hist, week, prices, navs, minute]);
-  const q = find.trim().toLowerCase();
-  const shown = rows.filter((r) => (pick ? !r.basket : kind === "all" || r.basket === (kind === "baskets")) && (!q || `${r.symbol} ${r.title} ${r.words}`.toLowerCase().includes(q)));
+/** The ready-made baskets a stock or a coin is in, on its own page. */
+export function BasketsWith({ symbol, title, go }: { symbol: string; title: string; go: (key: string | null) => void }) {
+  const within = TOKENS.baskets.filter((b) => b.components.includes(symbol));
+  if (!within.length) return null;
   return (
-    <div className={"at" + (pick ? " pick" : "")}>
-      <header className="at-head">
-        {pick && <button className="mk-back" onClick={() => go(ALL)} aria-label="Back to all tokens" title="Back to all tokens"><ArrowLeft size={19} /></button>}
-        <h1 className="mk-asset-name" tabIndex={-1}>{pick ? "Pick stocks" : "All tokens"}</h1>
-        {!pick && <div className="seg" role="tablist" aria-label="Kind">
-          {([["all", "All"], ["baskets", "Baskets"], ["stocks", "Stocks"]] as const).map(([k, label]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{label}</button>)}
-        </div>}
-        <label className="at-find"><Search size={18} aria-hidden /><input type="search" placeholder="Search" value={find} maxLength={24} onChange={(e) => setFind(e.target.value)} aria-label={pick ? "Search stocks" : "Search tokens"} /></label>
-        {pick ? <button className="mk-tool at-clear" style={chosen.length ? undefined : { visibility: "hidden" }} onClick={() => setDraft(null)}>Clear</button>
-          : <button className="at-make" onClick={() => go(PICK)}>{!draft && mix ? <Pencil size={17} /> : <Plus size={18} />} {draft ? "Finish my basket" : mix ? "Edit my basket" : "Make a basket"}</button>}
-      </header>
-      <div className="at-grid" {...(pick ? { role: "group", "aria-label": "Stocks to pick" } : {})}>
-        {shown.map((r, i) => {
-          const chg = change(r.pts);
-          const on = chosen.includes(r.key), no = pick && full && !on;
-          return (
-            <button key={r.symbol} data-sym={r.key || MAIN_KEY} className={"at-card" + (on ? " on" : "") + (no ? " no" : "")} style={{ ["--row" as string]: Math.min(i, 24) }}
-              {...(pick ? { "aria-pressed": on, "aria-disabled": no || undefined } : {})} onClick={() => { if (pick) toggle(r.key); else go(r.key || null); }}
-              aria-label={`${r.title}, ${r.symbol}${r.price ? `, $${r.price.toFixed(2)}` : ""}${r.demo ? ", demo" : ""}`}>
-              <span className="at-top">{r.key ? <Badge sym={r.key} size={36} /> : <img alt="" width={36} height={36} src="./smag7.svg" />}{r.demo && <i className="demo-tag">Demo</i>}{pick && <i className="at-tick" aria-hidden>{on ? <Check key="on" size={16} strokeWidth={3} /> : no ? null : <Plus key="off" size={15} />}</i>}</span>
-              <b>{r.title}</b>
-              <Spark pts={r.pts} sessions={r.demo ? [] : hist?.sessions} hold={null} up={(chg ?? 0) >= 0} h={34} />
-              <span className="bk-px"><span>{r.price !== null ? <Tick v={Math.round(r.price * 100)}>${r.price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Tick> : <span className="sk" />}</span>
-                {chg === null ? <small aria-hidden>&nbsp;</small> : <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}</span>
-            </button>
-          );
-        })}
-      </div>
-      {shown.length === 0 && <p className="at-none">{pick ? "No stock by that name" : "No token by that name"}</p>}
-      {pick && <Tray syms={chosen} next={() => go(MY)} />}
-    </div>
+    <section className="mk-sec stocks-wrap" aria-label={`Baskets with ${title}`}>
+      <div className="mk-sec-head"><h2>Baskets with {title}</h2></div>
+      <div className="bw-in">{within.map((p) => <button key={p.key || MAIN_KEY} className="at-card" onClick={() => go(p.key || null)}>{p.key ? <Badge sym={p.key} size={34} /> : <img alt="" width={34} height={34} src="./smag7.svg" />}<b>{p.title}</b><Mix parts={p.components.map((c) => ({ symbol: c, weight_bps: 10_000 / p.components.length }))} /></button>)}</div>
+    </section>
   );
 }
 
-/** What is chosen, always in sight while choosing, and the way on. */
-function Tray({ syms, next }: { syms: string[]; next: () => void }) {
-  const n = syms.length;
-  const rest = n > 4 ? n - 3 : 0;
-  // Entering says where one is; the count is read out as it changes.
-  const head = useRef(false);
-  useEffect(() => { if (head.current) return; head.current = true; document.querySelector<HTMLElement>(".at.pick h1")?.focus({ preventScroll: true }); }, []);
+type Kind = "all" | "baskets" | "stocks" | "coins";
+type Token = { key: string; title: string; components: string[]; demo?: boolean };
+const KINDS: [Kind, string][] = [["all", "All"], ["baskets", "Baskets"], ["stocks", "Stocks"], ["coins", "Coins"]];
+/** Every token, by kind, in the order it is offered: the index, the coins' baskets and the mixed ones, the
+ * guard's other baskets, the demo's; then stocks and coins, what a guard prices first. */
+const TOKENS: Record<Exclude<Kind, "all">, Token[]> = {
+  baskets: [{ key: "", title: "Magnificent 7", components: Object.keys(NAMES) },
+    ...[...DEMO.filter((p) => p.components.length > 1), ...BASKETS].map((p, i) => ({ p, i, at: kindOf(p) !== "stock" ? 0 : p.demo ? 2 : 1 })).sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.p)],
+  stocks: OFFERED.filter((p) => !isCoin(p.key)),
+  coins: OFFERED.filter((p) => isCoin(p.key)),
+};
+const COUNT = TOKENS.baskets.length + TOKENS.stocks.length + TOKENS.coins.length;
+const nameOf = (t: Token) => NAMES[t.key] ?? t.title;
+const kindInHash = (): Kind => { const k = /^#market\/ALL\/(\w+)$/i.exec(location.hash)?.[1].toLowerCase(); return KINDS.some(([x]) => x === k) ? (k as Kind) : "all"; };
+
+/** Every token there is (#market/ALL): the first of each kind, or all of one. */
+export function AllTokens({ mix, m, baskets, hist, now, setFocus }: {
+  /** The account's saved basket: null when it has none, or nobody is signed in; undefined until read. */
+  mix: MyMix | null | undefined;
+  m: Market | null; baskets: Record<string, Market | undefined>; hist: History | null; now: number; setFocus: (s: string | null) => void }) {
+  useStockRoute(ALL, setFocus);
+  const draft = useDraft();
+  const [kind, setKindState] = useState<Kind>(kindInHash);
+  // The filter is in the address, so Back from a token returns to it.
+  const setKind = (k: Kind) => { setKindState(k); history.replaceState(history.state, "", `#market/ALL${k === "all" ? "" : `/${k}`}`); };
+  const [find, setFind] = useState("");
+  const narrow = useNarrow("(max-width: 720px)");
+  const q = find.trim().toLowerCase();
+  const fits = (t: Token) => `${t.key} ${nameOf(t)} ${t.components.map((s) => `${s} ${NAMES[s] ?? demoFor(s)?.title ?? ""}`).join(" ")}`.toLowerCase().includes(q);
+  const go = (key: string | null) => { openStock(key, setFocus); top(); };
+  const few = narrow ? 6 : 12;
+  // A search goes over everything, whatever the filter.
+  const groups = (["baskets", "stocks", "coins"] as const).filter((k) => q || kind === "all" || kind === k).map((k) => {
+    const all = TOKENS[k].filter((t) => !q || fits(t));
+    return { k, all, shown: q || kind === k ? all : all.slice(0, few) };
+  }).filter((g) => g.all.length);
   return (
-    <section className="pk-tray" aria-label="My basket">
-      {n > 0 && <span className={"pk-logos" + (rest ? " long" : "")} aria-hidden>{syms.map((s) => <Logo key={s} sym={s} size={32} />)}{rest > 0 && <span className="logo more">+{rest}</span>}</span>}
-      <b aria-live="polite">{n === 0 ? "Pick 2 or more" : n === 1 ? "Pick 1 more" : n >= MOST ? `${MOST} max` : `${n} picked`}</b>
-      <button className="cta" disabled={n < 2} onClick={next}>Next</button>
-    </section>
+    <div className="at">
+      <header className="at-head">
+        <h1 className="mk-asset-name" tabIndex={-1}>All tokens</h1>
+        <div className="seg" role="tablist" aria-label="Kind">
+          {KINDS.map(([k, label]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{label}</button>)}
+        </div>
+        <label className="at-find"><Search size={18} aria-hidden /><input type="search" placeholder="Search" value={find} maxLength={24} onChange={(e) => setFind(e.target.value)} aria-label="Search tokens" /></label>
+        <button className="at-make" onClick={() => go(PICK)}>{!draft && mix ? <Pencil size={17} /> : <Plus size={18} />} {draft?.syms.length ? "Finish my basket" : mix ? "Edit my basket" : "Make a basket"}</button>
+      </header>
+      {groups.map(({ k, all, shown }) => (
+        <section key={k} className="at-group" aria-label={KINDS.find(([x]) => x === k)![1]}>
+          <div className="mk-sec-head"><h2>{KINDS.find(([x]) => x === k)![1]}</h2>{shown.length < all.length && <button className="mk-tool" onClick={() => { setKind(k); top(); }}>All {all.length}</button>}</div>
+          <div className="at-grid">
+            {shown.map((t) => <Tile key={t.key || MAIN_KEY} t={t} m={m} own={t.key ? baskets[t.key] : m ?? undefined} hist={hist} now={now} go={() => go(t.key || null)} />)}
+          </div>
+        </section>
+      ))}
+      {!groups.length && <p className="at-none">No match</p>}
+    </div>
+  );
+}
+/** How many tokens there are, for the ways to that page. */
+export const TOKEN_COUNT = COUNT;
+
+/** One token as a line: its marks, its name, its week, its price. What it draws is asked for once it is in sight. */
+function Tile({ t, m, own, hist, now, go }: { t: Token; m: Market | null; /** The vault's reading, for the guard's baskets. */ own?: Market; hist: History | null; now: number; go: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!ref.current || seen) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setSeen(true); }, { rootMargin: "200px" });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [seen]);
+  const basket = t.components.length > 1;
+  const more = demoFor(t.key);
+  const comp = !basket && !more ? m?.components.find((c) => c.symbol === t.key) : undefined;
+  const prices = useDemoPrices(seen && !!more);
+  const nav = useNav(more?.vault ?? "", seen && !!more && basket);
+  const { hist: week } = useDemoHistory(seen && more ? t.components : [], "1W");
+  const price = comp ? Number(comp.price) / 1e8 : more ? (basket ? nav : prices?.[t.key] ? Number(prices[t.key]) / 1e8 : null) : own ? Number(own.nav.nav) / 1e8 : null;
+  const minute = now - (now % 60);
+  const pts = useMemo((): Pt[] => {
+    const line = (h: History | null, values: number[] | undefined, live: number | null) => (h && values?.length && live ? rangePoints(h, values, "1W", minute, live).filter((x) => Number.isFinite(x.v)) : []);
+    if (!more) return comp ? line(hist, hist?.prices[t.key], price) : line(hist, t.key ? basketValues(hist, own) : hist?.nav, price);
+    if (!basket) return line(week, week?.prices[t.key], price);
+    const parts = t.components.map((s) => (prices?.[s] ? Number(prices[s]) / 1e8 : 0));
+    return line(week, week && parts.every((x) => x > 0) ? basketSeries(week.prices, t.components, t.components.map(() => 1 / t.components.length), parts, 100) : undefined, 100);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hist, week, own, price, prices, minute]);
+  const chg = change(pts);
+  return (
+    <button ref={ref} data-sym={t.key || MAIN_KEY} className="at-tile" onClick={go} aria-label={`${nameOf(t)}${price ? `, ${priceText(price)}` : ""}${t.demo ? ", demo" : ""}`}>
+      <span className={"at-ico" + (basket && t.key ? " many" : "")}>{!t.key ? <img alt="" width={36} height={36} src="./smag7.svg" /> : basket ? <Few syms={t.components} size={24} /> : <Logo sym={t.key} size={36} />}</span>
+      <span className="at-who"><b>{nameOf(t)}</b>{t.demo && <i className="demo-tag">Demo</i>}</span>
+      <Spark pts={pts} sessions={more ? [] : hist?.sessions} hold={null} up={(chg ?? 0) >= 0} h={28} />
+      <span className="at-px"><b>{price !== null ? <Tick v={Math.round(price * 10_000)}>{priceText(price)}</Tick> : <span className="sk" />}</b>{chg === null ? <small aria-hidden>&nbsp;</small> : <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}</span>
+    </button>
   );
 }

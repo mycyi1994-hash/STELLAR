@@ -130,8 +130,8 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, 
       })}
       <line className="now" x1={priceX} x2={priceX} y1={top - 8} y2={bottom + 4} />
       <g className="pill">
-        <rect x={priceX - 48} y={1} width={96} height={28} rx={14} />
-        <text x={priceX} y={20.5} textAnchor="middle">${price.toFixed(2)}</text>
+        <rect x={priceX - 66} y={1} width={132} height={28} rx={14} />
+        <text x={priceX} y={20.5} textAnchor="middle">Pool ${price.toFixed(2)}</text>
       </g>
       {(W < 520 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((f) => <text key={f} className="tick" x={f * W} y={H - 6} textAnchor={f === 0 ? "start" : f === 1 ? "end" : "middle"}>${priceAt(f).toFixed(2)}</text>)}
     </svg>

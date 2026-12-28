@@ -76,16 +76,16 @@ export function useLent(address: string | undefined) {
 /** What borrowers have posted on the pool, token by token, in dollars at each vault's own price; the
  * most first, null until read. Every one of these tokens is on the pool only as collateral. */
 function useBacking() {
-  const [got, setGot] = useState<{ key: string; symbol: string; usd: bigint }[] | null>(null);
+  const [got, setGot] = useState<{ key: string; title: string; usd: bigint }[] | null>(null);
   useEffect(() => {
     if (!CASH) return;
     let live = true;
     const load = async () => {
       try {
-        const all = await Promise.all([{ key: "MAG7", symbol: "sMAG7", vault: DEPLOY.contracts.vault }, ...PRODUCTS].map(async (t) => {
+        const all = await Promise.all([{ key: "MAG7", title: "Magnificent 7", vault: DEPLOY.contracts.vault }, ...PRODUCTS].map(async (t) => {
           const v = await reader(t.vault);
           const [held, nav] = await Promise.all([v.balance({ id: CASH!.pool }), v.nav_info()]);
-          return { key: t.key, symbol: t.symbol, usd: ((held.result as bigint) * (nav.result as { nav: bigint }).nav) / 100_000_000n };
+          return { key: t.key, title: t.title, usd: ((held.result as bigint) * (nav.result as { nav: bigint }).nav) / 100_000_000n };
         }));
         if (live) setGot(all.filter((x) => x.usd >= 100_000n).sort((a, b) => (b.usd > a.usd ? 1 : -1)));
       } catch (e) {
@@ -123,7 +123,7 @@ export function LendTab({ lent, reload, me, h, refresh, toast, start }: { lent: 
       const amount = out ? (all ? mine + mine / 1000n + 1n : v) : v;
       const args = { from: me.address, spender: me.address, to: me.address, requests: [{ request_type: out ? 1 : 0, address: USD, amount }] };
       const hash = await me.send(async (w) => (await w.at(CASH.pool)).submit(args));
-      toast({ kind: "ok", text: out ? "Withdrawn" : "Supplied", href: txUrl(hash) });
+      toast({ kind: "ok", text: out ? "Withdrawn" : "Lent", href: txUrl(hash) });
       setAll(false);
       await Promise.all([reload(), refresh()]);
     } catch (e) {
@@ -151,7 +151,7 @@ export function LendTab({ lent, reload, me, h, refresh, toast, start }: { lent: 
             {backing?.map((x) => (
               <li key={x.key}>
                 {x.key === "MAG7" ? <img alt="" width={32} height={32} src="./smag7.svg" /> : <Badge sym={x.key} size={32} />}
-                <b>{x.symbol}</b>
+                <b>{x.title}</b>
                 <span className="bk-bar" aria-hidden><i style={{ width: `${Math.max(1.5, (Number(x.usd) / Number(backing[0].usd)) * 100)}%` }} /></span>
                 <b>{usd7(x.usd)}</b>
               </li>
@@ -162,8 +162,8 @@ export function LendTab({ lent, reload, me, h, refresh, toast, start }: { lent: 
       <aside className="side pl-side">
           <section className="card pl-panel ld-panel" aria-label="Supply or withdraw">
             {mine >= 100_000n && <section className="pl-pos" aria-label="Supplied by you"><b>{usd7(mine)}</b></section>}
-            {!me ? <h2>Supply USDC</h2> : <div className="seg" role="tablist" aria-label="Supply or withdraw">
-              <button role="tab" aria-selected={!out} className={!out ? "on" : ""} disabled={busy} onClick={() => { setOut(false); setAll(false); }}>Supply</button>
+            {!me ? <h2>Lend USDC</h2> : <div className="seg" role="tablist" aria-label="Supply or withdraw">
+              <button role="tab" aria-selected={!out} className={!out ? "on" : ""} disabled={busy} onClick={() => { setOut(false); setAll(false); }}>Lend</button>
               <button role="tab" aria-selected={out} className={out ? "on" : ""} disabled={busy} onClick={() => setOut(true)}>Withdraw</button>
             </div>}
             <label className="lq-field ld-field">
@@ -183,7 +183,7 @@ export function LendTab({ lent, reload, me, h, refresh, toast, start }: { lent: 
             </dl>
             {me ? (
               <button className="cta" disabled={busy || !!error || !lent} onClick={() => void run()}>
-                {busy ? <><LoaderCircle className="spin-ico" size={20} /> Signing…</> : error ?? (out ? <><Minus size={18} /> Withdraw</> : <><Plus size={18} /> Supply</>)}
+                {busy ? <><LoaderCircle className="spin-ico" size={20} /> Signing…</> : error ?? (out ? <><Minus size={18} /> Withdraw</> : <><Plus size={18} /> Lend</>)}
               </button>
             ) : <div className="onboard pl-start">{start}</div>}
           </section>

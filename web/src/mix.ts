@@ -15,31 +15,6 @@ export function whole(raw: readonly number[]): number[] {
   return out;
 }
 
-/** An equal mix of `picked` among `all`, in whole percents adding up to 100; the others zero. */
-export function seed(picked: readonly string[], all: readonly string[]): number[] {
-  return whole(all.map((s) => (picked.includes(s) ? 1 : 0)));
-}
-
-/**
- * The shares after stock `i` is moved to `to` percent: the other stocks keep their proportions and
- * take what is left, so the whole stays 100. When no other stock has a share, the rest goes to
- * them equally if `i` is taken below 100 (there is nothing to keep in proportion).
- */
-export function move(pcts: readonly number[], i: number, to: number): number[] {
-  const want = Math.max(0, Math.min(100, Math.round(to)));
-  const others = pcts.map((p, k) => (k === i ? 0 : p));
-  const had = others.reduce((a, b) => a + b, 0);
-  const base = had > 0 ? others : pcts.map((_, k) => (k === i ? 0 : 1));
-  const rest = whole(base).map((p) => (p * (100 - want)) / 100);
-  // Whole percents again, by largest remainder over what is left.
-  const floor = rest.map(Math.floor);
-  let left = 100 - want - floor.reduce((a, b) => a + b, 0);
-  const order = rest.map((x, k) => [x - Math.floor(x), k] as const).filter(([, k]) => k !== i).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
-  for (const [, k] of order) { if (left <= 0) break; floor[k] += 1; left -= 1; }
-  floor[i] = want;
-  return floor;
-}
-
 /** The most stocks a mix takes (contracts/basket, `MAX_PARTS`). */
 export const MOST = 12;
 
@@ -48,10 +23,28 @@ export const equal = (n: number): number[] => whole(Array.from({ length: n }, ()
 /** Whether the shares are as equal as whole percents can be. */
 export const isEven = (pcts: readonly number[]): boolean => pcts.length > 0 && Math.max(...pcts) - Math.min(...pcts) <= 1;
 
+/**
+ * The shares after `i` is set to `to`: the others keep their proportions, and every one of them at
+ * least a percent, so moving one never empties another. Taking one out is `drop`.
+ */
+export function share(pcts: readonly number[], i: number, to: number): number[] {
+  const n = pcts.length;
+  if (n < 2) return n ? [100] : [];
+  const want = Math.max(1, Math.min(100 - (n - 1), Math.round(to)));
+  const spare = 100 - want - (n - 1);
+  const weights = pcts.map((p, k) => (k === i ? 0 : p));
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const exact = weights.map((w, k) => (k === i ? 0 : (sum > 0 ? w / sum : 1 / (n - 1)) * spare));
+  const out = exact.map(Math.floor);
+  let left = spare - out.reduce((a, b) => a + b, 0);
+  for (const [, k] of exact.map((x, j) => [x - Math.floor(x), j] as const).filter(([, j]) => j !== i).sort((a, b) => b[0] - a[0] || a[1] - b[1])) { if (left <= 0) break; out[k] += 1; left -= 1; }
+  return out.map((v, k) => (k === i ? want : v + 1));
+}
+
 /** The shares with one more stock at the end. Equal ones stay equal; others make room in proportion. */
 export function add(pcts: readonly number[]): number[] {
   const n = pcts.length + 1;
-  return isEven(pcts) || !pcts.length ? equal(n) : move([...pcts, 0], n - 1, Math.round(100 / n));
+  return isEven(pcts) || !pcts.length ? equal(n) : share([...pcts, 0], n - 1, Math.round(100 / n));
 }
 
 /** The shares without stock `i`: what it had goes to the others in proportion. */

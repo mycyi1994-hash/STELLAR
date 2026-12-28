@@ -11,10 +11,11 @@ const deploy = JSON.parse(readFileSync(new URL("deployments/testnet.json", root)
 const blend = JSON.parse(readFileSync(new URL("deployments/blend-testnet.json", root)));
 // The demo's vaults share one interface with every other vault; its price contract has its own.
 const demo = JSON.parse(readFileSync(new URL("deployments/demo-testnet.json", root)));
+const coins = JSON.parse(readFileSync(new URL("deployments/coins-testnet.json", root)));
 const products = JSON.parse(readFileSync(new URL("deployments/products-testnet.json", root)));
 const ids = [...new Set([
   ...Object.values(deploy.contracts), deploy.replay.replay,
-  blend.pool, blend.navfeed, blend.blend.USDC, demo.prices, products.products[0].vault,
+  blend.pool, blend.navfeed, blend.blend.USDC, demo.prices, coins.prices, deploy.open.guard, products.products[0].vault,
 ].filter((x) => typeof x === "string" && /^C[A-Z2-7]{55}$/.test(x)))];
 
 const out = {};

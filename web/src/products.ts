@@ -4,6 +4,7 @@ import file from "../../deployments/products-testnet.json";
 import blend from "../../deployments/blend-testnet.json";
 import main from "../../deployments/testnet.json";
 import demo from "../../deployments/demo-testnet.json";
+import coins from "../../deployments/coins-testnet.json";
 import type { Lend } from "./units";
 
 export type Product = {
@@ -29,13 +30,38 @@ export const PRODUCTS: Product[] = file.products.map((p) => ({
   components: p.components,
 }));
 export const BASKETS = PRODUCTS.filter((p) => p.components.length > 1);
-/** The testnet demo's tokens (tools/demo-stocks.mjs): baskets first, then single stocks. */
-export const DEMO: Product[] = demo.tokens.filter((p) => "seed" in p).map((p) => ({
-  key: p.components.length === 1 ? p.components[0] : p.symbol.slice(1), symbol: p.symbol, title: p.title, vault: p.vault, navfeed: "", components: p.components, demo: true,
+type Shelved = { symbol: string; title: string; vault: string; components: string[]; guard?: string; seed?: unknown };
+const shelf = (tokens: Shelved[]): Product[] => tokens.filter((p) => p.seed).map((p) => ({
+  key: p.components.length === 1 ? p.components[0] : p.symbol.slice(1), symbol: p.symbol, title: p.title, vault: p.vault, navfeed: "", components: p.components, ...(p.guard ? {} : { demo: true }),
 }));
-/** The contract their prices are in, and every stock it carries. */
-export const DEMO_PRICES: string = demo.prices;
-export const DEMO_ASSETS: string[] = demo.assets;
+/** The coins a token can follow, by ticker, in the order they are offered. */
+export const COINS: string[] = coins.assets.filter((a) => !demo.assets.includes(a));
+export const isCoin = (symbol: string): boolean => COINS.includes(symbol);
+/** What a token follows: stocks, coins, or both. */
+export const kindOf = (p: { components: string[] }): "stock" | "coin" | "mixed" => (p.components.every(isCoin) ? "coin" : p.components.some(isCoin) ? "mixed" : "stock");
+/** The other shelves (tools/demo-stocks.mjs): the demo's stocks, the coins, and the baskets of them.
+ * A demo token's price is our key's copy; the few that are not are on the guard over Stellar's own
+ * oracles. Neither kind has lending or a swap pool. */
+export const DEMO: Product[] = [...shelf(coins.tokens), ...shelf(demo.tokens)];
+/** The contracts the copied prices are in, with what each is read for. */
+export const DEMO_PRICES: { contract: string; assets: string[] }[] = [
+  { contract: demo.prices, assets: demo.assets }, { contract: coins.prices, assets: COINS.filter((c) => DEMO.some((p) => p.key === c && p.demo)) },
+];
+/** The guard over Stellar's own oracles, and the coins it prices. */
+export const OPEN_GUARD: { contract: string; assets: string[] } = { contract: main.open.guard, assets: COINS.filter((c) => DEMO.some((p) => p.key === c && !p.demo)) };
+export const DEMO_ASSETS: string[] = [...demo.assets, ...COINS];
+/** Everything a basket of one's own can hold, in the order it is offered: what a guard prices first,
+ * then the largest coins, the demo's stocks and the rest. */
+export const OFFERED: Product[] = (() => {
+  const single = (k: string) => PRODUCTS.find((p) => p.key === k) ?? DEMO.find((p) => p.key === k);
+  const guarded = [...PRODUCTS, ...DEMO].filter((p) => p.components.length === 1 && !p.demo).map((p) => p.key);
+  const big = ["SOL", "BNB", "XRP"];
+  const stocks = DEMO.filter((p) => p.demo && p.components.length === 1 && !COINS.includes(p.key)).map((p) => p.key);
+  const rest = COINS.filter((c) => !guarded.includes(c) && !big.includes(c));
+  return [...guarded, ...big, ...stocks, ...rest].flatMap((k) => single(k) ?? []);
+})();
+/** Where an asset trades on Binance: a coin in its own pair, a stock as its token. */
+export const marketOf = (symbol: string): string => (isCoin(symbol) ? `${symbol}USDT` : `${symbol}BUSDT`);
 /** A basket by its page's key, the demo's included: what its mark is drawn from. */
 const withStocks = new Map([...BASKETS, ...DEMO.filter((p) => p.components.length > 1)].map((p) => [p.key, p]));
 export const anyBasket = (key: string): Product | undefined => withStocks.get(key);

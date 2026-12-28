@@ -78,7 +78,7 @@ export function Build() {
 
       <section className="bd-step">
         <div>
-          <h2>On your screen</h2>
+          <h2>In your app</h2>
           <div className="bd-id"><span>Install</span><code>{INSTALL}</code><CopyButton text={INSTALL} label="Copy the install command" /></div>
         </div>
         <Code lang="TypeScript" code={TYPESCRIPT} />

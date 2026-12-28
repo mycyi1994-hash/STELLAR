@@ -30,7 +30,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { checkFeeds, clientFor, readLatest } from "./chainlink.mjs";
 import { FLOOR_USD, readBinance } from "./binance.mjs";
-import { demoRecord, postDemo } from "./demo-stocks.mjs";
+import { demoRecords, postDemo } from "./demo-stocks.mjs";
 import { aggregator, config, signedReport, toContract } from "../sdk/src/reports.mjs";
 import { configurationOf, fromNodes, handOver, provable, toNodes } from "./nodes.mjs";
 import { errorCode } from "./explain.mjs";
@@ -245,19 +245,19 @@ async function main() {
   const settleProducts = () => settleOthers(d, secret, c);
 
   /** The testnet demo's tokens (demo-stocks.mjs): their prices, copied from the market this role
-   *  copies for the guard, and then their queues, read all at once: there are forty. */
-  const demo = demoRecord();
+   *  copies for the guard, and then their queues, read all at once: there are sixty. */
+  const shelves = demoRecords().filter((r) => r.posters.includes(me));
   async function demoPrices() {
-    if (!demo?.posters.includes(me)) return null;
-    return `demo ${(await postDemo(d, secret, demo, (c.demo ??= await client(d, demo.prices, secret)))).slice(0, 10)}`;
+    const said = [];
+    for (const r of shelves) said.push(`demo ${(await postDemo(d, secret, r, (c[r.prices] ??= await client(d, r.prices, secret)))).slice(0, 10)}`);
+    return said.join(" ") || null;
   }
   async function settleDemo() {
-    if (!demo?.posters.includes(me)) return null;
-    const waiting = await Promise.all(demo.tokens.map(async (e) => {
+    const waiting = await Promise.all(shelves.flatMap((r) => r.tokens).map(async (e) => {
       const vault = (c[e.vault] ??= await client(d, e.vault, secret));
       return (await vault.queue()).result.length ? { symbol: e.symbol, vault: e.vault } : null;
     }));
-    return settleOthers(d, secret, c, waiting.filter(Boolean));
+    return waiting.some(Boolean) ? settleOthers(d, secret, c, waiting.filter(Boolean)) : null;
   }
 
   /** One tick; returns how many seconds to wait before the next one. */

@@ -1,12 +1,12 @@
 // What the pages of the testnet demo's tokens read: their prices, from the contract that keeps them;
 // their charts, from the market those prices are copied from (Binance, straight from the browser);
-// and what an account holds of the forty, in one request.
+// and what an account holds of them all, in one request.
 import { useCallback, useEffect, useState } from "react";
 import { Address, scValToNative, xdr } from "@stellar/stellar-sdk";
 import { type Market, explainError, readMarket, reader, server } from "./chain";
 import type { History, Range } from "./lib";
 import { series } from "./klines";
-import { DEMO, DEMO_ASSETS, DEMO_PRICES, type Product } from "./products";
+import { DEMO, DEMO_PRICES, OPEN_GUARD, type Product, marketOf } from "./products";
 
 const API = "https://data-api.binance.vision/api/v3";
 /** A candle's length and how many of them a chart's range is drawn from. */
@@ -20,7 +20,7 @@ function candles(symbol: string, range: Range): Promise<[number, number][]> {
   const id = `${symbol} ${range}`;
   const had = kept.get(id);
   if (had && Date.now() - had.at < 300_000) return had.rows;
-  const rows = fetch(`${API}/klines?symbol=${symbol}BUSDT&interval=${interval}&limit=${limit}`)
+  const rows = fetch(`${API}/klines?symbol=${marketOf(symbol)}&interval=${interval}&limit=${limit}`)
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
     .then((all: [number, string, string, string, string][]) => all.map((k): [number, number] => [Math.floor(k[0] / 1000), Number(k[4])]));
   rows.catch(() => kept.delete(id));
@@ -52,39 +52,71 @@ export function useDemoHistory(symbols: string[], range: Range): { hist: History
   return { hist: mine?.hist ?? null, failed: !!mine && !mine.hist };
 }
 
-/** Every stock's price now (8 decimals), by ticker, from the demo's price contract; null until read. */
+// One reading for every part of the page that shows a price, taken while any of them is on screen.
+let prices: Record<string, bigint> | null = null;
+const shown = new Set<() => void>();
+let beat: ReturnType<typeof setInterval> | undefined;
+async function readPrices() {
+  try {
+    const read = await Promise.all([
+      ...DEMO_PRICES.map(async ({ contract, assets }) => ((await (await reader(contract)).quotes({ assets })).result as { price: bigint }[]).map((q, i) => [assets[i], q.price] as const)),
+      (async () => ((await (await reader(OPEN_GUARD.contract)).verdict({ assets: OPEN_GUARD.assets })).result.prices as bigint[]).map((p, i) => [OPEN_GUARD.assets[i], p] as const))(),
+    ]);
+    prices = Object.fromEntries(read.flat());
+    shown.forEach((f) => f());
+  } catch (e) {
+    console.warn("prices read failed, keeping the last ones:", explainError(e));
+  }
+}
+/** Every price now (8 decimals), by ticker: the copied ones from the demo's contracts, and three coins'
+ * from the guard over Stellar's own oracles. Null until read. */
 export function useDemoPrices(on = true): Record<string, bigint> | null {
-  const [got, setGot] = useState<Record<string, bigint> | null>(null);
+  const [, tick] = useState(0);
   useEffect(() => {
     if (!on) return;
+    const f = () => tick((n) => n + 1);
+    if (!shown.size) { void readPrices(); beat = setInterval(readPrices, 20_000); }
+    shown.add(f);
+    return () => { shown.delete(f); if (!shown.size) clearInterval(beat); };
+  }, [on]);
+  return on ? prices : null;
+}
+
+/** How much each of `symbols` moved over the week, in percent, by ticker: one request for fifty. */
+export function useWeekMoves(symbols: string[]): Record<string, number> {
+  const [got, setGot] = useState<Record<string, number>>({});
+  const key = symbols.join();
+  useEffect(() => {
     let live = true;
-    const load = async () => {
-      try {
-        const quotes = (await (await reader(DEMO_PRICES)).quotes({ assets: DEMO_ASSETS })).result as { price: bigint }[];
-        if (live) setGot(Object.fromEntries(DEMO_ASSETS.map((a, i) => [a, quotes[i].price])));
-      } catch (e) {
-        console.warn("demo prices read failed, keeping the last ones:", explainError(e));
+    const list = key.split(",").filter(Boolean);
+    const of = new Map(list.map((s) => [marketOf(s), s]));
+    const load = () => {
+      for (let i = 0; i < list.length; i += 50) {
+        const q = encodeURIComponent(JSON.stringify(list.slice(i, i + 50).map(marketOf)));
+        fetch(`${API}/ticker?windowSize=7d&type=MINI&symbols=${q}`).then((r) => (r.ok ? r.json() : [])).then((rows: { symbol: string; openPrice: string; lastPrice: string }[]) => {
+          if (live) setGot((a) => ({ ...a, ...Object.fromEntries(rows.map((x) => [of.get(x.symbol)!, (Number(x.lastPrice) / Number(x.openPrice) - 1) * 100])) }));
+        }, () => {});
       }
     };
-    void load();
-    const t = setInterval(load, 20_000);
+    load();
+    const t = setInterval(load, 120_000);
     return () => { live = false; clearInterval(t); };
-  }, [on]);
+  }, [key]);
   return got;
 }
 
-/** The demo baskets' own prices, by page key, as their vaults give them. */
-export function useDemoNavs(): Record<string, number> {
-  const [all, setAll] = useState<Record<string, number>>({});
+/** One token's price as its vault gives it, in dollars, while `on`; null until read. */
+export function useNav(vault: string, on: boolean): number | null {
+  const [got, setGot] = useState<{ vault: string; nav: number } | null>(null);
   useEffect(() => {
+    if (!on) return;
     let live = true;
-    const load = () => DEMO.filter((p) => p.components.length > 1).forEach((p) => void reader(p.vault).then((v) => v.nav_info())
-      .then((r) => live && setAll((a) => ({ ...a, [p.key]: Number(r.result.nav) / 1e8 })), () => {}));
+    const load = () => void reader(vault).then((v) => v.nav_info()).then((r) => live && setGot({ vault, nav: Number(r.result.nav) / 1e8 }), () => {});
     load();
     const t = setInterval(load, 60_000);
     return () => { live = false; clearInterval(t); };
-  }, []);
-  return all;
+  }, [vault, on]);
+  return got?.vault === vault ? got.nav : null;
 }
 
 /** The vaults of some demo tokens, by page key, read every thirty seconds. */
@@ -133,7 +165,7 @@ export function useDay(symbol: string | null): Day | null {
   const load = useCallback(async () => {
     if (!symbol) return;
     try {
-      const r = await fetch(`${API}/ticker/24hr?symbol=${symbol}BUSDT`);
+      const r = await fetch(`${API}/ticker/24hr?symbol=${marketOf(symbol)}`);
       if (!r.ok) return;
       const d = await r.json();
       setGot({ symbol, day: { high: Number(d.highPrice), low: Number(d.lowPrice), volume: Number(d.quoteVolume), trades: Number(d.count) } });

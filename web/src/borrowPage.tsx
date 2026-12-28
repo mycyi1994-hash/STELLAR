@@ -23,9 +23,9 @@ type Reserve = { index: number; c_factor: number; l_factor: number };
 const cash = (blend as { cash?: { router?: string; reserves?: Record<string, Reserve | undefined> } }).cash;
 const DOLLAR = C.usd as string;
 /** Every token the pool takes, the index first. */
-const TAKEN = [{ key: MAIN_KEY, symbol: "sMAG7", vault: C.vault as string }, ...PRODUCTS].flatMap((p) => {
+const TAKEN = [{ key: MAIN_KEY, title: "Magnificent 7", vault: C.vault as string }, ...PRODUCTS].flatMap((p) => {
   const r = cash?.reserves?.[p.vault];
-  return r ? [{ key: p.key, symbol: p.symbol, token: p.vault, reserve: r }] : [];
+  return r ? [{ key: p.key, name: p.title, token: p.vault, reserve: r }] : [];
 });
 const L_FACTOR = cash?.reserves?.[DOLLAR]?.l_factor ?? 0;
 /** The most one can borrow of what is posted, as a share of its worth. */
@@ -152,11 +152,11 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
       <div className="grid pl" key="borrow">
         <section className="main pl-main">
           <section className="pl-card bw-list" aria-label="Against" aria-busy={!d}>
-            <h2>{connecting || (me && (held || !d)) ? "Put up your tokens" : "Tokens to put up"}</h2>
+            <h2>{connecting || (me && (held || !d)) ? "Borrow against" : "What you can borrow against"}</h2>
             <ul>
               {/* Whose tokens they are decides their order: until that is read, the rows are only placeholders. */}
               {connecting || (me && !d) ? TAKEN.map((t) => <li key={`wait ${t.key}`} aria-hidden><div><span className="sk" /></div></li>) : (list ?? TAKEN.map((t) => ({ key: t.key, token: t.token, wallet: 0n, posted: 0n, price: 0n, cFactor: 0 }))).map((s, row) => {
-                const name = TAKEN.find((t) => t.key === s.key)!.symbol;
+                const name = TAKEN.find((t) => t.key === s.key)!.name;
                 const has = s.wallet + s.posted;
                 const on = s.posted > 0n || (picked.has(s.key) && s.wallet > 0n);
                 const inside = (
@@ -202,13 +202,13 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
                 <path className="lg-track" d="M18,100 A82,82 0 0 1 182,100" pathLength={100} />
                 {part > 0 && <path className="lg-fill" d="M18,100 A82,82 0 0 1 182,100" pathLength={100} strokeDasharray={`${Math.max(2, part * 100)} 100`} />}
               </svg>
-              <b className="lg-num">{Math.round(part * 100)}%</b>
+              <b className="lg-num">{Math.round(part * 100)}%<small>of your limit</small></b>
             </div>
             <dl className="ld-sum">
               {me && held ? <div><dt>Your limit</dt><dd>{d ? usd7(limit) : <span className="sk" />}</dd></div>
                 : <div><dt>Borrow up to</dt><dd>{PART} of their worth</dd></div>}
               <div><dt>You would owe</dt><dd>{usd7(after)}</dd></div>
-              <div><dt>Sold off if they fall</dt><dd>{fall === null ? "–" : `${(fall * 100).toFixed(0)}%`}</dd></div>
+              <div><dt>Sold if they fall by</dt><dd>{fall === null ? "–" : `${(fall * 100).toFixed(0)}%`}</dd></div>
             </dl>
             {me ? (
               <button className="cta" disabled={busy || !!error} onClick={() => void run()}>

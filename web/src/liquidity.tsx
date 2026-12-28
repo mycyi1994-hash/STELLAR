@@ -216,8 +216,8 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
         { k: "In the pool", mark: "pool", v: tvl === null ? null : usd7(tvl, 0) },
         { k: "Volume, 24h", v: volume === null ? null : usd7(volume, 0) },
         { k: "Fees, 24h", v: fees === null ? null : usd7(fees) },
-        { k: "Fee yield, 24h", v: fees === null || !tvl ? null : `${((Number(fees) / Number(tvl)) * 100).toFixed(2)}%` },
-        { k: "Fee a swap", v: r ? (r.info.feed_price > 0n ? POOL_FEE : CLOSED_FEE) : null },
+        { k: "Earned per $100, 24h", v: fees === null || !tvl ? null : `$${((Number(fees) / Number(tvl)) * 100).toFixed(2)}` },
+        { k: "Fee per trade", v: r ? (r.info.feed_price > 0n ? POOL_FEE : CLOSED_FEE) : null },
       ]} />
       <PoolPrice symbol={at.symbol} main={!at.product} m={m} hist={hist} now={now} band={r ? [low, high] : null} />
       <section className="pl-card lq-board" aria-label={out ? "Remove liquidity" : "Add liquidity"}>

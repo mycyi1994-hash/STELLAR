@@ -1,41 +1,29 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { add, divide, drop, equal, isEven, least, move, problem, seed } from "../src/mix.ts";
+import { add, divide, drop, equal, isEven, least, problem, share } from "../src/mix.ts";
 import { divide as toolDivide } from "../../tools/basket.mjs";
 
-const ALL = ["AAPL", "MSFT", "NVDA", "AMZN", "META", "TSLA", "GOOGL"];
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 
-test("a mix starts as an equal split of the basket it came from, in whole percents", () => {
-  assert.deepEqual(seed(["MSFT", "AMZN", "GOOGL"], ALL), [0, 34, 0, 33, 0, 0, 33]);
-  assert.deepEqual(seed(["NVDA", "MSFT", "GOOGL", "META"], ALL), [0, 25, 25, 0, 25, 0, 25]);
-  const seven = seed(ALL, ALL);
-  assert.equal(sum(seven), 100);
-  assert.deepEqual(seven, [15, 15, 14, 14, 14, 14, 14]);
-  assert.deepEqual(seed([], ALL), [0, 0, 0, 0, 0, 0, 0]);
+test("a mix starts as an equal split, in whole percents", () => {
+  assert.deepEqual(equal(3), [34, 33, 33]);
+  assert.deepEqual(equal(7), [15, 15, 14, 14, 14, 14, 14]);
+  assert.equal(sum(equal(12)), 100);
+  assert.deepEqual(equal(0), []);
 });
 
-test("moving one stock moves the others in proportion, and the whole stays 100", () => {
-  // 50 / 30 / 20, the first taken to 60: the other two share 40 as 3 to 2.
-  assert.deepEqual(move([50, 30, 20], 0, 60), [60, 24, 16]);
-  // Taken to nothing: the others take everything, in proportion.
-  assert.deepEqual(move([50, 30, 20], 0, 0), [0, 60, 40]);
-  // A stock with no share is brought in: the others give way in proportion.
-  assert.deepEqual(move([50, 50, 0], 2, 20), [40, 40, 20]);
-  // To everything: the others are out.
-  assert.deepEqual(move([50, 30, 20], 1, 100), [0, 100, 0]);
-  // The only stock taken down: there is no proportion to keep, so the rest is shared equally.
-  assert.deepEqual(move([100, 0, 0], 0, 40), [40, 30, 30]);
-  // Out of range is the nearest end; a fraction is the nearest percent.
-  assert.deepEqual(move([50, 50], 0, 140), [100, 0]);
-  assert.deepEqual(move([50, 50], 0, -5), [0, 100]);
-  assert.deepEqual(move([50, 50], 0, 33.4), [33, 67]);
-  // Whatever is moved, wherever: whole percents that add up.
-  let p = seed(ALL, ALL);
+test("changing one share takes from the others in proportion, and never empties one", () => {
+  assert.deepEqual(share([50, 30, 20], 0, 60), [60, 24, 16]);
+  // The rest keep a percent at least, and so does the one that is changed.
+  assert.deepEqual(share([50, 30, 20], 1, 100), [1, 98, 1]);
+  assert.deepEqual(share([50, 50], 0, -5), [1, 99]);
+  assert.deepEqual(share([50, 50], 0, 33.4), [33, 67]);
+  assert.deepEqual(share([100], 0, 40), [100]);
+  let p = equal(12);
   for (let step = 0; step < 400; step++) {
-    p = move(p, (step * 5) % 7, (step * 37) % 101);
-    assert.equal(sum(p), 100);
-    assert.ok(p.every((x) => Number.isInteger(x) && x >= 0 && x <= 100));
+    p = share(p, (step * 5) % 12, (step * 37) % 101);
+    assert.equal(p.reduce((a, b) => a + b, 0), 100);
+    assert.ok(p.every((v) => Number.isInteger(v) && v >= 1), p.join(" "));
   }
 });
 

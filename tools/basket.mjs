@@ -3,8 +3,8 @@
 //   node basket.mjs                 read: the deployment and its vaults
 //   node basket.mjs --of G...       that account's mix and what it holds of it
 //   node basket.mjs --deploy        build, upload and deploy over the seven single-stock vaults of
-//                                   deployments/products-testnet.json and the demo's thirty
-//                                   (demo-testnet.json), as the CLI identity `orbit7-admin`
+//                                   deployments/products-testnet.json the demo's thirty
+//                                   (demo-testnet.json) and the twelve coins (coins-testnet.json), as the CLI identity `orbit7-admin`
 //   node basket.mjs --deploy --replace "why"   the same, in place of the one deployed: that one is
 //                                   kept in the file under `previous` with the reason
 //   node basket.mjs --demo          a new testnet account sets a mix, buys $50 of it in one
@@ -51,7 +51,7 @@ async function deploy(why) {
   const dirty = execFileSync("git", ["status", "--porcelain", "--", "contracts", "Cargo.toml", "Cargo.lock"], { cwd: root, encoding: "utf8" }).trim();
   if (dirty) throw new Error("commit the contracts first: the file records the commit the binary was built from");
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
-  const vaults = [...singles(json("products-testnet.json")), ...singles({ products: json("demo-testnet.json").tokens }).map((v) => ({ ...v, demo: true }))];
+  const vaults = [...singles(json("products-testnet.json")), ...singles({ products: json("demo-testnet.json").tokens }).map((v) => ({ ...v, demo: true })), ...singles({ products: json("coins-testnet.json").tokens }).map((v) => ({ ...v, coin: true }))];
   stellar(["contract", "build", "--locked", "--optimize=false", "--package", "orbit7-basket"]);
   const wasm = stellar(["contract", "upload", "--wasm", "target/wasm32v1-none/release/orbit7_basket.wasm", ...NET]);
   const basket = stellar(["contract", "deploy", "--wasm-hash", wasm, ...NET, "--", "--vaults", JSON.stringify(vaults.map((v) => v.vault))]);

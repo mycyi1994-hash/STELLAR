@@ -24,6 +24,7 @@ export const BRAND: Record<string, string> = {
   AMD: "#1c9a62", AVGO: "#cc092f", TSM: "#d5202a", ASML: "#1f3fd1", QCOM: "#3253dc", INTC: "#0a84d6", MU: "#0b7fab", ARM: "#0fa3c9", MRVL: "#5b2fd0", SMCI: "#3b4cc0",
   NFLX: "#e50914", PLTR: "#6d7788", CRWD: "#e4002b", ORCL: "#c74634", ADBE: "#fa3a1e", CRM: "#00a1e0", IBM: "#2f6bff", RDDT: "#ff4500",
   COIN: "#2a63ff", HOOD: "#12b513", MSTR: "#ee6c12", CRCL: "#1aa583", PYPL: "#2a5cc7", JPM: "#8a6a4f",
+  BTC: "#f7931a", ETH: "#627eea", XLM: "#7d8fa8", SOL: "#8a3ffc", BNB: "#e5ab00", XRP: "#4a5568", DOGE: "#c2a633", ADA: "#2457d6", LINK: "#375bd2", AVAX: "#e84142", SUI: "#4da2ff", LTC: "#5b7fb5",
   LLY: "#d52b1e", MRNA: "#0a9fd8", COST: "#e31837", BABA: "#ff6a00", SPY: "#2f7d4f", QQQ: "#7a3ff2",
 };
 
@@ -58,6 +59,12 @@ export function Logos({ syms, size = 36 }: { syms: string[]; size?: number }) {
       {shown.length < syms.length && <span className="logo more" style={{ width: each, height: each, fontSize: each * 0.44 }}>+{syms.length - shown.length}</span>}
     </span>
   );
+}
+
+/** At most three marks, and how many more there are: a basket where there is room for little. */
+export function Few({ syms, size }: { syms: string[]; size: number }) {
+  const shown = syms.length > 3 ? syms.slice(0, 3) : syms;
+  return <span className="logo-stack" style={{ height: size, ["--o" as string]: `${-Math.round(size * 0.34)}px` }} aria-hidden>{shown.map((c) => <Logo key={c} sym={c} size={size} />)}{shown.length < syms.length && <span className="logo more" style={{ width: size, height: size, fontSize: size * 0.42 }}>+{syms.length - shown.length}</span>}</span>;
 }
 
 /** The colour a stock is drawn in where several are told apart: BRAND. Apple's mark is black or

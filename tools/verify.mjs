@@ -304,9 +304,9 @@ if (mine?.basket && more?.products?.length) {
   // MyBasket: the contract its commit builds, over exactly the vaults that follow one stock each.
   const basket = await client(d, mine.basket);
   const [bin, list] = [await runs(mine.basket, "orbit7_basket_3"), (await basket.vaults()).result];
-  const singles = [...more.products, ...(json("demo-testnet.json")?.tokens ?? [])].filter((e) => e.components.length === 1).map((e) => e.vault);
+  const singles = [...more.products, ...(json("demo-testnet.json")?.tokens ?? []), ...(json("coins-testnet.json")?.tokens ?? [])].filter((e) => e.components.length === 1).map((e) => e.vault);
   line(bin.ok && JSON.stringify(list) === JSON.stringify(singles),
-    `MyBasket ${mine.basket}  ${bin.code.slice(0, 16)}: an account's own mix over the ${list.length} single-stock vaults, the demo's thirty among them`);
+    `MyBasket ${mine.basket}  ${bin.code.slice(0, 16)}: an account's own mix over the ${list.length} single-stock vaults, the demo's thirty and the twelve coins among them`);
 }
 const standing = json("auto-testnet.json");
 if (standing?.vaults?.length && more?.products?.length) {
@@ -319,8 +319,7 @@ if (standing?.vaults?.length && more?.products?.length) {
     line(bin.ok && on === v.vault, `AutoBuy ${v.auto}  ${bin.code.slice(0, 16)}: standing orders on ${v.symbol}`);
   }
 }
-const demo = json("demo-testnet.json");
-if (demo?.prices) {
+for (const demo of [json("demo-testnet.json"), json("coins-testnet.json")].filter((x) => x?.prices)) {
   // The testnet demo's tokens: the contract their prices are in, and a vault each, the same code as
   // the products', over that contract and never over the guard.
   const own = await client(d, demo.prices);
@@ -330,10 +329,10 @@ if (demo?.prices) {
   await Promise.all([0, 1, 2, 3].map(async (k) => {
     for (const e of demo.tokens.filter((_, i) => i % 4 === k)) {
       const [v, cfg] = await Promise.all([runs(e.vault, "orbit7_index_2"), client(d, e.vault).then((c) => c.config())]);
-      if (!v.ok || cfg.result.guard !== demo.prices || cfg.result.symbol !== e.symbol || !same(cfg.result.components, e.components)) wrong.push(e.symbol);
+      if (!v.ok || cfg.result.guard !== (e.guard ?? demo.prices) || (e.guard && e.guard !== d.open.guard) || cfg.result.symbol !== e.symbol || !same(cfg.result.components, e.components)) wrong.push(e.symbol);
     }
   }));
-  line(!wrong.length, `${demo.tokens.length} demo tokens: each the same vault over DemoPrices${wrong.length ? `; not ${wrong.join(" ")}` : ""}`);
+  line(!wrong.length, `${demo.tokens.length} tokens: each the same vault over DemoPrices${demo.tokens.some((e) => e.guard) ? ", four of them over the guard on Stellar's own oracles" : ""}${wrong.length ? `; not ${wrong.join(" ")}` : ""}`);
 }
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);

@@ -3,12 +3,13 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowLeft, ArrowUpRight, Check, Plus, SlidersHorizontal } from "lucide-react";
 import { Market, NAMES, fmt } from "./chain";
-import { History, RANGES, Range, money, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
+import { History, RANGES, Range, money, priceText, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 
 import { Badge, Chart, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
 import { MY, useMyMix } from "./mine";
 import { draftFrom, put, useDraft } from "./draft";
+import { BasketsWith } from "./demo";
 import { MOST } from "./mix";
 import { holdKind, nyWeekday, timeAxis } from "./chartTime";
 import { Tick } from "./motion";
@@ -21,9 +22,10 @@ export const chartHeight = (narrow: boolean, short: boolean, tablet: boolean) =>
 /* ---------- a stock's detail is its own address (#market/AAPL), so Back closes it ---------- */
 /** The page of every token there is (#market/ALL). */
 export const ALL = "ALL";
-/** The same page, choosing the stocks of a basket of one's own (#market/PICK). */
+/** Where a basket of one's own is made and changed (#market/PICK). */
 export const PICK = "PICK";
-const STOCK_HASH = /^#market\/([a-z0-9]{1,8})$/i;
+/** The list of every token keeps its filter in its address (#market/ALL/coins). */
+const STOCK_HASH = /^#market\/([a-z0-9]{1,8})(?:\/(?:baskets|stocks|coins))?$/i;
 /** The stock or the basket the address opens, or null (the index). */
 export function stockInHash(): string | null {
   const s = STOCK_HASH.exec(location.hash)?.[1].toUpperCase();
@@ -111,18 +113,17 @@ function noteRecon(on: boolean) {
   try { localStorage.setItem(RECON_HINT, on ? "1" : "0"); } catch { /* storage off */ }
 }
 
-/** Put this page's stock in one's own basket: the first one opens the picker with it chosen, and a
- *  basket that is there, or being made, takes it. */
+/** Put this page's stock or coin in one's own basket. */
 function ToBasket({ sym, me, setFocus }: { sym: string; me?: string; setFocus: (s: string | null) => void }) {
   const draft = useDraft();
   const { mix } = useMyMix(me);
   if (me && mix === undefined && !draft) return null;
   const go = (key: string) => { openStock(key, setFocus); scrollTo({ top: 0 }); };
-  const syms = draft?.syms ?? mix?.parts.map((x) => x.p.key);
-  if (!syms) return <button className="mk-tool to-basket" onClick={() => { draftFrom([sym]); go(PICK); }}><Plus size={16} /> Make a basket</button>;
-  if (syms.includes(sym)) return <button className="mk-tool to-basket" onClick={() => go(MY)}><Check size={16} /> In my basket</button>;
-  if (syms.length >= MOST) return <button className="mk-tool to-basket" disabled>Basket full</button>;
-  return <button className="mk-tool to-basket" onClick={() => { put(sym, mix); go(MY); }}><Plus size={16} /> Add to my basket</button>;
+  const syms = draft?.syms ?? mix?.parts.map((x) => x.p.key) ?? [];
+  const [text, icon, press] = syms.includes(sym) ? ["In my basket", <Check size={18} key="in" />, () => go(draft ? PICK : MY)] as const
+    : syms.length >= MOST ? ["Basket full", <Plus size={18} key="full" />, undefined] as const
+    : ["Add to my basket", <Plus size={18} key="add" />, () => { put(sym, mix); go(PICK); }] as const;
+  return <button className="mk-tool to-basket" disabled={!press} onClick={press} aria-label={text} title={text}>{icon} <span>{text}</span></button>;
 }
 
 export function PriceView(p: { m: Market; hist: History | null; histFailed?: boolean; range: Range; setRange: (r: Range) => void; focus: string | null; setFocus: (s: string | null) => void; me?: string; now: number;
@@ -174,7 +175,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   if (basket && (!pm || !pts.length)) return (
     <section className="mk-hero" aria-label="Price" aria-busy="true">
       <SkipToTrade />
-      <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>{basket.demo && <i className="demo-tag">Demo</i>}</div>
+      <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>{basket.demo && <i className="demo-tag">Demo · Binance price, unchecked</i>}</div>
       <div className="market-readout" aria-busy="true" aria-label="Loading price">
         <div className="mk-price"><span className="sk-bar" /></div>
         <div className="mk-chg"><span className="sk-bar" /></div>
@@ -195,7 +196,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
     <section className="mk-hero" aria-label="Price">
       <SkipToTrade />
       {basket ? (
-        <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>{basket.demo && <i className="demo-tag">Demo</i>}{basket.components.length === 1 && <ToBasket sym={basket.key} me={me} setFocus={setFocus} />}</div>
+        <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>{basket.demo && <i className="demo-tag">Demo · Binance price, unchecked</i>}{basket.components.length === 1 && <ToBasket sym={basket.key} me={me} setFocus={setFocus} />}</div>
       ) : comp ? (
         <div className="mk-id asset-detail">
           {back}
@@ -205,10 +206,10 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
         </div>
       ) : <IndexName />}
       <div className="market-readout">
-        <div className="mk-price">{hover ? money(shown.v) : <Tick v={Math.round(shown.v * 100)} of={focus ?? "index"}>{money(shown.v)}</Tick>}</div>
+        <div className="mk-price">{hover ? priceText(shown.v) : <Tick v={Math.round(shown.v * 10_000)} of={focus ?? "index"}>{priceText(shown.v)}</Tick>}</div>
         {pts.length > 1 && <div className={`mk-chg ${diff >= 0 ? "up" : "down"}`}>
           {diff >= 0 ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
-          {money(Math.abs(diff))} ({Math.abs(pct).toFixed(2)}%)
+          {money(Math.abs(diff), live < 1 ? 4 : 2)} ({Math.abs(pct).toFixed(2)}%)
         </div>}
         {histWait && pts.length < 2 && <div className="mk-chg" aria-hidden="true" style={{ visibility: "hidden" }}>&nbsp;</div>}
       </div>
@@ -268,17 +269,19 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
     return { c, pts, chg, hold: hist ? holdKind(pts, hist.sessions, hist.step) : null };
   });
   useStockRoute(focus, setFocus);
+  const alone = !!focus && !open;
   const period = rangeLabel(hist, range, now - (now % 60));
   const pick = (s: string) => {
     openStock(focus === s ? null : s, setFocus);
     scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
+  if (alone) return <BasketsWith symbol={focus} title={NAMES[focus] ?? focus} go={(key) => { openStock(key, setFocus); scrollTo({ top: 0 }); }} />;
   return (
     <>
-    <section className="mk-sec stocks-wrap" aria-label={open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside Magnificent 7"}>
+    <section className="mk-sec stocks-wrap" aria-label={`Inside ${open ? open.title : "Magnificent 7"}`}>
       <div className="mk-sec-head">
-        <h2>{open ? `Inside ${open.title}` : focus ? "Stocks" : "Inside Magnificent 7"}</h2>
-        {held ? <button className="mk-tool" onClick={() => { draftFrom(held.map((c) => c.symbol)); pick(MY); }}><SlidersHorizontal size={16} /> Customize</button>
+        <h2>Inside {open ? open.title : "Magnificent 7"}</h2>
+        {held ? <button className="mk-tool" onClick={() => { draftFrom(held.map((c) => c.symbol)); pick(PICK); }}><SlidersHorizontal size={16} /> Customize</button>
           : open && <button className="mk-tool" disabled aria-hidden style={{ visibility: "hidden" }}><SlidersHorizontal size={16} /> Customize</button>}
       </div>
       {held ? <Mix parts={held} /> : open && <div className="mix mix-wait" aria-hidden><span className="sk" /></div>}
@@ -286,9 +289,9 @@ export function Stocks(p: { m: Market; hist: History | null; range: Range; focus
         {rows.map(({ c, pts, chg, hold }) => (
           <button key={c.symbol} data-sym={c.symbol} className={`stock ${focus === c.symbol ? "on" : ""}`} onClick={() => pick(c.symbol)} aria-pressed={focus === c.symbol}
             aria-label={`${NAMES[c.symbol]}, ${c.symbol}, $${fmt(c.price, 8)}${chg === null ? "" : `, ${pctText(chg)} ${period}`}${share.has(c.symbol) ? `, ${(share.get(c.symbol)! / 100).toFixed(2)}% of ${inside}` : ""}`}>
-            <Badge sym={c.symbol} size={40} />
+            <Badge sym={c.symbol} size={34} />
             <span className="stock-id">
-              <b>{c.symbol}</b>
+              <b>{NAMES[c.symbol]}</b>
             </span>
             {(held || open) && <b className="stock-w">{share.has(c.symbol) ? `${(share.get(c.symbol)! / 100).toFixed(2)}%` : ""}</b>}
             <Spark pts={pts} sessions={hist?.sessions} hold={hold} up={(chg ?? 0) >= 0} h={28} />

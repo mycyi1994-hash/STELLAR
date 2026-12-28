@@ -1,6 +1,6 @@
 # A basket of one's own
 
-sMAG7, sCLOUD3 and sAI4 are ours: a vault each, equal weights. `contracts/basket` (MyBasket) is for the mix an account chooses itself: which stocks, and what share of every dollar goes to each. Any of the thirty-seven single stocks can go in: the seven the guard prices, and the thirty of the [testnet demo](products.md#the-testnet-demos-tokens). Baskets are not ingredients.
+sMAG7, sCLOUD3 and sAI4 are ours: a vault each, equal weights. `contracts/basket` (MyBasket) is for the mix an account chooses itself: which stocks and coins, and what share of every dollar goes to each. Any of the thirty-seven single stocks and the [twelve coins](products.md#coins-and-baskets-that-mix-them-with-stocks) can go in, together or apart. Baskets are not ingredients.
 
 > **Testnet only and unaudited.** The tokens follow prices. They are not shares and are not backed by shares.
 
@@ -18,11 +18,12 @@ sMAG7, sCLOUD3 and sAI4 are ours: a vault each, equal weights. `contracts/basket
 
 ## In the app
 
-- **Picking.** Trade → All tokens → "Make a basket" (`#market/PICK`) turns the page into a picker: a tap puts a stock in or takes it out, and a tray keeps what is chosen in sight. "Customize" on any basket starts from that basket's stocks, and a stock's page puts that one in.
-- **The editor** (`#market/MY`) has a row for each stock chosen. Moving one share moves the others in proportion, so they always add up to 100% (`web/src/mix.ts`). The name and the dollars to put in are on the same page: a new basket is saved and bought in two signatures.
+- **One screen makes it** (`#market/PICK`, `web/src/builder.tsx`): everything a basket can hold on one side, with a filter and a search, and what is in it on the other, a row each with a slider, a box to type the exact share and the dollars it comes to. The page itself does not scroll, on a desktop or a phone, so twelve rows, the amount and the button are in sight together. On a phone the second side is a sheet over the first.
+- **The shares always add up to 100%** (`web/src/mix.ts`): changing one takes from the others in proportion and never empties one. A new basket is saved and bought in two signatures.
+- **It starts from anywhere.** "Customize" on any basket brings that basket's stocks and coins, a stock's or a coin's page puts that one in, and an empty builder offers six ready-made ones.
 - **What is being made is this device's** (`web/src/draft.ts`): it is still there after a reload and after signing in.
 - **The page of one's own basket** shows how today's mix did over the range, as a change in percent (there is no price of a mix; with a demo stock in it, all of it is drawn from Binance's candles), what is in it and by how much, what the account holds of each stock against its share, and a ticket. The ticket draws the buy as it divides, with the dollars for each stock as the contract places them.
-- **While the orders wait** the ticket shows which stocks are still open; it offers to cancel them together. The demo's stocks fill at any hour, the seven while the US market's 24/5 session runs, so a mix of both may fill in two parts.
+- **While the orders wait** the ticket shows which stocks are still open; it offers to cancel them together. Coins and the demo's stocks fill at any hour, the seven while the US market's 24/5 session runs, so a mix of both may fill in two parts.
 - **A sale** is a share of what is held of each stock (a quarter, a half, all), which the app turns into the amounts the owner signs.
 - **Rename** is the pencil beside the name. The mix can be edited or deleted from the same page.
 
@@ -39,11 +40,11 @@ Left as it is: a mix whose smallest share could never reach a vault's $1 within 
 
 ## On testnet
 
-Built from [`da3b85a`](https://github.com/mycyi1994-hash/STELLAR/commit/da3b85a2268646e47e5b9bfe35df618ac860f855): MyBasket [`CDNS…PWLJ`](https://stellar.expert/explorer/testnet/contract/CDNS6CSV6MV5AABT5FVUNCWO5VRKAH6XZKZSG6FUTSWY464JZCI7PWLJ), over thirty-seven single-stock vaults of [products.md](products.md). `npm run verify` compares it with the binary that commit builds.
+Built from [`220ad86`](https://github.com/mycyi1994-hash/STELLAR/commit/220ad86de7fd86e8b72f5329d31bae5bb6fe1281): MyBasket [`CC24…QMSZ`](https://stellar.expert/explorer/testnet/contract/CC24NPF45KMTSL4MODEV4FPMDTRYPR4PSM6YWXGNGEDFTMYTPPSJQMSZ), over the thirty-seven single stocks' vaults and the twelve coins' of [products.md](products.md). `npm run verify` compares it with the binary that commit builds.
 
 ### Twelve in one transaction
 
-Twelve stocks is the most a mix takes, because each is an order in the same transaction. Measured by [`GDXZ…A743`](https://stellar.expert/explorer/testnet/account/GDXZUKHDVH6AYM5LDZDOGZ23ND2XDT6EWIXPGAFYK5ERNPSELHAPA743) (`node tools/basket.mjs --wide`). A transaction on testnet may use 400,000,000 instructions, touch 400 entries and write 200.
+Twelve stocks is the most a mix takes, because each is an order in the same transaction. Measured on the deployment before it, the same code over the thirty-seven stocks, by [`GDXZ…A743`](https://stellar.expert/explorer/testnet/account/GDXZUKHDVH6AYM5LDZDOGZ23ND2XDT6EWIXPGAFYK5ERNPSELHAPA743) (`node tools/basket.mjs --wide`). A transaction on testnet may use 400,000,000 instructions, touch 400 entries and write 200.
 
 | | Instructions | Entries read | Entries written | Transaction |
 | --- | --- | --- | --- | --- |
@@ -79,6 +80,7 @@ A sale costs more because each vault prices the tokens at the guard before it ta
 
 ### Earlier deployments
 
+- [`CDNS…PWLJ`](https://stellar.expert/explorer/testnet/contract/CDNS6CSV6MV5AABT5FVUNCWO5VRKAH6XZKZSG6FUTSWY464JZCI7PWLJ), from [`da3b85a`](https://github.com/mycyi1994-hash/STELLAR/commit/da3b85a2268646e47e5b9bfe35df618ac860f855), listed the thirty-seven stocks, before there were coins. The app offers a mix saved on it as it was, to be saved again with one signature.
 - [`CATI…42LU`](https://stellar.expert/explorer/testnet/contract/CATI4HSQSNURY7YJ4V3XDVDMGP42KIAMHVSFJYKMYVKFSDECPXWB42LU), from [`a90c371`](https://github.com/mycyi1994-hash/STELLAR/commit/a90c371858b51652a8cbee871312b0a10218de8f), was replaced on 28 December: it listed the seven stocks only. The app offers a mix saved on it as it was, to be saved again with one signature.
 - [`CBJS…HLD6`](https://stellar.expert/explorer/testnet/contract/CBJSKXX3L4EN7BJZPDV3LOBP3NQPRGIYLLH3ZWWVZGRAOQKULA75HLD6), from [`3981c64`](https://github.com/mycyi1994-hash/STELLAR/commit/3981c648c7974a54f191b99cd68be6a94ab55bfc), was replaced after the review above. It holds nothing; the mixes saved on it are not carried over.
 - [`CBQ7…AMJP`](https://stellar.expert/explorer/testnet/contract/CBQ77X3Z45LV6NI5446KBEZEAYGBEVEA6IWM34UKF3DFNXR6EYXSAMJP), from [`69512d2`](https://github.com/mycyi1994-hash/STELLAR/commit/69512d2cd4190764f4c600791602f1857ea78c8c), was replaced the day it was made: its errors were numbered from 101, where the share token's own errors are.

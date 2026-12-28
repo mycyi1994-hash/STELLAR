@@ -54,7 +54,7 @@ export function OrbitField({ logos = false }: { logos?: boolean }) {
 }
 
 /** Groups of choices whose chosen one is marked by a single mark that slides (motion.css draws it). */
-const GROUPS = ".tabs, .seg, .mk-ranges, .route, .bks";
+const GROUPS = ".tabs, .seg, .mk-ranges, .route";
 /** Keeps each group's mark under the choice that is `.on`: one observer for the page, so a group
  * need not know of it. Until a group has been measured its choices draw their own mark. */
 export function useSlidingMarks() {

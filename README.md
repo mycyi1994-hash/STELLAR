@@ -10,8 +10,9 @@ The app on top of it is **sMAG7**: the Magnificent 7 in one token, to buy, to bo
 - **PriceGuard** gives the price only if the market is open and trading, the price is current, a second source is within 1%, none is over 2% away, and USDC is worth a dollar. Otherwise it gives the reason.
 - **NavFeed** gives the same answer as a SEP-40 oracle, so a Blend pool stops lending when there is no price to lend at.
 - **More than sMAG7.** The vault names its own token, so each basket and each single stock is a vault of its own, and **FeedRouter** gives a lending pool one address over their feeds ([docs/products.md](docs/products.md)).
-- **A testnet demo of forty more tokens**, thirty stocks and ten baskets: the same vault over a price our own key copies from Binance. The guard does not check them, nothing lends against them, and every one says "Demo" ([docs/products.md](docs/products.md#the-testnet-demos-tokens)).
-- **MyBasket** keeps an account's own mix of up to twelve stocks and buys it with one signature: an order on each stock's vault, all placed or none ([docs/basket.md](docs/basket.md)).
+- **Coins beside stocks.** Bitcoin, Ethereum and Stellar are tokens priced by the same guard over the oracles Stellar already has, with no poster of ours, and a basket can hold both kinds ([docs/products.md](docs/products.md#coins-and-baskets-that-mix-them-with-stocks)).
+- **A testnet demo of fifty-six more tokens**, stocks, coins and baskets of them: the same vault over a price our own key copies from Binance. The guard does not check them, nothing lends against them, and every one says "Demo" ([docs/products.md](docs/products.md#the-testnet-demos-tokens)).
+- **MyBasket** keeps an account's own mix of up to twelve stocks and coins and buys it with one signature: an order on each one's vault, all placed or none ([docs/basket.md](docs/basket.md)).
 - **AutoBuy** is a standing order to buy a basket a little at a time, started with one signature. Anyone makes the buys; each waits for an open market, the owner's price ceiling and room in the vault's pool ([docs/auto.md](docs/auto.md)).
 - **BinPool** is liquidity for sMAG7 in price bins. It reads NavFeed: no trade far from the guard's price, and most of a gap stays with the providers ([docs/pool.md](docs/pool.md)).
 

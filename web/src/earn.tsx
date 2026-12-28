@@ -41,8 +41,8 @@ function Loans({ me }: { me: Account | null }) {
     <section className="ev-card ev-one" aria-label="Borrow and lend">
       <span className="ev-art"><BorrowArt /></span>
       <div className="ev-text">
-        <h2>Cash from your stocks</h2>
-        <p>Put up your tokens, take USDC. Pay it back and they return.</p>
+        <h2>Borrow or lend</h2>
+        <p>Borrow against your tokens, or earn on your USDC.</p>
         <div className="ev-ways">
           <a href="#pool/borrow" className="ev-go" aria-label={`Borrow USDC${owed ? `. You owe: ${owed}` : ""}`}>Borrow</a>
           <span><b>{lent ? aprText(lent.cost) : wait}</b> paid a year{owed && <em>You owe {owed}</em>}</span>
@@ -60,6 +60,7 @@ function Pools({ me }: { me: Account | null }) {
   const swaps = useSwaps();
   // Drawn once every pool has answered, so no row changes place while it is looked at; after eight
   // seconds without the ones that have not.
+  const [every, setEvery] = useState(false);
   const [late, setLate] = useState(false);
   useEffect(() => { const t = setTimeout(() => setLate(true), 8_000); return () => clearTimeout(t); }, []);
   const ready = POOLS.every((p) => all[p.key]) || (late && POOLS.some((p) => all[p.key]));
@@ -75,10 +76,10 @@ function Pools({ me }: { me: Account | null }) {
       <h2>Liquidity pools</h2>
       <div className="pls-head" aria-hidden><span>Pool</span><span>Liquidity</span><span>Volume, 24h</span><span>Fees, 24h</span>{own && <span>Yours</span>}</div>
       <ul>
-        {rows.map(({ p, at, volume, fees }, i) => (
+        {(every ? rows : rows.slice(0, 8)).map(({ p, at, volume, fees }, i) => (
           <li key={p.key} style={{ ["--row" as string]: i }}>
-            <a href={`#pool/liquidity/${p.key}`} aria-label={`${p.symbol} / USDC${ready && at ? `, ${usd7(at.size, 0)} of liquidity` : ""}`}>
-              <span className="pls-name"><span className="pls-ico">{p.product ? <Badge sym={p.key} size={p.product.components.length > 1 ? 27 : 36} /> : <img alt="" width={36} height={36} src="./smag7.svg" />}</span><b>{p.symbol} / USDC</b></span>
+            <a href={`#pool/liquidity/${p.key}`} aria-label={`${p.product?.title ?? "Magnificent 7"}${ready && at ? `, ${usd7(at.size, 0)} of liquidity` : ""}`}>
+              <span className="pls-name"><span className="pls-ico">{p.product ? <Badge sym={p.key} size={p.product.components.length > 1 ? 27 : 36} /> : <img alt="" width={36} height={36} src="./smag7.svg" />}</span><b>{p.product?.title ?? "Magnificent 7"}</b></span>
               <span className="pls-size"><b>{ready && at ? <Tick v={Math.round(Number(at.size) / 1e7)}>{usd7(at.size, 0)}</Tick> : wait}</b><i aria-hidden><i style={{ width: ready && at ? `${Math.max(1, (Number(at.size) / Number(top)) * 100)}%` : 0 }} /></i></span>
               <span className="pls-vol">{volume === null ? wait : usd7(volume, 0)}</span>
               <span className="pls-fee">{fees === null ? wait : usd7(fees)}</span>
@@ -88,6 +89,7 @@ function Pools({ me }: { me: Account | null }) {
           </li>
         ))}
       </ul>
+      {!every && rows.length > 8 && <button className="mk-tool pls-more" onClick={() => setEvery(true)}>All {POOLS.length} pools</button>}
     </section>
   );
 }
