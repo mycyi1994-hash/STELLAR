@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { add, divide, drop, equal, isEven, least, problem, share } from "../src/mix.ts";
+import { add, divide, drop, equal, isEven, least, mover, problem, share } from "../src/mix.ts";
 import { divide as toolDivide } from "../../tools/basket.mjs";
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -25,6 +25,19 @@ test("changing one share takes from the others in proportion, and never empties 
     assert.equal(p.reduce((a, b) => a + b, 0), 100);
     assert.ok(p.every((v) => Number.isInteger(v) && v >= 1), p.join(" "));
   }
+});
+
+test("moved step by step, it ends where one move would have", () => {
+  const move = mover();
+  let p = [25, 25, 25, 25];
+  for (let v = 24; v >= 10; v--) p = move("a", p, 3, v);
+  assert.deepEqual(p, [30, 30, 30, 10]);
+  for (let v = 11; v <= 25; v++) p = move("a", p, 3, v);
+  assert.deepEqual(p, [25, 25, 25, 25]);
+  // Another one, or shares changed elsewhere, start from what is there.
+  p = move("a", move("a", p, 3, 40), 0, 10);
+  assert.equal(sum(p), 100);
+  assert.deepEqual(move("a", [50, 30, 20], 0, 60), [60, 24, 16]);
 });
 
 test("a mix is two stocks or more that add up to the whole", () => {

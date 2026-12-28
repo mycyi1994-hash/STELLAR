@@ -46,6 +46,7 @@ import "./tabs/portfolio.css";
 import "./tabs/guard.css";
 import "./tabs/pool.css";
 import "./skin.css";
+import "./builder.css";
 import "./motion.css";
 
 const Build = lazy(() => import("./Build").then((m) => ({ default: m.Build })));

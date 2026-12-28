@@ -41,6 +41,21 @@ export function share(pcts: readonly number[], i: number, to: number): number[] 
   return out.map((v, k) => (k === i ? want : v + 1));
 }
 
+/**
+ * `share` for one that is moved in many small steps (dragged, or stepped by a button): each step is
+ * worked out from the shares as they were before the first, so that rounding does not pile up and
+ * going back brings the others back. Another stock, or a change made elsewhere, starts afresh.
+ */
+export function mover(): (key: string, pcts: readonly number[], i: number, to: number) => number[] {
+  let run = { key: "", from: [] as readonly number[], last: "" };
+  return (key, pcts, i, to) => {
+    if (run.key !== `${key} ${i}` || run.last !== pcts.join()) run = { key: `${key} ${i}`, from: pcts, last: "" };
+    const next = share(run.from, i, to);
+    run.last = next.join();
+    return next;
+  };
+}
+
 /** The shares with one more stock at the end. Equal ones stay equal; others make room in proportion. */
 export function add(pcts: readonly number[]): number[] {
   const n = pcts.length + 1;

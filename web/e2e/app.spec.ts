@@ -226,26 +226,39 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".card.ab")).toHaveCount(0);
   await expect(page.locator(".ticket .split > svg path:not(.ray)")).toHaveCount(3);
   // From a basket to one's own: its stocks in equal shares to begin with, beside everything else that
-  // can go in, on one screen. The shares keep adding up to the whole as one of them is changed, by its
-  // slider or by typing it. A visitor is asked to sign in to keep it.
+  // can go in, on one screen. The last one picked is on top of the glass. The shares keep adding up to
+  // the whole as one of them is changed: by typing it, by its plus, or by dragging its layer. A visitor
+  // is asked to sign in to keep it.
   await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click();
   await expect(page).toHaveURL(/#market\/PICK$/);
   const mixed = page.locator(".mb-pct input");
   const parted = async () => (await mixed.evaluateAll((all) => all.map((x) => (x as HTMLInputElement).value))).join(" ");
-  await expect.poll(parted).toBe("34 33 33");
+  await expect.poll(parted).toBe("33 33 34");
   await expect(page.locator(".mb-asset.on")).toHaveCount(3);
   await page.click('.mb-asset[data-sym="BTC"]');
   await expect.poll(parted).toBe("25 25 25 25");
-  await page.locator('.mb-row[data-sym="BTC"] input[type="range"]').focus();
-  for (let i = 0; i < 15; i++) await page.keyboard.press("ArrowLeft");
-  await expect.poll(parted).toBe("30 30 30 10");
-  await mixed.nth(3).fill("40");
-  await mixed.nth(3).press("Enter");
-  await expect.poll(parted).toBe("20 20 20 40");
-  await expect(page.locator(".mb-usd1")).toHaveText(["$20.00", "$20.00", "$20.00", "$40.00"]);
-  await expect(page.locator(".mb-week")).toHaveText(/^1W [+−]?\d+\.\d\d%$/, { timeout: 60_000 });
+  await expect(page.locator(".mb-row").first()).toHaveAttribute("data-sym", "BTC");
+  await mixed.first().focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("PageDown");
+  await expect.poll(parted).toBe("10 30 30 30");
+  await mixed.first().fill("40");
+  await mixed.first().press("Enter");
+  await expect.poll(parted).toBe("40 20 20 20");
+  await page.click('.mb-row[data-sym="BTC"] button[aria-label="More Bitcoin"]');
+  await expect(mixed.first()).toHaveValue("41");
+  await page.waitForTimeout(1500);
+  const layer = (await page.locator('.mb-row[data-sym="BTC"] .tk-row').boundingBox())!;
+  await page.mouse.move(layer.x + layer.width / 2, layer.y + layer.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(layer.x + layer.width / 2, layer.y + layer.height / 2 - 90, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Number(await mixed.first().inputValue())).toBeGreaterThan(50);
+  expect((await parted()).split(" ").reduce((a, s) => a + Number(s), 0)).toBe(100);
+  await page.click('button[aria-label="Make equal"]');
+  await expect.poll(parted).toBe("25 25 25 25");
+  await expect(page.locator(".mb-moved")).toHaveText(/^[+−]?\d+\.\d\d% 1M$/, { timeout: 60_000 });
   await expect(page.locator(".mb-foot .onboard .cta")).toBeVisible();
-  // Nothing on the page is past the screen: the two lists scroll, the page does not.
+  // Nothing on the page is past the screen: the list scrolls, the page does not.
   expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
   await page.goto("./#market/CLOUD3");
   await expect(page.locator("h1.mk-asset-name")).toHaveText("Cloud 3 · sCLOUD3");
@@ -290,25 +303,38 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.click('.mb-acts button:has-text("Clear")');
   await expect(page.locator(".mb-foot .cta")).toHaveText("Pick 2 or more");
   await expect(page.locator(".mb-foot .cta")).toBeDisabled();
+  await expect(page.locator(".tk > .demo-tag")).toHaveCount(0);
   await page.click('.mb-start button:has-text("Crypto world 6")');
   await expect(page.locator(".mb-row")).toHaveCount(6);
+  await expect(page.locator(".tk > .demo-tag")).toHaveText("Demo");
   await page.click('.mb-acts button:has-text("Clear")');
   const twelve = ["PLTR", "NVDA", "BTC", "AMD", "COIN", "NFLX", "ETH", "LLY", "JPM", "AAPL", "SOL", "XLM"];
   for (const s of twelve) await page.click(`.mb-asset[data-sym="${s}"]`);
-  await expect(page.locator(".mb-sum > b")).toHaveText("12 of 12");
+  await expect(page.locator(".mb-full")).toHaveText("Basket full · 12 of 12");
   await page.locator('.mb-asset[data-sym="COST"]').click({ force: true });
   await expect(page.locator(".mb-row")).toHaveCount(12);
   expect((await parted()).split(" ").reduce((a, s) => a + Number(s), 0)).toBe(100);
   await page.click('.mb-out[aria-label="Remove Stellar"]');
   await expect(page.locator(".mb-row")).toHaveCount(11);
-  await page.fill('input[aria-label="Search stocks and coins"]', "costco");
+  // Found by its name, by its name in Korean, half typed, in the other layout, or misspelt.
+  const find = page.locator('input[aria-label="Search stocks and coins"]');
+  for (const [typed, sym] of [["nvid", "NVDA"], ["엔비", "NVDA"], ["ㅂㅌㅋㅇ", "BTC"], ["dovmf", "AAPL"], ["palentir", "PLTR"]] as const) {
+    await find.fill(typed);
+    await expect(page.locator(".mb-asset").first()).toHaveAttribute("data-sym", sym);
+  }
+  await find.fill("nothing like it");
+  await expect(page.locator(".mb-none b")).toHaveText("No match for “nothing like it”");
+  await page.click('.mb-none button:has-text("Show all")');
+  await page.click('.mb-pills button:has-text("Coins")');
+  await expect(page.locator(".mb-asset")).toHaveCount(12);
+  await find.fill("costco");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".mb-row").last()).toHaveAttribute("data-sym", "COST");
+  await expect(page.locator(".mb-row").first()).toHaveAttribute("data-sym", "COST");
   await page.click('.mb-out[aria-label="Remove Costco"]');
   // And from a stock's own page.
   await page.goto("./#market/COST");
   await page.click('.to-basket:has-text("Add to my basket")', { timeout: 30_000 });
-  await expect(page.locator(".mb-row").last()).toHaveAttribute("data-sym", "COST");
+  await expect(page.locator(".mb-row").first()).toHaveAttribute("data-sym", "COST");
 
   await tab(page, "Prices");
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
@@ -546,7 +572,7 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
   // Made and bought from one button: its name, its shares and how much are all on the page.
   await page.locator(".mb-name input").fill("By passkey");
   await page.locator('input[aria-label="Dollars to put in now"]').fill("25");
-  await expect(page.locator(".mb-foot .cta")).toHaveText("Create and buy $25");
+  await expect(page.locator(".mb-foot .cta")).toHaveText("Buy");
   await page.click(".mb-foot .cta");
   if (!(await tooDear(page, page.locator(".toast", { hasText: "Created" }), "a basket of one's own", 120_000))) {
     await expect(page.locator("h1.mk-asset-name")).toHaveText("By passkey", { timeout: 30_000 });
@@ -804,7 +830,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await page.click('.mb-asset[data-sym="PLTR"]');
   await page.click('.mb-asset[data-sym="BTC"]');
   await page.locator(".mb-name input").fill("Three clouds");
-  await page.click('.mb-usd button:has-text("Later")');
+  await page.locator('input[aria-label="Dollars to put in now"]').fill("0");
   await page.click(".mb-foot .cta");
   if (await tooDear(page, page.locator(".toast", { hasText: "Created" }), "a basket of one's own", 120_000)) return;
   await expect(page.locator("h1.mk-asset-name")).toHaveText("Three clouds", { timeout: 30_000 });

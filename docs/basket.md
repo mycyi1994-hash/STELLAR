@@ -18,7 +18,9 @@ sMAG7, sCLOUD3 and sAI4 are ours: a vault each, equal weights. `contracts/basket
 
 ## In the app
 
-- **One screen makes it** (`#market/PICK`, `web/src/builder.tsx`): everything a basket can hold on one side, with a filter and a search, and what is in it on the other, a row each with a slider, a box to type the exact share and the dollars it comes to. The page itself does not scroll, on a desktop or a phone, so twelve rows, the amount and the button are in sight together. On a phone the second side is a sheet over the first.
+- **One screen makes it** (`#market/PICK`, `web/src/builder.tsx`): everything a basket can hold on the left, and on the right what is in it. Each pick stands in a line and flows through a pipe into one glass, where its layer is as deep as its share (`web/src/tank.tsx`, painted by `web/src/tankDraw.ts`). A share is changed on the drawing: drag the layer, press its minus or plus, or type over the figure. A layer too thin to be read is drawn a little deeper than its share (`web/src/tankModel.ts`); its figure is exact. The page itself does not scroll, on a desktop or a phone, with twelve in the glass.
+- **The search takes what one types** (`web/src/find.ts`): a ticker, a name, its name in Korean, half a word, the first consonants of a Korean name, a word typed in the other keyboard layout, and a misspelt one, in that order. The arrows walk the list and Enter picks. It is tested on every token offered and timed on a thousand (`web/tests/find.test.mjs`).
+- **It is still for whoever asks for less motion**: the system's setting, or Pause at the foot of the other pages, puts every layer where it belongs at once.
 - **The shares always add up to 100%** (`web/src/mix.ts`): changing one takes from the others in proportion and never empties one. A new basket is saved and bought in two signatures.
 - **It starts from anywhere.** "Customize" on any basket brings that basket's stocks and coins, a stock's or a coin's page puts that one in, and an empty builder offers six ready-made ones.
 - **What is being made is this device's** (`web/src/draft.ts`): it is still there after a reload and after signing in.
