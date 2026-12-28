@@ -233,8 +233,8 @@ export function Chart(p: {
       if (q.v < lo) lo = q.v;
       if (q.v > hiV) hiV = q.v;
     }
-    // Room for the range's two lines, as far as the price's own line keeps a sixth of the height.
-    if (from !== undefined && to !== undefined && hiV > lo) { const all = hiV - lo; [lo, hiV] = [Math.min(lo, Math.max(from, lo - all * 2.5)), Math.max(hiV, Math.min(to, hiV + all * 2.5))]; }
+    // Room for the range's two lines, as far as the price's own line keeps a tenth of the height.
+    if (from !== undefined && to !== undefined && hiV > lo) { const all = hiV - lo; [lo, hiV] = [Math.min(lo, Math.max(from, lo - all * 4.5)), Math.max(hiV, Math.min(to, hiV + all * 4.5))]; }
     if (hline !== undefined) hiV = Math.max(hiV, hline * 1.15);
     const span = hiV - lo || hiV * 0.001 || 1;
     if (!floor) lo -= span * 0.08;
