@@ -6,7 +6,7 @@
 // the foot of the page (kept in localStorage). Looping motion is paused where it stands (motion.css).
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { Pause, Play } from "lucide-react";
-import { Logo, tint } from "./viz";
+import { tint } from "./viz";
 
 const KEY = "orbit7-still";
 const root = document.documentElement;
@@ -31,22 +31,19 @@ export function MotionToggle() {
 const SEVEN = ["AAPL", "MSFT", "NVDA", "AMZN", "META", "TSLA", "GOOGL"];
 const ring = (rx: number, ry: number) => `M${-rx},0A${rx},${ry} 0 1 1 ${rx},0A${rx},${ry} 0 1 1 ${-rx},0`;
 
-/** Seven orbits, one a stock: lights in that stock's colour run along each. With `logos` (the front
- * page), the stock's own mark leads them. Decoration: hidden from readers, and nothing can be pressed. */
-export function OrbitField({ logos = false }: { logos?: boolean }) {
+/** Seven orbits, one a stock: lights in that stock's colour run along each. `home`: the front page's, nearer together. Decoration: hidden from readers, and nothing can be pressed. */
+export function OrbitField({ home = false }: { home?: boolean }) {
   const rings = SEVEN.map((s, i) => {
-    const rx = (logos ? 330 : 300) + i * (logos ? 82 : 150);
-    return { s, i, rx, ry: rx * (logos ? 0.52 : 0.4), dur: 26 + i * 7 };
+    const rx = (home ? 330 : 300) + i * (home ? 82 : 150);
+    return { s, i, rx, ry: rx * (home ? 0.52 : 0.4), dur: 26 + i * 7 };
   });
   return (
-    <div className={"of" + (logos ? " of-home" : "")} aria-hidden>
+    <div className={"of" + (home ? " of-home" : "")} aria-hidden>
       <div className="of-sys">
         <svg>{rings.map((r) => <path key={r.s} d={ring(r.rx, r.ry)} pathLength={1} style={{ animationDelay: `${r.i * 0.1}s` }} />)}</svg>
         {rings.map((r) => [0, 1, 2].map((k) => (
-          <i key={r.s + k} className={logos && k === 0 ? "of-logo" : "of-light"}
-            style={{ offsetPath: `path("${ring(r.rx, r.ry)}")`, color: tint(r.s), animationDuration: `${r.dur}s`, animationDelay: `${-(r.dur * (k / 3 + r.i * 0.137)).toFixed(2)}s` } as CSSProperties}>
-            {logos && k === 0 && <Logo sym={r.s} size={34} />}
-          </i>
+          <i key={r.s + k} className="of-light"
+            style={{ offsetPath: `path("${ring(r.rx, r.ry)}")`, color: tint(r.s), animationDuration: `${r.dur}s`, animationDelay: `${-(r.dur * (k / 3 + r.i * 0.137)).toFixed(2)}s` } as CSSProperties} />
         )))}
       </div>
     </div>

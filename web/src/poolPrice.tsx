@@ -1,5 +1,5 @@
 // A pool's token over time, over the grid one stacks liquidity on: the token's own recorded price,
-// ending at its vault's price now, with the range chosen on the grid as a band across it. So one sees
+// ending at its vault's price now, with the range chosen on the grid as two lines across it. So one sees
 // how often the price has been where the liquidity would sit.
 import { useMemo, useState } from "react";
 import { holdKind } from "./chartTime";

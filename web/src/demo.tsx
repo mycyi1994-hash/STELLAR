@@ -14,7 +14,7 @@ import { Tick } from "./motion";
 import type { MyMix } from "./mine";
 import { MAIN_KEY } from "./pools";
 import { BASKETS, DEMO, OFFERED, type Product, demoFor, isCoin, kindOf } from "./products";
-import { Badge, Few, Logo, Mix, type Pt, Spark } from "./viz";
+import { Badge, Four, Logo, Mix, type Pt, Spark } from "./viz";
 
 const change = (pts: Pt[]) => (pts.length > 1 && pts[0].v > 0 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null);
 /** A large figure in three or four digits: 1.0B, 58.3K. */
@@ -170,7 +170,7 @@ function Tile({ t, m, own, hist, now, go }: { t: Token; m: Market | null; /** Th
   const chg = change(pts);
   return (
     <button ref={ref} data-sym={t.key || MAIN_KEY} className="at-tile" onClick={go} aria-label={`${nameOf(t)}${price ? `, ${priceText(price)}` : ""}${t.demo ? ", demo" : ""}`}>
-      <span className={"at-ico" + (basket && t.key ? " many" : "")}>{!t.key ? <img alt="" width={36} height={36} src="./smag7.svg" /> : basket ? <Few syms={t.components} size={24} /> : <Logo sym={t.key} size={36} />}</span>
+      <span className="at-ico">{!t.key ? <img alt="" width={36} height={36} src="./smag7.svg" /> : basket ? <Four syms={t.components} size={36} /> : <Logo sym={t.key} size={36} />}</span>
       <span className="at-who"><b>{nameOf(t)}</b>{t.demo && <i className="demo-tag">Demo</i>}</span>
       <Spark pts={pts} sessions={more ? [] : hist?.sessions} hold={null} up={(chg ?? 0) >= 0} h={28} />
       <span className="at-px"><b>{price !== null ? <Tick v={Math.round(price * 10_000)}>{priceText(price)}</Tick> : <span className="sk" />}</b>{chg === null ? <small aria-hidden>&nbsp;</small> : <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}</span>

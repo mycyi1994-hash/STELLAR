@@ -6,9 +6,11 @@
 .gl .gl-mark { position: absolute; left: calc(var(--mx) - var(--mark) / 2); top: calc(var(--mark) / -2); width: var(--mark); height: var(--mark); }
 .gl .gl-coin { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px var(--b), 0 6px 16px -6px #0006; pointer-events: auto; animation: gl-in .42s cubic-bezier(.3, 1.5, .5, 1) backwards; }
 .gl :is(a, button).gl-coin { cursor: pointer; }
-.gl .gl-coin > * { display: grid; place-items: center; width: 100% !important; height: 100% !important; border-radius: 50%; }
-.gl .gl-coin .logo { box-shadow: none; } .gl .gl-coin .logo:not(.tick) { background: #fff; }
-.gl .gl-row { position: absolute; left: var(--x); top: calc(var(--h, 40px) / -2); display: flex; align-items: center; gap: 12px; width: var(--w); height: var(--h, 40px); min-height: 0; margin: 0; padding: 0 26px 0 9%; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; font: inherit; text-align: left; text-decoration: none; text-shadow: 0 1px 3px #0004; font-variant-numeric: tabular-nums; pointer-events: auto; will-change: transform; animation: gl-text .4s ease-out .5s backwards; }
+.gl .gl-coin > :not(.four) { display: grid; place-items: center; width: 100% !important; height: 100% !important; border-radius: 50%; }
+.gl .gl-coin .logo { box-shadow: none; } .gl .gl-coin > .logo:not(.tick) { background: #fff; }
+.gl .gl-coin > .four { width: 100% !important; height: 100% !important; }
+.gl .gl-row { position: absolute; left: var(--x); top: calc(var(--h, 40px) / -2); display: flex; align-items: center; gap: 12px; width: var(--w); height: var(--h, 40px); min-height: 0; margin: 0; padding: 0 26px 0 9%; border: 0; border-radius: 0; background: none; box-shadow: none; color: #fff; font: inherit; text-align: left; text-decoration: none; text-shadow: 0 1px 3px #0004; font-variant-numeric: tabular-nums; pointer-events: auto; will-change: transform; animation: gl-text .4s ease-out .35s backwards; }
+.gl[data-start="rise"] .gl-row { animation-duration: .15s; animation-delay: 0s; } .gl[data-start="stand"] :is(.gl-row, .gl-coin) { animation: none; }
 .gl :is(a, button).gl-row { cursor: pointer; transition: background .18s; }
 @media (hover: hover) { .gl :is(a, button).gl-row:hover { background: linear-gradient(90deg, #fff0, #ffffff24 20%, #ffffff24 80%, #fff0); } }
 .gl .gl-row:focus-visible { outline: 3px solid #fff; outline-offset: -5px; border-radius: 16px; }

@@ -9,7 +9,8 @@ import { moving } from "./motion";
 
 export type Layer = { sym: string; /** Its height in pixels. */ h: number; /** Where its mark stands. */ y: number; color: string };
 export type Size = { w: number; h: number; /** The glass: its left edge, width and height, and the air left at the top. */ x: number; tw: number; th: number; air: number; /** The marks: their centre and their radius. */ mx: number; mr: number };
-type Live = { sym: string; color: string; s: number; v: number; to: number; my: number; mv: number; mto: number; pipe: number; wait: number; pouring: boolean; out: number; gone: boolean; row?: HTMLElement; mark?: HTMLElement };
+export type Start = "pour" | "rise" | "stand";
+type Live = { sym: string; color: string; s: number; v: number; to: number; my: number; mv: number; mto: number; pipe: number; wait: number; pouring: boolean; out: number; gone: boolean; /** Drains as another is poured in its place, so that the glass stays full. */ swap?: boolean; row?: HTMLElement; mark?: HTMLElement };
 type Drop = { x: number; y: number; vx: number; vy: number; r: number; c: string; life: number };
 
 const STEP = 1 / 120;
@@ -43,7 +44,8 @@ export class Tank {
   private near = true;
   private sight: IntersectionObserver;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  /** `start`: how what is there first comes in. Poured one after another, risen all together, or standing. */
+  constructor(private canvas: HTMLCanvasElement, private start: Start = "pour") {
     this.g = canvas.getContext("2d")!;
     // The theme and the pause button are both attributes of the page.
     this.watch = new MutationObserver(() => this.wake());
@@ -73,18 +75,25 @@ export class Tank {
   set(next: Layer[]) {
     const old = new Map(this.all.filter((l) => !l.gone).map((l) => [l.sym, l]));
     const want = new Map(next.map((l) => [l.sym, l]));
+    const first = this.start !== "pour" && !this.all.length;
     let fresh = 0;
+    // One filling for another goes quicker than a filling into an empty glass.
+    const beat = this.all.some((l) => !l.gone && !want.has(l.sym)) ? 0.07 : 0.13;
     const now: Live[] = next.map((l) => {
       const was = old.get(l.sym);
       if (was) { was.to = l.h; was.mto = l.y; was.color = l.color; return was; }
       // Several at once come in one after another.
-      return { sym: l.sym, color: l.color, s: 0, v: 0, to: l.h, my: l.y, mv: 0, mto: l.y, pipe: 0, wait: fresh++ * 0.13, pouring: true, out: 0, gone: false };
+      return { sym: l.sym, color: l.color, s: !first ? 0 : this.start === "rise" ? l.h * 0.4 : l.h, v: 0, to: l.h, my: l.y, mv: 0, mto: l.y, pipe: first ? 1 : 0, wait: first ? 0 : fresh++ * beat, pouring: !first, out: first ? 1 : 0, gone: false };
     });
+    if (first && this.start === "rise") this.rough = 1.2;
+    // Those that leave as others come drain at the pace of the pouring: the glass is never seen empty.
+    const leaving = this.all.filter((l) => !l.gone && !want.has(l.sym)).length;
+    let left = 0;
     // One that left goes on standing where it stood, over the one that was beneath it, until it is dry.
     const out: Live[] = [...now];
     this.all.forEach((l, i) => {
       if (!l.gone && want.has(l.sym)) return;
-      if (!l.gone) { l.gone = true; l.to = 0; l.pouring = false; l.row = l.mark = undefined; this.push(-26); }
+      if (!l.gone) { l.gone = true; l.to = 0; l.pouring = false; l.row = l.mark = undefined; if (fresh) { l.swap = true; l.wait = 0.38 + (left++ * beat * (fresh - 1)) / Math.max(1, leaving - 1); } else { l.wait = 0; this.push(-26); } }
       const under = this.all.slice(0, i).reverse().find((x) => out.includes(x));
       out.splice(under ? out.indexOf(under) + 1 : 0, 0, l);
     });
@@ -128,12 +137,12 @@ export class Tank {
   private move(dt: number): boolean {
     let busy = this.rough > 0.03 || this.drops.length > 0 || this.stir > 0;
     for (const l of this.all) {
-      if (l.wait > 0) { l.wait -= dt; busy = true; continue; }
+      if (l.wait > 0) { l.wait -= dt; busy = true; if (!l.gone) continue; }
       l.pipe = l.gone ? Math.max(0, l.pipe - dt / 0.45) : Math.min(1, l.pipe + dt / 0.38);
       l.mv += ((l.mto - l.my) * 190 - l.mv * 25) * dt; l.my += l.mv * dt;
-      if (l.pipe < 1 && !l.gone) { busy = true; continue; }
+      if (l.gone ? l.wait > 0 : l.pipe < 1) { busy = true; continue; }
       // Poured in slowly, drained quickly, and under a finger at once.
-      const k = l.sym === this.held ? 420 : l.pouring ? 34 : l.gone ? 60 : 88;
+      const k = l.sym === this.held ? 420 : l.pouring || l.swap ? 34 : l.gone ? 60 : 88;
       l.v += ((l.to - l.s) * k - l.v * 2 * Math.sqrt(k) * (l.pouring || l.gone ? 1 : 0.62)) * dt;
       l.s = Math.max(0, l.s + l.v * dt);
       if (l.pouring && l.s > l.to * 0.965) { l.pouring = false; this.leaning += 12; }
@@ -156,7 +165,7 @@ export class Tank {
     return Math.sin(x / 72 + this.t * (0.9 + (i % 3) * 0.25) + i * 1.7) * a + Math.sin(x / 31 - this.t * (1.1 + this.rough) + i) * a * 0.35 + (x / this.size.tw - 0.5) * this.lean * 2;
   }
 
-  private paint() {
+  paint() {
     const { w, h, x: X, tw: TW, th: TH, mx, mr } = this.size, g = this.g;
     if (!TH) return;
     g.clearRect(0, 0, w, h);
@@ -178,7 +187,7 @@ export class Tank {
     const thick = (l: Live) => { const full = Math.max(mr > 16 ? 7 : 5, Math.min(widest, Math.max(l.s, l.to) * 0.3)); return (Math.min(full, pour) + Math.max(0, full - pour) * (l.gone ? 1 : smooth(l.out))) * smooth(l.pipe * 1.4); };
     const mouth = pour / 2 + 7;
     for (const { l, mid } of at) {
-      if (l.wait > 0 || l.pipe <= 0) continue;
+      if ((l.wait > 0 && !l.gone) || l.pipe <= 0) continue;
       const wide = thick(l), x0 = mx, x1 = X + 6, y1 = mouth + (mid - mouth) * (l.gone ? 1 : smooth(l.out)), m = (x0 + x1) / 2;
       const [cx, cy] = l.pipe < 1 && !l.gone ? along(x0, l.my, x1, y1, smooth(l.pipe)) : [x1, y1];
       const line = (dy: number) => { g.beginPath(); g.moveTo(x0, l.my + dy); if (l.pipe < 1 && !l.gone) { for (let k = 1; k <= 14; k++) { const [px, py] = along(x0, l.my + dy, x1, y1 + dy, (smooth(l.pipe) * k) / 14); g.lineTo(px, py); } } else g.bezierCurveTo(m, l.my + dy, m, y1 + dy, x1, y1 + dy); g.stroke(); };

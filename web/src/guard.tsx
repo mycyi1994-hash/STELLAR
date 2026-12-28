@@ -65,7 +65,7 @@ function PriceHeads({ price, check }: { price?: number; check?: number }) {
 function GuardHead() {
   return (
     <header className="gd-head">
-      <h1>Price guard</h1>
+      <h1>Prices</h1>
     </header>
   );
 }
@@ -128,7 +128,7 @@ function ForgeCard() {
 function ProofHead() {
   return (
     <header className="gd-head">
-      <a className="gd-back" href="#guard" aria-label="Back to Price guard"><ArrowLeft size={18} aria-hidden /></a>
+      <a className="gd-back" href="#guard" aria-label="Back to Prices"><ArrowLeft size={18} aria-hidden /></a>
       <h1>Check it yourself</h1>
     </header>
   );

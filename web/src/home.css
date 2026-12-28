@@ -28,7 +28,7 @@
 @media (min-width: 1340px) { .home-rails { display: block; position: absolute; inset: 0 calc(50% - 628px); border-inline: 1px solid var(--rule); pointer-events: none; } }
 
 /* ---------- buttons ---------- */
-.home-cta, .home-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 47px; padding: 0 20px; border-radius: 10px; font-size: 14px; font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; cursor: pointer;
+.home-cta, .home-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; font-size: 14px; font-weight: 600; line-height: 1; text-decoration: none; white-space: nowrap; cursor: pointer;
   transition: transform .18s, background-color .18s, border-color .18s, box-shadow .18s; }
 .home-cta { color: #fff; background: var(--brand); border: 0; box-shadow: 0 8px 24px -6px color-mix(in srgb, var(--brand) 55%, transparent); }
 .home-cta:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--brand) 90%, #000); }

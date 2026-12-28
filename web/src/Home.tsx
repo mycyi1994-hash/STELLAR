@@ -31,7 +31,7 @@ export default function Home() {
   return (
     <div className="home">
       <div className="home-bg" aria-hidden />
-      <OrbitField logos />
+      <OrbitField home />
       <div className="home-rails" aria-hidden />
       <header className="home-top">
         <a className="brand" href="./" aria-label="Orbit7 home">

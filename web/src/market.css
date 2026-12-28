@@ -223,11 +223,7 @@
 .starter-funds { display: flex; align-items: center; gap: 14px; border-block: 1px solid var(--line); padding: 19px 0; color: var(--yellow); }
 .starter-funds span { display: grid; color: var(--muted); gap: 4px; font-size: 13px; }
 .starter-funds b { font-size: 23px; color: var(--text); letter-spacing: -.02em; }
-.account-art { display: grid; justify-items: center; gap: 28px; }
-.account-art .orbit { width: min(100%,366px); }
-.account-art small { color: var(--muted); font-size: 13px; }
-.account-art .core b { color: var(--text); }
-.account-art .core { gap: 7px; }
+.account-art { min-width: 0; height: 440px; }
 .portfolio-grid .borrow .warn { white-space: normal; height: auto; padding: 8px 10px; line-height: 1.45; }
 .portfolio-grid .worth-num .muted { font-size: 15px; }
 .app .portfolio-grid > .side { position: static; }
@@ -259,13 +255,10 @@
 }
 @media (max-width: 720px) {
   .welcome-account { grid-template-columns: minmax(0,1fr); padding: 22px; gap: 28px; }
-  .account-art .orbit { width: min(250px,100%); }
-  .account-art { gap: 14px; }
-  .account-art .core img { width: 35px; }
+  .account-art { height: 340px; }
   .account-copy h1 { font-size: 28px; }
   .account-copy p { font-size: 14px; }
   .account-copy .onboard { padding: 14px 0; gap: 14px; }
-  .account-art small { font-size: 13px; }
   .guard-tab .hero-word > b { font-size: 28px; }
   .guard-reason { font-size: 14px; }
 }
@@ -314,8 +307,6 @@
   .app .panel .seg button, .app .panel .presets button, .app .mk-ranges button { min-height: 40px; }
   .app .panel .cta { min-height: 48px; }
 
-  .app .account-art small { font-size: 13px; text-align: center; }
-  .app .account-art { gap: 10px; }
   .app .welcome-account { margin-top: 0; gap: 18px; }
   .app .account-copy .onboard { padding: 12px 0 4px; }
   .app .starter-funds { padding: 12px 0; }

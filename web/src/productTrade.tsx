@@ -74,38 +74,52 @@ async function onProductsPool(address: string): Promise<{ posted: Map<string, bi
   return { posted, debt };
 }
 
-/** What `address` holds of every product, read every thirty seconds: the tokens in the wallet and
- * on Blend, their worth in dollars (7 decimals) at each vault's price now, and what is owed against
- * them. Null until the first read is in. */
+/** What `address` holds of every product now: the tokens in the wallet and on Blend, their worth in
+ * dollars (7 decimals) at each vault's price now, and what is owed against them. */
+async function readProductHoldings(address: string): Promise<ProductHoldings> {
+  // A Blend read that fails leaves the posted tokens out rather than hold up the wallet's.
+  const pool = onProductsPool(address).catch(() => ({ posted: new Map<string, bigint>(), debt: 0n }));
+  const demo = demoHoldings(address).catch((e) => { console.warn("demo balances read failed:", explainError(e)); return []; });
+  const vaults: { p: Product; value: bigint }[] = [];
+  const bins: ProductHoldings["bins"] = [];
+  const rows = await Promise.all(PRODUCTS.map(async (p) => {
+    const v = await reader(p.vault);
+    const [blend, bal, lp, held] = await Promise.all([pool, v.balance({ id: address }), v.lp_value({ who: address }), binHoldings(address, p.vault).catch(() => undefined)]);
+    const posted = blend.posted.get(p.vault) ?? 0n;
+    if ((lp.result as bigint) > 0n) vaults.push({ p, value: lp.result as bigint });
+    const shares: bigint = bal.result + posted;
+    const inPool = !!held && (held.x > 0n || held.y > 0n);
+    if (shares === 0n && !inPool) return null;
+    const nav: bigint = (await v.nav_info()).result.nav;
+    if (inPool) bins.push({ p, ...held, value: (held.x * nav) / 100_000_000n + held.y });
+    if (shares === 0n) return null;
+    return { p, shares, posted, value: (shares * nav) / 100_000_000n };
+  }));
+  vaults.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
+  bins.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
+  return { rows: [...rows.filter((r): r is ProductHolding => !!r), ...(await demo)], debt: (await pool).debt, vaults, bins };
+}
+
+/** A read begun before the page that shows it is there (the market's own read comes first). */
+let early: { address: string; at: number; all: Promise<ProductHoldings> } | null = null;
+export function readAhead(address: string) {
+  if (early?.address === address && Date.now() - early.at < 10_000) return;
+  early = { address, at: Date.now(), all: readProductHoldings(address) };
+  early.all.catch(() => { early = null; });
+}
+
+/** The same, read every thirty seconds. Null until the first read is in. */
 export function useProductHoldings(address: string | undefined): ProductHoldings | null {
   const [got, setGot] = useState<{ address: string; all: ProductHoldings } | null>(null);
   useEffect(() => {
     if (!address) return;
     let live = true;
     const load = async () => {
+      const ahead = early;
+      early = null;
       try {
-        // A Blend read that fails leaves the posted tokens out rather than hold up the wallet's.
-        const blend = await onProductsPool(address).catch(() => ({ posted: new Map<string, bigint>(), debt: 0n }));
-        const demo = demoHoldings(address).catch((e) => { console.warn("demo balances read failed:", explainError(e)); return []; });
-        const vaults: { p: Product; value: bigint }[] = [];
-        const bins: ProductHoldings["bins"] = [];
-        const rows = await Promise.all(PRODUCTS.map(async (p) => {
-          const v = await reader(p.vault);
-          const posted = blend.posted.get(p.vault) ?? 0n;
-          const [bal, lp, held] = await Promise.all([v.balance({ id: address }), v.lp_value({ who: address }), binHoldings(address, p.vault).catch(() => undefined)]);
-          if ((lp.result as bigint) > 0n) vaults.push({ p, value: lp.result as bigint });
-          const shares: bigint = bal.result + posted;
-          const inPool = !!held && (held.x > 0n || held.y > 0n);
-          if (shares === 0n && !inPool) return null;
-          const nav: bigint = (await v.nav_info()).result.nav;
-          if (inPool) bins.push({ p, ...held, value: (held.x * nav) / 100_000_000n + held.y });
-          if (shares === 0n) return null;
-          return { p, shares, posted, value: (shares * nav) / 100_000_000n };
-        }));
-        vaults.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
-        bins.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
-        const more = await demo;
-        if (live) setGot({ address, all: { rows: [...rows.filter((r): r is ProductHolding => !!r), ...more], debt: blend.debt, vaults, bins } });
+        const all = await (ahead?.address === address && Date.now() - ahead.at < 10_000 ? ahead.all : readProductHoldings(address));
+        if (live) setGot({ address, all });
       } catch (e) {
         console.warn("product balances read failed, keeping the last ones:", explainError(e));
       }

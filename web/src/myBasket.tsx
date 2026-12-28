@@ -16,7 +16,7 @@ import { least } from "./mix";
 import { useMixLine } from "./mixLine";
 import { demoFor } from "./products";
 import { cleanAmount, grouped } from "./trade";
-import { Chart, Logo, Logos, Mix, Pt, Split, TimeScale } from "./viz";
+import { Chart, Four, Logo, Mix, Pt, Split, TimeScale } from "./viz";
 
 const NAME_MAX = 32;
 const BUY_PRESETS = [25, 50, 100, 250];
@@ -120,7 +120,7 @@ export function MyBasket(p: {
       <div className="mk-main">
         <section className="mk-hero" aria-label="Performance">
           <div className="mk-id asset-detail">
-            {parts.length > 0 && <Logos syms={parts.map((c) => c.symbol)} size={44} />}
+            {parts.length > 0 && <Four syms={parts.map((c) => c.symbol)} size={44} />}
             {renaming !== null ? (
               <form className="mx-rename" onSubmit={(e) => { e.preventDefault(); void rename(); }}>
                 <input autoFocus value={renaming} maxLength={NAME_MAX} onChange={(e) => setRenaming(e.target.value)} aria-label="Basket name" disabled={busy} />
@@ -215,7 +215,7 @@ function MixTicket({ me, mix, held, worth, cash, busy, act, closed }: {
     <section className="card trade panel ticket" aria-label={`Trade ${mix.name}`}>
       <div className="trade-actions">
         <div className="trade-context">
-          <div className="trade-name"><Logos syms={parts.map((c) => c.symbol)} size={30} /> {mix.name}</div>
+          <div className="trade-name"><Four syms={parts.map((c) => c.symbol)} size={30} /> {mix.name}</div>
           <small>{held ? usd7(worth) : "—"}</small>
         </div>
         <div className="seg" role="tablist" aria-label="Order side">

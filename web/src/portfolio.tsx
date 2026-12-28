@@ -5,22 +5,22 @@ import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
-import { ActivityLog, CASH_LEND, Holdings, Loan, Market, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
+import { ActivityLog, CASH_LEND, Holdings, Loan, Market, NAMES, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
 import { Toast, age, nyTime, short, rangePoints, useNarrow, type History } from "./lib";
 import { Avatar, Head } from "./ui";
 import { Tick } from "./motion";
-import { Badge, Qr } from "./viz";
-import { Orbit } from "./Orbit";
-import { LAUNCH, gapLimit } from "./lib";
+import { Badge, Logo, Qr, centsBy, fluid } from "./viz";
+import { gapLimit } from "./lib";
+import { Glass } from "./glass";
 import { isClosed, marketNotice } from "./marketStatus";
 import { type Backing, Borrow, onBlend } from "./borrow";
-import { useBasketMarkets, useProductHoldings } from "./productTrade";
+import { readAhead, useBasketMarkets, useProductHoldings } from "./productTrade";
 import { useDemoMarkets, useWeekMoves } from "./demoReads";
 import { useMyMix } from "./mine";
 import { AutoPlans, useAutoPlans } from "./autoBuy";
 import { useLent } from "./lend";
 import { PfBack, PfGlass, positionsOf } from "./pfGlass";
-import { moved } from "./positions";
+import { type Position, moved, pack, unpack } from "./positions";
 import { NEW_SHAPE, Row, Shape, bundle, byDay, nyClock, parseShape, pnl, tenths, trades, worth } from "./portfolioModel";
 
 const P8 = 100_000_000n;
@@ -28,6 +28,9 @@ const P8 = 100_000_000n;
 const DUST = 100_000n;
 
 export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNode }) {
+  const narrow = useNarrow("(max-width: 600px)");
+  const dark = document.documentElement.dataset.theme !== "light";
+  const whole = centsBy(100n, m.components.map((c) => c.weight_bps));
   return (
     <section className="welcome-account">
       <div className="account-copy">
@@ -41,8 +44,8 @@ export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNo
         </div>
       </div>
       <div className="account-art">
-        <Orbit nav={m.nav.nav} launch={LAUNCH} components={m.components} maxGap={gapLimit()} live={m.nav.live}
-          center={<><img src="./smag7.svg" width="48" alt="" /><b>sMAG7</b></>} />
+        <Glass label="In Magnificent 7" alive={0.4} fit={narrow ? { x: 74, mark: 40, floor: 30, f: 20, air: 22 } : { x: 120, mark: 46, floor: 34, f: 24, air: 26 }}
+          layers={m.components.map((c, i) => ({ id: c.symbol, share: c.weight_bps, color: fluid(c.symbol, dark), mark: <Logo sym={c.symbol} size={46} />, name: <b>{NAMES[c.symbol] ?? c.symbol}</b>, end: <span className="gl-end">{`${whole[i]}%`}</span>, label: `${NAMES[c.symbol] ?? c.symbol} ${whole[i]}%` }))} />
       </div>
     </section>
   );
@@ -71,6 +74,11 @@ function remember(addr: string, s: Saved) {
   } catch {
     /* private window or blocked storage: the page still works, it just forgets */
   }
+}
+/** What the glass held when last read here: it stands on the page while it is read again. */
+const glassOf = (addr: string) => `orbit7.pf.glass.${addr}`;
+function recallGlass(addr: string | null): Position[] | null {
+  try { const a = addr ?? localStorage.getItem(LAST); return a ? unpack(localStorage.getItem(glassOf(a))) : null; } catch { return null; }
 }
 const lastAddr = () => {
   try {
@@ -173,7 +181,7 @@ export function Portfolio(p: {
   const postedRows = rows.filter((x) => x.posted > 0n);
   const plans = useAutoPlans(me.address);
   // The page is painted once, when everything that shapes it has been read: the loans, the tokens of
-  // the other vaults, the baskets held, the basket of one's own, what is lent and the standing
+  // the other vaults, the basket of one's own, what is lent and the standing
   // orders. A card that arrived after the others pushed them down under the reader's eyes. A read
   // that has not answered in six seconds is not waited for: its cards come when it does.
   const [late, setLate] = useState(false);
@@ -182,7 +190,7 @@ export function Portfolio(p: {
     const t = setTimeout(() => setLate(true), 6_000);
     return () => clearTimeout(t);
   }, [me.address]);
-  const settled = late || (known && cash.known && others !== null && mix !== undefined && plans !== undefined && (!CASH_LEND || lent !== undefined) && basketRows.every((x) => (x.p.demo ? demoBaskets : baskets)[x.p.key]));
+  const settled = late || (known && cash.known && others !== null && mix !== undefined && plans !== undefined && (!CASH_LEND || lent !== undefined));
   const w = h && !waitBlend && settled ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), cash.loan?.debt ?? others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n, cash.loan?.collateral ?? 0n, (others?.bins ?? []).reduce((a, v) => a + v.value, 0n)) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;
@@ -224,13 +232,17 @@ export function Portfolio(p: {
     return typeof v === "number" ? [[c.symbol, v]] : [];
   });
 
-  if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} since={since} />;
-
-  const all = positionsOf({
+  const all = !h || !w ? [] : positionsOf({
     cash: h.usd, blendUsd: (known && loan?.cash) || 0n, order: h.order ? { buy: h.order.buy, usd: h.order.buy ? h.order.amount : (h.order.amount * nav) / P8 } : null,
     seven: { usd: (w.shares * nav) / P8, m }, others, mix, markets: { ...baskets, ...demoBaskets },
     lent: lent?.mine ?? 0n, vault: h.lpValue, bins: h.bins ? (h.bins.x * nav) / P8 + h.bins.y : 0n, moves: { ...copied, ...Object.fromEntries(recorded) },
   }).filter((x) => x.usd >= DUST);
+  const packed = !h || !w ? "" : pack(all);
+  const [standing] = useState(() => recallGlass(me.address) !== null);
+  useEffect(() => { if (packed) try { localStorage.setItem(glassOf(me.address), packed); } catch { /* storage off */ } }, [me.address, packed]);
+
+  if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} glass={recallGlass(me.address)} since={since} />;
+
   return (
     <div className="grid portfolio-grid">
       <PageHead />
@@ -242,7 +254,7 @@ export function Portfolio(p: {
             <PfBack all={all} path={path} go={go} made={r?.pl} />
           </div>
           <Actions me={me} h={h} trade label={holds || h.order ? "Trade" : "Buy"} onTrade={onTrade} refresh={refresh} toast={toast} onDone={reloadLog} />
-          {all.length > 0 && <PfGlass all={all} narrow={narrow} path={path} go={go} />}
+          {all.length > 0 && <PfGlass all={all} narrow={narrow} path={path} go={go} standing={standing} />}
         </div>
 
         <div className="card acts-card">
@@ -666,10 +678,17 @@ function useWaitNote(since: number, slow: boolean) {
   return slow || late ? "Stellar testnet is slow · still trying" : talk ? "Connecting to Stellar testnet…" : null;
 }
 
-function Loading({ shape, acts, known = true, last = null, since = 0, slow = false }: { shape: Shape; acts?: [number, number]; known?: boolean; last?: Saved | null; since?: number; slow?: boolean }) {
+/** When a kept glass was last put on the page. */
+let stood = -Infinity;
+function Loading({ shape, acts, known = true, last = null, glass = null, since = 0, slow = false }: { shape: Shape; acts?: [number, number]; known?: boolean; last?: Saved | null; glass?: Position[] | null; since?: number; slow?: boolean }) {
   const sk = (c: string) => <span className={`sk ${c}`} />;
   // A slow read is never silent: after 2 s one line says what is happening.
   const note = useWaitNote(since, slow);
+  const narrow = useNarrow("(max-width: 600px)");
+  const [path, go] = useState<string[]>([]);
+  // The app's own wait and this page's are two: the second takes over a glass that is full already.
+  const [again] = useState(() => performance.now() - stood < 10_000);
+  useEffect(() => { if (glass) stood = performance.now(); }, [glass]);
   return (
     <div className="grid portfolio-grid pf-loading" role="status" aria-busy="true" aria-label="Reading balances">
       <PageHead />
@@ -687,7 +706,7 @@ function Loading({ shape, acts, known = true, last = null, since = 0, slow = fal
               </span>
             ))}
           </div>
-          {shape.rows > 0 && <div className="pg pg-wait" data-few={shape.rows < 3 ? "" : undefined} aria-hidden>{sk("")}</div>}
+          {last && glass ? <PfGlass all={glass} narrow={narrow} path={path} go={go} standing={again} /> : shape.rows > 0 && <div className="pg pg-wait" data-few={shape.rows < 3 ? "" : undefined} aria-hidden>{sk("")}</div>}
         </div>
         <div className="card acts-card">
           <div className="head"><span className="head-ico" /><h2>Activity</h2></div>
@@ -715,12 +734,12 @@ function Loading({ shape, acts, known = true, last = null, since = 0, slow = fal
 export function PortfolioSkeleton({ signedIn, bare = false, since = 0, slow = false }: { signedIn: boolean; bare?: boolean; since?: number; slow?: boolean }) {
   const addr = signedIn ? lastAddr() : null;
   useEffect(() => {
-    // The market read comes first; start the Blend read now so it does not wait behind it.
-    if (addr) void readLoanOnce(addr);
+    // The market read comes first; start the loan's and the holdings' now so they do not wait behind it.
+    if (addr) { void readLoanOnce(addr); readAhead(addr); }
   }, [addr]);
   const saved = recall(addr);
   const note = useWaitNote(since, slow);
-  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} last={saved} since={since} slow={slow} />;
+  const body = <Loading shape={saved?.shape ?? NEW_SHAPE} acts={saved?.acts} known={!!saved} last={saved} glass={recallGlass(addr)} since={since} slow={slow} />;
   if (bare) return body;
   return (
     <main className="view" aria-busy="true" aria-label="Loading">

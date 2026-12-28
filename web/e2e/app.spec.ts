@@ -233,7 +233,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".ticket .trade-name")).toHaveText(/sMAG7/);
   // The baskets are one line: the index first, ours with coins and mixes among them, one's own before
   // them all and every token behind the last button.
-  const baskets = page.locator('nav[aria-label="Baskets"] .bk-chip');
+  const baskets = page.locator('nav[aria-label="Baskets"] .bk-chip:not(.own)');
   await expect(baskets).toHaveCount(8);
   await expect(baskets.first()).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".bk-chip.own b")).toHaveText("Make a basket");
@@ -456,8 +456,8 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.click(".pl-back");
   await page.click('.pls a[href="#pool/liquidity/MAG7"]');
   await expect(page).toHaveURL(/#pool\/liquidity\/MAG7$/);
-  // Over the grid, the token's price over time with the grid's range as a band across it.
-  await expect(page.locator(".pp .chart svg .band")).toHaveCount(1, { timeout: 60_000 });
+  // Over the grid, the token's price over time with a line at each end of the grid's range.
+  await expect(page.locator(".pp .chart svg .band")).toHaveCount(2, { timeout: 60_000 });
   await expect(page.locator(".lq-grid .pill text")).toHaveText(/^Pool \$\d+\.\d\d$/, { timeout: 30_000 });
   const columns = page.locator(".lq-grid .key");
   await expect(columns).toHaveCount(40);

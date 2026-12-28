@@ -34,7 +34,8 @@ function BorrowArt() {
 /** The lending pool, as one card: cash out of it against one's tokens, or into it for the interest. */
 function Loans({ me }: { me: Account | null }) {
   const { lent } = useLent(me?.address);
-  const wait = <span className="sk" />;
+  // "under 0.01%" is said in words, and no larger than they are.
+  const rate = (v: number | undefined) => { const t = v === undefined ? null : aprText(v); return <b className={t && !/^\d/.test(t) ? "low" : undefined}>{t ?? <span className="sk" />}</b>; };
   const some = (v: bigint | null | undefined) => (v && v >= DUST ? usd7(v) : null);
   const owed = some(lent?.owed), mine = some(lent?.mine);
   return (
@@ -45,9 +46,9 @@ function Loans({ me }: { me: Account | null }) {
         <p>Borrow against your tokens, or earn on your USDC.</p>
         <div className="ev-ways">
           <a href="#pool/borrow" className="ev-go" aria-label={`Borrow USDC${owed ? `. You owe: ${owed}` : ""}`}>Borrow</a>
-          <span><b>{lent ? aprText(lent.cost) : wait}</b> paid a year{owed && <em>You owe {owed}</em>}</span>
+          <span>{rate(lent?.cost)} paid a year{owed && <em>You owe {owed}</em>}</span>
           <a href="#pool/lend" className="ev-go plain" aria-label={`Lend USDC${mine ? `. Yours: ${mine}` : ""}`}>Lend</a>
-          <span><b>{lent ? aprText(lent.apr) : wait}</b> earned a year{mine && <em>Yours {mine}</em>}</span>
+          <span>{rate(lent?.apr)} earned a year{mine && <em>Yours {mine}</em>}</span>
         </div>
       </div>
     </section>
@@ -79,7 +80,7 @@ function Pools({ me }: { me: Account | null }) {
         {(every ? rows : rows.slice(0, 8)).map(({ p, at, volume, fees }, i) => (
           <li key={p.key} style={{ ["--row" as string]: i }}>
             <a href={`#pool/liquidity/${p.key}`} aria-label={`${p.product?.title ?? "Magnificent 7"}${ready && at ? `, ${usd7(at.size, 0)} of liquidity` : ""}`}>
-              <span className="pls-name"><span className="pls-ico">{p.product ? <Badge sym={p.key} size={p.product.components.length > 1 ? 27 : 36} /> : <img alt="" width={36} height={36} src="./smag7.svg" />}</span><b>{p.product?.title ?? "Magnificent 7"}</b></span>
+              <span className="pls-name"><span className="pls-ico">{p.product ? <Badge sym={p.key} size={36} /> : <img alt="" width={36} height={36} src="./smag7.svg" />}</span><b>{p.product?.title ?? "Magnificent 7"}</b></span>
               <span className="pls-size"><b>{ready && at ? <Tick v={Math.round(Number(at.size) / 1e7)}>{usd7(at.size, 0)}</Tick> : wait}</b><i aria-hidden><i style={{ width: ready && at ? `${Math.max(1, (Number(at.size) / Number(top)) * 100)}%` : 0 }} /></i></span>
               <span className="pls-vol">{volume === null ? wait : usd7(volume, 0)}</span>
               <span className="pls-fee">{fees === null ? wait : usd7(fees)}</span>

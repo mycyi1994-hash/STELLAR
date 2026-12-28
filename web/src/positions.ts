@@ -56,6 +56,18 @@ export function spread(usd: bigint, weights: number[]): bigint[] {
   return weights.map((w) => { seen += BigInt(w); const upTo = (usd * seen) / all, mine = upTo - given; given = upTo; return mine; });
 }
 
+/** Positions as text, to be kept on this device, and back; null when that is not what the text is. */
+export const pack = (all: Position[]): string => JSON.stringify(all, (_, v) => (typeof v === "bigint" ? `${v}n` : v));
+export function unpack(text: string | null): Position[] | null {
+  try {
+    const all = JSON.parse(text ?? "null", (k, v) => (k === "usd" ? BigInt(/^(-?\d+)n$/.exec(v)![1]) : v)) as Position[] | null;
+    const sound = (x: Item): boolean => typeof x.id === "string" && typeof x.name === "string" && typeof x.usd === "bigint" && Array.isArray(x.syms) && (x.up === null || typeof x.up === "number") && (x.parts ?? []).every(sound);
+    return Array.isArray(all) && all.length > 0 && all.every((x) => x.kind in KIND_NAME && sound(x)) ? all : null;
+  } catch {
+    return null;
+  }
+}
+
 /** The first level: every position while they are few; else a layer a kind, and a kind with one in it as that one. */
 function outside(all: Position[]): Layer[] {
   const held = sorted(all);

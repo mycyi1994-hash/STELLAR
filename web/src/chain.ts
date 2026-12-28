@@ -26,7 +26,9 @@ export function reader(id: string): Promise<Any> {
     // Deployed contracts ship their interface in specs.json (tools/specs.mjs), so the first read is
     // one simulation. Any other id loads its interface from the chain.
     // The demo's vaults run the same code as sMAG7's, with a name of their own.
-    const spec = (specs as Record<string, string[]>)[DEMO.some((p) => p.vault === id) ? PRODUCTS[0].vault : id];
+    const kept = specs as Record<string, string[] | string>, own = kept[DEMO.some((p) => p.vault === id) ? PRODUCTS[0].vault : id];
+    // The same code as another contract's: the interface is kept under that one.
+    const spec = typeof own === "string" ? (kept[own] as string[]) : own;
     const opts = { contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl, server };
     if (spec) {
       clients.set(id, Promise.resolve(new contract.Client(new contract.Spec(spec), opts)));

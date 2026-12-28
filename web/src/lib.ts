@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { DEPLOY, Market } from "./units";
 import type { Pt } from "./viz";
 
-export const LAUNCH = BigInt(DEPLOY.config.launch_nav);
 export const FILL_DELAY = DEPLOY.config.fill_delay;
 /** The guard's gap limit: the price used and the source that agrees must be this close, at every hour. */
 export const MAX_GAP = DEPLOY.guard.max_gap_bps;

@@ -157,28 +157,7 @@ a.menu-row:hover, button.menu-row:hover { background: var(--panel); }
 .orbit { position: relative; width: min(420px, 86vw); aspect-ratio: 1; }
 .ring { position: absolute; inset: 9%; border-radius: 50%; border: 1px dashed #34344a; }
 .ring.r2 { inset: 24%; border: 1px solid #1f1f2b; background: radial-gradient(circle, rgba(255,122,26,.12), transparent 70%); }
-.orbit.live .ring:first-child { animation: spin 120s linear infinite; }
-.comet { position: absolute; inset: 9%; border-radius: 50%; animation: spin 9s linear infinite; pointer-events: none; }
-.comet i { position: absolute; left: 50%; top: -4px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 14px 3px rgba(255,122,26,.55); }
-.moon { position: absolute; transform: translate(-50%, -50%); width: 20%; aspect-ratio: 1; border-radius: 50%; display: grid; place-content: center; background: var(--panel-2); border: 0; padding: 0; transition: transform .25s, background .25s; animation: bob 6s ease-in-out infinite; }
-.moon::after { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: var(--b, #333); opacity: .16; }
-.moon:nth-child(odd) { animation-delay: -3s; }
-.moon svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-.moon .track { fill: none; stroke: var(--line); stroke-width: 4; }
-.moon .gap { fill: none; stroke-width: 4; stroke-linecap: round; transition: stroke-dasharray .6s; }
-.moon.ok .gap { stroke: var(--green); }
-.moon.warm .gap { stroke: var(--yellow); }
-.moon.bad .gap { stroke: var(--red); }
-.moon.bad { background: #2a1214; }
-.moon:hover, .moon.on { background: #221f10; transform: translate(-50%, -50%) scale(1.1); }
-.moon .tick { position: relative; z-index: 1; font-weight: 800; font-size: clamp(10px, 2.6vw, 13px); letter-spacing: -.01em; }
 .core { position: absolute; inset: 29%; border-radius: 50%; display: grid; place-content: center; justify-items: center; text-align: center; gap: 2px; background: radial-gradient(circle at 50% 35%, #1d1d28, #0c0c12); border: 1px solid #2c2c3b; box-shadow: 0 0 70px rgba(253,218,36,.14); color: var(--muted); }
-.core-label { font-size: 13px; font-weight: 700; letter-spacing: .04em; }
-.core-num { font-size: clamp(22px, 5.4vw, 30px); font-weight: 800; letter-spacing: -.03em; color: var(--text); font-variant-numeric: tabular-nums; }
-.core-num.small { font-size: clamp(18px, 4.2vw, 24px); }
-.core-sub { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 13px; font-weight: 700; }
-.core-sub.up { color: var(--green-ink); }
-.core-sub.down { color: var(--red); }
 @keyframes bob { 50% { margin-top: -5px; } }
 
 /* ---------- guard lights (Market tab) ---------- */

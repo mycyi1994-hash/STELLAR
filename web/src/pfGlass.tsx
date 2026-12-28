@@ -12,7 +12,7 @@ import { type Item, type Kind, type Layer, type Position, spread, together, view
 import type { ProductHoldings } from "./productTrade";
 import { BASKETS, DEMO, anyBasket, isCoin } from "./products";
 import { deep } from "./tankModel";
-import { Logo, fluid } from "./viz";
+import { Four, Logo, fluid } from "./viz";
 
 const SEVEN = "MAG7";
 const COLOR: Record<Kind, string> = { cash: "#2775ca", baskets: "#dba400", stocks: "#7a5cf0", coins: "#e07b12", earning: "#149a6d", order: "#6b7280" };
@@ -64,15 +64,13 @@ export function positionsOf({ cash, blendUsd, order, seven, others, mix, markets
 /** A basket's move is told only when all of it is known. */
 const whole = (parts: Item[]) => (parts.every((x) => x.up !== null) ? together(parts) : null);
 
-/** The marks of a few stocks in one round one. */
-const Four = ({ syms }: { syms: string[] }) => <span className={`logo pg-four n${Math.min(4, syms.length)}`}>{syms.slice(0, 4).map((s) => <Logo key={s} sym={s} size={28} />)}</span>;
 function markOf(l: Layer, size: number): ReactNode {
   if (l.as === "more") return <span className="logo pg-n">+{l.parts!.length}</span>;
   const key = l.id.split(":").pop()!;
   if (l.as !== "kind") {
     if (key === SEVEN) return <img src="./smag7.svg" alt="" />;
     const basket = anyBasket(key);
-    if (basket || l.id === MY) return <Four syms={basket?.components ?? l.syms} />;
+    if (basket || l.id === MY) return <Four syms={basket?.components ?? l.syms} size={size} />;
     if (l.syms.length === 1) return <Logo sym={l.syms[0]} size={size} />;
   }
   const I = ICON[l.kind as Kind];
@@ -90,7 +88,8 @@ function colorOf(l: Layer, dark: boolean): string {
 const Stack = ({ syms, count }: { syms: string[]; count: boolean }) => <span className="pg-stack" aria-hidden>{syms.slice(0, 3).map((s) => <Logo key={s} sym={s} size={26} />)}{count && syms.length > 3 && <span className="logo pg-n">+{syms.length - 3}</span>}</span>;
 const said = (up: number | null) => (up === null ? "" : `, ${pctText(up)} this week`);
 
-export function PfGlass({ all, narrow, path, go }: { all: Position[]; narrow: boolean; path: string[]; go: (path: string[]) => void }) {
+/** `standing`: it was on the page already, as this device last knew it. */
+export function PfGlass({ all, narrow, path, go, standing = false }: { all: Position[]; narrow: boolean; path: string[]; go: (path: string[]) => void; standing?: boolean }) {
   const { layers, open } = view(all, path);
   const dark = document.documentElement.dataset.theme !== "light";
   const at = open.map((x) => x.id);
@@ -101,7 +100,7 @@ export function PfGlass({ all, narrow, path, go }: { all: Position[]; narrow: bo
   for (const l of layers) { const c = colorOf(l, dark); colors.push(c === colors[colors.length - 1] ? SHELF[(SHELF.indexOf(c) + 5) % SHELF.length] : c); }
   return (
     <div className="pg" data-few={layers.length < 3 && !open.length ? "" : undefined}>
-      <Glass label={open.length ? `In ${open[open.length - 1].name}` : "What the account holds"}
+      <Glass start={standing ? "stand" : "rise"} label={open.length ? `In ${open[open.length - 1].name}` : "What the account holds"}
         fit={narrow ? { x: 74, mark: 40, floor: 40, f: 20, air: 22 } : { x: 160, mark: 54, floor: 46, f: 26, air: 26 }}
         layers={layers.map((l, i) => ({
           id: [...at, l.id].join("/"), share: Number(l.usd), color: colors[i], mark: markOf(l, narrow ? 40 : 54),

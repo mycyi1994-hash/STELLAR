@@ -43,29 +43,16 @@ export function Logo({ sym, size }: { sym: string; size: number }) {
   );
 }
 
-/** A stock's mark; a basket's is the marks of the stocks in it, overlapping. */
+/** A stock's mark; a basket's is the marks of the first four in it. */
 export function Badge({ sym, size = 36 }: { sym: string; size?: number }) {
   const basket = anyBasket(sym);
-  return basket ? <Logos syms={basket.components} size={size} /> : <Logo sym={sym} size={size} />;
+  return basket ? <Four syms={basket.components} size={size} /> : <Logo sym={sym} size={size} />;
 }
 
-/** Several stocks' marks in a row, each over the edge of the one before. */
-export function Logos({ syms, size = 36 }: { syms: string[]; size?: number }) {
-  const each = Math.max(20, Math.round(size * (syms.length > 4 ? 0.62 : 0.74)));
-  // A long basket: its first four, and how many more there are.
-  const shown = syms.length > 6 ? syms.slice(0, 4) : syms;
-  return (
-    <span className="logo-stack" style={{ height: size, ["--o" as string]: `${-Math.round(each * 0.3)}px` }} aria-hidden>
-      {shown.map((c) => <Logo key={c} sym={c} size={each} />)}
-      {shown.length < syms.length && <span className="logo more" style={{ width: each, height: each, fontSize: each * 0.44 }}>+{syms.length - shown.length}</span>}
-    </span>
-  );
-}
-
-/** At most three marks, and how many more there are: a basket where there is room for little. */
-export function Few({ syms, size }: { syms: string[]; size: number }) {
-  const shown = syms.length > 3 ? syms.slice(0, 3) : syms;
-  return <span className="logo-stack" style={{ height: size, ["--o" as string]: `${-Math.round(size * 0.34)}px` }} aria-hidden>{shown.map((c) => <Logo key={c} sym={c} size={size} />)}{shown.length < syms.length && <span className="logo more" style={{ width: size, height: size, fontSize: size * 0.42 }}>+{syms.length - shown.length}</span>}</span>;
+/** The marks of a few stocks in one round one: what a basket looks like everywhere. */
+export function Four({ syms, size }: { syms: string[]; size: number }) {
+  const four = syms.slice(0, 4), each = Math.round(size * 0.38);
+  return <span className={`logo four n${four.length}`} style={{ width: size, height: size, padding: size * 0.11 }} aria-hidden>{four.map((s) => <Logo key={s} sym={s} size={each} />)}</span>;
 }
 
 /** The colour a stock is drawn in where several are told apart: BRAND. Apple's mark is black or
@@ -230,6 +217,7 @@ export function Chart(p: {
   useEffect(() => setHi(null), [view]);
   const id = useId().replace(/:/g, "");
   const pad = 14;
+  const [from, to] = band ?? [];
   const geo = useMemo(() => {
     if (pts.length < 2 || w === 0) return null;
     const t0 = pts[0].t;
@@ -245,6 +233,8 @@ export function Chart(p: {
       if (q.v < lo) lo = q.v;
       if (q.v > hiV) hiV = q.v;
     }
+    // Room for the range's two lines, as far as the price's own line keeps a sixth of the height.
+    if (from !== undefined && to !== undefined && hiV > lo) { const all = hiV - lo; [lo, hiV] = [Math.min(lo, Math.max(from, lo - all * 2.5)), Math.max(hiV, Math.min(to, hiV + all * 2.5))]; }
     if (hline !== undefined) hiV = Math.max(hiV, hline * 1.15);
     const span = hiV - lo || hiV * 0.001 || 1;
     if (!floor) lo -= span * 0.08;
@@ -270,7 +260,7 @@ export function Chart(p: {
     const { ticks, step } = niceTicks(lo, hiV, height < 180 ? 4 : 5);
     const xs = pts.map((q) => x(q.t));
     return { x, y, xs, line, area, t0, t1, ticks, step, over: overlay ? linePath(inView(overlay), x, y, whole) : null, holdLine, tail };
-  }, [pts, w, height, overlay, hline, floor, sessions, hold]);
+  }, [pts, w, height, overlay, hline, floor, sessions, hold, from, to]);
   const drawnMarks = useMemo(() => (geo ? mergeMarks(marks.filter((m) => m.t >= geo.t0 && m.t <= geo.t1), geo.x, 8) : []), [geo, marks]);
   const markKinds = [...new Set(drawnMarks.map((m) => (m.buy ? "b" : "s")))].sort().join("");
   useEffect(() => onMarks?.(markKinds), [markKinds, onMarks]);
@@ -343,11 +333,7 @@ export function Chart(p: {
               </g>
             ))}
           </g>}
-          {band && (() => {
-            const at = (v: number) => Math.max(0, Math.min(height, geo.y(v)));
-            const [a, b] = [at(band[1]), at(band[0])];
-            return b > a ? <rect className="band" x={0} width={w} y={a} height={b - a} /> : null;
-          })()}
+          {band?.map((v, i) => { const y = geo.y(v); return y > 0 && y < height ? <line key={i} className="band" x1={0} x2={w} y1={y} y2={y} /> : null; })}
           {hline !== undefined && (
             <g className="hline">
               <line x1={0} x2={w} y1={geo.y(hline)} y2={geo.y(hline)} />

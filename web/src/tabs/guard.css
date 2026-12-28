@@ -56,7 +56,7 @@
 .app[data-tab="guard"] .gd-verdict { display: grid; justify-items: start; min-width: 0; }
 
 .app[data-tab="guard"] .guard-tab .hero-word { display: flex; align-items: center; gap: 16px; margin: 0; position: static; grid-area: auto; }
-/* the status is set at the page-title size (34 px), so the page reads "Price guard" first */
+/* the status is set at the page-title size (34 px), so the page reads "Prices" first */
 .app[data-tab="guard"] .guard-tab .hero-word > b { font-size: 34px; font-weight: 800; letter-spacing: -.045em; line-height: 1.02; color: var(--text); text-wrap: balance; }
 .app[data-tab="guard"] .gd-mark { flex: none; display: grid; place-content: center; width: 52px; height: 52px; border-radius: 14px;
   color: var(--st-ink); background: color-mix(in srgb, var(--st) 14%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st) 30%, transparent); }

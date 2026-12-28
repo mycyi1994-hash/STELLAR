@@ -1,7 +1,7 @@
 // What the Portfolio's glass shows of an account (web/src/positions.ts).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { moved, spread, together, view } from "../src/positions.ts";
+import { moved, pack, spread, together, unpack, view } from "../src/positions.ts";
 
 const usd = (n) => BigInt(Math.round(n * 1e7));
 const at = (kind, id, n, up = null, more = {}) => ({ kind, id, name: id, usd: usd(n), up, syms: [id], ...more });
@@ -69,4 +69,11 @@ test("a week's move is from the first price to the last, and none without two", 
   assert.equal(moved([100]), null);
   assert.equal(moved(undefined), null);
   assert.equal(moved([0, 5]), null);
+});
+
+test("what the device keeps of the glass comes back as it was, and anything else as nothing", () => {
+  const part = { id: "TSLA", name: "Tesla", usd: 12_345n, up: -1.5, syms: ["TSLA"], href: "#market/TSLA" };
+  const all = [{ id: "cash", kind: "cash", name: "Cash", usd: 90_071_992_547_409_931n, up: null, syms: [] }, { id: "X", kind: "baskets", name: "X", usd: 12_345n, up: -1.5, syms: ["TSLA"], parts: [part] }];
+  assert.deepEqual(unpack(pack(all)), all);
+  for (const bad of [null, "", "[]", "{}", "nonsense", '[{"id":"a"}]', '[{"id":"a","kind":"cash","name":"A","usd":5,"up":null,"syms":[]}]', '[{"id":"a","kind":"other","name":"A","usd":"5n","up":null,"syms":[]}]']) assert.equal(unpack(bad), null);
 });

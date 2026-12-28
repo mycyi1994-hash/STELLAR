@@ -12,7 +12,7 @@ import { type Toast, gapLimit } from "./lib";
 import { isClosed, marketNotice, reopening } from "./marketStatus";
 import type { BlendReserve } from "./portfolioModel";
 import { MAIN_KEY } from "./pools";
-import { BASKETS, PRODUCTS } from "./products";
+import { PRODUCTS } from "./products";
 import { newerPrices, withPrices } from "./signed";
 import { cleanAmount, grouped } from "./trade";
 import { Badge } from "./viz";
@@ -162,7 +162,7 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
                 const inside = (
                   <>
                     {me && held && <span className={"bw-tick" + (on ? " on" : "")} aria-hidden>{s.posted > 0n ? <Lock size={14} /> : on ? <Check size={16} /> : null}</span>}
-                    <span className="bw-ico">{s.key === MAIN_KEY ? <img alt="" width={36} height={36} src="./smag7.svg" /> : <Badge sym={s.key} size={BASKETS.some((b) => b.key === s.key) ? 27 : 36} />}</span>
+                    <span className="bw-ico">{s.key === MAIN_KEY ? <img alt="" width={36} height={36} src="./smag7.svg" /> : <Badge sym={s.key} size={36} />}</span>
                     <b>{name}</b>
                     <span>{me && held ? (has > 0n ? fmt(has, 7, 4) : "–") : ""}</span>
                     <b>{!d ? <span className="sk" /> : me && held ? (has > 0n ? usd7(worthOf(s, has)) : "–") : `$${fmt(s.price, 8)}`}</b>

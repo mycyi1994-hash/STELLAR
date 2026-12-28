@@ -28,8 +28,6 @@
 @keyframes of-dim { 0%, 16%, 84%, 100% { opacity: .12; } 30%, 70% { opacity: 1; } }
 .of-home .of-sys { left: calc(50% + 330px); top: 380px; }
 .of-home .of-sys > svg path { stroke: var(--brand); stroke-opacity: .3; }
-.of-logo { offset-rotate: 13deg !important; }
-.of-logo .logo { display: grid; place-items: center; border-radius: 50%; background: var(--panel); box-shadow: 0 0 0 1px var(--hair, #0001), 0 8px 20px -8px #0006; }
 @media (max-width: 900px) {
   .of-sys { left: 60%; top: 120px; scale: .62; }
   .of-home .of-sys { left: 50%; top: 640px; scale: .56; }
@@ -118,8 +116,6 @@
 /* ---------- the price now breathes ---------- */
 .app .chart .now-ring { fill: none; transform-box: fill-box; transform-origin: center; stroke-width: 2; animation: radar 2.2s ease-out infinite var(--loop); }
 @keyframes radar { from { transform: scale(1); opacity: .75; } to { transform: scale(4.6); opacity: 0; } }
-.app .chart .band { animation: band 4.5s ease-in-out infinite var(--loop); }
-@keyframes band { 50% { opacity: .55; } }
 .app .mk-status.open .mk-status-ico { animation: agree 3s ease-out infinite var(--loop); }
 @keyframes agree { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 45%, transparent); } 60%, to { box-shadow: 0 0 0 10px transparent; } }
 .app .market-check:hover > svg, .app .pls li a:hover > svg { transform: translateX(4px); }

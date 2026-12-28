@@ -132,12 +132,6 @@ html { color-scheme: dark; }
 [data-theme="light"] .ring { border-color: #d9d4c4; }
 [data-theme="light"] .ring.r2 { border-color: #ebe7da; background: radial-gradient(circle, var(--accent-soft), transparent 70%); }
 [data-theme="light"] .core { background: radial-gradient(circle at 50% 35%, #ffffff, #f4f1e8); border-color: var(--line); box-shadow: 0 0 60px var(--glow), 0 10px 30px #13141714; }
-[data-theme="light"] .moon { background: var(--panel); box-shadow: 0 6px 18px #2b230b14; }
-[data-theme="light"] .moon::after { opacity: .2; }
-[data-theme="light"] .moon .tick { color: var(--text); }
-[data-theme="light"] .moon:hover, [data-theme="light"] .moon.on { background: color-mix(in srgb, var(--accent) 12%, #fff); }
-[data-theme="light"] .moon.bad { background: #ffe8ea; }
-[data-theme="light"] .comet i { background: var(--accent); }
 
 /* charts and bars */
 [data-theme="light"] .chart .launch line { stroke: #c8c3b4; }

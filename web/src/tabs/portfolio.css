@@ -256,9 +256,6 @@
 
 /* ---------- signed out ---------- */
 .app[data-tab="portfolio"] .welcome-account { border-color: var(--hair); box-shadow: 0 1px 2px #0000000a, 0 30px 80px var(--card-shadow); }
-/* the seven moons bob twice, then rest (the comet too); motion that never stops pulls the eye */
-.app[data-tab="portfolio"] .account-art .moon { animation-iteration-count: 2; }
-.app[data-tab="portfolio"] .account-art .comet { animation-iteration-count: 2; }
 .app[data-tab="portfolio"] .account-copy h1 { font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1.12; }
 .app[data-tab="portfolio"] .account-copy p { font-size: 16px; line-height: 1.5; color: var(--muted); }
 
@@ -358,7 +355,6 @@
 .app[data-tab="portfolio"] .welcome-account .starter-funds span { font-size: 13px; }
 .app[data-tab="portfolio"] .welcome-account .starter-funds b { font-size: 20px; }
 .app[data-tab="portfolio"] .welcome-account .onboard .cta { font-size: 16px; }
-.app[data-tab="portfolio"] .welcome-account .moon .tick { font-size: 13px; }
 
 /* the live order card's estimate is body text, and its time never splits */
 .app[data-tab="portfolio"] .order-est { font-size: 14px; font-weight: 500; text-wrap: balance; }

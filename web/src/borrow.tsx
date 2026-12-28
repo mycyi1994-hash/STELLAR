@@ -72,7 +72,7 @@ export function BorrowWait({ symbol }: { symbol: string }) {
       <h2 className="fold-h">
         <button type="button" className="fold" aria-expanded={false} disabled>
           <span className="borrow-ico" aria-hidden><Landmark size={18} /></span>
-          <span className="fold-name">Borrow cash</span>
+          <span className="fold-name">Owed</span>
           <b className="fold-num"><span className="sk" /></b>
           <ChevronDown size={18} className="fold-chev" aria-hidden />
         </button>
@@ -210,7 +210,7 @@ export function Borrow(p: {
       <h2 className="fold-h">
         <button type="button" className="fold" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="borrow-ico" aria-hidden><Landmark size={18} /></span>
-          <span className="fold-name">Borrow cash</span>
+          <span className="fold-name">{loan.debt >= 100_000n ? "Owed" : "Borrow cash"}</span>
           <b className="fold-num">{usd7(loan.debt)}</b>
           <ChevronDown size={18} className="fold-chev" aria-hidden />
         </button>

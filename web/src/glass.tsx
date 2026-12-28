@@ -2,7 +2,7 @@
 // from its mark. The front page fills it with the baskets, the Portfolio with what an account holds.
 // The builder's own (tank.tsx) is the one whose layers can be dragged.
 import { type PointerEvent as Press, type ReactNode, useLayoutEffect, useRef, useState } from "react";
-import { Tank as Drawing } from "./tankDraw";
+import { type Start, Tank as Drawing } from "./tankDraw";
 import { heights } from "./tankModel";
 import "./glass.css";
 
@@ -23,7 +23,7 @@ export type GlassLayer = {
 };
 export type Fit = { /** The glass's left edge. */ x: number; mark: number; /** The least a layer is deep. */ floor: number; /** The largest letters. */ f: number; air: number };
 
-export function Glass({ layers, fit, label, demo = false, alive = 0 }: {
+export function Glass({ layers, fit, label, demo = false, alive = 0, start = "pour" }: {
   /** From the top of the glass down. */
   layers: GlassLayer[];
   fit: Fit; label: string;
@@ -31,19 +31,22 @@ export function Glass({ layers, fit, label, demo = false, alive = 0 }: {
   demo?: boolean;
   /** Never at rest: how much it moves with nothing happening to it (tankDraw.ts `churn`). */
   alive?: number;
+  /** How what it first holds comes in: only when poured are its figures waited for. */
+  start?: Start;
 }) {
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const draw = useRef<Drawing | null>(null);
   const rows = useRef(new Map<string, HTMLElement>()), marks = useRef(new Map<string, HTMLElement>());
   const [room, setRoom] = useState({ w: 0, h: 0 });
   useLayoutEffect(() => {
-    const d = (draw.current = new Drawing(canvas.current!));
+    const d = (draw.current = new Drawing(canvas.current!, start));
     const el = box.current!;
     const measure = () => setRoom((r) => (r.w === el.clientWidth && r.h === el.clientHeight ? r : { w: el.clientWidth, h: el.clientHeight }));
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => { ro.disconnect(); d.end(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const n = layers.length, { w } = room, h = Math.max(0, room.h - 20), { x, air } = fit;
@@ -56,7 +59,8 @@ export function Glass({ layers, fit, label, demo = false, alive = 0 }: {
     d.resize({ w, h: room.h, x, tw, th: h, air, mx, mr: mark / 2 });
     d.set(layers.map((l, i) => ({ sym: l.id, h: tall[i], y: (h * (i + 0.5)) / n, color: l.color })).reverse());
     for (const l of layers) d.carry(l.id, rows.current.get(l.id) ?? null, marks.current.get(l.id) ?? null);
-    d.wake();
+    // Its figures are in their places from the first frame.
+    d.paint();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, w, room.h, x, mark, air, fit.floor]);
   useLayoutEffect(() => { draw.current?.churn(alive); }, [alive]);
@@ -69,7 +73,7 @@ export function Glass({ layers, fit, label, demo = false, alive = 0 }: {
     if (was !== null) draw.current?.push(Math.max(-26, Math.min(26, (e.clientX - was) * 0.55)));
   };
   return (
-    <div className="gl" ref={box} onPointerMove={stir} onPointerLeave={() => { at.current = null; }}>
+    <div className="gl" data-start={start} ref={box} onPointerMove={stir} onPointerLeave={() => { at.current = null; }}>
       <canvas ref={canvas} aria-hidden />
       <ul aria-label={label} style={{ ["--x" as string]: `${x}px`, ["--w" as string]: `${tw}px`, ["--mx" as string]: `${mx}px`, ["--mark" as string]: `${mark}px` }}>
         {layers.map((l, i) => {
