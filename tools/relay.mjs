@@ -30,6 +30,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { checkFeeds, clientFor, readLatest } from "./chainlink.mjs";
 import { FLOOR_USD, readBinance } from "./binance.mjs";
+import { demoRecord, postDemo } from "./demo-stocks.mjs";
 import { aggregator, config, signedReport, toContract } from "../sdk/src/reports.mjs";
 import { configurationOf, fromNodes, handOver, provable, toNodes } from "./nodes.mjs";
 import { errorCode } from "./explain.mjs";
@@ -243,6 +244,22 @@ async function main() {
 
   const settleProducts = () => settleOthers(d, secret, c);
 
+  /** The testnet demo's tokens (demo-stocks.mjs): their prices, copied from the market this role
+   *  copies for the guard, and then their queues, read all at once: there are forty. */
+  const demo = demoRecord();
+  async function demoPrices() {
+    if (!demo?.posters.includes(me)) return null;
+    return `demo ${(await postDemo(d, secret, demo, (c.demo ??= await client(d, demo.prices, secret)))).slice(0, 10)}`;
+  }
+  async function settleDemo() {
+    if (!demo?.posters.includes(me)) return null;
+    const waiting = await Promise.all(demo.tokens.map(async (e) => {
+      const vault = (c[e.vault] ??= await client(d, e.vault, secret));
+      return (await vault.queue()).result.length ? { symbol: e.symbol, vault: e.vault } : null;
+    }));
+    return settleOthers(d, secret, c, waiting.filter(Boolean));
+  }
+
   /** One tick; returns how many seconds to wait before the next one. */
   async function tick() {
     const out = [];
@@ -252,8 +269,11 @@ async function main() {
     };
     const market = (await (await connect("clock")).status()).result;
     const open = Number(market.state) === 0;
-    if (role === "witness") await run("witness", witness);
-    else {
+    if (role === "witness") {
+      await run("witness", witness);
+      await run("demo", demoPrices);
+      await run("demo orders", settleDemo);
+    } else {
       await run(role, () => watch(role));
       const other = role === "primary" ? "check" : "primary";
       if (open && (await quiet(other).catch(() => 0)) > COVER) await run(other, () => watch(other));

@@ -15,6 +15,7 @@ import { LAUNCH, gapLimit } from "./lib";
 import { isClosed, marketNotice } from "./marketStatus";
 import { type Backing, Borrow, onBlend } from "./borrow";
 import { useBasketMarkets, useProductHoldings } from "./productTrade";
+import { useDemoMarkets } from "./demoReads";
 import { useMyMix } from "./mine";
 import { AutoPlans, useAutoPlans } from "./autoBuy";
 import { useLent } from "./lend";
@@ -167,6 +168,7 @@ export function Portfolio(p: {
   const { mix } = useMyMix(me.address);
   const rows = others?.rows ?? [];
   const basketRows = rows.filter((x) => x.p.components.length > 1);
+  const demoBaskets = useDemoMarkets(basketRows.filter((x) => x.p.demo).map((x) => x.p.key));
   const baskets = useBasketMarkets(basketRows.length > 0);
   const stockRows = rows.filter((x) => x.p.components.length === 1 && !mix?.parts.some((y) => y.p.vault === x.p.vault));
   const postedRows = rows.filter((x) => x.posted > 0n);
@@ -240,7 +242,7 @@ export function Portfolio(p: {
         {basketRows.map((x) => (
           <BasketCard key={x.p.key} symbol={x.p.symbol} href={`#market/${x.p.key}`} icon={<Badge sym={x.p.key} size={34} />}
             shares={x.shares} value={x.value} posted={x.posted} narrow={narrow}
-            slices={(baskets[x.p.key]?.components ?? []).map((c) => ({ symbol: c.symbol, usd: (x.shares * c.value) / P8, bps: c.weight_bps, line: week(c.symbol) }))} />
+            slices={((x.p.demo ? demoBaskets : baskets)[x.p.key]?.components ?? []).map((c) => ({ symbol: c.symbol, usd: (x.shares * c.value) / P8, bps: c.weight_bps, line: week(c.symbol) }))} />
         ))}
         {mix && <MineCard me={me} mix={mix} rows={rows} toast={toast} week={week} narrow={narrow} />}
         {stockRows.length > 0 && <StocksCard rows={stockRows} week={week} narrow={narrow} />}

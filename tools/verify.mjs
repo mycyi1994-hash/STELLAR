@@ -319,5 +319,21 @@ if (standing?.vaults?.length && more?.products?.length) {
     line(bin.ok && on === v.vault, `AutoBuy ${v.auto}  ${bin.code.slice(0, 16)}: standing orders on ${v.symbol}`);
   }
 }
+const demo = json("demo-testnet.json");
+if (demo?.prices) {
+  // The testnet demo's tokens: the contract their prices are in, and a vault each, the same code as
+  // the products', over that contract and never over the guard.
+  const own = await client(d, demo.prices);
+  const [bin, assets, posters, source] = [await runs(demo.prices, "orbit7_demo"), (await own.assets()).result, (await own.posters()).result, (await own.source()).result];
+  line(bin.ok && same(assets, demo.assets) && same(posters, demo.posters) && source === demo.source, `DemoPrices ${demo.prices}  ${bin.code.slice(0, 16)}: ${assets.length} stocks, "${source}"`);
+  const wrong = [];
+  await Promise.all([0, 1, 2, 3].map(async (k) => {
+    for (const e of demo.tokens.filter((_, i) => i % 4 === k)) {
+      const [v, cfg] = await Promise.all([runs(e.vault, "orbit7_index_2"), client(d, e.vault).then((c) => c.config())]);
+      if (!v.ok || cfg.result.guard !== demo.prices || cfg.result.symbol !== e.symbol || !same(cfg.result.components, e.components)) wrong.push(e.symbol);
+    }
+  }));
+  line(!wrong.length, `${demo.tokens.length} demo tokens: each the same vault over DemoPrices${wrong.length ? `; not ${wrong.join(" ")}` : ""}`);
+}
 console.log(bad ? `\n${bad} check(s) failed` : "\nall checks passed");
 process.exit(bad ? 1 : 0);

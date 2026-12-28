@@ -1,0 +1,733 @@
+{
+ "network": "testnet",
+ "commit": "e67dbe516df47fef5cef798059ffcbcf1353d2bd",
+ "wasm": "fd5562da387f33fe48c573357d87d60d6482bc9bf0cd7d82be3118268637343d",
+ "index_wasm": "ddeffccc16a0113eefa3ced2eda297c0373faa802d3f22256e41f13fe07272ae",
+ "prices": "CBU5Y22727PWEAKLHHNZN7KXY5ZUMCOYWTNR6RDOGSBS7P7X3RDD6MAJ",
+ "source": "Binance bStocks spot (<SYM>BUSDT), last price, copied by our key",
+ "max_age": 900,
+ "posters": [
+  "GC36OAMELRN4IEWHWCVBTWZLMV7JVVICVOPIVA36GRLPJKP3XTBFITRO",
+  "GASH6ZNQY7J2YOZRJFJIP7O67H6PRAS5MR33KCTZDSVQY4JNUCHNZPB7"
+ ],
+ "assets": [
+  "AAPL",
+  "MSFT",
+  "NVDA",
+  "AMZN",
+  "META",
+  "TSLA",
+  "GOOGL",
+  "AMD",
+  "AVGO",
+  "TSM",
+  "ASML",
+  "QCOM",
+  "INTC",
+  "MU",
+  "ARM",
+  "MRVL",
+  "SMCI",
+  "NFLX",
+  "PLTR",
+  "CRWD",
+  "ORCL",
+  "ADBE",
+  "CRM",
+  "IBM",
+  "RDDT",
+  "COIN",
+  "HOOD",
+  "MSTR",
+  "CRCL",
+  "PYPL",
+  "JPM",
+  "LLY",
+  "MRNA",
+  "COST",
+  "BABA",
+  "SPY",
+  "QQQ"
+ ],
+ "tokens": [
+  {
+   "symbol": "sTECH10",
+   "title": "Tech 10",
+   "components": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "AMZN",
+    "META",
+    "GOOGL",
+    "TSLA",
+    "AVGO",
+    "ORCL",
+    "NFLX"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CC55DB5WXRRKIMJOPEAWBPX7TDVR2RSISQ6FNL77K33W57DHOB44KL6B",
+   "started": "2026-12-28T06:15:47.632Z",
+   "seed": {
+    "account": "GDQYIM3FFM5LXXEA6PSYUQM4W4JPLKI6SUBLI37VJ5MAWGZCGXNDIYBT",
+    "usdc": "15000000000",
+    "deposit": "468b9fe3ed963223df6c1bc9754376bfd8f3759bc4f7d0476b341e3e797d2eb5",
+    "at": "2026-12-28T06:16:13.226Z"
+   }
+  },
+  {
+   "symbol": "sAI8",
+   "title": "AI 8",
+   "components": [
+    "NVDA",
+    "AVGO",
+    "AMD",
+    "TSM",
+    "PLTR",
+    "MSFT",
+    "GOOGL",
+    "ORCL"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CBOXNTBWX65DJDRQZR3SS3LVG4ENJUXE2CDFGIRGFHK3MOEKTZMTMBGB",
+   "started": "2026-12-28T06:15:57.208Z",
+   "seed": {
+    "account": "GAVOPH6F44XM5SAU7XS7CW4ACUVYTNIKPB7XSKZADDHD2GTKO4GWOJ6C",
+    "usdc": "15000000000",
+    "deposit": "e588c935449ece238699f8d8cc1c47b05ba0f5f93b95869825be5c314d53c1bb",
+    "at": "2026-12-28T06:16:13.338Z"
+   }
+  },
+  {
+   "symbol": "sCHIPS5",
+   "title": "Chips 5",
+   "components": [
+    "NVDA",
+    "AVGO",
+    "TSM",
+    "AMD",
+    "ASML"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CALMXOJ4UMDU34WFLQXCUKIZ6JNG3NFD6BJMHNYKJ4QV7VPFW3OJ2ZLA",
+   "started": "2026-12-28T06:15:08.482Z",
+   "seed": {
+    "account": "GB4762VAOJT6W3NTLBK7GRCO74EYBOLVSCR3UZU7OTPUL2RNMCLX45V3",
+    "usdc": "15000000000",
+    "deposit": "beecb098cba8965759043574315f9d5b216b36e042fbc67a0d53774501164e0d",
+    "at": "2026-12-28T06:15:57.216Z"
+   }
+  },
+  {
+   "symbol": "sCHIPX5",
+   "title": "Next chips 5",
+   "components": [
+    "INTC",
+    "MU",
+    "QCOM",
+    "ARM",
+    "MRVL"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CCEBSJIGAOE4PXN5YQBJXSFY7O73HW3LDC7OFDE63PFTTGLOZVZWVQ4Y",
+   "started": "2026-12-28T06:15:53.723Z",
+   "seed": {
+    "account": "GC2VVZAY7D5XNW4C642NN4KDZEJ2K2QYINKEBMXMCTLU2PO7IA32UVWM",
+    "usdc": "15000000000",
+    "deposit": "b8ed1d52d45dd54b26f0235ef186da6c5aa0a0894bd583eb3fcee78df7a69b48",
+    "at": "2026-12-28T06:16:13.343Z"
+   }
+  },
+  {
+   "symbol": "sSOFT5",
+   "title": "Software 5",
+   "components": [
+    "MSFT",
+    "ORCL",
+    "CRM",
+    "ADBE",
+    "IBM"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CBQB36W2QHHHN4U3JFLOQKFW2CXISGEPES2TLKJMU6AYNXLV2JQJ6LJD",
+   "started": "2026-12-28T06:16:13.219Z",
+   "seed": {
+    "account": "GBSWQB2NQJULTAYZSSO7JMWC7ZJL6PMBLR6WFE6YVQNFIY5WAZ55MXEX",
+    "usdc": "15000000000",
+    "deposit": "f9615da734422f0891a43c6d8350170cdfd7bbf559da56cd74192552ab58691a",
+    "at": "2026-12-28T06:16:27.586Z"
+   }
+  },
+  {
+   "symbol": "sCRYPTO4",
+   "title": "Crypto 4",
+   "components": [
+    "COIN",
+    "HOOD",
+    "MSTR",
+    "CRCL"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CCFQETZESBUXH7LO5JOXTMV7YBLNFTH4XJSFZFZAG4YPJCRS44BBBYOM",
+   "started": "2026-12-28T06:16:27.475Z",
+   "seed": {
+    "account": "GBK7PIDDMNGOBSQ3BQKWCHI7BN4BJMAXOLCSAA42YMVRT6GYZM265E3K",
+    "usdc": "15000000000",
+    "deposit": "5cce237f53fa82a6d13feda1de88f6a9becc83745cc310eaa0a51efdfcb12750",
+    "at": "2026-12-28T06:16:48.426Z"
+   }
+  },
+  {
+   "symbol": "sDATA3",
+   "title": "Data 3",
+   "components": [
+    "PLTR",
+    "CRWD",
+    "ORCL"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CD7GYHUUGZJGO5ZRSZTBPKPIYYAOGMXB3SJFCKL6A3L3THA3KGQ22GMU",
+   "started": "2026-12-28T06:16:33.604Z",
+   "seed": {
+    "account": "GDHR5NQPJR2UMTAA4WJJM5E4VLSNG66KJACV4FIASAWNFPSFFZRKODPD",
+    "usdc": "15000000000",
+    "deposit": "de6d54b1bdf0fd68b238c2882f665527fe1184b3ae8c583326f2234451079609",
+    "at": "2026-12-28T06:16:48.363Z"
+   }
+  },
+  {
+   "symbol": "sMEDIA3",
+   "title": "Media 3",
+   "components": [
+    "NFLX",
+    "META",
+    "RDDT"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CD3H4GQUHGK3UHPOPGZOYPSHWUBICRIHXNXWVGUXXJBM4DBY4IVC34M4",
+   "started": "2026-12-28T06:16:37.050Z",
+   "seed": {
+    "account": "GBS2KVSNFUB4LO4Y4O46GNNZYTRAQGGDZPUSUII334ZCXMNA67A7RIUV",
+    "usdc": "15000000000",
+    "deposit": "dffe32b627bb9f42cda67aa1e1d5304009fb24b1117fcfedd673c2bf0216e0ad",
+    "at": "2026-12-28T06:16:48.417Z"
+   }
+  },
+  {
+   "symbol": "sRETAIL3",
+   "title": "Retail 3",
+   "components": [
+    "AMZN",
+    "COST",
+    "BABA"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CDQJM76D7O47JSKQL53U2ZP5S273ARP7RAYRLTZ2HKOW7JPD2OUJKQBG",
+   "started": "2026-12-28T06:16:48.308Z",
+   "seed": {
+    "account": "GCALZRWZAS7BKZW7WRNGWRJOTEWH5B4UD5OWYDAP47HZJ3QNR7FHLLLO",
+    "usdc": "15000000000",
+    "deposit": "d39948f8d21632014fb09dc145378856e4daf63f5e5ffef8c7b2bd8092d49b31",
+    "at": "2026-12-28T06:17:12.241Z"
+   }
+  },
+  {
+   "symbol": "sHEALTH2",
+   "title": "Health 2",
+   "components": [
+    "LLY",
+    "MRNA"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CCJVB5BQJXF3AETHOPECDT65KWVTHJYLS74EHN2PTURP2JTFSBA3GRCV",
+   "started": "2026-12-28T06:17:02.706Z",
+   "seed": {
+    "account": "GCK33BZKKUUEERNOSV5IPVEQL3NKYDJFVXKTZL65NBLFVM2OEZDP2OJU",
+    "usdc": "15000000000",
+    "deposit": "11202d79e772893781b00b3fc2fa0a88a5922a8fee89d83ebd8a432f65973d69",
+    "at": "2026-12-28T06:17:28.234Z"
+   }
+  },
+  {
+   "symbol": "sAMD",
+   "title": "AMD",
+   "components": [
+    "AMD"
+   ],
+   "launch_nav": "47046000000",
+   "vault": "CASSDBBH4YSOJO6EZHLA25XGCWR2DEYW7O4EAALFMEVBOOTYJCIFDSNV",
+   "started": "2026-12-28T06:17:08.800Z",
+   "seed": {
+    "account": "GDYII4B3ZZQQ7CGUTB4YVI7YGUCRJ6G3ZKO5I3I22RTP3UNHEHFPDL3O",
+    "usdc": "15000000000",
+    "deposit": "699ebcfa4dc765819715b47857d78ca0d8e920d52dc554e8ffc07db176d014eb",
+    "at": "2026-12-28T06:17:28.238Z"
+   }
+  },
+  {
+   "symbol": "sAVGO",
+   "title": "Broadcom",
+   "components": [
+    "AVGO"
+   ],
+   "launch_nav": "39408000000",
+   "vault": "CB7FR6KL54I6IKASBI4IEH2TAERD35JWAZVBUPVKFI2F2DPXC4BZLPL6",
+   "started": "2026-12-28T06:17:12.237Z",
+   "seed": {
+    "account": "GB4C4ARX372A7N32W3RRBPS42F665DUKJSXPVNLHDWTS4AJAV7TTC4QT",
+    "usdc": "15000000000",
+    "deposit": "f851b95a5d2f483743b950913fc6bacbc75710dd443b7c428c9319c9fd7edbed",
+    "at": "2026-12-28T06:17:28.230Z"
+   }
+  },
+  {
+   "symbol": "sTSM",
+   "title": "TSMC",
+   "components": [
+    "TSM"
+   ],
+   "launch_nav": "34557000000",
+   "vault": "CA5TK64PTGGBAZSYILQIGSCT5V46F4AMIFLZ42VDKO5BZK2JDCW5YP7J",
+   "started": "2026-12-28T06:17:28.114Z",
+   "seed": {
+    "account": "GBEWLPHMD3N7D6QRLRGGQJYKVXIWRF7TAX5K5LTTCF4FKLJEXSBUMGJZ",
+    "usdc": "15000000000",
+    "deposit": "7af81f82753c867f009bd906bd221f62916400b6b302163ce395dc5a1baaf0db",
+    "at": "2026-12-28T06:17:37.290Z"
+   }
+  },
+  {
+   "symbol": "sASML",
+   "title": "ASML",
+   "components": [
+    "ASML"
+   ],
+   "launch_nav": "132728000000",
+   "vault": "CBMDOGVZU3LJD3FFNJU37CBJLA63SXKIWFRH3ILAYFXXFKFI2SW5K5DB",
+   "started": "2026-12-28T06:17:46.912Z",
+   "seed": {
+    "account": "GBUZCXYV5NS5755TDQ22HKOPQC3KPWSCKSAK3ALR3G7TXX5AHKTG7XQO",
+    "usdc": "15000000000",
+    "deposit": "b276fde04ae1055291674f8a59bedeb75e0fefaffb479e2e00ab9d60de01f5ef",
+    "at": "2026-12-28T06:18:01.590Z"
+   }
+  },
+  {
+   "symbol": "sQCOM",
+   "title": "Qualcomm",
+   "components": [
+    "QCOM"
+   ],
+   "launch_nav": "16244000000",
+   "vault": "CCIKPTHY3I7ZH4S3IR3VRJUEYXJZ32JRPVYUDR3TUKKTKN2G7KRIWYPW",
+   "started": "2026-12-28T06:17:52.887Z",
+   "seed": {
+    "account": "GA6J6VNV3BXATRKMGY6KHQJTMJ6EFHL7QINRVBXS5W6VEVX4ICOA2UP5",
+    "usdc": "15000000000",
+    "deposit": "f034279f6abc543cce5b5b1d010a6c319d5c7136a99fe50a45c5a4e95e92f38a",
+    "at": "2026-12-28T06:18:03.031Z"
+   }
+  },
+  {
+   "symbol": "sINTC",
+   "title": "Intel",
+   "components": [
+    "INTC"
+   ],
+   "launch_nav": "5566000000",
+   "vault": "CBKHOLN5HZXWQPPSZTH7GUGMHJQY24DCJI4YIRSLNO7WDVFUVCIX5D3C",
+   "started": "2026-12-28T06:17:43.369Z",
+   "seed": {
+    "account": "GBPMABROV5HWJCA23D5AYLUZINYAPFBV5JMEOYYZ5ZUDXASEDXZHFY5B",
+    "usdc": "15000000000",
+    "deposit": "a9679da9787bb97aab5cb6c4a567de7013b1c99d583403495ec55c5d2611cd9d",
+    "at": "2026-12-28T06:18:01.586Z"
+   }
+  },
+  {
+   "symbol": "sMU",
+   "title": "Micron",
+   "components": [
+    "MU"
+   ],
+   "launch_nav": "74423000000",
+   "vault": "CCMSGHKYYQJM63UNHRLTG2LQQUMJ3C5ULSWA7U7VLMC7HVFGLWIV7JTI",
+   "started": "2026-12-28T06:18:01.473Z",
+   "seed": {
+    "account": "GDD2QPOTGUUWGI4LJYDQVYMVSTERHE22VWCTMMYF62TM7HD7IWMLZXJ5",
+    "usdc": "15000000000",
+    "deposit": "186acc093e76bc2e51c33f9a5a563cdcceed1c6e4b63a986feb7752d4be45a08",
+    "at": "2026-12-28T06:18:11.672Z"
+   }
+  },
+  {
+   "symbol": "sARM",
+   "title": "Arm",
+   "components": [
+    "ARM"
+   ],
+   "launch_nav": "17850000000",
+   "vault": "CAKN4WQDSPABUPZOZUWAY7YSAQVLMHGJGAUOEUSZ6C4MSCQRLAIHHW3I",
+   "started": "2026-12-28T06:18:22.155Z",
+   "seed": {
+    "account": "GDQ2RJCE7XLRQM3HIW4QCQVRI3XKJYU6Q7RJUPRIARREQ4LGIK3RI2NV",
+    "usdc": "15000000000",
+    "deposit": "f4986fba09481a29937e5779800db90c8cbdd262aff4d626683d1fa4c7f8742b",
+    "at": "2026-12-28T06:18:38.218Z"
+   }
+  },
+  {
+   "symbol": "sMRVL",
+   "title": "Marvell",
+   "components": [
+    "MRVL"
+   ],
+   "launch_nav": "15563000000",
+   "vault": "CANUOB7OE4WMGC73OSIEKSGDMAA3XHG6DGBNZMKZSD7HHHQ3OAE26RIA",
+   "started": "2026-12-28T06:18:28.072Z",
+   "seed": {
+    "account": "GCTY7FFQG3MQUXL3TIXGGJGA6GIW74XCQGXI52C3TGEVDQYCXVV5KNE3",
+    "usdc": "15000000000",
+    "deposit": "a60d8beaec35e21066994f3b259cfbd17b0c63e3d3834767e62c2c6e0accac63",
+    "at": "2026-12-28T06:18:38.223Z"
+   }
+  },
+  {
+   "symbol": "sSMCI",
+   "title": "Supermicro",
+   "components": [
+    "SMCI"
+   ],
+   "launch_nav": "2587000000",
+   "vault": "CAI3FATHK2TT7E5AKSBFZTSWAFZG5LISHJG4DSUFRRXG574WOKXPOHW4",
+   "started": "2026-12-28T06:18:18.655Z",
+   "seed": {
+    "account": "GD3JYJL2TBUKVEJUOTHRCF42NCRDKBVHDXE3WQRMXP7H4JV3V7RHMF7U",
+    "usdc": "15000000000",
+    "deposit": "c5d26fc9cc4bda60216c154be6e238d53288f4c20767a8454da98e38d5df00e3",
+    "at": "2026-12-28T06:18:36.760Z"
+   }
+  },
+  {
+   "symbol": "sNFLX",
+   "title": "Netflix",
+   "components": [
+    "NFLX"
+   ],
+   "launch_nav": "6553000000",
+   "vault": "CCP5I5XPAPYOQA26TN3CACGLBN237SYQ6OEQC73G2GYN5YVMCQ5EJ7W2",
+   "started": "2026-12-28T06:18:36.658Z",
+   "seed": {
+    "account": "GDHBBXMJKCSGXSK2MOF4UBTIFHBFOJEHIYWJWE2B47HOZ2DH2UXRZKXU",
+    "usdc": "15000000000",
+    "deposit": "16ea273dac7d50c4f274b3013389d239ba22122d32f09d1c0525e567c4a67fcd",
+    "at": "2026-12-28T06:18:46.830Z"
+   }
+  },
+  {
+   "symbol": "sPLTR",
+   "title": "Palantir",
+   "components": [
+    "PLTR"
+   ],
+   "launch_nav": "20529000000",
+   "vault": "CCC7RX2L5B7SNFXR7R524WPCMM45JNOV6I6DM6YFYIEJ7KVC2ZTJ3FSE",
+   "started": "2026-12-28T06:15:12.042Z",
+   "seed": {
+    "account": "GDQAT5LMKMNQ7RBHPOUCQGJBLCVQDOMGNPLRKRGUUEKAKZPZZNDAVY2Y",
+    "usdc": "15000000000",
+    "deposit": "89a22a0d9a270823a1972b668669da3df11db2e2ff4d1d7a31e7ae5124ddc2de",
+    "at": "2026-12-28T06:18:46.938Z"
+   }
+  },
+  {
+   "symbol": "sCRWD",
+   "title": "CrowdStrike",
+   "components": [
+    "CRWD"
+   ],
+   "launch_nav": "25732000000",
+   "vault": "CCO4BS6WWDNZLZPGUIBRHQODEGUEVCYF2EEP4FNXLB3UMKG2VYTCYUFZ",
+   "started": "2026-12-28T06:18:53.713Z",
+   "seed": {
+    "account": "GCSJMQ2ISFQOXZMVBMMW4DRTN3NP7U4SYICFOV6JA4NNZLQWK5YVD54Z",
+    "usdc": "15000000000",
+    "deposit": "5c6a385a2e91f2b31311dc40ff356bfc4fc4f998a7e201b60484df49bd03d365",
+    "at": "2026-12-28T06:19:11.735Z"
+   }
+  },
+  {
+   "symbol": "sORCL",
+   "title": "Oracle",
+   "components": [
+    "ORCL"
+   ],
+   "launch_nav": "11651000000",
+   "vault": "CA2QXRMULLHHR7ZVRRKGVMXMSKW3LLUFFLCANPKTBTY2FKKVLFRVIRGQ",
+   "started": "2026-12-28T06:18:57.238Z",
+   "seed": {
+    "account": "GBYTL3FB6Y3HTJR4YYJZHSCCIRO7HG3JOZYK3GPMA5AWQIMO6JLJ7OG3",
+    "usdc": "15000000000",
+    "deposit": "fded0c75850454672e4ea6e8209a71c2131d88151f2354869349adda84abf02a",
+    "at": "2026-12-28T06:19:20.114Z"
+   }
+  },
+  {
+   "symbol": "sADBE",
+   "title": "Adobe",
+   "components": [
+    "ADBE"
+   ],
+   "launch_nav": "20852000000",
+   "vault": "CA2DB2UAKRPYNNSBPNFYTH2Z4CAVJ6HNYLNPCRK3ZIMZTXVKGMCKRXR6",
+   "started": "2026-12-28T06:19:11.683Z",
+   "seed": {
+    "account": "GBTNPJSRGWGMEAOSLMQYK7FBUTLUNYQKRGP47EEFS52ACU4DLG34PBYK",
+    "usdc": "15000000000",
+    "deposit": "0a1cd0e1e98c71472d909c93b93ed5b8f0846267a0d739c2fa6094ef2349de7d",
+    "at": "2026-12-28T06:19:28.324Z"
+   }
+  },
+  {
+   "symbol": "sCRM",
+   "title": "Salesforce",
+   "components": [
+    "CRM"
+   ],
+   "launch_nav": "15568000000",
+   "vault": "CCUDXVX2QMLNBV7VFPVD2JHAQGEPX44BXLW7YOKZQSMVX37TWUA5C2OG",
+   "started": "2026-12-28T06:19:08.328Z",
+   "seed": {
+    "account": "GAPUQ7BMC6OUZ576GSYH6TIV4V42D76OXBXLE7JSAPYKRF22ELXUFJSO",
+    "usdc": "15000000000",
+    "deposit": "747a9fc35576cf1ce5b7f2a578644c39273c3df468fa0dc55cacdd3a3e26fd7c",
+    "at": "2026-12-28T06:19:31.718Z"
+   }
+  },
+  {
+   "symbol": "sIBM",
+   "title": "IBM",
+   "components": [
+    "IBM"
+   ],
+   "launch_nav": "28338000000",
+   "vault": "CAPEXRK5VQ5JY2RYZZ7ZQL72CY7RH4W52XMU5GKAAKL46SBNFBBYWAQ2",
+   "started": "2026-12-28T06:19:28.214Z",
+   "seed": {
+    "account": "GAYQXT6LVEMV3EVFXYBQLIHAC2XK3AWKO6YOLANK52FGG7CA3SBWBULV",
+    "usdc": "15000000000",
+    "deposit": "6a72338192ca697bc847f1648513c635a48604304b8aa7eb71c85f2e7811f9ed",
+    "at": "2026-12-28T06:19:48.634Z"
+   }
+  },
+  {
+   "symbol": "sRDDT",
+   "title": "Reddit",
+   "components": [
+    "RDDT"
+   ],
+   "launch_nav": "11362000000",
+   "vault": "CDFAMCABESB3DR6TVWFUMKECXYMDZA5CHDTAAOEW3PQYO7X6JPF5XNS4",
+   "started": "2026-12-28T06:19:31.708Z",
+   "seed": {
+    "account": "GDBNUTU3BDRTATWK324EOFTGI7E23BXBPYOMBKDCRFDC7SK6P52KKWUB",
+    "usdc": "15000000000",
+    "deposit": "c89a4c4fac4f75ce5930c41c23dd5edf705fa170106dcd76298fff28c214877e",
+    "at": "2026-12-28T06:19:41.888Z"
+   }
+  },
+  {
+   "symbol": "sCOIN",
+   "title": "Coinbase",
+   "components": [
+    "COIN"
+   ],
+   "launch_nav": "9766000000",
+   "vault": "CDAZWSGGPONX5AALTEHILBYM5RYWH2WSB7ZYXOLJ2UQX7HKNB2JKKAMU",
+   "started": "2026-12-28T06:19:48.533Z",
+   "seed": {
+    "account": "GAARNKMLMQW7LFX43DJ3QPCPFAYKFB4XAPH7YSWY45W426GMVGOGAJUG",
+    "usdc": "15000000000",
+    "deposit": "593dde1b5f28d4b0b2946aeb2f4ea14bba03ee38cec127adf9e8a31b5c75de74",
+    "at": "2026-12-28T06:20:06.688Z"
+   }
+  },
+  {
+   "symbol": "sHOOD",
+   "title": "Robinhood",
+   "components": [
+    "HOOD"
+   ],
+   "launch_nav": "7498000000",
+   "vault": "CBWEFGTQXXQY3SWKSOIMTBIPMUANJ6YXZDEVGU77ET53FOW5WJ2GT2OU",
+   "started": "2026-12-28T06:19:52.058Z",
+   "seed": {
+    "account": "GBYAXARF4ORFUPHKGF52PGYRNK6IPQMTLGVHEF2ETZNM7RNRXREBVQWV",
+    "usdc": "15000000000",
+    "deposit": "542835ec9f0bafff40b50c90500c5c6b4bb212a153613a6762f7515c94850206",
+    "at": "2026-12-28T06:20:06.684Z"
+   }
+  },
+  {
+   "symbol": "sMSTR",
+   "title": "Strategy",
+   "components": [
+    "MSTR"
+   ],
+   "launch_nav": "6297000000",
+   "vault": "CAG6NCZSE6IEPQKZWKSG6XSS65GSG7K4JVLMP46GJY4QVZT3UZV4H46C",
+   "started": "2026-12-28T06:20:03.107Z",
+   "seed": {
+    "account": "GB6YI6MDGQUIHNPAVYD5LQLXR6JMXQH7KVG5UNTJV6G5FWMKVDD3RWHE",
+    "usdc": "15000000000",
+    "deposit": "93183c545637fade495de757a626e6a9804dfab6f28460daa8783c27391d2573",
+    "at": "2026-12-28T06:20:16.716Z"
+   }
+  },
+  {
+   "symbol": "sCRCL",
+   "title": "Circle",
+   "components": [
+    "CRCL"
+   ],
+   "launch_nav": "4608000000",
+   "vault": "CDUEBHGACXNYWLP6JFWGH4YKBNKJDBEZQBPQ3F33XVP4MRBGWVUCO5F5",
+   "started": "2026-12-28T06:20:06.627Z",
+   "seed": {
+    "account": "GA75JXDWYGGA7KDWPTBWSI6HY264UCTCH5I6OFTOTRZDKFNPEKQZH74R",
+    "usdc": "15000000000",
+    "deposit": "d0a0bb5f89e83d02e47a2433645e97f915631a518f427babf39131e17c2a9825",
+    "at": "2026-12-28T06:20:23.032Z"
+   }
+  },
+  {
+   "symbol": "sPYPL",
+   "title": "PayPal",
+   "components": [
+    "PYPL"
+   ],
+   "launch_nav": "5696000000",
+   "vault": "CDIBAFQ5KV7IA6ESKRGSZ5E4OXG46C7OCBVNQPJDTFTQRANHC7WFQLFB",
+   "started": "2026-12-28T06:20:33.246Z",
+   "seed": {
+    "account": "GASVHJJ5NVW62GRLUN3JQOSO4ICKORS4Q74DCZ4N6THTEDUALDPXJCOU",
+    "usdc": "15000000000",
+    "deposit": "8de628f71cc55fdbd7cde3bf93886e091eea4695981dabdb51049483d172de14",
+    "at": "2026-12-28T06:20:47.839Z"
+   }
+  },
+  {
+   "symbol": "sJPM",
+   "title": "JPMorgan",
+   "components": [
+    "JPM"
+   ],
+   "launch_nav": "31144000000",
+   "vault": "CADPOTKPHCREAS3UQMGRSGUQVV6AYDIM5SYYANKQMFXSADXPPABBZKSJ",
+   "started": "2026-12-28T06:20:23.023Z",
+   "seed": {
+    "account": "GA6QXNIAT4C7YXETW5JJ3PGZIHLTT7NYGADYYFDWAZXCGSXSKK6VSXTW",
+    "usdc": "15000000000",
+    "deposit": "a9686149bacabcbe1740262469819c9b56d0edb116a8033a8a2665512539e221",
+    "at": "2026-12-28T06:20:47.937Z"
+   }
+  },
+  {
+   "symbol": "sLLY",
+   "title": "Eli Lilly",
+   "components": [
+    "LLY"
+   ],
+   "launch_nav": "135432000000",
+   "vault": "CBZEOAEL54ERW7TKZNFGFXNZWQEUOSVPQAS5OMBX6ZA6Y32ECNN6MNEM",
+   "started": "2026-12-28T06:20:41.751Z",
+   "seed": {
+    "account": "GAZKIC4M3M3AK3V42Z7F3JU7FDSOBBF7BMYWDNTGXT7DP6ENENTEOFTD",
+    "usdc": "15000000000",
+    "deposit": "3837dca40a5b8aa88874c342b2a0a301bcbc55f4d496613c105b7b585815b8d9",
+    "at": "2026-12-28T06:20:56.834Z"
+   }
+  },
+  {
+   "symbol": "sMRNA",
+   "title": "Moderna",
+   "components": [
+    "MRNA"
+   ],
+   "launch_nav": "24921000000",
+   "vault": "CC67J6JA4UVPXWWSC2BJLXWRCUM2UPE2SETN7ZEHRYOREHKHVY73UFWJ",
+   "started": "2026-12-28T06:20:47.833Z",
+   "seed": {
+    "account": "GBWP3PRO52YUKNRT4ND2HJQV7U5YKDU3TICFEMUX4E4UWFWY75HABKTG",
+    "usdc": "15000000000",
+    "deposit": "b4c003a4424802b3aca92d7257dfa87d30b395a8a1fea3447f5fd0b2c74d41d0",
+    "at": "2026-12-28T06:20:56.965Z"
+   }
+  },
+  {
+   "symbol": "sCOST",
+   "title": "Costco",
+   "components": [
+    "COST"
+   ],
+   "launch_nav": "106092000000",
+   "vault": "CCTLY7SH4JF75YEC2RBVWPG4WC5QUGHWZZSWBCYGMIX7MB6EQBDM6X6H",
+   "started": "2026-12-28T06:21:03.584Z",
+   "seed": {
+    "account": "GB4VAOI5A7CN75XUN3RUJAWIXDKAXILPIQARTHQKOCUH7QEQ2UR2XCYH",
+    "usdc": "15000000000",
+    "deposit": "6ae7917c45aba9145c3e585d65b498fba521247b2256a362e52c203352d778de",
+    "at": "2026-12-28T06:21:22.698Z"
+   }
+  },
+  {
+   "symbol": "sBABA",
+   "title": "Alibaba",
+   "components": [
+    "BABA"
+   ],
+   "launch_nav": "8334000000",
+   "vault": "CBJFDDHUEBOBGJPO6DCBM2MWH7PFBAYK3YPF3NHI5RL4OU7ZPZ3YAJSS",
+   "started": "2026-12-28T06:21:07.120Z",
+   "seed": {
+    "account": "GDPRJVKRQEPZLA2WURHBKG7M44WQOTAXZ6AHMGA5ASRKSOI4FYEJW7CI",
+    "usdc": "15000000000",
+    "deposit": "bc145aebc09dcb0f474a50ab751c9338b3f0097eb038cb8ab54c5bc2d74bffa7",
+    "at": "2026-12-28T06:21:21.703Z"
+   }
+  },
+  {
+   "symbol": "sSPY",
+   "title": "S&P 500",
+   "components": [
+    "SPY"
+   ],
+   "launch_nav": "73786000000",
+   "vault": "CDUDL3YKDR4UFC3K3SNXOKTXE5QJXN3SB6TMWGLNUYFK5PH4F6KUK7GU",
+   "started": "2026-12-28T06:21:18.178Z",
+   "seed": {
+    "account": "GB3OWK3FEDEC6ZVYXHBUNZK3TW5UWQOHTZUE4BCOJV77YC6DHS2PWMSU",
+    "usdc": "15000000000",
+    "deposit": "f2d3ee43f4d73713c440fa6c37f30b2c23b7c79916d66f613d44ddfcf617d836",
+    "at": "2026-12-28T06:21:31.794Z"
+   }
+  },
+  {
+   "symbol": "sQQQ",
+   "title": "Nasdaq 100",
+   "components": [
+    "QQQ"
+   ],
+   "launch_nav": "67608000000",
+   "vault": "CCZFEZHNQUXTNI2U64SH7TSOYJ2LK7PDIAMAHELMDBCYQEEDGY3XQTOP",
+   "started": "2026-12-28T06:21:21.646Z",
+   "seed": {
+    "account": "GBBKMXECEH52R6ZIDLQQNFCE7YYR7VZWUEYHW4WQ72K7B4XDFT5DIVBB",
+    "usdc": "15000000000",
+    "deposit": "fb02a7051640f6851bec53ccd82457a5bdd4020c749219839d6bebe745aceaaa",
+    "at": "2026-12-28T06:21:32.101Z"
+   }
+  }
+ ],
+ "deployedAt": "2026-12-28T06:14:47.088Z"
+}

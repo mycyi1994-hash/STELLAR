@@ -5,12 +5,12 @@ import qrcode from "qrcode-generator";
 import { money, nyTime } from "./lib";
 import { type Hold, type Span, linePath, mergeMarks, nyClock, nyDay, timeAxis, timeScale, timeTicks, HOLD_CSS, holdPx } from "./chartTime";
 import { LOGOS, LOGO_INK, MSFT_SQUARES } from "./logos";
-import { BASKETS } from "./products";
+import { anyBasket } from "./products";
 
 export type Pt = { t: number; v: number };
 export type Mark = { t: number; v: number; buy: boolean; you: boolean };
 
-// Colors to tell the seven stocks apart at a glance (not their logos). AAPL's silver is too pale for
+// Colors to tell the stocks apart at a glance (not their logos). AAPL's silver is too pale for
 // text on white, so theme.css swaps it for a darker grey in the light theme (matched on "d4d4dc").
 export const BRAND: Record<string, string> = {
   AAPL: "#d4d4dc",
@@ -20,12 +20,18 @@ export const BRAND: Record<string, string> = {
   META: "#8b6bff",
   TSLA: "#ef3e4a",
   GOOGL: "#4a8af4",
+  // The demo's.
+  AMD: "#1c9a62", AVGO: "#cc092f", TSM: "#d5202a", ASML: "#1f3fd1", QCOM: "#3253dc", INTC: "#0a84d6", MU: "#0b7fab", ARM: "#0fa3c9", MRVL: "#5b2fd0", SMCI: "#3b4cc0",
+  NFLX: "#e50914", PLTR: "#6d7788", CRWD: "#e4002b", ORCL: "#c74634", ADBE: "#fa3a1e", CRM: "#00a1e0", IBM: "#2f6bff", RDDT: "#ff4500",
+  COIN: "#2a63ff", HOOD: "#12b513", MSTR: "#ee6c12", CRCL: "#1aa583", PYPL: "#2a5cc7", JPM: "#8a6a4f",
+  LLY: "#d52b1e", MRNA: "#0a9fd8", COST: "#e31837", BABA: "#ff6a00", SPY: "#2f7d4f", QQQ: "#7a3ff2",
 };
 
 /** A stock's mark on a round tile. */
 export function Logo({ sym, size }: { sym: string; size: number }) {
   const d = LOGOS[sym];
-  if (!d) return <span className="logo" style={{ width: size, height: size, fontSize: size * 0.42 }} aria-hidden>{sym[0]}</span>;
+  // No mark in the set: the ticker itself, in the stock's colour.
+  if (!d) return <span className="logo tick" style={{ width: size, height: size, fontSize: (size * 0.86) / Math.max(2.4, sym.length), ["--ink" as string]: BRAND[sym] ?? "#8a8f9c" }} aria-hidden>{size < 24 ? sym[0] : sym}</span>;
   return (
     <span className="logo" style={{ width: size, height: size }} aria-hidden>
       <svg viewBox="0 0 24 24" width={size * (size < 24 ? 0.6 : 0.54)} height={size * (size < 24 ? 0.6 : 0.54)}>
@@ -37,16 +43,19 @@ export function Logo({ sym, size }: { sym: string; size: number }) {
 
 /** A stock's mark; a basket's is the marks of the stocks in it, overlapping. */
 export function Badge({ sym, size = 36 }: { sym: string; size?: number }) {
-  const basket = BASKETS.find((b) => b.key === sym);
+  const basket = anyBasket(sym);
   return basket ? <Logos syms={basket.components} size={size} /> : <Logo sym={sym} size={size} />;
 }
 
 /** Several stocks' marks in a row, each over the edge of the one before. */
 export function Logos({ syms, size = 36 }: { syms: string[]; size?: number }) {
   const each = Math.max(20, Math.round(size * (syms.length > 4 ? 0.62 : 0.74)));
+  // A long basket: its first four, and how many more there are.
+  const shown = syms.length > 6 ? syms.slice(0, 4) : syms;
   return (
     <span className="logo-stack" style={{ height: size, ["--o" as string]: `${-Math.round(each * 0.3)}px` }} aria-hidden>
-      {syms.map((c) => <Logo key={c} sym={c} size={each} />)}
+      {shown.map((c) => <Logo key={c} sym={c} size={each} />)}
+      {shown.length < syms.length && <span className="logo more" style={{ width: each, height: each, fontSize: each * 0.44 }}>+{syms.length - shown.length}</span>}
     </span>
   );
 }
@@ -365,7 +374,7 @@ export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30 }: { val
     out.push(`${w},${y(vals[vals.length - 1])}`);
     return (
       <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height={h} aria-hidden>
-        <polyline pathLength={1} points={out.join(" ")} {...common} />
+        <polyline points={out.join(" ")} {...common} />
       </svg>
     );
   }
@@ -381,8 +390,8 @@ export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30 }: { val
   return (
     <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height={h} aria-hidden>
       <line className="spark-base" x1={0} x2={w} y1={y(vals[0])} y2={y(vals[0])} vectorEffect="non-scaling-stroke" />
-      <polyline pathLength={1} points={out.join(" ")} {...common} />
-      {tail > 0 && <polyline className="spark-hold" pathLength={1} points={`${(w - tail).toFixed(1)},${y(end.v)} ${w},${y(live.v)}`} {...common} />}
+      <polyline points={out.join(" ")} {...common} />
+      {tail > 0 && <polyline className="spark-hold" points={`${(w - tail).toFixed(1)},${y(end.v)} ${w},${y(live.v)}`} {...common} />}
     </svg>
   );
 }

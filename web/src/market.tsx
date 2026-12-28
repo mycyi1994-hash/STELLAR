@@ -10,18 +10,20 @@ import { Badge, Chart, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
 import { MY, startFrom } from "./mine";
 import { holdKind, nyWeekday, timeAxis } from "./chartTime";
 import { Tick } from "./motion";
-import { Product, basketFor, basketSeries } from "./products";
+import { Product, basketFor, basketSeries, demoFor } from "./products";
 
 /** The price chart's height: the same signed in and out, and for a stock. The phone buy bar carries
  * the action, so phones keep a real chart; short phones a little less. */
 export const chartHeight = (narrow: boolean, short: boolean, tablet: boolean) => (!narrow ? 248 : tablet ? 240 : short ? 168 : 200);
 
 /* ---------- a stock's detail is its own address (#market/AAPL), so Back closes it ---------- */
+/** The page of every token there is (#market/ALL). */
+export const ALL = "ALL";
 const STOCK_HASH = /^#market\/([a-z0-9]{1,8})$/i;
 /** The stock or the basket the address opens, or null (the index). */
 export function stockInHash(): string | null {
   const s = STOCK_HASH.exec(location.hash)?.[1].toUpperCase();
-  return s && (NAMES[s] || basketFor(s) || s === MY) ? s : null;
+  return s && (NAMES[s] || basketFor(s) || demoFor(s) || s === MY || s === ALL) ? s : null;
 }
 
 /** A basket's recorded value: today's basket, at each time's prices of its stocks. */
@@ -154,7 +156,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   if (basket && (!pm || !pts.length)) return (
     <section className="mk-hero" aria-label="Price" aria-busy="true">
       <SkipToTrade />
-      <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
+      <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>{basket.demo && <i className="demo-tag">Demo</i>}</div>
       <div className="market-readout" aria-busy="true" aria-label="Loading price">
         <div className="mk-price"><span className="sk-bar" /></div>
         <div className="mk-chg"><span className="sk-bar" /></div>
@@ -175,7 +177,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
     <section className="mk-hero" aria-label="Price">
       <SkipToTrade />
       {basket ? (
-        <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span></div>
+        <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>{basket.demo && <i className="demo-tag">Demo</i>}</div>
       ) : comp ? (
         <div className="mk-id asset-detail">
           {back}

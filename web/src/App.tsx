@@ -15,15 +15,15 @@ import { REPO } from "./Evidence";
 import { GuardNotice } from "./MarketIntro";
 import { intentAmount, peekIntent } from "./handover";
 import { readBuyPreset } from "./buyPreset";
-import { PriceView, Stocks, stockInHash } from "./market";
+import { ALL, PriceView, Stocks, stockInHash } from "./market";
+import { AllTokens, DemoMain } from "./demo";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
 import { EarnHub, ProductVault } from "./earn";
-import { BorrowTab } from "./borrowPage";
 import { MAIN_KEY, POOLS } from "./pools";
 import { AutoBuy, AutoBuyWait } from "./autoBuy";
-import { LendTab } from "./lend";
+import { LoansTab } from "./loans";
 import { PRODUCTS } from "./products";
 import { basketFor, productFor } from "./products";
 import { ProductTrade, useBasketMarkets, useProductMarket } from "./productTrade";
@@ -384,6 +384,8 @@ export function App() {
   const notice = m && g ? marketNotice(m, gapLimit()) : null;
   // A stock's or a basket's page trades that product's own token, from its own vault.
   const product = tab === "market" ? productFor(focus) : null;
+  // One of the testnet demo's, whose price is not the guard's.
+  const demo = product?.demo ? product : null;
   const basket = tab === "market" ? basketFor(focus) : null;
   const { pm, reload: reloadProduct } = useProductMarket(product);
   const basketMarkets = useBasketMarkets(tab === "market");
@@ -424,11 +426,16 @@ export function App() {
           <MyBasket m={m && g ? m : null} hist={hist} range={range} setRange={setRange} now={now} me={me} cash={h?.usd} toast={setToast} start={onboard} setFocus={setFocus} onChange={refresh} />
         </main>
       )}
-      {tab === "market" && !(focus === MY && myOpen) && (
+      {tab === "market" && focus === ALL && myOpen && (
+        <main className="view mk">
+          <AllTokens m={m && g ? m : null} baskets={basketMarkets} hist={hist} now={now} setFocus={setFocus} />
+        </main>
+      )}
+      {tab === "market" && !((focus === MY || focus === ALL) && myOpen) && (
         <main className="view mk" data-gate={sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "" : undefined}>
           {strip}
           <div className="mk-main">
-            {m && g ? <>
+            {m && g && demo ? <DemoMain key={demo.key} product={demo} pm={pm} m={m} range={range} setRange={setRange} setFocus={setFocus} me={me?.address} now={now} /> : m && g ? <>
               <PriceView key={focus ?? "index"} m={m} hist={hist} histFailed={histFailed} range={range} setRange={setRange} focus={focus} setFocus={setFocus} me={me?.address} now={now} basket={basket} pm={pm}/>
               {notice && <GuardNotice notice={notice} onOpen={() => setTab("guard")} />}
               <Stocks m={m} hist={hist} range={range} focus={focus} setFocus={setFocus} now={now} baskets={basket && pm ? { [basket.key]: pm } : basketMarkets}/>
@@ -460,8 +467,7 @@ export function App() {
         <main key="pool" className="view">
           {earn.startsWith("liquidity:")
             ? <LiquidityTab key={earn} at={POOLS.find((x) => x.key === earn.slice(10))!} m={m} hist={hist} now={now} log={log} me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
-            : earn === "borrow" ? <BorrowTab m={m} me={me ?? null} connecting={me === undefined} h={h} now={now} refresh={refresh} toast={setToast} start={onboard} />
-            : earn === "lend" ? <LendTab me={me ?? null} h={h} refresh={refresh} toast={setToast} start={onboard} />
+            : earn === "borrow" || earn === "lend" ? <LoansTab key={earn} side={earn} m={m} me={me ?? null} connecting={me === undefined} h={h} now={now} refresh={refresh} toast={setToast} start={onboard} />
             : earn.startsWith("vault:") ? <ProductVault key={earn} product={PRODUCTS.find((x) => x.key === earn.slice(6))!} me={me ?? null} now={now} toast={setToast} start={onboard} onChange={refresh} />
             : <EarnHub me={me ?? null} />}
         </main>
@@ -500,7 +506,7 @@ export function App() {
       <footer className="foot">
         <ThemeToggle />
         <MotionToggle />
-        <span>Testnet · unaudited</span>
+        <span>Stellar testnet demo · unaudited</span>
         <a href="#build">Developers</a>
         <a href={REPO} target="_blank" rel="noreferrer">
           GitHub <ExternalLink size={14} />

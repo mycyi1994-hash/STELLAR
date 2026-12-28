@@ -4,9 +4,12 @@
 // arrow keys on a column. A column's height is its bin's part of the deposit on its side. What is in
 // the pool already is the darker of the empty blocks, so one sees where the others are while drawing.
 import { KeyboardEvent, PointerEvent, ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { Hand } from "lucide-react";
 import { LEVELS } from "./bins";
 
-export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, stamp = "", onPaint }: {
+export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, hint, stamp = "", onPaint }: {
+  /** Said over the grid until the first stroke. */
+  hint?: string;
   /** Changes when a shape or a range was chosen: the blocks are stacked again, out from the price. */
   stamp?: string;
   /** Blocks per column, lowest price first: half the columns below the price, half above. */
@@ -100,6 +103,7 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, 
   const priceAt = (f: number) => low * (high / low) ** f;
   return (
     <div className="lq-stage">
+    {hint && <div className="lq-hint" aria-hidden><Hand size={18} /> {hint}</div>}
     {tip && told !== null && <div className="lq-tip" style={{ left: Math.max(96, Math.min(W - 96, left(told) + pitch / 2)) }}>{tip(told)}</div>}
     <svg ref={svg} className={"lq-grid" + (onPaint ? "" : " still")} viewBox={`0 0 ${W} ${H}`} style={{ height: H }} role="group" aria-labelledby={`${id}-t`} {...draw}
       onPointerMove={(e) => { setHover(at(e)?.index ?? null); if (onPaint && e.currentTarget.hasPointerCapture(e.pointerId)) paint(e, false); }} onPointerLeave={() => setHover(null)}>

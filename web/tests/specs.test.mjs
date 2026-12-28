@@ -7,10 +7,12 @@ import { readFileSync } from "node:fs";
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
 const deploy = read("../../deployments/testnet.json");
 const blend = read("../../deployments/blend-testnet.json");
+const demo = read("../../deployments/demo-testnet.json");
+const products = read("../../deployments/products-testnet.json");
 const specs = read("../src/specs.json");
 
 test("every contract read on load has a bundled interface", () => {
-  const ids = [...Object.values(deploy.contracts), deploy.replay.replay, blend.pool, blend.navfeed, blend.blend.USDC];
+  const ids = [...Object.values(deploy.contracts), deploy.replay.replay, blend.pool, blend.navfeed, blend.blend.USDC, demo.prices, products.products[0].vault];
   for (const id of ids) {
     assert.ok(Array.isArray(specs[id]) && specs[id].length > 0, `missing spec for ${id}`);
   }

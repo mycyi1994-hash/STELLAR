@@ -1,4 +1,4 @@
-// Earn → Lend USDC (#pool/lend): supply the dollar the app trades in to the Blend pool that lends it
+// The lending side of the lending pool's page (loans.tsx): supply the dollar the app trades in to the Blend pool that lends it
 // against sMAG7 and every other token, and earn what borrowers pay. One asset in, the same asset
 // out with interest; withdrawals are open while the pool has dollars that are not lent out.
 import { ReactNode, useCallback, useEffect, useState } from "react";
@@ -6,9 +6,7 @@ import { LoaderCircle, Minus, Plus } from "lucide-react";
 import blend from "../../deployments/blend-testnet.json";
 import type { Account } from "./account";
 import { DEPLOY, Holdings, explainError, parse7, reader, txUrl, usd7 } from "./chain";
-import { EarnHead } from "./EarnNav";
 import type { Toast } from "./lib";
-import { Facts } from "./Facts";
 import { RateCurve } from "./RateCurve";
 import { PRODUCTS } from "./products";
 import { Badge } from "./viz";
@@ -101,8 +99,7 @@ function useBacking() {
   return got;
 }
 
-export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; h: Holdings | null; refresh: () => Promise<unknown>; toast: (t: Toast) => void; start: ReactNode }) {
-  const { lent, reload } = useLent(me?.address);
+export function LendTab({ lent, reload, me, h, refresh, toast, start }: { lent: Lent | null | undefined; reload: () => Promise<void>; me: Account | null; h: Holdings | null; refresh: () => Promise<unknown>; toast: (t: Toast) => void; start: ReactNode }) {
   const backing = useBacking();
   const [out, setOut] = useState(false);
   const [amt, setAmt] = useState("100");
@@ -136,21 +133,12 @@ export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; 
     }
   };
   const shown = grouped(amt);
-  const nothing = lent === null ? "–" : null;
   const use = lent && lent.supplied > 0n ? Math.min(1, Number(lent.borrowed) / Number(lent.supplied)) : 0;
   const posted = backing?.reduce((a, x) => a + x.usd, 0n) ?? null;
   // A year at the rate now, on what is typed.
   const year = lent && !out ? Number(v) / 1e7 * lent.apr : 0;
   return (
-    <div className="ld">
-      <EarnHead title="Lend USDC" />
-      <Facts label="The pool" of={[
-        { k: "Earning a year", v: lent ? aprText(lent.apr) : nothing },
-        { k: "Supplied", v: lent ? usd7(lent.supplied, 0) : nothing },
-        { k: "Borrowed", v: lent ? usd7(lent.borrowed, 0) : nothing },
-        { k: "Free to withdraw", v: lent ? usd7(free, 0) : nothing },
-      ]} />
-      <div className="grid pl">
+      <div className="grid pl" key="lend">
       <section className="main pl-main">
         <section className="pl-card rc-card" aria-label="What lenders earn">
           <h2>What lenders earn</h2>
@@ -201,6 +189,5 @@ export function LendTab({ me, h, refresh, toast, start }: { me: Account | null; 
           </section>
       </aside>
       </div>
-    </div>
   );
 }

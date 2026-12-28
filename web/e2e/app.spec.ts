@@ -15,6 +15,7 @@ import { SOURCES } from "../../sdk/src/feeds.mjs";
 import scenarios from "../../deployments/scenarios-testnet.json" with { type: "json" };
 import blend from "../../deployments/blend-testnet.json" with { type: "json" };
 import products from "../../deployments/products-testnet.json" with { type: "json" };
+import demo from "../../deployments/demo-testnet.json" with { type: "json" };
 import morePools from "../../deployments/pools-testnet.json" with { type: "json" };
 
 const CHAIN_RPCS = Object.values(SOURCES).flatMap((x: { rpcs?: string[] }) => x.rpcs ?? []);
@@ -240,6 +241,21 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator("h1.mk-asset-name")).toHaveText("Cloud 3 · sCLOUD3");
   await page.locator('.bk-card[data-sym="MAG7"]').click();
   await expect(page.locator('section[aria-label="Inside Magnificent 7"] .stock')).toHaveCount(7);
+  // Every token on one page. The demo's say they are, there and on their own pages: what prices them
+  // is our key's copy of Binance and not the guard.
+  await page.click(".bks-head button");
+  await expect(page).toHaveURL(/#market\/ALL$/);
+  await expect(page.locator(".at-card")).toHaveCount(1 + products.products.length + demo.tokens.length);
+  await expect(page.locator(".at-card .demo-tag")).toHaveCount(demo.tokens.length);
+  await expect(page.locator('.at-card[data-sym="PLTR"] .bk-px span').first()).toHaveText(/^\$[\d,]+\.\d\d$/, { timeout: 60_000 });
+  await page.fill('input[aria-label="Search tokens"]', "palantir");
+  // The stock, and the baskets that hold it.
+  await expect(page.locator(".at-card > b")).toHaveText(["AI 8", "Data 3", "Palantir"]);
+  await page.click('.at-card[data-sym="PLTR"]');
+  await expect(page.locator("h1.mk-asset-name")).toHaveText("Palantir · sPLTR");
+  await expect(page.locator(".demo-note")).toContainText("The guard does not check it.");
+  await expect(page.locator(".mk-price")).toHaveText(/^\$[\d,]+\.\d\d$/, { timeout: 60_000 });
+  await expect(page.locator(".mk-side .ticket")).toBeVisible();
 
   await tab(page, "Prices");
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
@@ -285,12 +301,11 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator("#b-loan a.text-link")).toHaveAttribute("href", new RegExp(blend.strict.pool + "$"));
 
   await tab(page, "Earn");
-  // Earn opens on the two sides of the lending pool, as equal cards, and every liquidity pool under
-  // them: one for each token, the largest first.
-  const way = (name: string) => page.locator("a.ev-card", { has: page.getByRole("heading", { name, exact: true }) });
-  await expect(page.locator("a.ev-card h2")).toHaveText(["Lend", "Borrow"]);
-  await expect(way("Lend").locator(".ev-earns")).toHaveText(/^(under )?\d+\.\d+% earned a year$/, { timeout: 60_000 });
-  await expect(way("Borrow").locator(".ev-earns")).toHaveText(/^(under )?\d+\.\d+% paid a year$/);
+  // Earn opens on the lending pool, one card with both of its sides, and every liquidity pool under
+  // it: one for each token, the largest first.
+  const way = (name: string) => page.locator(".ev-one .ev-go", { hasText: name });
+  await expect(page.locator(".ev-one .ev-go")).toHaveText(["Borrow", "Lend"]);
+  await expect(page.locator(".ev-ways > span")).toHaveText([/^(under )?\d+\.\d+% paid a year$/, /^(under )?\d+\.\d+% earned a year$/], { timeout: 60_000 });
   const pools = page.locator(".pls li a");
   await expect(page.locator(".pls")).toHaveAttribute("aria-busy", "false", { timeout: 60_000 });
   await expect(pools).toHaveCount(1 + morePools.pools.length);
@@ -300,21 +315,17 @@ test("every tab renders from the contracts", async ({ page }) => {
   // Borrowing: the pool's figures and every token it takes, before there is an account to borrow with.
   await way("Borrow").click();
   await expect(page).toHaveURL(/#pool\/borrow$/);
-  await expect(page.locator(".pl-head h1")).toHaveText("Borrow USDC");
-  await expect(page.locator(".facts dt")).toHaveText(["Interest a year", "Borrow up to", "Available", "Borrowed"]);
-  await expect(page.locator(".facts dd").nth(1)).toHaveText("47.5%");
+  await expect(page.locator(".pl-head h1")).toHaveText("Borrow and lend");
+  await expect(page.locator(".facts dt")).toHaveText(["Borrowers pay a year", "Lenders earn a year", "Lent to the pool", "Borrowed from it"]);
+  await expect(page.locator(".facts dd")).toHaveText([/^(under )?\d+\.\d+%$/, /^(under )?\d+\.\d+%$/, /^\$[\d,]+$/, /^\$[\d,]+$/], { timeout: 30_000 });
+  await expect(page.locator(".ld-sum dd").first()).toHaveText("47.5% of their worth");
   await expect(page.locator(".bw-list li")).toHaveCount(10);
   await expect(page.locator(".bw-list li b:last-child").first()).toHaveText(/^\$[\d,]+\.\d\d$/, { timeout: 60_000 });
   await expect(page.locator(".pl-start .cta")).toHaveText("Continue with passkey");
-  await page.click(".pl-back");
-  // Lending: the app's dollar, supplied to the Blend pool that lends it against every token.
-  await way("Lend").click();
+  // Lending is the same page's other side: the rate at any use of the pool, what stands behind the
+  // loans, and an amount one can type before there is an account.
+  await page.click('.ln-turn button:has-text("Lend")');
   await expect(page).toHaveURL(/#pool\/lend$/);
-  await expect(page.locator(".pl-head h1")).toHaveText("Lend USDC");
-  // The pool's figures, the rate at any use of it, what stands behind the loans, and an amount one
-  // can type before there is an account.
-  await expect(page.locator(".facts dt")).toHaveText(["Earning a year", "Supplied", "Borrowed", "Free to withdraw"]);
-  await expect(page.locator(".facts dd")).toHaveText([/^(under )?\d+\.\d+%$/, /^\$[\d,]+$/, /^\$[\d,]+$/, /^\$[\d,]+$/], { timeout: 30_000 });
   const curve = page.locator(".rc [role=slider]");
   await expect(curve).toHaveAttribute("aria-valuetext", /^Now · /);
   await curve.focus();
@@ -359,7 +370,14 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.mouse.move(first.x + first.width * 5.5, first.y + first.height * 0.75, { steps: 4 });
   await page.mouse.up();
   for (const n of [1, 3, 5]) await expect(columns.nth(n)).toHaveAttribute("aria-valuenow", "3");
-  await expect(page.locator('.lq-shapes [aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator('.lq-shapes button[aria-pressed="true"]')).toHaveText("Custom");
+  await page.click('.lq-shapes button:has-text("Curve")');
+  // Custom by its button: one block a column to draw on, and the grid says how.
+  await page.click('.lq-shapes button:has-text("Custom")');
+  await expect(page.locator(".lq-hint")).toHaveText("Drag to draw");
+  await expect(page.locator(".lq-grid .on")).toHaveCount(40);
+  await page.mouse.click(first.x + first.width / 2, first.y + 3);
+  await expect(page.locator(".lq-hint")).toHaveCount(0);
   await page.click('.lq-shapes button:has-text("Curve")');
   await expect(columns.nth(19)).toHaveAttribute("aria-valuenow", "10");
   await expect(columns.first()).toHaveAttribute("aria-valuenow", "1");
@@ -462,12 +480,13 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
   // A basket of its own: one signature for the buy and the order on each of its three stocks' vaults.
   await page.goto("./#market/CLOUD3");
   await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click({ timeout: 60_000 });
-  await page.locator(".mx-name input").fill("By passkey");
+  // Made and bought from one button: its name, its shares and how much are all on the page.
+  await page.locator(".mx-name input").first().fill("By passkey");
+  await page.locator('input[aria-label="Dollars to put in now"]').fill("25");
+  await expect(page.locator(".mx-save .cta")).toHaveText("Create and buy $25.00");
   await page.click(".mx-save .cta");
-  if (!(await tooDear(page, page.locator(".toast", { hasText: "Saved" }), "a basket of one's own", 120_000))) {
+  if (!(await tooDear(page, page.locator(".toast", { hasText: "Created" }), "a basket of one's own", 120_000))) {
     await expect(page.locator("h1.mk-asset-name")).toHaveText("By passkey", { timeout: 30_000 });
-    await page.click('.ticket .presets button:has-text("$25")');
-    await page.click(".ticket .cta");
     if (!(await tooDear(page, page.locator(".toast", { hasText: "Ordered" }), "three orders", 120_000))) {
       await expect(page.locator(".mx-open")).toBeVisible({ timeout: 30_000 });
       if (await mixEnded(page)) await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
@@ -619,7 +638,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
 
   // Lends dollars: $50 supplied to the pool borrowers borrow from, counted in the account, and taken out again.
   await tab(page, "Earn");
-  await page.locator('a.ev-card[href="#pool/lend"]').click();
+  await page.locator('.ev-go[href="#pool/lend"]').click();
   await page.click('.ld-panel .presets button:has-text("$50")');
   await page.click(".ld-panel .cta");
   if (await tooDear(page, page.locator(".toast", { hasText: "Supplied" }), "a supply to the lending pool", 120_000)) return;
@@ -627,7 +646,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await tab(page, "Portfolio");
   await expect(page.locator(".breakdown .k-lent .bd-val")).toHaveText(/^\$(50\.00|49\.99)$/, { timeout: 60_000 });
   await tab(page, "Earn");
-  await page.locator('a.ev-card[href="#pool/lend"]').click();
+  await page.locator('.ev-go[href="#pool/lend"]').click();
   await page.click('.ld-panel .seg button:has-text("Withdraw")');
   await page.click('.ld-panel .presets button:has-text("All")');
   await page.click(".ld-panel .cta");
@@ -711,7 +730,8 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   // cancelled together while it does not.
   await page.goto("./#market/CLOUD3");
   await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click({ timeout: 60_000 });
-  await page.locator(".mx-name input").fill("Three clouds");
+  await page.locator(".mx-name input").first().fill("Three clouds");
+  await page.click('.mx-save .presets button:has-text("Later")');
   await page.click(".mx-save .cta");
   if (await tooDear(page, page.locator(".toast", { hasText: "Saved" }), "a basket of one's own", 120_000)) return;
   await expect(page.locator("h1.mk-asset-name")).toHaveText("Three clouds", { timeout: 30_000 });
@@ -724,6 +744,20 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   if (await mixEnded(page)) await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
   await page.locator('.bk-card[data-sym="MAG7"]').click();
   await expect(page.locator('nav[aria-label="Baskets"] .bk-card').last().locator("b")).toHaveText("Three clouds", { timeout: 30_000 });
+  // A demo token trades at any hour: bought like any other, and held in the Portfolio. Its price is the
+  // witness relayer's to post; while that one is changing hands the order waits, and is taken back.
+  await page.goto("./#market/PLTR");
+  await page.click('.ticket .presets button:has-text("$25")', { timeout: 90_000 });
+  await page.click(".ticket .cta");
+  const got = page.locator(".mk-side .filled"), order = page.locator(".mk-side .card.order");
+  if (await tooDear(page, order.or(got).first(), "an order for a demo token", 120_000)) return;
+  if (await expect(got).toBeVisible({ timeout: 180_000 }).then(() => true, () => false)) {
+    await tab(page, "Portfolio");
+    await expect(page.locator(".pf-others", { hasText: "sPLTR" })).toBeVisible({ timeout: 90_000 });
+  } else {
+    await order.locator(".order-btn.cancel").click();
+    await expect(order).toHaveCount(0, { timeout: 120_000 });
+  }
   expect(errors).toEqual([]);
 });
 
@@ -746,8 +780,10 @@ test("the menu is the product's, and the header's contents stay inside it at eve
     await expect(page.locator("header.top .connect")).toBeVisible();
     await expect.poll(fits, `${width}px`).toEqual({ inside: true, page: true });
   }
-  // Nothing in the app is called a demo, a test account or practice.
-  await expect(page.locator(".app")).not.toContainText(/\bdemo\b|test account|practice/i);
+  // Nothing on the page is called a demo, a test account or practice: only the tokens that are one are
+  // (#market/ALL), and the foot of every page says what the whole app is.
+  await expect(page.locator(".app main")).not.toContainText(/\bdemo\b|test account|practice/i);
+  await expect(page.locator("footer.foot")).toContainText("Stellar testnet demo");
   // Connect opens the page where an account is made or a wallet connected.
   await page.click("header.top .connect");
   await expect(page).toHaveURL(/#portfolio$/);

@@ -587,6 +587,7 @@
 .app .bk { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 12px 20px; }
 .app .bk-sum { font-size: 26px; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
 .app .bk ul { grid-column: 1 / -1; display: grid; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.app .bk li > .logo-stack { height: 24px; zoom: .74; }
 .app .bk li { display: grid; grid-template-columns: 34px 84px minmax(0, 1fr) 92px; align-items: center; gap: 12px; min-height: 46px; font-size: 16px; font-variant-numeric: tabular-nums; }
 .app .bk li > b:last-child { text-align: right; }
 .app .bk-bar { height: 10px; border-radius: 5px; background: var(--sunk); overflow: hidden; }
@@ -654,3 +655,72 @@
 .app .bk-px small { font-size: 14px; font-weight: 700; }
 .app .bk-px small.up { color: var(--green-ink); } .app .bk-px small.down { color: var(--red); }
 @media (max-width: 720px) { .app .bks { flex: none; order: 0; } }
+
+/* ---------- every token (#market/ALL), and what is the testnet demo's ---------- */
+.app .bks-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.app .bks-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+.app .demo-tag { display: inline-block; padding: 3px 9px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--accent-ink, var(--accent)); font-size: 13px; font-style: normal; font-weight: 700; line-height: 1.3; }
+.app .demo-note { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; padding: 14px 18px; border-radius: 16px; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--text); font-size: 15px; line-height: 1.4; }
+.app .demo-note svg { flex: none; }
+.app .at { grid-column: 1 / -1; display: grid; gap: 22px; min-width: 0; }
+.app .at-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+.app .at-head h1 { margin: 0; font-size: clamp(30px, 3.2vw, 44px); font-weight: 800; letter-spacing: -.035em; line-height: 1.06; }
+.app .at-head .seg { flex: none; width: auto; }
+.app .at-head .seg button { padding-inline: 18px; }
+.app .at-find { display: flex; align-items: center; gap: 10px; flex: 0 1 280px; height: 48px; margin-left: auto; padding: 0 16px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hair); color: var(--text); }
+.app .at-find:focus-within { box-shadow: inset 0 0 0 2px var(--text); }
+.app .at-find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; outline: none; }
+.app .at-find svg { flex: none; }
+.app .at-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: 14px; }
+.app .at-card { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 18px; border: 0; border-radius: 20px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--hair); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: translate .22s cubic-bezier(.2, .8, .2, 1), box-shadow .2s; }
+.app .at-card:hover { translate: 0 -3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 35%, transparent); }
+.app .at-card > b { overflow: hidden; font-size: 17px; font-weight: 700; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }
+.app .at-card .spark, .app .at-card > svg { width: 100%; }
+.app .at-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 36px; overflow: hidden; }
+.app .at-none { margin: 0; padding: 60px 0; font-size: 17px; font-weight: 600; text-align: center; }
+.app .at-card .mix { margin: 2px 0 0; }
+.app .bks-head .mk-tool { background: var(--panel); }
+.app .logo.more { background: var(--sunk); color: var(--text); letter-spacing: -.02em; }
+.app .logo.tick { background: var(--ink); color: #fff; letter-spacing: -.03em; font-weight: 800; }
+/* ---------- the lending pool as one card, and its page's two sides ---------- */
+.app .ev-one { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 34px; align-items: center; padding: 14px; }
+.app .ev-one:hover { transform: none; border-color: var(--hair); }
+.app .ev-one > :not(.ev-art) { margin: 0 20px 0 0; }
+.app .ev-one .ev-art { height: 290px; }
+.app .ev-text h2 { font-size: clamp(28px, 2.7vw, 38px); }
+.app .ev-text p { margin: 10px 0 24px; font-size: 17px; line-height: 1.45; }
+.app .ev-ways { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 12px 20px; align-items: center; }
+.app .ev-ways .ev-go { margin: 0; text-decoration: none; }
+.app .ev-ways .ev-go.plain { background: var(--panel); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--text); }
+.app .ev-ways > span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 16px; font-weight: 600; }
+.app .ev-ways > span > b { font-size: 24px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.app .ev-ways em { margin-left: auto; padding: 5px 11px; border-radius: 999px; background: var(--text); color: var(--panel); font-size: 14px; font-style: normal; font-variant-numeric: tabular-nums; }
+.app .pl-head .ln-turn { flex: none; width: 260px; margin-left: auto; }
+/* ---------- a shape of one's own ---------- */
+.app .lq-shapes button > svg.lucide { width: 16px; height: 16px; fill: none; }
+.app .lq-hint { position: absolute; z-index: 2; left: 50%; top: 42%; display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-radius: 999px; background: var(--text); color: var(--panel); font-size: 16px; font-weight: 700; transform: translate(-50%, -50%); pointer-events: none; animation: hint-drag 2.2s ease-in-out infinite var(--loop, running); }
+@keyframes hint-drag { 0%, 100% { translate: -26px 0; } 50% { translate: 26px 0; } }
+/* ---------- making a basket: its shares first, then how it would have done ---------- */
+.app .mk-main.mx-first { display: flex; flex-direction: column; }
+.app .mk-main.mx-first > .stocks-wrap { order: -1; }
+.app .mx-usd { margin: 14px 0 10px; }
+.app .mx-usd .mx-dollars { position: relative; display: block; }
+.app .mx-usd .mx-dollars i { position: absolute; left: 16px; top: 50%; translate: 0 -50%; color: var(--text); font-size: 17px; font-style: normal; font-weight: 700; }
+.app .mx-usd .mx-dollars input { width: 100%; padding-left: 30px; }
+@media (max-width: 720px) {
+  .app .bks-head { order: 0; }
+  .app .mk-main.mx-first { display: contents; }
+  .app .at-find { flex: 1 1 100%; margin-left: 0; }
+  .app .at-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .app .at-card { padding: 14px; }
+  .app .ev-one { grid-template-columns: minmax(0, 1fr); padding: 14px 14px 20px; }
+  .app .ev-one > :not(.ev-art) { margin: 0 6px; }
+  .app .ev-one .ev-art { height: 170px; }
+  .app .ev-ways { grid-template-columns: 116px minmax(0, 1fr); gap: 12px 14px; }
+  .app .pl-head .ln-turn { width: 100%; }
+}
+@media (max-width: 900px) {
+  .app .mk-main.mx-first { display: contents; }
+  .app[data-tab="market"] .mk .mk-main.mx-first > .stocks-wrap { order: 1; }
+  .app[data-tab="market"] .mk .mk-main.mx-first > .mk-hero { order: 5; }
+}

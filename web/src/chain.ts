@@ -3,7 +3,7 @@ import { Address, SorobanDataBuilder, Transaction, TransactionBuilder, contract,
 import deploy from "../../deployments/testnet.json";
 import blend from "../../deployments/blend-testnet.json";
 import { OLD_POOLS, POOLS, poolOf } from "./pools";
-import { PRODUCTS } from "./products";
+import { DEMO, PRODUCTS } from "./products";
 import specs from "./specs.json";
 import { patient } from "./retry";
 import { BID, offer, tooDear } from "./fee";
@@ -25,7 +25,8 @@ export function reader(id: string): Promise<Any> {
   if (!clients.has(id)) {
     // Deployed contracts ship their interface in specs.json (tools/specs.mjs), so the first read is
     // one simulation. Any other id loads its interface from the chain.
-    const spec = (specs as Record<string, string[]>)[id];
+    // The demo's vaults run the same code as sMAG7's, with a name of their own.
+    const spec = (specs as Record<string, string[]>)[DEMO.some((p) => p.vault === id) ? PRODUCTS[0].vault : id];
     const opts = { contractId: id, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl, server };
     if (spec) {
       clients.set(id, Promise.resolve(new contract.Client(new contract.Spec(spec), opts)));
@@ -323,12 +324,14 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
   ];
   // The vaults of the baskets and single stocks, their orders and fills, and those tokens' pools, in a
   // request of their own (a request takes five filters, a filter five contracts).
-  const others = new Map(PRODUCTS.map((p) => [p.vault, p.symbol]));
-  const ids = [...others.keys(), ...POOLS.filter((p) => p.pool !== BINPOOL).map((p) => p.pool)];
+  const others = new Map([...PRODUCTS, ...DEMO].map((p) => [p.vault, p.symbol]));
+  const ids = [...PRODUCTS.map((p) => p.vault), ...POOLS.filter((p) => p.pool !== BINPOOL).map((p) => p.pool)];
   const more = Array.from({ length: Math.ceil(ids.length / 5) }, (_, i) => ({ type: "contract" as const, contractIds: ids.slice(i * 5, i * 5 + 5), topics: [["*", me]] }));
+  // The demo's forty vaults are too many to name: their orders are found by what happened and to whom.
+  const demo = [{ type: "contract" as const, topics: ["order", "fill", "cancel", "refund"].map((k) => [sym(k), me]) }];
   const ranges: [number, number][] = [];
   for (let a = start; a <= latest; a += CHUNK) ranges.push([a, Math.min(a + CHUNK, latest + 1)]);
-  const pull = async (f: typeof filters, [a, b]: [number, number]) => {
+  const pull = async (f: rpc.Api.EventFilter[], [a, b]: [number, number]) => {
     const evs: rpc.Api.EventResponse[] = [];
     let r = await server.getEvents({ startLedger: a, endLedger: b, filters: f, limit: 200 });
     evs.push(...r.events);
@@ -338,7 +341,7 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     }
     return evs;
   };
-  const pages = await Promise.all(ranges.flatMap((range) => [pull(filters, range), ...(more.length ? [pull(more, range)] : [])]));
+  const pages = await Promise.all(ranges.flatMap((range) => [pull(filters, range), ...(more.length ? [pull(more, range)] : []), pull(demo, range)]));
   const items: Activity[] = [];
   const seen = new Set<string>();
   for (const e of pages.flat()) {
@@ -350,6 +353,8 @@ export async function readActivity(addr: string): Promise<ActivityLog> {
     const v = scValToNative(e.value);
     const cid = contractOf(e);
     const token = others.get(cid) ?? POOLS.find((p) => p.pool === cid && p.product)?.symbol;
+    // An order with some other contract that also calls it one.
+    if (cid !== C.vault && cid !== C.usd && !token && !BINPOOLS.includes(cid)) continue;
     const base = { id: e.id, at: Math.floor(Date.parse(e.ledgerClosedAt) / 1000), tx: e.txHash, ...(token ? { token } : {}) };
     // Of another vault, only the trades are shown: its pool is not one this app deposits into.
     if (others.has(cid) && !["order", "fill", "cancel", "refund"].includes(kind)) continue;

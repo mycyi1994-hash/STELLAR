@@ -1,14 +1,14 @@
 // The baskets, side by side at the top of Trade: the Magnificent 7, ours beside it, and one's own, all
 // of one size. The one whose page is open is outlined. Each says its stocks, its price and its move
 // over the chart's range; one's own has no token, so it has a move and no price.
-import { Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { basketSeries } from "./basket";
 import { type Market, fmt } from "./chain";
 import { type History, type Range, pctText, rangePoints } from "./lib";
-import { basketValues, openStock } from "./market";
+import { ALL, basketValues, openStock } from "./market";
 import { MY, type MyMix } from "./mine";
 import { MAIN_KEY } from "./pools";
-import { BASKETS } from "./products";
+import { BASKETS, DEMO, PRODUCTS } from "./products";
 import { Tick } from "./motion";
 import { Badge, Logos } from "./viz";
 
@@ -35,6 +35,11 @@ export function BasketStrip({ m, baskets, mine, hist, range, now, focus, setFocu
   const pick = (key: string | null) => { if (key !== focus) openStock(key, setFocus); };
   const chg = (v: number | null) => (v === null ? <small aria-hidden>&nbsp;</small> : <small className={v >= 0 ? "up" : "down"}>{pctText(v)}</small>);
   return (
+    <>
+    <div className="bks-head">
+      <h2>Baskets</h2>
+      <button className="mk-tool" onClick={() => pick(ALL)}>All {1 + PRODUCTS.length + DEMO.length} tokens <ArrowRight size={16} /></button>
+    </div>
     <nav className="bks" aria-label="Baskets">
       {ours.map((b) => (
         <button key={b.id} data-sym={b.id} className={"bk-card" + (focus === b.key ? " on" : "")} aria-current={focus === b.key ? "page" : undefined} onClick={() => pick(b.key)}
@@ -50,5 +55,6 @@ export function BasketStrip({ m, baskets, mine, hist, range, now, focus, setFocu
         <span className="bk-px">{mine ? <><span>Yours</span>{chg(own)}</> : <span aria-hidden>&nbsp;</span>}</span>
       </button>
     </nav>
+    </>
   );
 }

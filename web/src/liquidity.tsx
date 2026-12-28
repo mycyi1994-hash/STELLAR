@@ -2,7 +2,7 @@
 // is the grid one stacks it on: a column of blocks a bin, over what the pool holds there already.
 // Three shapes and three ranges to start from. Everything shown is read from the pool contract.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, FingerprintPattern, LoaderCircle, Minus, Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, FingerprintPattern, LoaderCircle, Minus, Pencil, Plus } from "lucide-react";
 import deployed from "../../deployments/pool-testnet.json";
 import type { Account } from "./account";
 import { Holdings, explainError, fmt, parse7, readHoldings, reader, txUrl, usd7 } from "./chain";
@@ -97,6 +97,8 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
   const [levels, setLevels] = useState<number[]>(() => blocksFrom("spot", narrow ? 10 : 20));
   const [shape, setShape] = useState<Shape | null>("spot");
   const [stamp, setStamp] = useState(0);
+  // Custom was just chosen and nothing is drawn yet: the grid says what to do.
+  const [fresh, setFresh] = useState(false);
   const [tok, setTok] = useState("");
   const [usd, setUsd] = useState("");
   const [pct, setPct] = useState(100);
@@ -235,6 +237,10 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
                   {k === "spot" ? "Spot" : k === "curve" ? "Curve" : "Bid-Ask"}
                 </button>
               ))}
+              {/* One's own: one block a column to draw on. A block moved by hand is the same choice. */}
+              <button disabled={busy} aria-pressed={shape === null} className={shape === null ? "on" : ""} onClick={() => { if (shape === null) return; setStamp(stamp + 1); setShape(null); setLevels(levels.map(() => 1)); setFresh(true); }}>
+                <Pencil size={16} aria-hidden /> Custom
+              </button>
             </div>
           )}
           <div className="lq-reach" role="group" aria-label="Range">
@@ -246,7 +252,8 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
         {!r ? <div className="lq-wait" style={{ height: tall }} role="status">{down ? "Testnet unreachable" : <span className="sk" />}</div>
           : <BlockGrid levels={out ? own : levels} height={tall} pool={out ? undefined : pool} price={price} low={low} high={high} tip={tip} stamp={`${out ? "mine" : "add"} ${stamp}`}
               quiet={out || x > 0n === y > 0n ? null : x > 0n ? "usd" : "tok"}
-              onPaint={out ? undefined : (next) => { if (!busy) { setShape(null); setLevels(next); } }} />}
+              hint={!out && shape === null && fresh ? "Drag to draw" : undefined}
+              onPaint={out ? undefined : (next) => { if (!busy) { setFresh(false); setShape(null); setLevels(next); } }} />}
         <div className={"lq-row" + (out ? " out" : "")}>
           {out ? (
             <div className="presets lq-pct">

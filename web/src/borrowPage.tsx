@@ -1,4 +1,4 @@
-// Earn → Borrow (#pool/borrow): dollars from the pool Lend fills, against any of our tokens one holds:
+// The borrowing side of the lending pool's page (loans.tsx): dollars from the pool lenders fill, against any of our tokens one holds:
 // the index, a basket, a single stock, or several at once. One debt, backed by everything posted. The
 // page picks the tokens, takes an amount, and says what it would take for the loan to be sold off.
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -7,12 +7,10 @@ import blend from "../../deployments/blend-testnet.json";
 import type { Account } from "./account";
 import { SAFE, type Stake, borrowAsks, limitOf, repayAsks, roomToFall, worthOf } from "./borrowDesk";
 import { C, Holdings, type Market, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chain";
-import { EarnHead } from "./EarnNav";
-import { Facts } from "./Facts";
 import { CASH } from "./lend";
 import { type Toast, gapLimit } from "./lib";
 import { isClosed, marketNotice, reopening } from "./marketStatus";
-import { type BlendReserve, aprText, borrowApr } from "./portfolioModel";
+import type { BlendReserve } from "./portfolioModel";
 import { MAIN_KEY } from "./pools";
 import { BASKETS, PRODUCTS } from "./products";
 import { newerPrices, withPrices } from "./signed";
@@ -35,7 +33,7 @@ const PART = `${((TAKEN[0]?.reserve.c_factor ?? 0) / 1e7) * (L_FACTOR / 1e7) * 1
 /** The pool keeps a loan to this many positions in all, and the debt is one of them. */
 const MOST_TOKENS = 5;
 
-type Desk = { address: string | undefined; stakes: Stake[]; debt: bigint; apr: number; borrowed: bigint; free: bigint };
+type Desk = { address: string | undefined; stakes: Stake[]; debt: bigint; free: bigint };
 
 async function readDesk(address: string | undefined): Promise<Desk> {
   const pool = await reader(CASH!.pool);
@@ -65,7 +63,7 @@ async function readDesk(address: string | undefined): Promise<Desk> {
   const supplied = (r.data.b_supply * r.data.b_rate) / R12, borrowed = (r.data.d_supply * r.data.d_rate) / R12;
   // The pool lends no more than 95% of what is supplied.
   const free = (supplied * 95n) / 100n - borrowed;
-  return { address, stakes, debt: (owed * r.data.d_rate + R12 - 1n) / R12, apr: borrowApr(r), borrowed, free: free > 0n ? free : 0n };
+  return { address, stakes, debt: (owed * r.data.d_rate + R12 - 1n) / R12, free: free > 0n ? free : 0n };
 }
 
 export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: { m: Market | null; me: Account | null; /** A saved account is still connecting: its own list is on the way. */ connecting: boolean; h: Holdings | null; now: number; refresh: () => Promise<unknown>; toast: (t: Toast) => void; start: ReactNode }) {
@@ -151,18 +149,10 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
   if (!CASH || !cash?.router) return null;
   const list = me && held ? stakes : d?.stakes ?? null;
   return (
-    <div className="ld bw">
-      <EarnHead title="Borrow USDC" />
-      <Facts label="Borrowing" of={[
-        { k: "Interest a year", v: d ? aprText(d.apr) : null },
-        { k: "Borrow up to", v: PART },
-        { k: "Available", v: d ? usd7(d.free, 0) : null },
-        me && debt >= CENT ? { k: "You owe", v: usd7(debt) } : { k: "Borrowed", v: d ? usd7(d.borrowed, 0) : null },
-      ]} />
-      <div className="grid pl">
+      <div className="grid pl" key="borrow">
         <section className="main pl-main">
           <section className="pl-card bw-list" aria-label="Against" aria-busy={!d}>
-            <h2>{connecting || (me && (held || !d)) ? "Against your tokens" : "Tokens you can borrow against"}</h2>
+            <h2>{connecting || (me && (held || !d)) ? "Put up your tokens" : "Tokens to put up"}</h2>
             <ul>
               {/* Whose tokens they are decides their order: until that is read, the rows are only placeholders. */}
               {connecting || (me && !d) ? TAKEN.map((t) => <li key={`wait ${t.key}`} aria-hidden><div><span className="sk" /></div></li>) : (list ?? TAKEN.map((t) => ({ key: t.key, token: t.token, wallet: 0n, posted: 0n, price: 0n, cFactor: 0 }))).map((s, row) => {
@@ -215,7 +205,8 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
               <b className="lg-num">{Math.round(part * 100)}%</b>
             </div>
             <dl className="ld-sum">
-              <div><dt>Your limit</dt><dd>{me ? (d ? usd7(limit) : <span className="sk" />) : "–"}</dd></div>
+              {me && held ? <div><dt>Your limit</dt><dd>{d ? usd7(limit) : <span className="sk" />}</dd></div>
+                : <div><dt>Borrow up to</dt><dd>{PART} of their worth</dd></div>}
               <div><dt>You would owe</dt><dd>{usd7(after)}</dd></div>
               <div><dt>Sold off if they fall</dt><dd>{fall === null ? "–" : `${(fall * 100).toFixed(0)}%`}</dd></div>
             </dl>
@@ -227,6 +218,5 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
           </section>
         </aside>
       </div>
-    </div>
   );
 }

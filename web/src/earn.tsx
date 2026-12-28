@@ -1,5 +1,5 @@
-// Earn's first page: what the lending pool does for each side of it, Lend and Borrow, as two equal
-// cards, and under them every liquidity pool, the largest first. The vaults that pay each token's
+// Earn's first page: the lending pool as one card, for both of its sides, and under it every
+// liquidity pool, the largest first. The vaults that pay each token's
 // holders are not here: a deposit there loses when the token rises, which nobody who came to buy it
 // wants. One made earlier is withdrawn from the Portfolio, on that vault's page (ProductVault, pool.tsx).
 import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -20,41 +20,37 @@ import { trading, useProductMarket } from "./productTrade";
 /** Under a cent is not a deposit: an emptied one leaves slivers. */
 const DUST = 100_000n;
 
-/* ---------- the drawings ---------- */
-/** Dollars that grow: three stacks of coins, each taller than the last. */
-function LendArt() {
-  return (
-    <svg viewBox="0 0 240 110" aria-hidden>
-      {[2, 4, 6].map((n, s) => Array.from({ length: n }, (_, i) => {
-        const x = 52 + s * 68, y = 92 - i * 12;
-        return <g key={`${s}-${i}`} className={s === 2 && i === n - 1 ? "hot" : ""} style={{ ["--k" as string]: s * 2 + i + s * (s - 1) }}><path d={`M${x - 26},${y}v8a26,8 0 0 0 52,0v-8`} /><ellipse cx={x} cy={y} rx={26} ry={8} /></g>;
-      }))}
-    </svg>
-  );
-}
 /** Tokens put down, dollars picked up. */
 function BorrowArt() {
   return (
     <span className="ev-swap" aria-hidden>
-      <span className="ev-pile"><img alt="" src="./smag7.svg" width={56} height={56} /><Logo sym="NVDA" size={56} /><Logo sym="AAPL" size={56} /></span>
-      <ArrowRight size={30} />
-      <span className="logo ev-usd"><CircleDollarSign size={44} /></span>
+      <span className="ev-pile"><img alt="" src="./smag7.svg" width={64} height={64} /><Logo sym="NVDA" size={64} /><Logo sym="AAPL" size={64} /></span>
+      <ArrowRight size={34} />
+      <span className="logo ev-usd"><CircleDollarSign size={48} /></span>
     </span>
   );
 }
-const Usdc = () => <span className="logo" style={{ width: 26, height: 26 }}><CircleDollarSign size={16} /></span>;
 
-/** One side of the lending pool. All of the card is the way in; the button is where the eye looks for it. */
-function Way({ href, art, name, goes, coin, earns, per, mine, own, go }: { href: string; art: ReactNode; name: string; goes: string; coin: ReactNode; earns: ReactNode; per: string; mine: bigint | null | undefined; /** What one's own is called. */ own: string; go: string }) {
-  const has = !!mine && mine >= DUST;
+/** The lending pool, as one card: cash out of it against one's tokens, or into it for the interest. */
+function Loans({ me }: { me: Account | null }) {
+  const { lent } = useLent(me?.address);
+  const wait = <span className="sk" />;
+  const some = (v: bigint | null | undefined) => (v && v >= DUST ? usd7(v) : null);
+  const owed = some(lent?.owed), mine = some(lent?.mine);
   return (
-    <a className="ev-card" href={href} aria-label={`${name}: ${goes}${has ? `. ${own}: ${usd7(mine)}` : ""}`}>
-      <span className="ev-art">{art}</span>
-      <span className="ev-name"><h2>{name}</h2>{has && <span className="ev-mine">{own} <b>{usd7(mine)}</b></span>}</span>
-      <span className="ev-goes">{coin}<b>{goes}</b></span>
-      <span className="ev-earns"><b>{earns}</b> {per}</span>
-      <span className="ev-go">{go}</span>
-    </a>
+    <section className="ev-card ev-one" aria-label="Borrow and lend">
+      <span className="ev-art"><BorrowArt /></span>
+      <div className="ev-text">
+        <h2>Cash from your stocks</h2>
+        <p>Put up your tokens, take USDC. Pay it back and they return.</p>
+        <div className="ev-ways">
+          <a href="#pool/borrow" className="ev-go" aria-label={`Borrow USDC${owed ? `. You owe: ${owed}` : ""}`}>Borrow</a>
+          <span><b>{lent ? aprText(lent.cost) : wait}</b> paid a year{owed && <em>You owe {owed}</em>}</span>
+          <a href="#pool/lend" className="ev-go plain" aria-label={`Lend USDC${mine ? `. Yours: ${mine}` : ""}`}>Lend</a>
+          <span><b>{lent ? aprText(lent.apr) : wait}</b> earned a year{mine && <em>Yours {mine}</em>}</span>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -97,15 +93,10 @@ function Pools({ me }: { me: Account | null }) {
 }
 
 export function EarnHub({ me }: { me: Account | null }) {
-  const { lent } = useLent(me?.address);
-  const wait = <span className="sk" />;
   return (
     <div className="eh">
       <header className="pl-head"><h1>Earn</h1></header>
-      {CASH && <div className="ev">
-        <Way href="#pool/lend" art={<LendArt />} name="Lend" goes="USDC" coin={<Usdc />} earns={lent ? aprText(lent.apr) : wait} per="earned a year" mine={lent?.mine} own="Yours" go="Lend" />
-        <Way href="#pool/borrow" art={<BorrowArt />} name="Borrow" goes="USDC, against your tokens" coin={<Usdc />} earns={lent ? aprText(lent.cost) : wait} per="paid a year" mine={lent?.owed} own="You owe" go="Borrow" />
-      </div>}
+      {CASH && <Loans me={me} />}
       <Pools me={me} />
     </div>
   );

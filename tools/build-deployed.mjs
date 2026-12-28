@@ -31,6 +31,9 @@ const LATER = [
   // buy a basket every so often: both as redeployed after their review (24 Dec 2026).
   { commit: "a90c371858b51652a8cbee871312b0a10218de8f", wasm: "orbit7_basket", as: "orbit7_basket" },
   { commit: "a90c371858b51652a8cbee871312b0a10218de8f", wasm: "orbit7_auto", as: "orbit7_auto" },
+  // DemoPrices: what the testnet demo's forty tokens are priced by (28 Dec 2026). Their vaults are
+  // the vault that names its own token, above.
+  { commit: "e67dbe516df47fef5cef798059ffcbcf1353d2bd", wasm: "orbit7_demo", as: "orbit7_demo" },
 ];
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));

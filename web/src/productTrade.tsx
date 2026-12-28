@@ -11,6 +11,7 @@ import { isClosed, marketNotice } from "./marketStatus";
 import { BASKETS, PRODUCTS, type Product, lendFor } from "./products";
 import { TokenProvider, tokenOf } from "./token";
 import { OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
+import { demoHoldings } from "./demoReads";
 import { AutoBuy, AutoBuyWait, autoVault } from "./autoBuy";
 
 /** The product's vault, read every ten seconds while its page is open. Null until the first read. */
@@ -85,6 +86,7 @@ export function useProductHoldings(address: string | undefined): ProductHoldings
       try {
         // A Blend read that fails leaves the posted tokens out rather than hold up the wallet's.
         const blend = await onProductsPool(address).catch(() => ({ posted: new Map<string, bigint>(), debt: 0n }));
+        const demo = demoHoldings(address).catch((e) => { console.warn("demo balances read failed:", explainError(e)); return []; });
         const vaults: { p: Product; value: bigint }[] = [];
         const bins: ProductHoldings["bins"] = [];
         const rows = await Promise.all(PRODUCTS.map(async (p) => {
@@ -102,7 +104,8 @@ export function useProductHoldings(address: string | undefined): ProductHoldings
         }));
         vaults.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
         bins.sort((a, b) => PRODUCTS.indexOf(a.p) - PRODUCTS.indexOf(b.p));
-        if (live) setGot({ address, all: { rows: rows.filter((r): r is ProductHolding => !!r), debt: blend.debt, vaults, bins } });
+        const more = await demo;
+        if (live) setGot({ address, all: { rows: [...rows.filter((r): r is ProductHolding => !!r), ...more], debt: blend.debt, vaults, bins } });
       } catch (e) {
         console.warn("product balances read failed, keeping the last ones:", explainError(e));
       }

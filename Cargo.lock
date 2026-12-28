@@ -1418,6 +1418,7 @@ dependencies = [
  "orbit7-always",
  "orbit7-bundle",
  "orbit7-clock",
+ "orbit7-demo",
  "orbit7-guard",
  "orbit7-index",
  "orbit7-navfeed",

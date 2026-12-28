@@ -78,6 +78,8 @@ export function MyBasket(p: {
   const [draft, setDraft] = useState<number[] | null>(null);
   const [name, setName] = useState("My basket");
   const [busy, setBusy] = useState(false);
+  // Dollars to put in as the basket is made; none makes it and buys nothing yet.
+  const [first, setFirst] = useState("100");
   const [renaming, setRenaming] = useState<string | null>(null);
   const [hover, setHover] = useState<Pt | null>(null);
   const began = useRef<string[] | null | undefined>(undefined);
@@ -117,9 +119,11 @@ export function MyBasket(p: {
     if (!me || !draft) return;
     const parts = SINGLES.flatMap((s, i) => (draft[i] > 0 ? [{ vault: s.vault, bps: draft[i] * 100 }] : []));
     const named = name.trim() || "My basket";
-    return act("Saved", (c) => c.set({ owner: me.address, name: named, parts }), () => {
+    const usd = mix ? 0n : parse7(first || "0");
+    return act(usd > 0n ? "Created" : "Saved", (c) => c.set({ owner: me.address, name: named, parts }), () => {
       noteMix(me.address, { name: named, parts: SINGLES.flatMap((s, i) => (draft[i] > 0 ? [{ p: s, bps: draft[i] * 100 }] : [])) });
       setDraft(null);
+      if (usd > 0n) void act("Ordered", (c) => c.buy({ owner: me.address, usd }));
     });
   };
   const rename = () => {
@@ -147,11 +151,13 @@ export function MyBasket(p: {
   const shown = hover ?? pts[pts.length - 1] ?? null;
   const height = chartHeight(narrow, shortScreen && !tablet, tablet);
   const worth = held?.reduce((a, x) => a + x.value, 0n) ?? 0n;
-  const why = draft ? problem(draft) : null;
+  const put = mix ? 0n : parse7(first || "0");
+  const lowest = least(inMix.map((c) => c.weight_bps), MIN_ORDER), highest = (MAX_ORDER * 10_000n) / BigInt(Math.max(1, ...inMix.map((c) => c.weight_bps)));
+  const why = !draft ? null : problem(draft) ?? (put === 0n ? null : put < lowest ? `At least ${usd7(lowest)}` : put > highest ? `At most ${usd7(highest)}` : cash !== undefined && put > cash ? "Not enough USDC" : null);
 
   return (
     <>
-      <div className="mk-main">
+      <div className={"mk-main" + (editing ? " mx-first" : "")}>
         <section className="mk-hero" aria-label="Performance">
           <div className="mk-id asset-detail">
             {inMix.length > 0 && <Logos syms={inMix.map((c) => c.symbol)} size={44} />}
@@ -233,11 +239,18 @@ export function MyBasket(p: {
               <span>Name</span>
               <input value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
             </label>
-            <Split components={inMix} usd={null} />
+            {!mix && <>
+              <label className="mx-name mx-usd">
+                <span>Buy now</span>
+                <span className="mx-dollars"><i aria-hidden>$</i><input inputMode="decimal" maxLength={12} placeholder="0" value={grouped(first)} onChange={(e) => setFirst(cleanAmount(e.target.value, first))} disabled={busy} aria-label="Dollars to put in now" /></span>
+              </label>
+              <div className="presets">{[0, 50, 100, 250].map((v) => <button key={v} disabled={busy} aria-pressed={parse7(first || "0") === BigInt(v) * 10_000_000n} className={parse7(first || "0") === BigInt(v) * 10_000_000n ? "on" : ""} onClick={() => setFirst(String(v))}>{v ? `$${v}` : "Later"}</button>)}</div>
+            </>}
+            <Split components={inMix} usd={put > 0n ? put : null} />
             <div className="ticket-action">
               {me ? (
                 <button className="cta" disabled={busy || !!why} onClick={() => void save()}>
-                  {busy ? <><LoaderCircle className="spin-ico" size={20} /> Signing…</> : why ?? (mix ? "Save" : "Create basket")}
+                  {busy ? <><LoaderCircle className="spin-ico" size={20} /> Signing…</> : why ?? (mix ? "Save" : put > 0n ? `Create and buy ${usd7(put)}` : "Create basket")}
                 </button>
               ) : me === undefined ? (
                 <button className="cta" disabled><LoaderCircle className="spin-ico" size={20} /> Connecting…</button>

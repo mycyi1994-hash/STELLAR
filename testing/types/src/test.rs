@@ -58,6 +58,7 @@ fn every_copy_of_a_type_that_crosses_a_call_is_the_same_on_the_wire() {
     same!(
         orbit7_clock::MarketStatus,
         orbit7_always::MarketStatus,
+        orbit7_demo::MarketStatus,
         orbit7_guard::MarketStatus,
         orbit7_index::MarketStatus,
         orbit7_navfeed::MarketStatus,
@@ -67,6 +68,7 @@ fn every_copy_of_a_type_that_crosses_a_call_is_the_same_on_the_wire() {
     // The guard's answer, read by the vault, NavFeed and the replay.
     same!(
         orbit7_guard::Verdict,
+        orbit7_demo::Verdict,
         orbit7_index::Verdict,
         orbit7_navfeed::Verdict,
         orbit7_replay::Verdict,
@@ -95,7 +97,7 @@ fn every_copy_of_a_type_that_crosses_a_call_is_the_same_on_the_wire() {
     same!(orbit7_guard::Scales, orbit7_navfeed::Scales);
     same!(orbit7_guard::Ratio, orbit7_navfeed::Split);
     // The sources the vault asks the guard to price by.
-    same!(orbit7_guard::Pick, orbit7_index::Pick);
+    same!(orbit7_guard::Pick, orbit7_index::Pick, orbit7_demo::Pick);
     // SEP-40's name for what is priced: the one union among them.
     same!(
         orbit7_guard::Asset,
