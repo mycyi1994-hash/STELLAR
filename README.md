@@ -52,7 +52,7 @@ The stock market here is open from Sunday 20:00 to Friday 20:00 New York, NYSE h
 | **AutoBuy** | A standing order to buy a basket a little at a time. Anyone makes the buys; each waits for an open market, the owner's price ceiling and room in the vault's pool ([auto-buy](docs/auto.md)) |
 | **BinPool** | Liquidity in price bins, a pool for each of the thirteen stock tokens. It reads NavFeed: no trade far from the guard's price, and most of a gap stays with the providers ([pools](docs/pool.md)) |
 
-**What is a demo.** Fifty-six of the app's seventy-three tokens (thirty stocks, nine coins and the baskets with one of them, or with a stock and a coin together) follow a price our own key copies from Binance. The guard does not check them, nothing lends against them, and each says "Demo" ([which, and why](docs/products.md#the-testnet-demos-tokens)). No token here is a share or a coin, or is backed by one: each is a claim on its vault's USDC, and the vaults' liquidity providers are not hedged.
+**What is a demo.** Fifty-six of the app's seventy-three tokens (thirty stocks, nine coins and the baskets with one of them, or with a stock and a coin together) follow a price our own key copies from Binance. The guard does not check them, nothing lends against them, and each says "Demo" on its own page and in the list of all tokens ([which, and why](docs/products.md#the-testnet-demos-tokens)). No token here is a share or a coin, or is backed by one: each is a claim on its vault's USDC, and the vaults' liquidity providers are not hedged.
 
 ## In your contract
 
