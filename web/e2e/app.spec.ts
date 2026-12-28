@@ -216,8 +216,8 @@ test("every tab renders from the contracts", async ({ page }) => {
   const stock = page.locator('.stocks-wrap .stock[data-sym="NVDA"]');
   await stock.click();
   await expect(page.locator("h1.mk-asset-name")).toHaveText("NVIDIA · NVDA");
-  // Under its chart, the baskets it is in: the index, a mixed one, ours and the demo's.
-  await expect(page.locator('section[aria-label="Baskets with NVIDIA"] .at-card b')).toContainText(["Magnificent 7", "Mag 7 + Bitcoin", "AI 4"]);
+  // Under its chart, the baskets it is in: the index and those a guard prices, then the demo's.
+  await expect(page.locator('section[aria-label="Baskets with NVIDIA"] .at-card b')).toContainText(["Magnificent 7", "AI 4", "Mag 7 + Bitcoin"]);
   // A stock's page says in one line whether the guard has its price; the sources behind it are
   // the Prices tab's, which that line opens. No block of figures repeats them here.
   await expect(page.locator(".mk-status")).toBeVisible({ timeout: 30_000 });
@@ -231,13 +231,15 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.getByRole("button", { name: "Back to baskets" }).click();
   await expect(page.locator("h1.mk-asset-name")).toHaveCount(0);
   await expect(page.locator(".ticket .trade-name")).toHaveText(/sMAG7/);
-  // The baskets are one line: the index first, ours with coins and mixes among them, one's own before
-  // them all and every token behind the last button.
+  // The baskets are one line, each of them priced by a guard: the index first, one's own before them
+  // all, and every token, the demo's too, behind the last button.
   const baskets = page.locator('nav[aria-label="Baskets"] .bk-chip:not(.own)');
-  await expect(baskets).toHaveCount(8);
+  await expect(baskets).toHaveCount(7);
+  const demos = new Set(demo.tokens.map((t) => t.symbol.slice(1)));
+  expect((await baskets.evaluateAll((all) => all.map((x) => (x as HTMLElement).dataset.sym!))).filter((s) => demos.has(s))).toEqual([]);
   await expect(baskets.first()).toHaveAttribute("aria-current", "page");
   await expect(page.locator(".bk-chip.own b")).toHaveText("Make a basket");
-  await expect(page.locator('.bk-chip[data-sym="MAG7BTC"] small')).toHaveText(/^[+−]?\d+\.\d\d%$/, { timeout: 60_000 });
+  await expect(page.locator('.bk-chip[data-sym="COIN3"] small')).toHaveText(/^[+−]?\d+\.\d\d%$/, { timeout: 60_000 });
   const cloud = page.locator('.bk-chip[data-sym="CLOUD3"]');
   await cloud.click();
   await expect(page).toHaveURL(/#market\/CLOUD3$/);
@@ -327,9 +329,13 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.click('.mb-acts button:has-text("Clear")');
   await expect(page.locator(".mb-foot .cta")).toHaveText("Pick 2 or more");
   await expect(page.locator(".mb-foot .cta")).toBeDisabled();
+  // What it starts from holds nothing of the demo's; one of the demo's put into it says so.
+  await expect(page.locator(".mb-start button")).toHaveCount(6);
+  await page.click('.mb-start button:has-text("Mag 7 + Bitcoin")');
+  await expect(page.locator(".mb-row")).toHaveCount(8);
   await expect(page.locator(".tk > .demo-tag")).toHaveCount(0);
-  await page.click('.mb-start button:has-text("Crypto world 6")');
-  await expect(page.locator(".mb-row")).toHaveCount(6);
+  await page.click('.mb-asset[data-sym="COST"]');
+  await expect(page.locator(".mb-row")).toHaveCount(9);
   await expect(page.locator(".tk > .demo-tag")).toHaveText("Demo");
   await page.click('.mb-acts button:has-text("Clear")');
   const twelve = ["PLTR", "NVDA", "BTC", "AMD", "COIN", "NFLX", "ETH", "LLY", "JPM", "AAPL", "SOL", "XLM"];
@@ -618,8 +624,9 @@ test("a new passkey account gets USDC, buys, borrows on Blend and repays, or can
 });
 
 // Build's "Try the loan", pressed: an account made by the page buys test AAPL and asks the strict
-// pool for test USDC. What must follow depends on the hour, so the test asks the strict guard first.
-test("the strict pool's loan runs from Build: lent while the strict guard has a price, refused without one", async ({ page }) => {
+// pool for test USDC, and the next pool when that one refuses. Which one lends depends on the hour, so
+// the test asks the strict guard first.
+test("the loan runs from Build: by the strict pool while its guard has a price, refused there and lent by the next one without", async ({ page }) => {
   test.skip(!TRADE, TRADE_SKIP);
   const errors = watchErrors(page);
   const read = (contractId: string) => contract.Client.from({ contractId, networkPassphrase: deploy.passphrase, rpcUrl: deploy.rpcUrl }) as Promise<any>;
@@ -651,22 +658,27 @@ test("the strict pool's loan runs from Build: lent while the strict guard has a 
   // With a price before the run, Blend must have lent. Without one it may still have: the loan
   // carries Chainlink's newest reports, which is what a stale feed lacks.
   if (before === 0) expect(lent).toBe(true);
-  const positions = (await (await read(blend.strict.pool)).get_positions({ address: account })).result as { collateral: Map<number, bigint>; liabilities: Map<number, bigint> };
+  const positions = async (pool: string) => (await (await read(pool)).get_positions({ address: account })).result as { collateral: Map<number, bigint>; liabilities: Map<number, bigint> };
   const sum = (m: Map<number, bigint>) => [...new Map(m).values()].reduce((a, b) => a + b, 0n);
-  if (lent) {
-    // Lent, and paid back in the next transaction. The read above may fall on either side of the
-    // repayment, so it is made again after it: the test AAPL stays posted, and of the 100 USDC
-    // only the interest of those seconds is still owed.
-    await expect(rows.nth(2).locator("a")).toHaveAttribute("href", /tx\/[0-9a-f]{64}$/);
-    await expect(rows.nth(3).locator("a")).toHaveAttribute("href", /tx\/[0-9a-f]{64}$/, { timeout: 120_000 });
-    const after = (await (await read(blend.strict.pool)).get_positions({ address: account })).result as typeof positions;
-    expect(sum(after.collateral)).toBeGreaterThan(0n);
-    expect(sum(after.liabilities)).toBeLessThan(100_000n);
-  } else {
-    await expect(rows).toHaveCount(3);
+  // Whoever lent, at any hour one does, was paid back in the next transaction: what was posted stays
+  // posted, and of the 100 USDC only the interest of those seconds is still owed.
+  const pools = [blend.strict.pool, blend.pool, blend.open.pool];
+  let by = 0;
+  if (!lent) {
     await expect(rows.nth(2).locator(".bd-done")).toHaveText(/^Refused · no price( · Error \d+ · \w+)?$/);
-    expect(sum(positions.collateral) + sum(positions.liabilities)).toBe(0n);
+    const none = await positions(blend.strict.pool);
+    expect(sum(none.collateral) + sum(none.liabilities)).toBe(0n);
+    for (by = 1; by < 3; by++) {
+      await expect(rows.nth(2 + by).locator(".bd-done")).toBeVisible({ timeout: 120_000 });
+      if (await rows.nth(2 + by).locator("a").count()) break;
+    }
+    expect(by).toBeLessThan(3);
   }
+  await expect(rows.nth(2 + by).locator("a")).toHaveAttribute("href", /tx\/[0-9a-f]{64}$/);
+  await expect(rows.nth(3 + by).locator("a")).toHaveAttribute("href", /tx\/[0-9a-f]{64}$/, { timeout: 120_000 });
+  const after = await positions(pools[by]);
+  expect(sum(after.collateral)).toBeGreaterThan(0n);
+  expect(sum(after.liabilities)).toBeLessThan(100_000n);
   expect(errors.filter((e) => !/429|50\d|CORS|ERR_FAILED/.test(e))).toEqual([]);
 });
 
@@ -974,10 +986,10 @@ test("a test key is created only after a confirmation", async ({ page }) => {
   expect(funded).toBe(false);
 });
 
-test("home page: the index live, a real incident refused, and the way into the app", async ({ page }) => {
+test("home page: a price lenders can trust, a real incident refused, and the way into the app", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto("./");
-  await expect(page.locator(".h-hero h1")).toContainText("in one token");
+  await expect(page.locator(".h-hero h1")).toContainText("lenders can trust");
   // The glass is filled with the index first: the seven stocks, by the shares its vault reports.
   const layers = page.locator(".hi .gl-row");
   await expect(layers).toHaveCount(7, { timeout: 60_000 });
@@ -985,16 +997,17 @@ test("home page: the index live, a real incident refused, and the way into the a
   await expect(page.locator(".hi-go")).toHaveAttribute("href", "#market");
   // Under it, the baskets it is filled with in turn, each with its week. Another is poured when it is pressed.
   const picks = page.locator(".hi-pick button");
-  await expect(picks).toHaveText([/^Magnificent 7/, /^Coins 5/, /^AI 4/]);
+  await expect(picks).toHaveText([/^Magnificent 7/, /^AI 4/, /^Coins 3/]);
   await expect(picks.first().locator("span")).toHaveText(/^[+−]?\d+\.\d\d%$/, { timeout: 60_000 });
   await picks.last().click();
-  await expect(layers).toHaveCount(4);
-  await expect(page.locator(".hi-go")).toHaveAttribute("href", "#market/AI4");
+  await expect(layers).toHaveCount(3);
+  await expect(page.locator(".hi-go")).toHaveAttribute("href", "#market/COIN3");
   // The front page has no badge over its headline, no tags or captions in its card, no note under the replay.
   await expect(page.locator(":is(.hero-tag, .hi-tag, .hi-stocks, .stage-top, .rp-line, .rp-steps small, .code figcaption:not(:empty) > :not(button))")).toHaveCount(0);
-  // Its headings say what each part is, in plain words. The card is itself a way in and carries no
-  // button; the action is said once, in the first screen, and not again at the foot of the page.
-  await expect(page.locator(".home h2")).toHaveText(["How a price is checked", "Real incidents", "Use the guard in your contract", "Questions"]);
+  // Its headings say what each part is, in plain words: the refusal first, the app that runs on the price
+  // after the contract. The card is itself a way in and carries no button; the action is said once, in
+  // the first screen, and not again at the foot of the page.
+  await expect(page.locator(".home h2")).toHaveText(["A wrong price, refused", "How a price is checked", "Use it in your contract", "An app on that price", "Questions"]);
   await expect(page.locator(":is(.hi .home-cta, .home-final)")).toHaveCount(0);
   // The wrong price of 20 October, asked of the contract on testnet.
   const replay = page.locator(".rp");
