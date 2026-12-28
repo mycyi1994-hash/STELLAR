@@ -1,5 +1,6 @@
-// The front page: what the product is, for the person who would use it. The index card reads the vault,
-// and the replay asks the deployed contracts; nothing on this page is sample data.
+// The front page: a price a lender can trust, a wrong one refused right under it, how it is checked, how a
+// contract asks for it, and the app that runs on it. The glass reads the vaults and the replay asks the
+// deployed contracts; nothing on this page is sample data.
 import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
 import { ArrowRight, HandCoins, Minus, Percent, Plus, Repeat, SlidersHorizontal } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
@@ -26,7 +27,7 @@ const go = (id: string) => document.getElementById(id)?.scrollIntoView({ behavio
 export default function Home() {
   // An account saved on this device, read from storage before the first paint (no network).
   const [back] = useState(savedAccount);
-  useEffect(() => { document.title = "Orbit7: stocks and crypto in one token, on Stellar"; }, []);
+  useEffect(() => { document.title = "Orbit7: a stock price lenders can trust, on Stellar"; }, []);
   const app = back ? "#portfolio" : "#market";
   return (
     <div className="home">
@@ -49,11 +50,11 @@ export default function Home() {
       <main id="main">
       <section className="h-hero">
         <div className="hero-copy">
-          <h1><span className="nowrap">Stocks and crypto,</span> <span className="nowrap">in one token</span></h1>
-          <p className="hero-sub">Buy ours or make your own. Borrow against it, or earn from every trade.</p>
+          <h1><span className="nowrap">A stock price</span> <span className="nowrap">lenders can trust</span></h1>
+          <p className="hero-sub">Or the reason there is none. Checked on Stellar, with the signatures of Chainlink's own nodes.</p>
           <div className="hero-actions">
             <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
-            <button className="home-ghost" onClick={() => go("security")}>How prices are checked</button>
+            <button className="home-ghost" onClick={() => go("use")}>Use it in your contract</button>
           </div>
         </div>
         <div className="hero-card-wrap">
@@ -63,30 +64,33 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="h-facts" aria-label="What you can do">
-        <Fact href="#market/PICK" icon={<SlidersHorizontal size={18} />}>A basket of your own</Fact>
-        <Fact href="#market" icon={<Repeat size={18} />}>Buy a little every week</Fact>
-        <Fact href="#pool/borrow" icon={<HandCoins size={18} />}>Borrow cash against it</Fact>
-        <Fact href="#pool" icon={<Percent size={18} />}>Lend USDC, or earn from trades</Fact>
-      </section>
-
-      <Checks />
-
       <section className="home-sec replay-sec">
         <div>
-          <h2>Real incidents</h2>
+          <h2>A wrong price, refused</h2>
         </div>
         <Boundary area="replay">
           <Suspense fallback={<div className="rp rp-wait" aria-busy="true" />}><Replay /></Suspense>
         </Boundary>
       </section>
 
-      <section className="home-sec use-sec">
+      <Checks />
+
+      <section className="home-sec use-sec" id="use">
         <div>
-          <h2>Use the guard in your contract</h2>
+          <h2>Use it in your contract</h2>
           <a className="home-ghost" href="#build">Developers <ArrowRight size={14} /></a>
         </div>
         <Code code={RUST} lang="Rust" />
+      </section>
+
+      <section className="home-sec app-sec">
+        <h2>An app on that price</h2>
+        <div className="h-facts">
+          <Fact href="#market/PICK" icon={<SlidersHorizontal size={18} />}>A basket of your own</Fact>
+          <Fact href="#market" icon={<Repeat size={18} />}>Buy a little every week</Fact>
+          <Fact href="#pool/borrow" icon={<HandCoins size={18} />}>Borrow cash against it</Fact>
+          <Fact href="#pool" icon={<Percent size={18} />}>Lend USDC, or earn from trades</Fact>
+        </div>
       </section>
 
       <Faq />
@@ -155,8 +159,8 @@ function Checks() {
 }
 
 const FAQ: [string, string][] = [
-  ["Do I own the shares?", "No. sMAG7 is a synthetic token: a pool of USDC pays what the seven stocks gain or lose."],
   ["Can you change a price?", "Not on our own word. A price needs the signatures of Chainlink's nodes; our keys can only hold one back."],
+  ["Do I own the shares?", "No. sMAG7 is a synthetic token: a pool of USDC pays what the seven stocks gain or lose."],
   ["When can I trade?", "Coins at any time. Stocks from Sunday 20:00 to Friday 20:00 New York, holidays aside; outside those hours an order waits, or the sMAG7 pool fills it at once."],
   ["What does it cost?", `${(DEPLOY.config.fee_bps / 100).toFixed(2)}% a trade. Network fees are paid for you.`],
   ["Is it audited?", "No. It runs on Stellar testnet with test USDC, and the code is open."],
