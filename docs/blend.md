@@ -72,23 +72,36 @@ This pool is of 23 Dec 2026. It replaced pool [`CALT…TCH4`](https://stellar.ex
 
 Pool [`CBFK…QNQV`](https://stellar.expert/explorer/testnet/contract/CBFKDYQEZFPBJGSKZAWWRR33E6NWE362DHVJWCALFRSMGLALWRZOQNQV) lends against `AAPLshare`, a test token that counts in today's shares: a contract of its own, [`CAS6…L4PZ`](https://stellar.expert/explorer/testnet/contract/CAS6BI3E77V6YTOZAETG6MPA3GZNLRKNMLT24GFGKL7NKCXMRBNWL4PZ), reports the shares behind one token, as a SEP-56 vault does, and that number jumps at a stock split. Its NavFeed [`CC3Z…KR3C`](https://stellar.expert/explorer/testnet/contract/CC3ZMWEZU3MZXKATWMC3K42L2MUK53CRI5TUMYAJHEF3WHVDHD5RKR3C), version 3.0.0, lists the token as a `Share` and believes a number from 0.9 to 1.2. It asks the 24/5 guard, so the run could be recorded at any hour of the week.
 
-No such token is on testnet and a split cannot be ordered, so the reporting contract is a stand-in whose admin sets the number ([`testing/ratio`](../testing/ratio/src/lib.rs), 106 lines, in the Registry as `unverified/orbit7-test-ratio`). `npm run blend -- --share --demo`, 2026-12-23 01:59 UTC, one account of ours:
+No such token is on testnet and a split cannot be ordered, so the reporting contract is a stand-in whose admin sets the number ([`testing/ratio`](../testing/ratio/src/lib.rs), 106 lines, in the Registry as `unverified/orbit7-test-ratio`).
+
+**The same dollar, asked three times.** One account of ours posts 2 AAPLshare and owes 274.97 USDC. It asks for 1 USDC more in three ledgers in a row, by simulation, with nothing sent to the pool in between. The stock's price, the collateral and the debt are the same all three times. Only the number of shares the token's contract reports changes:
+
+| Ledger | Shares a token | AAPL, by the guard | AAPLshare, by NavFeed | 1 USDC more |
+| --- | --- | --- | --- | --- |
+| 6489874 | 1.02 | $343.71 | $350.59 | Lent |
+| 6489875 | 10.2, a ten for one split that only the token has counted | $343.71 | no price | Refused |
+| 6489876 | 1.02 | $343.71 | $350.59 | Lent |
+
+Both numbers in the second line are right, each on its own. Multiplied they make $3,505.89 a token, and the two tokens would have backed ten times the loan they can carry. A check of the price alone cannot see that.
+
+The whole run: `npm run blend -- --share --demo`, 2026-12-28 15:51 UTC, account [`GDNH…QUUL`](https://stellar.expert/explorer/testnet/account/GDNHOBLPQMAFKPBAVPK6MTZZ4ZLUUAJRPYWP5QUVX7LXKHW6NRRQUUUL), recorded in [`blend-testnet.json`](../deployments/blend-testnet.json) under `share.demo`:
 
 | Step | |
 | --- | --- |
-| Receive 2 AAPLshare from the test issuer | [link](https://stellar.expert/explorer/testnet/tx/7b10b6087a077cdf85ca3189fbe6f91e86d2a4490e25e2f6c85198dacf469cd9) |
-| Post 2 AAPLshare ($684.56) and borrow 273.83 USDC, at $342.28 a token: one share, at the guard's price | [link](https://stellar.expert/explorer/testnet/tx/ebf2ce624ed3d6156ec91c43c80f2c139357c3ca70fa5ae0bc7d6629281554dd) |
-| The token's contract reports 1.02 shares a token (a dividend paid in shares) | [link](https://stellar.expert/explorer/testnet/tx/8f4c9fdcc04763c88fee24628ea9c3607993e95f8e887dc424da0785c0637334) |
-| … the guard passes AAPL at $342.28 a share; NavFeed: $349.13 a token, 2% more | — |
-| The token's contract counts a ten for one split: 10.2 shares a token. The guard has not counted it | [link](https://stellar.expert/explorer/testnet/tx/49a68272f2876a269390c4f0c820fe3790b39fcb36c0eccad04a484c862909a5) |
-| … the guard passes AAPL at $342.28 a share; NavFeed: no price | — |
+| Receive 2 AAPLshare from the test issuer | [link](https://stellar.expert/explorer/testnet/tx/721380cfea0d351898f1423644a8ca53b1dec59879f3da0ed95e16e4f9008be2) |
+| Post 2 AAPLshare ($687.43) and borrow 274.97 USDC, at one share a token | [link](https://stellar.expert/explorer/testnet/tx/b00b00872d0e0bd087400d638331fdc9c41e920c123a98c78171fe4851ca3bef) |
+| The token's contract reports 1.02 shares a token (a dividend paid in shares) | [link](https://stellar.expert/explorer/testnet/tx/e1b701fb9538653dc0aad2d9a280b8c51ab2510f1e923185d6022c64f2bf76ce) |
+| … ask for 1 USDC more: Blend would lend it | — |
+| The token's contract counts a ten for one split: 10.2 shares a token. The guard has not counted it | [link](https://stellar.expert/explorer/testnet/tx/2481f73f38dadc93ddd4feba72e71b458f2c997b0d4f62fd5b7853a31785db8b) |
 | … ask for 1 USDC more: refused. Blend's pool stops where it needs the price (`Error(WasmVm, InvalidAction)`) | — |
-| Repay 136.91 USDC while the token has no price | [link](https://stellar.expert/explorer/testnet/tx/29ab1ca9f64cd67395e1e15d96255fadf47c0f3bed87dcc16a6849dc98fc8695) |
-| The token's contract reports 1.02 shares a token again | [link](https://stellar.expert/explorer/testnet/tx/d951e9602a9391f5a6a8ee9474baff38ace836ed697f9f43dfb9dc3a06bee82c) |
-| … the guard passes AAPL at $342.28 a share; NavFeed: $349.13 a token | — |
-| Borrow 34.23 USDC more, now that there is a price | [link](https://stellar.expert/explorer/testnet/tx/4ddce4151d3dad82f14f8a8ff5dbeed7480747d8fbfe7924c63e374a02b08f2d) |
+| The token's contract reports 1.02 shares a token again | [link](https://stellar.expert/explorer/testnet/tx/0eac0f64cfebf37fdc06f4a8e56834c617e0bb8300bcc6d3aa60b06f8b4454ac) |
+| … ask for 1 USDC more: Blend would lend it | — |
+| 10.2 shares a token once more | [link](https://stellar.expert/explorer/testnet/tx/0e2572dcdf2cb43fa87a011d8952250beba1df78e8ef6d9b3dda4e50b2e3622f) |
+| Repay 137.49 USDC while the token has no price | [link](https://stellar.expert/explorer/testnet/tx/76de6d45da2b51e5898bfc6f6ac199bbd396c962a9ce4b2fdd1349e9318b0730) |
+| 1.02 shares a token | [link](https://stellar.expert/explorer/testnet/tx/2c6f6c14c5a148484079c44aad3e8b553a06725fcf59bef0a04d652f363b244f) |
+| Borrow 34.37 USDC more, now that there is a price | [link](https://stellar.expert/explorer/testnet/tx/bc6f4c7240fb0f730f72be4b25ea897b798e7dabb97e1fadaf11923c9f11bf4b) |
 
-This is the script's second run. The first, at 01:53 UTC, stopped at the refused loan: Blend refuses without a price by stopping the call (`Error(WasmVm, InvalidAction)`), and the script looked for a numbered error only. Its account [`GCBE…ZOA3`](https://stellar.expert/explorer/testnet/account/GCBE4FMQWCBAEBBWXCBEATAVZSVVANDKW2MULRY7GO27IWEVTMFBZOA3) still has 2 AAPLshare and a loan in the pool, so the pool holds 4.
+It is the third run. The accounts of the two of 23 December still have their loans there.
 
 So the token's contract had counted a ten for one split and the guard had not, and for that time there was no price: not ten times the right one. The other order, and the moment both have counted, need the guard's own ratio to change, which takes a week's notice by design; announced that day it could not be applied before this was handed in. Those two are in the tests, on the same NavFeed: [`testing/ratio`](../testing/ratio/src/test.rs), [`contracts/navfeed`](../contracts/navfeed/src/test.rs).
 

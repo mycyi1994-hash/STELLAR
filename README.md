@@ -2,7 +2,7 @@
 
 **A stock price a lender on Stellar can trust, or the reason there is none.**
 
-A loan against a stock token is only as safe as the stock's price. Orbit7 is that price as a Soroban contract any lender can call. It takes a price only with the signatures of Chainlink's own nodes, checks it against a second source, and refuses when the two disagree, when the stock is halted and while the market is shut. The app is the example that runs on it: baskets of stocks and coins to buy, make and borrow against.
+A loan against a stock token is only as safe as the stock's price. Orbit7 is that price as a Soroban contract any lender can call. It takes a price only with the signatures of Chainlink's own nodes, checks it against a second source, and refuses when the two disagree, when the stock is halted and while the market is shut. It also refuses when the price is right and the collateral is not: after a ten for one split that only the token has counted, the same shares would back ten times the loan. The app is the example that runs on it: baskets of stocks and coins to buy, make and borrow against.
 
 [**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [Use it in a lending app](docs/lenders.md) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
 
@@ -36,7 +36,7 @@ The stock market here is open from Sunday 20:00 to Friday 20:00 New York, NYSE h
 
 ## Who it is for
 
-- **Builders who lend against tokenized stocks on Soroban, or price them.** One call gives a checked price or the reason there is none. DTCC expects its tokenized assets on Stellar in the first half of 2027, and a lender will need to know when a stock price may not be used ([market, and why the price stops at weekends](docs/market.md)). How to add it to a Blend pool, what a call costs, how much to lend and what stops when: [for a lending app](docs/lenders.md).
+- **Builders who lend against tokenized stocks on Soroban, or price them.** One call gives a checked price or the reason there is none. DTCC expects its tokenized assets on Stellar in the first half of 2027, and a lender will need to know when a stock price may not be used ([market, and why the price stops at weekends](docs/market.md)). How to add it to a Blend pool, what a call costs, how much to lend and what stops when: [for a lending app](docs/lenders.md). `npm run pool-check` says whether an oracle, ours or another, is fit for a pool before the pool is made.
 - **The people who use what they build.** The example app is for whoever wants the big stocks, coins, or both, without choosing one at a time: buy a ready basket or make one, buy a little every week, borrow cash against it, or earn from trades and loans.
 
 ## What runs
@@ -74,7 +74,8 @@ The steps, the cost and the margin: [for a lending app](docs/lenders.md). [`exam
 
 ## Does it work?
 
-- **On real incidents.** Replayed [on testnet](docs/evidence.md#real-incidents-with-loans-open) with loans of our own open: at the false Tesla price of 20 October nobody could liquidate. At Amazon's real 7% fall of 29 October the liquidation went through.
+- **On real incidents.** Replayed [on testnet](docs/evidence.md#real-incidents-with-loans-open) with loans of our own open: at the false Tesla price of 20 October nobody could liquidate. At Amazon's real 7% fall of 29 October the liquidation went through. Both were after hours, when the strict guard has no price at all.
+- **On a stock split.** A [Blend pool](docs/blend.md#a-token-that-counts-in-shares) was asked for the same dollar in three ledgers in a row, with the same price, collateral and debt. It lent, refused while the token had counted a ten for one split alone, and lent again.
 - **Without getting in the way.** Replayed over every open minute from 10 Aug to 22 Dec 2026, it has a price in 99.7% of them ([limits, measured](docs/contracts.md#the-limits-measured)). That assumes our posters never stop; what they really did is counted from Stellar's own history on the app's Developers page and by `npm run uptime`.
 - **On broken input.** 18 scripted checks on testnet, from a halted stock to USDC at $0.96, [all as expected](docs/evidence.md#broken-on-purpose).
 - **The code on chain is the code here.** `npm run build:deployed && npm run verify` rebuilds every contract and compares it, its name in Stellar Registry and every stored price with the source. CI does it on weekdays, with over 500 unit tests ([the guard's rules, and the test that proves each](docs/guard-map.md)), fuzzing, and the app driven in a browser with real testnet orders. [Every command](docs/commands.md).

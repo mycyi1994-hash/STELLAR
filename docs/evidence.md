@@ -21,6 +21,8 @@ Every link is a Stellar testnet transaction. All of it was run by our own script
 
 On 20 October at 20:05 New York the signed price said Tesla had lost 3%. Binance and, 40 minutes later, Chainlink itself said it had not. Without the second source the loan would have been over its limit. On 29 October Amazon really fell after its results, and there the guard did not stand in the way.
 
+These loans ask the 24/5 guard's rules. Both falls came outside regular hours, 20:05 and 16:20 New York, when the strict guard has no price at all: with that one, neither would have liquidated anybody before the next opening ([what that means for a lender](lenders.md#what-stops-and-when)).
+
 `npm run moments` judges all nine recorded moments ([`replays/moments.json`](../replays/moments.json)) without a key or a transaction. The app's first page plays them.
 
 ## A change of nodes

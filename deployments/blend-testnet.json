@@ -451,62 +451,141 @@
   "activate": "1c027cdfdae79d1a7617bed75205c9d53c654323f5fcca31d99c7a3dbe9c8cdf",
   "supply": "dfc708291925803d85c508d8ce02168da06382ccd955d0c5502bcc61aec3d723",
   "demo": {
-   "at": "2026-12-23T01:59:04.450Z",
-   "account": "GBDALP2PHADHXAPD44TUP56OORNXHRXSBFTVSWVVX2MDBNGEM6EWJFF5",
+   "at": "2026-12-28T15:51:02.336Z",
+   "account": "GDNHOBLPQMAFKPBAVPK6MTZZ4ZLUUAJRPYWP5QUVX7LXKHW6NRRQUUUL",
    "steps": [
     {
      "what": "receive 2 AAPLshare from the test issuer",
-     "tx": "7b10b6087a077cdf85ca3189fbe6f91e86d2a4490e25e2f6c85198dacf469cd9"
+     "tx": "721380cfea0d351898f1423644a8ca53b1dec59879f3da0ed95e16e4f9008be2"
     },
     {
-     "what": "post 2 AAPLshare ($684.56) and borrow 273.83 USDC",
-     "tx": "ebf2ce624ed3d6156ec91c43c80f2c139357c3ca70fa5ae0bc7d6629281554dd"
+     "what": "post 2 AAPLshare ($687.43) and borrow 274.97 USDC",
+     "tx": "b00b00872d0e0bd087400d638331fdc9c41e920c123a98c78171fe4851ca3bef"
     },
     {
      "what": "the token's contract reports 1.02 shares a token (a dividend paid in shares)",
-     "tx": "8f4c9fdcc04763c88fee24628ea9c3607993e95f8e887dc424da0785c0637334"
+     "tx": "e1b701fb9538653dc0aad2d9a280b8c51ab2510f1e923185d6022c64f2bf76ce"
     },
     {
      "what": "the token's contract counts a ten for one split: 10.2 shares a token. The guard has not counted it",
-     "tx": "49a68272f2876a269390c4f0c820fe3790b39fcb36c0eccad04a484c862909a5"
-    },
-    {
-     "what": "repay 136.91 USDC while the token has no price",
-     "tx": "29ab1ca9f64cd67395e1e15d96255fadf47c0f3bed87dcc16a6849dc98fc8695"
+     "tx": "2481f73f38dadc93ddd4feba72e71b458f2c997b0d4f62fd5b7853a31785db8b"
     },
     {
      "what": "the token's contract reports 1.02 shares a token again",
-     "tx": "d951e9602a9391f5a6a8ee9474baff38ace836ed697f9f43dfb9dc3a06bee82c"
+     "tx": "0eac0f64cfebf37fdc06f4a8e56834c617e0bb8300bcc6d3aa60b06f8b4454ac"
     },
     {
-     "what": "borrow 34.23 USDC more, now that there is a price",
-     "tx": "4ddce4151d3dad82f14f8a8ff5dbeed7480747d8fbfe7924c63e374a02b08f2d"
+     "what": "10.2 shares a token once more",
+     "tx": "0e2572dcdf2cb43fa87a011d8952250beba1df78e8ef6d9b3dda4e50b2e3622f"
+    },
+    {
+     "what": "repay 137.49 USDC while the token has no price",
+     "tx": "76de6d45da2b51e5898bfc6f6ac199bbd396c962a9ce4b2fdd1349e9318b0730"
+    },
+    {
+     "what": "1.02 shares a token",
+     "tx": "2c6f6c14c5a148484079c44aad3e8b553a06725fcf59bef0a04d652f363b244f"
+    },
+    {
+     "what": "borrow 34.37 USDC more, now that there is a price",
+     "tx": "bc6f4c7240fb0f730f72be4b25ea897b798e7dabb97e1fadaf11923c9f11bf4b"
     }
    ],
    "start": {
     "shares_per_token": 1,
     "guard_reason": 0,
-    "guard_usd": 342.28168843,
-    "feed_usd": 342.28168843
+    "guard_usd": 343.71490523,
+    "feed_usd": 343.71490523
    },
    "dividend": {
     "shares_per_token": 1.02,
     "guard_reason": 0,
-    "guard_usd": 342.28168843,
-    "feed_usd": 349.12732219
+    "guard_usd": 343.71490523,
+    "feed_usd": 350.58920333
    },
+   "same_dollar": [
+    {
+     "shares_per_token": 1.02,
+     "guard_reason": 0,
+     "guard_usd": 343.71490523,
+     "feed_usd": 350.58920333,
+     "ledger": 6489874,
+     "loan": {
+      "collateral": [
+       [
+        0,
+        "20000000"
+       ]
+      ],
+      "liabilities": [
+       [
+        1,
+        "2749651490"
+       ]
+      ],
+      "supply": []
+     },
+     "answer": "lends"
+    },
+    {
+     "shares_per_token": 10.2,
+     "guard_reason": 0,
+     "guard_usd": 343.71490523,
+     "feed_usd": null,
+     "ledger": 6489875,
+     "loan": {
+      "collateral": [
+       [
+        0,
+        "20000000"
+       ]
+      ],
+      "liabilities": [
+       [
+        1,
+        "2749651490"
+       ]
+      ],
+      "supply": []
+     },
+     "answer": "Error(WasmVm, InvalidAction)"
+    },
+    {
+     "shares_per_token": 1.02,
+     "guard_reason": 0,
+     "guard_usd": 343.71490523,
+     "feed_usd": 350.58920333,
+     "ledger": 6489876,
+     "loan": {
+      "collateral": [
+       [
+        0,
+        "20000000"
+       ]
+      ],
+      "liabilities": [
+       [
+        1,
+        "2749651490"
+       ]
+      ],
+      "supply": []
+     },
+     "answer": "lends"
+    }
+   ],
    "one_sided": {
     "shares_per_token": 10.2,
     "guard_reason": 0,
-    "guard_usd": 342.28168843,
+    "guard_usd": 343.71490523,
     "feed_usd": null,
     "borrow_refused": "Error(WasmVm, InvalidAction)"
    },
    "after": {
     "shares_per_token": 1.02,
     "guard_reason": 0,
-    "guard_usd": 342.28168843,
-    "feed_usd": 349.12732219
+    "guard_usd": 343.71490523,
+    "feed_usd": 350.58920333
    },
    "positions": {
     "collateral": [
@@ -518,7 +597,7 @@
     "liabilities": [
      [
       1,
-      "1711408433"
+      "1718532183"
      ]
     ],
     "supply": []

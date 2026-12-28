@@ -708,20 +708,39 @@ async function demoShare() {
   const carried = r.carried.length ? `, with Chainlink's newest signed price of ${r.carried.join(", ")} in the same transaction` : "";
   step(`post 2 ${stock.code} ($${usd(value)}) and borrow ${usd(borrow)} USDC${carried}`, r.hash);
 
+  /** One dollar more, asked of the same loan and not sent, with everything Blend decides it by. */
+  const oneMore = async (now) => {
+    const [p, tx] = [(await pool.get_positions({ address: me })).result, await borrowMore(S7)];
+    const loan = JSON.parse(JSON.stringify(p, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
+    const r = { ...noted(now), ledger: Number(tx.simulation?.latestLedger), loan, answer: tx.simulation?.error ? refusal(tx) ?? "refused" : "lends" };
+    console.log(`  1 USDC more, simulated at ledger ${r.ledger}: ${r.answer}`);
+    return r;
+  };
   // A dividend paid in shares: each token stands for 2% more of them, and is worth 2% more.
-  out.dividend = noted(await set((S7 * 102n) / 100n, "the token's contract reports 1.02 shares a token (a dividend paid in shares)"));
+  const paid = await set((S7 * 102n) / 100n, "the token's contract reports 1.02 shares a token (a dividend paid in shares)");
+  out.dividend = noted(paid);
+  out.same_dollar = [await oneMore(paid)];
   // A ten for one split, on the token's side only. The guard still prices the stock.
   const window = await set((S7 * 102n) / 10n, "the token's contract counts a ten for one split: 10.2 shares a token. The guard has not counted it");
   if (window.feed !== null || window.reason !== 0) throw new Error("expected the guard to pass and NavFeed to have no price");
+  out.same_dollar.push(await oneMore(window));
   const more = await borrowMore(S7);
   out.one_sided = { ...noted(window), borrow_refused: refusal(more) };
   if (!out.one_sided.borrow_refused) console.log(String(more.simulation?.error ?? "the simulation passed").split("\n").slice(0, 6).join("\n"));
   if (!out.one_sided.borrow_refused) throw new Error("Blend did not refuse a loan against a token without a price");
   console.log(`  borrowing 1 USDC more: ${out.one_sided.borrow_refused}`);
+  // The number is back. (The guard's own ratio cannot follow before a week's notice has passed.)
+  const back = await set((S7 * 102n) / 100n, "the token's contract reports 1.02 shares a token again");
+  out.after = noted(back);
+  out.same_dollar.push(await oneMore(back));
+  const [a, b, c] = out.same_dollar;
+  if (a.answer !== "lends" || b.answer === "lends" || c.answer !== "lends") throw new Error("the same dollar should be lent, refused and lent");
+  if (new Set(out.same_dollar.map((x) => JSON.stringify(x.loan))).size !== 1) throw new Error("the loan changed between the three");
+  // And what never needs a price: once more ten for one, and half the loan is paid back.
+  await set((S7 * 102n) / 10n, "10.2 shares a token once more");
   const repay = await send(pool, "submit", { from: me, spender: me, to: me, requests: [{ request_type: 5, address: BLEND.USDC, amount: borrow / 2n }] });
   step(`repay ${usd(borrow / 2n)} USDC while the token has no price`, repay.hash);
-  // The number is back. (The guard's own ratio cannot follow before a week's notice has passed.)
-  out.after = noted(await set((S7 * 102n) / 100n, "the token's contract reports 1.02 shares a token again"));
+  await set((S7 * 102n) / 100n, "1.02 shares a token");
   const again = await send(pool, "submit", { from: me, spender: me, to: me, requests: [{ request_type: 4, address: BLEND.USDC, amount: value / 20n }] });
   step(`borrow ${usd(value / 20n)} USDC more, now that there is a price`, again.hash);
   const positions = (await pool.get_positions({ address: me })).result;
