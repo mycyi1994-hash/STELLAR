@@ -1,14 +1,14 @@
 # Orbit7
 
-**Stock prices on Stellar that even we can't fake, and an app to buy, make and borrow against baskets at them.**
+**A stock price a lender on Stellar can trust, or the reason there is none.**
 
-An app that sells a stock token, or lends against one, is only as safe as its price. Orbit7 is that price as a Soroban contract, and an app built on it. The contract takes a stock price only with the signatures of Chainlink's own nodes, checks it against a second source, and gives none while the market is shut.
+A loan against a stock token is only as safe as the stock's price. Orbit7 is that price as a Soroban contract any lender can call. It takes a price only with the signatures of Chainlink's own nodes, checks it against a second source, and refuses when the two disagree, when the stock is halted and while the market is shut. The app is the example that runs on it: baskets of stocks and coins to buy, make and borrow against.
 
-[**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [For developers](https://mycyi1994-hash.github.io/STELLAR/#build) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
+[**Live app**](https://mycyi1994-hash.github.io/STELLAR/) · [Use it in a lending app](docs/lenders.md) · [Contracts](docs/contracts.md) · [Evidence](docs/evidence.md) · [Security](SECURITY.md)
 
-| The Magnificent 7 in one token | A false price, refused |
+| A false price, refused | The app that runs on it |
 | --- | --- |
-| ![The app: sMAG7, its week, and an order that divides into the seven stocks](docs/app.png) | ![The replay: Chainlink's nodes signed Tesla at $367.63, Binance said $380.35, and the contract refuses the price](docs/replay.png) |
+| ![The replay: Chainlink's nodes signed Tesla at $367.63, Binance said $380.35, and the contract refuses the price](docs/replay.png) | ![The app: sMAG7, its week, and an order that divides into the seven stocks](docs/app.png) |
 
 > **Testnet only and unaudited.** Built for Stellar Hacks: Full Orbit, from 14 December 2026, the day submissions opened ([timeline](docs/timeline.md)).
 
@@ -27,17 +27,17 @@ The app opens at http://localhost:5173, on the same testnet contracts. An accoun
 | --- | --- | --- |
 | 30 s | `npm run moments` | Nine real moments, each judged by the contract with the signatures of that day: Tesla signed 3% too low is refused, Amazon's real 7% fall is not |
 | 30 s | [Prices → Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/proof), **Fake a price** | The same Tesla report with one cent added: the nodes did not sign that |
-| 1 min | On the same page, **Compare with Chainlink** | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
+| 1 min | [Developers → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) | A throwaway account asks a Blend pool for a loan against a stock token. In regular New York hours it lends. Outside them it refuses, with the guard's reason, and the account borrows from the next pool whose guard has a price. Then it pays back |
+| 1 min | [Prices → Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/proof), **Compare with Chainlink** | Your browser compares every price on Stellar with Chainlink's contracts on Base and Arbitrum |
 | 2 min | [Trade → Make a basket](https://mycyi1994-hash.github.io/STELLAR/#market/PICK): pick Bitcoin, Ethereum and any stocks, sign in, create and buy | One signature saves the mix, one buys all of it. Coins fill at any hour, the seven stocks while their market is open |
-| 1 min | [Developers → Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) | A throwaway account asks a Blend pool for a loan. Outside regular New York hours Blend refuses, with the guard's reason; in them it lends and the account pays back |
 | 2 min | [Practice](https://mycyi1994-hash.github.io/STELLAR/#demo) | Buy, borrow, repay and sell with pretend money. Nothing is sent |
 
-The stock market here is open from Sunday 20:00 to Friday 20:00 New York, NYSE holidays excepted (1 Jan). `npm run demo` then buys and sells $100 of sMAG7 and prints a link for every transaction. If testnet ever asks more for new storage than a transaction can pay, the app says so and sends nothing ([what happened on 22 Dec](docs/commands.md#testnets-storage-price)).
+The stock market here is open from Sunday 20:00 to Friday 20:00 New York, NYSE holidays excepted (1 Jan). `npm run demo` then buys and sells $100 of sMAG7 and prints a link for every transaction; while it is shut, it shows the refusal and trades Bitcoin, whose price comes from a second guard. If testnet ever asks more for new storage than a transaction can pay, the app says so and sends nothing ([what happened on 22 Dec](docs/commands.md#testnets-storage-price)).
 
 ## Who it is for
 
-- **People who want the big stocks, coins, or both, without choosing one at a time.** Buy a ready basket or make one, buy a little every week, borrow cash against it, or earn from trades and loans. The menu is Trade, Portfolio, Earn and Prices.
-- **Builders who lend against tokenized stocks on Soroban, or price them.** One call gives a checked price or the reason there is none. DTCC expects its tokenized assets on Stellar in the first half of 2027, and a lender will need to know when a stock price may not be used ([market, and why the price stops at weekends](docs/market.md)).
+- **Builders who lend against tokenized stocks on Soroban, or price them.** One call gives a checked price or the reason there is none. DTCC expects its tokenized assets on Stellar in the first half of 2027, and a lender will need to know when a stock price may not be used ([market, and why the price stops at weekends](docs/market.md)). How to add it to a Blend pool, what a call costs, how much to lend and what stops when: [for a lending app](docs/lenders.md).
+- **The people who use what they build.** The example app is for whoever wants the big stocks, coins, or both, without choosing one at a time: buy a ready basket or make one, buy a little every week, borrow cash against it, or earn from trades and loans.
 
 ## What runs
 
@@ -52,7 +52,7 @@ The stock market here is open from Sunday 20:00 to Friday 20:00 New York, NYSE h
 | **AutoBuy** | A standing order to buy a basket a little at a time. Anyone makes the buys; each waits for an open market, the owner's price ceiling and room in the vault's pool ([auto-buy](docs/auto.md)) |
 | **BinPool** | Liquidity in price bins, a pool for each of the thirteen stock tokens. It reads NavFeed: while the guard has a price no trade goes far past it, and most of a gap stays with the providers ([pools](docs/pool.md)) |
 
-**What is a demo.** Fifty-six of the app's seventy-three tokens (thirty stocks, nine coins and the baskets with one of them, or with a stock and a coin together) follow a price our own key copies from Binance. The guard does not check them, nothing lends against them, and each says "Demo" on its own page and in the list of all tokens ([which, and why](docs/products.md#the-testnet-demos-tokens)). No token here is a share or a coin, or is backed by one: each is a claim on its vault's USDC, and the vaults' liquidity providers are not hedged.
+**What is a demo.** Fifty-six of the app's seventy-three tokens (thirty stocks, nine coins and the baskets with one of them, or with a stock and a coin together) follow a price our own key copies from Binance. The guard does not check them, nothing lends against them, and each says "Demo" on its own page and in the list of all tokens ([which, and why](docs/products.md#the-testnet-demos-tokens)). The first page, Trade's line of baskets and the ready mixes to start from offer only what a guard prices; the demo's tokens are under All tokens, and can go into a basket of your own. No token here is a share or a coin, or is backed by one: each is a claim on its vault's USDC, and the vaults' liquidity providers are not hedged.
 
 ## In your contract
 
@@ -70,28 +70,29 @@ let price = GuardClient::new(&env, &guard)
 
 There are two guards for stocks, the same code. With real money a lender should ask the strict one: two signed prices must agree, so it answers in regular hours only and nothing unsigned can let a price through. The 24/5 one, which the app uses, also answers in the evening and at night, when its second source is our copy of Binance's price.
 
-[`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 178 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.2.tgz`.
+The steps, the cost and the margin: [for a lending app](docs/lenders.md). [`examples/lender`](examples/lender/src/lib.rs) is a whole lender in 178 lines. The [TypeScript SDK](sdk/README.md) reads the same answer, and puts Chainlink's newest report and your user's call into one transaction. It is not on npm yet: `npm install https://mycyi1994-hash.github.io/STELLAR/orbit7-sdk-0.7.2.tgz`.
 
 ## Does it work?
 
 - **On real incidents.** Replayed [on testnet](docs/evidence.md#real-incidents-with-loans-open) with loans of our own open: at the false Tesla price of 20 October nobody could liquidate. At Amazon's real 7% fall of 29 October the liquidation went through.
 - **Without getting in the way.** Replayed over every open minute from 10 Aug to 22 Dec 2026, it has a price in 99.7% of them ([limits, measured](docs/contracts.md#the-limits-measured)). That assumes our posters never stop; what they really did is counted from Stellar's own history on the app's Developers page and by `npm run uptime`.
 - **On broken input.** 18 scripted checks on testnet, from a halted stock to USDC at $0.96, [all as expected](docs/evidence.md#broken-on-purpose).
-- **The code on chain is the code here.** `npm run build:deployed && npm run verify` rebuilds every contract and compares it, its name in Stellar Registry and every stored price with the source. CI does it on weekdays, with over 500 unit tests, fuzzing, and the app driven in a browser with real testnet orders. [Every command](docs/commands.md).
+- **The code on chain is the code here.** `npm run build:deployed && npm run verify` rebuilds every contract and compares it, its name in Stellar Registry and every stored price with the source. CI does it on weekdays, with over 500 unit tests ([the guard's rules, and the test that proves each](docs/guard-map.md)), fuzzing, and the app driven in a browser with real testnet orders. [Every command](docs/commands.md).
 
 ## What is new, and what is not
 
-Not found running elsewhere on Stellar (searched 22 Dec 2026, by project descriptions, not code):
+We read the source of the six nearest projects on 28 Dec 2026 ([file by file](docs/market.md#what-their-code-does)) and did not find these in any of them:
 
 1. **The reports Chainlink's nodes publish on other chains, checked in Soroban.** No account, no bridge, and anyone can compare the result with the chain it came from. The contract follows a change of nodes by the nodes' own signatures.
-2. **A market that stops without notice.** The contract knows the NYSE calendar to 2035. It also notices when nothing moves on a day that should be open, and when one stock is halted.
-3. **Past incidents replayed on-chain** with the signatures of that day.
+2. **A market that stops without notice.** The contract carries the NYSE calendar to 2035, with its holidays, half days and clock changes. It also notices when nothing moves on a day that should be open, and when one stock is halted.
+3. **Real past prices judged on-chain** with the signatures of that day.
 
 Not new:
 
-- Stock prices on Stellar: Pyth has them since September 2026. A Blend pool that reads signed stock prices is in this hackathon too ([Guarded Feed](https://github.com/jf-cmyk/stellar-guarded-feed), by its description).
-- Chainlink reports checked on Stellar: Chainlink's [own verifier](https://docs.chain.link/data-streams/tutorials/stellar-onchain-report-verification) does it for its Data Streams, for accounts it admits, and [Relink](https://github.com/RelinkServices/relink-contracts-rust-soroban) set out to in 2023.
-- Guards that compare oracles, of which this hackathon has several, such as [Parallax](https://parallax-2neb.vercel.app) and [CrossCheck](https://crosscheck-five-flame.vercel.app).
+- Stock prices on Stellar: Pyth has them since September 2026. Two more entries of this hackathon check a signed stock price in a contract: [Guarded Feed](https://github.com/jf-cmyk/stellar-guarded-feed) one signed by the company that makes it, which can also mark the market closed or halted, and [Weekend Bell](https://github.com/LeonardoRyuta/weekend-bell) Pyth's, to grade a weekend forecast.
+- Market hours in a contract: Weekend Bell knows the weekend and a list of holidays its admin keeps, and [Moku](https://github.com/0xsawit/moku) a daily window.
+- Chainlink reports checked on Stellar: Chainlink's [own verifier](https://docs.chain.link/data-streams/tutorials/stellar-onchain-report-verification) does it for its Data Streams, for accounts it admits. [Relink](https://github.com/RelinkServices/relink-contracts-rust-soroban) checked signatures of its own relay nodes on Chainlink's random numbers, in 2023.
+- Guards that compare oracles, and a replay of the attack of February 2026 with prices made for it: this hackathon has several, such as [Parallax](https://parallax-2neb.vercel.app) and [CrossCheck](https://crosscheck-five-flame.vercel.app).
 
 ## What you still trust
 
@@ -118,6 +119,6 @@ Every key and every known limit: [SECURITY.md](SECURITY.md).
 | NavFeed over the strict guard, and the Blend pool that reads it | [`CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT`](https://stellar.expert/explorer/testnet/contract/CA2NVSF7XYVKF7UN7QG5YNUCW5L25OPITRZWN7MQNTUDNFI27QWVHYFT) · [pool](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS) |
 | MyBasket | [`CC24NPF45KMTSL4MODEV4FPMDTRYPR4PSM6YWXGNGEDFTMYTPPSJQMSZ`](https://stellar.expert/explorer/testnet/contract/CC24NPF45KMTSL4MODEV4FPMDTRYPR4PSM6YWXGNGEDFTMYTPPSJQMSZ) |
 
-The guards and feeds were deployed on 22 Dec 2026 from commit `f7d79f0`; the strict pool's NavFeed from `e8bd980`. Each of them is in [Stellar Registry](https://testnet.rgstry.xyz/contracts) under a name, such as `unverified/orbit7-strict-guard`. [All of them](docs/contracts.md#on-testnet). Two transactions to start from: the false Tesla price [refused](https://stellar.expert/explorer/testnet/tx/d92c14edd63059a169e15d0ab9adf11df276bc7bf07b2453cc9fffdea17c085b), and a [loan](https://stellar.expert/explorer/testnet/tx/184d399869baec2c13f7cebabc915519dfe14a7de2117532e6424e92d49da159) against the right one. [All the evidence](docs/evidence.md).
+The guards and feeds were deployed on 22 Dec 2026 from commit `f7d79f0`; the strict pool's NavFeed from `e8bd980`. Each of them is in [Stellar Registry](https://testnet.rgstry.xyz/contracts) under a name, such as `unverified/orbit7-strict-guard`. [All of them](docs/contracts.md#on-testnet). Two transactions to start from: the false Tesla price [refused](https://stellar.expert/explorer/testnet/tx/39c3057f36e07057f37c769cd8c787b1f2136af8a9b5c697c756225ac21fc94f), and a [loan](https://stellar.expert/explorer/testnet/tx/d8b15dd7dd2f553e871746ba7e924a71da9ff9694324d0b2de4ca8ffc6f7ce3b) against the right one. [All the evidence](docs/evidence.md).
 
 [Timeline](docs/timeline.md) · [Freeze plan](docs/freeze.md) · MIT licensed

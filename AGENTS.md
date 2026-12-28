@@ -17,6 +17,7 @@ npm run demo -- --dry-run    # the market and the guard now
 | Path | What |
 | --- | --- |
 | `contracts/` | `signed` (the signature check), `guard`, `witness`, `clock` + `session`, `oracle` + `always` (Stellar's own oracles behind the same guard), `navfeed`, `bundle`, `index` + `sep41` (sMAG7), `replay` + `stage` |
+| `docs/lenders.md`, `docs/guard-map.md` | How a lending app uses the price; the guard's rules and the test that proves each |
 | `examples/lender` | The contract to copy. `examples/integrator`: an app that uses the SDK |
 | `sdk/` | `@orbit7/sdk`: reads, reports from Base and Arbitrum, `withPrices` |
 | `tools/` | The posters, deployment, verification, measurements |

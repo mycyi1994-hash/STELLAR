@@ -13,6 +13,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run rent` | What testnet asks for new storage now, from the ledger's settings, beside what one transaction can pay. No key |
 | `npm run refusal -- <hash>` | Why a transaction was held, refunded or refused |
 | `npm run demo -- --dry-run` | The market, the guard's answer, and what $100 would buy |
+| `npm run cost` | What one call to each guard costs now, by simulation |
 | `npm run test:js`, `cargo test` | Unit tests. CI also measures coverage, fuzzes and runs Scout |
 | `npm run rotation` | Fetches Chainlink's change of nodes of 18 June 2026 |
 | `npm run limits` | Replays the guard over every open minute since August. Takes a few minutes |
@@ -25,7 +26,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 
 | Command | Does |
 | --- | --- |
-| `npm run demo` | Buys and sells $100 of sMAG7. Needs the market open; otherwise it says when that is |
+| `npm run demo` | Buys and sells $100 of sMAG7. While the market is shut it shows the refusal, says when it opens, and trades Bitcoin instead; `-- --coin` trades Bitcoin at any time |
 | `npm run scenarios` | Breaks a private copy of the guard and the vault on purpose |
 | `npm run scenarios -- --check` | Sends nothing: reads the recorded run's transactions back from the chain and compares what each did with the record |
 | `npm run moments -- --loan` | Takes loans and tries to liquidate them at past prices |

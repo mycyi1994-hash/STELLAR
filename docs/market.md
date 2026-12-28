@@ -1,5 +1,7 @@
 # Who it is for, and why the price stops
 
+Ready to use it? The steps, the cost and the margin are in [for a lending app](lenders.md).
+
 ## Who it is for
 
 **Builders who lend against tokenized stocks on Soroban, or price them.** They need two answers before acting on a stock price: is the market open, and is the price right.
@@ -58,9 +60,23 @@ Single stocks jump on earnings, on weekday nights, when this price does run; the
 | **Orbit7** | Chainlink's signatures checked on Soroban, a second source, a calendar | No price |
 | Pyth on Stellar ([docs](https://docs.pyth.network/pro/use-prices-on-blockchain/stellar)) | Signed prices of many assets, stocks included, live on mainnet | The last price carried forward, with a session flag; the app decides ([reference](https://docs.pyth.network/pro/payload-reference)) |
 | Chainlink on Stellar | A [verifier for its Data Streams reports](https://docs.chain.link/data-streams/tutorials/stellar-onchain-report-verification), for accounts it admits. Its ordinary Stellar feeds have none of these seven stocks (checked 19 Dec 2026) | A market status in the report; the app decides |
-| Oracle guards such as Parallax, CrossCheck and several more in this hackathon | Compare oracles that are already on Stellar, or stop on a jump | They know no market hours, by their descriptions |
+| Oracle guards such as Parallax and CrossCheck in this hackathon | Compare oracles that are already on Stellar, or stop on a jump | They know no market hours |
 
-**Where the others are better.** Pyth and Chainlink are on mainnet, have users, and cover far more assets. Orbit7 is on testnet, covers seven stocks, and depends on a poster we run to stay current. What it adds is the refusal: a checked second source and the market's hours inside the contract, on reports anyone can compare with the chain they came from.
+### What their code does
+
+We read the contracts of the six nearest projects on 28 December 2026, at the commits linked here. Each is that day's state, and may have changed since.
+
+| Project | Whose signature the contract checks | What it knows of the market's hours | Past incidents |
+| --- | --- | --- | --- |
+| **Orbit7** | Chainlink's nodes, on the reports they publish for Base and Arbitrum | The NYSE calendar to 2035 in the contract, an unannounced closure, a halted stock | Real prices, with the signatures of that day |
+| [Guarded Feed](https://github.com/jf-cmyk/stellar-guarded-feed) | [Ed25519 keys of Blocksize](https://github.com/jf-cmyk/stellar-guarded-feed/blob/9868d1bccefe2ba8d58f23bee551959337063b4d/contracts/guarded-feed/src/lib.rs#L641), the company that makes the price; its admin changes them after a delay | [A status inside the signed price](https://github.com/jf-cmyk/stellar-guarded-feed/blob/9868d1bccefe2ba8d58f23bee551959337063b4d/contracts/guarded-feed/src/lib.rs#L424-L427): live, closed or halted, as the signer says. No calendar | A wrong price signed for the demo |
+| [Weekend Bell](https://github.com/LeonardoRyuta/weekend-bell) | Pyth's, through Pyth's contract, for Monday's opening price | [The weekend, and a list of closures its admin keeps](https://github.com/LeonardoRyuta/weekend-bell/blob/e75a779edbc033b9f5425eced12b4ca5fc2ea274/contracts/weekend-guard/src/lib.rs#L39). It makes a price for those hours instead of stopping | — |
+| [Moku](https://github.com/0xsawit/moku) | None: prices are pushed by named keys or read from other oracles | [A daily window in UTC and the days of the week](https://github.com/0xsawit/moku/blob/8803bead3872a3a920d9464a0d00d7674bcd8ed0/contracts/guard-oracle/src/hours.rs#L18-L25) | — |
+| [Parallax](https://github.com/vincentofweb3/parallax) | None: [the median of the SEP-40 oracles it is given](https://github.com/vincentofweb3/parallax/blob/ba653d843f24362b6694cac8ec4267c183875c56/contracts/parallax/src/guard.rs#L32) | None | The attack of 22 February 2026, [on feeds made for it](https://github.com/vincentofweb3/parallax/blob/ba653d843f24362b6694cac8ec4267c183875c56/contracts/arena/src/lib.rs#L1-L14) |
+| [CrossCheck](https://github.com/0xaje/crosscheck) | None: [the median of one to five SEP-40 oracles](https://github.com/0xaje/crosscheck/blob/37ae36962bc3f74afc7ad02dbe4bde7bfb999f4a/contracts/crosscheck/src/lib.rs#L1-L14) | None | The same attack, [on a feed anyone can move](https://github.com/0xaje/crosscheck/blob/37ae36962bc3f74afc7ad02dbe4bde7bfb999f4a/contracts/demo-oracle/src/lib.rs#L1-L11) |
+| [Relink](https://github.com/RelinkServices/relink-contracts-rust-soroban) (2023) | [Its own relay nodes](https://github.com/RelinkServices/relink-contracts-rust-soroban/blob/9a50d6a080afc06746fcd52128b85ca1f7719639/relink/src/consumer.rs#L199-L215), on Chainlink's random numbers. The nodes are set by the owner | None | — |
+
+**Where the others are better.** Pyth and Chainlink are on mainnet, have users, and cover far more assets. Orbit7 is on testnet, covers seven stocks, and depends on a poster we run to stay current. What it adds is the refusal: a checked second source and the market's hours inside the contract, on reports anyone can compare with the chain they came from. Parallax and CrossCheck need no poster at all and cover any asset several oracles price; for coins we do the same with [our guard over Stellar's own oracles](contracts.md#the-guard-over-stellars-own-oracles).
 
 ## What it would take
 
