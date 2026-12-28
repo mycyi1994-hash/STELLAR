@@ -27,8 +27,17 @@ Blend needs no change. It asks one oracle, through SEP-40, and fails the call wh
      --stocks '[{"token":"<your AAPL token>","ticker":"AAPL","shares":"One","unit":"Token"}]'
    ```
 
-   Use `"unit":"Share"` if your token's own contract reports how many shares stand behind it ([what the two mean](contracts.md#navfeed)).
+   Use `"unit":"Share"` if your token's own contract reports how many shares stand behind it ([what the two mean](contracts.md#navfeed)). With the wrong one a stock split counts your collateral ten times over while the stock's price is right ([shown on a pool](blend.md#a-token-that-counts-in-shares)).
 2. **Deploy the pool through Blend's factory with that NavFeed as its oracle**, then list the token and USDC as reserves. A Blend pool's oracle cannot be changed later, so this choice is final. [`tools/blend.mjs`](../tools/blend.mjs) does the whole of it for our own pools, and [blend.md](blend.md) links every transaction it sent.
+
+Between the two steps, ask whether that oracle is fit for that pool, because afterwards it is too late:
+
+```bash
+npm run pool-check -- --oracle <your NavFeed> --token <your AAPL token> --token <USDC contract>
+npm run pool-check -- --pool <a Blend pool that exists>
+```
+
+It reads and sends nothing, and it works for any oracle Blend could be given, not only ours. It says whether every reserve has a price (Blend fails every loan and liquidation of an account that holds one without), whether somebody could change the oracle later, whether a token that counts in shares is listed as one, how far the stock may fall before bad debt, and what stops while the market is shut. It ends with "Ready to try on testnet" or with what has to be fixed.
 
 A pool made this way is running: [`CARZ…4HUS`](https://stellar.expert/explorer/testnet/contract/CARZ5Q2XUI42HEJ62VBQ6PZDZWIJPUJLAC64SZSZXDK4VP64OMTZ4HUS). [Try the loan](https://mycyi1994-hash.github.io/STELLAR/#build/loan) asks it for one from your browser.
 
@@ -96,6 +105,8 @@ The largest falls of the seven from one close to the next opening since May 2012
 | This one stock is halted | No price for it; the others go on | No | Yes |
 | USDC is over 2% off a dollar (`19` DollarOffPeg) | No | No | Yes |
 | The stock splits, and the feeds do not count it alike yet | No price for it until the ratio is shown | No | Yes |
+
+**The strict guard's nights.** The two incidents we replay with loans open, Tesla's false 3% fall of 20 October and Amazon's real 7% fall of 29 October, were at 20:05 and 16:20 New York: outside regular hours. The 24/5 guard told them apart. The strict guard would have had no price at either time, so neither fall liquidates anybody before 09:30 the next day. It is safe from the false one and late for the real one, and the margin above is what pays for being late.
 
 An auction that Blend has already started goes on through a closure, and its terms keep improving for the bidder. Start none shortly before the close.
 
