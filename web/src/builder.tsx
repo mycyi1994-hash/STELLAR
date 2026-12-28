@@ -23,8 +23,8 @@ import { Badge } from "./viz";
 const NAME_MAX = 32;
 /** What the minus and the plus step through. Nothing now is a choice too: the basket is made, and bought later. */
 const STEPS = [0, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000];
-/** Ready-made ones to start from, by page key. */
-const STARTS = ["MAG7", "COIN5", "MAG7BTC", "CRYPTO6", "COIN3", "AI4"];
+/** Ready-made ones to start from, by page key: every stock and coin in them is priced by a guard. */
+const STARTS = ["MAG7", "MAG7BTC", "COIN3", "AI4", "CLOUD3", "BIG4"];
 const SEVEN = OFFERED.filter((p) => NAMES[p.key]).map((p) => p.key);
 const nameOf = (key: string) => NAMES[key] ?? singleFor(key)?.title ?? key;
 const D7 = 10_000_000n;

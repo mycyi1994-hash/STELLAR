@@ -17,7 +17,7 @@ import { Logo, centsBy, fluid } from "./viz";
 type Set = { key: string; title: string; vault: string; href: string; syms: string[]; demo: boolean };
 const SETS: Set[] = [
   { key: "MAG7", title: "Magnificent 7", vault: C.vault as string, href: "#market", syms: PRODUCTS.filter((p) => p.components.length === 1).map((p) => p.key), demo: false },
-  ...["COIN5", "AI4"].flatMap((k) => anyBasket(k) ?? []).map((b) => ({ key: b.key, title: b.title, vault: b.vault, href: `#market/${b.key}`, syms: b.components, demo: !!demoFor(b.key)?.demo })),
+  ...["AI4", "COIN3"].flatMap((k) => anyBasket(k) ?? []).map((b) => ({ key: b.key, title: b.title, vault: b.vault, href: `#market/${b.key}`, syms: b.components, demo: !!demoFor(b.key)?.demo })),
 ];
 const nameOf = (s: string) => NAMES[s] ?? DEMO.find((p) => p.key === s)?.title ?? s;
 /** How long a basket stands before the next is poured, and how much the glass moves meanwhile. */

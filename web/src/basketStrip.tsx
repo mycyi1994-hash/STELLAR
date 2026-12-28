@@ -1,6 +1,6 @@
-// The baskets, in one line at the top of Trade: one's own, eight of ours with coins and mixes among
-// them, and the way to all the rest. The one whose page is open is outlined, and comes first when it is not
-// among the eight. Each says how it moved over the chart's range; its price is the page's to say.
+// The baskets, in one line at the top of Trade: one's own, the seven a guard prices, and the way to all
+// the rest, the demo's among them. The one whose page is open is outlined, and comes first when it is not
+// among the seven. Each says how it moved over the chart's range; its price is the page's to say.
 import { useLayoutEffect, useRef } from "react";
 import { ArrowRight, Plus } from "lucide-react";
 import type { Market } from "./chain";
@@ -14,7 +14,7 @@ import { MAIN_KEY } from "./pools";
 import { type Product, anyBasket, demoFor } from "./products";
 import { Four } from "./viz";
 
-const SHOWN = ["COIN5", "MAG7BTC", "AI4", "COIN3", "CRYPTO6", "CLOUD3", "BIG4"];
+const SHOWN = ["AI4", "COIN3", "CLOUD3", "BIG4", "SHOP3", "ADS3"];
 const move = (pts: { v: number }[]) => (pts.length > 1 && pts[0].v > 0 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null);
 type Read = { m: Market | null; hist: History | null; range: Range; now: number };
 

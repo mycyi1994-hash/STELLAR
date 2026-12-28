@@ -83,11 +83,10 @@ export function BasketsWith({ symbol, title, go }: { symbol: string; title: stri
 type Kind = "all" | "baskets" | "stocks" | "coins";
 type Token = { key: string; title: string; components: string[]; demo?: boolean };
 const KINDS: [Kind, string][] = [["all", "All"], ["baskets", "Baskets"], ["stocks", "Stocks"], ["coins", "Coins"]];
-/** Every token, by kind, in the order it is offered: the index, the coins' baskets and the mixed ones, the
- * guard's other baskets, the demo's; then stocks and coins, what a guard prices first. */
+/** Every token, by kind, in the order it is offered: the index, then what a guard prices, then the demo's. */
 const TOKENS: Record<Exclude<Kind, "all">, Token[]> = {
   baskets: [{ key: "", title: "Magnificent 7", components: Object.keys(NAMES) },
-    ...[...DEMO.filter((p) => p.components.length > 1), ...BASKETS].map((p, i) => ({ p, i, at: kindOf(p) !== "stock" ? 0 : p.demo ? 2 : 1 })).sort((a, b) => a.at - b.at || a.i - b.i).map((x) => x.p)],
+    ...[...BASKETS, ...DEMO.filter((p) => p.components.length > 1)].sort((a, b) => Number(!!a.demo) - Number(!!b.demo))],
   stocks: OFFERED.filter((p) => !isCoin(p.key)),
   coins: OFFERED.filter((p) => isCoin(p.key)),
 };
