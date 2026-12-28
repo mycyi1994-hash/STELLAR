@@ -42,3 +42,12 @@ export function landed(answer?: { status?: unknown }): true {
   if (answer?.status === "FAILED") throw new Error("It did not go through. Try again.");
   return true;
 }
+
+/** What a read came back with. A contract that refuses with an error of its own is not thrown by the
+ *  client but handed back in the value's place (the SDK's `Err`): thrown here, so that no page
+ *  takes a refusal for a number. */
+export function value<T>(answer: T): T {
+  const said = answer as { isErr?: () => boolean; error?: { message?: string } } | null;
+  if (said && typeof said === "object" && said.isErr?.()) throw new Error(said.error?.message || "The contract refused.");
+  return answer;
+}

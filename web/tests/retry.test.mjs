@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { landed, patient } from "../src/retry.ts";
+import { contract } from "@stellar/stellar-sdk";
+import { landed, patient, value } from "../src/retry.ts";
 
 const config = { url: "rpc" };
 const refused = { response: { status: 429 }, config };
@@ -56,4 +57,12 @@ test("a transaction the ledger took in and failed is not called done", () => {
   assert.throws(() => landed({ status: "FAILED" }), /did not go through/);
   assert.equal(landed({ status: "SUCCESS" }), true);
   assert.equal(landed(undefined), true);
+});
+
+test("a refusal handed back in a number's place is thrown, and an answer is not", () => {
+  assert.throws(() => value(new contract.Err({ message: "Diverged" })), /Diverged/);
+  assert.equal(value(100n), 100n);
+  assert.equal(value(0n), 0n);
+  assert.equal(value(null), null);
+  assert.deepEqual(value([1, 2]), [1, 2]);
 });

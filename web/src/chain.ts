@@ -5,7 +5,7 @@ import blend from "../../deployments/blend-testnet.json";
 import { OLD_POOLS, POOLS, poolOf } from "./pools";
 import { DEMO, PRODUCTS } from "./products";
 import specs from "./specs.json";
-import { patient } from "./retry";
+import { patient, value } from "./retry";
 import { BID, offer, tooDear } from "./fee";
 
 export * from "./units";
@@ -40,7 +40,7 @@ export function reader(id: string): Promise<Any> {
   return clients.get(id)!;
 }
 
-const res = async <T,>(p: Promise<{ result: T }>): Promise<T> => (await p).result;
+const res = async <T,>(p: Promise<{ result: T }>): Promise<T> => value((await p).result);
 
 async function readGuard(assets: string[]): Promise<[Verdict, Pick[]] | []> {
   try {

@@ -103,6 +103,27 @@ async function unfold(card: Locator) {
   if ((await head.getAttribute("aria-expanded")) !== "true") await head.click();
 }
 
+/**
+ * An order the pool fills at once. The guard may refuse the prices between the quote and the order: the
+ * app says so and stops offering "Now" until the pool takes them again. That is waited for and the order
+ * is pressed again. False if it could not be sent: the storage price, or a guard still refusing on chain.
+ */
+async function swapNow(page: Page, done: Locator, what: string): Promise<boolean> {
+  const now = page.locator(".ticket .route button:not([disabled])", { hasText: "Now" });
+  for (const until = Date.now() + 240_000; ; ) {
+    await page.click(".trade .cta");
+    const said = await tooDear(page, done, what, 120_000).then((dear) => (dear ? "dear" : "done"), (e: Error) => e);
+    if (typeof said === "string") return said === "done";
+    if (!/price sources disagree|not confirmed yet|No price has moved/.test(said.message)) throw said;
+    await expect(page.locator(".toast.err")).toHaveCount(0, { timeout: 30_000 });
+    if (Date.now() < until && await now.waitFor({ timeout: until - Date.now() }).then(() => true, () => false)) { await now.click(); continue; }
+    const n = await navInfo();
+    expect(n.state === 0 && !n.tradable, `${said.message}, though the guard on chain has a price`).toBe(true);
+    test.info().annotations.push({ type: "guard", description: said.message });
+    return false;
+  }
+}
+
 async function fillAt(page: Page, where: "Now" | "At the next price") {
   await expect(page.locator(".ticket .quote")).toHaveText(/^≈ \d/, { timeout: 30_000 });
   const choice = page.locator(".ticket .route button", { hasText: where });
@@ -725,8 +746,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   if (await page.locator(".ticket .route button:not([disabled])", { hasText: "Now" }).waitFor({ timeout: 30_000 }).then(() => true, () => false)) {
     await fillAt(page, "Now");
     await expect(page.locator(".trade .cta")).toHaveText("Buy $25.00");
-    await page.click(".trade .cta");
-    if (!(await tooDear(page, page.locator(".toast", { hasText: "Bought" }), "a swap in the pool", 120_000))) {
+    if (await swapNow(page, page.locator(".toast", { hasText: "Bought" }), "a swap in the pool")) {
       // One more "Bought sMAG7" in the activity: the vault's fill, where there was one, and the pool's.
       await tab(page, "Portfolio");
       await expect(page.locator(".acts li .act-main b", { hasText: "Bought sMAG7" })).toHaveCount(first === "filled" ? 2 : 1, { timeout: 60_000 });
@@ -735,8 +755,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
       await page.click('.ticket .seg button:has-text("Sell")');
       await page.locator(".ticket .presets button", { hasText: first === "filled" ? "50%" : "All" }).click();
       await page.locator(".ticket .route button:not([disabled])", { hasText: "Now" }).click({ timeout: 30_000 });
-      await page.click(".trade .cta");
-      await tooDear(page, page.locator(".toast", { hasText: "Sold" }), "a sale to the pool", 120_000);
+      await swapNow(page, page.locator(".toast", { hasText: "Sold" }), "a sale to the pool");
     }
   } else {
     const after = await navInfo();

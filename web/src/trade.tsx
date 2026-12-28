@@ -205,11 +205,13 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
   const usdIn = parse7(amt);
   const nav = m.nav.nav;
 
+  // Asked again once an order has ended: a fill moves the pool, and a refusal says the prices have changed.
+  const amount = side === "buy" ? usdIn : sellShares, signing = !!busy;
   useEffect(() => {
+    if (signing) return;
     let live = true;
     setQuote(undefined);
     const t = setTimeout(async () => {
-      const amount = side === "buy" ? usdIn : sellShares;
       const [q, p] = amount > 0n
         ? await Promise.all([(side === "buy" ? quoteBuy(usdIn, tk.vault) : quoteSell(sellShares, tk.vault)).catch(() => null), tk.pool ? quotePool(tk.pool, side === "buy", amount) : null])
         : [null, null];
@@ -221,7 +223,19 @@ function Ticket({ m, notice, amt, setAmt, h, me, busy = null, place, addUsdc, st
       live = false;
       clearTimeout(t);
     };
-  }, [side, usdIn, sellShares, nav, tk.vault, tk.pool]);
+  }, [side, usdIn, sellShares, nav, m.nav.live, signing, tk.vault, tk.pool]);
+
+  // A pool with no answer is refusing the prices for now: "Now" comes back as soon as it takes them again.
+  useEffect(() => {
+    if (pq || !tk.pool || signing || quote === undefined || amount <= 0n) return;
+    const pool = tk.pool;
+    let live = true;
+    const t = setInterval(async () => {
+      const p = await quotePool(pool, side === "buy", amount);
+      if (live && p) setPq(p);
+    }, 10_000);
+    return () => { live = false; clearInterval(t); };
+  }, [pq, quote, signing, side, amount, tk.pool]);
 
   const [noUsdc, setNoUsdc] = useNoUsdc(me, side === "sell" && !!addUsdc);
 
