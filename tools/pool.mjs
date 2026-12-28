@@ -8,6 +8,9 @@
 //   node pool.mjs --retire     the accounts that seeded a previous pool take all of it out again
 //   node pool.mjs --seed [n]   n new testnet accounts (default 1), each funded by Friendbot, buy USDC
 //                              and sMAG7 and provide them round the price
+//   node pool.mjs --level      when one side has run out (the tests' buys take sMAG7 and leave dollars),
+//                              an account of ours buys sMAG7 at the index price and sells it to the pool
+//                              until its price is the feed's again
 //   node pool.mjs --trade      a new testnet account buys $50 of sMAG7 from the pool and sells it back
 //
 // The liquidity --seed puts in is ours, put there by this script: deployments/pool-testnet.json lists
@@ -195,11 +198,45 @@ async function trade() {
   save(r);
 }
 
+/** Bring the pool's price back to the feed's from above, by selling it sMAG7 bought from the vault. */
+async function level() {
+  const d = deployment();
+  const r = JSON.parse(readFileSync(FILE, "utf8"));
+  mkdirSync(KEYS, { recursive: true });
+  const pool0 = await client(d, r.pool);
+  const at = async () => { const i = (await pool0.info()).result; return { price: Number(i.price) / 1e18, feed: Number(i.feed_price) / 1e18, x: Number(i.x) / 1e7, y: Number(i.y) / 1e7 }; };
+  const was = await at();
+  console.log(`before  $${was.price.toFixed(2)}, the feed $${was.feed.toFixed(2)}: ${was.x.toFixed(3)} sMAG7 and $${was.y.toFixed(0)}`);
+  if (!(was.price > was.feed)) return console.log("its price is not above the feed's: nothing to sell it");
+  const kp = Keypair.random();
+  const me = kp.publicKey();
+  writeFileSync(join(KEYS, `${me}.json`), JSON.stringify({ secret: kp.secret() }), { mode: 0o600 });
+  await friendbot(me);
+  const dollars = Math.min(950, Math.floor((was.y - was.x * was.feed) / 2));
+  await buyUsdc(d, kp, dollars);
+  await buyIndex(d, kp, BigInt(dollars) * D);
+  const vault = await client(d, d.contracts.vault);
+  const pool = await client(d, r.pool, kp.secret());
+  // A quarter at a time, while what it pays is no less than the feed says less the fee.
+  let left = (await vault.balance({ id: me })).result;
+  const part = left / 4n;
+  while (left > 0n && part > 0n) {
+    const amount = left < 2n * part ? left : part;
+    const q = (await pool.quote({ buy: false, amount_in: amount })).result;
+    if (Number(q.out) / Number(amount) < (await at()).feed * 0.995) break;
+    console.log(`sold    ${(Number(amount) / 1e7).toFixed(3)} sMAG7 for ${usd(q.out)}  ${explorer(await send(await pool.swap({ user: me, buy: false, amount_in: amount, min_out: (q.out * 995n) / 1000n })))}`);
+    left -= amount;
+  }
+  const now = await at();
+  console.log(`after   $${now.price.toFixed(2)}: ${now.x.toFixed(3)} sMAG7 and $${now.y.toFixed(0)}`);
+}
+
 async function main() {
   const a = process.argv.slice(2);
   if (a.includes("--deploy")) return deploy();
   if (a.includes("--retire")) return retire();
   if (a.includes("--trade")) return trade();
+  if (a.includes("--level")) return level();
   if (a.includes("--seed")) return seed(Number(a[a.indexOf("--seed") + 1]) || 1);
   return read();
 }

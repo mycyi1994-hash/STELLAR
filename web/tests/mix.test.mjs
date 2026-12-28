@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { divide, least, move, problem, seed } from "../src/mix.ts";
+import { add, divide, drop, equal, isEven, least, move, problem, seed } from "../src/mix.ts";
 import { divide as toolDivide } from "../../tools/basket.mjs";
 
 const ALL = ["AAPL", "MSFT", "NVDA", "AMZN", "META", "TSLA", "GOOGL"];
@@ -41,7 +41,7 @@ test("moving one stock moves the others in proportion, and the whole stays 100",
 
 test("a mix is two stocks or more that add up to the whole", () => {
   assert.equal(problem([50, 50, 0]), null);
-  assert.equal(problem([100, 0, 0]), "Pick two or more");
+  assert.equal(problem([100, 0, 0]), "Pick 2 or more");
   assert.equal(problem([50, 40, 0]), "Shares must add up to 100%");
 });
 
@@ -71,4 +71,22 @@ test("the least a buy can be gives every stock its dollar", () => {
   assert.ok(divide(usd, seven).every((p) => p >= 10_000_000n));
   assert.ok(divide(usd - 100_000n, seven).some((p) => p < 10_000_000n));
   assert.equal(least([]), 0n);
+});
+
+test("a stock added or taken out leaves the shares at 100, and equal ones equal", () => {
+  let p = [];
+  for (let n = 1; n <= 12; n++) {
+    p = add(p);
+    assert.deepEqual(p, equal(n));
+    assert.equal(p.reduce((a, b) => a + b, 0), 100);
+    assert.ok(isEven(p));
+  }
+  for (let n = 11; n >= 1; n--) assert.deepEqual((p = drop(p, 3 % p.length)), equal(n));
+  assert.deepEqual(drop([100], 0), []);
+  // Shares one chose keep their proportions: 60 and 40 make room for a third, and take its place back.
+  const three = add([60, 40]);
+  assert.deepEqual(three, [40, 27, 33]);
+  assert.deepEqual(drop(three, 2), [60, 40]);
+  // What is left was all at zero: it cannot be kept in proportion, so it is shared equally.
+  assert.deepEqual(drop([100, 0, 0], 0), [50, 50]);
 });

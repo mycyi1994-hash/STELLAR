@@ -3,11 +3,14 @@
 //   node basket.mjs                 read: the deployment and its vaults
 //   node basket.mjs --of G...       that account's mix and what it holds of it
 //   node basket.mjs --deploy        build, upload and deploy over the seven single-stock vaults of
-//                                   deployments/products-testnet.json, as the CLI identity `orbit7-admin`
+//                                   deployments/products-testnet.json and the demo's thirty
+//                                   (demo-testnet.json), as the CLI identity `orbit7-admin`
 //   node basket.mjs --deploy --replace "why"   the same, in place of the one deployed: that one is
 //                                   kept in the file under `previous` with the reason
 //   node basket.mjs --demo          a new testnet account sets a mix, buys $50 of it in one
 //                                   signature, waits for the fills, renames it and sells half
+//   node basket.mjs --wide          another buys the widest mix there can be, twelve of the demo's
+//                                   stocks, cancels it, buys again and sells all: what each costs
 //
 // The demo's account is ours: its key stays in tools/.basket/ (not in git), and the file lists
 // every transaction it made.
@@ -16,7 +19,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { buyUsdc, client, deployment, explorer, friendbot, send } from "./stellar.mjs";
+import { buyUsdc, client, deployment, explorer, friendbot, send, serverFor } from "./stellar.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -48,7 +51,7 @@ async function deploy(why) {
   const dirty = execFileSync("git", ["status", "--porcelain", "--", "contracts", "Cargo.toml", "Cargo.lock"], { cwd: root, encoding: "utf8" }).trim();
   if (dirty) throw new Error("commit the contracts first: the file records the commit the binary was built from");
   const commit = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
-  const vaults = singles(json("products-testnet.json"));
+  const vaults = [...singles(json("products-testnet.json")), ...singles({ products: json("demo-testnet.json").tokens }).map((v) => ({ ...v, demo: true }))];
   stellar(["contract", "build", "--locked", "--optimize=false", "--package", "orbit7-basket"]);
   const wasm = stellar(["contract", "upload", "--wasm", "target/wasm32v1-none/release/orbit7_basket.wasm", ...NET]);
   const basket = stellar(["contract", "deploy", "--wasm-hash", wasm, ...NET, "--", "--vaults", JSON.stringify(vaults.map((v) => v.vault))]);
@@ -120,6 +123,46 @@ async function demo() {
   console.log(`filled  after ${run.sell.filledAfter} s; the mix is "${saved.name}", ${saved.parts.map((p) => p.bps / 100 + "%").join(" / ")}\n${FILE}`);
 }
 
+/** What a sent transaction was allowed: its instructions, and how many entries it read and wrote. */
+async function cost(hash) {
+  const t = await serverFor(deployment().rpcUrl).getTransaction(hash);
+  const { instructions, footprint } = JSON.parse(JSON.stringify(t.envelopeXdr, (_, v) => (typeof v === "bigint" ? String(v) : v))).tx.tx.ext.v1.resources;
+  return { instructions: Number(instructions), read: footprint.read_only.length, written: footprint.read_write.length };
+}
+
+/** The widest mix: twelve stocks. The demo's, so that it runs at any hour. */
+async function wide() {
+  const r = record();
+  const d = deployment();
+  mkdirSync(KEYS, { recursive: true });
+  const kp = Keypair.random();
+  const me = kp.publicKey();
+  writeFileSync(join(KEYS, `${me}.json`), JSON.stringify({ secret: kp.secret() }), { mode: 0o600 });
+  await friendbot(me);
+  await buyUsdc(d, kp, 130);
+  const basket = await client(d, r.basket, kp.secret());
+  const mix = r.vaults.filter((v) => v.demo).slice(0, 12);
+  const run = { account: me, at: new Date().toISOString(), stocks: mix.map((v) => v.stock) };
+  const step = async (name, tx) => {
+    const hash = await send(tx);
+    run[name] = { tx: hash, ...(await cost(hash)) };
+    r.wide = run;
+    save(r);
+    console.log(`${name.padEnd(8)} ${JSON.stringify(run[name])}`);
+  };
+  await step("set", await basket.set({ owner: me, name: "Twelve", parts: mix.map((v, i) => ({ vault: v.vault, bps: i < 4 ? 900 : 800 })) }));
+  await step("buy", await basket.buy({ owner: me, usd: 60n * D }));
+  // Before a price confirmed after the delay is in, an order can be taken back.
+  await step("cancel", await basket.cancel({ owner: me })).catch((e) => console.log(`cancel   ${String(e.message ?? e).split("\n")[0].slice(0, 160)}`));
+  if ((await Promise.all(mix.map(async (v) => (await (await client(d, v.vault)).order({ user: me })).result))).some(Boolean)) await filled(d, mix, me, kp.secret());
+  else await step("again", await basket.buy({ owner: me, usd: 60n * D }));
+  run.filledAfter = await filled(d, mix, me, kp.secret());
+  const amounts = await Promise.all(mix.map(async (v) => (await (await client(d, v.vault)).balance({ id: me })).result));
+  await step("sell", await basket.sell({ owner: me, amounts }));
+  run.soldAfter = await filled(d, mix, me, kp.secret());
+  save(r);
+}
+
 async function read(of) {
   const r = record();
   if (!r?.basket) return console.log("nothing deployed yet: node basket.mjs --deploy");
@@ -143,6 +186,7 @@ async function main() {
   const a = process.argv.slice(2);
   if (a.includes("--deploy")) return deploy(a.includes("--replace") ? a[a.indexOf("--replace") + 1] : null);
   if (a.includes("--demo")) return demo();
+  if (a.includes("--wide")) return wide();
   return read(a.includes("--of") ? a[a.indexOf("--of") + 1] : null);
 }
 

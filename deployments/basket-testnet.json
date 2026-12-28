@@ -1,8 +1,8 @@
 {
  "network": "testnet",
- "commit": "a90c371858b51652a8cbee871312b0a10218de8f",
- "wasm": "e75f071c0fc70b7eb6181aca1787830c0168614f8457c87a6ccbec03900c52cc",
- "basket": "CATI4HSQSNURY7YJ4V3XDVDMGP42KIAMHVSFJYKMYVKFSDECPXWB42LU",
+ "commit": "da3b85a2268646e47e5b9bfe35df618ac860f855",
+ "wasm": "21eef227b35d05c5488fa7324206ee72ff18ea1b831486281c7946486752b6ec",
+ "basket": "CDNS6CSV6MV5AABT5FVUNCWO5VRKAH6XZKZSG6FUTSWY464JZCI7PWLJ",
  "vaults": [
   {
    "symbol": "sAAPL",
@@ -38,10 +38,285 @@
    "symbol": "sGOOGL",
    "stock": "GOOGL",
    "vault": "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW"
+  },
+  {
+   "symbol": "sAMD",
+   "stock": "AMD",
+   "vault": "CASSDBBH4YSOJO6EZHLA25XGCWR2DEYW7O4EAALFMEVBOOTYJCIFDSNV",
+   "demo": true
+  },
+  {
+   "symbol": "sAVGO",
+   "stock": "AVGO",
+   "vault": "CB7FR6KL54I6IKASBI4IEH2TAERD35JWAZVBUPVKFI2F2DPXC4BZLPL6",
+   "demo": true
+  },
+  {
+   "symbol": "sTSM",
+   "stock": "TSM",
+   "vault": "CA5TK64PTGGBAZSYILQIGSCT5V46F4AMIFLZ42VDKO5BZK2JDCW5YP7J",
+   "demo": true
+  },
+  {
+   "symbol": "sASML",
+   "stock": "ASML",
+   "vault": "CBMDOGVZU3LJD3FFNJU37CBJLA63SXKIWFRH3ILAYFXXFKFI2SW5K5DB",
+   "demo": true
+  },
+  {
+   "symbol": "sQCOM",
+   "stock": "QCOM",
+   "vault": "CCIKPTHY3I7ZH4S3IR3VRJUEYXJZ32JRPVYUDR3TUKKTKN2G7KRIWYPW",
+   "demo": true
+  },
+  {
+   "symbol": "sINTC",
+   "stock": "INTC",
+   "vault": "CBKHOLN5HZXWQPPSZTH7GUGMHJQY24DCJI4YIRSLNO7WDVFUVCIX5D3C",
+   "demo": true
+  },
+  {
+   "symbol": "sMU",
+   "stock": "MU",
+   "vault": "CCMSGHKYYQJM63UNHRLTG2LQQUMJ3C5ULSWA7U7VLMC7HVFGLWIV7JTI",
+   "demo": true
+  },
+  {
+   "symbol": "sARM",
+   "stock": "ARM",
+   "vault": "CAKN4WQDSPABUPZOZUWAY7YSAQVLMHGJGAUOEUSZ6C4MSCQRLAIHHW3I",
+   "demo": true
+  },
+  {
+   "symbol": "sMRVL",
+   "stock": "MRVL",
+   "vault": "CANUOB7OE4WMGC73OSIEKSGDMAA3XHG6DGBNZMKZSD7HHHQ3OAE26RIA",
+   "demo": true
+  },
+  {
+   "symbol": "sSMCI",
+   "stock": "SMCI",
+   "vault": "CAI3FATHK2TT7E5AKSBFZTSWAFZG5LISHJG4DSUFRRXG574WOKXPOHW4",
+   "demo": true
+  },
+  {
+   "symbol": "sNFLX",
+   "stock": "NFLX",
+   "vault": "CCP5I5XPAPYOQA26TN3CACGLBN237SYQ6OEQC73G2GYN5YVMCQ5EJ7W2",
+   "demo": true
+  },
+  {
+   "symbol": "sPLTR",
+   "stock": "PLTR",
+   "vault": "CCC7RX2L5B7SNFXR7R524WPCMM45JNOV6I6DM6YFYIEJ7KVC2ZTJ3FSE",
+   "demo": true
+  },
+  {
+   "symbol": "sCRWD",
+   "stock": "CRWD",
+   "vault": "CCO4BS6WWDNZLZPGUIBRHQODEGUEVCYF2EEP4FNXLB3UMKG2VYTCYUFZ",
+   "demo": true
+  },
+  {
+   "symbol": "sORCL",
+   "stock": "ORCL",
+   "vault": "CA2QXRMULLHHR7ZVRRKGVMXMSKW3LLUFFLCANPKTBTY2FKKVLFRVIRGQ",
+   "demo": true
+  },
+  {
+   "symbol": "sADBE",
+   "stock": "ADBE",
+   "vault": "CA2DB2UAKRPYNNSBPNFYTH2Z4CAVJ6HNYLNPCRK3ZIMZTXVKGMCKRXR6",
+   "demo": true
+  },
+  {
+   "symbol": "sCRM",
+   "stock": "CRM",
+   "vault": "CCUDXVX2QMLNBV7VFPVD2JHAQGEPX44BXLW7YOKZQSMVX37TWUA5C2OG",
+   "demo": true
+  },
+  {
+   "symbol": "sIBM",
+   "stock": "IBM",
+   "vault": "CAPEXRK5VQ5JY2RYZZ7ZQL72CY7RH4W52XMU5GKAAKL46SBNFBBYWAQ2",
+   "demo": true
+  },
+  {
+   "symbol": "sRDDT",
+   "stock": "RDDT",
+   "vault": "CDFAMCABESB3DR6TVWFUMKECXYMDZA5CHDTAAOEW3PQYO7X6JPF5XNS4",
+   "demo": true
+  },
+  {
+   "symbol": "sCOIN",
+   "stock": "COIN",
+   "vault": "CDAZWSGGPONX5AALTEHILBYM5RYWH2WSB7ZYXOLJ2UQX7HKNB2JKKAMU",
+   "demo": true
+  },
+  {
+   "symbol": "sHOOD",
+   "stock": "HOOD",
+   "vault": "CBWEFGTQXXQY3SWKSOIMTBIPMUANJ6YXZDEVGU77ET53FOW5WJ2GT2OU",
+   "demo": true
+  },
+  {
+   "symbol": "sMSTR",
+   "stock": "MSTR",
+   "vault": "CAG6NCZSE6IEPQKZWKSG6XSS65GSG7K4JVLMP46GJY4QVZT3UZV4H46C",
+   "demo": true
+  },
+  {
+   "symbol": "sCRCL",
+   "stock": "CRCL",
+   "vault": "CDUEBHGACXNYWLP6JFWGH4YKBNKJDBEZQBPQ3F33XVP4MRBGWVUCO5F5",
+   "demo": true
+  },
+  {
+   "symbol": "sPYPL",
+   "stock": "PYPL",
+   "vault": "CDIBAFQ5KV7IA6ESKRGSZ5E4OXG46C7OCBVNQPJDTFTQRANHC7WFQLFB",
+   "demo": true
+  },
+  {
+   "symbol": "sJPM",
+   "stock": "JPM",
+   "vault": "CADPOTKPHCREAS3UQMGRSGUQVV6AYDIM5SYYANKQMFXSADXPPABBZKSJ",
+   "demo": true
+  },
+  {
+   "symbol": "sLLY",
+   "stock": "LLY",
+   "vault": "CBZEOAEL54ERW7TKZNFGFXNZWQEUOSVPQAS5OMBX6ZA6Y32ECNN6MNEM",
+   "demo": true
+  },
+  {
+   "symbol": "sMRNA",
+   "stock": "MRNA",
+   "vault": "CC67J6JA4UVPXWWSC2BJLXWRCUM2UPE2SETN7ZEHRYOREHKHVY73UFWJ",
+   "demo": true
+  },
+  {
+   "symbol": "sCOST",
+   "stock": "COST",
+   "vault": "CCTLY7SH4JF75YEC2RBVWPG4WC5QUGHWZZSWBCYGMIX7MB6EQBDM6X6H",
+   "demo": true
+  },
+  {
+   "symbol": "sBABA",
+   "stock": "BABA",
+   "vault": "CBJFDDHUEBOBGJPO6DCBM2MWH7PFBAYK3YPF3NHI5RL4OU7ZPZ3YAJSS",
+   "demo": true
+  },
+  {
+   "symbol": "sSPY",
+   "stock": "SPY",
+   "vault": "CDUDL3YKDR4UFC3K3SNXOKTXE5QJXN3SB6TMWGLNUYFK5PH4F6KUK7GU",
+   "demo": true
+  },
+  {
+   "symbol": "sQQQ",
+   "stock": "QQQ",
+   "vault": "CCZFEZHNQUXTNI2U64SH7TSOYJ2LK7PDIAMAHELMDBCYQEEDGY3XQTOP",
+   "demo": true
   }
  ],
- "deployedAt": "2026-12-24T04:07:26.856Z",
+ "deployedAt": "2026-12-28T09:55:12.795Z",
  "previous": [
+  {
+   "network": "testnet",
+   "commit": "a90c371858b51652a8cbee871312b0a10218de8f",
+   "wasm": "e75f071c0fc70b7eb6181aca1787830c0168614f8457c87a6ccbec03900c52cc",
+   "basket": "CATI4HSQSNURY7YJ4V3XDVDMGP42KIAMHVSFJYKMYVKFSDECPXWB42LU",
+   "vaults": [
+    {
+     "symbol": "sAAPL",
+     "stock": "AAPL",
+     "vault": "CCLZNKYRQAKNECB4AK2POOLCEETEPFDJYCERR7YOKVWHHRIZZSSZOS5B"
+    },
+    {
+     "symbol": "sMSFT",
+     "stock": "MSFT",
+     "vault": "CAMLBHVEK2GK2AZEZEQZ7X6WODGFB4PLVZGTRPOMP5JQ75JAAF7ITBMP"
+    },
+    {
+     "symbol": "sNVDA",
+     "stock": "NVDA",
+     "vault": "CBBFWB7V3LMSUBUBQYNLBGJ2WU7VS6RYBBULXXYFCBCOGCEHLQGD3HID"
+    },
+    {
+     "symbol": "sAMZN",
+     "stock": "AMZN",
+     "vault": "CD55RWX4IQY7NG6BC3VMR2GIGDSGS2HXPZRGVDLD4RX3ADJRBA3E2JGH"
+    },
+    {
+     "symbol": "sMETA",
+     "stock": "META",
+     "vault": "CCGFMMCIFAHVLNNOVD4FTIVS3R7HHPUPBZE2UWPRHTQD3ZQYEBSYVY4G"
+    },
+    {
+     "symbol": "sTSLA",
+     "stock": "TSLA",
+     "vault": "CCMN5H4GHPD5FXYW4BMLYSIBJAPNGW4M3Z4QIEV4F2FRWU6KBH7YP7HI"
+    },
+    {
+     "symbol": "sGOOGL",
+     "stock": "GOOGL",
+     "vault": "CDGFDDPA5EVQ2P46BCHT33OLMHO67GDKVYFZZQZ56KCJEENXM4L3ZLEW"
+    }
+   ],
+   "deployedAt": "2026-12-24T04:07:26.856Z",
+   "demo": {
+    "account": "GCJR4IOQ22XYS7T4ARVNSSLXFVRPIUUVK63UINPZDMPBQMEZ3GJ53OUF",
+    "at": "2026-12-24T04:08:50.398Z",
+    "mix": [
+     {
+      "symbol": "sNVDA",
+      "bps": 4000
+     },
+     {
+      "symbol": "sMSFT",
+      "bps": 3500
+     },
+     {
+      "symbol": "sGOOGL",
+      "bps": 2500
+     }
+    ],
+    "set": "009e3ae13464bd6a96db110fa87c9a6308ae9c7cb1f6e2b8821b25190284e302",
+    "buy": {
+     "usd": "500000000",
+     "amounts": [
+      "200000000",
+      "175000000",
+      "125000000"
+     ],
+     "tx": "816535a7c52cfbddb8763ad9d16b7d7881ab8981bef9f336d38f787d461704f9",
+     "filledAfter": 57
+    },
+    "held": [
+     "1421250",
+     "377548",
+     "429926"
+    ],
+    "rename": "88af9f8dff05682bf252009b8c8ce07e37f1e9d4e1094c37e2454137a7548601",
+    "sell": {
+     "shares": [
+      "710625",
+      "188774",
+      "214963"
+     ],
+     "tx": "08a1640a068aa29805f4b109618ea59f1ae8a00a653aaf3f50b3ea3922b02ebc",
+     "filledAfter": 44
+    },
+    "left": [
+     "710625",
+     "188774",
+     "214963"
+    ],
+    "name": "My three"
+   },
+   "retired": "It listed the seven stocks only. The one in its place lists the demo's thirty too, and a mix takes up to twelve."
+  },
   {
    "network": "testnet",
    "commit": "3981c648c7974a54f191b99cd68be6a94ab55bfc",
@@ -271,54 +546,48 @@
    "retired": "its errors were numbered from 101, where the share token's own errors are"
   }
  ],
- "demo": {
-  "account": "GCJR4IOQ22XYS7T4ARVNSSLXFVRPIUUVK63UINPZDMPBQMEZ3GJ53OUF",
-  "at": "2026-12-24T04:08:50.398Z",
-  "mix": [
-   {
-    "symbol": "sNVDA",
-    "bps": 4000
-   },
-   {
-    "symbol": "sMSFT",
-    "bps": 3500
-   },
-   {
-    "symbol": "sGOOGL",
-    "bps": 2500
-   }
+ "wide": {
+  "account": "GDXZUKHDVH6AYM5LDZDOGZ23ND2XDT6EWIXPGAFYK5ERNPSELHAPA743",
+  "at": "2026-12-28T09:55:26.731Z",
+  "stocks": [
+   "AMD",
+   "AVGO",
+   "TSM",
+   "ASML",
+   "QCOM",
+   "INTC",
+   "MU",
+   "ARM",
+   "MRVL",
+   "SMCI",
+   "NFLX",
+   "PLTR"
   ],
-  "set": "009e3ae13464bd6a96db110fa87c9a6308ae9c7cb1f6e2b8821b25190284e302",
+  "set": {
+   "tx": "fb51f7b72c12d5137fcefc288c1a763bcd4850866e2b52833cf26cf2379373fc",
+   "instructions": 1892619,
+   "read": 2,
+   "written": 1
+  },
   "buy": {
-   "usd": "500000000",
-   "amounts": [
-    "200000000",
-    "175000000",
-    "125000000"
-   ],
-   "tx": "816535a7c52cfbddb8763ad9d16b7d7881ab8981bef9f336d38f787d461704f9",
-   "filledAfter": 57
+   "tx": "53ecb1e2b0074d1b2ab0276ef7571fe96d6651cdc90af36a1a8d1b47b09b0296",
+   "instructions": 21464059,
+   "read": 5,
+   "written": 37
   },
-  "held": [
-   "1421250",
-   "377548",
-   "429926"
-  ],
-  "rename": "88af9f8dff05682bf252009b8c8ce07e37f1e9d4e1094c37e2454137a7548601",
+  "cancel": {
+   "tx": "2aeab0db47359000f3cfda6d8b824950c837fc65494e63b719b824c800abe678",
+   "instructions": 62131879,
+   "read": 80,
+   "written": 0
+  },
+  "filledAfter": 0,
   "sell": {
-   "shares": [
-    "710625",
-    "188774",
-    "214963"
-   ],
-   "tx": "08a1640a068aa29805f4b109618ea59f1ae8a00a653aaf3f50b3ea3922b02ebc",
-   "filledAfter": 44
+   "tx": "df89e3780e35e888701a97575b853c4b9c440d77c5adfaa854dadca76111e2cd",
+   "instructions": 35688600,
+   "read": 7,
+   "written": 48
   },
-  "left": [
-   "710625",
-   "188774",
-   "214963"
-  ],
-  "name": "My three"
+  "soldAfter": 90
  }
 }

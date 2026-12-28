@@ -183,7 +183,7 @@ export function Portfolio(p: {
     const t = setTimeout(() => setLate(true), 6_000);
     return () => clearTimeout(t);
   }, [me.address]);
-  const settled = late || (known && cash.known && others !== null && mix !== undefined && plans !== undefined && (!CASH_LEND || lent !== undefined) && basketRows.every((x) => baskets[x.p.key]));
+  const settled = late || (known && cash.known && others !== null && mix !== undefined && plans !== undefined && (!CASH_LEND || lent !== undefined) && basketRows.every((x) => (x.p.demo ? demoBaskets : baskets)[x.p.key]));
   const w = h && !waitBlend && settled ? worth(h, known ? loan : null, nav, (others?.rows ?? []).reduce((a, r) => a + r.value, 0n), cash.loan?.debt ?? others?.debt ?? 0n, (others?.vaults ?? []).reduce((a, v) => a + v.value, 0n), lent?.mine ?? 0n, cash.loan?.collateral ?? 0n, (others?.bins ?? []).reduce((a, v) => a + v.value, 0n)) : null;
   const r = h && w ? pnl(log, h, nav, w.posted) : null;
   const holds = !!w && w.shares > 0n;

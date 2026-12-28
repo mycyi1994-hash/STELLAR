@@ -159,7 +159,7 @@ async function mixEnded(page: Page, timeout = 420_000): Promise<boolean> {
     if (await expect(open).toHaveCount(0, { timeout: 90_000 }).then(() => true, () => false)) return whole;
     if (Date.now() > until) throw new Error("a basket's orders were neither filled nor could be cancelled");
     whole = false;
-    await page.click(".ticket .cta", { timeout: 10_000 }).catch(() => {});
+    await page.click(".ticket .mx-cancel", { timeout: 10_000 }).catch(() => {});
     await page.locator(".toast").first().waitFor({ timeout: 120_000 }).catch(() => {});
   }
 }
@@ -208,7 +208,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   const baskets = page.locator('nav[aria-label="Baskets"] .bk-card');
   await expect(baskets).toHaveCount(products.products.filter((x) => x.components.length > 1).length + 2);
   await expect(baskets.first()).toHaveAttribute("aria-current", "page");
-  await expect(baskets.last().locator("b")).toHaveText("Make your own");
+  await expect(baskets.last().locator("b")).toHaveText("Make a basket");
   const widths = await baskets.evaluateAll((all) => all.map((x) => Math.round(x.getBoundingClientRect().width)));
   expect(new Set(widths).size, widths.join(" ")).toBe(1);
   const cloud = page.locator('.bk-card[data-sym="CLOUD3"]');
@@ -228,10 +228,17 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click();
   await expect(page).toHaveURL(/#market\/MY$/);
   const mixed = page.locator(".mx-row output");
-  await expect(mixed).toHaveText(["0%", "34%", "0%", "33%", "0%", "0%", "33%"]);
+  await expect(mixed).toHaveText(["34%", "33%", "33%"]);
+  // A stock more, picked beside the ones that are in.
+  await page.click(".mx-add");
+  await expect(page.locator(".at-card.on")).toHaveCount(3);
+  await page.click('.at-card[data-sym="NVDA"]');
+  await expect(page.locator(".pk-tray > b")).toHaveText("4 picked");
+  await page.click(".pk-tray .cta");
+  await expect(mixed).toHaveText(["25%", "25%", "25%", "25%"]);
   await page.locator('.mx-row input[aria-label="NVDA share"]').focus();
-  for (let i = 0; i < 10; i++) await page.keyboard.press("ArrowRight");
-  await expect(mixed.nth(2)).toHaveText("10%");
+  for (let i = 0; i < 15; i++) await page.keyboard.press("ArrowLeft");
+  await expect(mixed.nth(3)).toHaveText("10%");
   expect((await mixed.allTextContents()).reduce((a, s) => a + parseInt(s), 0)).toBe(100);
   await expect(page.locator(".mix i")).toHaveCount(4);
   await expect(page.locator(".mx-save .split li")).toHaveCount(4);
@@ -256,6 +263,34 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".demo-note")).toContainText("The guard does not check it.");
   await expect(page.locator(".mk-price")).toHaveText(/^\$[\d,]+\.\d\d$/, { timeout: 60_000 });
   await expect(page.locator(".mk-side .ticket")).toBeVisible();
+  // A basket is made here too, out of any of the stocks: the one begun above is still there, over a
+  // reload, and is put down for another. Twelve is the most, and a thirteenth changes nothing.
+  await page.goto("./#market/ALL");
+  await page.reload();
+  await page.click('.at-make:has-text("Finish my basket")');
+  await expect(page.locator("h1.mk-asset-name")).toHaveText("Pick stocks");
+  await expect(page.locator(".at-card")).toHaveCount(7 + demo.tokens.filter((t) => t.components.length === 1).length);
+  await expect(page.locator(".at-card.on")).toHaveCount(4);
+  await page.click(".at-clear");
+  await expect(page.locator(".pk-tray > b")).toHaveText("Pick 2 or more");
+  await expect(page.locator(".pk-tray .cta")).toBeDisabled();
+  const twelve = ["PLTR", "NVDA", "TSM", "AMD", "COIN", "NFLX", "HOOD", "LLY", "JPM", "AAPL", "MU", "IBM"];
+  for (const s of twelve) await page.click(`.at-card[data-sym="${s}"]`);
+  await expect(page.locator(".pk-tray > b")).toHaveText("12 max");
+  await page.locator('.at-card[data-sym="COST"]').click({ force: true });
+  await expect(page.locator(".at-card.on")).toHaveCount(12);
+  await page.click(".pk-tray .cta");
+  await expect(page.locator(".mx-row")).toHaveCount(12);
+  await expect(page.locator(".mx-row .mx-who b").first()).toHaveText("Palantir");
+  expect((await mixed.allTextContents()).reduce((a, s) => a + parseInt(s), 0)).toBe(100);
+  await expect(page.locator(".mx-save .split.wide li")).toHaveCount(12);
+  await expect(page.locator(".mk-price")).toHaveText(/^[+−]?\d+\.\d\d%$/, { timeout: 30_000 });
+  await page.click('.mx-out[aria-label="Remove IBM"]');
+  await expect(page.locator(".mx-row")).toHaveCount(11);
+  // And from a stock's own page.
+  await page.goto("./#market/COST");
+  await page.click('.to-basket:has-text("Add to my basket")', { timeout: 30_000 });
+  await expect(page.locator(".mx-row").last()).toHaveAttribute("data-sym", "COST");
 
   await tab(page, "Prices");
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
@@ -631,6 +666,13 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
       // One more "Bought sMAG7" in the activity: the vault's fill, where there was one, and the pool's.
       await tab(page, "Portfolio");
       await expect(page.locator(".acts li .act-main b", { hasText: "Bought sMAG7" })).toHaveCount(first === "filled" ? 2 : 1, { timeout: 60_000 });
+      // And sells the pool as much back: runs that only buy leave it with dollars and nothing to sell.
+      await tab(page, "Trade");
+      await page.click('.ticket .seg button:has-text("Sell")');
+      await page.locator(".ticket .presets button", { hasText: first === "filled" ? "50%" : "All" }).click();
+      await page.locator(".ticket .route button:not([disabled])", { hasText: "Instant" }).click({ timeout: 30_000 });
+      await page.click(".trade .cta");
+      await tooDear(page, page.locator(".toast", { hasText: "Sold" }), "a sale to the pool", 120_000);
     }
   } else {
     const after = await navInfo();
@@ -728,34 +770,38 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await expect(auto.locator(".ab-go")).toBeVisible({ timeout: 60_000 });
 
   // A basket of one's own, from Cloud 3: saved on chain under a name, then bought with one
-  // signature, an order on each of its three stocks' vaults. Filled while the market trades,
+  // signature, an order on each of its stocks' vaults. Filled while the market trades,
   // cancelled together while it does not.
   await page.goto("./#market/CLOUD3");
   await page.locator('section[aria-label="Inside Cloud 3"] .mk-tool').click({ timeout: 60_000 });
+  // One of the demo's stocks beside the guard's.
+  await page.click(".mx-add");
+  await page.click('.at-card[data-sym="PLTR"]');
+  await page.click(".pk-tray .cta");
   await page.locator(".mx-name input").first().fill("Three clouds");
   await page.click('.mx-save .presets button:has-text("Later")');
   await page.click(".mx-save .cta");
-  if (await tooDear(page, page.locator(".toast", { hasText: "Saved" }), "a basket of one's own", 120_000)) return;
+  if (await tooDear(page, page.locator(".toast", { hasText: "Created" }), "a basket of one's own", 120_000)) return;
   await expect(page.locator("h1.mk-asset-name")).toHaveText("Three clouds", { timeout: 30_000 });
-  await expect(page.locator(".stocks.mine .stock-w")).toHaveText(["34.00%", "33.00%", "33.00%"]);
+  await expect(page.locator(".stocks.mine .stock-w")).toHaveText(["25.00%", "25.00%", "25.00%", "25.00%"]);
   await page.click('.ticket .presets button:has-text("$25")');
-  await expect(page.locator(".ticket .split li b")).toHaveText(["$8.50", "$8.25", "$8.25"]);
+  await expect(page.locator(".ticket .split li b")).toHaveText(["$6.25", "$6.25", "$6.25", "$6.25"]);
   await page.click(".ticket .cta");
   if (await tooDear(page, page.locator(".toast", { hasText: "Ordered" }), "three orders", 120_000)) return;
   await expect(page.locator(".mx-open")).toBeVisible({ timeout: 30_000 });
-  if (await mixEnded(page)) await expect(page.locator(".stocks.mine .stock-px b")).toHaveText([/^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/, /^\$[78]\.\d\d$/], { timeout: 60_000 });
+  if (await mixEnded(page)) await expect(page.locator(".stocks.mine .stock-px b")).toHaveText(Array(4).fill(/^\$[56]\.\d\d$/), { timeout: 60_000 });
   await page.locator('.bk-card[data-sym="MAG7"]').click();
   await expect(page.locator('nav[aria-label="Baskets"] .bk-card').last().locator("b")).toHaveText("Three clouds", { timeout: 30_000 });
   // A demo token trades at any hour: bought like any other, and held in the Portfolio. Its price is the
   // witness relayer's to post; while that one is changing hands the order waits, and is taken back.
-  await page.goto("./#market/PLTR");
+  await page.goto("./#market/AMD");
   await page.click('.ticket .presets button:has-text("$25")', { timeout: 90_000 });
   await page.click(".ticket .cta");
   const got = page.locator(".mk-side .filled"), order = page.locator(".mk-side .card.order");
   if (await tooDear(page, order.or(got).first(), "an order for a demo token", 120_000)) return;
   if (await expect(got).toBeVisible({ timeout: 180_000 }).then(() => true, () => false)) {
     await tab(page, "Portfolio");
-    await expect(page.locator(".pf-others", { hasText: "sPLTR" })).toBeVisible({ timeout: 90_000 });
+    await expect(page.locator(".pf-others", { hasText: "sAMD" })).toBeVisible({ timeout: 90_000 });
   } else {
     await order.locator(".order-btn.cancel").click();
     await expect(order).toHaveCount(0, { timeout: 120_000 });
@@ -862,7 +908,7 @@ test("home page: the index live, a real incident refused, and the way into the a
   // The card holds the baskets, each a way to its own page, and the way to make one's own.
   await expect(page.locator(".hi a").first()).toHaveAttribute("href", "#market");
   await expect(page.locator('.hi a[href="#market/CLOUD3"] strong')).toHaveText(/^\$\d+\.\d\d$/, { timeout: 60_000 });
-  await expect(page.locator(".hi a").last()).toHaveText("Make your own");
+  await expect(page.locator(".hi a").last()).toHaveText("Make a basket");
   await expect(page.locator(":is(.hi .home-cta, .home-final)")).toHaveCount(0);
   // The wrong price of 20 October, asked of the contract on testnet.
   const replay = page.locator(".rp");

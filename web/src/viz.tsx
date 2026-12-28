@@ -95,6 +95,8 @@ export function Split({ components, usd, wait = false }: { components: { symbol:
   const sum = components.reduce((a, c) => a + c.weight_bps, 0) || 1;
   const cents = usd !== null && usd > 0n ? centsBy(usd / 100_000n, components.map((c) => c.weight_bps)) : null;
   const text = (i: number) => (cents ? money(Number(cents[i]) / 100) : `${(components[i].weight_bps / 100).toFixed(n > 4 ? 1 : 2)}%`);
+  // Eight stocks or more: the branches land on a bar of the shares, and the stocks stand under it.
+  if (n > 7) return <WideSplit {...{ components, sum, wait }} says={(i) => (cents && cents[i] >= 100_000n ? `$${Math.round(Number(cents[i]) / 100).toLocaleString("en-US")}` : text(i))} label={`This buy across ${n} stocks: ${components.map((c, i) => `${c.symbol} ${text(i)}`).join(", ")}`} />;
   return (
     <div className="split" role="img" aria-busy={wait || undefined} aria-label={wait ? `This buy across ${n} stocks` : `This buy across ${n} stocks: ${components.map((c, i) => `${c.symbol} ${text(i)}`).join(", ")}`}>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
@@ -116,6 +118,26 @@ export function Split({ components, usd, wait = false }: { components: { symbol:
             <b>{wait ? <span className="sk" /> : text(i)}</b>
           </li>
         ))}
+      </ol>
+    </div>
+  );
+}
+
+function WideSplit({ components, sum, wait, says, label }: { components: { symbol: string; weight_bps: number }[]; sum: number; wait: boolean; says: (i: number) => string; label: string }) {
+  const W = 320, H = 44;
+  let left = 0;
+  const at = components.map((c) => { const w = (W * c.weight_bps) / sum; left += w; return left - w / 2; });
+  const branch = (x: number) => `M${W / 2},5C${W / 2},${H * 0.62} ${x.toFixed(1)},${H * 0.36} ${x.toFixed(1)},${H}`;
+  return (
+    <div className="split wide" role="img" aria-busy={wait || undefined} aria-label={label}>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
+        {components.map((c, i) => <path key={c.symbol} d={branch(at[i])} style={{ stroke: tint(c.symbol) }} strokeWidth={Math.min(5, Math.max(1.5, (30 * c.weight_bps) / sum))} />)}
+        {!wait && components.map((c, i) => <path key={`ray ${c.symbol}`} className="ray" pathLength={1} d={branch(at[i])} style={{ stroke: `color-mix(in srgb, ${tint(c.symbol)} 25%, #fff)`, animationDelay: `${i * 0.12}s` }} strokeWidth={2} />)}
+        <circle cx={W / 2} cy={5} r={4.5} />
+      </svg>
+      <Mix parts={components} />
+      <ol style={{ gridTemplateColumns: `repeat(${Math.ceil(components.length / 2)}, minmax(0, 1fr))` }} aria-hidden>
+        {components.map((c, i) => <li key={c.symbol} style={{ ["--c" as string]: tint(c.symbol) }}><Logo sym={c.symbol} size={28} /><b>{wait ? <span className="sk" /> : says(i)}</b></li>)}
       </ol>
     </div>
   );

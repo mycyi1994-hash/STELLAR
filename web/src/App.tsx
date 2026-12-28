@@ -15,8 +15,9 @@ import { REPO } from "./Evidence";
 import { GuardNotice } from "./MarketIntro";
 import { intentAmount, peekIntent } from "./handover";
 import { readBuyPreset } from "./buyPreset";
-import { ALL, PriceView, Stocks, stockInHash } from "./market";
+import { ALL, PICK, PriceView, Stocks, stockInHash } from "./market";
 import { AllTokens, DemoMain } from "./demo";
+import { same, setDraft as setBasketDraft, useDraft } from "./draft";
 import { Portfolio, PortfolioOffline, PortfolioSkeleton, PortfolioWelcome } from "./portfolio";
 import { PoolOffline, PoolSkeleton, PoolTab } from "./pool";
 import { LiquidityTab } from "./liquidity";
@@ -390,6 +391,12 @@ export function App() {
   const { pm, reload: reloadProduct } = useProductMarket(product);
   const basketMarkets = useBasketMarkets(tab === "market");
   const { mix: myMix } = useMyMix(me?.address);
+  // Looking into the saved basket's editor and leaving it as it was makes nothing to finish.
+  const making = useDraft();
+  useEffect(() => {
+    if (tab === "market" && (focus === MY || focus === PICK)) return;
+    if (making?.base === "edit" && myMix && same(making, myMix)) setBasketDraft(null);
+  }, [tab, focus, making, myMix]);
   const strip = <BasketStrip m={m} baskets={basket && pm ? { ...basketMarkets, [basket.key]: pm } : basketMarkets} mine={me ? myMix : null} hist={hist} range={range} now={now} focus={focus} setFocus={setFocus} offline={!m && !!mErr && !mSlow} />;
   const trade = m && g && me ? <Trade m={m} g={g} me={me} h={h} now={now} refresh={refresh} toast={setToast} done={done} clearDone={() => setDone(null)} initial={draft} notice={notice} /> : null;
   // No sign-up card while a saved account is still connecting.
@@ -426,12 +433,12 @@ export function App() {
           <MyBasket m={m && g ? m : null} hist={hist} range={range} setRange={setRange} now={now} me={me} cash={h?.usd} toast={setToast} start={onboard} setFocus={setFocus} onChange={refresh} />
         </main>
       )}
-      {tab === "market" && focus === ALL && myOpen && (
+      {tab === "market" && (focus === ALL || focus === PICK) && myOpen && (
         <main className="view mk">
-          <AllTokens m={m && g ? m : null} baskets={basketMarkets} hist={hist} now={now} setFocus={setFocus} />
+          <AllTokens key={focus} pick={focus === PICK} mix={me ? myMix : me} m={m && g ? m : null} baskets={basketMarkets} hist={hist} now={now} setFocus={setFocus} />
         </main>
       )}
-      {tab === "market" && !((focus === MY || focus === ALL) && myOpen) && (
+      {tab === "market" && !((focus === MY || focus === ALL || focus === PICK) && myOpen) && (
         <main className="view mk" data-gate={sideGate && me && !(h && m && g) && !(mErr && !mSlow) ? "" : undefined}>
           {strip}
           <div className="mk-main">

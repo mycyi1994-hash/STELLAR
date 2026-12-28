@@ -1,12 +1,12 @@
 # A basket of one's own
 
-sMAG7, sCLOUD3 and sAI4 are ours: a vault each, equal weights. `contracts/basket` (MyBasket) is for the mix an account chooses itself: which of the seven stocks, and what share of every dollar goes to each.
+sMAG7, sCLOUD3 and sAI4 are ours: a vault each, equal weights. `contracts/basket` (MyBasket) is for the mix an account chooses itself: which stocks, and what share of every dollar goes to each. Any of the thirty-seven single stocks can go in: the seven the guard prices, and the thirty of the [testnet demo](products.md#the-testnet-demos-tokens). Baskets are not ingredients.
 
 > **Testnet only and unaudited.** The tokens follow prices. They are not shares and are not backed by shares.
 
 ## What it is
 
-- **A list, not a vault.** The contract keeps one mix per account: a name and two or more stocks with shares that add up to 100%. There is no token of the mix.
+- **A list, not a vault.** The contract keeps one mix per account: a name and two to twelve stocks with shares that add up to 100%. There is no token of the mix.
 - **A buy is one order on each stock's vault.** `buy(owner, usd)` divides the dollars by the shares and calls each single-stock vault's own `place_buy` for the account. The owner signs once: the one authorization names the buy and the orders inside it. Each order then waits for the guard's next confirmed price and is filled like any order on that vault.
 - **All or nothing.** If one vault refuses its order (one is already open there, the part is under its $1 minimum or over its limit, it is paused), the buy fails with that vault's own error and no order is placed anywhere.
 - **A sale names its amounts.** `sell(owner, amounts)` puts up that many tokens of each of the mix's stocks, one amount a stock, zero to leave one out. The owner signs each vault's order with its amount, so what is sold is what was signed, whatever reached the account in between. A vault that refuses is left out and answered as zero; the sale fails only if nothing could be sold.
@@ -18,9 +18,11 @@ sMAG7, sCLOUD3 and sAI4 are ours: a vault each, equal weights. `contracts/basket
 
 ## In the app
 
-- **From a basket to one's own.** "Customize" on the index's page or a basket's opens `#market/MY` with that basket's stocks in equal shares. Moving one stock's share moves the others in proportion, so the shares always add up to 100% (`web/src/mix.ts`).
-- **The page of one's own basket** shows how today's mix did over the range, as a change in percent (there is no price of a mix), what is in it and by how much, what the account holds of each stock against its share, and a ticket. The ticket draws the buy as it divides, with the dollars for each stock as the contract places them.
-- **While the orders wait** the ticket shows which stocks are still open; it offers to cancel them together.
+- **Picking.** Trade → All tokens → "Make a basket" (`#market/PICK`) turns the page into a picker: a tap puts a stock in or takes it out, and a tray keeps what is chosen in sight. "Customize" on any basket starts from that basket's stocks, and a stock's page puts that one in.
+- **The editor** (`#market/MY`) has a row for each stock chosen. Moving one share moves the others in proportion, so they always add up to 100% (`web/src/mix.ts`). The name and the dollars to put in are on the same page: a new basket is saved and bought in two signatures.
+- **What is being made is this device's** (`web/src/draft.ts`): it is still there after a reload and after signing in.
+- **The page of one's own basket** shows how today's mix did over the range, as a change in percent (there is no price of a mix; with a demo stock in it, all of it is drawn from Binance's candles), what is in it and by how much, what the account holds of each stock against its share, and a ticket. The ticket draws the buy as it divides, with the dollars for each stock as the contract places them.
+- **While the orders wait** the ticket shows which stocks are still open; it offers to cancel them together. The demo's stocks fill at any hour, the seven while the US market's 24/5 session runs, so a mix of both may fill in two parts.
 - **A sale** is a share of what is held of each stock (a quarter, a half, all), which the app turns into the amounts the owner signs.
 - **Rename** is the pencil beside the name. The mix can be edited or deleted from the same page.
 
@@ -37,7 +39,21 @@ Left as it is: a mix whose smallest share could never reach a vault's $1 within 
 
 ## On testnet
 
-Built from [`a90c371`](https://github.com/mycyi1994-hash/STELLAR/commit/a90c371858b51652a8cbee871312b0a10218de8f): MyBasket [`CATI…42LU`](https://stellar.expert/explorer/testnet/contract/CATI4HSQSNURY7YJ4V3XDVDMGP42KIAMHVSFJYKMYVKFSDECPXWB42LU), over the seven single-stock vaults of [products.md](products.md). `npm run verify` compares it with the binary that commit builds.
+Built from [`da3b85a`](https://github.com/mycyi1994-hash/STELLAR/commit/da3b85a2268646e47e5b9bfe35df618ac860f855): MyBasket [`CDNS…PWLJ`](https://stellar.expert/explorer/testnet/contract/CDNS6CSV6MV5AABT5FVUNCWO5VRKAH6XZKZSG6FUTSWY464JZCI7PWLJ), over thirty-seven single-stock vaults of [products.md](products.md). `npm run verify` compares it with the binary that commit builds.
+
+### Twelve in one transaction
+
+Twelve stocks is the most a mix takes, because each is an order in the same transaction. Measured by [`GDXZ…A743`](https://stellar.expert/explorer/testnet/account/GDXZUKHDVH6AYM5LDZDOGZ23ND2XDT6EWIXPGAFYK5ERNPSELHAPA743) (`node tools/basket.mjs --wide`). A transaction on testnet may use 400,000,000 instructions, touch 400 entries and write 200.
+
+| | Instructions | Entries read | Entries written | Transaction |
+| --- | --- | --- | --- | --- |
+| Buy $60, twelve orders | 21,464,059 | 5 | 37 | [`53ecb1e2…`](https://stellar.expert/explorer/testnet/tx/53ecb1e2b0074d1b2ab0276ef7571fe96d6651cdc90af36a1a8d1b47b09b0296) |
+| Ask all thirty-seven vaults to cancel | 62,131,879 | 80 | 0 | [`2aeab0db…`](https://stellar.expert/explorer/testnet/tx/2aeab0db47359000f3cfda6d8b824950c837fc65494e63b719b824c800abe678) |
+| Sell all, twelve orders | 35,688,600 | 7 | 48 | [`df89e378…`](https://stellar.expert/explorer/testnet/tx/df89e3780e35e888701a97575b853c4b9c440d77c5adfaa854dadca76111e2cd) |
+
+These are the demo's stocks, whose price is one entry. The guard's cost more to sell, as the table of all seven below shows; twelve with all seven among them add up to about 80 million instructions.
+
+### A run on the deployment before it
 
 A run of ours (`node tools/basket.mjs --demo`), by [`GCJR…3OUF`](https://stellar.expert/explorer/testnet/account/GCJR4IOQ22XYS7T4ARVNSSLXFVRPIUUVK63UINPZDMPBQMEZ3GJ53OUF), a new account made for it:
 
@@ -52,7 +68,7 @@ A run of ours (`node tools/basket.mjs --demo`), by [`GCJR…3OUF`](https://stell
 
 ### All seven in one transaction
 
-A mix of all seven stocks is the largest there can be. Measured on the first deployment, by [`GCYH…AEQC`](https://stellar.expert/explorer/testnet/account/GCYHX7EZH5XL4RS3SGYDQ3IRL7XRE2DBB5CMIXBKK3SWSCLHFOKOAEQC):
+Measured on the first deployment, by [`GCYH…AEQC`](https://stellar.expert/explorer/testnet/account/GCYHX7EZH5XL4RS3SGYDQ3IRL7XRE2DBB5CMIXBKK3SWSCLHFOKOAEQC):
 
 | | Instructions | Entries read | Entries written | Transaction |
 | --- | --- | --- | --- | --- |
@@ -63,5 +79,6 @@ A sale costs more because each vault prices the tokens at the guard before it ta
 
 ### Earlier deployments
 
+- [`CATI…42LU`](https://stellar.expert/explorer/testnet/contract/CATI4HSQSNURY7YJ4V3XDVDMGP42KIAMHVSFJYKMYVKFSDECPXWB42LU), from [`a90c371`](https://github.com/mycyi1994-hash/STELLAR/commit/a90c371858b51652a8cbee871312b0a10218de8f), was replaced on 28 December: it listed the seven stocks only. The app offers a mix saved on it as it was, to be saved again with one signature.
 - [`CBJS…HLD6`](https://stellar.expert/explorer/testnet/contract/CBJSKXX3L4EN7BJZPDV3LOBP3NQPRGIYLLH3ZWWVZGRAOQKULA75HLD6), from [`3981c64`](https://github.com/mycyi1994-hash/STELLAR/commit/3981c648c7974a54f191b99cd68be6a94ab55bfc), was replaced after the review above. It holds nothing; the mixes saved on it are not carried over.
 - [`CBQ7…AMJP`](https://stellar.expert/explorer/testnet/contract/CBQ77X3Z45LV6NI5446KBEZEAYGBEVEA6IWM34UKF3DFNXR6EYXSAMJP), from [`69512d2`](https://github.com/mycyi1994-hash/STELLAR/commit/69512d2cd4190764f4c600791602f1857ea78c8c), was replaced the day it was made: its errors were numbered from 101, where the share token's own errors are.

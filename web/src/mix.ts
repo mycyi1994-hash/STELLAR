@@ -40,10 +40,31 @@ export function move(pcts: readonly number[], i: number, to: number): number[] {
   return floor;
 }
 
+/** The most stocks a mix takes (contracts/basket, `MAX_PARTS`). */
+export const MOST = 12;
+
+/** `n` equal shares, in whole percents adding up to 100. */
+export const equal = (n: number): number[] => whole(Array.from({ length: n }, () => 1));
+/** Whether the shares are as equal as whole percents can be. */
+export const isEven = (pcts: readonly number[]): boolean => pcts.length > 0 && Math.max(...pcts) - Math.min(...pcts) <= 1;
+
+/** The shares with one more stock at the end. Equal ones stay equal; others make room in proportion. */
+export function add(pcts: readonly number[]): number[] {
+  const n = pcts.length + 1;
+  return isEven(pcts) || !pcts.length ? equal(n) : move([...pcts, 0], n - 1, Math.round(100 / n));
+}
+
+/** The shares without stock `i`: what it had goes to the others in proportion. */
+export function drop(pcts: readonly number[], i: number): number[] {
+  const rest = pcts.filter((_, k) => k !== i);
+  if (!rest.length) return [];
+  return isEven(pcts) || !rest.some((p) => p > 0) ? equal(rest.length) : whole(rest);
+}
+
 /** Why these shares are not a mix yet, or null: it takes two stocks or more, adding up to 100. */
 export function problem(pcts: readonly number[]): string | null {
   if (pcts.reduce((a, b) => a + b, 0) !== 100) return "Shares must add up to 100%";
-  return pcts.filter((p) => p > 0).length < 2 ? "Pick two or more" : null;
+  return pcts.filter((p) => p > 0).length < 2 ? "Pick 2 or more" : null;
 }
 
 /** `usd` over shares in hundredths of a percent, as the contract divides it: each rounded down, what is left to the first. */

@@ -27,10 +27,10 @@ const LATER = [
   // router over their feeds (23 Dec 2026). Their NavFeeds are NavFeed 3.
   { commit: "3ef9591ddb4e884c2f05811b91a9e48eabbf131b", wasm: "orbit7_index", as: "orbit7_index_2" },
   { commit: "3ef9591ddb4e884c2f05811b91a9e48eabbf131b", wasm: "orbit7_router", as: "orbit7_router" },
-  // MyBasket, an account's own mix of the single-stock tokens, and AutoBuy, standing orders to
-  // buy a basket every so often: both as redeployed after their review (24 Dec 2026).
-  { commit: "a90c371858b51652a8cbee871312b0a10218de8f", wasm: "orbit7_basket", as: "orbit7_basket" },
+  // AutoBuy, standing orders to buy a basket every so often, as redeployed after its review (24 Dec 2026).
   { commit: "a90c371858b51652a8cbee871312b0a10218de8f", wasm: "orbit7_auto", as: "orbit7_auto" },
+  // MyBasket over thirty-seven vaults, a mix of twelve stocks at most (28 Dec 2026).
+  { commit: "da3b85a2268646e47e5b9bfe35df618ac860f855", wasm: "orbit7_basket", as: "orbit7_basket_3" },
   // DemoPrices: what the testnet demo's forty tokens are priced by (28 Dec 2026). Their vaults are
   // the vault that names its own token, above.
   { commit: "e67dbe516df47fef5cef798059ffcbcf1353d2bd", wasm: "orbit7_demo", as: "orbit7_demo" },

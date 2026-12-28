@@ -57,9 +57,9 @@ export default function HomeIndex() {
           </a>
         );
       })}
-      <a className="hi-row own" href="#market/MY">
+      <a className="hi-row own" href="#market/PICK">
         <span className="hi-ico"><span className="hi-plus" aria-hidden><Plus size={20} /></span></span>
-        <b>Make your own</b>
+        <b>Make a basket</b>
         <ChevronRight size={20} aria-hidden />
       </a>
     </section>
