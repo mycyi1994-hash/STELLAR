@@ -12,6 +12,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { Keypair, TransactionBuilder, contract } from "@stellar/stellar-sdk";
 import deploy from "../../deployments/testnet.json" with { type: "json" };
 import { SOURCES } from "../../sdk/src/feeds.mjs";
+import { BID } from "../../tools/fee.mjs";
 import scenarios from "../../deployments/scenarios-testnet.json" with { type: "json" };
 import blend from "../../deployments/blend-testnet.json" with { type: "json" };
 import products from "../../deployments/products-testnet.json" with { type: "json" };
@@ -39,7 +40,21 @@ function watchErrors(page: Page) {
     if (picture && new URL(url).origin !== new URL(page.url()).origin) return;
     errors.push(`${m.text()} ${url}`);
   });
+  page.on("request", (r) => {
+    const said = r.url().startsWith(deploy.rpcUrl) ? r.postData() ?? "" : "";
+    if (said.includes('"sendTransaction"')) errors.push(...lowBid(JSON.parse(said).params.transaction));
+  });
   return errors;
+}
+
+/** Every transaction the app sends bids the same to be included. One at the SDK's least waits behind
+ *  everybody else in a full ledger and runs out: signing up did, under the load test (docs/stress.md). */
+function lowBid(envelope: string): string[] {
+  const tx = TransactionBuilder.fromXDR(envelope, deploy.passphrase);
+  if (!("operations" in tx) || "innerTransaction" in tx) return [];
+  const { ext } = (tx.toEnvelope() as unknown as { value: { tx: { ext: { type: string; value?: { resourceFee: bigint } } } } }).value.tx;
+  const bid = (Number(tx.fee) - (ext.type === "sorobanData" ? Number(ext.value!.resourceFee) : 0)) / tx.operations.length;
+  return bid < Number(BID) ? [`${tx.operations[0].type} bids ${bid} stroops to be included, not ${BID}`] : [];
 }
 
 /**

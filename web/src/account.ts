@@ -157,6 +157,7 @@ async function makeKit(fee: Keypair) {
     storage: new IndexedDBStorage(),
     deployerSecret: fee.secret(),
     rpName: "Orbit7",
+    timeoutInSeconds: 60, // the kit's own 30 is six ledgers
   });
   // The kit simulates again, sends and waits through a server of its own: the same patience as ours.
   // Two clients the kit makes inside are not reached: the one that simulates, sends and waits for
@@ -170,13 +171,14 @@ async function makeKit(fee: Keypair) {
   const prepare = k.signResimulateAndPrepare.bind(kit);
   k.signResimulateAndPrepare = async (...args: unknown[]) => padTx(await prepare(...args));
   // The transaction that creates the account is built by a client inside the kit, at the SDK's least
-  // bid: it is given ours just before it is signed and sent.
+  // bid: it is given ours before it is signed. The kit signs first and submits what it signed, so a
+  // bid raised any later is dropped, and a full ledger then leaves the new account out (docs/stress.md).
   type Made = { built?: Parameters<typeof padTx>[0]; simulationData: { transactionData: xdr.SorobanTransactionData } };
-  const d = kit as unknown as { submitDeploymentTx: (tx: Made, ...rest: unknown[]) => Promise<unknown> };
-  const submit = d.submitDeploymentTx.bind(kit);
-  d.submitDeploymentTx = (tx, ...rest) => {
+  const d = kit as unknown as { signWithDeployer: (tx: Made) => Promise<void> };
+  const signDeployment = d.signWithDeployer.bind(kit);
+  d.signWithDeployer = (tx) => {
     if (tx.built) tx.built = TransactionBuilder.cloneFrom(tx.built, { fee: BID, sorobanData: tx.simulationData.transactionData }).build();
-    return submit(tx, ...rest);
+    return signDeployment(tx);
   };
   return kit;
 }
