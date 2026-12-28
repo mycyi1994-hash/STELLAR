@@ -15,7 +15,8 @@ import { keccak256, recoverAddress } from "viem";
 import { SOURCES } from "./feeds.mjs";
 import { CONFIG_SET, configured, fromNodes, toNodes } from "./nodes.mjs";
 import { NEW_TRANSMISSION, aggregator, contents, reportIn, rpc, toContract } from "../sdk/src/reports.mjs";
-import { deployment, explorer, friendbot, send } from "./stellar.mjs";
+import { BID } from "./fee.mjs";
+import { deployed, deployment, explorer, friendbot, send } from "./stellar.mjs";
 
 const file = new URL("../replays/rotation.json", import.meta.url);
 const hex = (n) => "0x" + n.toString(16);
@@ -59,11 +60,11 @@ async function show() {
   const kp = Keypair.random();
   await friendbot(kp.publicKey());
   const code = await new stellarRpc.Server(d.rpcUrl).getContractWasmByContractId(d.contracts.checkFeed);
-  const opts = { rpcUrl: d.rpcUrl, networkPassphrase: d.passphrase, publicKey: kp.publicKey(), signTransaction: contract.basicNodeSigner(kp, d.passphrase).signTransaction };
+  const opts = { fee: BID, rpcUrl: d.rpcUrl, networkPassphrase: d.passphrase, publicKey: kp.publicKey(), signTransaction: contract.basicNodeSigner(kp, d.passphrase).signTransaction };
   const feeds = Object.entries(all).map(([asset, x]) => ({ asset, nodes: toNodes(x.before) }));
   // The watcher is the same throwaway key, and never used: nothing here is announced or confirmed.
   const args = { source: "Chainlink on Arbitrum, with its nodes of 17 June 2026", feeds, watchers: [kp.publicKey()] };
-  const feed = (await (await contract.Client.deploy(args, { ...opts, wasmHash: createHash("sha256").update(code).digest("hex") })).signAndSend()).result;
+  const feed = await deployed(await contract.Client.deploy(args, { ...opts, wasmHash: createHash("sha256").update(code).digest("hex") }));
   const steps = [];
   for (const [asset, x] of Object.entries(all)) {
     const tx = await send(await feed.replace_nodes({ config: Buffer.from(x.config, "hex"), report: toContract(asset, x.report) }));

@@ -1,15 +1,15 @@
 {
-  "ranAt": "2026-12-22T09:45:45.208Z",
+  "ranAt": "2026-12-28T07:19:17.978Z",
   "scripted": true,
-  "account": "GCH3EZHRAWSWS4QDOJQEV6W2DTTZP7HDPPA23J4MD4URA7XPVIETH2RK",
+  "account": "GDBQKD22WHQZUW3H5BBQOFEZZEY27MPFDQEJZFTXJOVWL7E2LW6KEETF",
   "contracts": {
-    "clock": "CCBKH7N26OX6FVEFTLR6GC7KB66CZHORKUS7TMEZB6QQBFGSAXXEX4KQ",
-    "primary": "CCRJAKQNSUNHT2AMNKDC37CWQRWH3THO7TGF2NWXXYNX4J3PJXOL76PI",
-    "check": "CD3K4ERNWEQNFYI2W7KUMOWDXBD7XKNTHHUDDG456HT4IJM2MD4HMPUM",
-    "witness": "CBITVCNWAGEFQTVQFZPZN3SOIU244RKYEVRX7J4DK5CU7JV3WCLBCBW4",
-    "dollar": "CC72B426IEF6BDKTXTVJQY6G23U5SGVOP6C42XL5ZJJNCRJOIDTVEKPO",
-    "guard": "CBGDASRIU6GI2PDDPYMK3ADQHXZ2V263JCT5PU35SG6U3Q7BRLTQ7RCZ",
-    "vault": "CBX3BNOBWJXEUXF2S2HR3GUBCDWCPRLH3SU4X53ZLSA7QMOQX3276SXR"
+    "clock": "CAJ5HLVK5D5R4RN5LPAOSPDCAJ2DQQVKJSGHO24T532QRY3PY4STBA6H",
+    "primary": "CD4HR4XOOERHBX6KOTE4G525D4KY27SLGK6KBYZ4TWNH6SLX2TKY7JUB",
+    "check": "CALZ4ACIYKQCN6MEFXKFAYG52UN2UDIZPKNQNWWSNYQ6FPJZYR3T6JOQ",
+    "witness": "CD7E4HVONXXCLFV7PL5M6ZMV4SBKFKB623VGERWGQH53JTKOXCGBX2ZS",
+    "dollar": "CBXOI2UQYIVUAGJGFNGCHY6P6AXNMDYCA7DDUNBKHTNOWBFQOLXDW3SM",
+    "guard": "CC2TWTX4MT7VO2DOJFFCNPAD47WYYN32SN7XBPFEML6I2GCVOHPKY4VO",
+    "vault": "CANKTAZCRFONZDRFD5KANKWNPN5Y55SVVQ3ZO2PIWLAJW2OWEM4FJ7X5"
   },
   "codeOf": {
     "guard": "CA7B7QY6KFKA44TTPFBWGEJOSARZADS4CDVTRNIFN4BQC5BKTTFRWTSG",
@@ -21,14 +21,14 @@
       "expected": "fills",
       "got": "fills",
       "ok": true,
-      "tx": "09c0b4a9d772c0bccc05f214ad891ff65fa2baf7f6f3636f9bc92cc21b1a78a6"
+      "tx": "cf1af6f2d4bda61828ac52b4a34348a9b66488e7e4e84f37484772cd4c9cd4e1"
     },
     {
       "scene": "regular hours: one signed feed is 1.5% off, the other two agree",
       "expected": "fills",
       "got": "fills",
       "ok": true,
-      "tx": "ba670a837b3569e6b6a782da4fd99ae42963a2cdc549e9bd26dea3b5d29fa310"
+      "tx": "7a7c32ece076875f1eb670e6ed8be885211dc5e7cfec6136af7e6b28d9031770"
     },
     {
       "scene": "  the price used",
@@ -42,7 +42,7 @@
       "expected": "waits, #9: The price sources disagree, so orders wait.",
       "got": "waits, #9: The price sources disagree, so orders wait.",
       "ok": true,
-      "tx": "cd07f66451129a9f3432d822646770663cd549121522970e6cda70dd8a138e48"
+      "tx": "558567464e6a3e3c02f5af8d1590fcf6e70779bc81a0a32db94930e1d74a3c4f"
     },
     {
       "scene": "  any app that asks the guard",
@@ -56,77 +56,77 @@
       "expected": "waits, #9: The price sources disagree, so orders wait.",
       "got": "waits, #9: The price sources disagree, so orders wait.",
       "ok": true,
-      "tx": "351290afbbf99b109009cbfa8daeae7548d9321e4de01ad3c0bb76abf6297062"
+      "tx": "33adc4f4afdc35da0a788b45e8eb049aae897ae4d549bd0e2e8f1637a90cf07c"
     },
     {
       "scene": "one stock is halted: both signed prices stand still, Binance is 20% lower",
       "expected": "waits, #9: The price sources disagree, so orders wait.",
       "got": "waits, #9: The price sources disagree, so orders wait.",
       "ok": true,
-      "tx": "6e93bcf2ad1b4f7317945baa0b1654352303759fdd0ada8b19521d19a936adc0"
+      "tx": "6834ed8f17810ffb45a6f587817d8f9440507fb7a8c8f792a4389b3e90f4bdd2"
     },
     {
       "scene": "evening after a 10-for-1 split that the first signed feed does not follow",
       "expected": "waits, #9: The price sources disagree, so orders wait.",
       "got": "waits, #9: The price sources disagree, so orders wait.",
       "ok": true,
-      "tx": "ccbe345dab6c4767b94c8d9bf646bb1e156e9df21815e404bc2c12813f5f56df"
+      "tx": "e9aa45cc7459b7c5f43bf4c3c8726d57c3c3d1882e05f3c932425460145a837e"
     },
     {
       "scene": "the morning of that split: the first has not moved yet, the other two agree on a tenth",
       "expected": "waits, #9: The price sources disagree, so orders wait.",
       "got": "waits, #9: The price sources disagree, so orders wait.",
       "ok": true,
-      "tx": "0abc20864e6f646865669a981718435c0afbc16ec2cbac697d2aa7e3993a62ad"
+      "tx": "af13548d768294b113f28e9b2ed55a3cd82eaabce2374c56d236f08c9a514dcb"
     },
     {
       "scene": "the calendar says open, but no price has moved since 09:30",
       "expected": "waits, #24: The calendar says the market is open, but no price has moved since it should have opened.",
       "got": "waits, #24: The calendar says the market is open, but no price has moved since it should have opened.",
       "ok": true,
-      "tx": "af7d3675694ff3770d0777db7d250ceba1a0462a97f7eeb8b803fc6db315026f"
+      "tx": "92289a1149cb95f71b55338d9c56afafce2f05f3ae9e83e807b0971bd9fd4c58"
     },
     {
       "scene": "the evening of such a day",
       "expected": "waits, #24: The calendar says the market is open, but no price has moved since it should have opened.",
       "got": "waits, #24: The calendar says the market is open, but no price has moved since it should have opened.",
       "ok": true,
-      "tx": "95b5f83e47dab8b338356151ce68aed0faa0c7862fe9014e758f315e55b5d99c"
+      "tx": "c56d1ac253b3558e0824e66bc6ef204ca9d76ee0ce9fad9635372533bf9e8284"
     },
     {
       "scene": "weekend",
       "expected": "waits, #4: The US market is closed, so no price may be used.",
       "got": "waits, #4: The US market is closed, so no price may be used.",
       "ok": true,
-      "tx": "a937c10b093cba9d9c72e01c38823110b928d6a8b7c5267e66f68483e5ad8982"
+      "tx": "3f3a9aa2462fa16915d445e51a13159ecf94642ec931f06d6f0ce8c848d543c2"
     },
     {
       "scene": "USDC trades at $0.96",
       "expected": "waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused.",
       "got": "waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused.",
       "ok": true,
-      "tx": "215d0a481a6358e115067c7faad93d6a233367e8bb136c27c2e7ad0966cda623"
+      "tx": "40903da0db1c9f5ad714caf97ed046f002431b57791b99fdeca128240ea796ca"
     },
     {
       "scene": "nobody confirmed a price for 60 seconds",
       "expected": "waits, #5: A price is too old, or nobody has confirmed it in the last five minutes.",
       "got": "waits, #5: A price is too old, or nobody has confirmed it in the last five minutes.",
       "ok": true,
-      "tx": "a27ce4a1fbe580e500dfc3f3df451215f5caf4634cc05fda2dee6ee36e351c52"
+      "tx": "ed4639a80ac980e5e76151465d08492d9babe0548fc435c646eac14ad0ef523a"
     },
     {
       "scene": "all is well again",
       "expected": "fills",
       "got": "fills",
       "ok": true,
-      "tx": "8e8268f25f511fef6b4bf4967322a524022760b7d9ec95183e41861239580ebe"
+      "tx": "1d12596a5122aead83ffe764dfb38ce1e5362ca600239749c005edba81406133"
     },
     {
       "scene": "a buy that would take holders' claims past 80% of the pool",
       "expected": "refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity.",
       "got": "refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity.",
       "ok": true,
-      "tx": "f2481d734e538f2eff813b94b62c154cf124566f34f30017b2623c6d6a78c4e7"
+      "tx": "12b877f9a59bbaffb7b7e5e656fd49941631b3c9170766665df172a9a873404e"
     },
     {
       "scene": "a $250 order where the limit is $200",

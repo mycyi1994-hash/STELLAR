@@ -376,7 +376,9 @@ test("every tab renders from the contracts", async ({ page }) => {
   await page.click('.lq-shapes button:has-text("Custom")');
   await expect(page.locator(".lq-hint")).toHaveText("Drag to draw");
   await expect(page.locator(".lq-grid .on")).toHaveCount(40);
-  await page.mouse.click(first.x + first.width / 2, first.y + 3);
+  // Where the column is now: the page may have scrolled to reach the button.
+  const again = (await columns.first().boundingBox())!;
+  await page.mouse.click(again.x + again.width / 2, again.y + 3);
   await expect(page.locator(".lq-hint")).toHaveCount(0);
   await page.click('.lq-shapes button:has-text("Curve")');
   await expect(columns.nth(19)).toHaveAttribute("aria-valuenow", "10");

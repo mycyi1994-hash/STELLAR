@@ -18,6 +18,7 @@ import { pathToFileURL } from "node:url";
 import { Asset, Keypair, Operation, TransactionBuilder, contract, scValToNative } from "@stellar/stellar-sdk";
 import { errorCode, explainCode } from "./explain.mjs";
 import { toContract } from "../sdk/src/reports.mjs";
+import { BID } from "./fee.mjs";
 import { client, deployment, explorer, friendbot, send, serverFor } from "./stellar.mjs";
 
 const data = JSON.parse(readFileSync(new URL("../replays/moments.json", import.meta.url), "utf8"));
@@ -57,7 +58,7 @@ async function loans(d) {
   const [issuer, user, keeper] = [0, 0, 0].map(() => Keypair.random());
   for (const k of [issuer, user, keeper]) await friendbot(k.publicKey());
   const submit = async (kp, ...ops) => {
-    const b = new TransactionBuilder(await server.getAccount(kp.publicKey()), { fee: "1000000", networkPassphrase: d.passphrase });
+    const b = new TransactionBuilder(await server.getAccount(kp.publicKey()), { fee: BID, networkPassphrase: d.passphrase });
     for (const op of ops) b.addOperation(op);
     let tx = b.setTimeout(60).build();
     if (ops[0].body?.type === "invokeHostFunction") tx = await server.prepareTransaction(tx);
@@ -75,7 +76,7 @@ async function loans(d) {
     await submit(issuer, ...Object.entries(assets).map(([code, asset]) => Operation.payment({ destination: k.publicKey(), asset, amount: code === "USDtest" ? "10000" : "10" })));
   }
 
-  const as = (kp) => ({ rpcUrl: d.rpcUrl, server, networkPassphrase: d.passphrase, publicKey: kp.publicKey(), signTransaction: contract.basicNodeSigner(kp, d.passphrase).signTransaction });
+  const as = (kp) => ({ fee: BID, rpcUrl: d.rpcUrl, server, networkPassphrase: d.passphrase, publicKey: kp.publicKey(), signTransaction: contract.basicNodeSigner(kp, d.passphrase).signTransaction });
   const record = { ranAt: new Date().toISOString(), scripted: true, replay: d.replay, accounts: { issuer: issuer.publicKey(), user: user.publicKey(), keeper: keeper.publicKey() }, tokens: Object.fromEntries(Object.keys(assets).map((c) => [c, token(c)])), lenders: {}, steps: [] };
   const step = (what, result, tx) => {
     record.steps.push({ what, result, tx });

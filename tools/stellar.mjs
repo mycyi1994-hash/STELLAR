@@ -89,10 +89,35 @@ export function pad(tx) {
   return tx;
 }
 
-/** Send a prepared call and return its hash, throwing with the contract error if it failed. */
+/** How often a transaction no ledger has taken yet is handed to the network again. */
+const AGAIN = 20_000;
+/**
+ * Send a prepared call and return its hash, throwing with the contract error if it failed. A node may
+ * drop a transaction it had said was pending (28 Dec 2026: one of a scenario's was never included and
+ * its run waited five minutes for nothing), so until there is a result the same signed transaction is
+ * sent again. That is safe: it has one hash and one sequence number, and the network takes it once.
+ */
 export async function send(tx) {
-  const sent = await pad(tx).signAndSend();
+  let sent;
+  let timer;
+  try {
+    sent = await pad(tx).signAndSend({
+      watcher: {
+        onSubmitted: () => { timer = setInterval(() => void tx.server.sendTransaction(tx.signed).catch(() => {}), AGAIN); },
+      },
+    });
+  } finally {
+    clearInterval(timer);
+  }
   return sent.sendTransactionResponse?.hash ?? sent.getTransactionResponse?.txHash ?? "";
+}
+
+/** Send a `contract.Client.deploy` and return the new contract's client, whose calls bid what the
+ *  deploy did: the SDK keeps the deploy's fee to itself and gives the client its own 100 stroops. */
+export async function deployed(tx) {
+  const c = (await tx.signAndSend()).result;
+  c.options.fee = BID;
+  return c;
 }
 
 export const explorer = (hash) => `https://stellar.expert/explorer/testnet/tx/${hash}`;

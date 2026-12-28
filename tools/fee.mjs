@@ -7,13 +7,14 @@
 // fast, with no ceiling (soroban-env-host, fees.rs, compute_rent_write_fee_per_1kb).
 
 export const MAX_FEE = 4_294_967_295n;
-/** Kept under the limit for the inclusion fee: 1 XLM, where ours is 0.2 at most. */
+/** Kept under the limit for the inclusion fee: 1 XLM, where ours is 0.5 at most. */
 const INCLUSION = 10_000_000n;
-/** The most a transaction bids to be included, in stroops an operation: 0.1 XLM. A bid is not a
+/** The most a transaction bids to be included, in stroops an operation: 0.5 XLM. A bid is not a
  *  price. A ledger with room charges the least there is, 100, and a full one what its lowest bid
  *  taken was. The SDK bids 100 unless told, and on 28 Dec 2026, with most others on testnet
- *  bidding 200, transactions of ours waited minutes or were dropped. */
-export const BID = "1000000";
+ *  bidding 200, transactions of ours waited minutes or were dropped. By that evening half of the bids on testnet
+ *  were over 0.14 XLM and a tenth over 0.39. */
+export const BID = "5000000";
 
 /**
  * The resource fee to offer for a simulated one: half as much again, and what is unused comes
