@@ -886,5 +886,55 @@
    },
    "retired": "its errors were numbered from 101, where the share token's own errors are"
   }
- ]
+ ],
+ "demo": {
+  "account": "GB4VTLQWML4WFHFI42CC6DCHPIVJKFPKT333YUOROVJUZWFFBMPZIY76",
+  "at": "2026-12-28T15:01:27.596Z",
+  "mix": [
+   {
+    "symbol": "sNVDA",
+    "bps": 4000
+   },
+   {
+    "symbol": "sMSFT",
+    "bps": 3500
+   },
+   {
+    "symbol": "sBTC",
+    "bps": 2500
+   }
+  ],
+  "set": "96188321e222d0f79b93af94223e92bc011b0d70d362fe825ce01d8a45db24da",
+  "buy": {
+   "usd": "500000000",
+   "amounts": [
+    "200000000",
+    "175000000",
+    "125000000"
+   ],
+   "tx": "b171f1570be67ac8e3b28e23784885f2c7dd47d4ddc7aab7d52e97a55c7e354e",
+   "filledAfter": 64
+  },
+  "held": [
+   "1429224",
+   "376428",
+   "2566"
+  ],
+  "rename": "7afdc02eb08a125a8a47e2c6ea9a070848c9490b0f6f28fbd1b178589171d477",
+  "sell": {
+   "shares": [
+    "714612",
+    "188214",
+    "1283"
+   ],
+   "tx": "2a46d84a1192331b7cf2388212c2cdb7d62b0b643bb2dcc460cd64f3c86adc89",
+   "filledAfter": 69
+  },
+  "left": [
+   "714612",
+   "188214",
+   "1283"
+  ],
+  "name": "My three"
+ }
 }

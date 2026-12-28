@@ -56,18 +56,18 @@ Twelve stocks is the most a mix takes, because each is an order in the same tran
 
 These are the demo's stocks, whose price is one entry. The guard's cost more to sell, as the table of all seven below shows; twelve with all seven among them add up to about 80 million instructions.
 
-### A run on the deployment before it
+### Two stocks and Bitcoin
 
-A run of ours (`node tools/basket.mjs --demo`), by [`GCJR…3OUF`](https://stellar.expert/explorer/testnet/account/GCJR4IOQ22XYS7T4ARVNSSLXFVRPIUUVK63UINPZDMPBQMEZ3GJ53OUF), a new account made for it:
+A run of ours on the present deployment (`node tools/basket.mjs --demo`, 28 December 2026, 15:01 UTC), by [`GB4V…IY76`](https://stellar.expert/explorer/testnet/account/GB4VTLQWML4WFHFI42CC6DCHPIVJKFPKT333YUOROVJUZWFFBMPZIY76), a new account made for it. The stocks were priced by the 24/5 guard and Bitcoin by the guard over Stellar's own oracles, in one order:
 
 | Step | What happened | Transaction |
 | --- | --- | --- |
-| Set | "Chips and cloud": sNVDA 40%, sMSFT 35%, sGOOGL 25% | [`009e3ae1…`](https://stellar.expert/explorer/testnet/tx/009e3ae13464bd6a96db110fa87c9a6308ae9c7cb1f6e2b8821b25190284e302) |
-| Buy $50.00 | one signature, three orders: sNVDA $20.00, sMSFT $17.50, sGOOGL $12.50 | [`816535a7…`](https://stellar.expert/explorer/testnet/tx/816535a7c52cfbddb8763ad9d16b7d7881ab8981bef9f336d38f787d461704f9) |
-| Filled | by the relayer after 57 s: 0.1421 sNVDA, 0.0378 sMSFT, 0.0430 sGOOGL | |
-| Rename | to "My three" | [`88af9f8d…`](https://stellar.expert/explorer/testnet/tx/88af9f8dff05682bf252009b8c8ce07e37f1e9d4e1094c37e2454137a7548601) |
-| Sell half | one signature that names each amount: 0.0711 sNVDA, 0.0189 sMSFT, 0.0215 sGOOGL | [`08a1640a…`](https://stellar.expert/explorer/testnet/tx/08a1640a068aa29805f4b109618ea59f1ae8a00a653aaf3f50b3ea3922b02ebc) |
-| Filled | after 44 s | |
+| Set | "Chips and Bitcoin": sNVDA 40%, sMSFT 35%, sBTC 25% | [`96188321…`](https://stellar.expert/explorer/testnet/tx/96188321e222d0f79b93af94223e92bc011b0d70d362fe825ce01d8a45db24da) |
+| Buy $50.00 | one signature, three orders: sNVDA $20.00, sMSFT $17.50, sBTC $12.50 | [`b171f157…`](https://stellar.expert/explorer/testnet/tx/b171f1570be67ac8e3b28e23784885f2c7dd47d4ddc7aab7d52e97a55c7e354e) |
+| Filled | by the relayers after 64 s: 0.1429 sNVDA, 0.0376 sMSFT, 0.0003 sBTC | |
+| Rename | to "My three" | [`7afdc02e…`](https://stellar.expert/explorer/testnet/tx/7afdc02eb08a125a8a47e2c6ea9a070848c9490b0f6f28fbd1b178589171d477) |
+| Sell half | one signature that names each amount: 0.0715 sNVDA, 0.0188 sMSFT, 0.0001 sBTC | [`2a46d84a…`](https://stellar.expert/explorer/testnet/tx/2a46d84a1192331b7cf2388212c2cdb7d62b0b643bb2dcc460cd64f3c86adc89) |
+| Filled | after 69 s | |
 
 ### All seven in one transaction
 

@@ -4,20 +4,20 @@ Every link is a Stellar testnet transaction. All of it was run by our own script
 
 ## Real incidents, with loans open
 
-`npm run moments -- --loan`, 2026-12-22 09:38 UTC. The prices are Chainlink's own signed reports of those minutes and Binance's candles. The example lender lends test dollars against ten test shares at 78% of their value, and lets anyone liquidate above 80%. This run used the lender [as it was that morning](https://github.com/mycyi1994-hash/STELLAR/blob/f7d79f0/examples/lender/src/lib.rs), in which whoever pays a loan back takes all its shares. [Today's](../examples/lender/src/lib.rs) gives them shares worth what they paid and 5% more, and leaves the rest to the borrower; its tests show that, and no run of it is recorded here yet.
+`npm run moments -- --loan`, 2026-12-28 15:02 UTC. The prices are Chainlink's own signed reports of those minutes and Binance's candles. The [example lender](../examples/lender/src/lib.rs) lends test dollars against ten test shares at 78% of their value, and lets anyone liquidate above 80%, for a bonus of 5%.
 
 | Step | Result | |
 | --- | --- | --- |
-| 2026-10-20 23:55 UTC: Chainlink signed $379.10 for TSLA | Priced at $379.10 | [link](https://stellar.expert/explorer/testnet/tx/a1fa70755c3f50eaa3a1423cdbc32ad5114230beb7e8fccf9ea7e84e80387705) |
-| Borrow $2956.98 against 10 shares worth $3791.00 | Lent | [link](https://stellar.expert/explorer/testnet/tx/184d399869baec2c13f7cebabc915519dfe14a7de2117532e6424e92d49da159) |
-| 2026-10-21 00:05 UTC: Chainlink signed $367.63 for TSLA | Refused, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/d92c14edd63059a169e15d0ab9adf11df276bc7bf07b2453cc9fffdea17c085b) |
+| 2026-10-20 23:55 UTC: Chainlink signed $379.10 for TSLA | Priced at $379.10 | [link](https://stellar.expert/explorer/testnet/tx/94768a39cd81ed3a8c76aefc74db69052d95c6d286b176f9b4ac781fc63965fe) |
+| Borrow $2956.98 against 10 shares worth $3791.00 | Lent | [link](https://stellar.expert/explorer/testnet/tx/d8b15dd7dd2f553e871746ba7e924a71da9ff9694324d0b2de4ca8ffc6f7ce3b) |
+| 2026-10-21 00:05 UTC: Chainlink signed $367.63 for TSLA | Refused, #9: The price sources disagree, so orders wait. | [link](https://stellar.expert/explorer/testnet/tx/39c3057f36e07057f37c769cd8c787b1f2136af8a9b5c697c756225ac21fc94f) |
 | A liquidator tries to take the shares | Refused, #9: The price sources disagree, so orders wait. | — |
-| 2026-10-21 00:45 UTC: Chainlink signed $381.90 for TSLA | Priced at $381.90 | [link](https://stellar.expert/explorer/testnet/tx/db30da71e79613d80b2c5b5a6ce1059c6c8456b4a08b87556dbaeef859bdad11) |
+| 2026-10-21 00:45 UTC: Chainlink signed $381.90 for TSLA | Priced at $381.90 | [link](https://stellar.expert/explorer/testnet/tx/aee0a3a2c077c27953df1666226fe1eeb1bfbcc9cd50dc78b5c8bb0125152b1c) |
 | A liquidator tries to take the shares | Refused, #103: the loan is covered | — |
-| 2026-10-29 18:30 UTC: Chainlink signed $244.58 for AMZN | Priced at $244.58 | [link](https://stellar.expert/explorer/testnet/tx/da6aba1c71a76ecad05275cf0e5f91e30a6e0ed629732441776fcaafb2864e2e) |
-| Borrow $1907.70 against 10 shares worth $2445.77 | Lent | [link](https://stellar.expert/explorer/testnet/tx/13eab9705763ddc42175fff1fcf92cff881e070e70bff7b0f7653663f76652f4) |
-| 2026-10-29 20:20 UTC: Chainlink signed $228.26 for AMZN | Priced at $228.26 | [link](https://stellar.expert/explorer/testnet/tx/c7465d666a2209a7501082e23f83166a83dff028c827042f06b93d626ea44009) |
-| A liquidator tries to take the shares | Liquidated | [link](https://stellar.expert/explorer/testnet/tx/16c68d6dcd5355e53bc7bad3382f672ef05e2997f4b21ec50cf827b203734466) |
+| 2026-10-29 18:30 UTC: Chainlink signed $244.58 for AMZN | Priced at $244.58 | [link](https://stellar.expert/explorer/testnet/tx/31e1897caea7c15b2fe5470e48d24f74506cb75e34e61514084f1a183fbfbe1e) |
+| Borrow $1907.70 against 10 shares worth $2445.77 | Lent | [link](https://stellar.expert/explorer/testnet/tx/beecd889d35077e7307e061cfab4cdbb5baf31cf788005fedca4e72ad048f67a) |
+| 2026-10-29 20:20 UTC: Chainlink signed $228.26 for AMZN | Priced at $228.26 | [link](https://stellar.expert/explorer/testnet/tx/daf5d99208b954cb0e81d5e86403079e4eba374afadf2c826301aa926c75f9b6) |
+| A liquidator tries to take the shares | Liquidated | [link](https://stellar.expert/explorer/testnet/tx/58bc2645bb025ec42fd02c3b379103fbf3dbcadec853fc252489d06bc5348195) |
 
 On 20 October at 20:05 New York the signed price said Tesla had lost 3%. Binance and, 40 minutes later, Chainlink itself said it had not. Without the second source the loan would have been over its limit. On 29 October Amazon really fell after its results, and there the guard did not stand in the way.
 

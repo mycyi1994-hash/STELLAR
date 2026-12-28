@@ -7,7 +7,7 @@
 //                                   (demo-testnet.json) and the twelve coins (coins-testnet.json), as the CLI identity `orbit7-admin`
 //   node basket.mjs --deploy --replace "why"   the same, in place of the one deployed: that one is
 //                                   kept in the file under `previous` with the reason
-//   node basket.mjs --demo          a new testnet account sets a mix, buys $50 of it in one
+//   node basket.mjs --demo          a new testnet account sets a mix of stocks and Bitcoin, buys $50 of it in one
 //                                   signature, waits for the fills, renames it and sells half
 //   node basket.mjs --wide          another buys the widest mix there can be, twelve of the demo's
 //                                   stocks, cancels it, buys again and sells all: what each costs
@@ -87,14 +87,15 @@ async function demo() {
   await buyUsdc(d, kp, 60);
   const basket = await client(d, r.basket, kp.secret());
   const pick = (stock) => r.vaults.find((v) => v.stock === stock);
-  const mix = [["NVDA", 4000], ["MSFT", 3500], ["GOOGL", 2500]].map(([stock, bps]) => ({ ...pick(stock), bps }));
+  const mix = [["NVDA", 4000], ["MSFT", 3500], ["BTC", 2500]].map(([stock, bps]) => ({ ...pick(stock), bps }));
   const run = { account: me, at: new Date().toISOString(), mix: mix.map((p) => ({ symbol: p.symbol, bps: p.bps })) };
   const note = (k, v) => { run[k] = v; r.demo = run; save(r); };
 
-  note("set", await send(await basket.set({ owner: me, name: "Chips and cloud", parts: mix.map((p) => ({ vault: p.vault, bps: p.bps })) })));
+  note("set", await send(await basket.set({ owner: me, name: "Chips and Bitcoin", parts: mix.map((p) => ({ vault: p.vault, bps: p.bps })) })));
   console.log(`set     ${explorer(run.set)}`);
 
-  // One signature: an order on each of the three vaults for its share of $50.
+  // One signature: an order on each of the three vaults for its share of $50. Two ask the stock
+  // guard for their price and one the guard over Stellar's own oracles.
   const usd = 50n * D;
   const buy = await basket.buy({ owner: me, usd });
   const placed = buy.result.map(String);
