@@ -245,6 +245,8 @@ if (binpool?.pool) {
     `BinPool ${binpool.pool}  ${bin.code.slice(0, 16)}: sMAG7 / USDC at $${(Number(info.price) / 1e18).toFixed(2)} in bin ${info.active}, ${(Number(info.x) / 1e7).toFixed(2)} sMAG7 and $${(Number(info.y) / 1e7).toFixed(0)} in it`);
 }
 const more = json("products-testnet.json");
+// The products the router was made with: one offered later has a vault, a feed and a pool, and is not lent against.
+const routed = (more?.products ?? []).filter((e) => !e.unrouted);
 const pools = json("pools-testnet.json");
 if (pools?.pools?.length) {
   // The pools beside it, one a product: the same binary, on that product's token, read against that
@@ -274,7 +276,7 @@ if (more?.products?.length) {
   if (more.router) {
     const router = await client(d, more.router);
     const [bin, routes] = [await runs(more.router, "orbit7_router"), (await router.routes()).result];
-    const listed = more.products.every((e) => routes.some((r) => r.token === e.vault && r.feed === e.navfeed));
+    const listed = routed.every((e) => routes.some((r) => r.token === e.vault && r.feed === e.navfeed));
     const first = more.products[0];
     const [x, y] = await Promise.all([router, await client(d, first.navfeed)].map((c) => c.lastprice({ asset: { tag: "Stellar", values: [first.vault] } })));
     line(bin.ok && listed && (x.result?.price ?? null) === (y.result?.price ?? null),
@@ -284,8 +286,8 @@ if (more?.products?.length) {
     // The Blend pool that lends against them: its oracle is that router, and every product is a reserve.
     const pool = await client(d, blend.products.pool);
     const [cfg, list] = [(await pool.get_config()).result, (await pool.get_reserve_list()).result];
-    line(cfg.oracle === more.router && Number(cfg.status) === 0 && more.products.every((e) => list.includes(e.vault)) && list.includes(blend.blend.USDC),
-      `Blend pool ${blend.products.pool} lends against the ${more.products.length} of them: its oracle is the router, status ${cfg.status}, ${list.length} reserves`);
+    line(cfg.oracle === more.router && Number(cfg.status) === 0 && routed.every((e) => list.includes(e.vault)) && list.includes(blend.blend.USDC),
+      `Blend pool ${blend.products.pool} lends against ${routed.length} of them: its oracle is the router, status ${cfg.status}, ${list.length} reserves`);
   }
 }
 if (blend?.cash?.pool && more?.products?.length) {
@@ -293,9 +295,9 @@ if (blend?.cash?.pool && more?.products?.length) {
   // are sMAG7, every other token and that dollar.
   const pool = await client(d, blend.cash.pool);
   const [cfg, list] = [(await pool.get_config()).result, (await pool.get_reserve_list()).result];
-  const want = [d.contracts.vault, ...more.products.map((e) => e.vault), d.contracts.usd];
+  const want = [d.contracts.vault, ...routed.map((e) => e.vault), d.contracts.usd];
   line(cfg.oracle === more.router && Number(cfg.status) === 0 && JSON.stringify(list) === JSON.stringify(want),
-    `Blend pool ${blend.cash.pool} lends the app's dollar against sMAG7 and the ${more.products.length} other tokens: its oracle is the router, status ${cfg.status}, ${list.length} reserves`);
+    `Blend pool ${blend.cash.pool} lends the app's dollar against sMAG7 and ${routed.length} other tokens: its oracle is the router, status ${cfg.status}, ${list.length} reserves`);
 }
 const mine = json("basket-testnet.json");
 if (mine?.basket && more?.products?.length) {

@@ -1,4 +1,4 @@
-// The products beside sMAG7: two baskets and the seven single stocks, each a vault of its own
+// The products beside sMAG7: the other baskets and the seven single stocks, each a vault of its own
 // (deployments/products-testnet.json). Data and arithmetic only: no network here.
 import file from "../../deployments/products-testnet.json";
 import blend from "../../deployments/blend-testnet.json";

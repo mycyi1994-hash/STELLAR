@@ -98,6 +98,8 @@ async function deploy() {
       const cfg = vaultConfig(d, admin, p, launch);
       const vault = stellar(["contract", "deploy", "--wasm-hash", r.wasm.index, ...NET, "--", "--cfg", JSON.stringify(cfg)]);
       e = { symbol: p.symbol, name: p.name, title: p.title, components: p.components, launch_nav: String(launch), vault };
+      // The router's list is fixed when it is made: a product offered after it is not lent against.
+      if (r.router) e.unrouted = true;
       r.products.push(e);
       save(r);
     }

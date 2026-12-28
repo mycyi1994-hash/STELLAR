@@ -63,6 +63,9 @@ Built from [`a90c371`](https://github.com/mycyi1994-hash/STELLAR/commit/a90c3718
 | sMAG7 | [`CCZA…3DGK`](https://stellar.expert/explorer/testnet/contract/CCZAWOXX5K5RXJJDPBUZLBLE5M6YDRPZCXTC4NHI4JCS3OIEIJDW3DGK) |
 | sCLOUD3 | [`CBBH…WPAO`](https://stellar.expert/explorer/testnet/contract/CBBHTW2FPXOWXLPAKXZ645A42KUHELXCNE5S4IPEPMMYTXSZJFZAWPAO) |
 | sAI4 | [`CAVL…A5GO`](https://stellar.expert/explorer/testnet/contract/CAVLS2437TYNO6JV7BLHQIOXEFKYFJSO3RK7MQ6U6CCIQYZMIPV4A5GO) |
+| sBIG4 | [`CANO…IMN5`](https://stellar.expert/explorer/testnet/contract/CANOPKQMNVVEVCY4SLZ2HA6RJEBFDNJYMTVYSAZWOURRMFRV4KUVIMN5) |
+| sSHOP3 | [`CAA3…OSTN`](https://stellar.expert/explorer/testnet/contract/CAA3FCL667GKUNA5IPISNKLBFPPBAYPUFAQHYOKBUJNVIFBHQA3JOSTN) |
+| sADS3 | [`CAWM…6NKA`](https://stellar.expert/explorer/testnet/contract/CAWMAR62UO3HTOXRWYNLLUTE7W3IXMSLPFKDP3FATZP4TA6S44K36NKA) |
 
 A run of ours (`node tools/auto.mjs --demo`), by [`GD3H…HCHI`](https://stellar.expert/explorer/testnet/account/GD3HMMGBLCONQCV4654YUNH2L7XXT7D4MNSKB4YBHCIPP4HFZY2DHCHI), a new account made for it:
 

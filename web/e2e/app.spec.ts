@@ -665,7 +665,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     await expect(page.locator(".filled")).toContainText("sNVDA");
     await page.click(".filled");
     await tab(page, "Portfolio");
-    await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
+    await expect(page.locator(".pf-others .tm-name")).toHaveText(["sNVDA"], { timeout: 60_000 });
     await expect(page.locator(".acts li .act-main b").first()).toHaveText("Bought sNVDA", { timeout: 60_000 });
     // And borrows against it from its page: Blend prices it through the router and its own NavFeed,
     // so it lends only while the guard has a price for the stock.
@@ -675,7 +675,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
     if (lends && !(await tooDear(page, page.locator(".toast", { hasText: "Borrowed" }), "a new loan on Blend", 120_000))) {
       await expect(page.locator(".mk-side .borrow .borrow-back b")).toHaveText(/^\d+\.\d{4} sNVDA$/, { timeout: 60_000 });
       await tab(page, "Portfolio");
-      await expect(page.locator(".pf-others .bar-sym")).toHaveText(["sNVDA"], { timeout: 60_000 });
+      await expect(page.locator(".pf-others .tm-name")).toHaveText(["sNVDA"], { timeout: 60_000 });
       await expect(page.locator(".breakdown .k-loan")).toBeVisible({ timeout: 60_000 });
       // What is owed and what backs it, as Blend has them: the token posted, and the loan against its limit.
       const loan = page.locator(".side .borrow");

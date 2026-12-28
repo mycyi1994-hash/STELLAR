@@ -174,6 +174,70 @@
     "deposit": "ca517478732db495ddf6022cfc425756db6e0d0ec2863b80ec09cf42aeb8d009",
     "at": "2026-12-23T14:27:49.642Z"
    }
+  },
+  {
+   "symbol": "sBIG4",
+   "name": "Orbit7 Big 4",
+   "title": "Big 4",
+   "components": [
+    "AAPL",
+    "MSFT",
+    "NVDA",
+    "GOOGL"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CAGMWSFBDORYFG5PW5TN3N7DNH5NS3GQOI5F6HZUXBJNL4JHUWVAGK2T",
+   "unrouted": true,
+   "started": "2026-12-28T01:26:52.591Z",
+   "navfeed": "CB4W4K6E2TLNGWWASV3BWOKB2SIP4XNV4SK5KQ6N4KYBW724K2SJYPRY",
+   "seed": {
+    "account": "GCV7GDPQLPWWQGR5C762RSQWEE4S6WNNZ3AAUOJLVE3LZ2LBIHB6CBIH",
+    "usdc": "50000000000",
+    "deposit": "01d3cce1b21cae89947c888cfc9eef290967ddbf8e50fe1e35f8bc73f4fcb3fa",
+    "at": "2026-12-28T01:27:51.643Z"
+   }
+  },
+  {
+   "symbol": "sSHOP3",
+   "name": "Orbit7 Consumer 3",
+   "title": "Consumer 3",
+   "components": [
+    "AAPL",
+    "AMZN",
+    "TSLA"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CAVNETCEHK4ERYUEJVBLAPYRMRTRAKPJKNI3WPOUYUYD7Y5HYNHS3OJA",
+   "unrouted": true,
+   "started": "2026-12-28T01:27:07.888Z",
+   "navfeed": "CBLO6M2AJV35CICKOE3HKQGMDOKMASSMY7P6XZSV7BKCL2HOLZCUJNBQ",
+   "seed": {
+    "account": "GDBYITROT53KVTLIMKVOE6UQMT3PZRBVJTFFZLOYJODUC7ZPMYOPNMJZ",
+    "usdc": "50000000000",
+    "deposit": "250a0d6e88b0b955ec5f421d4894fe358bdfe1bec376577c22525092f3e2d624",
+    "at": "2026-12-28T01:28:06.798Z"
+   }
+  },
+  {
+   "symbol": "sADS3",
+   "name": "Orbit7 Ads 3",
+   "title": "Ads 3",
+   "components": [
+    "GOOGL",
+    "META",
+    "AMZN"
+   ],
+   "launch_nav": "10000000000",
+   "vault": "CDNXSDO7RWWWGVIVRC5NEMK7TKFKSSXKPXHDAYNPD36DYTRZG6ODIRZX",
+   "unrouted": true,
+   "started": "2026-12-28T01:27:23.174Z",
+   "navfeed": "CB7WJBE2EHL6HABRCHLJDJV7JQGNQICXAWRMYBUA7VVJFHCOGAKJQ2N4",
+   "seed": {
+    "account": "GARPXFJZ5PKNW677LAL3M7TN2F4ENX2STY5MV43MWVKSVPUXOON76T6M",
+    "usdc": "50000000000",
+    "deposit": "e1f2ae300ad50cc1ddf19ed3b66180810de897d10e2fae13bc960d12a0d86414",
+    "at": "2026-12-28T01:28:21.816Z"
+   }
   }
  ],
  "router": "CBPQH3O7M3G3Y4XZ5BDRJUDRFDTJ2CFUJULMJ3SMITDYZ2FSAIKBNDTT",

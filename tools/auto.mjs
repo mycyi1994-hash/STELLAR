@@ -6,6 +6,7 @@
 //                                 basket's vault, as the CLI identity `orbit7-admin`
 //   node auto.mjs --deploy --replace "why"   the same, in place of those deployed: they are kept
 //                                 in the file under `previous` with the reason
+//   node auto.mjs --add           one for each basket that has none yet, of the binary on record
 //   node auto.mjs --run           what anyone may do, and nobody has to sign for: hand out the buys
 //                                 that have filled, take back an order that got stuck, and make
 //                                 the buys that are due. Uses a new testnet account that Friendbot
@@ -87,6 +88,20 @@ async function deploy(why) {
   const { previous = [], ...was } = old ?? {};
   save({ network: "testnet", commit, wasm, usd: d.contracts.usd, busy_bps: BUSY_BPS, vaults, deployedAt: new Date().toISOString(), ...(old ? { previous: [{ ...was, retired: why }, ...previous] } : {}) });
   console.log(FILE);
+}
+
+/** An AutoBuy for each basket offered since the last deployment, running the binary on record. */
+async function add() {
+  const r = record();
+  if (!r?.vaults?.length) throw new Error("nothing deployed yet: node auto.mjs --deploy");
+  const d = deployment();
+  for (const v of baskets(d, json("products-testnet.json"))) {
+    if (r.vaults.some((x) => x.vault === v.vault)) continue;
+    const auto = stellar(["contract", "deploy", "--wasm-hash", r.wasm, ...NET, "--", "--usd", r.usd, "--vault", v.vault, "--busy_bps", String(r.busy_bps)]);
+    r.vaults.push({ ...v, auto, addedAt: new Date().toISOString() });
+    save(r);
+    console.log(`AutoBuy ${v.symbol.padEnd(8)} ${auto}`);
+  }
 }
 
 /** The accounts whose buy `run` would make now, longest-waiting first: due by time and price, and
@@ -217,6 +232,7 @@ async function read() {
 async function main() {
   const a = process.argv.slice(2);
   if (a.includes("--deploy")) return deploy(a.includes("--replace") ? a[a.indexOf("--replace") + 1] : null);
+  if (a.includes("--add")) return add();
   if (a.includes("--run")) return run();
   if (a.includes("--demo")) return demo();
   return read();

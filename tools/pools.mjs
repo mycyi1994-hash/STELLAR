@@ -96,7 +96,10 @@ async function tokens() {
   for (const e of r.pools) {
     for (const s of e.seeds) {
       if (s.tokens) continue;
-      const held = (await (await client(d, e.config.token_x)).balance({ id: s.account })).result;
+      const vault = await client(d, e.config.token_x, secretOf(s.account));
+      // Anyone may fill an order whose price has arrived; a relayer started before the product was offered does not.
+      if ((await vault.order({ user: s.account })).result && (await vault.order_ready({ user: s.account })).result) await send(await vault.settle({ max: 10 })).catch(() => {});
+      const held = (await vault.balance({ id: s.account })).result;
       if (held === 0n) { fail(e, "order not filled yet"); continue; }
       const pool = await client(d, e.pool, secretOf(s.account));
       const act = (await pool.info()).result.active;

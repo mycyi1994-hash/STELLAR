@@ -29,7 +29,9 @@
      "at": "2026-12-27T14:59:16.527Z",
      "usdc": "4950000000",
      "added": "5047dd48c509e5453d36bfd712fa1bdd08e258ecba0bf9072aa41b6e36d7181b",
-     "ordered": "01b42f30cbdbfa926704426ba5fcf8c52802731563461a8ca166db62ab7f0d3e"
+     "ordered": "01b42f30cbdbfa926704426ba5fcf8c52802731563461a8ca166db62ab7f0d3e",
+     "addedTokens": "dce98a54c5784603cdba45f4d66c27333d0c1c72570bafc7021d57d73959a61c",
+     "tokens": "44724751"
     }
    ]
   },
@@ -59,7 +61,9 @@
      "at": "2026-12-27T14:59:37.210Z",
      "usdc": "4950000000",
      "added": "2c4a19d9cc97fdb660afe5d8c73eed1ede21a064d8d35a50dc8371638945376a",
-     "ordered": "e76cf3e27797c4b2d4892adf29508be6b9ec6918fcc7cc015768ab2b0574e718"
+     "ordered": "e76cf3e27797c4b2d4892adf29508be6b9ec6918fcc7cc015768ab2b0574e718",
+     "addedTokens": "8f70d27ed92830a6f0f237951cd4a1ec9e16884c90e84e1839bbb64d41ef9e8e",
+     "tokens": "44176716"
     }
    ]
   },
@@ -89,7 +93,9 @@
      "at": "2026-12-27T14:59:56.670Z",
      "usdc": "4950000000",
      "added": "d44c6158a0f7e76e485549ee20dc96106f073154af23f3170e1e530963cb2e04",
-     "ordered": "bc1b573ae56fce1e8bbceb8430e0a8a26fb448d2f1f9876344fda60712eca725"
+     "ordered": "bc1b573ae56fce1e8bbceb8430e0a8a26fb448d2f1f9876344fda60712eca725",
+     "addedTokens": "3abd2179f7dfb11d825af06b2553cc1c47043204c2a21198c1d7d1aa60d5f0e6",
+     "tokens": "13005576"
     }
    ]
   },
@@ -119,7 +125,9 @@
      "at": "2026-12-27T15:00:16.814Z",
      "usdc": "4950000000",
      "added": "4b12ec43d413c1771081075c5be575f45c1fc1668122e8cd0c811e1854307d72",
-     "ordered": "ceb855694ebd37e9d5c6e0ca6fbdb29ae1e453f734af10c280cfe1b3a0bb24c6"
+     "ordered": "ceb855694ebd37e9d5c6e0ca6fbdb29ae1e453f734af10c280cfe1b3a0bb24c6",
+     "addedTokens": "8f53c8c09d52ed6cf7932f2c29b6926a8df62954c45e109403258b0dc4999bc3",
+     "tokens": "9666403"
     }
    ]
   },
@@ -149,7 +157,9 @@
      "at": "2026-12-27T15:00:36.943Z",
      "usdc": "4950000000",
      "added": "f8c9a93d73ac3f0188ce19b7fb8fe37f750340bea7ceefd0bc10a15306907841",
-     "ordered": "1da503002d1d6ed48ec278c91181772538653859d32520cb11982ca0a445be12"
+     "ordered": "1da503002d1d6ed48ec278c91181772538653859d32520cb11982ca0a445be12",
+     "addedTokens": "f2b39f5f5b4a6572facd8a734aa915e1484b802b4bbef6d9dd06956095bd5f9b",
+     "tokens": "31579774"
     }
    ]
   },
@@ -179,7 +189,9 @@
      "at": "2026-12-27T15:00:57.105Z",
      "usdc": "4950000000",
      "added": "efeff198b277bfce7e9709cb6cd9d5f16927aba24020e4989c43298b116a451a",
-     "ordered": "ea1c988c068c8246c3f456001ad114b4ccff612059a8b305f6b7f7ee5bc221ed"
+     "ordered": "ea1c988c068c8246c3f456001ad114b4ccff612059a8b305f6b7f7ee5bc221ed",
+     "addedTokens": "cb65c00a04160b21c0089b3412179c1f61ecf005b1490466ff5272c31acfabf3",
+     "tokens": "16429762"
     }
    ]
   },
@@ -209,7 +221,9 @@
      "at": "2026-12-27T15:01:17.129Z",
      "usdc": "4950000000",
      "added": "87c13e035933f6d0bc8f26629d93e0526910c6691bce181861b32cbfcb9551f5",
-     "ordered": "550d80d508e9c88954f899e0e361b2dc0ff5c270b2dda7489fea4e3b1833a6a3"
+     "ordered": "550d80d508e9c88954f899e0e361b2dc0ff5c270b2dda7489fea4e3b1833a6a3",
+     "addedTokens": "c3b6f1c8c0992fa7703135cf2247306ca262c660d9904d9e3cdd2d6becc88f54",
+     "tokens": "6124505"
     }
    ]
   },
@@ -239,7 +253,9 @@
      "at": "2026-12-27T15:01:36.600Z",
      "usdc": "4950000000",
      "added": "c1eaa0a1ef89425b3bf20b07c90d64b5051b2d65c1c3e84cccc51c0362bb7d25",
-     "ordered": "71ec1d96f43e21417ba9a47e54e92d8801f082e5c556ce17507dca1d82bc10d2"
+     "ordered": "71ec1d96f43e21417ba9a47e54e92d8801f082e5c556ce17507dca1d82bc10d2",
+     "addedTokens": "564441d9246db4a2acc21436956c2668e54a075941cb5437c1539abfb2f0d475",
+     "tokens": "11435284"
     }
    ]
   },
@@ -269,7 +285,105 @@
      "at": "2026-12-27T15:01:57.084Z",
      "usdc": "4950000000",
      "added": "0ff893bce3a0bf762e326b4082ae94a6910bec8b8c9a70ea024a2f43d842a63e",
-     "ordered": "85f28e3a2f026ad057652136a42e69e47951d74b983c987cf81d4156fee56bb3"
+     "ordered": "85f28e3a2f026ad057652136a42e69e47951d74b983c987cf81d4156fee56bb3",
+     "addedTokens": "00ab59f6485c63bb2c1c48d7cdb3d307dc24c3f08bb1bfa1d53e30f6c9e1ff98",
+     "tokens": "15397241"
+    }
+   ]
+  },
+  {
+   "symbol": "sBIG4",
+   "pool": "CBCC3AVXYQWSSKSUWNILCDAOOLNAUSPKB3SKLEKFMAJ4LOZBYABCIHPR",
+   "deployedAt": "2026-12-28T01:28:28.594Z",
+   "startedAt": {
+    "price": 99.99999996,
+    "active": -1
+   },
+   "config": {
+    "token_x": "CAGMWSFBDORYFG5PW5TN3N7DNH5NS3GQOI5F6HZUXBJNL4JHUWVAGK2T",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CB4W4K6E2TLNGWWASV3BWOKB2SIP4XNV4SK5KQ6N4KYBW724K2SJYPRY",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "1000000000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GDT3R7J3BBGPNBSPIQDJZ2YWTPGF4XGDN4R7GSWJVTKCR4QMGON3A4V3",
+     "at": "2026-12-28T01:29:06.858Z",
+     "usdc": "4950000000",
+     "added": "fc3910bd1305d1f8e401f4dde1a9ac5a12cbbdf02d362844f21d25305b3e8784",
+     "ordered": "5850133359e4d73e521c2e33ee0bf8feac5ccd6c1b899670894dcc724f6e02e8",
+     "addedTokens": "29bd663de8e94e7e28380b9d5de8691c2e397580f12e0d8e0e4318439af46774",
+     "tokens": "44865000"
+    }
+   ]
+  },
+  {
+   "symbol": "sSHOP3",
+   "pool": "CDXKLQYNA27NGOFU5RRD2ESV2M3BX35QOUXHRGR4GQTQOCEHHQTD2MMM",
+   "deployedAt": "2026-12-28T01:28:32.268Z",
+   "startedAt": {
+    "price": 99.99999999,
+    "active": -1
+   },
+   "config": {
+    "token_x": "CAVNETCEHK4ERYUEJVBLAPYRMRTRAKPJKNI3WPOUYUYD7Y5HYNHS3OJA",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CBLO6M2AJV35CICKOE3HKQGMDOKMASSMY7P6XZSV7BKCL2HOLZCUJNBQ",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "1000000000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GBQZEFTYBSEMMTBJKVADH3LIHJGW3XI5VWM6DOWOHKMC3FIIENUNS6HE",
+     "at": "2026-12-28T01:29:37.574Z",
+     "usdc": "4950000000",
+     "added": "4f6e7e3bb0629296dc58fd9920262efec21cab01e2cd3f5c8b10e8d62a2d53d2",
+     "ordered": "3c37bfcc6192777c1cd7f82f9d52a9819d6b06a15f6e46aabac1948f0b55a51d",
+     "addedTokens": "74c78cf68c3527648150bfe34cd17a55e859adee19bb9e3bf66eaaead584e507",
+     "tokens": "44865000"
+    }
+   ]
+  },
+  {
+   "symbol": "sADS3",
+   "pool": "CBWHLBRY7XBZ5OF5GUWFOZ4HGPV3VBMF2VPQ22FJJPPTI73UOQD2KGCF",
+   "deployedAt": "2026-12-28T01:28:38.419Z",
+   "startedAt": {
+    "price": 99.99999999,
+    "active": -1
+   },
+   "config": {
+    "token_x": "CDNXSDO7RWWWGVIVRC5NEMK7TKFKSSXKPXHDAYNPD36DYTRZG6ODIRZX",
+    "token_y": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "feed": "CB7WJBE2EHL6HABRCHLJDJV7JQGNQICXAWRMYBUA7VVJFHCOGAKJQ2N4",
+    "clock": "CDAQG5BOPRYSFGCHVZUGUQHRWN54YRTZHDNF26GTQGGSP5I527OTCPR6",
+    "bin_step_bps": 10,
+    "base_price": "1000000000",
+    "fee_bps": 10,
+    "closed_fee_bps": 30,
+    "band_bps": 200,
+    "capture_bps": 8000
+   },
+   "seeds": [
+    {
+     "account": "GDVH7PQHIXYPNXW4YOYEEBIK7BPKNCCNTP5X7F3Y7V5RYIEPSODZB4LI",
+     "at": "2026-12-28T01:29:57.577Z",
+     "usdc": "4950000000",
+     "added": "5c923cfa0ab71e777b86293b4bfa334ea82e7cd1c407de156ed3e014f4df115b",
+     "ordered": "ee6af76e2320bc5a75e631ee569461dfaffb9243bfd6a716c7a521c18789e6c7",
+     "addedTokens": "2a097f0a3b2a9e788be877f519a20e1a34967f336b267b7f3364b3f39dd5856a",
+     "tokens": "44865000"
     }
    ]
   }
