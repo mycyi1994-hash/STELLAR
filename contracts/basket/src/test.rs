@@ -254,6 +254,31 @@ fn a_mix_is_stocks_on_the_list_whose_shares_add_up() {
         set("Twice", vec![e, w.part(0, 5000), w.part(0, 5000)]),
         err(Error::InvalidParts)
     );
+    // One stock more than a mix may have, though each is listed and the shares add up.
+    let wide = world(13);
+    let parts = |n: usize| {
+        let each = WHOLE / n as u32;
+        Vec::from_iter(
+            &wide.env,
+            (0..n).map(|i| {
+                wide.part(
+                    i,
+                    if i == 0 {
+                        WHOLE - each * (n as u32 - 1)
+                    } else {
+                        each
+                    },
+                )
+            }),
+        )
+    };
+    let name = wide.name("Wide");
+    assert_eq!(
+        wide.basket.try_set(&wide.owner, &name, &parts(13)),
+        err(Error::InvalidParts)
+    );
+    wide.basket.set(&wide.owner, &name, &parts(12));
+    assert_eq!(wide.basket.mix(&wide.owner).unwrap().parts.len(), MAX_PARTS);
     // More stocks than there are vaults.
     assert_eq!(
         set(

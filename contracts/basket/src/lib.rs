@@ -38,8 +38,11 @@ use soroban_sdk::{
 pub const WHOLE: u32 = 10_000;
 /// The longest name, in bytes.
 pub const MAX_NAME: u32 = 32;
-/// The most vaults one deployment lists, so the most stocks in a mix.
-pub const MAX_VAULTS: u32 = 16;
+/// The most vaults one deployment lists. `cancel` asks each of them for the owner's order, so this
+/// is what one transaction can ask with room to spare.
+pub const MAX_VAULTS: u32 = 64;
+/// The most stocks in a mix: a buy or a sale is an order on each one's vault, all in one transaction.
+pub const MAX_PARTS: u32 = 12;
 /// A mix is of at least two stocks: one stock is that stock.
 pub const MIN_PARTS: u32 = 2;
 
@@ -54,7 +57,7 @@ pub enum Error {
     InvalidConfig = 201,
     /// The name is empty or longer than `MAX_NAME`.
     InvalidName = 202,
-    /// Fewer than `MIN_PARTS` stocks, a share of zero, a stock named twice, or shares that do not
+    /// Fewer than `MIN_PARTS` stocks or more than `MAX_PARTS`, a share of zero, a stock named twice, or shares that do not
     /// add up to `WHOLE`.
     InvalidParts = 203,
     /// A stock whose vault is not on this deployment's list.
@@ -192,7 +195,7 @@ fn check_name(env: &Env, name: &String) {
 
 fn check_parts(env: &Env, parts: &Vec<Part>) {
     let list = vaults(env);
-    if parts.len() < MIN_PARTS || parts.len() > list.len() {
+    if parts.len() < MIN_PARTS || parts.len() > MAX_PARTS {
         fail(env, Error::InvalidParts);
     }
     let mut sum: u32 = 0;
