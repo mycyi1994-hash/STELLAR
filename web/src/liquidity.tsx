@@ -284,7 +284,8 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
             <div><dt>USDC</dt><dd>{usd7(mineY)}</dd></div>
             <div><dt>{at.symbol}</dt><dd>{fmt(mineX, 7, 4)}</dd></div>
             <div><dt>Bins</dt><dd>{held.length}</dd></div>
-            {made !== null && <div><dt>Against holding</dt><dd className={made < 0n ? "down" : "up"}>{made < 0n ? "−" : "+"}{cents(made < 0n ? -made : made)}</dd></div>}
+            {/* under a cent either way is the bins' rounding, not something made or lost */}
+            {made !== null && (made >= 100_000n || made <= -100_000n) && <div><dt>Against holding</dt><dd className={made < 0n ? "down" : "up"}>{made < 0n ? "−" : "+"}{cents(made < 0n ? -made : made)}</dd></div>}
           </dl>
         </section>
       )}

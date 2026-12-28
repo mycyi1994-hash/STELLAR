@@ -643,7 +643,7 @@ test("a Stellar wallet (Freighter) connects through Stellar Wallets Kit, gets US
   await page.click(".lq-row .cta");
   if (!(await tooDear(page, page.locator(".toast", { hasText: "Added" }), "liquidity in twenty bins", 120_000))) {
     await expect(page.locator(".lq-mine > b")).toHaveText("$20.00", { timeout: 30_000 });
-    await expect(page.locator(".lq-parts dd").last()).toHaveText("20");
+    await expect(page.locator(".lq-parts div", { has: page.getByText("Bins", { exact: true }) }).locator("dd")).toHaveText("20");
     await expect(page.locator(".toast")).toHaveCount(0, { timeout: 30_000 });
     await page.click('.lq-tools .seg button:has-text("Remove")');
     await expect(page.locator(".lq-grid.still .usd .on").first()).toBeVisible();
