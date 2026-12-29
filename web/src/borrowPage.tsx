@@ -5,11 +5,11 @@ import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Check, LoaderCircle, Lock, Minus, Moon, Plus } from "lucide-react";
 import blend from "../../deployments/blend-testnet.json";
 import type { Account } from "./account";
-import { SAFE, type Stake, borrowAsks, limitOf, repayAsks, roomToFall, worthOf } from "./borrowDesk";
+import { SAFE, type Stake, borrowAsks, limitOf, repayAsks, roomToFall, unpriced, worthOf } from "./borrowDesk";
 import { C, Holdings, type Market, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chain";
 import { CASH } from "./lend";
-import { type Toast, gapLimit } from "./lib";
-import { isClosed, marketNotice, reopening } from "./marketStatus";
+import type { Toast } from "./lib";
+import { isClosed, reopening } from "./marketStatus";
 import type { BlendReserve } from "./portfolioModel";
 import { MAIN_KEY } from "./pools";
 import { PRODUCTS } from "./products";
@@ -57,7 +57,9 @@ async function readDesk(address: string | undefined): Promise<Desk> {
       key: t.key, token: t.token, cFactor: t.reserve.c_factor,
       wallet: (wallet?.result as bigint | undefined) ?? 0n,
       posted: own ? (held * (own.result as BlendReserve).data.b_rate) / R12 : 0n,
+      // Without the lender's price the vault's last one is shown, and counts for nothing.
       price: lender ?? (nav.result as { nav: bigint }).nav,
+      priced: lender !== undefined,
     };
   }));
   const supplied = (r.data.b_supply * r.data.b_rate) / R12, borrowed = (r.data.d_supply * r.data.d_rate) / R12;
@@ -115,12 +117,20 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
   const held = stakes.some((s) => s.wallet > 0n || s.posted > 0n);
   const posted = stakes.some((s) => s.posted > 0n);
 
-  const notice = m ? marketNotice(m, gapLimit()) : null;
+  // The pool prices everything posted and picked before it lends: one token without a price stops
+  // the loan, and a token of its own that has one borrows while another's is refused.
+  const blind = unpriced(stakes, picked);
+  // Nothing the account has is priced: the market is shut, or the guard refuses every one of them.
+  const dark = held && stakes.every((s) => s.priced === false || (s.wallet === 0n && s.posted === 0n));
   const opens = m && isClosed(m.nav) ? reopening(m.nav.next_open, now) : null;
+  const noPrice = !blind.length && !dark ? null
+    : opens ? `Opens ${opens}`
+    : blind.length === 1 ? `No ${TAKEN.find((t) => t.key === blind[0].key)!.name} price now`
+    : blind.length ? "Some have no price now" : "Waiting for a price";
   const error = !d ? "Reading…"
     : back ? (debt < CENT && !posted ? "Nothing to repay" : all ? (mine < debt ? "Not enough cash" : null) : v === 0n ? "Enter amount" : v > debt ? "More than you owe" : v > mine ? "Not enough cash" : null)
     : !held ? "No tokens to borrow against"
-    : m && !m.nav.live ? (opens ? `Opens ${opens}` : notice?.title ?? "Waiting for a price")
+    : noPrice ? noPrice
     : used > MOST_TOKENS ? `Pick ${MOST_TOKENS} tokens at most`
     : v === 0n ? "Enter amount" : v > (d.free) ? "More than the pool has" : v > most ? "Over the limit" : null;
 
@@ -155,7 +165,7 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
             <h2>{connecting || (me && (held || !d)) ? "Borrow against" : "What you can borrow against"}</h2>
             <ul>
               {/* Whose tokens they are decides their order: until that is read, the rows are only placeholders. */}
-              {connecting || (me && !d) ? TAKEN.map((t) => <li key={`wait ${t.key}`} aria-hidden><div><span className="sk" /></div></li>) : (list ?? TAKEN.map((t) => ({ key: t.key, token: t.token, wallet: 0n, posted: 0n, price: 0n, cFactor: 0 }))).map((s, row) => {
+              {connecting || (me && !d) ? TAKEN.map((t) => <li key={`wait ${t.key}`} aria-hidden><div><span className="sk" /></div></li>) : (list ?? TAKEN.map((t): Stake => ({ key: t.key, token: t.token, wallet: 0n, posted: 0n, price: 0n, cFactor: 0 }))).map((s, row) => {
                 const name = TAKEN.find((t) => t.key === s.key)!.name;
                 const has = s.wallet + s.posted;
                 const on = s.posted > 0n || (picked.has(s.key) && s.wallet > 0n);
@@ -165,7 +175,7 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
                     <span className="bw-ico">{s.key === MAIN_KEY ? <img alt="" width={36} height={36} src="./smag7.svg" /> : <Badge sym={s.key} size={36} />}</span>
                     <b>{name}</b>
                     <span>{me && held ? (has > 0n ? fmt(has, 7, 4) : "–") : ""}</span>
-                    <b>{!d ? <span className="sk" /> : me && held ? (has > 0n ? usd7(worthOf(s, has)) : "–") : `$${fmt(s.price, 8)}`}</b>
+                    <b>{!d ? <span className="sk" /> : me && held && has === 0n ? "–" : s.priced === false ? "No price now" : me && held ? usd7(worthOf(s, has)) : `$${fmt(s.price, 8)}`}</b>
                   </>
                 );
                 return (

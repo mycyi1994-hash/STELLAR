@@ -188,6 +188,10 @@ export type Loan = {
   /** What else is posted on the same pool, in dollars (7 decimals) at the pool's prices: a pool has
    *  one debt, backed by all of it. */
   others: bigint;
+  /** How many of those other tokens the pool has no price for now. They are not in `others` or in
+   *  `limit`, and the pool prices everything posted before it lends or gives collateral back: with
+   *  one of them it does neither while anything is owed. */
+  unpriced: number;
 };
 const pairs = (m: unknown): Map<number, bigint> => new Map((m as [number, bigint][]) ?? []);
 
@@ -210,6 +214,7 @@ export async function readLoan(addr: string, lend: Lend = MAIN_LEND): Promise<Lo
   let limit = price === null ? 0n : (((collateral * price) / P8) * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
   // Other tokens posted on the same pool back the same debt: each at the pool's own price and factor.
   let others = 0n;
+  let unpriced = 0;
   const rest = [...pairs(pos.collateral)].filter(([i, n]) => i !== lend.index && n > 0n);
   if (rest.length) {
     const list = await res<string[]>(pool.get_reserve_list());
@@ -220,13 +225,16 @@ export async function readLoan(addr: string, lend: Lend = MAIN_LEND): Promise<Lo
         res<Reserve>(pool.get_reserve({ asset })),
         res<{ price: bigint } | undefined>(feed.lastprice({ asset: { tag: "Stellar", values: [asset] } })),
       ]);
-      if (!p) return;
+      if (!p) {
+        unpriced += 1;
+        return;
+      }
       const value = (((n * r.data.b_rate) / R12) * p.price) / P8;
       others += value;
       limit += (value * BigInt(r.config.c_factor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
     }));
   }
-  return { collateral, debt, cash, price, limit, others };
+  return { collateral, debt, cash, price, limit, others, unpriced };
 }
 
 /* ---------- the market calendar, from the MarketClock contract ---------- */
@@ -480,13 +488,16 @@ const AUTO_ERRORS: Record<number, string> = {
   303: "There is no auto-buy to stop.",
   305: "The last buys are still being handed out. Try again in a minute.",
 };
+/** The pool asked its oracle for a price and got none: for the token borrowed against, or for another
+ *  one the account has posted. */
+const NO_LOAN_PRICE = "Blend has no live price for one of your tokens right now.";
 /** Blend pool errors (blend-contracts-v2 pool/src/errors.rs). */
 const BLEND_ERRORS: Record<number, string> = {
-  1205: "That is more than your sMAG7 can back.",
+  1205: "That is more than your tokens can back.",
   1206: "Blend is paused.",
   1207: "Blend has no more USDC to lend right now.",
-  1210: "Blend has no live sMAG7 price right now.",
-  1220: "Blend is full for sMAG7.",
+  1210: NO_LOAN_PRICE,
+  1220: "Blend is full for this token.",
 };
 
 const POOL_ERRORS: Record<number, string> = {
@@ -523,7 +534,7 @@ export function explainError(e: unknown): string {
   if (/Failed to fetch|NetworkError|Load failed|ERR_|timed? ?out|Network request failed|ECONN|socket/i.test(msg))
     return "Testnet unreachable.";
   // NavFeed answered "no price" (PriceGuard refused) and Blend stopped rather than guess.
-  if (msg.includes(BLEND.navfeed) || /UnreachableCodeReached/.test(msg)) return "Blend has no live sMAG7 price right now.";
+  if (msg.includes(BLEND.navfeed) || /UnreachableCodeReached/.test(msg)) return NO_LOAN_PRICE;
   return msg.split("\n")[0].slice(0, 160);
 }
 

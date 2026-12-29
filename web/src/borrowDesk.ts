@@ -2,8 +2,10 @@
 // what its requests are. Pure, so that the page and the tests share it.
 
 /** A token the pool takes: what the account has of it in the wallet and posted (7 decimals), its price
- * (8 decimals) and the part of its worth that counts (7 decimals: 0.5 is 5,000,000). */
-export type Stake = { key: string; token: string; wallet: bigint; posted: bigint; price: bigint; cFactor: number };
+ * (8 decimals) and the part of its worth that counts (7 decimals: 0.5 is 5,000,000). `priced` is false
+ * while the pool's oracle has no price for the token: `price` is then the vault's last one, for showing
+ * only. The token backs nothing, and the pool refuses a loan it is part of. */
+export type Stake = { key: string; token: string; wallet: bigint; posted: bigint; price: bigint; cFactor: number; priced?: boolean };
 export type Ask = { request_type: number; address: string; amount: bigint };
 
 const P8 = 100_000_000n;
@@ -13,9 +15,17 @@ export const SAFE = 0.9;
 
 export const worthOf = (s: Pick<Stake, "price">, amount: bigint) => (amount * s.price) / P8;
 
-/** The most that can be owed against what is posted and, of the tokens picked, what is in the wallet. */
+/** The most that can be owed against what is posted and, of the tokens picked, what is in the wallet.
+ * A token the pool has no price for counts for nothing. */
 export function limitOf(stakes: Stake[], picked: ReadonlySet<string>, lFactor: number): bigint {
-  return stakes.reduce((a, s) => a + (worthOf(s, s.posted + (picked.has(s.key) ? s.wallet : 0n)) * BigInt(s.cFactor) * BigInt(lFactor)) / (D7 * D7), 0n);
+  return stakes.reduce((a, s) => (s.priced === false ? a : a + (worthOf(s, s.posted + (picked.has(s.key) ? s.wallet : 0n)) * BigInt(s.cFactor) * BigInt(lFactor)) / (D7 * D7)), 0n);
+}
+
+/** The tokens of a loan that the pool has no price for now: what is posted and, of the tokens picked,
+ * what is in the wallet. The pool prices all of an account's collateral before it lends, so while
+ * there is one it refuses the loan, whatever the others are worth. */
+export function unpriced(stakes: Stake[], picked: ReadonlySet<string>): Stake[] {
+  return stakes.filter((s) => s.priced === false && (s.posted > 0n || (picked.has(s.key) && s.wallet > 0n)));
 }
 
 /** How far the tokens can fall before the loan can be sold off, 0 to 1; null while nothing is owed. */

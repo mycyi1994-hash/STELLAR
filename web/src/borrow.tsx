@@ -6,7 +6,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { ChevronDown, ExternalLink, FingerprintPattern, Landmark, LoaderCircle, ShieldOff, Undo2 } from "lucide-react";
 import type { Account } from "./account";
 import { BLEND, Holdings, type Lend, Loan, MAIN_LEND, contractUrl, explainError, fmt, reader, txUrl, usd7 } from "./chain";
-import { BlendReserve, aprText, borrowApr, repayPlan } from "./portfolioModel";
+import { BlendReserve, aprText, borrowApr, pricedWhole, repayPlan } from "./portfolioModel";
 import ERRORS from "./guardErrors";
 import type { Toast } from "./lib";
 import { newerPrices, withPrices } from "./signed";
@@ -120,15 +120,17 @@ export function Borrow(p: {
   const posted = onBlend(loan, nav);
 
   const live = loan.price !== null;
+  // Every token posted for the loan has a price, not this one alone: the pool asks for all of them.
+  const whole = pricedWhole(loan);
   const price = loan.price ?? nav;
   const postedValue = (loan.collateral * price) / P8;
   // Everything that backs the loan: this token, posted and still in the wallet, and what else is posted on the pool.
   const mineValue = ((loan.collateral + h.shares) * price) / P8;
   const allValue = mineValue + loan.others;
   const borrowNow = (allValue * TARGET_BPS) / 10_000n - loan.debt;
-  const canBorrow = !closing && live && borrowNow >= D7;
+  const canBorrow = !closing && whole && borrowNow >= D7;
   // The limit counts every sMAG7 you have, because the borrow button posts what is still in the wallet.
-  const max = (live ? loan.limit : 0n) + (((h.shares * price) / P8) * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
+  const max = (whole ? loan.limit : 0n) + (((h.shares * price) / P8) * BigInt(lend.cFactor) * BigInt(lend.lFactor)) / 100_000_000_000_000n;
   const topUp = !closing && posted && h.shares > 0n;
   const used = max > 0n ? Math.min(1, Number((loan.debt * 1000n) / max) / 1000) : 0;
 
@@ -158,7 +160,7 @@ export function Borrow(p: {
   };
 
   const repay = () => {
-    const { pay, take } = repayPlan(loan, price, live);
+    const { pay, take } = repayPlan(loan, price, whole);
     const reqs = [];
     if (pay > 0n) reqs.push(ask(5, dollar, pay));
     if (take > 0n) reqs.push(ask(3, lend.token, take));
@@ -180,10 +182,10 @@ export function Borrow(p: {
       </a>
     </div>
   );
-  const paused = !live && (
+  const paused = !whole && (
     <p className="borrow-paused" role="status">
       <ShieldOff size={18} aria-hidden />
-      <span>{guard.code ? guard.detail || guard.title : `No ${sym} price now`}</span>
+      <span>{live ? "Another token you posted on this pool has no price now" : guard.code ? guard.detail || guard.title : `No ${sym} price now`}</span>
     </p>
   );
 
@@ -228,18 +230,18 @@ export function Borrow(p: {
       {/* How much of the limit is borrowed, as a half ring; the limit and the rate beside it. With no
           price now the limit is not known, and the ring says so by standing empty. */}
       <div className="loan-fig">
-        <div className={`loan-gauge${used > 0.9 ? " hot" : ""}${live ? "" : " off"}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={live ? pct : undefined}
-          aria-label={live ? `${pct}% of the borrow limit used` : "The borrow limit is not known while there is no price"}>
+        <div className={`loan-gauge${used > 0.9 ? " hot" : ""}${whole ? "" : " off"}`} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={whole ? pct : undefined}
+          aria-label={whole ? `${pct}% of the borrow limit used` : "The borrow limit is not known while there is no price"}>
           <svg viewBox="0 0 200 110" aria-hidden>
             <path className="lg-track" d="M18,100 A82,82 0 0 1 182,100" pathLength={100} />
-            {live && pct > 0 && <path className="lg-fill" d="M18,100 A82,82 0 0 1 182,100" pathLength={100} strokeDasharray={`${Math.max(2, pct)} 100`} />}
+            {whole && pct > 0 && <path className="lg-fill" d="M18,100 A82,82 0 0 1 182,100" pathLength={100} strokeDasharray={`${Math.max(2, pct)} 100`} />}
           </svg>
-          <b className="lg-num">{live ? `${pct}%` : "—"}</b>
+          <b className="lg-num">{whole ? `${pct}%` : "—"}</b>
         </div>
         <dl className="borrow-nums">
           <div>
             <dt>Limit</dt>
-            <dd>{live ? usd7(max) : "—"}</dd>
+            <dd>{whole ? usd7(max) : "—"}</dd>
           </div>
           <div>
             <dt>Interest</dt>

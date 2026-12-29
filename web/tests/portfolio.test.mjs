@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { aprText, borrowApr, rateAt, used, bundle, byDay, nyClock, nyDay, parseShape, pctOf, pnl, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
+import { aprText, borrowApr, rateAt, used, bundle, byDay, nyClock, nyDay, parseShape, pctOf, pnl, pricedWhole, repayPlan, tenths, trades, worth, NEW_SHAPE } from "../src/portfolioModel.ts";
 
 const D = 10_000_000n;
 const NAV = 10_000_000_000n; // $100.00, 8 decimals
@@ -189,6 +189,19 @@ test("a repay clears the debt whenever it lands, or clearly does not", () => {
   assert.ok(((collateral - half.take) * price) / 100_000_000n >= 2n * (debt - half.pay));
   // No debt, no cash: only the collateral comes home.
   assert.deepEqual(repayPlan({ debt: 0n, cash: 0n, collateral }, price, true), { pay: 0n, take: collateral });
+});
+
+test("a loan can grow only while the pool has a price for everything posted", () => {
+  const price = 9_985_000_000n;
+  assert.equal(pricedWhole({ price, unpriced: 0 }), true);
+  // This token has no price.
+  assert.equal(pricedWhole({ price: null, unpriced: 0 }), false);
+  // This one has, and another token posted with it has none: the pool refuses just the same.
+  assert.equal(pricedWhole({ price, unpriced: 1 }), false);
+  // Then a part repayment leaves the collateral where it is, as with no price at all.
+  const debt = 99_400_871n, collateral = 2_500_000n;
+  const loan = { debt, cash: debt / 2n, collateral, price, unpriced: 1 };
+  assert.deepEqual(repayPlan(loan, price, pricedWhole(loan)), { pay: debt / 2n, take: 0n });
 });
 
 test("orders placed together on several tokens read as one row: a basket of one's own", () => {

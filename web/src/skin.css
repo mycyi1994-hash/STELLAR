@@ -359,7 +359,7 @@
 .app .bw-list li > button { cursor: pointer; }
 .app .bw-list b { font-weight: 700; }
 .app .bw-list li > * > span:nth-last-child(2) { margin-left: auto; }
-.app .bw-list li > * > b:last-child { min-width: 96px; text-align: right; }
+.app .bw-list li > * > b:last-child { min-width: 96px; text-align: right; white-space: nowrap; }
 .app .bw-list li.none { opacity: .45; }
 .app .bw-tick { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; box-shadow: inset 0 0 0 1.5px var(--hair); }
 .app .bw-tick.on { background: var(--text); box-shadow: none; color: var(--panel); }

@@ -138,6 +138,11 @@ export function worth(h: Holdings, loan: Loan | null, nav: bigint, products = 0n
  * fails. So either pay enough to clear the debt whenever it lands (Blend refunds the excess), or
  * clearly less than all of it, which leaves a sliver of debt and of sMAG7 behind.
  */
+/** Whether the pool can price everything behind a loan now: this token and whatever else is posted
+ * with it. It prices all of it before it lends or gives collateral back, so one token without a price
+ * stops both. */
+export const pricedWhole = (loan: { price: bigint | null; unpriced: number }): boolean => loan.price !== null && loan.unpriced === 0;
+
 export function repayPlan(loan: { debt: bigint; cash: bigint; collateral: bigint }, price: bigint, live: boolean) {
   const soon = loan.debt > 0n ? loan.debt + loan.debt / 1000n + 1n : 0n;
   if (loan.cash >= soon) return { pay: soon, take: loan.collateral };

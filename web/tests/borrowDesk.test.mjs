@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { borrowAsks, limitOf, repayAsks, roomToFall, worthOf } from "../src/borrowDesk.ts";
+import { borrowAsks, limitOf, repayAsks, roomToFall, unpriced, worthOf } from "../src/borrowDesk.ts";
 
 const D = 10_000_000n;
 const nvda = { key: "NVDA", token: "CNVDA", wallet: 2n * D, posted: 0n, price: 100n * 100_000_000n, cFactor: 5_000_000 };
@@ -13,6 +13,27 @@ test("the limit counts what is posted, and what is in the wallet only of the tok
   assert.equal(limitOf([nvda, mag], new Set(["NVDA"]), L), 2_375_000_000n); // $500 x 0.475
   assert.equal(limitOf([nvda, mag], new Set(["NVDA", "MAG7"]), L), 2_850_000_000n);
   assert.equal(limitOf([], new Set(["NVDA"]), L), 0n);
+});
+
+test("a token the pool has no price for backs nothing, and stops the loan it is part of", () => {
+  // The vault's last price is still there to show; the pool's oracle has none.
+  const dark = { ...nvda, priced: false };
+  const lit = { ...mag, priced: true };
+  // In the wallet and not picked: it is not part of the loan, and the rest borrows.
+  assert.deepEqual(unpriced([dark, lit], new Set(["MAG7"])), []);
+  assert.equal(limitOf([dark, lit], new Set(["MAG7"]), L), 1_900_000_000n); // $400 x 0.475
+  // Picked: the pool would be asked to price it, and refuses the whole loan.
+  assert.deepEqual(unpriced([dark, lit], new Set(["NVDA", "MAG7"])).map((s) => s.key), ["NVDA"]);
+  assert.equal(limitOf([dark, lit], new Set(["NVDA", "MAG7"]), L), 1_900_000_000n);
+  // Posted already: it stops the loan whatever is picked.
+  assert.deepEqual(unpriced([{ ...dark, wallet: 0n, posted: 1n * D }, lit], new Set()).map((s) => s.key), ["NVDA"]);
+  // Picked with nothing of it in the wallet: nothing would be posted, so nothing is asked.
+  assert.deepEqual(unpriced([{ ...dark, wallet: 0n }, lit], new Set(["NVDA"])), []);
+  // A token whose price was never read as missing counts as before.
+  assert.deepEqual(unpriced([nvda, mag], new Set(["NVDA", "MAG7"])), []);
+  // The other way round: the index has no price, and a stock of its own that has one still borrows.
+  assert.deepEqual(unpriced([{ ...mag, posted: 0n, priced: false }, { ...nvda, priced: true }], new Set(["NVDA"])), []);
+  assert.equal(limitOf([{ ...mag, posted: 0n, priced: false }, { ...nvda, priced: true }], new Set(["NVDA"]), L), 950_000_000n); // $200 x 0.475
 });
 
 test("how far the tokens can fall before the loan is sold off", () => {
