@@ -131,10 +131,24 @@ async function loans(d) {
   writeFileSync(new URL("../deployments/moments-testnet.json", import.meta.url), JSON.stringify(record, null, 2) + "\n");
 }
 
+/** The network could not be reached at all, as opposed to an answer from it that says no. */
+export const unreachable = (e) =>
+  (e?.isAxiosError === true && !e.response) ||
+  /ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|fetch failed|socket hang up|tunnel|network error/i.test(`${e?.code ?? ""} ${e?.cause?.code ?? ""} ${e?.message ?? e}`);
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const d = deployment();
-  if (process.argv.includes("--loan")) await loans(d);
-  else
-    for (const m of await play(d))
-      console.log(`${utc(m.at)}  ${m.symbol} ${m.moment.padEnd(8)} Chainlink signed ${usd(m.signed)}, Binance ${usd(m.witness)}  ->  ${m.reason ? `refused, #${m.reason}: ${explainCode(m.reason)}` : `priced at ${usd(m.price)}`}`);
+  try {
+    if (process.argv.includes("--loan")) await loans(d);
+    else
+      for (const m of await play(d))
+        console.log(`${utc(m.at)}  ${m.symbol} ${m.moment.padEnd(8)} Chainlink signed ${usd(m.signed)}, Binance ${usd(m.witness)}  ->  ${m.reason ? `refused, #${m.reason}: ${explainCode(m.reason)}` : `priced at ${usd(m.price)}`}`);
+  } catch (e) {
+    if (!unreachable(e)) throw e;
+    // Every moment is judged by the contract on testnet, so without testnet there is nothing to show.
+    console.error(`Stellar testnet could not be reached from here (${d.rpcUrl}), so no moment was judged.`);
+    console.error("Without a network: `cargo test -p orbit7-replay -p orbit7-guard` runs the same contracts over the recorded");
+    console.error("reports and 745 recorded minutes, and `npm run test:js` the same rule in TypeScript.");
+    process.exit(1);
+  }
 }
