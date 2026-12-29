@@ -27,7 +27,8 @@ const CHANGES = /^(set_|add_|remove_|update_|upgrade|pause|unpause|propose_|acce
  * reserves: [{ token, name, decimals, price, time, functions, guarded, listed?, ratio?, collateral? }]
  *           guarded: its price comes from the guard; collateral: what the pool was told of it;
  *           listed: NavFeed's entry for the token; ratio: shares a token, 7 decimals, as its contract reports
- * guard:    { reason, state, nextOpen, strict, coins } or null; coins: it prices coins, at every hour
+ * guard:    { reason, state, regular, nextOpen, strict, coins } or null; state: 0 while the market is open;
+ *           regular: it is between 09:30 and 16:00 New York; coins: it prices coins, at every hour
  */
 export function judge({ oracle, reserves, guard, now }) {
   const out = [];
@@ -41,11 +42,16 @@ export function judge({ oracle, reserves, guard, now }) {
   if (levers.length) say("note", `the oracle can be changed after the pool is made: ${levers.join(", ")}. Find out who holds that`);
   else say("ok", "the oracle has no function that changes it");
 
+  // A guard refuses on purpose while its market is shut. In open hours the same silence may be a source
+  // that stopped, and a pool should not be made on an oracle that has not answered once.
+  const shut = !!guard && (guard.state !== 0 || (guard.strict && !guard.regular));
   for (const r of reserves) {
     const name = `${r.name} (${short(r.token)})`;
-    if (r.price === null && r.guarded && guard?.reason) {
+    if (r.price === null && r.guarded && guard?.reason && shut) {
       const opens = guard.nextOpen > now ? `. Opens ${nyTime(guard.nextOpen)}` : "";
       say("note", `${name}: no price now, on purpose: #${guard.reason}, ${explainCode(guard.reason)}${opens}`);
+    } else if (r.price === null && r.guarded && guard?.reason && (!r.listed || r.ratio === undefined || within(r))) {
+      say("STOP", `${name}: no price now, although the market is open: #${guard.reason}, ${explainCode(guard.reason)} Ask again before the pool is made. If it lasts, a source has stopped or the stock trades too little`);
     } else if (r.price === null && r.listed && r.ratio !== undefined && !within(r)) {
       say("STOP", `${name}: no price, because its contract reports ${Number(r.ratio) / 1e7} shares a token and the oracle takes ${Number(r.listed.min) / 1e7} to ${Number(r.listed.max) / 1e7}. A split that only one side has counted looks like this`);
     } else if (r.price === null) {
@@ -149,9 +155,10 @@ export async function look(d, { pool, oracle, tokens }) {
     const g = await client(d, id);
     // A basket's token is priced through its vault, from some of the seven.
     const named = [...listing.values()].flatMap((x) => (x.stock ? [String(x.stock.ticker)] : []));
-    const v = await read(g.verdict({ assets: named.length ? named : Object.keys(WORST_NIGHT) }));
+    const basket = [...listing.values()].some((x) => x.guard && !x.stock);
+    const v = await read(g.verdict({ assets: basket || !named.length ? Object.keys(WORST_NIGHT) : named }));
     const cfg = await read(g.config());
-    guard = { id, reason: Number(v.reason), state: Number(v.market.state), nextOpen: Number(v.market.next_open), strict: cfg.witness_alone === false, coins: named.length > 0 && !named.some((t) => t in WORST_NIGHT) };
+    guard = { id, reason: Number(v.reason), state: Number(v.market.state), regular: Number(v.market.regular_open) > 0, nextOpen: Number(v.market.next_open), strict: cfg.witness_alone === false, coins: named.length > 0 && !named.some((t) => t in WORST_NIGHT) };
   }
   return { oracle: { id: oracle, sep40, functions: has, decimals }, reserves, guard, now: Math.floor(Date.now() / 1000) };
 }

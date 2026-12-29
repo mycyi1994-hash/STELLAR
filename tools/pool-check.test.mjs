@@ -4,7 +4,7 @@ import { judge } from "./pool-check.mjs";
 
 const now = 1_798_470_000;
 const oracle = { sep40: true, functions: ["lastprice", "decimals", "stocks"], decimals: 8 };
-const guard = { reason: 0, state: 0, nextOpen: 0, strict: true, coins: false };
+const guard = { reason: 0, state: 0, regular: true, nextOpen: 0, strict: true, coins: false };
 const stock = (more = {}) => ({ token: "CART".padEnd(56, "A"), name: "sharesX", decimals: 7, price: 342.28, time: now - 20, functions: ["balance"], guarded: true, listed: { ticker: "AAPL", shares: "One", unit: "Token" }, collateral: { decimals: 7, lends: 47.5 }, ...more });
 const usdc = { token: "CAQC".padEnd(56, "A"), name: "USDC", decimals: 7, price: 1, time: now, functions: ["balance"], guarded: false };
 const stops = (x) => judge({ oracle, guard, now, ...x }).filter(([s]) => s === "STOP").map(([, t]) => t);
@@ -26,6 +26,14 @@ test("no price while the guard refuses is said to be on purpose, and does not st
   assert.ok(said.some(([s, t]) => s === "note" && /on purpose: #4/.test(t)));
   // The dollar is not the guard's to price: without one, the pool cannot work.
   assert.equal(stops({ guard: shut, reserves: [stock({ price: null }), { ...usdc, price: null }] }).length, 1);
+});
+
+test("no price while the market is open stops the pool: nothing says the oracle works", () => {
+  const dead = (more) => stops({ guard: { ...guard, reason: 5, ...more }, reserves: [stock({ price: null }), usdc] });
+  assert.match(dead({})[0], /although the market is open: #5/);
+  assert.equal(dead({ strict: false, regular: false }).length, 1);
+  // Outside 09:30 to 16:00 the strict guard is meant to be silent.
+  assert.deepEqual(dead({ regular: false }), []);
 });
 
 test("a token that counts in shares must be listed as one, and a split only it has counted is named", () => {
