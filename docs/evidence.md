@@ -74,7 +74,7 @@ Another lends against XLM at the price Chainlink, RedStone and Reflector agree o
 
 ## The posters, from the chain's own history
 
-`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-29 04:03 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): all seven stocks had enough fresh prices for the guard in 100% of the 1,380 open minutes of regular hours, and in 92.2% of the 3,627 others. The posters did not stop in either: the longest wait for a confirmation of the Coinbase feed was 4 min 32 s. But Binance's price counts only for a stock that traded $250 there in the hour, and late at night one often did not: Microsoft, that night, for over 90 minutes. The app shows the same count under Prices, [Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/record), refreshed every hour.
+`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-29 08:22 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): all seven stocks had enough fresh prices for the guard in 100% of the 1,380 open minutes of regular hours, and in 87.9% of the 3,886 others. The posters did not stop in either: the longest wait for a confirmation of the Coinbase feed was 4 min 32 s. But Binance's price counts only for a stock that traded $250 there in the hour, and late at night one often did not: in the night to 29 December that lasted 2 h 28 min at a stretch. The app shows the same count under Prices, [Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/record), refreshed every hour.
 
 ## The live contracts
 

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-29T05:51:54.000Z",
+ "generated": "2026-12-29T08:22:50.000Z",
  "from": "2026-12-22T09:36:37.000Z",
  "deployment": "2026-12-22T09:31:54.056Z",
  "max_age_s": 300,
@@ -12,16 +12,16 @@
  "sources": {
   "primary": {
    "contract": "CC5AYBDR4CIMDV6RXNJ4EXWYOHC34KQ3MDXFKSZV4TOJP4DNZPXVB6QL",
-   "confirmations": 9245,
+   "confirmations": 9488,
    "not_applied": 0,
-   "open_minutes": 5115,
+   "open_minutes": 5266,
    "fresh_pct": 100,
    "longest_wait_s": 272,
    "longest_wait_until": "2026-12-23T13:25:00.000Z"
   },
   "check": {
    "contract": "CA6Q3L67AQIRDOSFO7JRCLZRINUCEDUDSDB5DK4F3JI63AJVJ45BZD3V",
-   "confirmations": 9539,
+   "confirmations": 9793,
    "not_applied": 0,
    "open_minutes": 1380,
    "fresh_pct": 100,
@@ -30,24 +30,24 @@
   },
   "witness": {
    "contract": "CAUYPXYOARGXFDTENZASVOVL2CZPBB773YMBBYTFTSL67I2AUQ26DQYD",
-   "confirmations": 8982,
+   "confirmations": 9180,
    "not_applied": 0,
-   "open_minutes": 5115,
-   "fresh_pct": 91.046,
+   "open_minutes": 5266,
+   "fresh_pct": 89.081,
    "longest_wait_s": 8904,
    "longest_wait_until": "2026-12-29T04:58:00.000Z"
   }
  },
  "enough_for_a_price": {
-  "open_minutes": 5115,
-  "pct": 93.099,
+  "open_minutes": 5266,
+  "pct": 91.075,
   "regular_hours": {
    "open_minutes": 1380,
    "pct": 100
   },
   "other_hours": {
-   "open_minutes": 3735,
-   "pct": 90.549
+   "open_minutes": 3886,
+   "pct": 87.905
   }
  },
  "hours": {
@@ -217,7 +217,10 @@
    58,
    0,
    1,
-   71
+   66,
+   11,
+   8,
+   82
   ]
  }
 }
