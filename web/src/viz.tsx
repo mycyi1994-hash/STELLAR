@@ -62,6 +62,18 @@ export const tint = (sym: string) => (sym === "AAPL" ? "var(--text)" : BRAND[sym
 /** What a stock or a coin looks like as a liquid. Apple's mark has no colour of its own. */
 export const fluid = (sym: string, dark: boolean) => (sym === "AAPL" ? (dark ? "#4a4f5b" : "#1e2025") : deep(BRAND[sym] ?? "#8a8f9c"));
 
+/** The colours a token's blocks are drawn in, from the price out: a stock's own, where a mark of
+ *  several colours gives them all but the dollar's blue; a basket's are its stocks'. */
+const INKS: Record<string, string[]> = { MAG7: ["#f4c62e", "#d39406"], GOOGL: ["#ea4335", "#fbbc05", "#34a853"], MSFT: ["#f25022", "#ffb900", "#7fba00"], NVDA: ["#76b900", "#4f8000"], META: ["#a24bff", "#5b3df5"] };
+const inks = (sym: string): string[] => INKS[sym] ?? anyBasket(sym)?.components.map(tint) ?? [tint(sym)];
+/** One of them, `t` of the way out from the price, 0 to 1. */
+export const inkAt = (sym: string, t: number): string => {
+  const all = inks(sym), at = Math.max(0, Math.min(1, t)) * (all.length - 1), i = Math.min(all.length - 2, Math.floor(at));
+  return all.length < 2 ? all[0] : `color-mix(in oklab, ${all[i + 1]} ${Math.round((at - i) * 100)}%, ${all[i]})`;
+};
+/** All of them, side by side. */
+export const inkBand = (sym: string): string => { const all = inks(sym); return `linear-gradient(90deg, ${(all.length < 2 ? [all[0], all[0]] : all).join(", ")})`; };
+
 /** What a basket holds, as one bar: a piece per stock, as wide as its share. */
 export function Mix({ parts }: { parts: { symbol: string; weight_bps: number }[] }) {
   return (
@@ -374,7 +386,9 @@ export function Chart(p: {
 /** A sparkline. Given `pts` with times and `sessions`, x is trading time like the price chart, a
  *  dotted line marks the first value (so the end reads above or below it, as the change does), and
  *  with `hold` the live price is joined by a dashed stub instead of a jump in the line. */
-export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30 }: { values?: number[]; pts?: Pt[]; sessions?: Span[]; hold?: Hold | null; up: boolean; w?: number; h?: number }) {
+export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30, area = false }: { values?: number[]; pts?: Pt[]; sessions?: Span[]; hold?: Hold | null; up: boolean; w?: number; h?: number;
+  /** Filled down to the foot. */
+  area?: boolean }) {
   const vals = pts ? pts.map((q) => q.v) : values ?? [];
   if (vals.length < 2) return <span className="spark" style={{ width: w, height: h }} />;
   let lo = Infinity;
@@ -409,6 +423,7 @@ export function Spark({ values, pts, sessions, hold, up, w = 76, h = 30 }: { val
   const live = pts[pts.length - 1];
   return (
     <svg className="spark" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" width="100%" height={h} aria-hidden>
+      {area && <polygon className="spark-area" points={`0,${h} ${out.join(" ")} ${sc.x(end.t).toFixed(1)},${h}`} fill={stroke} fillOpacity={0.14} />}
       <line className="spark-base" x1={0} x2={w} y1={y(vals[0])} y2={y(vals[0])} vectorEffect="non-scaling-stroke" />
       <polyline points={out.join(" ")} {...common} />
       {tail > 0 && <polyline className="spark-hold" points={`${(w - tail).toFixed(1)},${y(end.v)} ${w},${y(live.v)}`} {...common} />}

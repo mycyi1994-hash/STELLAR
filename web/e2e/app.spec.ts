@@ -316,6 +316,8 @@ test("every tab renders from the contracts", async ({ page }) => {
   const tokens = 1 + products.products.length + demo.tokens.length + coins.tokens.length;
   await expect(page.locator(".at-group h2")).toHaveText(["Baskets", "Stocks", "Coins"]);
   await expect(page.locator(".at-tile")).toHaveCount(36);
+  // Three stand over the rest as cards, the coins among them, each with its price.
+  await expect(page.locator(".at-big strong")).toHaveText(Array(3).fill(/^\$\d+\.\d\d$/), { timeout: 60_000 });
   await page.click('.at-head .seg button:has-text("Coins")');
   await expect(page).toHaveURL(/#market\/ALL\/coins$/);
   await expect(page.locator(".at-tile")).toHaveCount(coins.tokens.filter((t) => t.components.length === 1).length);
@@ -330,6 +332,11 @@ test("every tab renders from the contracts", async ({ page }) => {
     every += await page.locator(".at-tile").count();
   }
   expect(every).toBe(tokens);
+  // The same tokens as a map: a cell for each stock and coin, by what it did over the week.
+  await page.click('.at-head .seg button:has-text("All")');
+  await page.click('.at-view button[aria-label="Map of the week"]');
+  await expect(page.locator(".ht button").first()).toBeVisible({ timeout: 30_000 });
+  await page.click('.at-view button[aria-label="Cards"]');
   await page.fill('input[aria-label="Search tokens"]', "palantir");
   // The stock, and the baskets that hold it.
   await expect(page.locator(".at-tile .at-who b")).toHaveText(["AI 8", "Data 3", "Palantir"]);
@@ -388,6 +395,9 @@ test("every tab renders from the contracts", async ({ page }) => {
   await tab(page, "Prices");
   await expect(page.locator(".gaps.prices .gap-row")).toHaveCount(7);
   await expect(page.locator(".gaps.prices .gap-row > span").nth(0)).toHaveText(/^\$\d/, { timeout: 30_000 });
+  // The two prices of each stock are drawn on one line, and the day's hours as a dial.
+  await expect(page.locator(".gaps.prices .gap-row .pr")).toHaveCount(7);
+  await expect(page.locator(".dd")).toHaveAttribute("aria-label", /^\d\d:\d\d in New York: \w+/);
   // The table names the two sources the guard compared. Binance agrees off-hours; in regular hours
   // it is Arbitrum, or Coinbase when Arbitrum's price is the one in use.
   await expect(page.locator(".gap-labels span")).toHaveText(["Stock", /^(Coinbase|Arbitrum|Binance)$/, /^(Binance|Arbitrum|Coinbase)$/, "Gap"], { timeout: 30_000 });
@@ -1027,10 +1037,10 @@ test("home page: a price lenders can trust, a real incident refused, and the way
   // The front page has no badge over its headline, no tags or captions in its card, no note under the replay.
   await expect(page.locator(":is(.hero-tag, .hi-tag, .hi-stocks, .stage-top, .rp-line, .rp-steps small, .code figcaption:not(:empty) > :not(button))")).toHaveCount(0);
   // Its headings say what each part is, in plain words: the refusal first, the app that runs on the price
-  // after the contract. The card is itself a way in and carries no button; the action is said once, in
-  // the first screen, and not again at the foot of the page.
-  await expect(page.locator(".home h2")).toHaveText(["A wrong price, refused", "How a price is checked", "Use it in your contract", "An app on that price", "Questions"]);
-  await expect(page.locator(":is(.hi .home-cta, .home-final)")).toHaveCount(0);
+  // after the contract, and one way in at the foot. The card is itself a way in and carries no button.
+  await expect(page.locator(".home h2")).toHaveText(["A wrong price, refused", "How a price is checked", "Use it in your contract", "An app on that price", "Pick a basket", "Questions", "Start with 1,000 test USDC"]);
+  await expect(page.locator(".hi .home-cta")).toHaveCount(0);
+  await expect(page.locator(".home main .home-cta")).toHaveCount(2);
   // The wrong price of 20 October, asked of the contract on testnet.
   const replay = page.locator(".rp");
   await expect(replay.locator(".rp-verdict b")).toHaveText("Refused", { timeout: 60_000 });

@@ -3,6 +3,7 @@
 .code figcaption { position: absolute; top: 6px; right: 6px; display: flex; }
 .code pre { margin: 0; padding: 18px; overflow-x: auto; color: var(--text); font: 500 13.5px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; tab-size: 4; }
 .code pre code { padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; }
-.code-note { color: var(--muted); }
+.code { --ck-key: #7a35d8; --ck-type: #1a5fd0; --ck-call: #a8420a; --ck-str: #0a7350; --ck-num: #a3245f; } :root[data-theme="dark"] .code { --ck-key: #c7a6ff; --ck-type: #8fb8ff; --ck-call: #ffb37d; --ck-str: #74dfb0; --ck-num: #ff9cc2; }
+.ck-note { color: var(--muted); } .ck-key { color: var(--ck-key); font-weight: 600; } .ck-type { color: var(--ck-type); } .ck-call { color: var(--ck-call); } .ck-str { color: var(--ck-str); } .ck-num { color: var(--ck-num); } .ck-attr { color: var(--ck-num); }
 @media (max-width: 700px) { .code pre { padding: 52px 14px 14px; } }
 @media (max-width: 520px) { .code pre { font-size: 12px; } }

@@ -62,6 +62,9 @@ export const OFFERED: Product[] = (() => {
 })();
 /** Where an asset trades on Binance: a coin in its own pair, a stock as its token. */
 export const marketOf = (symbol: string): string => (isCoin(symbol) ? `${symbol}USDT` : `${symbol}BUSDT`);
+const withSymbol = new Map([...PRODUCTS, ...DEMO].map((p) => [p.symbol, p]));
+/** The product a token's symbol names; the index is none. */
+export const ofSymbol = (symbol: string): Product | undefined => withSymbol.get(symbol);
 /** A basket by its page's key, the demo's included: what its mark is drawn from. */
 const withStocks = new Map([...BASKETS, ...DEMO.filter((p) => p.components.length > 1)].map((p) => [p.key, p]));
 export const anyBasket = (key: string): Product | undefined => withStocks.get(key);

@@ -6,6 +6,7 @@ import data from "../../replays/moments.json";
 import { C, contractUrl } from "./units";
 import SIGNED from "./signedErrors";
 import { altered, signedPrice, type Incident, type SignedReport } from "./replayModel";
+import { Stamps } from "./priceArt";
 import "./replay.css";
 
 const event = (data.events as unknown as Incident[])[0];
@@ -43,6 +44,8 @@ export default function Forge() {
   const answer = reply && typeof reply === "object" ? reply : null;
   return (
     <div className="fg">
+      <Stamps n={report.signatures.length} state={reply === "asking" ? "asking" : answer ? (answer.ok ? "yes" : "no") : "idle"} />
+      <div className="fg-do">
       <div className="fg-report">
         <FileSignature size={22} />
         <span><b>{event.symbol} ${real.toFixed(2)}</b></span>
@@ -61,6 +64,7 @@ export default function Forge() {
           {answer && <small>{answer.why}</small>}
         </span>
         <a className="fg-link" href={contractUrl(C.primaryFeed)} target="_blank" rel="noreferrer" aria-label="The contract on Stellar Expert"><ArrowUpRight size={16} /></a>
+      </div>
       </div>
     </div>
   );

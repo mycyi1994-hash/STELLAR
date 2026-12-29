@@ -2,6 +2,7 @@
 // arrows walk the list under it, Enter puts the marked one in or takes it out, Escape clears.
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Plus, Search, X } from "lucide-react";
+import { Drawing } from "./drawings";
 import { toggle } from "./draft";
 import { THEMES, entry, search } from "./find";
 import { MOST } from "./mix";
@@ -84,7 +85,7 @@ export function Picker({ offered, nameOf, chosen, busy, phone, finding, setFindi
             </button>
           );
         })}
-        {!rows.length && <div className="mb-none" role="status"><Search size={30} aria-hidden /><b>No match for “{text.trim()}”</b><button className="mk-tool" onClick={() => { setText(""); field.current?.focus(); }}>Show all</button></div>}
+        {!rows.length && <div className="mb-none" role="status"><Drawing kind="none" /><b>No match for “{text.trim()}”</b><button className="mk-tool" onClick={() => { setText(""); field.current?.focus(); }}>Show all</button></div>}
       </div>
     </section>
   );

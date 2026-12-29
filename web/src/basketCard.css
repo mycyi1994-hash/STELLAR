@@ -1,0 +1,21 @@
+/* A basket as a card (basketCard.tsx). It fills the box it is given; the box is 5 by 7. */
+.bc { display: block; width: 100%; height: 100%; perspective: 900px; container-type: inline-size; }
+.bc-in { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 4.6cqw; overflow: hidden; border-radius: 9cqw; background: linear-gradient(150deg, #fff, #eceae6 48%, #fff 60%, #e4e2dd); color: #131417; text-align: left;
+  box-shadow: 0 0 0 1px #0000001a, 0 26px 40px -24px #00000073, inset 0 0 0 1.5px #fff; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.bc[data-held] .bc-in { transition-duration: .12s; }
+.bc-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 1.6cqw 1.6cqw 4.2cqw 2cqw; }
+.bc .bc-top b { min-width: 0; overflow: hidden; font-size: 7.6cqw; font-weight: 800; letter-spacing: -.035em; line-height: 1.15; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
+.bc-top img { flex: none; width: 10cqw; height: 10cqw; }
+.bc-win { position: relative; display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 6cqw; isolation: isolate; }
+.bc-win > span { position: relative; display: flex; align-items: center; justify-content: space-between; flex: 1 1 0; min-height: 11.6cqw; padding: 0 5cqw 0 4cqw; background: currentColor; }
+.bc.many .bc-win > span { min-height: 7.6cqw; }
+.bc-win > span > svg { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); width: 100%; height: 4.6cqw; fill: currentColor; }
+.bc-win .logo { position: relative; z-index: 1; width: 13.6cqw !important; height: 13.6cqw !important; border-radius: 50%; background: #fff; color: #15171c; }
+.bc-win .logo svg { width: 54%; height: 54%; } .bc.many .bc-win .logo { width: 8.4cqw !important; height: 8.4cqw !important; }
+.bc .bc-win b { position: relative; z-index: 1; color: #fff; font-size: 7.6cqw; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .bc.many .bc-win b { font-size: 5.2cqw; }
+.bc-shine { position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: .55; transition: opacity .3s;
+  background: linear-gradient(115deg, #fff0 34%, #ffffff8c 45%, #fff0 55%) 0 0 / 300% 100%; background-position: calc(100% - var(--px, 20%)) 0; }
+.bc-shine::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; transition: opacity .3s; mix-blend-mode: color-dodge;
+  background: radial-gradient(60% 45% at var(--px, 50%) var(--py, 50%), #ffffff59, transparent), linear-gradient(calc(110deg + var(--ry, 0deg)), #ff5a5a33, #ffd84a33 20%, #5dff9b2e 38%, #4ad2ff33 56%, #a46bff33 74%, #ff5ac833); }
+.bc[data-held] .bc-shine { opacity: 1; } .bc[data-held] .bc-shine::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .bc-in { transform: none; transition: none; } }

@@ -16,6 +16,8 @@ import { GapChart, GapScale } from "./guardChart";
 import { BlendPool } from "./blend";
 import { MoreGuards, RelayerRecord } from "./moreGuards";
 import { Evidence } from "./Evidence";
+import { DayDial, PriceRail } from "./priceArt";
+import { SceneArt } from "./sceneArt";
 
 const Forge = lazy(() => import("./Forge"));
 import ERRORS from "./guardErrors";
@@ -264,7 +266,7 @@ function SkGaps({ note }: { note: string }) {
         {Object.keys(NAMES).map((sym) => (
           <div key={sym} className="gap-row">
             <b className="gap-sym"><Logo sym={sym} size={24} /> {NAMES[sym]}</b>
-            {[0, 1, 2].map((k) => <span key={k} className="gap-val"><span className="sk sk-val" /></span>)}
+            <span><span className="sk sk-val" /></span><i /><span><span className="sk sk-val" /></span><span className="gap-val"><span className="sk sk-val" /></span>
           </div>
         ))}
       </div>
@@ -469,6 +471,8 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
       {!sessions ? (
         <div className="cal-grid skel" />
       ) : (
+        <div className="cal-body">
+        <DayDial open={days.find((d) => d.today)?.open ?? []} now={now} part={sessions.some(([a, b]) => now >= a && now < b) ? sessionPart(now) : "Closed"} />
         <div className="cal-grid">
           {["S", "M", "T", "W", "T", "F", "S"].map((w, i) => (
             <span key={i} className="cal-wd" aria-hidden>
@@ -495,6 +499,7 @@ function Calendar({ hist: given, now }: { hist: History | null; now: number }) {
               </div>
             );
           })}
+        </div>
         </div>
       )}
     </div>
@@ -541,6 +546,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
             <div key={c.symbol} className="gap-row" aria-label={NAMES[c.symbol]} role="group">
               <b className="gap-sym"><Logo sym={c.symbol} size={24} /> {NAMES[c.symbol]}</b>
               <span><Tick v={Number(BigInt(c.price) / 1_000_000n)}>${fmt(c.price, 8, 2)}</Tick></span>
+              <PriceRail gap={c.gap_bps} limit={limit} alone={alone} />
               <span>{alone ? "–" : <Tick v={Number(BigInt(c.check_price) / 1_000_000n)}>${fmt(c.check_price, 8, 2)}</Tick>}</span>
               <b className={`gap-val ${tone}`}>{alone ? "–" : gapText(c.gap_bps)}</b>
             </div>
@@ -572,6 +578,7 @@ function CoinsNow({ children }: { children: ReactNode }) {
           <div key={s} className="gap-row" role="group" aria-label={demoFor(s)?.title}>
             <b className="gap-sym"><Logo sym={s} size={24} /> {demoFor(s)?.title}</b>
             <span>{got ? usd(got[0].prices[i]) : <span className="sk sk-val" />}</span>
+            {got ? <PriceRail gap={got[0].gaps[i]} limit={gapLimit()} /> : <i />}
             <span>{got ? usd(got[0].checks[i]) : <span className="sk sk-val" />}</span>
             <b className="gap-val ok">{got ? gapText(got[0].gaps[i]) : <span className="sk sk-val" />}</b>
           </div>
@@ -712,8 +719,7 @@ function Proof({ open = false }: { open?: boolean }) {
           const o = outcome(st.got);
           const body = (
             <>
-              <span className="proof-n">{i + 1}</span>
-              <span className={`proof-ico ${o.tone}`}>{o.icon}</span>
+              <SceneArt scene={st.scene}><span className={`proof-ico ${o.tone}`}>{o.icon}</span></SceneArt>
               <b>{sentence(st.scene)}</b>
               <small className="proof-er">
                 <span className={st.ok ? "hit" : "miss"}>{sentence(st.got.split(":")[0])} {!st.ok && <X size={13} strokeWidth={3} aria-label="not as expected" />}</span>

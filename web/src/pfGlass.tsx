@@ -89,7 +89,7 @@ const Stack = ({ syms, count }: { syms: string[]; count: boolean }) => <span cla
 const said = (up: number | null) => (up === null ? "" : `, ${pctText(up)} this week`);
 
 /** `standing`: it was on the page already, as this device last knew it. */
-export function PfGlass({ all, narrow, path, go, standing = false }: { all: Position[]; narrow: boolean; path: string[]; go: (path: string[]) => void; standing?: boolean }) {
+export function PfGlass({ all, narrow, path, go, standing = false, pour = false }: { all: Position[]; narrow: boolean; path: string[]; go: (path: string[]) => void; standing?: boolean; /** The first time it is shown here: each layer is poured in. */ pour?: boolean }) {
   const { layers, open } = view(all, path);
   const dark = document.documentElement.dataset.theme !== "light";
   const at = open.map((x) => x.id);
@@ -100,7 +100,7 @@ export function PfGlass({ all, narrow, path, go, standing = false }: { all: Posi
   for (const l of layers) { const c = colorOf(l, dark); colors.push(c === colors[colors.length - 1] ? SHELF[(SHELF.indexOf(c) + 5) % SHELF.length] : c); }
   return (
     <div className="pg" data-few={layers.length < 3 && !open.length ? "" : undefined}>
-      <Glass start={standing ? "stand" : "rise"} label={open.length ? `In ${open[open.length - 1].name}` : "What the account holds"}
+      <Glass start={standing ? "stand" : pour ? "pour" : "rise"} label={open.length ? `In ${open[open.length - 1].name}` : "What the account holds"}
         fit={narrow ? { x: 74, mark: 40, floor: 40, f: 20, air: 22 } : { x: 160, mark: 54, floor: 46, f: 26, air: 26 }}
         layers={layers.map((l, i) => ({
           id: [...at, l.id].join("/"), share: Number(l.usd), color: colors[i], mark: markOf(l, narrow ? 40 : 54),

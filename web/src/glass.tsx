@@ -52,7 +52,8 @@ export function Glass({ layers, fit, label, demo = false, alive = 0, start = "po
   const n = layers.length, { w } = room, h = Math.max(0, room.h - 20), { x, air } = fit;
   const mark = Math.min(fit.mark, (h / Math.max(n, 1)) * 0.86), mx = mark / 2 + 4, tw = Math.max(0, w - x - 2);
   const tall = h > air ? heights(layers.map((l) => l.share), h - air, fit.floor) : [];
-  const key = layers.map((l) => `${l.id}${l.share.toFixed(4)}${l.color}`).join();
+  // Whether it opens or leads somewhere too: a basket opens once what is in it is read, and its row is then another element.
+  const key = layers.map((l) => `${l.id}${l.share.toFixed(4)}${l.color}${l.href ? "a" : l.open ? "b" : ""}`).join();
   useLayoutEffect(() => {
     const d = draw.current;
     if (!d || !h || !w) return;

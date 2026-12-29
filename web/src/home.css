@@ -82,7 +82,6 @@
 .h-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; margin-top: 40px; padding: 32px 0 0; border-top: 1px solid var(--rule); }
 .fact { display: grid; gap: 14px; justify-items: start; color: inherit; text-decoration: none; }
 .fact:hover b { text-decoration: underline; text-underline-offset: 3px; }
-.fact-ico { display: grid; place-content: center; width: 36px; height: 36px; border-radius: 10px; background: var(--soft); box-shadow: inset 0 0 0 1px var(--rule); color: var(--text); }
 .fact b { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
 
 /* ---------- sections ---------- */

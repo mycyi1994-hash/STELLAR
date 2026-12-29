@@ -8,6 +8,7 @@ import file from "../../deployments/auto-testnet.json";
 import type { Account } from "./account";
 import { explainError, fmt, parse7, reader, server, txUrl, usd7 } from "./chain";
 import type { Toast } from "./lib";
+import { Calendar } from "./calendar";
 import { cleanAmount } from "./trade";
 
 /** The baskets with an AutoBuy of their own (sMAG7's vault and each basket's), and its contract. */
@@ -142,6 +143,7 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
       </h2>
       {!shown ? null : active ? (
         <>
+          <Calendar now={now} next={Number(plan.next)} every={Number(plan.every)} left={plan.left} done={plan.runs} />
           <dl className="ab-kv">
             <div><dt>Next</dt><dd>{until(Number(plan.next), now)}</dd></div>
             <div><dt>Left</dt><dd>{plan.left}</dd></div>
@@ -167,6 +169,7 @@ export function AutoBuy({ me, vault, symbol, now, toast, onChange }: {
             <span>Only under</span>
             <span className="ab-field">$<input inputMode="decimal" placeholder="any price" value={max} disabled={busy} onChange={(e) => setMax(cleanAmount(e.target.value, max))} aria-label="Highest price to buy at" /></span>
           </label>
+          <Calendar now={now} next={now} every={every} left={times} />
           <button className="ab-go" disabled={busy} onClick={() => void start()}>
             {busy ? <><LoaderCircle className="spin-ico" size={20} /> Signing…</> : `Start · $${usd} a ${period(every)}`}
           </button>
@@ -229,6 +232,7 @@ export function AutoPlans({ rows, now }: { rows: PlanRow[]; now: number }) {
               <span className="ab-on">{usd7(plan.usd, 0)} a {period(Number(plan.every))}</span>
               <b className="ab-next">{until(Number(plan.next), now)} · {plan.left} left</b>
             </a>
+            <Calendar now={now} next={Number(plan.next)} every={Number(plan.every)} left={plan.left} done={plan.runs} />
           </li>
         ))}
       </ul>

@@ -10,6 +10,7 @@ import { useToken } from "./token";
 import { FILL_DELAY, Guard, Toast, until, useNarrow } from "./lib";
 import { cancelLocked, isClosed, nyTime, type MarketNotice } from "./marketStatus";
 import { Countdown, Step, Track } from "./ui";
+import { Poured } from "./poured";
 import { Split } from "./viz";
 import { createLabel, devTools, useHandover } from "./handover";
 
@@ -390,9 +391,10 @@ function BuyBar({ target, label, icon, invalid, direct }: { target: RefObject<HT
     const el = target.current;
     if (!phone || !el || typeof IntersectionObserver !== "function") return;
     // The tab bar and this bar cover the bottom ~140 px, so the button counts as seen only above them.
-    // On a short laptop screen there is no tab bar: the button counts as seen once it is wholly on screen.
+    // On a short laptop screen there is no tab bar, and the bar is for a button that is off the screen:
+    // over one that shows, even in part, it would be a second one.
     const desk = matchMedia("(min-width: 720px)").matches;
-    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), desk ? { threshold: 1 } : { rootMargin: "0px 0px -140px 0px" });
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), desk ? undefined : { rootMargin: "0px 0px -140px 0px" });
     // The action slot itself is watched: it stays mounted while its button turns into the setup track
     // or a busy state, so the bar can never wait on a node that is gone.
     io.observe(el);
@@ -475,10 +477,7 @@ export function Trade(p: { m: Market; g: Guard; me: Account; h: Holdings | null;
   if (done)
     return (
       <button className="card filled" onClick={clearDone} aria-label="Close">
-        <span className="burst" />
-        <span className="big-ico">
-          <Check size={34} strokeWidth={3} />
-        </span>
+        <Poured parts={m.components} buy={done.buy} />
         <span className="filled-kind">{done.buy ? "Bought" : "Sold"}</span>
         <span className="filled-line">{done.buy ? <>+{fmt(done.shares, 7, 4)} <small>{tk.symbol}</small></> : <>+{usd7(done.usd)}</>}</span>
         <span className="muted">

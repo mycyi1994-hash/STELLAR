@@ -8,6 +8,7 @@ import { C, DEPLOY, contractUrl, fmt, reader, type Pick, type Verdict } from "./
 import { regularHours } from "./lib";
 import { Head } from "./ui";
 import ERRORS from "./guardErrors";
+import { RecordWall } from "./priceArt";
 import { asUptime, pctText, sinceText, waitText, type Uptime } from "./record";
 
 const OPEN = DEPLOY.open;
@@ -155,7 +156,9 @@ export function RelayerRecord() {
   return (
     <section className="card gd-record" id="g-record">
       <Head icon={<Activity size={18} />} title="Relayers on record" />
-      <div className="gr-body">
+      <div className={"gr-body" + (u.hours ? " wall" : "")}>
+        {u.hours && <RecordWall hours={u.hours} />}
+        <div className="gr-side">
         <p className="gr-head">
           <b>{pctText(u.enough_for_a_price.pct)}</b>
           <span>of open minutes since {sinceText(u.from)} had fresh prices for all seven</span>
@@ -176,6 +179,7 @@ export function RelayerRecord() {
             })}
           </tbody>
         </table>
+        </div>
       </div>
     </section>
   );

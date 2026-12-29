@@ -1,8 +1,8 @@
 // The Portfolio tab: what the account is worth and the actions on it (buy, add cash, send, receive),
 // the seven stocks underneath your sMAG7, borrowing on Blend, and every trade you made (read back
 // from contract events), one row per trade.
-import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
+import { Fragment, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowDown, ArrowDownLeft, ArrowUp, ArrowUpRight, Check, ChevronDown, CircleDollarSign, CloudOff, Copy, ExternalLink, FingerprintPattern, History as HistoryIcon, Hourglass, Landmark, Layers, LoaderCircle, Orbit as OrbitIcon, Plus, QrCode, RefreshCw, Send, Undo2, Wallet, X } from "lucide-react";
 import { StrKey } from "@stellar/stellar-sdk";
 import type { Account } from "./account";
 import { ActivityLog, CASH_LEND, Holdings, Loan, Market, NAMES, explainError, fmt, parse7, readLoan, txUrl, usd7 } from "./chain";
@@ -21,6 +21,8 @@ import { AutoPlans, useAutoPlans } from "./autoBuy";
 import { useLent } from "./lend";
 import { PfBack, PfGlass, positionsOf } from "./pfGlass";
 import { type Position, moved, pack, unpack } from "./positions";
+import { ofSymbol } from "./products";
+import { WorthChart, useWorthLine } from "./worthChart";
 import { NEW_SHAPE, Row, Shape, bundle, byDay, nyClock, parseShape, pnl, tenths, trades, worth } from "./portfolioModel";
 
 const P8 = 100_000_000n;
@@ -241,6 +243,13 @@ export function Portfolio(p: {
   const [standing] = useState(() => recallGlass(me.address) !== null);
   useEffect(() => { if (packed) try { localStorage.setItem(glassOf(me.address), packed); } catch { /* storage off */ } }, [me.address, packed]);
 
+  // The account's tokens, each with its price now: what its week is told back from.
+  const heldKey = w ? JSON.stringify([["sMAG7", Number(w.shares + (h?.order && !h.order.buy ? h.order.amount : 0n)) / 1e7, Number(nav) / 1e8], ...rows.filter((x) => x.shares > 0n).map((x) => [x.p.symbol, Number(x.shares) / 1e7, Number(x.value) / Number(x.shares)])]) : "[]";
+  const tokens = useMemo(() => Object.fromEntries((JSON.parse(heldKey) as [string, number, number][]).map(([s, shares, price]) => [s, { shares, price }])), [heldKey]);
+  const line = useWorthLine({ total: w ? Number(w.total) / 1e7 : null, held: tokens, log, hist: p.hist, now });
+  // An account this device has not shown before sees its dollars poured in.
+  const [met] = useState(() => recall(me.address) !== null);
+
   if (!h || !w) return <Loading shape={recall(me.address)?.shape ?? NEW_SHAPE} acts={recall(me.address)?.acts} known={!!recall(me.address)} last={recall(me.address)} glass={recallGlass(me.address)} since={since} />;
 
   return (
@@ -248,13 +257,16 @@ export function Portfolio(p: {
       <PageHead />
       <section className="main">
         <div className="card worth">
-          <div className="worth-num">
-            <h2 className="worth-label">Account value</h2>
-            <b><Tick v={Number(w.total / 100_000n)}>{money(usd7(w.total))}</Tick></b>
-            <PfBack all={all} path={path} go={go} made={r?.pl} />
+          <div className="worth-top">
+            <div className="worth-num">
+              <h2 className="worth-label">Account value</h2>
+              <b><Tick v={Number(w.total / 100_000n)}>{money(usd7(w.total))}</Tick></b>
+            </div>
+            <WorthChart line={line} />
           </div>
+          <PfBack all={all} path={path} go={go} made={r?.pl} />
           <Actions me={me} h={h} trade label={holds || h.order ? "Trade" : "Buy"} onTrade={onTrade} refresh={refresh} toast={toast} onDone={reloadLog} />
-          {all.length > 0 && <PfGlass all={all} narrow={narrow} path={path} go={go} standing={standing} />}
+          {all.length > 0 && <PfGlass all={all} narrow={narrow} path={path} go={go} standing={standing} pour={!met} />}
         </div>
 
         <div className="card acts-card">
@@ -515,6 +527,22 @@ function FirstBuy({ onTrade }: { onTrade: (amount?: string) => void }) {
 /** Your dollars in each of the seven stocks, through your sMAG7. */
 /** The baskets' and single stocks' tokens held: each row opens that product's page. */
 /* ---------- activity: one row per trade ---------- */
+/** A token's mark with which way it went on its corner. */
+function TokenMark({ token, tone, children }: { token: string; tone: string; children: ReactNode }) {
+  const p = ofSymbol(token);
+  return <span className={`act-ico of ${tone}`}>{p ? <Badge sym={p.key} size={38} /> : <img alt="" src="./smag7.svg" />}<i>{children}</i></span>;
+}
+/** Rows one after another that say the same thing, told once: three buys of a token in a row are one line that opens. */
+function alike(rows: Row[], basket: string): Row[][] {
+  const out: Row[][] = [];
+  const name = (r: Row) => (r.kind === "trade" && r.state === "filled" ? describe(r, basket).title : null);
+  for (const r of rows) {
+    const last = out[out.length - 1];
+    if (last && name(r) !== null && name(last[0]) === name(r)) last.push(r);
+    else out.push([r]);
+  }
+  return out.flatMap((g) => (g.length > 2 ? [g] : g.map((r) => [r])));
+}
 type Line = { icon: ReactNode; tone: string; title: string; amount: string; detail?: string; why?: string; quiet?: boolean };
 const NB = "\u00a0";
 const sm = (v?: bigint, token = "sMAG7") => `${fmt(v ?? 0n, 7, 4)}${NB}${token}`;
@@ -594,6 +622,7 @@ function ActivityList({ log, err, now, open, acts, basket = "your basket" }: { l
   /** The name of the account's own basket, for the rows that bought or sold it. */
   basket?: string }) {
   const [all, setAll] = useState(false);
+  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   if (err && !log) return <p className="acts-empty muted small">Activity unavailable · Stellar testnet unreachable</p>;
   if (!log)
     return (
@@ -615,6 +644,31 @@ function ActivityList({ log, err, now, open, acts, basket = "your basket" }: { l
   const shown = all ? 40 : 6;
   const days = byDay(rows.slice(0, shown), (x) => x.a.at, now);
   const names = new Set<string>();
+  const one = (row: Row, day: string, inside = false) => {
+    const a = row.a;
+    const d = describe(row, basket);
+    // A basket's row opens the one transaction that placed all its orders.
+    const tx = row.kind === "mix" ? row.rows[0].order!.tx : a.tx;
+    const when = day === "Today" ? `${age(now - a.at)} ago` : nyClock(a.at);
+    let name = `${d.title}, ${d.amount}${d.detail ? `, ${d.detail}` : ""}${d.why ? `, ${d.why}` : ""}, ${day === "Today" ? when : `${day} ${when}`}`;
+    if (names.has(name)) name += `, ${a.tx.slice(0, 6)}`;
+    names.add(name);
+    return (
+      <li key={a.id} className={[d.quiet && "quiet", inside && "in"].filter(Boolean).join(" ") || undefined}>
+        <a className="act-row" href={txUrl(tx)} target="_blank" rel="noreferrer" aria-label={`${name}. View transaction`}>
+          {row.kind === "trade" || a.kind === "swap" ? <TokenMark token={a.token ?? "sMAG7"} tone={d.tone}>{d.icon}</TokenMark> : <span className={`act-ico ${d.tone}`}>{d.icon}</span>}
+          <span className="act-main">
+            <b>{d.title}</b>
+          </span>
+          <span className="act-amt">
+            <b className={d.amount.startsWith("+") ? "up" : d.quiet ? "struck" : ""}>{d.amount}</b>
+          </span>
+          <span className="act-go" aria-hidden><ExternalLink size={14} /></span>
+          {d.why && <small className="act-why">{d.why}</small>}
+        </a>
+      </li>
+    );
+  };
   return (
     <>
       {(err || (all && (!log.complete || rows.length > 40))) && (
@@ -626,29 +680,23 @@ function ActivityList({ log, err, now, open, acts, basket = "your basket" }: { l
         <div className="act-day" key={g.label}>
           <h3>{g.label}</h3>
           <ul className="acts">
-            {g.rows.map((row) => {
-              const a = row.a;
-              const d = describe(row, basket);
-              // A basket's row opens the one transaction that placed all its orders.
-              const tx = row.kind === "mix" ? row.rows[0].order!.tx : a.tx;
-              const when = g.label === "Today" ? `${age(now - a.at)} ago` : nyClock(a.at);
-              let name = `${d.title}, ${d.amount}${d.detail ? `, ${d.detail}` : ""}${d.why ? `, ${d.why}` : ""}, ${g.label === "Today" ? when : `${g.label} ${when}`}`;
-              if (names.has(name)) name += `, ${a.tx.slice(0, 6)}`;
-              names.add(name);
+            {alike(g.rows, basket).map((same) => {
+              if (same.length === 1) return one(same[0], g.label);
+              const a = same[0].a, d = describe(same[0], basket), id = a.id, on = opened.has(id);
+              const usd = same.reduce((n, r) => n + (r.a.usd ?? 0n), 0n), shares = same.reduce((n, r) => n + (r.a.shares ?? 0n), 0n);
+              const amount = a.buy ? `+${sm(shares, a.token)}` : `+${usd7(usd)}`;
               return (
-                <li key={a.id} className={d.quiet ? "quiet" : undefined}>
-                  <a className="act-row" href={txUrl(tx)} target="_blank" rel="noreferrer" aria-label={`${name}. View transaction`}>
-                    <span className={`act-ico ${d.tone}`}>{d.icon}</span>
-                    <span className="act-main">
-                      <b>{d.title}</b>
-                    </span>
-                    <span className="act-amt">
-                      <b className={d.amount.startsWith("+") ? "up" : d.quiet ? "struck" : ""}>{d.amount}</b>
-                    </span>
-                    <span className="act-go" aria-hidden><ExternalLink size={14} /></span>
-                    {d.why && <small className="act-why">{d.why}</small>}
-                  </a>
-                </li>
+                <Fragment key={`${id} all`}>
+                  <li>
+                    <button className="act-row" aria-expanded={on} aria-label={`${d.title}, ${same.length} times, ${amount}`} onClick={() => setOpened((was) => { const next = new Set(was); if (!next.delete(id)) next.add(id); return next; })}>
+                      <TokenMark token={a.token ?? "sMAG7"} tone={d.tone}>{d.icon}</TokenMark>
+                      <span className="act-main"><b>{d.title}<span className="act-many">× {same.length}</span></b></span>
+                      <span className="act-amt"><b className="up">{amount}</b></span>
+                      <span className="act-go" aria-hidden><ChevronDown size={16} /></span>
+                    </button>
+                  </li>
+                  {on && same.map((r) => one(r, g.label, true))}
+                </Fragment>
               );
             })}
           </ul>

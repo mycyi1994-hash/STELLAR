@@ -1,6 +1,6 @@
 // The Build tab: how a lending app uses the guard. Code first; every block is taken from the examples.
 import { Suspense, lazy, useEffect } from "react";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { Activity, ArrowUpRight, CalendarX2, ChevronDown, CircleAlert, CircleDollarSign, CircleHelp, Fingerprint, Hourglass, Moon, Route, Scale, TimerReset, Users } from "lucide-react";
 import { Code } from "./Code";
 import { REPO } from "./Evidence";
 import ERRORS from "./guardErrors";
@@ -26,6 +26,19 @@ const MEANS: Record<number, string> = {
   19: "USDC more than 2% off $1",
   24: "Open by the calendar, but nothing trades",
 };
+const GUARD_ICON: Record<number, typeof Moon> = { 4: Moon, 5: Hourglass, 9: Scale, 14: CircleAlert, 19: CircleDollarSign, 24: Activity };
+const SIGNED_ICON: Record<number, typeof Moon> = { 2: CircleHelp, 3: Route, 4: Fingerprint, 5: Users, 6: CalendarX2, 7: CircleAlert, 8: TimerReset };
+/** A contract's codes, a tile each. */
+function Codes({ of, means, icon }: { of: Record<number, string>; means: Record<number, string>; icon: Record<number, typeof Moon> }) {
+  return (
+    <dl>
+      {Object.entries(of).map(([code, name]) => {
+        const Ico = icon[Number(code)] ?? CircleAlert;
+        return <div key={code}><i aria-hidden><Ico size={22} /></i><dt><b>{code}</b> <code>{name}</code></dt><dd>{means[Number(code)]}</dd></div>;
+      })}
+    </dl>
+  );
+}
 /** SignedFeed numbers its own errors: its 4 is not the guard's 4. */
 const SIGNED_MEANS: Record<number, string> = {
   2: "No price for this stock here",
@@ -101,19 +114,11 @@ export function Build() {
         <div className="bd-two">
           <div>
             <h3>PriceGuard</h3>
-            <dl>
-              {Object.entries(ERRORS).map(([code, name]) => (
-                <div key={code}><dt><b>{code}</b> <code>{name}</code></dt><dd>{MEANS[Number(code)]}</dd></div>
-              ))}
-            </dl>
+            <Codes of={ERRORS} means={MEANS} icon={GUARD_ICON} />
           </div>
           <div>
             <h3>SignedFeed</h3>
-            <dl>
-              {Object.entries(SIGNED).map(([code, name]) => (
-                <div key={code}><dt><b>{code}</b> <code>{name}</code></dt><dd>{SIGNED_MEANS[Number(code)]}</dd></div>
-              ))}
-            </dl>
+            <Codes of={SIGNED} means={SIGNED_MEANS} icon={SIGNED_ICON} />
           </div>
         </div>
       </details>

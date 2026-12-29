@@ -1,9 +1,11 @@
 // Build → "Try the loan": a loan on Blend, run by an account made for it (loanRun.ts). In regular
 // hours the strict pool lends; outside them its guard has no price, it refuses, and the next pool is asked.
 import { ReactNode, useEffect, useState } from "react";
-import { ArrowUpRight, Check, LoaderCircle, Minus, Play } from "lucide-react";
+import { ArrowUpRight, Check, Clock, LoaderCircle, Play, ShieldCheck, UserRound, X } from "lucide-react";
 import { contractUrl, explainError, fmt } from "./chain";
 import ERRORS from "./guardErrors";
+import { Usd } from "./vaultArt";
+import { Logo } from "./viz";
 import { LOAN, POOLS, loanPrice, runLoan, type Progress } from "./loanRun";
 import { txUrl } from "./units";
 
@@ -54,6 +56,9 @@ export default function StrictLoan() {
   ];
   if (asked.length < POOLS.length || asked.at(-1)?.kind !== "refused") rows.push(["Pays it back", p.repaid && <Out href={txUrl(p.repaid)}>Repaid</Out>]);
   const doing = busy ? rows.findIndex(([, done]) => !done) : -1;
+  // What stands at each stop, and what travels on from it.
+  const stop = (i: number): ReactNode => i === 0 ? <UserRound size={30} /> : i === 1 ? <Logo sym={LOAN.stock.ticker} size={44} /> : i - 2 < pools.length ? (i === 2 ? <ShieldCheck size={30} /> : <Clock size={30} />) : <Usd size={46} />;
+  const cargo = (i: number): ReactNode => i === 0 || i - 2 >= 0 ? <Usd size={26} /> : <Logo sym={LOAN.stock.ticker} size={26} />;
 
   return (
     <section className="bd-step bd-run" id="b-loan" data-price={price === undefined ? undefined : price ? "yes" : "no"}>
@@ -67,12 +72,16 @@ export default function StrictLoan() {
         </button>
         <a className="text-link" href={contractUrl(POOLS[0].pool)} target="_blank" rel="noreferrer">The pool <ArrowUpRight size={15} aria-hidden /></a>
       </div>
-      <ol className="bd-steps" aria-live="polite">
+      <ol className={"bd-steps" + (busy || p.account ? "" : " idle")} aria-live="polite" style={{ ["--n" as string]: rows.length }}>
         {rows.map(([label, done], i) => {
           const refused = i > 1 && asked[i - 2]?.kind === "refused";
           return (
             <li key={label} className={done ? (refused ? "off" : "ok") : i === doing ? "now" : ""}>
-              <span className="bd-dot" aria-hidden>{done ? (refused ? <Minus size={13} strokeWidth={3} /> : <Check size={13} strokeWidth={3} />) : i === doing ? <LoaderCircle className="spin-ico" size={13} /> : i + 1}</span>
+              <span className="bd-stop" aria-hidden style={{ ["--i" as string]: i }}>
+                {i < rows.length - 1 && <i className="bd-pipe"><i /><span>{cargo(i)}</span></i>}
+                <span className="bd-ico">{stop(i)}</span>
+                {done && <i className="bd-mark">{refused ? <X size={14} strokeWidth={3.4} /> : <Check size={14} strokeWidth={3.4} />}</i>}
+              </span>
               <span className="bd-what">{label}</span>
               {done && <span className="bd-done">{done}</span>}
             </li>

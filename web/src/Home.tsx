@@ -2,7 +2,7 @@
 // contract asks for it, and the app that runs on it. The glass reads the vaults and the replay asks the
 // deployed contracts; nothing on this page is sample data.
 import { lazy, ReactNode, Suspense, useEffect, useState } from "react";
-import { ArrowRight, HandCoins, Minus, Percent, Plus, Repeat, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, Minus, Plus } from "lucide-react";
 import { DEPLOY, savedAccount } from "./units";
 import { OFFERED } from "./products";
 import { Boundary } from "./Boundary";
@@ -10,12 +10,20 @@ import { Code } from "./Code";
 import { RUST } from "./snippets";
 import { ThemeToggle } from "./theme";
 import { CheckArt, useInView } from "./homeArt";
+import { RunCode, Scenes, Words } from "./homeScenes";
 import { MotionToggle, OrbitField } from "./motion";
+import { Pile } from "./pile";
+import { Logo } from "./viz";
 import "./home.css";
 import "./motion.css";
+import "./shared.css";
 
 const Replay = lazy(() => import("./Replay"));
-const HomeIndex = lazy(() => import("./HomeIndex"));
+const index = () => import("./HomeIndex");
+const HomeIndex = lazy(index);
+const HomeStrip = lazy(() => index().then((m) => ({ default: m.HomeStrip })));
+const HomeRing = lazy(() => index().then((m) => ({ default: m.HomeRing })));
+const CodeResult = lazy(() => index().then((m) => ({ default: m.CodeResult })));
 
 const REPO = "https://github.com/mycyi1994-hash/STELLAR";
 const LIMIT = `${DEPLOY.guard.max_gap_bps / 100}%`;
@@ -64,10 +72,10 @@ export default function Home() {
         </div>
       </section>
 
+      <Boundary area="strip"><Suspense fallback={<div className="hs-strip" style={{ height: 68 }} />}><HomeStrip /></Suspense></Boundary>
+
       <section className="home-sec replay-sec">
-        <div>
-          <h2>A wrong price, refused</h2>
-        </div>
+        <Words>A wrong price, refused</Words>
         <Boundary area="replay">
           <Suspense fallback={<div className="rp rp-wait" aria-busy="true" />}><Replay /></Suspense>
         </Boundary>
@@ -77,23 +85,31 @@ export default function Home() {
 
       <section className="home-sec use-sec" id="use">
         <div>
-          <h2>Use it in your contract</h2>
+          <Words>Use it in your contract</Words>
           <a className="home-ghost" href="#build">Developers <ArrowRight size={14} /></a>
         </div>
-        <Code code={RUST} lang="Rust" />
+        <RunCode lines={RUST.split("\n").length} result={<Boundary area="result"><Suspense fallback={null}><CodeResult /></Suspense></Boundary>}><Code code={RUST} lang="Rust" /></RunCode>
       </section>
 
       <section className="home-sec app-sec">
-        <h2>An app on that price</h2>
-        <div className="h-facts">
-          <Fact href="#market/PICK" icon={<SlidersHorizontal size={18} />}>A basket of your own</Fact>
-          <Fact href="#market" icon={<Repeat size={18} />}>Buy a little every week</Fact>
-          <Fact href="#pool/borrow" icon={<HandCoins size={18} />}>Borrow cash against it</Fact>
-          <Fact href="#pool" icon={<Percent size={18} />}>Lend USDC, or earn from trades</Fact>
-        </div>
+        <Words>An app on that price</Words>
+        <Scenes />
+      </section>
+
+      <section className="home-sec ring-sec">
+        <Words>Pick a basket</Words>
+        <Boundary area="ring"><Suspense fallback={<div className="hs-ring" />}><HomeRing /></Suspense></Boundary>
       </section>
 
       <Faq />
+
+      <section className="home-end">
+        <div>
+          <Words>Start with 1,000 test USDC</Words>
+          <a className="home-cta" href={app}>Launch App <ArrowRight size={16} /></a>
+        </div>
+        <Pile sizes={HEAP.map(([, d]) => d)}>{HEAP.map(([s, d], i) => <span key={i}>{s === "MAG7" ? <img alt="" src="./smag7.svg" draggable={false} /> : <Logo sym={s} size={d} />}</span>)}</Pile>
+      </section>
       </main>
 
       <footer className="home-foot">
@@ -106,14 +122,13 @@ export default function Home() {
         </nav>
         <span className="foot-set"><ThemeToggle /><MotionToggle /></span>
       </footer>
+      <div className="foot-word" aria-hidden><span>Orbit7</span></div>
     </div>
   );
 }
 
-/** One thing the product does, and the way into it. */
-function Fact({ icon, href, children }: { icon: ReactNode; href: string; children: ReactNode }) {
-  return <a className="fact" href={href}><span className="fact-ico">{icon}</span><b>{children}</b></a>;
-}
+/** What falls in at the end of the page: everything the guard prices, and the index of seven. */
+const HEAP: [string, number][] = [["NVDA", 112], ["MAG7", 150], ["AAPL", 104], ["BTC", 118], ["TSLA", 96], ["GOOGL", 108], ["MSFT", 100], ["ETH", 92], ["AMZN", 110], ["META", 102], ["MAG7", 88], ["XLM", 98], ["NVDA", 74], ["BTC", 78], ["AAPL", 82], ["GOOGL", 72]];
 
 const CHECKS: { title: string; body: ReactNode }[] = [
   { title: "Signed", body: <>4 of 10 Chainlink nodes signed it.</> },
@@ -138,7 +153,7 @@ function Checks() {
   return (
     <section className="home-sec how-sec" id="security" ref={ref}>
       <div className="how-copy">
-        <h2>How a price is checked</h2>
+        <Words>How a price is checked</Words>
         <ol className={`steps ${auto && seen ? "auto" : ""}`}>
           {CHECKS.map((c, i) => (
             <li key={c.title} className={i === step ? "on" : i < step ? "done" : ""}>
@@ -174,7 +189,7 @@ function Faq() {
   return (
     <section className="home-sec faq-sec" id="faq">
       <div className="faq-copy">
-        <h2>Questions</h2>
+        <Words>Questions</Words>
       </div>
       <div className="faq-list">
         {FAQ.map(([q, a], i) => (

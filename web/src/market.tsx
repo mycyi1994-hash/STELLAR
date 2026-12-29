@@ -6,7 +6,8 @@ import { Market, NAMES, fmt } from "./chain";
 import { History, RANGES, Range, money, priceText, pctText, rangeLabel, rangePoints, useNarrow } from "./lib";
 import { IndexName, SkipToTrade } from "./MarketIntro";
 
-import { Badge, Chart, Mix, TimeScale, Mark, Pt, Spark } from "./viz";
+import { Badge, Chart, Logo, Mix, TimeScale, Mark, Pt, Spark, tint } from "./viz";
+import "./shelf.css";
 import { MY, useMyMix } from "./mine";
 import { draftFrom, put, useDraft } from "./draft";
 import { BasketsWith } from "./demo";
@@ -113,6 +114,12 @@ function noteRecon(on: boolean) {
   try { localStorage.setItem(RECON_HINT, on ? "1" : "0"); } catch { /* storage off */ }
 }
 
+/** A stock's or a coin's page in its own colour, its mark standing large behind the figures; a basket's in the colours of what it holds. */
+function Wash({ syms }: { syms: string[] }) {
+  if (!syms.length) return null;
+  return <span className="mk-wash" aria-hidden style={{ ["--wash" as string]: syms.length > 1 ? `linear-gradient(90deg, ${syms.map(tint).join(", ")})` : tint(syms[0]) }}>{syms.length === 1 && <Logo sym={syms[0]} size={300} />}</span>;
+}
+
 /** Put this page's stock or coin in one's own basket. */
 function ToBasket({ sym, me, setFocus }: { sym: string; me?: string; setFocus: (s: string | null) => void }) {
   const draft = useDraft();
@@ -194,6 +201,7 @@ export function PriceView(p: { m: Market; hist: History | null; histFailed?: boo
   const up = pts[pts.length - 1].v - first >= 0;
   return (
     <section className="mk-hero" aria-label="Price">
+      <Wash syms={comp ? [comp.symbol] : basket ? basket.components : []} />
       <SkipToTrade />
       {basket ? (
         <div className="mk-id asset-detail"><Badge sym={basket.key} size={44} /><span><h1 className="mk-asset-name" tabIndex={-1}>{basket.title} · {basket.symbol}</h1></span>{basket.demo && <i className="demo-tag">Demo · Binance price, unchecked</i>}{basket.components.length === 1 && <ToBasket sym={basket.key} me={me} setFocus={setFocus} />}</div>

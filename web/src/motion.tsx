@@ -4,8 +4,10 @@
 //
 // All of it stops for a viewer whose system asks for less motion, and for one who presses Pause at
 // the foot of the page (kept in localStorage). Looping motion is paused where it stands (motion.css).
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Pause, Play } from "lucide-react";
+import { nyParts } from "./lib";
+import { moodAt } from "./mood";
 import { tint } from "./viz";
 
 const KEY = "orbit7-still";
@@ -32,12 +34,23 @@ const SEVEN = ["AAPL", "MSFT", "NVDA", "AMZN", "META", "TSLA", "GOOGL"];
 const ring = (rx: number, ry: number) => `M${-rx},0A${rx},${ry} 0 1 1 ${rx},0A${rx},${ry} 0 1 1 ${-rx},0`;
 
 /** Seven orbits, one a stock: lights in that stock's colour run along each. `home`: the front page's, nearer together. Decoration: hidden from readers, and nothing can be pressed. */
-export function OrbitField({ home = false }: { home?: boolean }) {
+const STARS = [[8, 18, 4], [17, 62, 3], [31, 9, 3], [46, 88, 4], [58, 15, 3], [69, 74, 3], [77, 8, 5], [86, 38, 3], [93, 66, 4], [96, 14, 3]];
+/** The colour of the hour in New York behind the page, with stars at night; checked once a minute. */
+function Sky({ shut }: { shut?: boolean }) {
+  const read = () => { const p = nyParts(Date.now() / 1000); return moodAt(new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(), p.h + p.min / 60, shut); };
+  const [, tick] = useState(0);
+  useEffect(() => { const t = setInterval(() => tick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
+  const mood = read();
+  return <div className={`mood ${mood}`} aria-hidden>{mood === "night" && STARS.map(([x, y, s], i) => <i key={x} style={{ ["--x" as string]: `${x}%`, ["--y" as string]: `${y}%`, ["--s" as string]: `${s}px`, ["--d" as string]: `${i * -0.9}s` }} />)}</div>;
+}
+
+export function OrbitField({ home = false, shut }: { home?: boolean; /** The market's calendar has it shut; undefined until read. */ shut?: boolean }) {
   const rings = SEVEN.map((s, i) => {
     const rx = (home ? 330 : 300) + i * (home ? 82 : 150);
     return { s, i, rx, ry: rx * (home ? 0.52 : 0.4), dur: 26 + i * 7 };
   });
-  return (
+  return (<>
+    <Sky shut={shut} />
     <div className={"of" + (home ? " of-home" : "")} aria-hidden>
       <div className="of-sys">
         <svg>{rings.map((r) => <path key={r.s} d={ring(r.rx, r.ry)} pathLength={1} style={{ animationDelay: `${r.i * 0.1}s` }} />)}</svg>
@@ -47,7 +60,7 @@ export function OrbitField({ home = false }: { home?: boolean }) {
         )))}
       </div>
     </div>
-  );
+  </>);
 }
 
 /** Groups of choices whose chosen one is marked by a single mark that slides (motion.css draws it). */

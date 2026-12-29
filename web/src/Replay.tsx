@@ -2,11 +2,12 @@
 // then (replays/moments.json, collected from Base, Arbitrum and Binance); the verdict is the deployed
 // contract's answer now, to the reports Chainlink's nodes signed then. Reads only: no account, no fee.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CircleSlash, Play, RotateCcw, ShieldCheck } from "lucide-react";
+import { Check, CircleSlash, Landmark, Play, RotateCcw, ShieldCheck, X } from "lucide-react";
 import data from "../../replays/moments.json";
 import { DEPLOY } from "./units";
 import { SOURCE_NAME } from "./sources";
 import { keyMoment, outcome, seenPrice, signedPrice, story, verdictText, type Incident, type Shown } from "./replayModel";
+import { Logo } from "./viz";
 import "./replay.css";
 
 const calls = () => import("./replayCall");
@@ -48,6 +49,22 @@ function Curves({ e, at }: { e: Incident; at: number }) {
       <line x1={cut} x2={cut} y1="0" y2={H} className="rp-now" />
       <line x1={cut} x2={cut} y1={y(before(e.coinbase as unknown as Point[]))} y2={y(before(e.binance as unknown as Point[]))} className="rp-gap" />
     </svg>
+  );
+}
+
+/** The price on its way to the lender, and the guard in between: thrown back, or let through. */
+function Gate({ e, price, verdict }: { e: Incident; price: number; verdict: "no" | "yes" | "wait" }) {
+  return (
+    <div className={"rs " + verdict} aria-hidden>
+      <i className="rs-way" />
+      <span className="rs-ball"><Logo sym={e.symbol} size={38} /><b>${price.toFixed(2)}</b></span>
+      <span className="rs-gate">
+        <i />
+        <svg viewBox="0 0 120 138"><path d="M60 5 112 24v42c0 32-21 55-52 67C29 121 8 98 8 66V24Z" /></svg>
+        {verdict === "no" ? <X size={46} strokeWidth={3} /> : verdict === "yes" ? <Check size={46} strokeWidth={3} /> : null}
+      </span>
+      <span className="rs-end"><Landmark size={34} /></span>
+    </div>
   );
 }
 
@@ -115,34 +132,39 @@ export default function Replay({ start = 0 }: { start?: number }) {
       <div className="rp-tabs" role="group" aria-label="Incident">
         {EVENTS.map((x, k) => <button key={x.id} type="button" aria-pressed={k === n} onClick={() => open(k)}>{story(all, x).tab}</button>)}
       </div>
-      <header>
-        <div><b>{e.symbol}</b><span>{date(m.at)}, {clock(m.at)} New York</span></div>
-        <button type="button" className="rp-play" onClick={play} disabled={playing}>
-          {playing ? <><RotateCcw size={15} /> Playing</> : <><Play size={15} fill="currentColor" /> Play</>}
-        </button>
-      </header>
-      <Curves e={e} at={now} />
-      <div className="rp-steps" role="group" aria-label="Moment" style={{ gridTemplateColumns: `repeat(${e.moments.length}, 1fr)` }}>
-        {e.moments.map((x, k) => (
-          <button key={x.name} type="button" aria-pressed={k === i} onClick={() => pick(k)}><span>{NAMES[x.name]}</span></button>
-        ))}
+      <div className="rp-side">
+        <header>
+          <div><b>{e.symbol}</b><span>{date(m.at)}, {clock(m.at)} New York</span></div>
+          <button type="button" className="rp-play" onClick={play} disabled={playing}>
+            {playing ? <><RotateCcw size={15} /> Playing</> : <><Play size={15} fill="currentColor" /> Play</>}
+          </button>
+        </header>
+        <Curves e={e} at={now} />
+        <div className="rp-steps" role="group" aria-label="Moment" style={{ gridTemplateColumns: `repeat(${e.moments.length}, 1fr)` }}>
+          {e.moments.map((x, k) => (
+            <button key={x.name} type="button" aria-pressed={k === i} onClick={() => pick(k)}><span>{NAMES[x.name]}</span></button>
+          ))}
+        </div>
       </div>
-      <dl className="rp-prices">
-        <div><dt><i className="signed" />Chainlink</dt><dd>${signedPrice(all, m).toFixed(2)}</dd></div>
-        <div><dt><i className="seen" />{SOURCE_NAME[1]}</dt><dd>${seenPrice(m).toFixed(2)}</dd></div>
-      </dl>
-      <div className={`rp-verdict ${v ? (s!.reason ? "no" : "yes") : "wait"}`} aria-live="polite">
-        {v ? (s!.reason ? <CircleSlash size={22} /> : <ShieldCheck size={22} />) : <ShieldCheck size={22} />}
-        <span>
-          <b>{v ? v.word : down ? "Testnet unreachable" : "Asking the contract"}</b>
-          {v && <span className="rp-why">{v.why}</span>}
-        </span>
-        {!v && down && <button type="button" className="rp-retry" onClick={load}>Try again</button>}
-      </div>
-      <div className="rp-loan">
-        <span className="rp-loan-t">{o.title}</span>
-        <div><span>Without the guard</span><b className={o.harm ? "bad" : ""}>{o.alone}</b></div>
-        <div><span>With the guard</span><b className={answered && o.harm ? "good" : ""}>{answered ? o.guarded : "…"}</b></div>
+      <div className="rp-side">
+        <Gate key={`${key(i)}${v ? "!" : ""}`} e={e} price={signedPrice(all, m)} verdict={v ? (s!.reason ? "no" : "yes") : "wait"} />
+        <dl className="rp-prices">
+          <div><dt><i className="signed" />Chainlink</dt><dd>${signedPrice(all, m).toFixed(2)}</dd></div>
+          <div><dt><i className="seen" />{SOURCE_NAME[1]}</dt><dd>${seenPrice(m).toFixed(2)}</dd></div>
+        </dl>
+        <div className={`rp-verdict ${v ? (s!.reason ? "no" : "yes") : "wait"}`} aria-live="polite">
+          {v ? (s!.reason ? <CircleSlash size={22} /> : <ShieldCheck size={22} />) : <ShieldCheck size={22} />}
+          <span>
+            <b>{v ? v.word : down ? "Testnet unreachable" : "Asking the contract"}</b>
+            {v && <span className="rp-why">{v.why}</span>}
+          </span>
+          {!v && down && <button type="button" className="rp-retry" onClick={load}>Try again</button>}
+        </div>
+        <div className="rp-loan">
+          <span className="rp-loan-t">{o.title}</span>
+          <div><span>Without the guard</span><b className={o.harm ? "bad" : ""}>{o.alone}</b></div>
+          <div><span>With the guard</span><b className={answered && o.harm ? "good" : ""}>{answered ? o.guarded : "…"}</b></div>
+        </div>
       </div>
     </article>
   );

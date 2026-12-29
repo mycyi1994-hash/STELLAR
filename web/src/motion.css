@@ -80,26 +80,13 @@
 @keyframes sheen-r { 0%, 12% { transform: translateX(-60%); opacity: 0; } 20% { opacity: 1; } 55%, 100% { transform: translateX(230%); opacity: 0; } }
 @keyframes sheen-l { 0%, 12% { transform: translateX(-60%); opacity: 0; } 20% { opacity: 1; } 55%, 100% { transform: translateX(-330%); opacity: 0; } }
 
-/* ---------- Earn's two drawings ---------- */
-.app .ev-art g { animation: coin-in .55s cubic-bezier(.3, 0, .5, 1.3) backwards, coin-hop 3.8s ease-in-out infinite var(--loop); animation-delay: calc(.25s + var(--k, 0) * .09s), calc(2s + var(--k, 0) * .11s); }
-@keyframes coin-in { from { transform: translateY(-60px); opacity: 0; } }
-@keyframes coin-hop { 0%, 22%, 100% { transform: none; } 9% { transform: translateY(-9px); } 16% { transform: translateY(1px); } }
-.app .ev-pile > * { animation: pay 9s cubic-bezier(.5, 0, .3, 1) infinite var(--loop); }
-/* One at a time, so two are always there. */
-.app .ev-pile > :nth-child(3) { animation-delay: 1s; } .app .ev-pile > :nth-child(2) { animation-delay: 4s; } .app .ev-pile > :nth-child(1) { animation-delay: 7s; }
-@keyframes pay { 0%, 4% { transform: none; opacity: 1; } 20% { transform: translateX(170px) scale(.45); opacity: 1; } 23%, 27% { transform: translateX(170px) scale(.2); opacity: 0; } 28% { transform: translateX(-26px) scale(.7); opacity: 0; } 36%, 100% { transform: none; opacity: 1; } }
-.app .ev-usd { animation: paid 3s ease-out infinite 1s var(--loop); }
-@keyframes paid { 0%, 58% { transform: none; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 50%, transparent); } 66% { transform: scale(1.12); } 74% { transform: none; } 100% { transform: none; box-shadow: 0 0 0 26px transparent; } }
-.app .ev-swap > svg { animation: point 1.35s ease-in-out infinite var(--loop); }
-@keyframes point { 50% { transform: translateX(6px); } }
 
 /* ---------- bars and lines fill ---------- */
 @keyframes fill-x { from { transform: scaleX(0); } }
-.app :is(.pls-size > i > i, .bk-bar i, .pl-bar i, .mix > i) { transform-origin: 0 50%; animation: fill-x .9s cubic-bezier(.2, .8, .2, 1) backwards .15s; }
+.app :is(.bk-bar i, .pl-bar i, .mix > i) { transform-origin: 0 50%; animation: fill-x .9s cubic-bezier(.2, .8, .2, 1) backwards .15s; }
 .app .mix > i:nth-child(2) { animation-delay: .2s; } .app .mix > i:nth-child(3) { animation-delay: .25s; } .app .mix > i:nth-child(4) { animation-delay: .3s; } .app .mix > i:nth-child(5) { animation-delay: .35s; } .app .mix > i:nth-child(6) { animation-delay: .4s; } .app .mix > i:nth-child(7) { animation-delay: .45s; }
-.app .pls-size > i > i, .app .bk-bar i { position: relative; overflow: hidden; }
-.app :is(.pls-size > i > i, .bk-bar i)::after, .app .cta:not(:disabled)::after, .home .h-hero .home-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, #ffffff70 50%, transparent 70%); transform: translateX(-100%); animation: gleam 4.6s ease-in-out infinite var(--loop); pointer-events: none; }
-.app .pls li:nth-child(even) .pls-size > i > i::after { animation-delay: .7s; }
+.app .bk-bar i { position: relative; overflow: hidden; }
+.app :is(.bk-bar i)::after, .app .cta:not(:disabled)::after, .home .h-hero .home-cta::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, #ffffff70 50%, transparent 70%); transform: translateX(-100%); animation: gleam 4.6s ease-in-out infinite var(--loop); pointer-events: none; }
 @keyframes gleam { 0%, 45% { transform: translateX(-100%); } 75%, 100% { transform: translateX(100%); } }
 .app .cta, .home .h-hero .home-cta { position: relative; overflow: hidden; }
 .app .loan-gauge .lg-fill { transition: stroke-dasharray .6s cubic-bezier(.2, .8, .2, 1); animation: ring-in 1s cubic-bezier(.2, .8, .2, 1); }
@@ -149,12 +136,6 @@
 /* ---------- the front page ---------- */
 .home .h-hero h1 > span, .home .hero-sub, .home .hero-actions { animation: arrive .8s cubic-bezier(.2, .8, .2, 1) backwards; }
 .home .h-hero h1 > span:nth-child(2) { animation-delay: .1s; } .home .hero-sub { animation-delay: .2s; } .home .hero-actions { animation-delay: .3s; }
-.home .fact-ico { transition: transform .35s cubic-bezier(.3, 1.5, .4, 1), background-color .2s, color .2s; }
-.home .fact:hover .fact-ico { transform: rotate(-10deg) scale(1.14); background: var(--brand); color: #fff; }
-.home .fact:nth-child(1) .fact-ico svg { animation: nudge 5s ease-in-out infinite var(--loop); } .home .fact:nth-child(2) .fact-ico svg { animation: turn 6s cubic-bezier(.6, 0, .3, 1) infinite var(--loop); }
-.home .fact:nth-child(3) .fact-ico svg { animation: nudge 5s 1.2s ease-in-out infinite var(--loop); } .home .fact:nth-child(4) .fact-ico svg { animation: turn 7s 1s cubic-bezier(.6, 0, .3, 1) infinite var(--loop); }
-@keyframes nudge { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(-3px); } 86% { transform: translateY(2px); } }
-@keyframes turn { 0%, 70% { transform: none; } 90%, 100% { transform: rotate(360deg); } }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .home .home-sec > * { animation: arrive-far linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }

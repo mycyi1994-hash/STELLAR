@@ -6,8 +6,13 @@
 import { KeyboardEvent, PointerEvent, ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Hand } from "lucide-react";
 import { LEVELS } from "./bins";
+import { inkAt } from "./viz";
 
-export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, hint, stamp = "", onPaint }: {
+export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, hint, stamp = "", sym, lit = null, onPaint }: {
+  /** The token above the price, by its page key: its blocks are in its colours. */
+  sym: string;
+  /** A column to be seen: where the swap pointed at was made. */
+  lit?: number | null;
   /** Said over the grid until the first stroke. */
   hint?: string;
   /** Changes when a shape or a range was chosen: the blocks are stacked again, out from the price. */
@@ -117,7 +122,8 @@ export function BlockGrid({ levels, price, low, high, height, pool, quiet, tip, 
         const share = Math.max(0, Math.min(1, pool?.[i] ?? 0));
         const taken = share > 0 ? Math.max(1, Math.round(share * LEVELS)) : 0;
         return (
-          <g key={`${stamp} ${i}`} className={name + (quiet === name ? " quiet" : "")}>
+          <g key={`${stamp} ${i}`} className={name + (quiet === name ? " quiet" : "") + (lit === i ? " lit" : "")} style={below ? undefined : { ["--ink" as string]: inkAt(sym, (i - half) / (half - 1)) }}>
+            <rect className="col" x={left(i) + 0.5} y={top - 3} width={Math.max(2, pitch - 1)} height={bottom - top + 6} rx={Math.min(8, pitch / 3)} />
             {Array.from({ length: LEVELS - level }, (_, k) => <rect key={k} className={level + k < taken ? "off pool" : "off"} {...block(level + k)} />)}
             {Array.from({ length: level }, (_, k) => <rect key={k} className="on" style={{ ["--d" as string]: `${(Math.abs(i - half + 0.5) * 0.014 + k * 0.022).toFixed(3)}s` }} {...block(k)} />)}
             {onPaint && <rect ref={(el) => { keys.current[i] = el; }} className="key" x={left(i)} y={top} width={pitch} height={bottom - top}

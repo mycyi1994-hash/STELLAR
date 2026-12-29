@@ -8,6 +8,7 @@ import type { Account } from "./account";
 import { Holdings, explainError, fmt, parse7, readHoldings, reader, txUrl, usd7 } from "./chain";
 import { LEVELS, Shape, blocksFrom, fitBlocks, layoutBlocks } from "./bins";
 import { BlockGrid } from "./BlockGrid";
+import { inkAt } from "./viz";
 import { EarnHead } from "./EarnNav";
 import { Facts } from "./Facts";
 import type { ActivityLog, Market } from "./chain";
@@ -206,8 +207,18 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
       </>
     );
   };
+  // The swap pointed at, by its place in the list, and the column of the bin whose price it got.
+  const [over, setOver] = useState<string | null>(null);
+  const lit = useMemo(() => {
+    const s = over !== null && r ? swaps?.find((x) => x.id === over) : undefined;
+    if (!s || !r || s.shares <= 0n || !r.bins.length) return null;
+    const paid = Number(s.usd) / Number(s.shares), off = (b: Bin) => Math.abs(Math.log(dollars(b.price) / paid));
+    const id = r.bins.reduce((a, b) => (off(b) < off(a) ? b : a)).id - r.info.active;
+    const at = id < 0 ? reach + id : reach + id - 1;
+    return id === 0 ? reach - (s.buy ? 0 : 1) : at >= 0 && at < reach * 2 ? at : null;
+  }, [over, swaps, r, reach]);
   return (
-    <div className="lq">
+    <div className="lq" style={{ ["--tok" as string]: inkAt(at.key, 0) }}>
       <EarnHead title={`${at.symbol} / USDC`}>
         {held.length > 0 && !inRange && <span className="pl-status warn"><i aria-hidden />Out of range</span>}
         <a className="pl-go" href={at.key === MAIN_KEY ? "#market" : `#market/${at.key}`}>Trade {at.symbol}</a>
@@ -250,7 +261,7 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
           </div>
         </div>
         {!r ? <div className="lq-wait" style={{ height: tall }} role="status">{down ? "Testnet unreachable" : <span className="sk" />}</div>
-          : <BlockGrid levels={out ? own : levels} height={tall} pool={out ? undefined : pool} price={price} low={low} high={high} tip={tip} stamp={`${out ? "mine" : "add"} ${stamp}`}
+          : <BlockGrid sym={at.key} lit={lit} levels={out ? own : levels} height={tall} pool={out ? undefined : pool} price={price} low={low} high={high} tip={tip} stamp={`${out ? "mine" : "add"} ${stamp}`}
               quiet={out || x > 0n === y > 0n ? null : x > 0n ? "usd" : "tok"}
               hint={!out && shape === null && fresh ? "Drag to draw" : undefined}
               onPaint={out ? undefined : (next) => { if (!busy) { setFresh(false); setShape(null); setLevels(next); } }} />}
@@ -303,7 +314,7 @@ export function LiquidityTab({ at, m: index, hist, now, log, me, h: main, refres
           <ul>
             {swaps.slice(0, 8).map((x) => (
               <li key={x.id}>
-                <a href={txUrl(x.tx)} target="_blank" rel="noreferrer">
+                <a href={txUrl(x.tx)} target="_blank" rel="noreferrer" onPointerEnter={() => setOver(x.id)} onPointerLeave={() => setOver(null)} onFocus={() => setOver(x.id)} onBlur={() => setOver(null)}>
                   <i className={x.buy ? "buy" : "sell"} aria-hidden>{x.buy ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</i>
                   <b>{x.buy ? "Buy" : "Sell"}</b>
                   <span>{fmt(x.shares, 7, 4)} {at.symbol}</span>

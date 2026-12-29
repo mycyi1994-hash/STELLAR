@@ -4,13 +4,13 @@
 // orders, fills and your activity are read from the contracts and their events.
 import { lazy, Suspense, ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Boundary } from "./Boundary";
-import { CircleAlert, Check, ExternalLink, Layers, LoaderCircle, RefreshCw, Server, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
+import { CircleAlert, Check, ExternalLink, Layers, RefreshCw, ShieldCheck, TrendingUp, Wallet } from "lucide-react";
 import * as acct from "./account";
 import type { Account } from "./account";
 import { ActivityLog, DEPLOY, Fill, Holdings, Market, NAMES, explainError, fmt, readActivity, readHoldings, readMarket } from "./chain";
 import { GuardOffline, GuardSkeleton, GuardTab } from "./guard";
 import { History, gapLimit, Range, Toast, guard, loadHistory } from "./lib";
-import { marketNotice } from "./marketStatus";
+import { isClosed, marketNotice } from "./marketStatus";
 import { REPO } from "./Evidence";
 import { GuardNotice } from "./MarketIntro";
 import { intentAmount, peekIntent } from "./handover";
@@ -34,6 +34,7 @@ import { MY, useMyMix } from "./mine";
 import { MyBasket } from "./myBasket";
 import { Onboard, OnboardWait, StartPanel, Trade, WaitPanel, notifyFill } from "./trade";
 import { AccountChip, Skeleton } from "./ui";
+import { Drawing } from "./drawings";
 import { MotionToggle, OrbitField, useSlidingMarks } from "./motion";
 import { ThemeToggle } from "./theme";
 
@@ -48,6 +49,7 @@ import "./tabs/pool.css";
 import "./skin.css";
 import "./builder.css";
 import "./motion.css";
+import "./shared.css";
 
 const Build = lazy(() => import("./Build").then((m) => ({ default: m.Build })));
 
@@ -414,7 +416,7 @@ export function App() {
 
   return (
     <div className="app" data-tab={tab}>
-      <OrbitField />
+      <OrbitField shut={m ? isClosed(m.nav) : undefined} />
       <header className="top">
         <a className="brand" href="./" aria-label="Orbit7 home">
           <img src="./logo.svg" alt="" width={28} height={28} />
@@ -493,7 +495,7 @@ export function App() {
         if (!m && (!mErr || mSlow)) return tab === "guard" ? <GuardSkeleton hist={hist} now={now} /> : tab === "pool" ? <PoolSkeleton slow={mSlow} /> : <PortfolioSkeleton signedIn={me !== null} since={meSince.current} slow={mSlow} />;
         const card = (
           <div className={"card center error" + (mSlow ? " slow" : "")} role="status">
-            {mSlow ? <LoaderCircle size={28} className="spin-ico" /> : <Server size={28} />}
+            <Drawing kind={mSlow ? "drip" : "cut"} />
             <p>{mSlow ? "Testnet slow · still trying" : "Testnet unreachable"}</p>
             <a href="#demo">Practice</a>
             {!mSlow && <button className="ghost" onClick={loadMarket} aria-label="Retry"><RefreshCw size={18} /></button>}

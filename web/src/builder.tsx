@@ -18,7 +18,9 @@ import { Picker } from "./picker";
 import { OFFERED, anyBasket } from "./products";
 import { Tank } from "./tank";
 import { cleanAmount, grouped } from "./trade";
-import { Badge } from "./viz";
+import { fly } from "./fly";
+import { Logo, fluid } from "./viz";
+import "./shelf.css";
 
 const NAME_MAX = 32;
 /** What the minus and the plus step through. Nothing now is a choice too: the basket is made, and bought later. */
@@ -116,7 +118,8 @@ export function Builder({ m, hist, now, me, cash, toast, start, setFocus, onChan
   const moveTo = useRef(mover());
   const drop = useCallback((s: string) => { toggle(s); setPicked((p) => (p === s ? null : p)); }, []);
   // The one just picked is the one at hand; one taken out is not.
-  const onPick = useCallback((s: string) => setPicked(getDraft()?.syms.includes(s) ? s : null), []);
+  const onPick = useCallback((s: string) => { const put = !!getDraft()?.syms.includes(s); setPicked(put ? s : null); if (put) fly(s); }, []);
+  const dark = document.documentElement.dataset.theme !== "light";
   const steps = STEPS.map((v) => BigInt(v) * D7).filter((v) => v === 0n || (v >= lowest && v <= highest));
   const less = steps.filter((v) => v < put).at(-1), more = steps.find((v) => v > put);
   const step = (v?: bigint) => v !== undefined && draft && setDraft({ ...draft, usd: String(v / D7) });
@@ -154,7 +157,7 @@ export function Builder({ m, hist, now, me, cash, toast, start, setFocus, onChan
           <div className="mb-start">
             {STARTS.map((k) => {
               const b = k === "MAG7" ? { title: "Magnificent 7", components: SEVEN } : anyBasket(k);
-              return b && <button key={k} onClick={() => draftFrom(b.components)}><span>{k === "MAG7" ? <img alt="" width={34} height={34} src="./smag7.svg" /> : <Badge sym={k} size={34} />}</span><b>{b.title}</b></button>;
+              return b && <button key={k} onClick={() => draftFrom(b.components)}><span className="mb-band" aria-hidden>{b.components.map((s) => <i key={s} style={{ ["--c" as string]: fluid(s, dark) }}>{b.components.length < 5 && <Logo sym={s} size={26} />}</i>)}</span><b>{b.title}</b></button>;
             })}
           </div>
         </Tank>

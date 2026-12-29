@@ -9,7 +9,7 @@ import { DEPLOY, Holdings, explainError, parse7, reader, txUrl, usd7 } from "./c
 import type { Toast } from "./lib";
 import { RateCurve } from "./RateCurve";
 import { PRODUCTS } from "./products";
-import { Badge } from "./viz";
+import { Badge, inkBand } from "./viz";
 import { type BlendReserve, aprText, borrowApr, rateAt } from "./portfolioModel";
 import { cleanAmount, grouped } from "./trade";
 
@@ -152,7 +152,7 @@ export function LendTab({ lent, reload, me, h, refresh, toast, start }: { lent: 
               <li key={x.key}>
                 {x.key === "MAG7" ? <img alt="" width={32} height={32} src="./smag7.svg" /> : <Badge sym={x.key} size={32} />}
                 <b>{x.title}</b>
-                <span className="bk-bar" aria-hidden><i style={{ width: `${Math.max(1.5, (Number(x.usd) / Number(backing[0].usd)) * 100)}%` }} /></span>
+                <span className="bk-bar" aria-hidden><i style={{ width: `${Math.max(1.5, (Number(x.usd) / Number(backing[0].usd)) * 100)}%`, background: inkBand(x.key) }} /></span>
                 <b>{usd7(x.usd)}</b>
               </li>
             )) ?? [0, 1, 2].map((i) => <li key={i}><span className="sk" /></li>)}

@@ -2,7 +2,8 @@
 // demo stock, a coin, or a basket of them. One whose price our key copies from Binance says so beside
 // its name. Its ticket is the one every token has (productTrade.tsx): it is the same vault.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pencil, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { LayoutDashboard, LayoutGrid, Pencil, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { Drawing } from "./drawings";
 import { type Market, NAMES, fmt } from "./chain";
 import { basketSeries } from "./basket";
 import { useDay, useDemoHistory, useDemoPrices, useNav } from "./demoReads";
@@ -12,9 +13,12 @@ import { draftFrom, useDraft } from "./draft";
 import { ALL, PICK, PriceView, basketValues, openStock, useStockRoute } from "./market";
 import { Tick } from "./motion";
 import type { MyMix } from "./mine";
+import { BasketCard } from "./basketCard";
+import { Heat } from "./heat";
 import { MAIN_KEY } from "./pools";
 import { BASKETS, DEMO, OFFERED, type Product, demoFor, isCoin, kindOf } from "./products";
-import { Badge, Four, Logo, Mix, type Pt, Spark } from "./viz";
+import { Badge, Four, Logo, Mix, type Pt, Spark, tint } from "./viz";
+import "./shelf.css";
 
 const change = (pts: Pt[]) => (pts.length > 1 && pts[0].v > 0 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null);
 /** A large figure in three or four digits: 1.0B, 58.3K. */
@@ -105,6 +109,7 @@ export function AllTokens({ mix, m, baskets, hist, now, setFocus }: {
   // The filter is in the address, so Back from a token returns to it.
   const setKind = (k: Kind) => { setKindState(k); history.replaceState(history.state, "", `#market/ALL${k === "all" ? "" : `/${k}`}`); };
   const [find, setFind] = useState("");
+  const [map, setMap] = useState(false);
   const narrow = useNarrow("(max-width: 720px)");
   const q = find.trim().toLowerCase();
   const fits = (t: Token) => `${t.key} ${nameOf(t)} ${t.components.map((s) => `${s} ${NAMES[s] ?? demoFor(s)?.title ?? ""}`).join(" ")}`.toLowerCase().includes(q);
@@ -122,9 +127,15 @@ export function AllTokens({ mix, m, baskets, hist, now, setFocus }: {
         <div className="seg" role="tablist" aria-label="Kind">
           {KINDS.map(([k, label]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{label}</button>)}
         </div>
+        <div className="at-view" role="group" aria-label="View">
+          <button aria-pressed={!map} className={map ? "" : "on"} onClick={() => setMap(false)} aria-label="Cards" title="Cards"><LayoutGrid size={18} /></button>
+          <button aria-pressed={map} className={map ? "on" : ""} onClick={() => { setMap(true); if (kind === "baskets") setKind("all"); }} aria-label="Map of the week" title="Map of the week"><LayoutDashboard size={18} /></button>
+        </div>
         <label className="at-find"><Search size={18} aria-hidden /><input type="search" placeholder="Search" value={find} maxLength={24} onChange={(e) => setFind(e.target.value)} aria-label="Search tokens" /></label>
         <button className="at-make" onClick={() => go(PICK)}>{!draft && mix ? <Pencil size={17} /> : <Plus size={18} />} {draft?.syms.length ? "Finish my basket" : mix ? "Edit my basket" : "Make a basket"}</button>
       </header>
+      {map && groups.length > 0 ? <Heat keys={groups.filter((g) => g.k !== "baskets").flatMap((g) => g.all.map((t) => t.key))} nameOf={(s) => NAMES[s] ?? demoFor(s)?.title ?? s} hist={hist} now={now} go={go} /> : <>
+      {!q && kind === "all" && <div className="at-three">{TOPS.map((k) => <Big key={k} k={k} m={m} own={k ? baskets[k] : m ?? undefined} hist={hist} now={now} go={() => go(k || null)} />)}</div>}
       {groups.map(({ k, all, shown }) => (
         <section key={k} className="at-group" aria-label={KINDS.find(([x]) => x === k)![1]}>
           <div className="mk-sec-head"><h2>{KINDS.find(([x]) => x === k)![1]}</h2>{shown.length < all.length && <button className="mk-tool" onClick={() => { setKind(k); top(); }}>All {all.length}</button>}</div>
@@ -132,24 +143,17 @@ export function AllTokens({ mix, m, baskets, hist, now, setFocus }: {
             {shown.map((t) => <Tile key={t.key || MAIN_KEY} t={t} m={m} own={t.key ? baskets[t.key] : m ?? undefined} hist={hist} now={now} go={() => go(t.key || null)} />)}
           </div>
         </section>
-      ))}
-      {!groups.length && <p className="at-none">No match</p>}
+      ))}</>}
+      {!groups.length && <div className="at-none" role="status"><Drawing kind="none" /><p>No match</p></div>}
     </div>
   );
 }
 /** How many tokens there are, for the ways to that page. */
 export const TOKEN_COUNT = COUNT;
 
-/** One token as a line: its marks, its name, its week, its price. What it draws is asked for once it is in sight. */
-function Tile({ t, m, own, hist, now, go }: { t: Token; m: Market | null; /** The vault's reading, for the guard's baskets. */ own?: Market; hist: History | null; now: number; go: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    if (!ref.current || seen) return;
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setSeen(true); }, { rootMargin: "200px" });
-    io.observe(ref.current);
-    return () => io.disconnect();
-  }, [seen]);
+/** A token's price now and its week: from the guard's market where it has one, else from the demo's
+ *  prices and candles, which are asked for once the token is `seen`. */
+function useWeek(t: Token, { seen, m, own, hist, now }: { seen: boolean; m: Market | null; /** The vault's reading, for the guard's baskets. */ own?: Market; hist: History | null; now: number }): { price: number | null; pts: Pt[] } {
   const basket = t.components.length > 1;
   const more = demoFor(t.key);
   const comp = !basket && !more ? m?.components.find((c) => c.symbol === t.key) : undefined;
@@ -166,12 +170,45 @@ function Tile({ t, m, own, hist, now, go }: { t: Token; m: Market | null; /** Th
     return line(week, week && parts.every((x) => x > 0) ? basketSeries(week.prices, t.components, t.components.map(() => 1 / t.components.length), parts, 100) : undefined, 100);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hist, week, own, price, prices, minute]);
+  return { price, pts };
+}
+
+/** The three on top of the page, as cards: the index, a basket of stocks and one of coins. */
+const TOPS = ["", "AI4", "COIN3"];
+function Big({ k, m, own, hist, now, go }: { k: string; m: Market | null; own?: Market; hist: History | null; now: number; go: () => void }) {
+  const t = TOKENS.baskets.find((x) => x.key === k)!;
+  const { price, pts } = useWeek(t, { seen: true, m, own, hist, now });
+  const chg = change(pts);
+  return (
+    <button className="at-big" data-sym={k || MAIN_KEY} onClick={go} style={{ ["--c" as string]: tint(t.components[k ? 0 : 2]) }}>
+      <b>{nameOf(t)}</b>
+      <strong>{price !== null ? priceText(price) : <span className="sk" />}</strong>
+      {chg === null ? <small aria-hidden>&nbsp;</small> : <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}
+      <BasketCard lean={false} title={nameOf(t)} parts={own?.components ?? t.components.map((symbol) => ({ symbol, weight_bps: 1000 }))} />
+    </button>
+  );
+}
+
+/** One token: its marks, its name and its price, over its week. What it draws is asked for once it is in sight. */
+function Tile({ t, m, own, hist, now, go }: { t: Token; m: Market | null; /** The vault's reading, for the guard's baskets. */ own?: Market; hist: History | null; now: number; go: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (!ref.current || seen) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) setSeen(true); }, { rootMargin: "200px" });
+    io.observe(ref.current);
+    return () => io.disconnect();
+  }, [seen]);
+  const { price, pts } = useWeek(t, { seen, m, own, hist, now });
+  const basket = t.components.length > 1;
+  const more = demoFor(t.key);
   const chg = change(pts);
   return (
     <button ref={ref} data-sym={t.key || MAIN_KEY} className="at-tile" onClick={go} aria-label={`${nameOf(t)}${price ? `, ${priceText(price)}` : ""}${t.demo ? ", demo" : ""}`}>
       <span className="at-ico">{!t.key ? <img alt="" width={36} height={36} src="./smag7.svg" /> : basket ? <Four syms={t.components} size={36} /> : <Logo sym={t.key} size={36} />}</span>
-      <span className="at-who"><b>{nameOf(t)}</b>{t.demo && <i className="demo-tag">Demo</i>}</span>
-      <Spark pts={pts} sessions={more ? [] : hist?.sessions} hold={null} up={(chg ?? 0) >= 0} h={28} />
+      {t.demo && <i className="demo-tag">Demo</i>}
+      <span className="at-who"><b>{nameOf(t)}</b></span>
+      <Spark pts={pts} sessions={more ? [] : hist?.sessions} hold={null} up={(chg ?? 0) >= 0} w={240} h={88} area />
       <span className="at-px"><b>{price !== null ? <Tick v={Math.round(price * 10_000)}>{priceText(price)}</Tick> : <span className="sk" />}</b>{chg === null ? <small aria-hidden>&nbsp;</small> : <small className={chg >= 0 ? "up" : "down"}>{pctText(chg)}</small>}</span>
     </button>
   );

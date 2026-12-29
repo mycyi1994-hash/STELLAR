@@ -28,7 +28,9 @@ export function useSwaps(): Swap[] | null {
 
 /** A pool now, in dollars (7 decimals) at its own price: what is in it, the token's side of that, and
  * one's own part (null without an account). */
-export type PoolNow = { size: bigint; x: bigint; mine: bigint | null };
+export type PoolNow = { size: bigint; x: bigint; mine: bigint | null; /** What the `NEAR` bins each side of the price hold, in dollars, lowest price first; not read yet: absent. */ bins?: number[] };
+/** Bins each side of the price in a pool's small drawing. */
+const NEAR = 20;
 /** Every pool, read every thirty seconds, by page key. A pool that does not answer keeps its last reading. */
 export function usePools(address: string | undefined): Record<string, PoolNow | undefined> {
   const [got, setGot] = useState<{ address: string | undefined; all: Record<string, PoolNow | undefined> }>({ address, all: {} });
@@ -38,10 +40,15 @@ export function usePools(address: string | undefined): Record<string, PoolNow | 
       try {
         const pool = await reader(p.pool);
         const [info, pos] = await Promise.all([pool.info(), address ? pool.position({ user: address }) : null]);
-        const i = info.result as { price: bigint; x: bigint; y: bigint };
+        const i = info.result as { active: number; price: bigint; x: bigint; y: bigint };
         const x = (i.x * i.price) / SCALE;
         const mine = pos ? (pos.result as { x: bigint; y: bigint }[]).reduce((a, b) => a + (b.x * i.price) / SCALE + b.y, 0n) : null;
-        if (live) setGot((was) => ({ address, all: { ...(was.address === address ? was.all : {}), [p.key]: { size: x + i.y, x, mine } } }));
+        const put = (more: Partial<PoolNow>) => { if (live) setGot((was) => { const all = was.address === address ? was.all : {}; return { address, all: { ...all, [p.key]: { ...all[p.key], size: x + i.y, x, mine, ...more } } }; }); };
+        put({});
+        // Its blocks after its figures: the list does not wait for them.
+        const at = i.active;
+        const all = (await pool.bins({ from: at - NEAR, to: at + NEAR })).result as { id: number; price: bigint; x: bigint; y: bigint }[];
+        put({ bins: all.filter((b) => b.id !== at).map((b) => Number((b.x * b.price) / SCALE + b.y) / 1e7) });
       } catch (e) {
         console.warn(`${p.symbol} pool read failed:`, explainError(e));
       }

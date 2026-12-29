@@ -4,9 +4,10 @@
 // signature. There is no token of the mix, so no pool to supply. It is made and changed in the
 // builder (builder.tsx).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, LoaderCircle, Pencil, SlidersHorizontal, X } from "lucide-react";
+import { Check, Download, LoaderCircle, Pencil, SlidersHorizontal, X } from "lucide-react";
 import type { Account } from "./account";
 import { DEPLOY, Market, NAMES, explainError, parse7, txUrl, usd7 } from "./chain";
+import { BasketCard, keepCard } from "./basketCard";
 import { draftOf, getMeant } from "./draft";
 import { History, Range, RANGES, Toast, pctText, useNarrow } from "./lib";
 import { PICK, chartHeight, openStock, useStockRoute } from "./market";
@@ -16,7 +17,8 @@ import { least } from "./mix";
 import { useMixLine } from "./mixLine";
 import { demoFor } from "./products";
 import { cleanAmount, grouped } from "./trade";
-import { Chart, Four, Logo, Mix, Pt, Split, TimeScale } from "./viz";
+import { Chart, Four, Logo, Pt, Split, TimeScale } from "./viz";
+import "./shelf.css";
 
 const NAME_MAX = 32;
 const BUY_PRESETS = [25, 50, 100, 250];
@@ -156,7 +158,11 @@ export function MyBasket(p: {
           <div className="mk-sec-head">
             <h2>Inside {title}</h2>
           </div>
-          {parts.length > 0 && <Mix parts={parts} />}
+          <div className="mx-body">
+            <div className="mx-card">
+              <BasketCard title={title} parts={parts} />
+              <button className="mk-tool" onClick={() => void keepCard(title, parts).catch(() => toast({ kind: "err", text: "The picture could not be made" }))}><Download size={17} /> Save card</button>
+            </div>
             <div className="stocks has-w mine">
               {/* The share chosen for each stock, the share of what is held now, and what is held. */}
               <div className="mx-cols" aria-hidden><span /><span /><span className="mx-t">Target</span><span>Now</span><span>Held</span></div>
@@ -175,6 +181,7 @@ export function MyBasket(p: {
                 );
               })}
             </div>
+          </div>
         </section>
       </div>
 

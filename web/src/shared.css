@@ -1,0 +1,47 @@
+/* What every page shares: the drawings where there is nothing, water where something is on its way,
+   icons that answer the pointer, and the ground's colour by the market's hour. */
+
+/* ---------- drawings ---------- */
+.dw { display: block; width: 190px; max-width: 100%; margin: 0 auto; } .dw svg { display: block; width: 100%; height: auto; overflow: visible; }
+.dw :is(path, rect, circle) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dw .dw-shade { fill: var(--text); opacity: .07; } .dw .dw-glass { fill: color-mix(in srgb, #5c9bf0 7%, var(--panel, #fff)); stroke: color-mix(in srgb, var(--text) 26%, transparent); stroke-width: 4; } .dw .dw-water { fill: #4f93ee; } .dw .dw-shine { stroke: #fff; stroke-opacity: .7; stroke-width: 6; }
+.dw .dw-lens { transform-box: view-box; animation: dw-look 4.2s ease-in-out infinite var(--loop); } .dw .dw-lens circle { fill: #ffffff55; stroke: var(--accent); stroke-width: 7; } .dw .dw-lens path { stroke: var(--accent); stroke-width: 11; }
+@keyframes dw-look { 0%, 100% { transform: none; } 30% { transform: translate(-34px, -14px); } 62% { transform: translate(-40px, 22px); } }
+.dw .dw-pipe { stroke: color-mix(in srgb, var(--text) 16%, var(--panel, #fff)); stroke-width: 22; stroke-linecap: butt; } .dw .dw-run { stroke: #4f93ee; stroke-width: 11; stroke-linecap: butt; stroke-dasharray: 16 7; animation: dw-run 1s linear infinite var(--loop); } @keyframes dw-run { to { stroke-dashoffset: -23; } }
+.dw .dw-cap { stroke: color-mix(in srgb, var(--text) 42%, var(--panel, #fff)); stroke-width: 7; } .dw .dw-fall, .dw .dw-drop { fill: #4f93ee; }
+.dw .dw-fall { animation: dw-fall 1.5s cubic-bezier(.5, 0, .9, .6) infinite var(--loop); } .dw .dw-fall.b { animation-delay: .7s; } @keyframes dw-fall { 0% { transform: none; opacity: 0; } 12% { opacity: 1; } 86% { opacity: 1; } 100% { transform: translateY(58px); opacity: 0; } }
+.dw .dw-drop { animation: dw-hop 2.4s ease-in-out infinite var(--loop); } .dw .dw-drop.b { animation-delay: .5s; } @keyframes dw-hop { 50% { transform: translateY(-7px); } }
+.app .card.center.error > .dw { grid-column: 1 / -1; } .app .pf-stale > .card.center.error > .dw { display: none; }
+.fell { display: grid; justify-items: center; gap: 16px; padding: 48px 20px; font-size: 17px; font-weight: 600; text-align: center; }
+
+/* ---------- on its way: water along a pipe, or up a block ---------- */
+.app :is(.sk, .sk-bar), .home .sk, .shell-sk { background: linear-gradient(90deg, #5c9bf000, #5c9bf073 60%, #4f93eea6 84%, #5c9bf000 85%) 0 0 / 220% 100% no-repeat, var(--sk-tone); animation: sk-run 1.7s cubic-bezier(.45, .1, .4, 1) infinite; } @keyframes sk-run { from { background-position: 185% 0, 0 0; } to { background-position: -10% 0, 0 0; } }
+.app :is(.lq-wait, .rc-wait, .pg-wait, .gd-hist-wait) .sk { position: relative; overflow: hidden; background: var(--sk-tone); animation: none; }
+.app :is(.lq-wait, .rc-wait, .pg-wait, .gd-hist-wait) .sk::before { content: ""; position: absolute; inset: 0 -240px -20px 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='20'%3E%3Cpath d='M0 10q60-18 120 0t120 0v10H0z' fill='%235c9bf0'/%3E%3C/svg%3E") 0 0 / 240px 20px repeat-x, linear-gradient(#5c9bf0, #3f82dd) 0 19.5px no-repeat; opacity: .5; transform: translateY(90%); animation: sk-rise 5s cubic-bezier(.3, .4, .3, 1) forwards, sk-wave 2.6s linear infinite; }
+@keyframes sk-rise { to { transform: translateY(16%); } } @keyframes sk-wave { to { translate: -240px 0; } }
+
+/* ---------- icons that answer ---------- */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :is(.app, .home) :is(button, a, summary):hover > :is(svg.lucide, span > svg.lucide) { animation: .5s cubic-bezier(.3, 1.3, .5, 1); }
+  :is(.app, .home) :is(button, a):hover > svg:is(.lucide-plus, .lucide-x, .lucide-settings) { animation-name: ic-turn; } @keyframes ic-turn { from { transform: rotate(-90deg); } }
+  :is(.app, .home) :is(button, a):hover > svg:is(.lucide-refresh-cw, .lucide-rotate-ccw, .lucide-undo-2, .lucide-history, .lucide-sun, .lucide-orbit, .lucide-repeat) { animation-name: ic-round; animation-duration: .7s; } @keyframes ic-round { from { transform: rotate(-360deg); } }
+  :is(.app, .home) :is(button, a):hover > svg:is(.lucide-arrow-up-right, .lucide-external-link, .lucide-send) { animation-name: ic-fly; } @keyframes ic-fly { 0% { transform: none; } 45% { transform: translate(7px, -7px); opacity: 0; } 46% { transform: translate(-7px, 7px); opacity: 0; } 100% { transform: none; } }
+  :is(.app, .home) :is(button, a):hover > svg:is(.lucide-arrow-down, .lucide-arrow-down-left, .lucide-download, .lucide-chevron-down) { animation-name: ic-dip; } :is(.app, .home) summary:hover > svg.lucide-chevron-down { animation: ic-dip .5s; } @keyframes ic-dip { 40% { translate: 0 4px; } }
+  :is(.app, .home) :is(button, a):hover > svg:is(.lucide-arrow-left, .lucide-chevron-left) { animation-name: ic-back; } @keyframes ic-back { 40% { transform: translateX(-5px); } }
+  :is(.app, .home) :is(button, a):hover > svg:is(.lucide-pencil, .lucide-key-round, .lucide-moon, .lucide-fingerprint-pattern, .lucide-hand, .lucide-sliders-horizontal) { animation-name: ic-shake; animation-timing-function: ease-in-out; } @keyframes ic-shake { 20% { transform: rotate(-14deg); } 50% { transform: rotate(12deg); } 78% { transform: rotate(-6deg); } }
+  :is(.app, .home) :is(button, a):hover > svg:is(.lucide-search, .lucide-scan-search) { animation-name: ic-look; } @keyframes ic-look { 25% { transform: translate(-3px, -2px); } 60% { transform: translate(3px, 1px); } }
+  :is(.app, .home) :is(button, a):hover > svg:is(.lucide-play, .lucide-pause, .lucide-wallet, .lucide-landmark, .lucide-coins, .lucide-copy, .lucide-layout-grid, .lucide-layout-dashboard, .lucide-qr-code, .lucide-shield-check, .lucide-scale) { animation-name: ic-pop; } @keyframes ic-pop { 40% { transform: scale(1.25); } }
+}
+/* the phone's menu has no pointer: the icon of the page just opened moves instead */
+@media (max-width: 900px) and (prefers-reduced-motion: no-preference) { .app .tabs button.on svg { animation: ic-hop .5s cubic-bezier(.3, 1.5, .5, 1); } @keyframes ic-hop { 40% { transform: translateY(-5px) scale(1.14); } } }
+
+/* ---------- the ground, by the market's hour ---------- */
+.mood { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; transition: opacity .6s; }
+.home > .mood { position: absolute; inset: 0 0 auto; height: 980px; }
+/* the mask is on the colour alone: over the stars it would be drawn again with every frame */
+.home > .mood::before { -webkit-mask-image: linear-gradient(#000 60%, #0000); mask-image: linear-gradient(#000 60%, #0000); }
+.mood::before { content: ""; position: absolute; inset: 0; background: radial-gradient(70% 62% at 90% -4%, var(--m-a), transparent 72%), radial-gradient(60% 50% at 4% 104%, var(--m-b), transparent 70%); }
+.mood.dawn { --m-a: #ffb48a4d; --m-b: #f9a8d43b; } .mood.day { --m-a: #ffd36a45; --m-b: #7cc4ff40; } .mood.dusk { --m-a: #ff8a4c45; --m-b: #a78bfa42; } .mood.night { --m-a: #7c83ff3d; --m-b: #4f6bd833; } .mood.shut { --m-a: #94a3b83b; --m-b: #94a3b82e; }
+:root:not([data-theme="light"]) .mood.dawn { --m-a: #ff9a6a2e; --m-b: #f472b61f; } :root:not([data-theme="light"]) .mood.day { --m-a: #ffc94a24; --m-b: #38a1ff24; } :root:not([data-theme="light"]) .mood.dusk { --m-a: #ff7a3c2e; --m-b: #8b5cf62e; } :root:not([data-theme="light"]) .mood.night { --m-a: #6d74ff33; --m-b: #3b55c42e; } :root:not([data-theme="light"]) .mood.shut { --m-a: #94a3b81c; --m-b: #94a3b817; }
+.mood i { will-change: transform, opacity; position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); border-radius: 50%; background: #6d74ff; opacity: .25; animation: md-star 4s ease-in-out var(--d) infinite var(--loop); } :root:not([data-theme="light"]) .mood i { background: #dfe3ff; } @keyframes md-star { 50% { opacity: .8; transform: scale(1.5); } }
+@media (prefers-reduced-motion: reduce) { .dw *, .app .sk::before, .mood i { animation: none !important; } .app .sk::before { transform: translateY(45%) !important; } .app :is(.sk, .sk-bar), .shell-sk { animation: none; } }

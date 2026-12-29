@@ -54,10 +54,47 @@
 .rp-loan b.good { color: var(--green-ink); }
 
 /* where the player will be while its data loads, at its final height */
-.rp-wait { min-height: 594px; }
+.rp-wait { min-height: 560px; }
+/* the moment and its chart; what the guard made of it */
+.rp { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 20px 34px; padding: 22px 26px 26px; }
+.rp > .rp-tabs { grid-column: 1 / -1; }
+.rp-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.rp-side > header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.rp-side > header > div { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rp-side > header b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.rp-side > header span { font-weight: 600; font-variant-numeric: tabular-nums; }
+.rp-side .rp-chart { flex: 1; min-height: 270px; }
+/* the price, the guard, the lender */
+.rs { position: relative; height: 212px; overflow: hidden; border-radius: 18px; background: var(--soft); container-type: inline-size; transition: background .4s; }
+.rs.no { background: color-mix(in srgb, var(--red) 9%, var(--panel)); } .rs.yes { background: color-mix(in srgb, var(--green) 10%, var(--panel)); }
+.rs-way { position: absolute; left: 0; right: 0; top: 50%; height: 0; border-top: 2px dashed color-mix(in srgb, var(--text) 24%, transparent); }
+.rs-gate { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 112px; height: 128px; margin: -64px 0 0 -56px; color: #fff; }
+.rs-gate > * { grid-area: 1 / 1; } .rs-gate > :not(i):not(:first-of-type) { position: relative; }
+.rs-gate > svg:first-of-type { width: 100%; height: 100%; filter: drop-shadow(0 14px 14px #0003); } .rs-gate path:only-child { fill: #8a8d96; stroke: #ffffffb3; stroke-width: 4; }
+.rs.no .rs-gate > svg:first-of-type path { fill: #d3262c; } .rs.yes .rs-gate > svg:first-of-type path { fill: #078562; }
+.rs-gate > i { width: 150px; height: 150px; border-radius: 50%; opacity: 0; }
+.rs.no .rs-gate > i { box-shadow: 0 0 0 3px var(--red); } .rs.yes .rs-gate > i { box-shadow: 0 0 0 3px var(--green); }
+.rs-end { position: absolute; right: 22px; top: 50%; display: grid; place-items: center; width: 68px; height: 68px; margin-top: -34px; border-radius: 22px; background: var(--panel); box-shadow: 0 0 0 1px var(--hair), 0 12px 22px -14px #0005; }
+.rs-ball { position: absolute; left: 50%; top: 50%; display: flex; align-items: center; gap: 9px; height: 50px; margin: -25px 0 0 -72px; padding: 0 16px 0 6px; border-radius: 25px; background: var(--panel); box-shadow: 0 0 0 1px var(--hair), 0 12px 20px -12px #0006; transform: translateX(calc(-50cqw + 84px)); }
+.rs-ball .logo { background: #fff; color: #15171c; box-shadow: inset 0 0 0 1px #0001; } .rs-ball b { font-size: 18px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rs.no .rs-ball { z-index: 2; box-shadow: 0 0 0 2px var(--red), 0 12px 20px -12px #0006; animation: rs-no 3.4s linear infinite var(--loop); } .rs.yes .rs-ball { box-shadow: 0 0 0 2px var(--green), 0 12px 20px -12px #0006; animation: rs-yes 3.4s linear infinite var(--loop); }
+.rs.no .rs-gate { animation: rs-hit 3.4s linear infinite var(--loop); }
+.rs:is(.no, .yes) .rs-gate > i { animation: rs-ring 3.4s ease-out infinite var(--loop); }
+.rs.yes .rs-end { animation: rs-got 3.4s ease-out infinite var(--loop); }
+@keyframes rs-no {
+  0% { opacity: 0; transform: translateX(calc(-50cqw - 90px)); } 6% { opacity: 1; }
+  30% { transform: translateX(-116px); animation-timing-function: cubic-bezier(.1, .7, .4, 1); } 33% { transform: translateX(-108px) scaleX(.84); }
+  48% { transform: translate(-178px, -34px) rotate(-16deg); animation-timing-function: cubic-bezier(.6, 0, .9, .6); } 74% { opacity: 1; transform: translate(-232px, 150px) rotate(-64deg); } 75%, 100% { opacity: 0; transform: translate(-232px, 150px) rotate(-64deg); }
+}
+@keyframes rs-yes { 0% { opacity: 0; transform: translateX(calc(-50cqw - 90px)); } 6% { opacity: 1; } 34% { transform: translateX(-20px); } 38% { transform: translateX(20px); } 66% { opacity: 1; transform: translateX(calc(50cqw - 92px)); } 72%, 100% { opacity: 0; transform: translateX(calc(50cqw - 70px)) scale(.5); } }
+@keyframes rs-hit { 0%, 30% { transform: none; } 33% { transform: translateX(9px) scale(.96); } 37% { transform: translateX(-5px); } 41% { transform: translateX(3px); } 46%, 100% { transform: none; } }
+@keyframes rs-ring { 0%, 31% { opacity: 0; transform: scale(.6); } 34% { opacity: .9; } 58%, 100% { opacity: 0; transform: scale(1.5); } }
+@keyframes rs-got { 0%, 68% { transform: none; } 74% { transform: scale(1.12); } 84%, 100% { transform: none; } }
+@media (max-width: 980px) { .rp { grid-template-columns: minmax(0, 1fr); } .rp-side .rp-chart { flex: none; min-height: 0; } .rp-wait { min-height: 830px; } }
+@media (prefers-reduced-motion: reduce) { .rs * { animation: none !important; } .rs.no .rs-ball { transform: translate(-150px, 46px) rotate(-18deg); } .rs.yes .rs-ball { transform: translateX(calc(50cqw - 150px)); } }
 @media (pointer: coarse) { .rp-tabs button, .rp-steps button, .rp-play { min-height: 44px; } }
 @media (max-width: 520px) {
-  .rp { padding: 16px 14px; gap: 12px; }
+  .rp { padding: 16px 14px 18px; gap: 14px; } .rs { height: 180px; } .rs-gate { scale: .82; }
   .rp-chart { height: 126px; }
   .rp-tabs button { font-size: 13px; }
   .rp-steps button { flex-direction: column; gap: 0; padding: 4px; }
