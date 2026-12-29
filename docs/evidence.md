@@ -58,7 +58,7 @@ These loans ask the 24/5 guard's rules. Both falls came outside regular hours, 2
 | The evening of such a day | Waits, #24: The calendar says the market is open, but no price has moved since it should have opened. | [link](https://stellar.expert/explorer/testnet/tx/95b5f83e47dab8b338356151ce68aed0faa0c7862fe9014e758f315e55b5d99c) |
 | Weekend | Waits, #4: The US market is closed, so no price may be used. | [link](https://stellar.expert/explorer/testnet/tx/a937c10b093cba9d9c72e01c38823110b928d6a8b7c5267e66f68483e5ad8982) |
 | USDC trades at $0.96 | Waits, #19: USDC is more than 2% off $1 on Reflector, so every price is refused. | [link](https://stellar.expert/explorer/testnet/tx/215d0a481a6358e115067c7faad93d6a233367e8bb136c27c2e7ad0966cda623) |
-| Nobody confirmed a price for 60 seconds | Waits, #5: A price is too old, or nobody has confirmed it in the last five minutes. | [link](https://stellar.expert/explorer/testnet/tx/a27ce4a1fbe580e500dfc3f3df451215f5caf4634cc05fda2dee6ee36e351c52) |
+| Nobody confirmed a price for 60 seconds | Waits, #5: Fewer than two sources have a current price, and it takes two. | [link](https://stellar.expert/explorer/testnet/tx/a27ce4a1fbe580e500dfc3f3df451215f5caf4634cc05fda2dee6ee36e351c52) |
 | All is well again | Fills | [link](https://stellar.expert/explorer/testnet/tx/8e8268f25f511fef6b4bf4967322a524022760b7d9ec95183e41861239580ebe) |
 | A buy that would take holders' claims past 80% of the pool | Refunded, #10: The pool cannot take that much: holders' claims would pass 80% of LP equity. | [link](https://stellar.expert/explorer/testnet/tx/f2481d734e538f2eff813b94b62c154cf124566f34f30017b2623c6d6a78c4e7) |
 | A $250 order where the limit is $200 | Refused, #8: The order is over the vault's per-order limit. | — |
@@ -74,7 +74,7 @@ Another lends against XLM at the price Chainlink, RedStone and Reflector agree o
 
 ## The posters, from the chain's own history
 
-`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-22 14:32 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): prices were fresh enough for the guard in 100.00% of 296 open minutes; the longest wait for a confirmation of the Coinbase feed was 48 seconds. The app's Developers page shows the same count, refreshed every hour.
+`npm run uptime` counts every confirmation our three keys sent to the live contracts, as Horizon lists them. On 2026-12-29 04:03 UTC, since the relayers' first confirmations on these contracts (2026-12-22 09:36): all seven stocks had enough fresh prices for the guard in 100% of the 1,380 open minutes of regular hours, and in 92.2% of the 3,627 others. The posters did not stop in either: the longest wait for a confirmation of the Coinbase feed was 4 min 32 s. But Binance's price counts only for a stock that traded $250 there in the hour, and late at night one often did not: Microsoft, that night, for over 90 minutes. The app shows the same count under Prices, [Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/record), refreshed every hour.
 
 ## The live contracts
 

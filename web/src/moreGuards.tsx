@@ -158,7 +158,7 @@ export function RelayerRecord() {
       <div className="gr-body">
         <p className="gr-head">
           <b>{pctText(u.enough_for_a_price.pct)}</b>
-          <span>of open minutes since {sinceText(u.from)} had fresh prices</span>
+          <span>of open minutes since {sinceText(u.from)} had fresh prices for all seven</span>
         </p>
         <table className="gr-table">
           <thead><tr><th>Source</th><th>Confirmations</th><th>Fresh</th><th>Longest wait</th></tr></thead>

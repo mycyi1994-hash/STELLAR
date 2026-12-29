@@ -1,18 +1,21 @@
 // The relayers' record, counted from Stellar's own history: every confirmation the three posting keys
 // sent to this deployment's contracts, as Horizon lists them, and from those the share of open minutes
-// in which each source had been confirmed recently enough for the guard to count it (`max_age`).
+// in which each source had been confirmed recently enough for the guard to count it (`max_age`), for
+// all seven stocks. A post of Binance's confirms only the stocks that traded the witness's floor in the
+// hour before it, as in contracts/witness: the others are not counted, though the post arrived.
 //
 //   node uptime.mjs [--days 7]      writes ../web/public/uptime.json (the Guard tab shows it)
 //
 // The count starts at the relayers' first confirmations on this deployment (`from`), a few minutes
 // after the contracts went up. Nothing here is the relayers' own account of themselves: a
-// confirmation counts if the network applied it. It measures whether prices arrived, not whether they agreed; what the guard would have
-// answered minute by minute over four months of prices is limits.mjs.
+// confirmation counts if the network applied it. It measures whether prices arrived, not whether they
+// agreed; what the guard would have answered minute by minute over four months of prices is limits.mjs.
 import { writeFileSync } from "node:fs";
 import { scValToNative, xdr } from "@stellar/stellar-sdk";
+import { SYMBOLS } from "./feeds.mjs";
 import { ROLES } from "./relay.mjs";
 import { regularOpen, stretchOpen } from "./session.mjs";
-import { deployment } from "./stellar.mjs";
+import { client, deployment } from "./stellar.mjs";
 
 const HORIZON = "https://horizon-testnet.stellar.org";
 const days = Number(/--days[= ](\d+)/.exec(process.argv.slice(2).join(" "))?.[1] ?? 7);
@@ -30,7 +33,7 @@ async function page(url) {
   }
 }
 
-/** Every contract call `account` made since `from` (unix seconds): { contract, fn, time, ok }. */
+/** Every contract call `account` made since `from` (unix seconds): { contract, fn, args, time, ok }. */
 async function calls(account, from) {
   const out = [];
   for (let cursor = ""; ; ) {
@@ -39,8 +42,8 @@ async function calls(account, from) {
       const time = Date.parse(r.created_at) / 1000;
       if (time < from) return out;
       if (r.type !== "invoke_host_function" || !r.parameters?.[1]) continue;
-      const [contract, fn] = r.parameters.slice(0, 2).map((p) => scValToNative(xdr.ScVal.fromXDR(p.value, "base64")));
-      out.push({ contract: String(contract), fn: String(fn), time, ok: r.transaction_successful });
+      const [contract, fn, ...args] = r.parameters.map((p) => scValToNative(xdr.ScVal.fromXDR(p.value, "base64")));
+      out.push({ contract: String(contract), fn: String(fn), args, time, ok: r.transaction_successful });
     }
     if (records.length < 200) return out;
     cursor = records.at(-1).paging_token;
@@ -66,6 +69,22 @@ export function record(times, from, to, isOpen, maxAge) {
   return { open_minutes: open, fresh_pct: open ? Math.round((fresh / open) * 100_000) / 1000 : null, longest_wait_s: longest, longest_wait_until: until && new Date(until * 1000).toISOString() };
 }
 
+/** For each time, the oldest of the stocks' newest confirmations at that time: [time, oldest], a time
+ *  for every post. Before each stock has had one, nothing. `posts`: [{ time, stocks }], oldest first. Pure. */
+export function together(posts, symbols) {
+  const last = Object.fromEntries(symbols.map((s) => [s, null]));
+  const out = [];
+  for (const { time, stocks } of posts) {
+    for (const s of stocks) last[s] = time;
+    const each = Object.values(last);
+    if (!each.includes(null)) out.push([time, Math.min(...each)]);
+  }
+  return out;
+}
+
+/** The stocks a witness post confirms: those that traded the floor in its hour. Pure. */
+export const over = (posts, floor) => posts.filter((p) => BigInt(p.volume) >= BigInt(floor)).map((p) => String(p.asset));
+
 async function main() {
   const d = deployment();
   const to = Math.floor(Date.now() / 1000);
@@ -75,7 +94,13 @@ async function main() {
   const sources = {};
   const times = {};
   const sent = (role) => all.filter((c) => c.contract === d.contracts[ROLES[role].contract] && c.fn === (role === "witness" ? "post" : "confirm"));
-  for (const role of Object.keys(ROLES)) times[role] = sent(role).filter((c) => c.ok).map((c) => c.time).sort((a, b) => a - b);
+  const landed = (role) => sent(role).filter((c) => c.ok).sort((a, b) => a.time - b.time);
+  for (const role of Object.keys(ROLES)) times[role] = landed(role).map((c) => c.time);
+  const floor = (await (await client(d, d.contracts.witness)).floor()).result;
+  // The times at which all seven had been confirmed: a source's own posts, or for Binance the oldest
+  // of the seven stocks' newest posts over the floor.
+  const seven = together(landed("witness").map((c) => ({ time: c.time, stocks: over(c.args[0], floor) })), SYMBOLS);
+  const all7 = { ...times, witness: [...new Set(seven.map(([, oldest]) => oldest))] };
   // The record starts when the relayers do: the contracts are deployed first, and the posters are
   // pointed at them by the commit that follows. From the first confirmation of both sources that a
   // price needs at any open hour.
@@ -83,21 +108,24 @@ async function main() {
   for (const [role, { contract }] of Object.entries(ROLES)) {
     const mine = sent(role);
     const isOpen = (t) => (role === "check" ? regularOpen(t) : stretchOpen(t)) !== null;
-    sources[role] = { contract: d.contracts[contract], confirmations: times[role].length, not_applied: mine.length - times[role].length, ...record(times[role], from, to, isOpen, maxAge) };
+    sources[role] = { contract: d.contracts[contract], confirmations: times[role].length, not_applied: mine.length - times[role].length, ...record(all7[role], from, to, isOpen, maxAge) };
   }
-  // Enough for a price: the primary, and the witness or (in regular hours) the check.
+  // Enough for a price of all seven: the primary, and the witness or (in regular hours) the check.
   const at = Object.fromEntries(Object.keys(times).map((r) => [r, -1]));
-  let [open, enough] = [0, 0];
+  const count = { regular: [0, 0], other: [0, 0] };
   for (let t = Math.ceil(from / 60) * 60; t < to; t += 60) {
     if (stretchOpen(t) === null) continue;
     const ok = (role) => {
-      while (at[role] + 1 < times[role].length && times[role][at[role] + 1] <= t) at[role]++;
-      return at[role] >= 0 && t - times[role][at[role]] <= maxAge;
+      while (at[role] + 1 < all7[role].length && all7[role][at[role] + 1] <= t) at[role]++;
+      return at[role] >= 0 && t - all7[role][at[role]] <= maxAge;
     };
     const [primary, check, witness] = [ok("primary"), ok("check"), ok("witness")];
-    open++;
-    if (primary && (witness || (check && regularOpen(t) !== null))) enough++;
+    const hours = count[regularOpen(t) === null ? "other" : "regular"];
+    hours[1]++;
+    if (primary && (witness || (check && regularOpen(t) !== null))) hours[0]++;
   }
+  const share = (n, of) => ({ open_minutes: of, pct: of ? Math.round((n / of) * 100_000) / 1000 : null });
+  const [r, o] = [count.regular, count.other];
   const out = {
     generated: new Date(to * 1000).toISOString(),
     from: new Date(from * 1000).toISOString(),
@@ -106,7 +134,8 @@ async function main() {
     source: `${HORIZON}/accounts/<key>/operations`,
     keys: d.keys,
     sources,
-    enough_for_a_price: { open_minutes: open, pct: open ? Math.round((enough / open) * 100_000) / 1000 : null },
+    // Of all seven stocks at once. A stock asked for alone has a price more often.
+    enough_for_a_price: { ...share(r[0] + o[0], r[1] + o[1]), regular_hours: share(...r), other_hours: share(...o) },
   };
   writeFileSync(new URL("../web/public/uptime.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
   console.log(JSON.stringify(out, null, 1));

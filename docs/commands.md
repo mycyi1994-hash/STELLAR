@@ -19,7 +19,7 @@ Node 22.12+. Rust ([`rust-toolchain.toml`](../rust-toolchain.toml)) and the Stel
 | `npm run test:js`, `cargo test` | Unit tests. CI also measures coverage, fuzzes and runs Scout |
 | `npm run rotation` | Fetches Chainlink's change of nodes of 18 June 2026 |
 | `npm run limits` | Replays the guard over every open minute since August. Takes a few minutes |
-| `npm run uptime` | Counts the posters' confirmations from Stellar's own history: the share of open minutes with fresh prices |
+| `npm run uptime` | Counts the posters' confirmations from Stellar's own history: the share of open minutes with fresh prices for all seven stocks |
 | `npm run split` | The split ratios in force and announced, on both guards |
 | `npm run closures`, `economics`, `median`, `chart` | Rebuild the other measurements and the chart |
 | `npm run web` | The app at http://localhost:5173 |

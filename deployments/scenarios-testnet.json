@@ -109,8 +109,8 @@
     },
     {
       "scene": "nobody confirmed a price for 60 seconds",
-      "expected": "waits, #5: A price is too old, or nobody has confirmed it in the last five minutes.",
-      "got": "waits, #5: A price is too old, or nobody has confirmed it in the last five minutes.",
+      "expected": "waits, #5: Fewer than two sources have a current price, and it takes two.",
+      "got": "waits, #5: Fewer than two sources have a current price, and it takes two.",
       "ok": true,
       "tx": "ed4639a80ac980e5e76151465d08492d9babe0548fc435c646eac14ad0ef523a"
     },
