@@ -13,7 +13,7 @@ export const ERRORS = {
   2: "The vault has not started yet.",
   3: "The vault has already started.",
   4: "The US market is closed, so no price may be used.",
-  5: "A price is too old, or nobody has confirmed it in the last five minutes.",
+  5: "Fewer than two sources have a current price, and it takes two.",
   6: "New buys are paused. Selling, cancelling and withdrawing still work.",
   7: "The amount is zero.",
   8: "The order is over the vault's per-order limit.",

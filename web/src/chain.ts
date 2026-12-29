@@ -47,7 +47,8 @@ const res = async <T,>(p: Promise<{ result: T }>): Promise<T> => value((await p)
 
 async function readGuard(assets: string[]): Promise<[Verdict, Pick[]] | []> {
   try {
-    return await res<[Verdict, Pick[]]>((await reader(C.guard)).verdict_and_sources({ assets }));
+    const [verdict, picks] = await res<[Verdict, Pick[]]>((await reader(C.guard)).verdict_and_sources({ assets }));
+    return [verdict, picks.map((p, i) => ({ ...p, symbol: assets[i] }))];
   } catch {
     return [];
   }
@@ -452,7 +453,7 @@ export const quoteSell = async (shares: bigint, vault = C.vault) => res<bigint>(
 // Contract error codes: contracts/index/src/lib.rs, contracts/sep41, and the Stellar Asset Contract.
 const VAULT_ERRORS: Record<number, string> = {
   4: "The market is closed.",
-  5: "Prices are not confirmed yet. Try again in a minute.",
+  5: "Too few sources have a current price, so orders wait.",
   6: "New buys are paused. Selling still works.",
   7: "Enter an amount.",
   8: "That is over the $1,000 limit per order.",

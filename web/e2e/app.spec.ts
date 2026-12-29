@@ -133,7 +133,7 @@ async function swapNow(page: Page, done: Locator, what: string): Promise<boolean
     await page.click(".trade .cta");
     const said = await tooDear(page, done, what, 120_000).then((dear) => (dear ? "dear" : "done"), (e: Error) => e);
     if (typeof said === "string") return said === "done";
-    if (!/price sources disagree|not confirmed yet|No price has moved/.test(said.message)) throw said;
+    if (!/price sources disagree|Too few sources|No price has moved/.test(said.message)) throw said;
     await expect(page.locator(".toast.err")).toHaveCount(0, { timeout: 30_000 });
     if (Date.now() < until && await now.waitFor({ timeout: until - Date.now() }).then(() => true, () => false)) { await now.click(); continue; }
     const n = await navInfo();

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exitLimit, lpFee } from "../src/poolLimits.ts";
-import { cancelLocked, marketNotice, nyTime, reopening, until } from "../src/marketStatus.ts";
+import { cancelLocked, marketNotice, nyTime, reopening, shortReason, shortStocks, until } from "../src/marketStatus.ts";
 
 const snapshot = (nav, paused = false) => ({
   nav: { state: 0, live: false, tradable: false, max_gap_bps: 518, blocked_by: 9, ...nav },
@@ -23,7 +23,20 @@ test("an old gap cannot take precedence over closure, paused buys or stale quote
   assert.equal(marketNotice(snapshot({ blocked_by: 4 }), 300).state, "closed");
   assert.equal(marketNotice(snapshot({ state: 1 }), 300).state, "closed");
   assert.equal(marketNotice(snapshot({}, true), 300).state, "paused");
-  assert.match(marketNotice(snapshot({ blocked_by: 5 }), 300).detail, /fresh/);
+  assert.match(marketNotice(snapshot({ blocked_by: 5 }), 300).detail, /Too few sources/);
+});
+
+test("a hold for want of a second source names the quiet stock, and only then blames Binance", () => {
+  const src = (...fresh) => fresh.map((f, i) => ({ symbol: ["AAPL", "MSFT", "NVDA"][i], price: 0, check: 1, fresh: f }));
+  assert.deepEqual(shortStocks(src(3, 1, 7)), ["MSFT"]);
+  assert.equal(shortReason(src(3, 1, 7)), "MSFT trades too little on Binance right now to confirm its price.");
+  assert.equal(shortReason(src(1, 1, 3)), "AAPL and MSFT trade too little on Binance right now to confirm their prices.");
+  // Binance is there and Coinbase is not: the stock is not quiet.
+  assert.equal(shortReason(src(3, 2, 3)), "Too few sources have a current price for MSFT.");
+  // Nothing from Binance for any of them: the source stopped, not the trading.
+  assert.equal(shortReason(src(1, 1, 1)), "Too few sources have a current price.");
+  assert.equal(shortReason(undefined), "Too few sources have a current price.");
+  assert.match(marketNotice({ ...snapshot({ blocked_by: 5 }), sources: src(3, 1, 7) }, 300).detail, /^MSFT/);
 });
 
 test("a live reading at the threshold can pass, unknown blockers never do", () => {

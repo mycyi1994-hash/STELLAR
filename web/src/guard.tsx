@@ -11,6 +11,7 @@ import { Guard, History, RANGES, gapLimit, Range, gapSeries, inSession, loadHist
 import { Head } from "./ui";
 import { Logo, Pt } from "./viz";
 import { sessionPart } from "./chartTime";
+import { shortReason, shortStocks } from "./marketStatus";
 import { GapChart, GapScale } from "./guardChart";
 import { BlendPool } from "./blend";
 import { MoreGuards, RelayerRecord } from "./moreGuards";
@@ -296,7 +297,7 @@ function verdict(m: Market, now: number): { title: string; detail: string; tone:
     case 0:
       return { title: "Prices available", detail: "", tone: "ok", code };
     case 5:
-      return { title: "No price", detail: `A price was not confirmed in the last ${MAX_AGE / 60} minutes.`, tone: "warn", code };
+      return { title: "No price", detail: shortDetail(m), tone: "warn", code };
     case 9:
       return { title: "No price", detail: gapDetail(m, limit), tone: "warn", code };
     case 19:
@@ -306,6 +307,11 @@ function verdict(m: Market, now: number): { title: string; detail: string; tone:
     default:
       return { title: "No price", detail: "The price checks have not passed.", tone: "warn", code };
   }
+}
+/** One quiet stock stops the seven together, not the others alone: say both. */
+function shortDetail(m: Market) {
+  const left = m.components.length - shortStocks(m.sources).length;
+  return shortReason(m.sources) + (left > 0 && left < m.components.length ? ` The other ${left} have two sources.` : "");
 }
 function closedDetail(t: number, now: number) {
   const opens = t > now ? ` It opens ${nyTime(t).replace(" New York", "\u00a0New\u00a0York")} (in\u00a0${nb(until(t, now))}).` : "";
@@ -348,6 +354,9 @@ function Hero({ m, g, now }: { m: Market; g: Guard; now: number }) {
       : { k: "Last checked", v: ageIn(fresh), tone: "off" },
   ];
   if (d) checks.push({ k: "USDC", v: `$${(Number(d.price) / 1e8).toFixed(4)}`, of: `$1\u00a0±\u00a0${DOLLAR_LIMIT / 100}%`, tone: d.depeg_bps > DOLLAR_LIMIT ? "bad" : "ok", meter: d.depeg_bps / DOLLAR_LIMIT });
+  // Short of a second source, the age shown would be the quiet stock's last one: count the stocks instead.
+  const short = shortStocks(m.sources).length;
+  if (code === 5 && short) checks[2] = { k: "Two sources", v: `${m.components.length - short} of ${m.components.length}`, tone: "bad" };
   if (code === 24) checks[0] = { k: "Stock market", v: "No trades", tone: "bad" };
   const big = state === "ok" ? <ShieldCheck size={30} /> : state === "off" ? <Moon size={28} /> : <Hourglass size={28} />;
   return (
@@ -511,6 +520,7 @@ function GapNow({ m, now }: { m: Market; now: number }) {
     const [price, check] = top[0].split("-").map(Number);
     return { price, check };
   }, [src]);
+  const short = shortStocks(src);
   const [coins, setCoins] = useState(false);
   const kinds = (
     <div className="seg gd-kinds" role="tablist" aria-label="Kind">
@@ -524,13 +534,15 @@ function GapNow({ m, now }: { m: Market; now: number }) {
       <PriceHeads price={shared?.price} check={shared?.check} />
       <div className="gaps prices">
         {m.components.map((c) => {
-          const tone = c.gap_bps > limit ? "bad" : c.gap_bps > limit / 2 ? "warm" : "ok";
+          // No second source now: its last price there is old, and so is the gap to it.
+          const alone = !closed && short.includes(c.symbol);
+          const tone = alone ? "" : c.gap_bps > limit ? "bad" : c.gap_bps > limit / 2 ? "warm" : "ok";
           return (
             <div key={c.symbol} className="gap-row" aria-label={NAMES[c.symbol]} role="group">
               <b className="gap-sym"><Logo sym={c.symbol} size={24} /> {NAMES[c.symbol]}</b>
               <span><Tick v={Number(BigInt(c.price) / 1_000_000n)}>${fmt(c.price, 8, 2)}</Tick></span>
-              <span><Tick v={Number(BigInt(c.check_price) / 1_000_000n)}>${fmt(c.check_price, 8, 2)}</Tick></span>
-              <b className={`gap-val ${tone}`}>{gapText(c.gap_bps)}</b>
+              <span>{alone ? "–" : <Tick v={Number(BigInt(c.check_price) / 1_000_000n)}>${fmt(c.check_price, 8, 2)}</Tick>}</span>
+              <b className={`gap-val ${tone}`}>{alone ? "–" : gapText(c.gap_bps)}</b>
             </div>
           );
         })}

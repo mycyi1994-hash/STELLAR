@@ -20,6 +20,7 @@ import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { SYMBOLS } from "./feeds.mjs";
 import { ROLES, stored } from "./relay.mjs";
+import { whyShort } from "./short.mjs";
 import { client, deployment, serverFor } from "./stellar.mjs";
 
 /** Seconds without a confirmation before a source counts as stopped (three closed-market heartbeats). */
@@ -28,7 +29,7 @@ export const STALE_AFTER = 900;
 export const MIN_XLM = 500;
 
 const NAME = { primary: "Coinbase", check: "Arbitrum", witness: "Binance" };
-const REASON = { 0: "prices pass", 4: "market closed", 5: "stale price", 9: "no two sources agree", 19: "USDC off its peg", 24: "no price has moved since the market should have opened" };
+const REASON = { 0: "prices pass", 4: "market closed", 5: "too few sources", 9: "no two sources agree", 19: "USDC off its peg", 24: "no price has moved since the market should have opened" };
 
 /**
  * The verdict from what was read. `ages`: seconds since each source's newest confirmation, or null
@@ -77,7 +78,10 @@ async function read() {
   const clock = await client(d, d.contracts.clock);
   const guard = await client(d, d.contracts.guard);
   const state = Number((await retry(() => clock.status())).result.state);
-  const reason = Number((await retry(() => guard.verdict({ assets: SYMBOLS }))).result.reason);
+  const [verdict, picks] = (await retry(() => guard.verdict_and_sources({ assets: SYMBOLS }))).result;
+  const reason = Number(verdict.reason);
+  // A thin stock is the market's doing, not the relayers': the report names it, and nothing restarts.
+  const thin = reason === 5 && state === 0 ? await whyShort(d, SYMBOLS, picks).catch(() => []) : [];
   const balance = (who) => serverFor(d.rpcUrl).getAccountEntry(who).then((a) => Number(a.balance) / 1e7, () => null);
   const announced = [];
   for (const [role, { contract, source }] of Object.entries(ROLES)) {
@@ -88,16 +92,17 @@ async function read() {
   }
   const xlm = {};
   for (const [role, who] of Object.entries(d.keys)) xlm[role] = await balance(who);
-  return { d, ages, state, reason, xlm, announced };
+  return { d, ages, state, reason, thin, xlm, announced };
 }
 
-function report({ d, ages, state, reason, xlm }, verdict) {
+function report({ d, ages, state, reason, thin, xlm }, verdict) {
   const short = (a) => `${a.slice(0, 4)}…${a.slice(-4)}`;
   const lines = [
     `**Prices ${verdict.status}** at ${new Date().toISOString()} (guard \`${d.contracts.guard}\`)`,
     "",
     ...Object.entries(ages).map(([k, age]) => `- ${NAME[k]}: confirmed ${age == null ? "never" : `${age} s ago`}`),
-    `- market ${state === 0 ? "open" : "closed"}; guard: ${REASON[reason] ?? `reason ${reason}`}`,
+    `- market ${state === 0 ? "open" : "closed"}; guard, asked for all seven: ${REASON[reason] ?? `reason ${reason}`}`,
+    ...thin.map((s) => `- ${s}`),
     ...Object.entries(xlm).map(([k, n]) => `- ${k} key \`${short(d.keys[k])}\`: ${n == null ? "balance not read" : `${Math.floor(n)} XLM`}`),
   ];
   if (verdict.problems.length) lines.push("", ...verdict.problems.map((p) => `**${p}.**`));

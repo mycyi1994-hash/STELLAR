@@ -1,6 +1,6 @@
 import type { Market } from "./units";
 
-type Snapshot = Pick<Market, "nav" | "pool" | "components">;
+type Snapshot = Pick<Market, "nav" | "pool" | "components" | "sources">;
 export type MarketNotice = {
   state: "open" | "held" | "closed" | "paused";
   title: string;
@@ -49,9 +49,24 @@ export const CANCEL_LOCK = 900;
 export const cancelLocked = (nav: Pick<Market["nav"], "live" | "state" | "blocked_by">, placedAt: number, now: number, fillDelay: number) =>
   nav.live && !isClosed(nav) && now < placedAt + fillDelay + CANCEL_LOCK;
 
+const BINANCE = 2;
+const votes = (fresh: number) => [1, 2, 4].filter((b) => fresh & b).length;
+/** The stocks fewer than two sources can vote on, which is why the guard says StalePrice (5). */
+export const shortStocks = (sources: Market["sources"]) => (sources ?? []).filter((p) => p.symbol && votes(p.fresh) < 2).map((p) => p.symbol!);
+/** Why, in one sentence. Binance's vote counts only while a stock trades there, so late at night one
+ *  quiet stock can lose it while the others keep theirs: then it is named. */
+export function shortReason(sources: Market["sources"]) {
+  const names = shortStocks(sources);
+  if (!names.length || names.length === sources!.length) return "Too few sources have a current price.";
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const quiet = sources!.some((p) => p.fresh & BINANCE) && sources!.every((p) => !names.includes(p.symbol!) || !(p.fresh & BINANCE));
+  if (!quiet) return `Too few sources have a current price for ${list}.`;
+  return names.length === 1 ? `${list} trades too little on Binance right now to confirm its price.` : `${list} trade too little on Binance right now to confirm their prices.`;
+}
+
 // nav_info and components are separate reads. Name a stock only if its gap
 // agrees with the vault's reading. A newer component list may already differ.
-export function marketNotice({ nav, pool, components }: Snapshot, limitBps: number): MarketNotice {
+export function marketNotice({ nav, pool, components, sources }: Snapshot, limitBps: number): MarketNotice {
   const limit = (limitBps / 100) + "%";
   const gap = (nav.max_gap_bps / 100).toFixed(2) + "%";
   if (pool.paused || (nav.live && !nav.tradable)) {
@@ -69,7 +84,7 @@ export function marketNotice({ nav, pool, components }: Snapshot, limitBps: numb
     return { state: "held", title: "Orders on hold", detail: "USDC is more than 2% off $1 on Reflector." };
   }
   if (nav.blocked_by === 5) {
-    return { state: "held", title: "Orders on hold", detail: "Waiting for a fresh price confirmation." };
+    return { state: "held", title: "Orders on hold", detail: shortReason(sources) };
   }
   if (nav.blocked_by === 9 && nav.max_gap_bps > limitBps) {
     const stock = components.find(c => c.gap_bps === nav.max_gap_bps);

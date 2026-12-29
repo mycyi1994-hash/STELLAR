@@ -20,6 +20,7 @@ import { explainCode, stateText } from "./explain.mjs";
 import { SOURCES, SYMBOLS } from "./feeds.mjs";
 import { fromNodes, nodesOf } from "./nodes.mjs";
 import { ROLES } from "./relay.mjs";
+import { shortOf, whyShort } from "./short.mjs";
 import { round } from "../sdk/src/reports.mjs";
 import { client, deployment, serverFor } from "./stellar.mjs";
 
@@ -115,8 +116,10 @@ const numbers = ({ witness_alone, max_gap_bps, max_spread_bps, max_age, signed_m
 line(same(numbers(again), numbers(live)), "the replay's guard has the same rules");
 const NAMES = ["Coinbase", "Binance", "Arbitrum", "none"];
 const [v, picks] = (await guard.verdict_and_sources({ assets: SYMBOLS })).result;
+const short = shortOf(SYMBOLS, picks);
 console.log(`  market ${stateText(v.market.state)}; ${v.reason ? `refuses, #${v.reason}: ${explainCode(v.reason)}` : "prices pass"}`);
-picks.forEach((p, i) => console.log(`  ${SYMBOLS[i].padEnd(6)}${usd(v.prices[i]).padStart(9)}  ${v.reason ? `shown by ${NAMES[p.price]}, agreed by none that can vote` : `price from ${NAMES[p.price]}, agreed by ${NAMES[p.check]}`}`));
+picks.forEach((p, i) => console.log(`  ${SYMBOLS[i].padEnd(6)}${usd(v.prices[i]).padStart(9)}  price from ${NAMES[p.price]}, ${short.includes(SYMBOLS[i]) ? "no second source that can vote" : `agreed by ${NAMES[p.check]}`}`));
+if (v.reason === 5) for (const l of await whyShort(d, SYMBOLS, picks)) console.log(`  ${l}`);
 if (d.guard.dollar.Checked) {
   const q = (await guard.dollar()).result;
   console.log(`  USDC $${(Number(q.price) / 1e8).toFixed(4)} on Reflector`);

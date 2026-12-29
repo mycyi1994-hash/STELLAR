@@ -22,6 +22,7 @@ import { Keypair } from "@stellar/stellar-sdk";
 import { pathToFileURL } from "node:url";
 import { explainCode, explainError, nyTime, plan, stateText, until as untilText } from "./explain.mjs";
 import { SOURCES } from "./feeds.mjs";
+import { shortOf, whyShort } from "./short.mjs";
 import { buyUsdc, client, deployment, explorer, friendbot, send } from "./stellar.mjs";
 
 const D = 10_000_000; // 7 decimals
@@ -45,10 +46,11 @@ async function explainClosed(d, lines) {
   const clock = await client(d, d.contracts.clock);
   const guard = await client(d, d.contracts.guard);
   const status = (await clock.status()).result;
-  const verdict = (await guard.verdict({ assets: SYMBOLS })).result;
+  const [verdict, picks] = (await guard.verdict_and_sources({ assets: SYMBOLS })).result;
   step(`MarketClock ${d.contracts.clock}: the market is ${stateText(status.state)}`);
   step(`PriceGuard ${d.contracts.guard}: verdict.reason = ${verdict.reason}`);
   console.log(`  ${Number(verdict.reason) === 0 ? "prices pass" : explainCode(verdict.reason)}`);
+  if (Number(verdict.reason) === 5) for (const line of await whyShort(d, SYMBOLS, picks)) console.log(`  ${line}`);
   console.log(`  guard.checked_prices(), as any lender or app would call it: ${await refusal(guard.checked_prices({ assets: SYMBOLS }))}`);
   step("so a stock order placed now would wait, and the demo places none");
   // The state and the verdict were printed above; what is left is when it opens (or the pause).
@@ -70,11 +72,13 @@ export async function dryRun(d) {
   const [verdict, picks] = (await guard.verdict_and_sources({ assets: SYMBOLS })).result;
   const reason = Number(verdict.reason);
   step(`PriceGuard ${d.contracts.guard}: ${reason === 0 ? "prices pass" : `refuses, #${reason}: ${explainCode(reason)}`}`);
+  const short = shortOf(SYMBOLS, picks);
   SYMBOLS.forEach((s, i) => {
     const p = picks[i];
-    const gap = Number(p.check) < 3 ? `, ${(Number(verdict.gaps[i]) / 100).toFixed(2)}% from ${SOURCE_NAME[p.check]}` : "";
+    const gap = short.includes(s) ? ", no second source now" : Number(p.check) < 3 ? `, ${(Number(verdict.gaps[i]) / 100).toFixed(2)}% from ${SOURCE_NAME[p.check]}` : "";
     console.log(`  ${s.padEnd(5)} $${(Number(verdict.prices[i]) / 1e8).toFixed(2).padStart(8)}  ${SOURCE_NAME[p.price]}${gap}`);
   });
+  if (reason === 5) for (const line of await whyShort(d, SYMBOLS, picks)) console.log(`  ${line}`);
 
   step("what any lender or app gets from guard.checked_prices() right now");
   const answer = await refusal(guard.checked_prices({ assets: SYMBOLS }));

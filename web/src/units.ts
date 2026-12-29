@@ -46,7 +46,7 @@ export type Fill = { user: string; buy: boolean; usd: bigint; shares: bigint; na
 export type Dollar = { price: bigint; time: number; depeg_bps: number };
 /** Per stock, from the guard: the source that priced it, the one that agreed (0 Coinbase, 1 Binance,
  * 2 Arbitrum, 3 none), and a bit per source that could vote. */
-export type Pick = { price: number; check: number; fresh: number };
+export type Pick = { price: number; check: number; fresh: number; /** The stock it is for. */ symbol?: string };
 /** What the guard answers for the seven stocks together: 0, or the code that stops them. */
 export type Verdict = { reason: number; prices: bigint[]; checks: bigint[]; gaps: number[]; max_gap_bps: number; oldest_confirmed: bigint };
 export type Market = { nav: NavInfo; components: Component[]; pool: Pool; fills: Fill[]; now: number; dollar?: Dollar | null; sources?: Pick[]; verdict?: Verdict };

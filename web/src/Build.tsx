@@ -20,7 +20,7 @@ const SDK = `orbit7-sdk-${__SDK_VERSION__}.tgz`;
 const INSTALL = `npm install https://mycyi1994-hash.github.io/STELLAR/${SDK}`;
 const MEANS: Record<number, string> = {
   4: "Weekend or holiday",
-  5: "Not confirmed in the last 5 minutes",
+  5: "Fewer than two current sources",
   9: "The sources disagree",
   14: "Not a price",
   19: "USDC more than 2% off $1",
