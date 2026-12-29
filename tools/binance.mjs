@@ -24,8 +24,8 @@
 // under it changes no price there, so the guard stops counting that stock's witness until it trades
 // again. The floor keeps out a dead book, not a determined liar: one's own trades count as dollars
 // too. What it costs is in data/limits.json (limits.mjs, `witness_floor_usd`): replayed since 10 Aug
-// 2026, a stock has a price in 99.7% of the minutes outside regular hours with it and 99.9% without,
-// and all seven at once in 98.3% against 99.6%. At $1,000 that would be 84.7%.
+// 2026, a stock has a price in 98.9% of the minutes outside regular hours with it and 99.9% without,
+// and all seven at once in 93.2% against 99.6%. At $1,000 that would be 70.1%.
 //
 // Public market data, no key: https://data-api.binance.vision (api.binance.com is geo-blocked for
 // some hosts; the data mirror serves the same klines). Anyone can check a post with

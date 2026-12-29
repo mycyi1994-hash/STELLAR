@@ -142,42 +142,42 @@ Announced between two weeks and one week before the split's day, the stock is wi
 
 ### The limits, measured
 
-`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,242 signed rounds and 238,447 Binance candles ([`limits.json`](../tools/data/limits.json)).
+`npm run limits` replays the guard over every open minute from 10 Aug to 22 Dec 2026: 19,242 signed rounds and 238,443 Binance candles ([`limits.json`](../tools/data/limits.json)).
 
 | Minutes with a price | Regular hours | Other open hours |
 | --- | --- | --- |
-| **As deployed** | **99.73%** | **99.70%** |
-| Second source within 0.5%, instead of 1% | 99.71% | 98.28% |
-| Second source within 2% | 99.73% | 99.75% |
-| No source over 1% away, instead of 2% | 99.64% | 99.70% |
-| No limit on how far a third source is | 99.74% | 99.70% |
-| Binance trade up to 10 minutes old, instead of 1 hour | 99.73% | 96.06% |
+| **As deployed** | **99.73%** | **98.91%** |
+| Second source within 0.5%, instead of 1% | 99.71% | 97.49% |
+| Second source within 2% | 99.73% | 98.95% |
+| No source over 1% away, instead of 2% | 99.64% | 98.91% |
+| No limit on how far a third source is | 99.74% | 98.91% |
+| Binance trade up to 10 minutes old, instead of 1 hour | 99.73% | 96.05% |
 | Binance votes however little it traded, instead of $250 in the hour | 99.73% | 99.90% |
-| Binance votes only over $1,000 in the hour | 99.73% | 97.50% |
-| Still for 1 hour counts as shut, instead of 12 | 99.11% | 69.17% |
+| Binance votes only over $1,000 in the hour | 99.73% | 94.39% |
+| Still for 1 hour counts as shut, instead of 12 | 99.09% | 68.89% |
 | No Binance | 99.70% | 0.00% |
 
-Most of the 0.27% missing in regular hours is the first minute after 09:30, before anything has moved. Closed minutes are not counted. This is a replay of recorded prices, and it assumes that our posters never stop; what they did is on the app's Developers page, counted from Stellar's own history (`npm run uptime`).
+Most of the 0.27% missing in regular hours is the first minute after 09:30, before anything has moved. Closed minutes are not counted. This is a replay of recorded prices, and it assumes that our posters never stop; what they did is in the app under Prices, [Check it yourself](https://mycyi1994-hash.github.io/STELLAR/#guard/record), counted from Stellar's own history (`npm run uptime`).
 
-The replay's rule is TypeScript ([`web/src/vote.ts`](../web/src/vote.ts)), not the contract. So it keeps 745 of its minutes, a few of every kind ([`corpus.json`](../tools/data/corpus.json)), and [a test](../contracts/guard/src/corpus_test.rs) puts each of them through the guard. They give the same answer, or CI fails.
+The replay's rule is TypeScript ([`web/src/vote.ts`](../web/src/vote.ts)), not the contract. So it keeps 778 of its minutes, a few of every kind ([`corpus.json`](../tools/data/corpus.json)), and [a test](../contracts/guard/src/corpus_test.rs) puts each of them through the guard. They give the same answer, or CI fails.
 
-**Binance's floor.** Binance does not vote for a stock that traded under $250 in the last hour. All seven stocks had a price together, which is what sMAG7 needs, in 98.3% of the minutes outside regular hours; without a floor it would be 99.6%, at $1,000 an hour 84.7%. The floor keeps out a dead book, not a liar: one's own trades count as dollars too.
+**Binance's floor.** Binance does not vote for a stock that traded under $250 in the last hour, and its last vote lapses after five minutes. All seven stocks had a price together, which is what sMAG7 needs, in 93.2% of the minutes outside regular hours; without a floor it would be 99.6%, at $1,000 an hour 70.1%. The live record of 22 to 29 December says 92.2%. Until 29 December this page said 98.3%: the replay had let a vote stand for up to an hour after the trading fell under the floor, which the contract does not. The floor keeps out a dead book, not a liar: one's own trades count as dollars too.
 
 **In a fast fall it stops more often.** In the 455 minutes in which a stock had lost 3% or more within half an hour on Binance, that stock had a price 96.3% of the time. The longest it went without one was 4 minutes.
 
-**The longest time without a price**, over all open minutes: AAPL 32 minutes (20 Oct), MSFT 249 minutes (24 Aug), NVDA 35 minutes (20 Oct), AMZN 109 minutes (10 Sep), META 18 minutes (20 Oct), TSLA 37 minutes (20 Oct), GOOGL 4 minutes (28 Aug). The long ones on 10 September and 20 October are evenings on which Chainlink's nodes signed wrong prices.
+**The longest time without a price**, over all open minutes: AAPL 32 minutes (20 Oct), MSFT 295 minutes (24 Aug), NVDA 35 minutes (20 Oct), AMZN 109 minutes (10 Sep), META 50 minutes (21 Dec), TSLA 37 minutes (20 Oct), GOOGL 50 minutes (28 Aug). The long ones on 10 September and 20 October are evenings on which Chainlink's nodes signed wrong prices.
 
 **How thin Binance is** outside regular hours, by five-minute candles while the feeds are open:
 
 | | Traded in a typical five minutes | Five minutes with no trade |
 | --- | --- | --- |
-| AAPL | $901 | 5% |
+| AAPL | $902 | 5% |
 | MSFT | $48 | 27% |
-| NVDA | $17,145 | 1% |
+| NVDA | $17,186 | 1% |
 | AMZN | $77 | 21% |
-| META | $307 | 12% |
-| TSLA | $2,378 | 1% |
-| GOOGL | $4,066 | 5% |
+| META | $306 | 12% |
+| TSLA | $2,380 | 1% |
+| GOOGL | $4,070 | 5% |
 
 Whoever trades against that can hold a price back.
 

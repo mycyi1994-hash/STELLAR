@@ -39,7 +39,7 @@ It calls five contracts. A price request writes nothing but the guard's own time
 | On the strict guard the unsigned source can hold back and never let through | `a_witness_that_only_holds_back` |
 | A gap exactly at the limit passes, one step more does not | `a_gap_exactly_at_the_limit_passes_and_one_step_more_does_not` |
 | Absurd numbers are a disagreement, not a crash | `absurd_prices_are_disagreements` |
-| 745 recorded minutes get the answer the published measurements say | `the_replay_and_the_contract_give_the_same_answers` |
+| 778 recorded minutes get the answer the published measurements say | `the_replay_and_the_contract_give_the_same_answers` |
 
 **The hour**
 

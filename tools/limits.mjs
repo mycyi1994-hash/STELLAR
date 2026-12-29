@@ -5,9 +5,9 @@
 //
 // Read from public endpoints, no key: every Chainlink round of the seven stocks on Base and Arbitrum,
 // and Binance's five-minute candles (the witness posts from one-minute candles, so its price here can be
-// a few minutes older). A candle counts as a witness post only if the stock traded the witness's floor
-// in the hour up to it, as in contracts/witness. Not in the replay: outages of our posters, and the
-// dollar check.
+// a few minutes older). As in contracts/witness, a post changes and confirms a stock's price only while
+// the stock traded the floor in the hour up to it, so a price lapses `max_age` after the last such hour.
+// Not in the replay: outages of our posters, and the dollar check.
 //
 // The rule here is TypeScript (web/src/vote.ts and the lines below), not the contract. So the run at
 // the deployed limits also keeps a sample of its moments, a few of every kind, in data/corpus.json:
@@ -25,6 +25,8 @@ import { deployment } from "./stellar.mjs";
  *  from the one used, and for how long Arbitrum's counts. */
 const SPLIT = 3_000;
 const RESTING = 7 * 86_400;
+/** Seconds in a Binance candle here. */
+const STEP = 300;
 const secs = (iso) => Math.floor(Date.parse(iso) / 60_000) * 60;
 const FROM = secs(process.argv[2] ?? "2026-08-10T00:00:00Z");
 const TO = secs(process.argv[3] ?? new Date().toISOString());
@@ -35,7 +37,7 @@ const DEPLOYED = { gap: guard.max_gap_bps, spread: guard.max_spread_bps ?? 200, 
 async function chainlink(key) {
   const client = clientFor(SOURCES[key]);
   const out = {};
-  for (const f of SOURCES[key].feeds) out[f.symbol] = (await roundsSince(client, f.feed, FROM - 7 * 86_400)).map((r) => [r.updatedAt, Number(r.answer) / 1e8]);
+  for (const f of SOURCES[key].feeds) out[f.symbol] = (await roundsSince(client, f.feed, FROM - 7 * 86_400)).map((r) => [r.updatedAt, Number(r.answer) / 1e8]).filter(([t]) => t <= TO);
   return out;
 }
 /** Dollars traded in each five-minute candle outside regular hours, while the market is open. */
@@ -50,16 +52,27 @@ async function binance(symbol) {
     const candles = await r.json();
     if (!candles.length) break;
     for (const k of candles) if (k[0] >= FROM * 1000 && stretchOpen(k[0] / 1000) !== null && regularOpen(k[0] / 1000) === null) volumes.push(Number(k[7]));
-    all.push(...candles);
+    all.push(...candles.filter((k) => Number(k[6]) < TO * 1000));
     ms = Number(candles.at(-1)[6]) + 1;
   }
-  // [time, price, dollars traded in the hour up to it] of every candle with a trade.
-  for (let i = 0, from = 0; i < all.length; i++) {
-    while (Number(all[from][0]) <= Number(all[i][0]) - 3_600_000) from++;
-    const hour = all.slice(from, i + 1).reduce((sum, k) => sum + Number(k[7]), 0);
-    if (Number(all[i][8]) > 0) rows.push([Math.ceil(Number(all[i][6]) / 1000), Number(all[i][4]), hour]);
-  }
+  // [time, price] of every candle with a trade.
+  for (const k of all) if (Number(k[8]) > 0) rows.push([Math.ceil(Number(k[6]) / 1000), Number(k[4])]);
+  hours[symbol] = hourly(all);
   return rows;
+}
+/** The dollars traded in the hour up to each five-minute mark: [mark, dollars]. Every mark is there,
+ *  with or without a trade, because the posters ask every minute. */
+const hours = {};
+function hourly(candles) {
+  const out = [];
+  if (!candles.length) return out;
+  const traded = new Map(candles.map((k) => [Number(k[0]) / 1000, Number(k[7])]));
+  let sum = 0;
+  for (let t = Number(candles[0][0]) / 1000 + STEP; t <= TO; t += STEP) {
+    sum += (traded.get(t - STEP) ?? 0) - (traded.get(t - STEP - 3600) ?? 0);
+    out.push([t, sum]);
+  }
+  return out;
 }
 const [primary, check, ...traded] = await Promise.all([chainlink("index"), chainlink("check"), ...SYMBOLS.map(binance)]);
 /** Every traded candle: what the stock did, whoever was listening. */
@@ -72,9 +85,18 @@ const moves = (feed, signed = true) =>
     .flatMap((rows) => rows.filter(([t, p], i) => i > 0 && p !== rows[i - 1][1] && !(signed && Math.abs(t - rows[i - 1][0] - 86_400) <= 1800)).map(([t]) => t))
     .sort((a, b) => a - b);
 const movedOf = [moves(primary), null, moves(check)];
-/** What the witness holds under a floor: the candles of hours that traded it, and when it moved. */
+/** What the witness holds under a floor, by stock: at each five-minute mark whose hour traded the floor,
+ *  [time of the last trade, its price, the mark], and when it moved. The posts of the five minutes after
+ *  the mark say the same, the last of them `LAST_POST` seconds after it. */
+const LAST_POST = STEP - 60;
 const heard = {};
-const witnessAt = (floor) => (heard[floor] ??= ((rows) => ({ rows, moved: moves(rows, false) }))(Object.fromEntries(SYMBOLS.map((s) => [s, market[s].filter((r) => r[2] >= floor)]))));
+const witnessAt = (floor) => (heard[floor] ??= ((rows) => ({ rows, moved: moves(rows, false) }))(Object.fromEntries(SYMBOLS.map((s) => {
+  const last = cursor(market[s].map(([t]) => t));
+  return [s, hours[s].flatMap(([mark, usd]) => {
+    const trade = market[s][last(mark)];
+    return trade && usd >= floor ? [[...trade, mark]] : [];
+  })];
+}))));
 /** A cursor over sorted rows: the index of the last one at or before `t`, for growing `t`. */
 const cursor = (times) => {
   let i = -1;
@@ -97,7 +119,7 @@ function replay(l, corpus) {
   const seen = {};
   const witness = witnessAt(l.floor);
   const feeds = [primary, witness.rows, check];
-  const at = feeds.map((f) => Object.fromEntries(SYMBOLS.map((s) => [s, cursor(f[s].map(([t]) => t))])));
+  const at = feeds.map((f) => Object.fromEntries(SYMBOLS.map((s) => [s, cursor(f[s].map(([t, , mark]) => mark ?? t))])));
   const moved = [movedOf[0], witness.moved, movedOf[2]];
   const movedAt = moved.map(cursor);
   const [latest, before] = [0, 0].map(() => Object.fromEntries(SYMBOLS.map((s) => [s, cursor(market[s].map(([t]) => t))])));
@@ -129,7 +151,9 @@ function replay(l, corpus) {
     let priced = 0;
     for (const symbol of SYMBOLS) {
       const quote = feeds.map((f, s) => f[symbol][at[s][symbol](t)]);
-      const fresh = quote.map((q, s) => !!q && t <= q[0] + (s === 1 ? l.witness : l.signed) && (s === 2 || q[0] >= opened));
+      // When each was last confirmed: the signed ones this minute, Binance's by its last post over the floor.
+      const heardAt = quote.map((q) => (q?.[2] === undefined ? t : Math.min(t, q[2] + LAST_POST)));
+      const fresh = quote.map((q, s) => !!q && t <= heardAt[s] + guard.max_age && t <= q[0] + (s === 1 ? l.witness : l.signed) && (s === 2 || q[0] >= opened));
       const votes = quote.map((q, s) => (fresh[s] && trades[s] ? q[1] : null));
       let { reason, price } = vote(votes, l.gap, l.spread);
       if (price && [0, 2].some((s) => votes[s] === null && quote[s] && (s === 0 || t <= quote[s][0] + RESTING) && gapBps(price, quote[s][1]) > SPLIT)) [reason, price, splits] = [9, null, splits + 1];
@@ -144,8 +168,8 @@ function replay(l, corpus) {
         if (kept((seen[kind] = (seen[kind] ?? 0) + 1))) {
           corpus.push({
             stock: symbol, t, stretch_open: opened, regular_open: regular ?? 0, last_regular_open: lastRegularOpen(t) ?? 0,
-            // Primary, witness, check: [time, price] as each held it, and when the source last moved.
-            quotes: quote.map((q) => (q ? [q[0], units(q[1])] : null)),
+            // Primary, witness, check: [time, price, confirmed] as each held it, and when the source last moved.
+            quotes: quote.map((q, s) => (q ? [q[0], units(q[1]), heardAt[s]] : null)),
             moved: moved.map((m, s) => m[movedAt[s](t)] ?? 0),
             reason, price: price ? units(price) : 0,
           });
@@ -219,10 +243,10 @@ function gaps(feed) {
   const all = [];
   for (const symbol of SYMBOLS) {
     const witness = witnessAt(DEPLOYED.floor).rows;
-    const a = cursor(feed[symbol].map(([t]) => t)), b = cursor(witness[symbol].map(([t]) => t));
+    const a = cursor(feed[symbol].map(([t]) => t)), b = cursor(witness[symbol].map(([, , mark]) => mark));
     for (let t = FROM; t < TO; t += 300) {
       const [p, w] = [feed[symbol][a(t)], witness[symbol][b(t)]];
-      if (stretchOpen(t) !== null && p && w && t <= w[0] + DEPLOYED.witness && (feed !== check || regularOpen(t) !== null)) all.push(gapBps(p[1], w[1]));
+      if (stretchOpen(t) !== null && p && w && t <= w[2] + LAST_POST + guard.max_age && t <= w[0] + DEPLOYED.witness && (feed !== check || regularOpen(t) !== null)) all.push(gapBps(p[1], w[1]));
     }
   }
   return { ...spread(all), p99: quantile(all, 0.99) };

@@ -52,7 +52,8 @@ fn the_replay_and_the_contract_give_the_same_answers() {
         witness_alone: true,
         max_gap_bps: n(&limits["gap"]) as u32,
         max_spread_bps: n(&limits["spread"]) as u32,
-        // The replay leaves our posters' outages out: every price was confirmed that minute.
+        // The replay leaves our posters' outages out: every signed price was confirmed that minute, and
+        // Binance's when its stock last traded the floor within the hour.
         max_age: 300,
         signed_max_age: n(&limits["signed"]),
         witness_max_age: n(&limits["witness"]),
@@ -78,10 +79,11 @@ fn the_replay_and_the_contract_give_the_same_answers() {
         for (s, source) in sources.iter().enumerate() {
             let q = &c["quotes"][s];
             // A source that had no price yet holds an empty one.
-            let (source_time, price) = match q.is_null() {
-                true => (0, 0),
-                false => (n(&q[0]), n(&q[1]) as i128),
+            let (source_time, price, confirmed) = match q.is_null() {
+                true => (0, 0, t),
+                false => (n(&q[0]), n(&q[1]) as i128, n(&q[2])),
             };
+            env.ledger().set_timestamp(confirmed);
             source.post(&vec![
                 &env,
                 Post {
@@ -93,6 +95,7 @@ fn the_replay_and_the_contract_give_the_same_answers() {
             ]);
             source.set_moved(&n(&c["moved"][s]));
         }
+        env.ledger().set_timestamp(t);
         let v = guard.verdict(&vec![&env, stock.clone()]);
         let price = match v.reason {
             0 => v.prices.get(0).unwrap(),

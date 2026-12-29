@@ -59,13 +59,13 @@ They do not prove that a price is still the newest. A watcher says that. One tha
 - **The replay is not a price source.** `replayGuard` in `deployments/testnet.json` runs the guard's code on past prices that anyone can play into it. Never read it as an oracle.
 - **The example lender is an example**: no interest, no partial liquidation.
 - **sMAG7 order slots are cheap.** Fifty $1 orders fill the queue over a weekend, and the dollars come back. LPs are not hedged. More in [docs/smag7.md](docs/smag7.md).
-- **Packages under the app.** `npm audit --omit=dev` named 37 of them on 28 Dec 2026. They come in through the newest Stellar SDK, which pins its own axios, and the newest wallet kits, whose parts for other chains (WalletConnect, Reown, NEAR, Solana) make up most of the list. There is no newer version of either to move to. The page the browser loads has the SDK's axios in it and nothing of WalletConnect or Reown. The contracts use no npm package.
+- **Packages under the app.** `npm audit --omit=dev` named 37 of them on 28 Dec 2026. They come in through the newest Stellar SDK, which pins its own axios, and the newest wallet kits, whose parts for other chains (WalletConnect, Reown, NEAR, Solana) make up most of the list. There is no newer version of either to move to. The page the browser loads has the SDK's axios in it and nothing of WalletConnect or Reown. Without `--omit=dev` there are two more, one of them critical, in Vite's development server: it runs on your own machine under `npm run web`, and the site is not served by it. The contracts use no npm package.
 - **Storage has to be kept alive.** A weekly job renews every entry of the live contracts; an expired one can be restored by anyone.
 
 ## How it was tested
 
 - 331 contract tests, among them every day of ten years of the calendar, real Chainlink reports, and 300 random steps through the vault's books. One reads every copy of a type that crosses a contract call (eleven types, a union among them), as the wire has it, and fails if two differ ([`testing/types`](testing/types/src/test.rs)). CI fails under 90% line coverage.
-- The measured limits come from a replay written in TypeScript, not from the contract. So the replay keeps 745 of its minutes, a few of every kind (`tools/data/corpus.json`), and a test puts each through the guard: the same answer every time, or CI fails.
+- The measured limits come from a replay written in TypeScript, not from the contract. So the replay keeps 778 of its minutes, a few of every kind (`tools/data/corpus.json`), and a test puts each through the guard: the same answer every time, or CI fails.
 - Hand-made mutations of the signature check, the guard and the split logic. Where one survived, we added a test that fails on it.
 - Seven fuzz targets: the signature check, the gap arithmetic, the calendar, the vault, the bin pool, baskets and auto-buy. Two found problems, noted in the targets.
 - Scout, a static analyser, on every push ([findings explained](audits/SCOUT.md)).
