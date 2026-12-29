@@ -5,7 +5,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Check, LoaderCircle, Lock, Minus, Moon, Plus } from "lucide-react";
 import blend from "../../deployments/blend-testnet.json";
 import type { Account } from "./account";
-import { SAFE, type Stake, borrowAsks, limitOf, repayAsks, roomToFall, unpriced, worthOf } from "./borrowDesk";
+import { SAFE, type Stake, borrowAsks, limitOf, noPriceReason, repayAsks, roomToFall, worthOf } from "./borrowDesk";
 import { C, Holdings, type Market, explainError, fmt, parse7, reader, txUrl, usd7 } from "./chain";
 import { CASH } from "./lend";
 import type { Toast } from "./lib";
@@ -119,14 +119,8 @@ export function BorrowTab({ m, me, connecting, h, now, refresh, toast, start }: 
 
   // The pool prices everything posted and picked before it lends: one token without a price stops
   // the loan, and a token of its own that has one borrows while another's is refused.
-  const blind = unpriced(stakes, picked);
-  // Nothing the account has is priced: the market is shut, or the guard refuses every one of them.
-  const dark = held && stakes.every((s) => s.priced === false || (s.wallet === 0n && s.posted === 0n));
   const opens = m && isClosed(m.nav) ? reopening(m.nav.next_open, now) : null;
-  const noPrice = !blind.length && !dark ? null
-    : opens ? `Opens ${opens}`
-    : blind.length === 1 ? `No ${TAKEN.find((t) => t.key === blind[0].key)!.name} price now`
-    : blind.length ? "Some have no price now" : "Waiting for a price";
+  const noPrice = noPriceReason(stakes, picked, (key) => TAKEN.find((t) => t.key === key)?.name ?? key, opens);
   const error = !d ? "Reading…"
     : back ? (debt < CENT && !posted ? "Nothing to repay" : all ? (mine < debt ? "Not enough cash" : null) : v === 0n ? "Enter amount" : v > debt ? "More than you owe" : v > mine ? "Not enough cash" : null)
     : !held ? "No tokens to borrow against"

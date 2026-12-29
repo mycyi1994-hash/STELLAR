@@ -28,6 +28,20 @@ export function unpriced(stakes: Stake[], picked: ReadonlySet<string>): Stake[] 
   return stakes.filter((s) => s.priced === false && (s.posted > 0n || (picked.has(s.key) && s.wallet > 0n)));
 }
 
+/** Why a new loan cannot be had for want of a price, in the words of the page's button, or null when
+ * the pool has a price for everything the loan would rest on. `opens` is when the stock market opens
+ * again, while it is shut. With nothing of the account's priced at all, the loan waits whatever is
+ * picked. */
+export function noPriceReason(stakes: Stake[], picked: ReadonlySet<string>, nameOf: (key: string) => string, opens: string | null): string | null {
+  const blind = unpriced(stakes, picked);
+  const mine = stakes.filter((s) => s.wallet > 0n || s.posted > 0n);
+  const dark = mine.length > 0 && mine.every((s) => s.priced === false);
+  if (!blind.length && !dark) return null;
+  if (opens) return `Opens ${opens}`;
+  if (blind.length === 1) return `No ${nameOf(blind[0].key)} price now`;
+  return blind.length ? "Some have no price now" : "Waiting for a price";
+}
+
 /** How far the tokens can fall before the loan can be sold off, 0 to 1; null while nothing is owed. */
 export function roomToFall(debt: bigint, limit: bigint): number | null {
   if (debt <= 0n) return null;

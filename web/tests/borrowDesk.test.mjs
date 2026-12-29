@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { borrowAsks, limitOf, repayAsks, roomToFall, unpriced, worthOf } from "../src/borrowDesk.ts";
+import { borrowAsks, limitOf, noPriceReason, repayAsks, roomToFall, unpriced, worthOf } from "../src/borrowDesk.ts";
 
 const D = 10_000_000n;
 const nvda = { key: "NVDA", token: "CNVDA", wallet: 2n * D, posted: 0n, price: 100n * 100_000_000n, cFactor: 5_000_000 };
@@ -34,6 +34,26 @@ test("a token the pool has no price for backs nothing, and stops the loan it is 
   // The other way round: the index has no price, and a stock of its own that has one still borrows.
   assert.deepEqual(unpriced([{ ...mag, posted: 0n, priced: false }, { ...nvda, priced: true }], new Set(["NVDA"])), []);
   assert.equal(limitOf([{ ...mag, posted: 0n, priced: false }, { ...nvda, priced: true }], new Set(["NVDA"]), L), 950_000_000n); // $200 x 0.475
+});
+
+test("the button says which price is missing, and when the market opens while it is shut", () => {
+  const name = (key) => ({ NVDA: "NVIDIA", MAG7: "Magnificent 7" })[key];
+  const dark = { ...nvda, priced: false };
+  const lit = { ...mag, priced: true };
+  // Everything asked of the pool has a price.
+  assert.equal(noPriceReason([nvda, mag], new Set(["NVDA", "MAG7"]), name, null), null);
+  assert.equal(noPriceReason([dark, lit], new Set(["MAG7"]), name, null), null);
+  // One token of the loan has none: it is named, so that it can be left out.
+  assert.equal(noPriceReason([dark, lit], new Set(["NVDA", "MAG7"]), name, null), "No NVIDIA price now");
+  // Several have none.
+  assert.equal(noPriceReason([dark, { ...lit, priced: false }], new Set(["NVDA", "MAG7"]), name, null), "Some have no price now");
+  // The market is shut: every stock is without a price, and the button says when that ends.
+  assert.equal(noPriceReason([dark, { ...lit, priced: false }], new Set(["NVDA", "MAG7"]), name, "Sunday 20:00"), "Opens Sunday 20:00");
+  // Nothing picked and nothing of the account's priced: still not "over the limit".
+  assert.equal(noPriceReason([dark], new Set(), name, null), "Waiting for a price");
+  assert.equal(noPriceReason([dark], new Set(), name, "Monday 09:30"), "Opens Monday 09:30");
+  // Tokens the account does not have are not its business.
+  assert.equal(noPriceReason([{ ...dark, wallet: 0n }, lit], new Set(["NVDA", "MAG7"]), name, null), null);
 });
 
 test("how far the tokens can fall before the loan is sold off", () => {
