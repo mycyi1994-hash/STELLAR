@@ -990,7 +990,12 @@ test("what moves can be paused, and is still where the system asks for less moti
   await tab(page, "Prices");
   const mark = () => page.locator("header .tabs").evaluate((g) => { const on = g.querySelector<HTMLElement>(".on")!; return Math.abs(parseFloat(getComputedStyle(g).getPropertyValue("--mx")) - on.offsetLeft); });
   await expect.poll(mark).toBeLessThan(1);
+  // An icon answers the pointer.
+  await page.hover('footer button[aria-label="Pause motion"]');
+  await expect(page.locator(".motion-toggle svg")).toHaveCSS("animation-name", "ic-pop");
   await page.click('footer button[aria-label="Pause motion"]');
+  // A pause takes hold with the next frame drawn: read a frame early, the light is one step behind.
+  await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
   const held = await at();
   await page.waitForTimeout(400);
   expect(await at()).toBe(held);
