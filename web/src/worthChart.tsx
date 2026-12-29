@@ -39,7 +39,8 @@ export function useWorthLine({ total, held, log, hist, now }: { total: number | 
 
 export function WorthChart({ line }: { line: Point[] }) {
   const [at, setAt] = useState<number | null>(null);
-  if (line.length < 8) return null;
+  // A line of a few minutes says nothing: an account just made has only its figure.
+  if (line.length < 8 || line[line.length - 1].t - line[0].t < 1800) return null;
   const lo = Math.min(...line.map((p) => p.v)), hi = Math.max(...line.map((p) => p.v));
   // A quiet week is a quiet line: a move under a hundredth of the account does not fill the height.
   const span = Math.max(hi - lo, hi * 0.01, 1e-6), low = (hi + lo) / 2 - span / 2;

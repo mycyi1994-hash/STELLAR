@@ -57,3 +57,11 @@ test("liquidity in a pool that is not counted went out", () => {
   assert.equal(line[0].v, 1000);
   assert.equal(line.at(-1).v, 925);
 });
+
+test("the line begins with the account's first money", () => {
+  const items = [{ id: "2", kind: "cash_in", at: 20, tx: "b", usd: 500n * D7 }, { id: "1", kind: "cash_in", at: 12, tx: "a", usd: 500n * D7 }, { id: "0", kind: "order", at: 2, tx: "z", buy: true }];
+  const line = worthLine({ total: 1000, held: {}, items, price, from: 0, now: 40, count: 38 });
+  assert.ok(line[0].t >= 12 && line[0].t < 14);
+  assert.equal(line[0].v, 500);
+  assert.equal(line.at(-1).v, 1000);
+});

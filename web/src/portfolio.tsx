@@ -29,6 +29,9 @@ const P8 = 100_000_000n;
 /** Under a cent is not a position: a repaid loan and an emptied bin leave slivers. */
 const DUST = 100_000n;
 
+/** Where the glass has little room for its names: a phone, and two columns on a small laptop. */
+const TIGHT = "(max-width: 600px), (min-width: 901px) and (max-width: 1140px)";
+
 export function PortfolioWelcome({ m, children }: { m: Market; children: ReactNode }) {
   const narrow = useNarrow("(max-width: 600px)");
   const dark = document.documentElement.dataset.theme !== "light";
@@ -157,7 +160,7 @@ export function Portfolio(p: {
   const { m, me, h, log, logErr, reloadLog, now, refresh, toast, order, onTrade, since = 0 } = p;
   const { known, loan, reload } = useLoan(me.address);
   // A phone's width: the maps of tiles stand taller than wide, and split by stacking first.
-  const narrow = useNarrow("(max-width: 600px)");
+  const narrow = useNarrow(TIGHT);
   const nav = m.nav.nav;
   const guard = { code: isClosed(m.nav) ? 4 : m.nav.blocked_by, ...marketNotice(m, gapLimit()) };
   // sMAG7 is borrowed against on the pool that lends the app's dollar. An account with a loan on the
@@ -732,7 +735,7 @@ function Loading({ shape, acts, known = true, last = null, glass = null, since =
   const sk = (c: string) => <span className={`sk ${c}`} />;
   // A slow read is never silent: after 2 s one line says what is happening.
   const note = useWaitNote(since, slow);
-  const narrow = useNarrow("(max-width: 600px)");
+  const narrow = useNarrow(TIGHT);
   const [path, go] = useState<string[]>([]);
   // The app's own wait and this page's are two: the second takes over a glass that is full already.
   const [again] = useState(() => performance.now() - stood < 10_000);

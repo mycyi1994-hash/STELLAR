@@ -67,5 +67,8 @@ export function worthLine({ total, held, items, price, from, now, count = 120, c
     if (v < -0.05) return out.reverse();
     out.push({ t, v: Math.max(0, v) });
   }
-  return out.reverse();
+  out.reverse();
+  // Before its first money an account was not worth nothing: it was not there.
+  const first = out.findIndex((p) => p.v >= 0.01);
+  return first > 0 ? out.slice(first) : out;
 }
