@@ -85,6 +85,19 @@ export function together(posts, symbols) {
 /** The stocks a witness post confirms: those that traded the floor in its hour. Pure. */
 export const over = (posts, floor) => posts.filter((p) => BigInt(p.volume) >= BigInt(floor)).map((p) => String(p.asset));
 
+/** Every whole hour that [from, to) touches: the percent of its open minutes with a price, never rounded
+ *  up, or null when none was open. `minutes`: [time, had a price] for each open minute. Pure. */
+export function byHour(minutes, from, to) {
+  const start = Math.floor(from / 3600) * 3600;
+  const n = Array.from({ length: Math.max(0, Math.ceil((to - start) / 3600)) }, () => [0, 0]);
+  for (const [t, ok] of minutes) {
+    const h = n[Math.floor((t - start) / 3600)];
+    h[1]++;
+    if (ok) h[0]++;
+  }
+  return { from: start, pct: n.map(([a, b]) => (b ? Math.floor((a / b) * 100) : null)) };
+}
+
 async function main() {
   const d = deployment();
   const to = Math.floor(Date.now() / 1000);
@@ -113,6 +126,7 @@ async function main() {
   // Enough for a price of all seven: the primary, and the witness or (in regular hours) the check.
   const at = Object.fromEntries(Object.keys(times).map((r) => [r, -1]));
   const count = { regular: [0, 0], other: [0, 0] };
+  const minutes = [];
   for (let t = Math.ceil(from / 60) * 60; t < to; t += 60) {
     if (stretchOpen(t) === null) continue;
     const ok = (role) => {
@@ -122,7 +136,9 @@ async function main() {
     const [primary, check, witness] = [ok("primary"), ok("check"), ok("witness")];
     const hours = count[regularOpen(t) === null ? "other" : "regular"];
     hours[1]++;
-    if (primary && (witness || (check && regularOpen(t) !== null))) hours[0]++;
+    const enough = primary && (witness || (check && regularOpen(t) !== null));
+    if (enough) hours[0]++;
+    minutes.push([t, enough]);
   }
   const share = (n, of) => ({ open_minutes: of, pct: of ? Math.round((n / of) * 100_000) / 1000 : null });
   const [r, o] = [count.regular, count.other];
@@ -136,6 +152,7 @@ async function main() {
     sources,
     // Of all seven stocks at once. A stock asked for alone has a price more often.
     enough_for_a_price: { ...share(r[0] + o[0], r[1] + o[1]), regular_hours: share(...r), other_hours: share(...o) },
+    hours: byHour(minutes, from, to),
   };
   writeFileSync(new URL("../web/public/uptime.json", import.meta.url), JSON.stringify(out, null, 1) + "\n");
   console.log(JSON.stringify(out, null, 1));

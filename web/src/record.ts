@@ -7,7 +7,10 @@ export type Uptime = {
   from: string;
   sources: { primary: SourceRecord; check: SourceRecord; witness: SourceRecord };
   enough_for_a_price: { open_minutes: number; pct: number | null };
+  hours?: Hours;
 };
+/** Hour by hour from `from` (unix seconds): the percent of its open minutes that had a price for all seven, null with none open. */
+export type Hours = { from: number; pct: (number | null)[] };
 
 /** The file's contents if they have the shape this page shows, else null (the card is then left out). */
 export function asUptime(x: unknown): Uptime | null {
@@ -15,6 +18,9 @@ export function asUptime(x: unknown): Uptime | null {
   const row = (r?: SourceRecord) => !!r && typeof r.confirmations === "number" && typeof r.longest_wait_s === "number";
   if (!u || typeof u.from !== "string" || typeof u.generated !== "string" || !u.enough_for_a_price) return null;
   if (!u.sources || !row(u.sources.primary) || !row(u.sources.check) || !row(u.sources.witness)) return null;
+  // The hours came later: a file without them, or with others, still has its totals.
+  const h = u.hours;
+  if (h && !(typeof h.from === "number" && Array.isArray(h.pct) && h.pct.every((v) => v === null || typeof v === "number"))) return { ...(u as Uptime), hours: undefined };
   return u as Uptime;
 }
 

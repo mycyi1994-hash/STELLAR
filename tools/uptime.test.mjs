@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { over, record, together } from "./uptime.mjs";
+import { byHour, over, record, together } from "./uptime.mjs";
 
 test("a post confirms only the stocks that traded the floor in its hour", () => {
   const posts = [{ asset: "AAPL", volume: 25_000_000_000n }, { asset: "MSFT", volume: 24_999_999_999n }, { asset: "NVDA", volume: 90_000_000_000n }];
@@ -28,4 +28,12 @@ test("a quiet stock costs the minutes from five after its last post to its next 
   // Its last post was at minute 19: fresh to minute 24, and again from minute 40.
   assert.equal(r.fresh_pct, 75);
   assert.equal(r.longest_wait_s, 20 * 60);
+});
+
+test("the record hour by hour: a share of the open minutes, none while the market is shut", () => {
+  // From 00:30 to 03:10: open all along but in the third hour, no price for one minute of the second.
+  const minutes = [];
+  for (let t = 1800; t < 11_400; t += 60) if (t < 7200 || t >= 10_800) minutes.push([t, t !== 3660]);
+  assert.deepEqual(byHour(minutes, 1800, 11_400), { from: 0, pct: [100, 98, null, 100] });
+  assert.deepEqual(byHour([], 0, 0), { from: 0, pct: [] });
 });
