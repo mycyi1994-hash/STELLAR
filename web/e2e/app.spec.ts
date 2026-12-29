@@ -455,7 +455,8 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".facts dd")).toHaveText([/^(under )?\d+\.\d+%$/, /^(under )?\d+\.\d+%$/, /^\$[\d,]+$/, /^\$[\d,]+$/], { timeout: 30_000 });
   await expect(page.locator(".ld-sum dd").first()).toHaveText("47.5% of their worth");
   await expect(page.locator(".bw-list li")).toHaveCount(10);
-  await expect(page.locator(".bw-list li b:last-child").first()).toHaveText(/^\$[\d,]+\.\d\d$/, { timeout: 60_000 });
+  // Each with its price, or with the words that it has none: one quiet stock leaves the index without.
+  await expect(page.locator(".bw-list li b:last-child")).toHaveText(Array(10).fill(/^(\$[\d,]+\.\d\d|No price now)$/), { timeout: 60_000 });
   await expect(page.locator(".pl-start .cta")).toHaveText("Sign in with passkey");
   // Lending is the same page's other side: the rate at any use of the pool, what stands behind the
   // loans, and an amount one can type before there is an account.
