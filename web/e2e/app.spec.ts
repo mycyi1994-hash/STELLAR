@@ -430,7 +430,7 @@ test("every tab renders from the contracts", async ({ page }) => {
   await expect(page.locator(".bd-id code").nth(2)).toHaveText(/^npm install https:.*\.tgz$/);
   // The loan a visitor can run is on the strict pool, and says first whether Blend has a price.
   await expect(page.locator("#b-loan")).toHaveAttribute("data-price", /^(yes|no)$/, { timeout: 30_000 });
-  await expect(page.locator("#b-loan .bd-price")).toHaveText(/^(Price now · \$\d|No price now · Blend will refuse)/);
+  await expect(page.locator("#b-loan .bd-price")).toHaveText(/^(Price now · \$\d|No price now · The strict pool will refuse)/);
   await expect(page.locator("#b-loan a.text-link")).toHaveAttribute("href", new RegExp(blend.strict.pool + "$"));
 
   await tab(page, "Earn");
